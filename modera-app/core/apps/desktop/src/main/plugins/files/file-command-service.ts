@@ -39,6 +39,9 @@ export class FileCommandService {
   constructor(
     file: string,
     fingerprint: (owner: string) => string | undefined,
+    private readonly importChatFile?: (
+      path: string,
+    ) => Promise<import("@modera/contracts").Attachment>,
   ) {
     this.grants = new FileGrantStore(file, fingerprint);
     this.policy = new FileAccessPolicy(this.grants);
@@ -61,8 +64,10 @@ export class FileCommandService {
   }
   register(runtime: PluginRuntime): void {
     this.runtime = runtime;
-    registerFileChatCommand(runtime, (path, execution) =>
-      this.policy.authorize(path, false, execution),
+    registerFileChatCommand(
+      runtime,
+      (path, execution) => this.policy.authorize(path, false, execution),
+      this.importChatFile,
     );
     runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(

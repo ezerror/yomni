@@ -19,6 +19,7 @@ export interface FileTreeEntry {
 export interface FileTreeViewProps {
   entries: readonly FileTreeEntry[];
   selected?: string;
+  cutPaths?: readonly string[];
   theme?: "light" | "dark";
   label?: string;
   initiallyOpen?: boolean;
@@ -49,6 +50,32 @@ export function FileTreeView(props: FileTreeViewProps) {
 function FileTreeModelView(
   props: FileTreeViewProps & { savedExpansion: { current: readonly string[] } },
 ) {
+  const host = useRef<HTMLDivElement>(null);
+  const cutStyle = useRef<HTMLStyleElement | undefined>(undefined);
+  const cutKey = JSON.stringify(props.cutPaths ?? []);
+  useEffect(() => {
+    const container = host.current?.querySelector("file-tree-container");
+    const root = container?.shadowRoot;
+    if (!root) return;
+    const style = cutStyle.current ?? document.createElement("style");
+    cutStyle.current = style;
+    const selectors = (props.cutPaths ?? []).flatMap((path) => {
+      const escaped = CSS.escape(treePath(path));
+      return [
+        `[data-item-path="${escaped}"] [data-item-section="icon"]`,
+        `[data-item-path="${escaped}"] [data-item-section="content"]`,
+        `[data-item-path^="${escaped}/"] [data-item-section="icon"]`,
+        `[data-item-path^="${escaped}/"] [data-item-section="content"]`,
+      ];
+    });
+    style.textContent = selectors.length
+      ? selectors.join(",") + "{opacity:.45}"
+      : "";
+    if (style.parentNode !== root) root.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, [cutKey]);
   const latest = useRef(props);
   latest.current = props;
   const byPath = useMemo(
@@ -289,30 +316,32 @@ function FileTreeModelView(
     );
   }, [model, contextMenu]);
   return (
-    <FileTree
-      model={model}
-      aria-label={props.label ?? "Files"}
-      data-theme={props.theme}
-      onContextMenu={(event) => {
-        if (event.defaultPrevented) event.stopPropagation();
-      }}
-      className="mu-pierre-file-tree"
-      style={
-        {
-          display: "block",
-          height: "100%",
-          minHeight: 0,
-          colorScheme: "inherit",
-          "--trees-bg-override": "var(--mu-page, var(--bg, transparent))",
-          "--trees-fg-override": "var(--mu-ink, var(--text, inherit))",
-          "--trees-fg-muted-override": "var(--mu-muted, var(--muted))",
-          "--trees-font-family-override": "inherit",
-          "--trees-font-size-override": "13px",
-          "--trees-padding-inline-override": "0px",
-          "--trees-border-radius-override": "7px",
-          "--trees-selected-bg-override": "var(--mu-soft, var(--surface))",
-        } as CSSProperties
-      }
-    />
+    <div ref={host} style={{ height: "100%", minHeight: 0 }}>
+      <FileTree
+        model={model}
+        aria-label={props.label ?? "Files"}
+        data-theme={props.theme}
+        onContextMenu={(event) => {
+          if (event.defaultPrevented) event.stopPropagation();
+        }}
+        className="mu-pierre-file-tree"
+        style={
+          {
+            display: "block",
+            height: "100%",
+            minHeight: 0,
+            colorScheme: "inherit",
+            "--trees-bg-override": "var(--mu-page, var(--bg, transparent))",
+            "--trees-fg-override": "var(--mu-ink, var(--text, inherit))",
+            "--trees-fg-muted-override": "var(--mu-muted, var(--muted))",
+            "--trees-font-family-override": "inherit",
+            "--trees-font-size-override": "13px",
+            "--trees-padding-inline-override": "0px",
+            "--trees-border-radius-override": "7px",
+            "--trees-selected-bg-override": "var(--mu-soft, var(--surface))",
+          } as CSSProperties
+        }
+      />
+    </div>
   );
 }

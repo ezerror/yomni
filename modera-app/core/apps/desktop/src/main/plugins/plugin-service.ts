@@ -99,6 +99,9 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly importChatFile?: (
+    path: string,
+  ) => Promise<import("@modera/contracts").Attachment>;
   readonly configurationWorkspace?: (
     projectId: string,
     sessionId: string,
@@ -1240,6 +1243,7 @@ export class PluginService {
         const source = this.sources.get(owner);
         return source && manifestFingerprint(source.manifest);
       },
+      this.options.importChatFile,
     );
     await this.fileCommands.initialize();
     this.fileCommands.register(this.runtime);

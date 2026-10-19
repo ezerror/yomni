@@ -2,13 +2,16 @@ import { BrowserWindow } from "electron";
 import type { PluginRuntime } from "@modera/plugin-host";
 import type { PluginCommandExecution } from "@modera/contracts";
 
-/** File references are routed to the focused host window, never sent as a message. */
+/** Import through the host attachment store, then stage the file in the focused composer. */
 export function registerFileChatCommand(
   runtime: PluginRuntime,
   authorize: (
     path: string,
     execution: PluginCommandExecution,
   ) => Promise<string>,
+  importFile?: (
+    path: string,
+  ) => Promise<import("@modera/contracts").Attachment>,
 ): void {
   runtime.commands.register(
     "files",
@@ -36,10 +39,15 @@ export function registerFileChatCommand(
           const window = BrowserWindow.getFocusedWindow();
           if (!window || !execution.context.projectId)
             throw new Error("Active chat window unavailable");
-          window.webContents.send("composer:add-file-reference", {
+          if (!importFile)
+            throw new Error("Chat attachment service unavailable");
+          const attachment = await importFile(path);
+          execution.context.signal.throwIfAborted();
+          window.webContents.send("composer:add-file-attachment", {
             projectId: execution.context.projectId,
             sessionId: execution.context.sessionId,
-            path,
+            sourcePath: path,
+            attachment,
           });
           return { added: true };
         },

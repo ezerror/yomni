@@ -178,14 +178,19 @@ const api: DesktopApi = {
     },
   },
   composer: {
-    onFileReference: (listener) => {
+    onFileAttachment: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: { projectId: string; sessionId?: string; path: string },
+        value: {
+          projectId: string;
+          sessionId?: string;
+          sourcePath: string;
+          attachment: import("@modera/contracts").Attachment;
+        },
       ) => listener(value);
-      ipcRenderer.on("composer:add-file-reference", handler);
+      ipcRenderer.on("composer:add-file-attachment", handler);
       return () =>
-        ipcRenderer.removeListener("composer:add-file-reference", handler);
+        ipcRenderer.removeListener("composer:add-file-attachment", handler);
     },
     list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
     call: (input) => ipcRenderer.invoke("composer:call", input),

@@ -1,3 +1,4 @@
+import { useStableEvent } from "./useStableEvent";
 import { FileTypeIcon } from "@modera/ui/files";
 import { Tooltip } from "@modera/ui";
 import {
@@ -568,6 +569,58 @@ export function ChatComposer({
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
     return () => window.clearTimeout(timer);
   }, [pasteNotice]);
+  function acceptAttachments(
+    added: readonly import("@modera/contracts").Attachment[],
+  ) {
+    if (attachmentsDisabled) throw new Error(t("connections.imagesOnly"));
+    if (
+      external &&
+      added.some((file) =>
+        ["image/png", "image/jpeg"].includes(file.mimeType)
+          ? !cliConfig?.cliImages
+          : !cliConfig?.cliFiles ||
+            ![
+              "application/pdf",
+              "text/plain",
+              "text/markdown",
+              "application/json",
+            ].includes(file.mimeType),
+      )
+    )
+      throw new Error(t("connections.imagesOnly"));
+    if (added.length + attachments.length > 8)
+      throw new Error(t("attachments.limit"));
+    if (mounted.current) onAttachments?.([...attachments, ...added]);
+  }
+  const fileSources = useRef(new Map<string, string>());
+  const receiveFileAttachment = useStableEvent(
+    (value: {
+      projectId: string;
+      sessionId?: string;
+      sourcePath: string;
+      attachment: import("@modera/contracts").Attachment;
+    }) => {
+      if (
+        value.projectId !== projectId ||
+        (value.sessionId && value.sessionId !== sessionId)
+      )
+        return;
+      try {
+        const previous = fileSources.current.get(value.sourcePath);
+        if (previous && attachments.some((file) => file.id === previous))
+          return;
+        acceptAttachments([value.attachment]);
+        fileSources.current.set(value.sourcePath, value.attachment.id);
+        textarea.current?.focus({ preventScroll: true });
+      } catch (cause) {
+        onAttachmentError?.(String(cause));
+      }
+    },
+  );
+  useEffect(
+    () => window.modera.composer.onFileAttachment(receiveFileAttachment),
+    [receiveFileAttachment],
+  );
   async function attach(files?: Iterable<File>, pastedText?: string) {
     if (attachmentsDisabled || uploadPending.current || pending || commandBusy)
       return;
@@ -599,24 +652,7 @@ export function ChatComposer({
             ),
           )
         : await window.modera.attachments.pick();
-      if (
-        external &&
-        added.some((file) =>
-          ["image/png", "image/jpeg"].includes(file.mimeType)
-            ? !cliConfig?.cliImages
-            : !cliConfig?.cliFiles ||
-              ![
-                "application/pdf",
-                "text/plain",
-                "text/markdown",
-                "application/json",
-              ].includes(file.mimeType),
-        )
-      )
-        throw new Error(t("connections.imagesOnly"));
-      if (added.length + attachments.length > 8)
-        throw new Error(t("attachments.limit"));
-      if (mounted.current) onAttachments?.([...attachments, ...added]);
+      acceptAttachments(added);
       return true;
     } catch (error) {
       if (mounted.current) onAttachmentError?.(String(error));

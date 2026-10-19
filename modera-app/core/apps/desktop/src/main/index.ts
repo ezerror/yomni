@@ -437,6 +437,7 @@ app.whenReady().then(async () => {
     registry,
     [],
     {
+      importChatFile: (path) => attachments.importFile(path),
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
       ...distributionPaths(

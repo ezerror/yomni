@@ -36,11 +36,12 @@ export interface DesktopApi {
   };
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
-    onFileReference(
+    onFileAttachment(
       listener: (value: {
         projectId: string;
         sessionId?: string;
-        path: string;
+        sourcePath: string;
+        attachment: import("./session").Attachment;
       }) => void,
     ): () => void;
     list(projectId: string): Promise<
