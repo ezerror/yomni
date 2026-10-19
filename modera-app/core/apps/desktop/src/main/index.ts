@@ -3,6 +3,7 @@ import {
   trackWorkspaceWindow,
 } from "./window/workspace-window-state";
 import { DesktopShell } from "./window/desktop-shell";
+import { installBottomPanelShortcut } from "./window/bottom-panel-shortcut";
 import { AccountWindows } from "./window/account-windows";
 import { createLoginWindow } from "./window/login-window";
 import { UserAccountService } from "./users/user-account-service";
@@ -174,6 +175,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const mainWindows = new Set<BrowserWindow>();
+installBottomPanelShortcut(mainWindows);
 let accountWindows: AccountWindows | undefined;
 let accountSession: ReturnType<UserAccountService["session"]>;
 let desktopWindows: DesktopWindowService | undefined;

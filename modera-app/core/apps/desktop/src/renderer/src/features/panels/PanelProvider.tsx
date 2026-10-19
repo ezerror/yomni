@@ -74,7 +74,7 @@ const Context = createContext({
   geometry: (
     _value: Pick<
       import("./dock-layout").DockLayout,
-      "rightRatio" | "bottomRatio" | "expandedRegion"
+      "rightRatio" | "bottomRatio" | "expandedRegion" | "expandedPane"
     >,
   ) => {},
   active: "",

@@ -85,6 +85,9 @@
   width: 100%;
   border-top: 1px solid var(--mu-line);
 }
+.panel-workspace-layout[data-expanded-pane="true"] .panel-region-bottom {
+  max-height: none;
+}
 /* Continue the bottom surface through the reserved native-view resize corridor. */
 .panel-workspace-layout[data-right-visible="true"] .panel-region-bottom {
   overflow: visible;

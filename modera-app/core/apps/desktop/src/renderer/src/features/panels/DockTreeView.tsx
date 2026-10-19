@@ -1,28 +1,35 @@
 import { usePanels } from "./PanelProvider";
-import { type DockNode, type DockRegion } from "./dock-layout";
+import {
+  paneIds,
+  visibleExpandedPane,
+  type DockNode,
+  type DockRegion,
+} from "./dock-layout";
 import { Pane } from "./DockPane";
 
 export function DockTreeView({
   node,
   region,
-  expanded,
-  onExpand,
   topRow = true,
 }: {
   node: DockNode;
   region: DockRegion;
-  expanded: boolean;
-  onExpand: () => void;
   topRow?: boolean;
 }) {
   const panels = usePanels();
+  const expandedPane = visibleExpandedPane(panels.layout);
   if (node.kind === "pane")
     return (
       <Pane
         id={node.id}
         region={region}
-        expanded={expanded}
-        onExpand={onExpand}
+        expanded={expandedPane === node.id}
+        onExpand={() =>
+          panels.geometry({
+            expandedPane: expandedPane === node.id ? null : node.id,
+            expandedRegion: null,
+          })
+        }
         compactHeader={region === "bottom" || !topRow}
       />
     );
@@ -31,18 +38,19 @@ export function DockTreeView({
     <div className="panel-split" data-axis={node.axis}>
       <div
         className="panel-split-child"
-        style={{ flexBasis: `${node.ratio * 100}%` }}
+        style={{
+          flexBasis: expandedPane ? "100%" : `${node.ratio * 100}%`,
+          display:
+            expandedPane && !paneIds(node.first).includes(expandedPane)
+              ? "none"
+              : undefined,
+        }}
       >
-        <DockTreeView
-          node={node.first}
-          topRow={topRow}
-          region={region}
-          expanded={expanded}
-          onExpand={onExpand}
-        />
+        <DockTreeView node={node.first} topRow={topRow} region={region} />
       </div>
       <div
         className="panel-split-handle"
+        style={{ display: expandedPane ? "none" : undefined }}
         role="separator"
         tabIndex={0}
         aria-label={horizontal ? "调整左右面板" : "调整上下面板"}
@@ -102,14 +110,18 @@ export function DockTreeView({
       />
       <div
         className="panel-split-child"
-        style={{ flexBasis: `${(1 - node.ratio) * 100}%` }}
+        style={{
+          flexBasis: expandedPane ? "100%" : `${(1 - node.ratio) * 100}%`,
+          display:
+            expandedPane && !paneIds(node.second).includes(expandedPane)
+              ? "none"
+              : undefined,
+        }}
       >
         <DockTreeView
           node={node.second}
           topRow={topRow && horizontal}
           region={region}
-          expanded={expanded}
-          onExpand={onExpand}
         />
       </div>
     </div>

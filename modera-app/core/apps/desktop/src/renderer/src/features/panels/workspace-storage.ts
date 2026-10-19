@@ -143,6 +143,13 @@ export async function loadWorkspace(
     right: value.layout?.visible?.right === true,
     bottom: value.layout?.visible?.bottom === true,
   };
+  layout.expandedPane =
+    typeof value.layout?.expandedPane === "string" &&
+    layout.paneTabs[value.layout.expandedPane]?.includes(
+      layout.activeTabs[value.layout.expandedPane] ?? "",
+    )
+      ? value.layout.expandedPane
+      : null;
   return {
     version: 1,
     tabs: tabs.filter((tab) => assigned.has(tab.key)),

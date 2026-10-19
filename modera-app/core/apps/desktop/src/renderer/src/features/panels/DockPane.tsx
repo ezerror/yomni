@@ -27,7 +27,12 @@ import {
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
-import { type DockRegion } from "./dock-layout";
+import {
+  topRightPane,
+  visibleExpandedPane,
+  regionForPane,
+  type DockRegion,
+} from "./dock-layout";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
 export function Pane({
@@ -53,6 +58,15 @@ export function Pane({
     return tab ? [tab] : [];
   });
   const active = panels.layout.activeTabs[id] ?? "";
+  const expandedPane = visibleExpandedPane(panels.layout);
+  const controlsPane =
+    expandedPane ??
+    topRightPane(
+      panels.layout.visible.right
+        ? panels.layout.regions.right
+        : panels.layout.regions.bottom,
+    );
+  const showLayoutControls = controlsPane === id;
   const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
   const [newOpen, setNewOpen] = useState(false);
 
@@ -223,35 +237,23 @@ export function Pane({
           ))}
         </div>
         <PanelDockToolbar>
-          {region === "bottom" && (
-            <PanelDockAction
-              aria-label={zh ? "切换右侧面板" : "Toggle right panel"}
-              onClick={() => panels.toggleRegion("right")}
-            >
-              <PanelRight size={16} />
-            </PanelDockAction>
-          )}
           <PanelDockAction
             className="panel-expand-action"
             disabled={!tabs.some((tab) => tab.key === active)}
             aria-label={
               expanded
                 ? zh
-                  ? region === "right"
-                    ? "还原侧栏"
-                    : "还原底部面板"
-                  : "Restore panel"
+                  ? "还原面板组"
+                  : "Restore panel group"
                 : zh
-                  ? region === "right"
-                    ? "展开侧栏"
-                    : "展开底部面板"
-                  : "Expand panel"
+                  ? "全屏面板组"
+                  : "Maximize panel group"
             }
             onClick={onExpand}
           >
             {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </PanelDockAction>
-          {region === "right" && (
+          {showLayoutControls && (
             <Tooltip
               content={zh ? "切换底栏" : "Toggle terminal drawer"}
               side="left"
@@ -260,7 +262,9 @@ export function Pane({
                 aria-label={zh ? "切换底栏" : "Toggle terminal drawer"}
                 aria-pressed={
                   panels.layout.visible.bottom &&
-                  panels.layout.expandedRegion !== "right"
+                  panels.layout.expandedRegion !== "right" &&
+                  (!expandedPane ||
+                    regionForPane(panels.layout, expandedPane) === "bottom")
                 }
                 onClick={() =>
                   window.dispatchEvent(new Event("modera:toggle-bottom-panel"))
@@ -270,16 +274,17 @@ export function Pane({
               </PanelDockAction>
             </Tooltip>
           )}
-          <PanelDockAction
-            aria-label={zh ? "收起面板" : "Hide panel"}
-            onClick={() => panels.toggleRegion(region)}
-          >
-            {region === "right" ? (
+          {showLayoutControls && (
+            <PanelDockAction
+              aria-label={zh ? "切换侧栏" : "Toggle sidebar panel"}
+              onClick={() => {
+                panels.geometry({ expandedPane: null, expandedRegion: null });
+                panels.toggleRegion("right");
+              }}
+            >
               <PanelRight size={16} />
-            ) : (
-              <PanelBottom size={16} />
-            )}
-          </PanelDockAction>
+            </PanelDockAction>
+          )}
         </PanelDockToolbar>
       </PanelDockHeader>
       {catalogError && (

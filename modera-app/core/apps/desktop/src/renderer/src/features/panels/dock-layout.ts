@@ -15,6 +15,7 @@ export interface DockLayout {
   rightRatio?: number;
   bottomRatio?: number;
   expandedRegion?: DockRegion | null;
+  expandedPane?: string | null;
   regions: Record<DockRegion, DockNode | null>;
   paneTabs: Record<string, string[]>;
   activeTabs: Record<string, string>;
@@ -35,6 +36,21 @@ export function paneIds(node: DockNode | null): string[] {
   return node.kind === "pane"
     ? [node.id]
     : [...paneIds(node.first), ...paneIds(node.second)];
+}
+
+export function topRightPane(node: DockNode | null): string | undefined {
+  if (!node) return undefined;
+  return node.kind === "pane"
+    ? node.id
+    : topRightPane(node.axis === "horizontal" ? node.second : node.first);
+}
+
+export function visibleExpandedPane(layout: DockLayout): string | null {
+  const pane = layout.expandedPane;
+  if (!pane || !layout.paneTabs[pane]?.includes(layout.activeTabs[pane] ?? ""))
+    return null;
+  const region = regionForPane(layout, pane);
+  return region && layout.visible[region] ? pane : null;
 }
 
 export function paneForTab(

@@ -1,5 +1,5 @@
 import { visibleExpandedRegion } from "./dock-region-resize";
-import { paneIds } from "./dock-layout";
+import { paneIds, visibleExpandedPane } from "./dock-layout";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -137,11 +137,13 @@ export function PersistentTabContent({
     panels.layout,
     panels.layout.expandedRegion ?? null,
   );
+  const expandedPane = visibleExpandedPane(panels.layout);
   const visible =
     panels.workspaceKey === workspaceKey &&
     Object.entries(panels.layout.activeTabs).some(
       ([pane, key]) =>
         key === tab.key &&
+        (!expandedPane || expandedPane === pane) &&
         (["right", "bottom"] as const).some(
           (region) =>
             (!expanded ||

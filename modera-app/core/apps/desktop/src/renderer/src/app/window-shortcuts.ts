@@ -7,7 +7,7 @@ type ShortcutEvent = Pick<
   | "shiftKey"
   | "isComposing"
   | "repeat"
->;
+> & { code?: string };
 
 export function windowShortcut(event: ShortcutEvent): string | undefined {
   if (
@@ -18,7 +18,10 @@ export function windowShortcut(event: ShortcutEvent): string | undefined {
     event.repeat
   )
     return undefined;
+  if (event.code === "Backquote") return "modera:toggle-bottom-panel";
   switch (event.key.toLowerCase()) {
+    case "`":
+      return "modera:toggle-bottom-panel";
     case "n":
       return "modera:new-conversation";
     case ",":

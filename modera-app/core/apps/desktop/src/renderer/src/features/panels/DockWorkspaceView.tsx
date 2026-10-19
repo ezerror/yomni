@@ -7,7 +7,11 @@ import {
 import { useTranslation } from "react-i18next";
 import { PanelResizeHandle } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
-import { type DockRegion } from "./dock-layout";
+import {
+  regionForPane,
+  visibleExpandedPane,
+  type DockRegion,
+} from "./dock-layout";
 import {
   rightRegionDragAction,
   rightRegionBounds,
@@ -43,7 +47,14 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       expandedRegion:
         typeof next === "function" ? next(requestedExpanded) : next,
     });
-  const expanded = visibleExpandedRegion(panels.layout, requestedExpanded);
+  const expandedPane = visibleExpandedPane(panels.layout);
+  const expanded = expandedPane
+    ? regionForPane(panels.layout, expandedPane)!
+    : visibleExpandedRegion(panels.layout, requestedExpanded);
+  useEffect(() => {
+    if (panels.layout.expandedPane && !expandedPane)
+      panels.geometry({ expandedPane: null });
+  }, [panels.layout.expandedPane, expandedPane]);
   useEffect(() => {
     if (
       requestedExpanded &&
@@ -59,7 +70,9 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const stopDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => stopDrag.current?.(), []);
   const rightVisible =
-    panels.layout.visible.right && !!panels.layout.regions.right;
+    panels.layout.visible.right &&
+    !!panels.layout.regions.right &&
+    !(expandedPane && expanded === "bottom");
   const bottomVisible =
     panels.layout.visible.bottom &&
     !!panels.layout.regions.bottom &&
@@ -145,6 +158,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       className="panel-workspace-layout panel-layout"
       data-resize-region={resizing ?? undefined}
       data-right-visible={rightVisible || undefined}
+      data-expanded-pane={!!expandedPane || undefined}
     >
       <div ref={upperRef} className="panel-upper">
         <div
@@ -200,12 +214,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                 <DockTreeView
                   node={panels.layout.regions.bottom!}
                   region="bottom"
-                  expanded={expanded === "bottom"}
-                  onExpand={() =>
-                    setExpanded((current) =>
-                      current === "bottom" ? null : "bottom",
-                    )
-                  }
                 />
               </div>
             </>
@@ -264,12 +272,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               <DockTreeView
                 node={panels.layout.regions.right!}
                 region="right"
-                expanded={expanded === "right"}
-                onExpand={() =>
-                  setExpanded((current) =>
-                    current === "right" ? null : "right",
-                  )
-                }
               />
             </div>
           </>

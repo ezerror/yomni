@@ -18,6 +18,7 @@ describe("window menu shortcuts", () => {
     ["b", "modera:toggle-sidebar"],
     ["r", "reload"],
     ["y", "redo"],
+    ["`", "modera:toggle-bottom-panel"],
   ])("routes Ctrl+%s to its menu action", (value, action) => {
     expect(windowShortcut({ ...key, key: value })).toBe(action);
     expect(
@@ -26,6 +27,9 @@ describe("window menu shortcuts", () => {
   });
 
   it("accepts uppercase keys but leaves native editing and palette keys alone", () => {
+    expect(windowShortcut({ ...key, key: "Process", code: "Backquote" })).toBe(
+      "modera:toggle-bottom-panel",
+    );
     expect(windowShortcut({ ...key, key: "N" })).toBe(
       "modera:new-conversation",
     );
