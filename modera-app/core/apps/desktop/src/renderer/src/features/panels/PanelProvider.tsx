@@ -92,7 +92,13 @@ const Context = createContext({
   toggleRegion: (_region: DockRegion) => {},
   showRegion: (_region: DockRegion) => {},
   focusPane: (_pane: string) => {},
-  open: (_id: string, _title: string, _resource?: string) => {},
+  open: (
+    _id: string,
+    _title: string,
+    _resource?: string,
+    _nativeSurfaceId?: string,
+    _region?: DockRegion,
+  ) => {},
   openWeb: (_url: string, _title: string): boolean => false,
   openFile: (_path: string, _title: string): boolean => false,
   openPlan: (_messageId: string, _title: string, _content: string) => {},
@@ -126,7 +132,13 @@ export function PanelProvider({
     ? "无法打开文件，请检查文件查看器是否可用。"
     : "Could not open file. Check that a file viewer is available.";
   const pending = useRef<
-    | { id: string; title: string; resource?: string; sessionId?: string }
+    | {
+        id: string;
+        title: string;
+        resource?: string;
+        sessionId?: string;
+        region?: DockRegion;
+      }
     | undefined
   >(undefined);
   const [launchError, setLaunchError] = useState("");
@@ -313,6 +325,7 @@ export function PanelProvider({
       title: string,
       resource?: string,
       nativeSurfaceId?: string,
+      region?: DockRegion,
     ) => {
       const descriptor = descriptors.find(
         (item) => item.id === id && item.slot === "panel",
@@ -330,7 +343,12 @@ export function PanelProvider({
         return;
       if (!sessionId && !descriptor.stageId && descriptor.scope !== "project") {
         if (pending.current) return;
-        pending.current = { id, title, ...(resource ? { resource } : {}) };
+        pending.current = {
+          id,
+          title,
+          ...(resource ? { resource } : {}),
+          ...(region ? { region } : {}),
+        };
         void ensureSession().catch((e) => {
           pending.current = undefined;
           setLaunchError(String(e));
@@ -372,8 +390,17 @@ export function PanelProvider({
               },
             ],
       );
-      revealTab(key);
-      setLayout((current) => openTab(current, key));
+      if (region === "right") revealRight();
+      else if (!region) revealTab(key);
+      setLayout((current) =>
+        region
+          ? moveTabToRegion(
+              openTab(showRegion(current, region), key),
+              key,
+              region,
+            )
+          : openTab(current, key),
+      );
     },
   );
   useEffect(() => {
@@ -407,7 +434,7 @@ export function PanelProvider({
     ) {
       const next = pending.current;
       pending.current = undefined;
-      open(next.id, next.title, next.resource);
+      open(next.id, next.title, next.resource, undefined, next.region);
     }
   }, [sessionId, descriptors]);
   useEffect(

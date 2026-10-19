@@ -144,7 +144,9 @@ export function PersistentTabContent({
         key === tab.key &&
         (["right", "bottom"] as const).some(
           (region) =>
-            (!expanded || expanded === region) &&
+            (!expanded ||
+              expanded === region ||
+              (expanded === "bottom" && region === "right")) &&
             panels.layout.visible[region] &&
             paneIds(panels.layout.regions[region]).includes(pane),
         ),

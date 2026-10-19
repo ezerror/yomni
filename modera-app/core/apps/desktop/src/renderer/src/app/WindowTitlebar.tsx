@@ -1,13 +1,33 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, PanelLeft } from "@modera/ui/icons";
-import { IconButton } from "@modera/ui";
+import {
+  ArrowLeft,
+  ArrowRight,
+  PanelBottom,
+  PanelLeft,
+} from "@modera/ui/icons";
+import { IconButton, Tooltip } from "@modera/ui";
 import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
 /** Window controls use Electron's native overlay (snap layouts, accessibility, OS shortcuts). */
 export function WindowTitlebar(): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const [bottomPanel, setBottomPanel] = useState({
+    enabled: false,
+    active: false,
+  });
+  const bottomLabel = i18n.language.startsWith("zh")
+    ? "切换底栏"
+    : "Toggle bottom panel";
+  useEffect(() => {
+    const update = (event: Event) =>
+      setBottomPanel((event as CustomEvent<typeof bottomPanel>).detail);
+    window.addEventListener("modera:bottom-panel-state", update);
+    window.dispatchEvent(new Event("modera:request-bottom-panel-state"));
+    return () =>
+      window.removeEventListener("modera:bottom-panel-state", update);
+  }, []);
   const [menu, setMenu] = useState("");
   const [navigation, setNavigation] = useState({
     back: false,
@@ -189,6 +209,19 @@ export function WindowTitlebar(): React.JSX.Element {
             </div>
           ))}
         </nav>
+      </div>
+      <div className="window-titlebar-layout-controls">
+        <Tooltip content={bottomLabel} side="bottom">
+          <IconButton
+            type="button"
+            aria-label={bottomLabel}
+            aria-pressed={bottomPanel.active}
+            disabled={!bottomPanel.enabled}
+            onClick={() => emit("modera:toggle-bottom-panel")}
+          >
+            <PanelBottom size={16} />
+          </IconButton>
+        </Tooltip>
       </div>
     </header>
   );

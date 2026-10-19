@@ -9,11 +9,25 @@
   background: var(--mu-soft, var(--app-bg));
 }
 .window-titlebar-controls,
+.window-titlebar-layout-controls,
 .window-titlebar-controls nav {
   display: flex;
   align-items: center;
   gap: 4px;
   -webkit-app-region: no-drag;
+}
+.window-titlebar-layout-controls {
+  margin-left: auto;
+}
+.window-titlebar-layout-controls .mu-icon-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 5px;
+}
+.window-titlebar-layout-controls .mu-icon-button[aria-pressed="true"] {
+  background: var(--mu-control);
+  color: var(--mu-ink);
 }
 .window-titlebar-menu > button {
   display: grid;

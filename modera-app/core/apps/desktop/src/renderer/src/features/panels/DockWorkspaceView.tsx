@@ -19,9 +19,11 @@ import {
 } from "./dock-region-resize";
 import { DockTreeView } from "./DockTreeView";
 import { PersistentTabContent } from "./PersistentTabContent";
+import { useBottomPanelToggle } from "./use-bottom-panel-toggle";
 import "./panels.css";
 
 export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
+  useBottomPanelToggle();
   const panels = usePanels();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -57,9 +59,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const stopDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => stopDrag.current?.(), []);
   const rightVisible =
-    panels.layout.visible.right &&
-    !!panels.layout.regions.right &&
-    (expanded === null || expanded === "right");
+    panels.layout.visible.right && !!panels.layout.regions.right;
   const bottomVisible =
     panels.layout.visible.bottom &&
     !!panels.layout.regions.bottom &&
@@ -147,18 +147,70 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     >
       <div ref={upperRef} className="panel-upper">
         <div
-          className="panel-primary"
+          className="panel-main-column"
           style={{
             display:
-              expanded === "bottom" ||
-              (expanded === "right" && rightDragWidth === null)
+              expanded === "right" && rightDragWidth === null
                 ? "none"
                 : undefined,
           }}
         >
-          {children}
+          <div
+            className="panel-primary"
+            style={{
+              display:
+                expanded === "bottom" ||
+                (expanded === "right" && rightDragWidth === null)
+                  ? "none"
+                  : undefined,
+            }}
+          >
+            {children}
+          </div>
+          {bottomVisible && (
+            <>
+              <PanelResizeHandle
+                className="panel-region-resize panel-region-resize-bottom"
+                role="separator"
+                tabIndex={0}
+                aria-label={zh ? "调整底部面板高度" : "Resize bottom panel"}
+                aria-orientation="horizontal"
+                style={{ display: expanded === "bottom" ? "none" : undefined }}
+                onPointerDown={(event) => resizeRegion("bottom", event)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setBottomRatio((value) =>
+                      Math.max(
+                        0.15,
+                        Math.min(
+                          0.72,
+                          value + (event.key === "ArrowUp" ? 0.02 : -0.02),
+                        ),
+                      ),
+                    );
+                  }
+                }}
+              />
+              <div
+                className="panel-region panel-region-bottom"
+                style={{ height: expanded ? "100%" : `${bottomRatio * 100}%` }}
+              >
+                <DockTreeView
+                  node={panels.layout.regions.bottom!}
+                  region="bottom"
+                  expanded={expanded === "bottom"}
+                  onExpand={() =>
+                    setExpanded((current) =>
+                      current === "bottom" ? null : "bottom",
+                    )
+                  }
+                />
+              </div>
+            </>
+          )}
         </div>
-        {panels.layout.regions.right && expanded !== "bottom" && (
+        {panels.layout.regions.right && (
           <>
             <PanelResizeHandle
               className="panel-region-resize"
@@ -222,45 +274,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
           </>
         )}
       </div>
-      {bottomVisible && (
-        <>
-          <PanelResizeHandle
-            className="panel-region-resize panel-region-resize-bottom"
-            role="separator"
-            tabIndex={0}
-            aria-label={zh ? "调整底部面板高度" : "Resize bottom panel"}
-            aria-orientation="horizontal"
-            onPointerDown={(event) => resizeRegion("bottom", event)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowUp" || event.key === "ArrowDown")
-                setBottomRatio((value) =>
-                  Math.max(
-                    0.15,
-                    Math.min(
-                      0.72,
-                      value + (event.key === "ArrowUp" ? 0.02 : -0.02),
-                    ),
-                  ),
-                );
-            }}
-          />
-          <div
-            className="panel-region panel-region-bottom"
-            style={{ height: expanded ? "100%" : `${bottomRatio * 100}%` }}
-          >
-            <DockTreeView
-              node={panels.layout.regions.bottom!}
-              region="bottom"
-              expanded={expanded === "bottom"}
-              onExpand={() =>
-                setExpanded((current) =>
-                  current === "bottom" ? null : "bottom",
-                )
-              }
-            />
-          </div>
-        </>
-      )}
       {panels.retained
         .filter(
           ({ workspaceKey, tab }) =>
