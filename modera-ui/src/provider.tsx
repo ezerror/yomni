@@ -28,6 +28,8 @@ export function useUi() {
   return useContext(Context);
 }
 export interface UiProviderProps {
+  /** Preserve an enclosing host palette in isolated overlay React roots. */
+  inheritTheme?: boolean;
   /** Trusted host overlay container; theme and density stay scoped to this provider. */
   portalContainer?: HTMLElement | undefined;
   children: ReactNode;
@@ -45,6 +47,7 @@ export interface UiProviderProps {
 /** Portals stay inside this scope: theme tokens never depend on document.body. */
 export function UiProvider({
   children,
+  inheritTheme = false,
   portalContainer,
   theme: themeProp,
   accent: accentProp,
@@ -68,7 +71,7 @@ export function UiProvider({
   const effectiveMotion = motion ?? configuration?.motion ?? parent.motion;
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   const variables = appearanceVariables(appearance);
-  const scopedVariables = configuration || parent === defaultContext
+  const scopedVariables = !inheritTheme && (configuration || parent === defaultContext)
     ? variables
     : Object.fromEntries([...Object.keys(variables), "--mu-muted", "--mu-success", "--mu-danger"].map(key => [key, "inherit"]));
   return (
@@ -83,11 +86,11 @@ export function UiProvider({
         data-execution-style={appearance.execution}
         data-message-style={appearance.messageStyle}
         lang={locale}
-        style={{ ...scopedVariables, "--mu-accent": accent, ...style } as unknown as CSSProperties}
+        style={{ ...scopedVariables, "--mu-accent": inheritTheme ? "inherit" : accent, ...(inheritTheme ? { colorScheme: "inherit" } : {}), ...style } as unknown as CSSProperties}
       >
         {children}
       </div>
-      {portalContainer && createPortal(<div ref={setPortal} className="mu-scope" data-theme={theme} data-density={effectiveDensity} lang={locale} style={{ ...scopedVariables, "--mu-accent": accent, ...style, pointerEvents: "none" } as unknown as CSSProperties} />, portalContainer)}
+      {portalContainer && createPortal(<div ref={setPortal} className="mu-scope" data-theme={theme} data-density={effectiveDensity} lang={locale} style={{ ...scopedVariables, "--mu-accent": inheritTheme ? "inherit" : accent, ...(inheritTheme ? { colorScheme: "inherit" } : {}), ...style, pointerEvents: "none" } as unknown as CSSProperties} />, portalContainer)}
     </Context.Provider>
   );
 }
@@ -115,3 +118,5 @@ export function useUiMotion() {
     spring: (stiffness: number, damping: number, mass: number) => reduced ? { duration: 0 } : { type: "spring" as const, stiffness, damping: damping / speed, mass: mass / (speed * speed) },
   };
 }
+
+export { readUiThemeTokens } from "./ui-theme-snapshot.js";

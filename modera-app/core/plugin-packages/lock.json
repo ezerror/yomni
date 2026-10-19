@@ -17,11 +17,11 @@
       "id": "modera.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "modera.browser-0.1.2-0dac8ed2a750.moderax",
-      "sha256": "0dac8ed2a7500957419e2f3cbc86ce3d8cbe8b1d48207f93a097c99236ff19fd",
+      "package": "modera.browser-0.1.2-6560a5996f6f.moderax",
+      "sha256": "6560a5996f6fa7436fa94a76113ee0f2dbd4a6b54f346dcca28d6cb96cc96251",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
-        "commit": "0785e0cdb4d0d2867197539ff806a3bd6676a233",
+        "commit": "2955665f2e3f961492d118f611838dea794e76d4",
         "dirty": false
       }
     },
@@ -101,11 +101,11 @@
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-e03eedfda661.moderax",
-      "sha256": "e03eedfda661079a969e2843902d701411d19182467b69943145de98cc66e1ed",
+      "package": "pal.file-manager-0.3.3-da1585c0f01f.moderax",
+      "sha256": "da1585c0f01f4bf5875226a91482d49ad976812a4e0d3dcffb7713e8ebf5d1e7",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "ddb28adb70da9153f669aae6b4e171da8bc995d6",
+        "commit": "1fddc30601dfdfe94209de38e80d100e5e77db51",
         "dirty": false
       }
     },
@@ -113,11 +113,11 @@
       "id": "pal.git",
       "version": "0.1.1",
       "directory": "git",
-      "package": "pal.git-0.1.1-90662cd984d3.moderax",
-      "sha256": "90662cd984d313cf21e27a16665106f6e987385fc3c09db862a7b4a1dac3e698",
+      "package": "pal.git-0.1.1-cd1900d5d473.moderax",
+      "sha256": "cd1900d5d473dfd06065c73b8061ef96c11d683abc2e4000836c9832ce0e38ce",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "004ce5eaba316a594cb5deee8980bc1c284024ba",
+        "commit": "d9644d1c392cc0765fa993e29b7b1b85ff731787",
         "dirty": false
       }
     },

@@ -38,4 +38,4 @@ export function FileNavigationTree({
   );
 }
 
-export { pierreThemeStyles } from "./pierre-theme-styles.js";
+export { pierreThemeStyles, pierreThemeVariables } from "./pierre-theme-styles.js";

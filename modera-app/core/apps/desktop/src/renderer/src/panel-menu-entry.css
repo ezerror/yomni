@@ -101,3 +101,9 @@ body {
 .menu-branch-open > .mu-menu-entry > .mu-menu-item {
   background: var(--mu-popup-hover);
 }
+
+.menu-control-buttons .mu-icon-button {
+  min-width: 25px;
+  min-height: 26px;
+  box-shadow: none;
+}

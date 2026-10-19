@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { UiProvider } from "@modera/ui/provider";
+import { IconButton } from "@modera/ui";
 import { Tooltip } from "@modera/ui/tooltip";
 import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
 import {
@@ -168,7 +169,23 @@ export function PanelMenuContent({
     };
   }, [choose]);
   return (
-    <UiProvider density="compact" style={request.tokens as CSSProperties}>
+    <UiProvider
+      inheritTheme
+      theme={
+        request.tokens?.["--mu-color-scheme"] === "dark"
+          ? "dark"
+          : request.tokens?.["--mu-color-scheme"] === "light"
+            ? "light"
+            : "system"
+      }
+      density="compact"
+      style={
+        {
+          ...request.tokens,
+          colorScheme: "var(--mu-color-scheme, inherit)",
+        } as CSSProperties
+      }
+    >
       <div
         className="menu-window"
         style={{
@@ -284,7 +301,9 @@ export function PanelMenuContent({
                             <output>{item.controls!.value}</output>
                           )}
                           <Tooltip content={button.label}>
-                            <button
+                            <IconButton
+                              variant="ghost"
+                              size="icon"
                               type="button"
                               aria-label={button.label}
                               disabled={item.disabled || button.disabled}
@@ -297,7 +316,7 @@ export function PanelMenuContent({
                               ) : (
                                 <RefreshCw size={15} />
                               )}
-                            </button>
+                            </IconButton>
                           </Tooltip>
                         </span>
                       ))}
