@@ -148,10 +148,7 @@
   font-family: var(--mu-code-font, ui-monospace, Consolas, monospace);
   font-size: var(--mu-code-size, 12px);
   line-height: var(--mu-content-line-height, 1.75);
-  background: light-dark(
-    #f8fafc,
-    color-mix(in srgb, #f8fafc 12%, var(--mu-card))
-  );
+  background: var(--mu-soft);
   padding: 10px 12px;
   max-height: 340px;
   overflow: auto;
@@ -266,10 +263,7 @@
   text-align: left;
   color: var(--mu-muted);
   font-weight: 500;
-  background: light-dark(
-    #f8fafc,
-    color-mix(in srgb, #f8fafc 12%, var(--mu-card))
-  );
+  background: var(--mu-soft);
   position: sticky;
   top: 0;
 }
@@ -373,10 +367,7 @@
   border-bottom: 1px solid light-dark(#edf0f5, var(--mu-line));
 }
 .mu-result-data-row:nth-child(even) {
-  background: light-dark(
-    #fafbfd,
-    color-mix(in srgb, #fafbfd 12%, var(--mu-card))
-  );
+  background: var(--mu-soft);
 }
 .mu-result-data-row:last-child {
   border-bottom: 0;
@@ -397,10 +388,7 @@ pre.mu-result-text-block {
   font-family: var(--mu-code-font, ui-monospace, Consolas, monospace);
   font-size: calc(var(--mu-code-size, 12px) - 1px);
   line-height: var(--mu-content-line-height, 1.85);
-  background: light-dark(
-    #f7f9fc,
-    color-mix(in srgb, #f7f9fc 12%, var(--mu-card))
-  );
+  background: var(--mu-soft);
   border: 1px solid light-dark(#edf0f5, var(--mu-line));
   border-radius: 8px;
   padding: 12px 14px;

@@ -313,7 +313,7 @@
 .markdown pre {
   padding: 14px 18px;
   border-radius: 10px;
-  background: light-dark(#f6f8fa, var(--surface-hover));
+  background: var(--mu-soft);
   overflow: auto;
 }
 .markdown code {
@@ -495,7 +495,7 @@
 .markdown :not(pre) > code {
   font: var(--font-code) / 1.6 var(--font-code-family);
   color: light-dark(#414750, var(--text-secondary));
-  background: light-dark(#f0f2f5, var(--surface-hover));
+  background: var(--mu-soft);
   border: 0;
   padding: 1px 5px;
   border-radius: 4px;
@@ -519,20 +519,20 @@
   line-height: 1.7;
 }
 .markdown .markdown-table-scroll th {
-  background: light-dark(#f6f7f9, var(--surface-hover));
+  background: var(--mu-soft);
   color: var(--text);
   font-size: var(--font-small, 12px);
   font-weight: 600;
   letter-spacing: 0;
   border: 0;
-  border-bottom: 1px solid light-dark(#dfe7f2, var(--border-strong));
+  border-bottom: 1px solid var(--border-strong);
   padding: 11px 15px;
   text-align: left;
   white-space: nowrap;
 }
 .markdown .markdown-table-scroll td {
   border: 0;
-  border-bottom: 1px solid light-dark(#edf1f7, var(--border-strong));
+  border-bottom: 1px solid var(--border-strong);
   padding: 11px 15px;
   color: var(--text-secondary);
   min-width: 95px;
@@ -541,7 +541,7 @@
   border-bottom: 0;
 }
 .markdown-table-scroll tbody tr:hover td {
-  background: light-dark(#f7f8fa, var(--surface-hover));
+  background: var(--mu-soft);
 }
 .markdown-code {
   margin: calc(var(--markdown-space) * 4) 0 calc(var(--markdown-space) * 5);
@@ -554,7 +554,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 13px;
-  background: light-dark(#f1f3f5, var(--surface-hover));
+  background: var(--mu-soft);
   border-bottom: 1px solid var(--border);
   font-size: var(--font-small, 12px);
   color: light-dark(#7c8ba1, var(--text-muted));
@@ -584,7 +584,7 @@
 .markdown .markdown-code pre {
   margin: 0;
   border-radius: 0;
-  background: light-dark(#f7f8fa, var(--surface-hover));
+  background: var(--mu-soft);
   padding: 15px 17px;
   color: light-dark(#343b45, var(--text));
   font-family: var(--font-code-family);

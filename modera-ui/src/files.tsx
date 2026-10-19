@@ -37,3 +37,5 @@ export function FileNavigationTree({
     />
   );
 }
+
+export { pierreThemeStyles } from "./pierre-theme-styles.js";
