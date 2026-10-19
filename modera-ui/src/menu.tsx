@@ -106,7 +106,7 @@ export function MenuAction({
         className={cx("mu-menu-item", danger && "mu-menu-item-danger")}
         onClick={onSelect}
       >
-        {icon}
+        <span className="mu-menu-icon-slot" aria-hidden="true">{icon}</span>
         <span>{children}</span>
         {shortcut && <kbd>{shortcut}</kbd>}
       </button>
@@ -250,7 +250,7 @@ export function MenuItems({
               }
             }}
           >
-            {item.icon != null && <MenuIcon icon={item.icon} />}
+            <span className="mu-menu-icon-slot" aria-hidden="true">{item.icon != null && <MenuIcon icon={item.icon} />}</span>
             <span>{item.label}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.checked && <Check size={15} />}
