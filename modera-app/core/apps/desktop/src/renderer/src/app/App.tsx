@@ -77,8 +77,10 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!projects.snapshot || initialized.current) return;
     initialized.current = true;
+    // Recents is a list filter, not a workspace. Keep the persisted active
+    // project so its saved conversation can restore before any explicit navigation.
+    if (scope === "recent") return;
     const saved =
-      scope === "recent" ||
       scope === "independent" ||
       projects.snapshot.items.some((item) => item.id === scope)
         ? scope
