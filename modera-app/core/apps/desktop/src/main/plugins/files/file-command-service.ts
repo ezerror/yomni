@@ -1,4 +1,5 @@
 import { registerFileChatCommand } from "./file-chat-command";
+import { saveFileAs } from "./file-save-as";
 import { FileWatchService, pollFileChanges } from "./file-watch-service";
 import { randomUUID } from "node:crypto";
 import {
@@ -70,6 +71,50 @@ export class FileCommandService {
       this.importChatFile,
     );
     runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
+    runtime.commands.register(
+      "files",
+      [
+        {
+          id: "files.save-as",
+          title: "Save file as",
+          visibility: "public",
+          readOnly: false,
+          requiredPermissions: ["fs.read", "fs.write"],
+          inputSchema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["path", "expectedVersion"],
+            properties: {
+              path: { type: "string", minLength: 1, maxLength: 4096 },
+              expectedVersion: {
+                type: "string",
+                minLength: 1,
+                maxLength: 2048,
+              },
+              content: { type: "string", maxLength: MAX_TEXT_BYTES },
+            },
+          },
+          run: (input, execution) =>
+            saveFileAs(
+              input as {
+                path: string;
+                expectedVersion: string;
+                content?: string;
+              },
+              execution,
+              AbortSignal.any([execution.context.signal, this.grants.signal]),
+              () =>
+                this.policy.authorize(
+                  (input as { path: string }).path,
+                  false,
+                  execution,
+                ),
+            ),
+        },
+      ],
+      new AbortController().signal,
+      true,
+    );
     runtime.commands.register(
       "fs",
       FILE_COMMAND_DEFINITIONS.map((definition) => ({
