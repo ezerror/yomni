@@ -7,6 +7,8 @@ import { HighlightPool } from "./HighlightPool";
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import uiCss from "@pal/ui/styles.css";
+// @ts-expect-error Text CSS imports do not expand styles.css @import rules.
+import menuCss from "@pal/ui/menu.css";
 // @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
 import markdownCss from "@pal/ui/markdown.css";
 export default function FileManagerPanel(
@@ -25,6 +27,7 @@ export default function FileManagerPanel(
     <>
       <style>
         {uiCss +
+          menuCss +
           markdownCss +
           css
             .replaceAll(":root", ":host")
