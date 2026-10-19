@@ -48,7 +48,7 @@ export const FilePane = React.memo(function FilePane({
       target.scrollLeft = position.left;
     });
     return () => cancelAnimationFrame(frame);
-  }, [visible, tab.preview, tab.file.version]);
+  }, [visible, tab.preview, tab.editorRevision]);
   useEffect(() => () => clearTimeout(scrollTimer.current), []);
   const onChange = useCallback(
     (content: string) =>
@@ -136,6 +136,7 @@ export const FilePane = React.memo(function FilePane({
           <div className="file-editor-pane" hidden={tab.preview}>
             <FileEditor
               key={tab.editorRevision ?? 0}
+              documentKey={tab.editorRevision ?? 0}
               autoFocus={!!tab.editorRevision && visible}
               file={tab.file}
               value={tab.content}

@@ -24,6 +24,10 @@ export function applyDiskSnapshot(tab: FileTab, disk: FileData): FileTab {
     file: disk,
     saved: disk.content,
     content: dirty ? tab.content : disk.content,
+    editorRevision:
+      !dirty && tab.content !== disk.content
+        ? (tab.editorRevision ?? 0) + 1
+        : tab.editorRevision,
     conflict: undefined,
     externalChange: undefined,
   };

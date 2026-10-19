@@ -1,5 +1,7 @@
+import { FileOpenControl, type OpenAction } from "./FileOpenControl";
+import { useAutosave } from "./state/use-autosave";
 import { useFileContextActions } from "./state/use-file-context-actions";
-import { useDefaultAppIcon } from "./state/use-default-app-icon";
+import { useDefaultApplication } from "./state/use-default-application";
 import { isSaveConflict, saveErrorText } from "./state/save-error";
 import {
   applyDiskSnapshot,
@@ -14,10 +16,10 @@ import { useSlots } from "@pal/plugin-sdk/react";
 import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
-import { operationErrorDetail } from "@pal/contracts";
+import { operationErrorDetail, operationErrorNotice } from "@pal/contracts";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
-import { Menu, Tooltip, UiProvider } from "@pal/ui";
+import { Menu, Tooltip } from "@pal/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
@@ -35,12 +37,7 @@ import {
   type FileTab,
 } from "./state/file-tabs";
 
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
-import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
-import { ArrowSquareOutIcon as ExternalLink } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { FileIcon as File } from "@phosphor-icons/react/dist/csr/File";
-import { FileCodeIcon as FileCode2 } from "@phosphor-icons/react/dist/csr/FileCode";
 import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/csr/FolderOpen";
@@ -51,7 +48,6 @@ import { SidebarSimpleIcon as PanelRightClose } from "@phosphor-icons/react/dist
 import { SidebarSimpleIcon as PanelRightOpen } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { FloppyDiskIcon as Save } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { DotsThreeIcon as More } from "@phosphor-icons/react/dist/csr/DotsThree";
@@ -190,6 +186,7 @@ export default function App({
   const [collapsed, setCollapsed] = useState(false);
   const [busy, setBusy] = useState(false);
   const operations = useRef(0);
+  const savingPaths = useRef(new Map<string, number>());
   const [message, setMessage] = useState("");
   useLiveFiles({
     api,
@@ -236,8 +233,7 @@ export default function App({
   const [treeSettling, setTreeSettling] = useState(false);
   const treeDragRef = useRef<TreeDrag | undefined>(undefined);
   const treeHoldTimer = useRef<number | undefined>(undefined);
-  const [openMenu, setOpenMenu] = useState(false);
-  const defaultAppIcon = useDefaultAppIcon(
+  const defaultApp = useDefaultApplication(
     api,
     file?.path,
     active && data?.canOpenExternally !== false,
@@ -249,6 +245,7 @@ export default function App({
   useEffect(() => {
     activeBinding.current = active;
     operations.current = 0;
+    savingPaths.current.clear();
     setBusy(false);
     setTabMenu(undefined);
     ++bindingRevision.current;
@@ -397,7 +394,11 @@ export default function App({
       ),
     );
   }, [data?.resourceFile?.path, data?.resourceFile?.version]);
-  const run = async (id: string, value: Record<string, unknown>) => {
+  const run = async (
+    id: string,
+    value: Record<string, unknown>,
+    options: { quiet?: boolean; toastError?: boolean } = {},
+  ) => {
     const revision = bindingRevision.current;
     const readRequest = id === "read" ? ++readSequence.current : 0;
     const savingFile =
@@ -412,6 +413,11 @@ export default function App({
         ?.conflict
     )
       return false;
+    if (id === "save") {
+      const path = String(value.path);
+      if (savingPaths.current.has(path)) return false;
+      savingPaths.current.set(path, revision);
+    }
     if (id === "read") {
       const existing = tabs.current.current.tabs.find(
         (t) => t.file.path === value.path,
@@ -425,7 +431,7 @@ export default function App({
       ++operations.current;
       setBusy(true);
     }
-    setMessage("");
+    if (!options.quiet) setMessage("");
     try {
       let operation =
         id === "read"
@@ -482,7 +488,7 @@ export default function App({
           tabs.update((s) => moveTabs(s, result.removed!, result.path));
         }
       }
-      if (id === "save")
+      if (id === "save" && !options.quiet)
         void api.toast
           .show({ text: zh ? "已保存" : "Saved", level: "success" })
           .catch(() => {});
@@ -519,14 +525,135 @@ export default function App({
           void api.toast
             .show({ text: saveErrorText(e, snapshot.locale), level: "error" })
             .catch(() => {});
+        } else if (options.toastError) {
+          console.error("File action failed", e);
+          void api.toast
+            .show({
+              text: operationErrorNotice(e, snapshot.locale).description,
+              level: "error",
+            })
+            .catch(() => {});
         } else setMessage(operationErrorDetail(e));
       }
       return false;
     } finally {
+      if (
+        id === "save" &&
+        savingPaths.current.get(String(value.path)) === revision
+      )
+        savingPaths.current.delete(String(value.path));
       if (id !== "read" && revision === bindingRevision.current) {
         --operations.current;
         setBusy(operations.current > 0);
       }
+    }
+  };
+  useAutosave({
+    active,
+    state: tabs.state,
+    current: tabs.current,
+    isBusy: () => operations.current > 0,
+    save: (tab) =>
+      run(
+        "save",
+        {
+          path: tab.file.path,
+          content: tab.content,
+          version: tab.file.version,
+        },
+        { quiet: true },
+      ),
+  });
+  const openAction = async (action: OpenAction, opener?: string) => {
+    const source = tabs.current.current.tabs.find(
+      (tab) => tab.file.path === tabs.current.current.selected,
+    );
+    if (!source || !activeBinding.current || operations.current > 0) return;
+    const revision = bindingRevision.current;
+    try {
+      if (
+        action === "save-as" ||
+        action === "default" ||
+        action === "application"
+      ) {
+        if (source.conflict) {
+          void api.toast
+            .show({
+              text: zh ? "请先处理文件冲突" : "Resolve the file conflict first",
+              level: "error",
+            })
+            .catch(() => {});
+          return;
+        }
+        if (
+          source.content !== source.saved &&
+          !(await run(
+            "save",
+            {
+              path: source.file.path,
+              content: source.content,
+              version: source.file.version,
+            },
+            { quiet: true },
+          ))
+        )
+          return;
+      }
+      if (!activeBinding.current || revision !== bindingRevision.current)
+        return;
+      if (action === "save-as") {
+        const target = (
+          await api.dialog.prompt({
+            title: zh ? "另存为" : "Save as",
+            label: zh ? "项目内新路径" : "New path in project",
+            initialValue: source.file.path,
+          })
+        )?.trim();
+        if (
+          !target ||
+          !activeBinding.current ||
+          revision !== bindingRevision.current
+        )
+          return;
+        // Existing exclusive copy preserves binary formats, permissions and no-overwrite checks.
+        if (
+          await run(
+            "context-action",
+            { path: source.file.path, action: "paste", target, move: false },
+            { toastError: true },
+          )
+        )
+          void api.toast
+            .show({ text: zh ? "副本已保存" : "Copy saved", level: "success" })
+            .catch(() => {});
+      } else {
+        await api.commands.execute(
+          action === "terminal"
+            ? "pal.file-manager.context-action"
+            : "pal.file-manager.open",
+          action === "terminal"
+            ? { path: source.file.path, action: "terminal" }
+            : {
+                path: source.file.path,
+                opener:
+                  action === "default"
+                    ? "default"
+                    : action === "folder"
+                      ? "folder"
+                      : opener,
+              },
+        );
+      }
+    } catch (error) {
+      if (!activeBinding.current || revision !== bindingRevision.current)
+        return;
+      console.error("File open action failed", error);
+      void api.toast
+        .show({
+          text: operationErrorNotice(error, snapshot.locale).description,
+          level: "error",
+        })
+        .catch(() => {});
     }
   };
   const resolvingConflict = useRef(false);
@@ -845,14 +972,6 @@ export default function App({
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [contextMenu]);
-  useEffect(() => {
-    if (!openMenu) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMenu(false);
-    };
-    addEventListener("keydown", close);
-    return () => removeEventListener("keydown", close);
-  }, [openMenu]);
   // Only expose entries reachable from the latest directory listings. Old renamed
   // or removed subtrees must not reappear just because their cache still exists.
   const treeEntries = useMemo(() => {
@@ -975,10 +1094,44 @@ export default function App({
               <Search />
             </button>
           </Tooltip>
+          {file &&
+            !file.readOnly &&
+            !selectedTab?.conflict &&
+            isMarkdown(file.path) && (
+              <Tooltip
+                content={
+                  preview
+                    ? zh
+                      ? "查看源代码"
+                      : "View source"
+                    : zh
+                      ? "预览文件"
+                      : "Preview file"
+                }
+              >
+                <button
+                  className="file-preview-toggle"
+                  onClick={() => setPreview(!preview)}
+                >
+                  <Code2 />
+                  {preview
+                    ? zh
+                      ? "查看源代码"
+                      : "View source"
+                    : zh
+                      ? "预览"
+                      : "Preview"}
+                </button>
+              </Tooltip>
+            )}
           {!file?.external && (
             <>
               <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-                <button onClick={() => setCollapsed(!collapsed)}>
+                <button
+                  aria-label={zh ? "切换目录树" : "Toggle tree"}
+                  aria-pressed={!collapsed}
+                  onClick={() => setCollapsed(!collapsed)}
+                >
                   {collapsed ? (
                     treeSide === "left" ? (
                       <PanelLeftOpen />
@@ -996,140 +1149,19 @@ export default function App({
           )}
 
           {file && (
-            <div className="open-wrap">
-              <button
-                className="open-trigger"
-                aria-haspopup="menu"
-                aria-expanded={openMenu}
-                onClick={() => setOpenMenu((value) => !value)}
-              >
-                <ExternalLink />
-                {zh ? "打开" : "Open"}
-                <ChevronDown />
-              </button>
-              {openMenu && (
-                <>
-                  <button
-                    className="open-dismiss"
-                    aria-label={zh ? "关闭菜单" : "Close menu"}
-                    onClick={() => setOpenMenu(false)}
-                  />
-                  <div className="open-menu" role="menu">
-                    {data?.canOpenExternally !== false && (
-                      <>
-                        {(data?.openers || []).map((opener) => (
-                          <button
-                            key={opener.id}
-                            role="menuitem"
-                            onClick={() => {
-                              void run("open", {
-                                path: file.path,
-                                opener: opener.id,
-                              });
-                              setOpenMenu(false);
-                            }}
-                          >
-                            <FileCode2 />
-                            {opener.label}
-                          </button>
-                        ))}
-                        <button
-                          role="menuitem"
-                          onClick={() => {
-                            void run("open", {
-                              path: file.path,
-                              opener: "default",
-                            });
-                            setOpenMenu(false);
-                          }}
-                        >
-                          {defaultAppIcon ? (
-                            <img
-                              src={defaultAppIcon}
-                              alt=""
-                              width={16}
-                              height={16}
-                              style={{ flexShrink: 0, objectFit: "contain" }}
-                            />
-                          ) : (
-                            <File />
-                          )}
-                          {zh ? "默认应用" : "Default app"}
-                        </button>
-                        <hr />
-                        <button
-                          role="menuitem"
-                          onClick={() => {
-                            void run("open", {
-                              path: file.path,
-                              opener: "folder",
-                            });
-                            setOpenMenu(false);
-                          }}
-                        >
-                          <FolderOpen />
-                          {zh ? "打开所在文件夹" : "Show in folder"}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(file.path);
-                        setOpenMenu(false);
-                      }}
-                    >
-                      <Copy />
-                      {zh ? "复制路径" : "Copy path"}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+            <FileOpenControl
+              key={file.path}
+              api={api}
+              file={file}
+              active={active}
+              busy={busy}
+              zh={zh}
+              canOpen={data?.canOpenExternally !== false}
+              application={defaultApp}
+              openers={data?.openers ?? []}
+              onAction={openAction}
+            />
           )}
-          {file &&
-            !file.readOnly &&
-            !selectedTab?.conflict &&
-            isMarkdown(file.path) && (
-              <div className="segmented">
-                <button
-                  className={!preview ? "selected" : ""}
-                  onClick={() => setPreview(false)}
-                >
-                  <Code2 />
-                  {zh ? "编辑" : "Edit"}
-                </button>
-                <button
-                  className={preview ? "selected" : ""}
-                  onClick={() => setPreview(true)}
-                >
-                  {zh ? "预览" : "Preview"}
-                </button>
-              </div>
-            )}
-          <button
-            className="save"
-            disabled={
-              !dirty ||
-              busy ||
-              !!selectedTab?.conflict ||
-              file?.external ||
-              file?.readOnly
-            }
-            onClick={() =>
-              file &&
-              run("save", { path: file.path, content, version: file.version })
-            }
-          >
-            <Save />
-            {file?.external || file?.readOnly
-              ? zh
-                ? "只读"
-                : "Read only"
-              : zh
-                ? "保存"
-                : "Save"}
-          </button>
         </div>
       </nav>
       <div className="file-workbench">

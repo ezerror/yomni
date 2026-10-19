@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { PluginFrontendApi } from "@pal/contracts";
 
-type CachedIcon = { icon?: string; expires: number };
+export type DefaultApp = { name: string; icon?: string };
+type CachedIcon = { application?: DefaultApp; expires: number };
 
 /** Prefetch on selection and share in-flight queries for the same file type. */
-export function useDefaultAppIcon(
+export function useDefaultApplication(
   api: Pick<PluginFrontendApi, "commands">,
   path: string | undefined,
   enabled: boolean,
-): string | undefined {
+): DefaultApp | undefined {
   const cache = useRef(new Map<string, CachedIcon>());
   const pending = useRef(new Map<string, Promise<CachedIcon>>());
-  const [resolved, setResolved] = useState<{ key: string; icon?: string }>();
+  const [resolved, setResolved] = useState<{
+    key: string;
+    application?: DefaultApp;
+  }>();
   const name = path?.split(/[\\/]/).pop() ?? "";
   const dot = name.lastIndexOf(".");
   const key = dot >= 0 ? name.slice(dot).toLowerCase() : "";
@@ -21,17 +25,21 @@ export function useDefaultAppIcon(
     let active = true;
     const cached = cache.current.get(key);
     if (cached && cached.expires > Date.now()) {
-      setResolved({ key, icon: cached.icon });
+      setResolved({ key, application: cached.application });
       return;
     }
     let request = pending.current.get(key);
     if (!request) {
-      request = api.commands.execute<{ defaultApplication?: { icon?: string } }>(
-        "pal.file-manager.default-application", { path },
-      ).then((response): CachedIcon => ({
-        icon: response?.defaultApplication?.icon,
-        expires: Date.now() + 5 * 60_000,
-      })).catch((): CachedIcon => ({ expires: Date.now() + 15_000 }));
+      request = api.commands
+        .execute<{ defaultApplication?: DefaultApp }>(
+          "pal.file-manager.default-application",
+          { path },
+        )
+        .then((response): CachedIcon => ({
+          application: response?.defaultApplication,
+          expires: Date.now() + 5 * 60_000,
+        }))
+        .catch((): CachedIcon => ({ expires: Date.now() + 15_000 }));
       pending.current.set(key, request);
       void request.then((value) => {
         pending.current.delete(key);
@@ -41,12 +49,18 @@ export function useDefaultAppIcon(
       });
     }
     void request.then((value) => {
-      if (active) setResolved({ key, icon: value.icon });
+      if (active) setResolved({ key, application: value.application });
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [api, path, key, enabled]);
 
   if (!enabled) return;
   const cached = cache.current.get(key);
-  return cached ? cached.icon : resolved?.key === key ? resolved.icon : undefined;
+  return cached
+    ? cached.application
+    : resolved?.key === key
+      ? resolved.application
+      : undefined;
 }

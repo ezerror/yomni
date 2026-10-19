@@ -123,3 +123,19 @@ test("rename carries the reviewed snapshot to the new path", () => {
   assert.equal(state.tabs[0].conflict.disk.path, "renamed.txt");
   assert.equal(resolveConflict(state.tabs[0], "edit").file.path, "renamed.txt");
 });
+
+test("save acknowledgements retain the editor session; external reloads advance it", () => {
+  const tab = { ...draft(), editorRevision: 4 };
+  const saved = savedTab(
+    { selected: "a.txt", tabs: [tab] },
+    "a.txt",
+    "2",
+    "my edits",
+  ).tabs[0];
+  assert.equal(saved.editorRevision, 4);
+  const refreshed = applyDiskSnapshot(saved, file("external", "3"));
+  assert.equal(refreshed.editorRevision, 5);
+  assert.equal(refreshed.content, "external");
+  const rewritten = applyDiskSnapshot(saved, file("my edits", "3"));
+  assert.equal(rewritten.editorRevision, 4);
+});

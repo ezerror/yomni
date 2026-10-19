@@ -343,95 +343,12 @@ nav {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.open-wrap {
-  position: relative;
-  flex: none;
-}
-.open-trigger {
-  height: 30px;
-  gap: 5px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-}
-.open-trigger svg:first-child {
-  width: 14px;
-}
-.open-trigger svg:last-child {
-  width: 12px;
-}
-.open-dismiss {
-  position: fixed;
-  inset: 0;
-  z-index: 14;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  cursor: default;
-}
-.open-dismiss:hover {
-  background: transparent !important;
-}
-.open-menu {
-  position: absolute;
-  z-index: 15;
-  top: calc(100% + 5px);
-  right: 0;
-  width: 190px;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg);
-  box-shadow: 0 10px 34px #0004;
-}
-.open-menu button {
-  width: 100%;
-  height: 32px;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 0 9px;
-}
-.open-menu hr {
-  height: 1px;
-  margin: 4px;
-  border: 0;
-  background: var(--border);
-}
 .file-title strong {
   font-weight: 600;
 }
 .file-title span {
   font-size: 11px;
   color: var(--muted);
-}
-.segmented {
-  display: flex;
-  background: var(--surface2);
-  padding: 2px;
-  border-radius: 7px;
-}
-.segmented button {
-  height: 26px;
-  padding: 0 8px;
-  gap: 4px;
-  font-size: 12px;
-}
-.segmented button.selected {
-  background: var(--bg);
-  box-shadow: 0 1px 2px #0002;
-}
-.segmented svg {
-  width: 13px;
-}
-.save {
-  width: auto !important;
-  padding: 0 9px !important;
-  gap: 5px;
-  background: var(--accent-fg);
-  color: #fff;
-}
-.save:hover:not(:disabled) {
-  filter: brightness(0.96);
-  background: var(--accent-fg);
 }
 .content {
   min-height: 0;
@@ -622,12 +539,6 @@ nav {
   display: none;
 }
 @media (max-width: 520px) {
-  .segmented button {
-    font-size: 0;
-  }
-  .segmented svg {
-    margin: 0;
-  }
   .file-title span {
     display: none;
   }
@@ -839,63 +750,102 @@ nav {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 2px;
+  gap: 6px;
   height: 32px;
-  padding: 1px 5px;
+  padding: 0;
   min-height: 32px;
-  border: 1px solid var(--mu-line, #e3e6eb);
-  border-radius: 999px;
-  background: var(--mu-page, #fff);
+  border: 0;
+  background: transparent;
   box-shadow: none;
 }
 .file-actions > button,
-.file-actions > .mu-menu-host > .mu-menu-trigger,
-.file-actions .open-trigger,
-.file-actions .segmented button {
-  min-height: 28px;
-  height: 28px;
-}
-.file-actions > button:not(.save),
 .file-actions > .mu-menu-host > .mu-menu-trigger {
-  width: 28px;
+  min-height: 32px;
+  height: 32px;
+  width: 32px;
   padding: 0;
   border-radius: 50%;
-}
-.file-actions .open-trigger svg {
-  width: 16px;
-  height: 16px;
 }
 .file-actions button {
   border: 0;
   background: transparent;
 }
+.file-actions > button,
+.file-actions > .mu-menu-host > .mu-menu-trigger {
+  border: 1px solid var(--mu-line);
+  background: var(--mu-page);
+}
+.file-actions > .mu-menu-host {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.file-actions > .mu-menu-host > .mu-menu-trigger {
+  position: static;
+  transform: none;
+  opacity: 1;
+}
 .file-actions button:hover:not(:disabled),
 .file-actions button[aria-pressed="true"],
-.file-actions button[aria-expanded="true"],
-.file-actions .segmented button.selected {
-  background: var(--mu-soft, #f0f3f7);
+.file-actions button[aria-expanded="true"] {
+  background: var(--mu-soft);
 }
 .file-actions button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 .file-actions button:focus-visible {
-  outline: 2px solid var(--mu-accent, #6d64cd);
+  outline: 2px solid var(--mu-accent);
   outline-offset: 1px;
 }
-.file-actions .save {
-  color: inherit;
+.file-actions > .file-preview-toggle {
+  width: auto;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 999px;
 }
-.file-actions .save:not(:disabled) {
-  color: var(--mu-accent, #6d64cd);
+.file-actions button[aria-pressed="true"] {
+  color: var(--mu-accent);
 }
-.file-actions .segmented {
-  background: transparent;
+.file-open-control {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 32px;
+  padding: 1px;
+  border: 1px solid var(--mu-line);
+  background: var(--mu-page);
+  border-radius: 999px;
+  overflow: visible;
+}
+.file-open-control .file-open-default {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  gap: 6px;
+  border-radius: 999px 0 0 999px;
+}
+.file-open-control img {
+  object-fit: contain;
+  flex: none;
+}
+.file-open-control .mu-menu-host {
+  height: 28px;
+  border-left: 1px solid var(--mu-line);
+}
+.file-open-control .mu-menu-trigger {
+  position: static;
+  transform: none;
+  opacity: 1;
+  width: 24px;
+  height: 28px;
+  min-height: 28px;
+  border-radius: 0 999px 999px 0;
   padding: 0;
 }
-.file-actions .segmented .selected {
-  background: var(--mu-soft, #f0f3f7);
-  box-shadow: none;
+.file-open-control .mu-menu-trigger svg {
+  width: 13px;
+  height: 13px;
 }
 .file-breadcrumbs {
   display: flex;

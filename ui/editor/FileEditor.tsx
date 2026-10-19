@@ -29,6 +29,7 @@ export const FileEditor = React.memo(function FileEditor({
   dark,
   readOnly = false,
   autoFocus = false,
+  documentKey = file.version,
 }: {
   file: { path: string; version: string };
   value: string;
@@ -36,6 +37,7 @@ export const FileEditor = React.memo(function FileEditor({
   dark: boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
+  documentKey?: string | number;
 }) {
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -58,8 +60,8 @@ export const FileEditor = React.memo(function FileEditor({
       ),
     [],
   );
-  // Do not feed editor change events back into its live document. A new disk
-  // version is an explicit commit/reload boundary, just as in the old editor.
+  // Do not feed change events or save acknowledgements back into the live
+  // document. Only an external reload/resolution changes its document key.
   const source = useMemo(() => {
     const detected = getFiletypeFromFileName(file.path);
     // Keep the shipped renderer within the host asset limit. C-family files
@@ -70,13 +72,13 @@ export const FileEditor = React.memo(function FileEditor({
         : (languageAliases[detected] ?? detected);
     return {
       name: file.path,
-      cacheKey: `${file.path}:${file.version}`,
+      cacheKey: `${file.path}:${documentKey}:${file.version}`,
       contents: value,
       lang: Object.hasOwn(bundledLanguages, language)
         ? language
         : ("text" as const),
     };
-  }, [file.path, file.version]);
+  }, [file.path, documentKey]);
   const options = useMemo(
     () => ({
       theme: { light: "pierre-light", dark: "pierre-dark" },
@@ -92,7 +94,7 @@ export const FileEditor = React.memo(function FileEditor({
     <EditProvider createEditor={createEditor}>
       <Virtualizer className="editor-host">
         <File
-          key={`${file.path}:${file.version}`}
+          key={`${file.path}:${documentKey}`}
           file={source}
           options={options}
           edit={!readOnly}
