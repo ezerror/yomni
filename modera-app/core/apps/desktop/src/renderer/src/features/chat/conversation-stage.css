@@ -52,7 +52,7 @@
 }
 .embedded-stage-region {
   position: absolute;
-  inset: 52px 0 0;
+  inset: var(--workspace-header-height, 52px) 0 0;
   overflow: hidden;
 }
 .stage-surface {
@@ -72,7 +72,7 @@
   flex-direction: column;
 }
 .immersive-stage > .topbar {
-  height: 52px;
+  height: var(--workspace-header-height, 52px);
   flex: none;
 }
 .immersive-stage > .messages {

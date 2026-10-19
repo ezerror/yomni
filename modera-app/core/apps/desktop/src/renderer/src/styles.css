@@ -184,7 +184,7 @@ select:focus-visible {
   display: grid;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 52px minmax(0, 1fr) auto;
+  grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr) auto;
   min-width: 0;
   overflow: hidden;
 }
@@ -235,7 +235,7 @@ select:focus-visible {
   position: relative;
   overflow: clip;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 52px minmax(0, 1fr) auto;
+  grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr) auto;
 }
 .workspace.canvas-only-workbench > .topbar .mu-chat-topbar-actions {
   display: none;
@@ -438,7 +438,7 @@ body:has(.native-workbench) {
 .native-detail-shell {
   position: absolute;
   right: 12px;
-  top: 64px;
+  top: calc(var(--workspace-header-height, 52px) + 12px);
   bottom: 12px;
   width: var(--native-detail-width, 480px);
   z-index: 3;
@@ -563,7 +563,7 @@ body:has(.native-workbench) {
   margin-bottom: 6px;
 }
 .native-workbench:not(.native-conversation-empty) {
-  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
 }
 .native-detail-shell > .conversation-scroller {
   flex: 1;
@@ -635,14 +635,14 @@ body:has(.native-workbench) {
 }
 @media (max-width: 760px) {
   .workspace.native-workbench {
-    grid-template-rows: 52px minmax(0, 1fr) auto;
+    grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr) auto;
   }
   .native-workbench.native-detail-open > .native-conversation-graph {
     margin-right: 0;
     visibility: hidden;
   }
   .native-detail-shell {
-    top: 64px;
+    top: calc(var(--workspace-header-height, 52px) + 12px);
     bottom: 12px;
     left: 12px;
     right: 12px;
@@ -659,7 +659,9 @@ body:has(.native-workbench) {
 @media (max-width: 760px) {
   .workspace.native-conversation-view {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 52px minmax(180px, 36%) minmax(0, 1fr) auto;
+    grid-template-rows:
+      var(--workspace-header-height, 52px) minmax(180px, 36%)
+      minmax(0, 1fr) auto;
   }
   .native-conversation-graph {
     grid-column: 1;
@@ -676,13 +678,13 @@ body:has(.native-workbench) {
     grid-row: 4;
   }
   .workspace.native-conversation-empty {
-    grid-template-rows: 52px minmax(0, 1fr);
+    grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
   }
   .native-conversation-empty > .composer-with-accessory {
     grid-row: 2;
   }
   .workspace.native-workbench {
-    grid-template-rows: 52px minmax(0, 1fr);
+    grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
   }
 }
 .topbar {
@@ -696,11 +698,11 @@ body:has(.native-workbench) {
 }
 .workspace.new-conversation {
   display: grid;
-  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
   overflow: auto;
 }
 .workspace.new-conversation > .topbar {
-  flex: 0 0 52px;
+  flex: 0 0 var(--workspace-header-height, 52px);
 }
 .workspace.new-conversation > .messages {
   display: none;
@@ -871,7 +873,6 @@ body:has(.native-workbench) {
 :root[data-theme="dark"] .markdown-table-scroll tbody tr:hover td {
   background: var(--surface-hover);
 }
-
 
 :root[data-theme="dark"] .new-button:hover {
   background: var(--accent-soft);
