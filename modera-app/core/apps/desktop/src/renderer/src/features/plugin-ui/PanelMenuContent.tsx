@@ -170,7 +170,6 @@ export function PanelMenuContent({
   }, [choose]);
   return (
     <UiProvider
-      inheritTheme
       theme={
         request.tokens?.["--mu-color-scheme"] === "dark"
           ? "dark"

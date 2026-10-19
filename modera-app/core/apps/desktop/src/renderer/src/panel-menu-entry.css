@@ -16,9 +16,6 @@ body {
 .menu-window .mu-menu-surface {
   width: 100%;
 }
-.menu-window .mu-menu-dropdown {
-  background: color-mix(in srgb, var(--mu-popup-surface) 86%, transparent);
-}
 .menu-submenu-label {
   display: flex;
   align-items: center;
