@@ -156,7 +156,7 @@ aside {
   width: 5px;
   flex: none;
   cursor: col-resize;
-  background: var(--border);
+  background: transparent;
   touch-action: none;
 }
 .tree-resize::after {
@@ -164,9 +164,24 @@ aside {
   position: absolute;
   inset: 0 -3px;
 }
-.tree-resize:hover,
-.tree-resize:active {
-  background: var(--accent-fg);
+.tree-resize::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--text) 25%, transparent),
+    transparent
+  );
+  opacity: 0.45;
+}
+.tree-resize:hover::before,
+.tree-resize:focus-visible::before,
+.tree-resize[data-resizing="true"]::before {
+  opacity: 1;
 }
 aside header,
 nav {
@@ -227,12 +242,13 @@ svg {
   flex: 1;
 }
 .search-box {
-  margin: 8px;
-  height: 31px;
+  margin: 6px 8px;
+  height: 28px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 7px;
+  padding: 0 6px;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--bg);
@@ -758,29 +774,35 @@ nav {
   background: transparent;
   box-shadow: none;
 }
-.file-actions > button,
-.file-actions > .mu-menu-host > .mu-menu-trigger {
-  min-height: 32px;
-  height: 32px;
-  width: 32px;
+.file-action-capsule > button,
+.file-action-capsule > .mu-menu-host > .mu-menu-trigger {
+  min-height: 28px;
+  height: 28px;
+  width: 28px;
   padding: 0;
   border-radius: 50%;
+}
+.file-action-capsule {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 32px;
+  padding: 1px;
+  border: 1px solid var(--mu-line);
+  border-radius: 999px;
+  background: var(--mu-page);
 }
 .file-actions button {
   border: 0;
   background: transparent;
 }
-.file-actions > button,
-.file-actions > .mu-menu-host > .mu-menu-trigger {
-  border: 1px solid var(--mu-line);
-  background: var(--mu-page);
-}
-.file-actions > .mu-menu-host {
-  width: 32px;
-  height: 32px;
+.file-action-capsule > .mu-menu-host {
+  width: 28px;
+  height: 28px;
   flex: none;
 }
-.file-actions > .mu-menu-host > .mu-menu-trigger {
+.file-action-capsule > .mu-menu-host > .mu-menu-trigger {
   position: static;
   transform: none;
   opacity: 1;

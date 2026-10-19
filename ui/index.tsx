@@ -43,14 +43,11 @@ import { GitBranchIcon } from "@phosphor-icons/react/dist/csr/GitBranch";
 import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
 import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
-import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/csr/FolderOpen";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 import { SidebarSimpleIcon as PanelLeftClose } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarSimpleIcon as PanelLeftOpen } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarSimpleIcon as PanelRightClose } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarSimpleIcon as PanelRightOpen } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { DotsThreeIcon as More } from "@phosphor-icons/react/dist/csr/DotsThree";
@@ -1091,48 +1088,73 @@ export default function App({
           )}
         </div>
         <div className="file-actions">
-          <Menu
-            label={zh ? "显示选项" : "View options"}
-            triggerContent={<More />}
-            items={[
-              {
-                label: zh ? "多标签页" : "Multiple tabs",
-                icon: TabsIcon,
-                checked: multiple,
-                onSelect: () => void toggleMultiple(!multiple),
-              },
-              {
-                label: zh ? "合并单子目录" : "Flatten empty directories",
-                icon: TreeStructureIcon,
-                checked: flatten,
-                onSelect: () => setFlatten(!flatten),
-              },
-              {
-                label: zh ? "显示 Git 状态" : "Show Git status",
-                icon: GitBranchIcon,
-                checked: showGit,
-                onSelect: () => {
-                  setShowGit(!showGit);
-                  if (!showGit) void run("git-status", {});
+          <div className="file-action-capsule">
+            <Menu
+              label={zh ? "显示选项" : "View options"}
+              triggerContent={<More />}
+              items={[
+                {
+                  label: zh ? "多标签页" : "Multiple tabs",
+                  icon: TabsIcon,
+                  checked: multiple,
+                  onSelect: () => void toggleMultiple(!multiple),
                 },
-              },
-            ]}
-          />
-          <Tooltip content={zh ? "查找文件" : "Find file"}>
-            <button
-              aria-label={zh ? "查找文件" : "Find file"}
-              onClick={() => {
-                setCollapsed(false);
-                requestAnimationFrame(() =>
-                  shellRef.current
-                    ?.querySelector<HTMLInputElement>(".search-box input")
-                    ?.focus(),
-                );
-              }}
-            >
-              <Search />
-            </button>
-          </Tooltip>
+                {
+                  label: zh ? "合并单子目录" : "Flatten empty directories",
+                  icon: TreeStructureIcon,
+                  checked: flatten,
+                  onSelect: () => setFlatten(!flatten),
+                },
+                {
+                  label: zh ? "显示 Git 状态" : "Show Git status",
+                  icon: GitBranchIcon,
+                  checked: showGit,
+                  onSelect: () => {
+                    setShowGit(!showGit);
+                    if (!showGit) void run("git-status", {});
+                  },
+                },
+              ]}
+            />
+            <Tooltip content={zh ? "查找文件" : "Find file"}>
+              <button
+                aria-label={zh ? "查找文件" : "Find file"}
+                onClick={() => {
+                  setCollapsed(false);
+                  requestAnimationFrame(() =>
+                    shellRef.current
+                      ?.querySelector<HTMLInputElement>(".search-box input")
+                      ?.focus(),
+                  );
+                }}
+              >
+                <Search />
+              </button>
+            </Tooltip>
+            {!file?.external && (
+              <>
+                <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
+                  <button
+                    aria-label={zh ? "切换目录树" : "Toggle tree"}
+                    aria-pressed={!collapsed}
+                    onClick={() => setCollapsed(!collapsed)}
+                  >
+                    {collapsed ? (
+                      treeSide === "left" ? (
+                        <PanelLeftOpen />
+                      ) : (
+                        <PanelRightOpen />
+                      )
+                    ) : treeSide === "left" ? (
+                      <PanelLeftClose />
+                    ) : (
+                      <PanelRightClose />
+                    )}
+                  </button>
+                </Tooltip>
+              </>
+            )}
+          </div>
           {file &&
             !file.readOnly &&
             !selectedTab?.conflict &&
@@ -1163,29 +1185,6 @@ export default function App({
                 </button>
               </Tooltip>
             )}
-          {!file?.external && (
-            <>
-              <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-                <button
-                  aria-label={zh ? "切换目录树" : "Toggle tree"}
-                  aria-pressed={!collapsed}
-                  onClick={() => setCollapsed(!collapsed)}
-                >
-                  {collapsed ? (
-                    treeSide === "left" ? (
-                      <PanelLeftOpen />
-                    ) : (
-                      <PanelRightOpen />
-                    )
-                  ) : treeSide === "left" ? (
-                    <PanelLeftClose />
-                  ) : (
-                    <PanelRightClose />
-                  )}
-                </button>
-              </Tooltip>
-            </>
-          )}
 
           {file && (
             <FileOpenControl
@@ -1225,22 +1224,9 @@ export default function App({
             } as React.CSSProperties
           }
         >
-          <header className="tree-titlebar" onPointerDown={beginTreeDrag}>
-            <FolderOpen />
-            <strong>{data?.rootName || (zh ? "项目" : "Project")}</strong>
-            <Tooltip content={zh ? "刷新" : "Refresh"}>
-              <button onClick={() => run("list", { path: "" })}>
-                <RefreshCw />
-              </button>
-            </Tooltip>
-            <Tooltip content={zh ? "新建文件" : "New file"}>
-              <button onClick={() => create("", "file")}>
-                <Plus />
-              </button>
-            </Tooltip>
-          </header>
           <form
-            className="search-box"
+            className="search-box tree-titlebar"
+            onPointerDown={beginTreeDrag}
             onSubmit={(event) => {
               event.preventDefault();
               if (query.trim())
@@ -1414,6 +1400,7 @@ export default function App({
             const handle = event.currentTarget;
             const pointerId = event.pointerId;
             handle.setPointerCapture(pointerId);
+            handle.dataset.resizing = "true";
             const bounds = shellRef.current.getBoundingClientRect();
             const move = (next: PointerEvent) => {
               const raw =
@@ -1425,13 +1412,16 @@ export default function App({
               );
             };
             const end = () => {
+              delete handle.dataset.resizing;
               if (handle.hasPointerCapture(pointerId))
                 handle.releasePointerCapture(pointerId);
               removeEventListener("pointermove", move);
               removeEventListener("pointerup", end);
+              removeEventListener("pointercancel", end);
             };
             addEventListener("pointermove", move);
             addEventListener("pointerup", end, { once: true });
+            addEventListener("pointercancel", end, { once: true });
           }}
         />
         <section
