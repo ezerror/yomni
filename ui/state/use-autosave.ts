@@ -15,7 +15,7 @@ const writableDraft = (tab: FileTab) =>
   !tab.file.external &&
   !tab.file.previewKind &&
   !tab.file.textPage &&
-  tab.externalChange !== "deleted" &&
+  !tab.externalChange &&
   tab.content !== tab.saved;
 
 /** Per-file debounce; only one write runs at a time through the existing save command. */
