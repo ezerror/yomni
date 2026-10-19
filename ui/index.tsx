@@ -1,3 +1,4 @@
+import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
 import type { PanelWorkspaceApi } from "@pal/contracts";
 import { useSlots } from "@pal/plugin-sdk/react";
@@ -181,6 +182,17 @@ export default function App({
   const [busy, setBusy] = useState(false);
   const operations = useRef(0);
   const [message, setMessage] = useState("");
+  useLiveFiles({
+    api,
+    active: active && !data?.rootError,
+    busy,
+    tree,
+    tabs,
+    showGit,
+    setTree,
+    setGit: setGitEntries,
+    zh,
+  });
   const [query, setQuery] = useState("");
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
@@ -1165,6 +1177,17 @@ export default function App({
                 <FileText />
                 <h2>{zh ? "选择文件" : "Choose a file"}</h2>
               </div>
+            )}
+            {selectedTab?.externalChange && (
+              <p className="external-file-notice" role="status">
+                {selectedTab.externalChange === "deleted"
+                  ? zh
+                    ? "文件已被删除，内容已保留。"
+                    : "File deleted. Its contents are preserved."
+                  : zh
+                    ? "文件已被外部修改，未保存内容已保留；保存时仍会检查冲突。"
+                    : "File changed on disk. Your edits are preserved; saving still checks for conflicts."}
+              </p>
             )}
             {selectedTab?.restore && (
               <p role="status">{zh ? "正在恢复文件…" : "Restoring file…"}</p>

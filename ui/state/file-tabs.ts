@@ -12,6 +12,7 @@ export type FileData = {
   textPage?: { offset: number; nextOffset: number; eof: boolean };
 };
 export type FileTab = {
+  externalChange?: "modified" | "deleted";
   scroll?: {
     edit?: { top: number; left: number };
     preview?: { top: number; left: number };
@@ -89,6 +90,7 @@ export function savedTab(
   return updateTab(state, path, (t) => ({
     ...t,
     saved: submitted,
+    externalChange: undefined,
     file: {
       ...t.file,
       version,

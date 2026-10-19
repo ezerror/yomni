@@ -29,7 +29,7 @@
     "plugin.hostPanel": 1,
     "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
-    "plugin.files.commands": 4,
+    "plugin.files.commands": 5,
     "plugin.providers": 1,
     "plugin.process.commands": 2
   },
@@ -83,6 +83,51 @@
             },
             "required": [
               "query"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.watch",
+          "title": "Watch file changes",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.sync",
+          "title": "Check open file versions",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "paths": {
+                "type": "array",
+                "maxItems": 256,
+                "items": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              }
+            },
+            "required": [
+              "paths"
             ],
             "additionalProperties": false
           }
@@ -372,7 +417,7 @@
       "commands": [
         {
           "id": "fs.read",
-          "reason": "读取授权范围内的目录、文件和内容版本"
+          "reason": "读取授权范围内的目录、文件和内容版本，监听文件变化"
         },
         {
           "id": "fs.write",

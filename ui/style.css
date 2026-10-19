@@ -1328,3 +1328,12 @@ nav {
     display: none;
   }
 }
+
+.external-file-notice {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}

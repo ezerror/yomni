@@ -470,7 +470,11 @@ async function resourceDirectory(root: string, resource?: string) {
     ? resolved
     : undefined;
 }
-async function resourceTarget(root: string, resource?: string) {
+async function resourceTarget(
+  root: string,
+  resource?: string,
+  allowMissing = false,
+) {
   if (!resource) return undefined;
   let requested = text(parse(resource).path, "path");
   if (requested.startsWith("file://")) {
@@ -480,13 +484,21 @@ async function resourceTarget(root: string, resource?: string) {
       "$1",
     );
   }
-  const target = await realpath(
-    isRemotePath(root)
-      ? resolve(root, requested)
-      : isAbsolute(requested)
-        ? requested
-        : resolve(root, cleanRelative(requested)),
-  );
+  const candidate = isRemotePath(root)
+    ? resolve(root, requested)
+    : isAbsolute(requested)
+      ? requested
+      : resolve(root, cleanRelative(requested));
+  const target = await realpath(candidate).catch((error) => {
+    if (
+      !allowMissing ||
+      !["ENOENT", "ENOTDIR"].includes(
+        String((error as NodeJS.ErrnoException).code),
+      )
+    )
+      throw error;
+    return candidate;
+  });
   if (inside(root, target)) {
     const rel = relative(root, target).replace(/\\/g, "/");
     return { target, path: rel, external: false };
@@ -522,24 +534,46 @@ async function executeFileCommand(
   input: Record<string, unknown>,
   execution: PluginCommandExecution,
   openPanel?: (path: string, context: ToolContext) => Promise<void>,
-): Promise<{ root: string; result?: Result }> {
+): Promise<{
+  root: string;
+  result?: Result;
+  changes?: {
+    cursor: string;
+    paths: string[];
+    reset: boolean;
+    mode: "native" | "poll";
+  };
+  versions?: { path: string; stamp: string | null }[];
+}> {
   return withFileCommands(execution, async () => {
     const { context, request } = execution;
     context.signal.throwIfAborted();
     const workspaceRoot = await rootOf(context);
-    const directory = await resourceDirectory(workspaceRoot, request.resource);
-    const root = directory?.target ?? workspaceRoot;
-    const opened = await resourceTarget(workspaceRoot, request.resource).catch(
-      (error) => {
-        if (error?.code === "ENOENT" || error?.code === "ENOTDIR")
+    const live = id === "watch" || id === "sync";
+    const opened = await resourceTarget(workspaceRoot, request.resource, live);
+    const directory =
+      opened &&
+      (
+        await stat(opened.target).catch((error) => {
+          if (
+            !live ||
+            !["ENOENT", "ENOTDIR"].includes(
+              String((error as NodeJS.ErrnoException).code),
+            )
+          )
+            throw error;
           return undefined;
-        throw error;
-      },
-    );
+        })
+      )?.isDirectory()
+        ? opened
+        : undefined;
+    const root = directory?.target ?? workspaceRoot;
     if (
       opened?.external &&
       !(
-        directory ? ["list", "search", "read", "open"] : ["read", "open"]
+        directory
+          ? ["list", "search", "read", "open", "watch", "sync"]
+          : ["read", "open", "watch", "sync"]
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
@@ -573,6 +607,49 @@ async function executeFileCommand(
       if (outcome?.opened === false) return { root };
       if (!outcome?.opened) throw new Error("文件未打开");
       return { root };
+    }
+    if (id === "watch") {
+      const changes = await fileCommand("fs.read", {
+        operation: "watch",
+        path: opened?.external && !directory ? opened.path : root,
+        ...(typeof input.cursor === "string" ? { cursor: input.cursor } : {}),
+      });
+      if (changes.paths.length && !(opened?.external && !directory)) {
+        const rules = await ignoreRules(root);
+        changes.paths = changes.paths.filter(
+          (path: string) =>
+            !path ||
+            path.startsWith(".git/") ||
+            path === ".git" ||
+            !ignored(rules, path, false),
+        );
+      }
+      return { root, changes };
+    }
+    if (id === "sync") {
+      const versions = [];
+      for (const path of input.paths as string[]) {
+        context.signal.throwIfAborted();
+        try {
+          const source =
+            opened?.external && !directory
+              ? opened.path
+              : (await existing(root, path)).target;
+          if (opened?.external && !directory && path !== opened.path)
+            throw new Error("File reference changed");
+          const info = await stat(source);
+          versions.push({ path, stamp: `${info.mtimeMs}:${info.size}` });
+        } catch (error) {
+          if (
+            !["ENOENT", "ENOTDIR"].includes(
+              String((error as NodeJS.ErrnoException).code),
+            )
+          )
+            throw error;
+          versions.push({ path, stamp: null });
+        }
+      }
+      return { root, versions };
     }
     if (id === "git-status")
       return {
