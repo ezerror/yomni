@@ -1,6 +1,7 @@
 import { open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative } from "node:path";
 import type { PluginManifest } from "@modera/contracts";
+export const HOST_RENDERER_ASSET_MAX_BYTES = 12 * 1024 * 1024;
 const types: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -52,11 +53,24 @@ export function frontendAssets(root: string, manifest: PluginManifest) {
     const handle = await open(target, "r");
     try {
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.size > 4 * 1024 * 1024)
+      const maxBytes = Object.hasOwn(manifest.hostRenderers ?? {}, name)
+        ? HOST_RENDERER_ASSET_MAX_BYTES
+        : 4 * 1024 * 1024;
+      if (!stat.isFile() || stat.size > maxBytes)
         throw new Error("Frontend asset too large");
       const bytes = Buffer.alloc(stat.size + 1);
-      const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-      if (bytesRead > stat.size)
+      let bytesRead = 0;
+      while (bytesRead < bytes.length) {
+        const chunk = await handle.read(
+          bytes,
+          bytesRead,
+          bytes.length - bytesRead,
+          bytesRead,
+        );
+        if (!chunk.bytesRead) break;
+        bytesRead += chunk.bytesRead;
+      }
+      if (bytesRead !== stat.size)
         throw new Error("Frontend asset changed while reading");
       return { body: bytes.subarray(0, bytesRead), mime };
     } finally {

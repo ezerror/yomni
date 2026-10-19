@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@modera/contracts";
 import type {
   PluginUiContribution,
   PluginUiDescriptor,
@@ -408,7 +409,11 @@ export class UiRegistry {
         );
       const limits = z
         .object({
-          maxChars: z.number().int().min(5000000).max(10000000),
+          maxChars: z
+            .number()
+            .int()
+            .min(5000000)
+            .max(PLUGIN_UI_MAX_EXPLICIT_CHARS),
           maxValues: z.number().int().min(30000).max(120000),
         })
         .strict()
@@ -442,7 +447,11 @@ export class UiRegistry {
         );
       const limits = z
         .object({
-          maxValueChars: z.number().int().min(4000).max(2000000),
+          maxValueChars: z
+            .number()
+            .int()
+            .min(4000)
+            .max(PLUGIN_UI_MAX_EXPLICIT_CHARS),
           timeoutMs: z.number().int().min(1000).max(60000).optional(),
         })
         .strict()

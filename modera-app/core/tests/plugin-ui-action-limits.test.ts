@@ -102,7 +102,7 @@ test("action transport accepts bounded documents, but only the registered owner 
       .find((item) => item.id === "example.editor.document")?.actionLimits,
   ).toEqual({ maxValueChars: 10000, timeoutMs: 10000 });
   expect(() =>
-    actionSchema.parse({ id: "save", value: "x".repeat(2000001) }),
+    actionSchema.parse({ id: "save", value: "x".repeat(32 * 1024 * 1024 + 1) }),
   ).toThrow();
 });
 
@@ -155,7 +155,10 @@ test("dense data views use immutable opt-in budgets without widening default con
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
-      { ...contribution, viewLimits: { maxChars: 10000001, maxValues: 30000 } },
+      {
+        ...contribution,
+        viewLimits: { maxChars: 32 * 1024 * 1024 + 1, maxValues: 30000 },
+      },
       context.signal,
     ),
   ).toThrow();
@@ -175,7 +178,7 @@ test("dense data views use immutable opt-in budgets without widening default con
 test("invalid action budgets and embedded-control opt-ins fail registration", () => {
   for (const actionLimits of [
     { maxValueChars: 3999 },
-    { maxValueChars: 2000001 },
+    { maxValueChars: 32 * 1024 * 1024 + 1 },
     { maxValueChars: 4000, timeoutMs: 60001 },
   ]) {
     const registry = new UiRegistry(() => true);

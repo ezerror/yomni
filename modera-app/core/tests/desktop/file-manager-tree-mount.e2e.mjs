@@ -12,7 +12,7 @@ const source = await readFile(
   "utf8",
 );
 assert.ok(
-  Buffer.byteLength(source) <= 4 * 1024 * 1024,
+  Buffer.byteLength(source) <= 12 * 1024 * 1024,
   "Packaged file manager renderer must fit the real host asset limit",
 );
 const harness = await build({

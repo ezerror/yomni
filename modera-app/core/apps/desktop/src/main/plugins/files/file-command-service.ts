@@ -19,11 +19,20 @@ import {
 import { readDirectoryMetadata } from "./directory-metadata";
 import { FileGrantStore } from "./file-grant-store";
 import { FileAccessPolicy } from "./file-access-policy";
+import {
+  FilePreviewService,
+  readFileChunk,
+  MAX_FILE_CHUNK_BYTES,
+} from "./file-preview-service";
+
+const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 
 /** Registers file commands; authorization and grant persistence have separate owners. */
 export class FileCommandService {
   private readonly grants: FileGrantStore;
   private readonly policy: FileAccessPolicy;
+  private readonly previews = new FilePreviewService();
+  private runtime: PluginRuntime | undefined;
   constructor(
     file: string,
     fingerprint: (owner: string) => string | undefined,
@@ -43,7 +52,11 @@ export class FileCommandService {
   remove(owner: string, id: string) {
     return this.grants.remove(owner, id);
   }
+  dispose() {
+    this.previews.close();
+  }
   register(runtime: PluginRuntime): void {
+    this.runtime = runtime;
     runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(
       "fs",
@@ -81,7 +94,33 @@ export class FileCommandService {
     const operation = String(input.operation ?? (write ? "save" : "read"));
     let result: unknown;
     if (!write) {
-      if (operation === "directory")
+      if (operation === "preview") {
+        // UI command deadlines expire after settlement. Resources instead belong
+        // to the callers' plugin/project scopes, and to the grant revision.
+        const resourceSignal = AbortSignal.any([
+          this.grants.signal,
+          ...(this.runtime?.scopeSignal
+            ? [...new Set(execution.callers ?? [])].map((owner) =>
+                this.runtime!.scopeSignal(owner, execution.context.projectId),
+              )
+            : [execution.context.signal]),
+        ]);
+        const resourceExecution = {
+          ...execution,
+          context: { ...execution.context, signal: resourceSignal },
+        };
+        result = await this.previews.create(path, resourceSignal, () =>
+          this.policy.authorize(path, false, resourceExecution),
+        );
+      } else if (operation === "readChunk")
+        result = await readFileChunk(
+          path,
+          Number(input.offset ?? 0),
+          Number(input.length ?? MAX_FILE_CHUNK_BYTES),
+          signal,
+          input.expectedVersion,
+        );
+      else if (operation === "directory")
         result = await readDirectoryMetadata(
           path,
           "",
@@ -114,7 +153,7 @@ export class FileCommandService {
       } else if (operation === "readVersion" && isRemotePath(path)) {
         const value = (await remoteTransport().file("readVersion", [
           path,
-          { maxBytes: 2 * 1024 * 1024 },
+          { maxBytes: MAX_TEXT_BYTES },
         ])) as { content: Buffer | null; version: unknown };
         result = {
           content: value.content?.toString("base64") ?? null,
@@ -128,8 +167,8 @@ export class FileCommandService {
         check();
         if (bytes.length > 25 * 1024 * 1024)
           throw new Error("File exceeds 25 MiB");
-        if (input.encoding !== "base64" && bytes.length > 2 * 1024 * 1024)
-          throw new Error("Text file exceeds 2 MiB");
+        if (input.encoding !== "base64" && bytes.length > MAX_TEXT_BYTES)
+          throw new Error("Text file exceeds 10 MiB");
         result = {
           content: bytes.toString(
             input.encoding === "base64" ? "base64" : "utf8",
@@ -141,9 +180,9 @@ export class FileCommandService {
     } else if (operation === "save" || operation === "writeVersion") {
       if (
         typeof input.content !== "string" ||
-        Buffer.byteLength(input.content) > 2 * 1024 * 1024
+        Buffer.byteLength(input.content) > MAX_TEXT_BYTES
       )
-        throw new Error("Invalid content or exceeds 2 MiB");
+        throw new Error("Invalid content or exceeds 10 MiB");
       if (isRemotePath(path)) {
         if (!input.expectedVersion || typeof input.expectedVersion !== "object")
           throw new Error("Remote expected version required");

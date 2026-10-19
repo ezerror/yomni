@@ -1,5 +1,11 @@
 import type { PluginPermission, ToolContext } from "./plugins";
 
+/** Explicit opt-in ceiling; individual contributions keep smaller defaults. */
+export const PLUGIN_UI_MAX_EXPLICIT_CHARS = 32 * 1024 * 1024;
+/** An action string is JSON-escaped again inside its transport envelope. */
+export const PLUGIN_UI_MAX_TRANSPORT_CHARS =
+  2 * PLUGIN_UI_MAX_EXPLICIT_CHARS + 16384;
+
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
   | {

@@ -1,4 +1,5 @@
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
+import { HOST_RENDERER_ASSET_MAX_BYTES } from "./frontend-assets";
 import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
 import { DefaultProviderStore } from "./providers/default-provider-store";
 import { registerFileNavigation } from "./navigation/file-navigation-service";
@@ -1860,7 +1861,10 @@ export class PluginService {
     )
       throw new Error("Trusted host renderer unavailable");
     const asset = await source.readFrontend(name, definition.entry);
-    if (asset.mime !== "text/javascript" || asset.body.byteLength > 5_000_000)
+    if (
+      asset.mime !== "text/javascript" ||
+      asset.body.byteLength > HOST_RENDERER_ASSET_MAX_BYTES
+    )
       throw new Error("Invalid host renderer module");
     return new TextDecoder().decode(asset.body);
   }
@@ -3361,7 +3365,10 @@ export class PluginService {
     this.pendingUninstallRefresh.delete(id);
   }
   close(): Promise<void> {
-    return this.serialize(() => this.runtime.close());
+    return this.serialize(async () => {
+      this.fileCommands?.dispose();
+      await this.runtime.close();
+    });
   }
   forgetProject(projectId: string): Promise<void> {
     return this.serialize(async () => {

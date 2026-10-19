@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  PLUGIN_UI_MAX_EXPLICIT_CHARS,
+  PLUGIN_UI_MAX_TRANSPORT_CHARS,
+} from "@modera/contracts";
+
+export function assertUiRequestTransport(input: unknown): void {
+  if ((JSON.stringify(input)?.length ?? 0) > PLUGIN_UI_MAX_TRANSPORT_CHARS)
+    throw new Error("UI request too large");
+}
 export const conversationViewStateSchema = z
   .object({
     actor: z
@@ -143,7 +152,7 @@ export const resizeGuideSchema = z
 export const actionSchema = z
   .object({
     id: z.string().min(1).max(120),
-    value: z.string().max(2000000).optional(),
+    value: z.string().max(PLUGIN_UI_MAX_EXPLICIT_CHARS).optional(),
   })
   .strict();
 export const surfaceRequestSchema = z

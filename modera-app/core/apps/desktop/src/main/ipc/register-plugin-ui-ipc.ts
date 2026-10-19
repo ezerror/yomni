@@ -1,4 +1,6 @@
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
+import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@modera/contracts";
+import { assertUiRequestTransport } from "../plugin-surfaces/policy";
 import { registerNavigationIpc } from "../plugins/navigation/register-navigation-ipc";
 import {
   HostPanelTerminal,
@@ -42,7 +44,7 @@ const requestSchema = z
     action: z
       .object({
         id: z.string().max(120),
-        value: z.string().max(2000000).optional(),
+        value: z.string().max(PLUGIN_UI_MAX_EXPLICIT_CHARS).optional(),
       })
       .strict()
       .optional(),
@@ -433,8 +435,7 @@ export function registerPluginUiIpc(
     );
   });
   const requestUi = async (input: unknown, signal?: AbortSignal) => {
-    if (JSON.stringify(input).length > 2_100_000)
-      throw new Error("UI request too large");
+    assertUiRequestTransport(input);
     const request = requestSchema.parse(input);
     if (request.projectId !== undefined) {
       const project = projects.get(request.projectId);
