@@ -73,6 +73,7 @@ export function Pane({
   return (
     <PanelDockSurface
       className="panel-pane"
+      data-region={region}
       data-pane-id={id}
       aria-label={
         zh

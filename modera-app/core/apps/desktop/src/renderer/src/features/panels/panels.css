@@ -162,24 +162,31 @@
   pointer-events: none;
   content: "";
   background: var(--mu-accent);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--mu-accent) 65%, transparent);
 }
 .panel-split[data-axis="horizontal"][data-dragging="true"]::after {
   left: var(--split-guide);
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: 1px;
   transform: translateX(-50%);
 }
 .panel-split[data-axis="vertical"][data-dragging="true"]::after {
   top: var(--split-guide);
   left: 0;
   right: 0;
-  height: 3px;
+  height: 1px;
   transform: translateY(-50%);
 }
 .panel-split[data-axis="vertical"] {
   flex-direction: column;
+}
+.panel-region > .panel-split {
+  box-sizing: border-box;
+  border: 1px solid var(--mu-line);
+  border-top: 0;
+}
+.panel-split-child > .panel-pane {
+  border: 0;
 }
 .panel-split-child {
   display: flex;
@@ -190,16 +197,42 @@
   overflow: hidden;
 }
 .panel-split-handle {
-  display: grid;
-  place-items: center;
+  position: relative;
   flex: 0 0 7px;
-  color: var(--mu-muted);
-  background: var(--mu-line);
+  background: var(--mu-page);
   cursor: col-resize;
   touch-action: none;
 }
+.panel-split-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--mu-line);
+  pointer-events: none;
+}
+.panel-split-handle:hover::before,
+.panel-split-handle:focus-visible::before {
+  background: color-mix(in srgb, var(--mu-ink) 25%, transparent);
+}
+.panel-split-handle:focus-visible {
+  outline: none;
+}
+.panel-split-handle:focus-visible::before {
+  background: var(--mu-accent);
+}
 .panel-split[data-axis="vertical"] > .panel-split-handle {
   cursor: row-resize;
+}
+.panel-split[data-axis="vertical"] > .panel-split-handle::before {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
 }
 .panel-pane {
   width: 100%;

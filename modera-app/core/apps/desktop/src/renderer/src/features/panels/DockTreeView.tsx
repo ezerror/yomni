@@ -1,4 +1,3 @@
-import { Grip } from "@modera/ui/icons";
 import { usePanels } from "./PanelProvider";
 import { type DockNode, type DockRegion } from "./dock-layout";
 import { Pane } from "./DockPane";
@@ -96,9 +95,7 @@ export function DockTreeView({
           window.addEventListener("pointercancel", done, { once: true });
           window.addEventListener("blur", done, { once: true });
         }}
-      >
-        <Grip size={12} />
-      </div>
+      />
       <div
         className="panel-split-child"
         style={{ flexBasis: `${(1 - node.ratio) * 100}%` }}

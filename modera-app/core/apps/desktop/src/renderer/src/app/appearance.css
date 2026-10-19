@@ -227,6 +227,25 @@
 .desktop-appearance .panel-region-right .panel-pane {
   border-top: 0;
 }
+.desktop-appearance .panel-pane[data-region="bottom"] > .mu-panel-dock-header {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+}
+.desktop-appearance .panel-pane[data-region="bottom"] .mu-panel-dock-tab {
+  height: 26px;
+}
+.desktop-appearance
+  .panel-pane[data-region="bottom"]
+  .mu-panel-dock-tab
+  button {
+  padding-block: 3px;
+}
+.desktop-appearance .panel-pane[data-region="bottom"] .mu-panel-dock-action {
+  min-width: 26px;
+  height: 26px;
+  padding: 5px;
+}
 .desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-sidebar {
   border-radius: 0;
   border-top: 0;
