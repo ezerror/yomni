@@ -51,6 +51,8 @@ export function MediaPreview({
     if (!visible) {
       media.current?.pause();
       setOpen(null);
+      if (root.current?.matches(":fullscreen"))
+        void root.current.ownerDocument.exitFullscreen().catch(() => {});
     }
   }, [visible]);
   useEffect(() => {
@@ -62,11 +64,16 @@ export function MediaPreview({
     setOpen(null);
   }, [source]);
   useEffect(() => {
-    const document = root.current?.ownerDocument;
-    const sync = () =>
-      setFullscreen(document?.fullscreenElement === root.current);
+    const element = root.current;
+    const document = element?.ownerDocument;
+    // document.fullscreenElement is retargeted to the host across a ShadowRoot.
+    const sync = () => setFullscreen(element?.matches(":fullscreen") ?? false);
     document?.addEventListener("fullscreenchange", sync);
-    return () => document?.removeEventListener("fullscreenchange", sync);
+    return () => {
+      document?.removeEventListener("fullscreenchange", sync);
+      if (element?.matches(":fullscreen"))
+        void document?.exitFullscreen().catch(() => {});
+    };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -119,7 +126,7 @@ export function MediaPreview({
   };
   const toggleFullscreen = async () => {
     try {
-      if (root.current?.ownerDocument.fullscreenElement === root.current)
+      if (root.current?.matches(":fullscreen"))
         await root.current?.ownerDocument.exitFullscreen();
       else await root.current?.requestFullscreen();
     } catch {
@@ -138,6 +145,7 @@ export function MediaPreview({
     <div
       ref={root}
       className={`file-media-preview${kind === "video" ? " file-video-preview" : ""}`}
+      data-fullscreen={fullscreen || undefined}
       tabIndex={kind === "video" ? 0 : undefined}
       aria-label={kind === "video" ? "视频播放器" : "音频播放器"}
       onKeyDown={(event) => {
@@ -209,7 +217,11 @@ export function MediaPreview({
               disabled={failed}
               onClick={() => void toggle()}
             >
-              {playing ? <PauseIcon /> : <PlayIcon />}
+              {playing ? (
+                <PauseIcon weight="light" />
+              ) : (
+                <PlayIcon weight="light" />
+              )}
             </button>
             <input
               className="file-media-seek"
@@ -245,9 +257,9 @@ export function MediaPreview({
               onClick={() => setOpen(open === "volume" ? null : "volume")}
             >
               {muted || volume === 0 ? (
-                <SpeakerSlashIcon />
+                <SpeakerSlashIcon weight="light" />
               ) : (
-                <SpeakerHighIcon />
+                <SpeakerHighIcon weight="light" />
               )}
             </button>
             <button
@@ -260,7 +272,7 @@ export function MediaPreview({
               title="更多"
               onClick={() => setOpen(open === "more" ? null : "more")}
             >
-              <DotsThreeIcon />
+              <DotsThreeIcon weight="light" />
             </button>
             <button
               type="button"
@@ -269,7 +281,11 @@ export function MediaPreview({
               title={fullscreen ? "退出全屏" : "全屏"}
               onClick={() => void toggleFullscreen()}
             >
-              {fullscreen ? <ArrowsInIcon /> : <ArrowsOutIcon />}
+              {fullscreen ? (
+                <ArrowsInIcon weight="light" />
+              ) : (
+                <ArrowsOutIcon weight="light" />
+              )}
             </button>
           </div>
           {open && (
@@ -316,7 +332,11 @@ export function MediaPreview({
                       if (media.current) media.current.muted = !muted;
                     }}
                   >
-                    {muted ? <SpeakerSlashIcon /> : <SpeakerHighIcon />}
+                    {muted ? (
+                      <SpeakerSlashIcon weight="light" />
+                    ) : (
+                      <SpeakerHighIcon weight="light" />
+                    )}
                   </button>
                   <input
                     type="range"
@@ -332,9 +352,9 @@ export function MediaPreview({
                   />
                 </div>
               ) : (
-                <MenuPanel label="播放选项">
+                <MenuPanel label="播放选项" className="file-media-menu">
                   <div className="file-media-menu-label">播放速度</div>
-                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => (
+                  {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
                     <button
                       key={value}
                       type="button"
@@ -347,10 +367,12 @@ export function MediaPreview({
                         moreButton.current?.focus();
                       }}
                     >
+                      <span>{value}×</span>
                       <span className="file-media-check">
-                        {rate === value && <CheckIcon size={16} />}
+                        {rate === value && (
+                          <CheckIcon size={14} weight="light" />
+                        )}
                       </span>
-                      {value === 1 ? "正常" : `${value}×`}
                     </button>
                   ))}
                   <div className="mu-menu-separator" role="separator" />
@@ -368,10 +390,10 @@ export function MediaPreview({
                       moreButton.current?.focus();
                     }}
                   >
+                    <span>循环播放</span>
                     <span className="file-media-check">
-                      {loop && <CheckIcon size={16} />}
+                      {loop && <CheckIcon size={14} weight="light" />}
                     </span>
-                    循环播放
                   </button>
                 </MenuPanel>
               )}
