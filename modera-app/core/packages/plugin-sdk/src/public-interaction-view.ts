@@ -9,6 +9,7 @@ interface PresenterApi {
 export function mountPublicInteractions(
   api: PresenterApi,
   container: HTMLElement | ShadowRoot = document.body,
+  options: { dialogStyles?: string; locale?: () => string } = {},
 ): () => void {
   const root = document.createElement("div");
   root.setAttribute("data-pal-interactions", "");
@@ -24,6 +25,7 @@ export function mountPublicInteractions(
 [data-pal-interactions] .pal-toast-wrap:hover .pal-toast-close,[data-pal-interactions] .pal-toast-wrap:focus-within .pal-toast-close{opacity:1;pointer-events:auto}
 [data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 `;
+  style.textContent += options.dialogStyles ?? "";
   root.append(style);
   const notices = document.createElement("div");
   notices.className = "pal-notices";
@@ -129,10 +131,18 @@ export function mountPublicInteractions(
         form = document.createElement("form"),
         title = document.createElement("h2"),
         body = document.createElement("p");
+      d.className = "pal-dialog";
+      const english = (
+        options.locale?.() ||
+        document.documentElement.lang ||
+        navigator.language
+      ).startsWith("en");
       title.textContent = item.title ?? "";
       title.id = "pal-public-title";
       d.setAttribute("aria-labelledby", title.id);
       body.textContent = item.text;
+      body.id = "pal-public-description";
+      if (item.text) d.setAttribute("aria-describedby", body.id);
       form.append(title);
       if (item.text) form.append(body);
       let input: HTMLInputElement | undefined;
@@ -147,11 +157,15 @@ export function mountPublicInteractions(
       }
       const footer = document.createElement("footer");
       if (item.kind !== "alert" && item.kind !== "approval")
-        footer.append(button("取消", () => safe(api.respond(item.id, null))));
+        footer.append(
+          button(english ? "Cancel" : "取消", () =>
+            safe(api.respond(item.id, null)),
+          ),
+        );
       const ok = document.createElement("button");
       ok.type = "submit";
       if (item.tone) ok.dataset.tone = item.tone;
-      ok.textContent = item.confirmText ?? "确定";
+      ok.textContent = item.confirmText ?? (english ? "OK" : "确定");
       if (item.kind === "approval") {
         for (const choice of item.choices ?? [])
           footer.append(
@@ -176,7 +190,8 @@ export function mountPublicInteractions(
       d.showModal();
       (item.kind === "approval"
         ? footer.querySelector("button")
-        : (input ?? ok)
+        : (input ??
+          (item.tone === "danger" ? footer.querySelector("button") : ok))
       )?.focus();
     } catch {
       /* Source revocation removes authority; do not display stale data. */ if (

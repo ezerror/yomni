@@ -1,3 +1,5 @@
+import { publicDialogStyles } from "@modera/ui/public-dialog-styles";
+import { i18n } from "../../i18n";
 import { createHostPanelOverlay } from "./host-panel-overlay";
 import scrollbarCss from "@modera/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
@@ -486,6 +488,7 @@ function HostPanelInstance({
         onChanged: (listener) => window.modera.publicHost.onChanged(listener),
       },
       overlay.shadow,
+      { dialogStyles: publicDialogStyles, locale: () => i18n.language },
     );
   }, [overlay, entry.token]);
   const attach = React.useCallback((element: HTMLDivElement | null) => {

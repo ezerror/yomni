@@ -1,3 +1,4 @@
+import { publicDialogStyles } from "@modera/ui/public-dialog-styles";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createSlotsApi } from "@modera/plugin-sdk/slots";
@@ -297,18 +298,22 @@ window.addEventListener("DOMContentLoaded", () => {
       input,
       epoch: bindingEpoch,
     });
-  mountPublicInteractions({
-    list: () => call("interaction.list", {}),
-    respond: (id, value) => call("interaction.respond", { id, value }),
-    action: (id, action) => call("interaction.action", { id, action }),
-    onChanged(listener) {
-      const off = api.onChanged(listener);
-      const changed = () => listener();
-      workspaceListeners.add(changed);
-      return () => {
-        off();
-        workspaceListeners.delete(changed);
-      };
+  mountPublicInteractions(
+    {
+      list: () => call("interaction.list", {}),
+      respond: (id, value) => call("interaction.respond", { id, value }),
+      action: (id, action) => call("interaction.action", { id, action }),
+      onChanged(listener) {
+        const off = api.onChanged(listener);
+        const changed = () => listener();
+        workspaceListeners.add(changed);
+        return () => {
+          off();
+          workspaceListeners.delete(changed);
+        };
+      },
     },
-  });
+    document.body,
+    { dialogStyles: publicDialogStyles },
+  );
 });
