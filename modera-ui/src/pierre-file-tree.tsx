@@ -6,6 +6,7 @@ import {
   type GitStatusEntry,
 } from "@pierre/trees";
 import { scrollbarShadowStyles } from "./scrollbar-shadow-styles.js";
+import { pierreFileIcons } from "./pierre-media-icons.js";
 const treePath = (path: string) => path.replace(/\\/g, "/").replace(/\/$/, "");
 
 export interface FileTreeEntry {
@@ -142,7 +143,7 @@ function FileTreeModelView(
       },
       onDropError: (error) => latest.current.onError?.(error),
     },
-    icons: { set: "complete", colored: true },
+    icons: pierreFileIcons,
     unsafeCSS: scrollbarShadowStyles,
     onSelectionChange: (paths) => {
       if (syncing.current) return;

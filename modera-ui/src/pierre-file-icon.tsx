@@ -3,12 +3,17 @@ import {
   getBuiltInSpriteSheet,
 } from "@pierre/trees";
 import type { CSSProperties } from "react";
+import {
+  mediaIconSprite,
+  pierreFileIcons,
+  videoIconName,
+} from "./pierre-media-icons.js";
 
-const resolver = createFileTreeIconResolver({ set: "complete", colored: true });
+const resolver = createFileTreeIconResolver(pierreFileIcons);
 // Reuse the published sprites rather than maintaining another file association map.
 const symbols = new Map(
   Array.from(
-    getBuiltInSpriteSheet("complete").matchAll(
+    (getBuiltInSpriteSheet("complete") + mediaIconSprite).matchAll(
       /<symbol\b[^>]*id="([^"]+)"[^>]*viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g,
     ),
     ([, id, viewBox, content]) => [
@@ -26,7 +31,7 @@ for (const [color, tokens] of Object.entries({
   mauve: "bun",
   orange: "claude html json rust svg swift zig zip",
   pink: "graphql image sass",
-  purple: "astro database vite",
+  purple: "astro database vite video",
   red: "npm postcss ruby svelte yml",
   teal: "mcp prettier table",
   yellow: "babel browserslist javascript",
@@ -61,7 +66,8 @@ export function PierreFileIcon({
     kind === "directory" ? "file-tree-builtin-default" : icon.name,
   );
   if (!symbol) return null;
-  const token = icon.token ?? "default";
+  const token =
+    icon.token ?? (icon.name === videoIconName ? "video" : "default");
   return (
     <svg
       className="mu-file-type-icon"
