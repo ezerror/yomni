@@ -669,7 +669,13 @@ async function executeFileCommand(
           : (await existing(root, input.path)).target;
       context.signal.throwIfAborted();
       if (id === "default-application")
-        return { root, defaultApplication: await defaultApplication(target, context.signal).catch(() => undefined) };
+        return {
+          root,
+          defaultApplication: await defaultApplication(target, context.signal).catch((error) => {
+            console.warn("[file-manager] Default application query failed", error);
+            return undefined;
+          }),
+        };
       await launchFile(target, input.opener);
       return { root };
     } else if (id === "list") {

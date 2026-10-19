@@ -66,7 +66,7 @@ export async function defaultApplication(
     timeoutMs: 4000,
     maxBufferChars: 256 * 1024,
   });
-  let cursor = 0, output = "";
+  let cursor = 0, output = "", error = "";
   try {
     for (;;) {
       signal.throwIfAborted();
@@ -74,12 +74,15 @@ export async function defaultApplication(
         processId: resource.processId, cursor, maxChars: 65536, waitMs: 500,
       });
       cursor = response.nextCursor;
-      if (response.lostOutput) return;
+      if (response.lostOutput) throw new Error("Default application query output lost");
       for (const chunk of response.chunks)
         if (chunk.stream === "stdout") output += chunk.data;
-      if (output.length > 256 * 1024) return;
+        else error += chunk.data;
+      if (output.length + error.length > 256 * 1024)
+        throw new Error("Default application query output exceeded limit");
       if (response.status !== "exited" || response.hasMore) continue;
-      if (response.exit?.code !== 0) return;
+      if (response.exit?.code !== 0)
+        throw new Error(error.trim() || "Default application query process failed");
       const value = JSON.parse(output.trim());
       if (typeof value.name !== "string" || !value.name.trim()) return;
       return {

@@ -379,7 +379,7 @@
           "id": "pal.file-manager.default-application",
           "title": "Default application",
           "visibility": "private",
-          "readOnly": true,
+          "readOnly": false,
           "requiredPermissions": [
             "fs.read",
             "process.spawn"
