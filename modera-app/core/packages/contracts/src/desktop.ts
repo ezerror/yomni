@@ -22,6 +22,15 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly browserGuests: {
+    attach(id: string, contents: number): Promise<void>;
+    list(): Promise<import("./web-preview").BrowserGuestSnapshot>;
+    onChanged(
+      listener: (
+        snapshot: import("./web-preview").BrowserGuestSnapshot,
+      ) => void,
+    ): () => void;
+  };
   readonly publicHost: import("./public-interactions").PublicHostViewApi;
   readonly userAccounts: import("./user-accounts").UserAccountsApi;
   readonly updates: import("./app-update").AppUpdateApi;

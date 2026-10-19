@@ -1,4 +1,5 @@
-import type { WebContents, WebContentsView } from "electron";
+import type { WebContents } from "electron";
+import { GuestPageView, type PageView } from "./guest-page-view";
 import type { WebPreviewCommand } from "@modera/contracts";
 
 type DeviceCommand = Extract<WebPreviewCommand, { type: "device" }>;
@@ -9,7 +10,7 @@ export class PageDevice {
   private last = "";
   private requested: DeviceCommand | undefined;
   constructor(
-    private view: WebContentsView,
+    private view: PageView,
     private assert: () => void,
   ) {}
 
@@ -32,6 +33,7 @@ export class PageDevice {
   }
   flush() {
     const value = this.requested;
+    if (this.view instanceof GuestPageView && !this.view.contents) return;
     const wc: WebContents = this.view.webContents;
     if (
       !value ||

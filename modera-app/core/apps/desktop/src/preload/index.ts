@@ -21,6 +21,21 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  browserGuests: {
+    attach: (id, contents) =>
+      ipcRenderer.invoke("browser:guest-attach", { id, contents }),
+    list: () => ipcRenderer.invoke("browser:guests"),
+    onChanged: (listener) => {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@modera/contracts").BrowserGuestSnapshot,
+      ) => listener(value);
+      ipcRenderer.on("browser:guests-changed", receive);
+      return () => {
+        ipcRenderer.removeListener("browser:guests-changed", receive);
+      };
+    },
+  },
   publicHost: {
     list: () => ipcRenderer.invoke("public:list"),
     respond: (id, value) => ipcRenderer.invoke("public:respond", { id, value }),

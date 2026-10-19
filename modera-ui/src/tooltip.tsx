@@ -28,7 +28,7 @@ export function Tooltip({
     <Primitive.Provider delayDuration={delay} skipDelayDuration={300}>
       <Primitive.Root>
         <Primitive.Trigger asChild>{children}</Primitive.Trigger>
-        <Primitive.Portal>
+        <Primitive.Portal container={context.externalPortal ? context.portal : undefined}>
           <Primitive.Content
             className="mu-tooltip"
             data-theme={theme ?? context.theme}

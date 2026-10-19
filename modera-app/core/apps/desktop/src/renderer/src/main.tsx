@@ -12,6 +12,7 @@ import { initializeTheme } from "./app/theme";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
 import { NotificationOverlay } from "./features/notifications/NotificationOverlay";
 import { AccountGate } from "./features/accounts/AccountGate";
+import { mountBrowserGuests } from "./features/plugin-ui/browser-guest-host";
 
 const notificationOverlay = location.hash === "#notification-overlay";
 const accountWindow = location.hash === "#account";
@@ -22,6 +23,11 @@ if (!notificationOverlay) {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Renderer root element is missing");
+// Outside React StrictMode: an effect replay must never destroy live guest pages.
+const disposeGuests =
+  !notificationOverlay && !accountWindow ? mountBrowserGuests() : () => {};
+if (import.meta.hot) import.meta.hot.dispose(disposeGuests);
+window.addEventListener("pagehide", disposeGuests, { once: true });
 
 createRoot(root).render(
   <StrictMode>

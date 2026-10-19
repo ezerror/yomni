@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import {
   clipboard,
+  ipcMain,
   session,
   shell,
   WebContentsView,
@@ -24,11 +26,13 @@ import {
   type HostPageBinding,
 } from "./page-containers";
 import { contained, webUrl } from "./policy";
+import { GuestPageHost } from "./guest-page-host";
+import { GuestPageView, type PageView } from "./guest-page-view";
 
 interface Preview {
   id: string;
   owner: PageContainer;
-  view: WebContentsView;
+  view: PageView;
   rect: PluginSurfaceBounds;
   error: string;
   favicon?: string;
@@ -41,6 +45,7 @@ interface Preview {
 }
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
+  private readonly guests = new GuestPageHost();
   private readonly find = new PageFind();
   private automation: PageAutomation<PageContainer>;
   readonly containers: PageContainers;
@@ -55,7 +60,10 @@ export class WebPreviewService {
   });
   private canFullscreen(contents: WebContents | null): boolean {
     const page = [...this.entries.values()].find(
-      (entry) => entry.view.webContents === contents,
+      (entry) =>
+        (entry.view instanceof GuestPageView
+          ? entry.view.contents
+          : entry.view.webContents) === contents,
     );
     if (
       !page ||
@@ -85,13 +93,31 @@ export class WebPreviewService {
       !owner.parent.isDestroyed()
     ) {
       const active = this.active(entry.owner);
-      if (active) owner.parent.contentView.addChildView(active.view);
+      if (active && active.view instanceof WebContentsView)
+        owner.parent.contentView.addChildView(active.view);
     }
   }
   private readonly pendingOpens = new Map<
     string,
     { source: Preview; request: WebPreviewOpenRequest }[]
   >();
+  private readonly recentOpen = new WeakMap<
+    WebContents,
+    { url: string; at: number; path: string }
+  >();
+  private openRelayed(
+    page: Preview,
+    url: string,
+    background: boolean,
+    path: string,
+  ) {
+    const wc = page.view.webContents;
+    const last = this.recentOpen.get(wc);
+    if (last?.url === url && last.path !== path && Date.now() - last.at < 300)
+      return;
+    this.recentOpen.set(wc, { url, at: Date.now(), path });
+    this.openFromPage(page, url, background);
+  }
   private openFromPage(
     source: Preview,
     url: string,
@@ -114,11 +140,10 @@ export class WebPreviewService {
     const page = this.create(source.owner);
     page.rect = source.rect;
     if (!background) this.select(page);
-    void page.view.webContents.loadURL(url).catch(() => {
-      if (this.live(page)) this.notify(page);
-    });
+    this.navigate(page, url);
     if (!background && source.owner.view.getVisible() && page.rect.visible)
-      page.view.webContents.focus();
+      if (!(page.view instanceof GuestPageView) || page.view.contents)
+        page.view.webContents.focus();
     this.notify(source);
   }
   private activeTabs = new Map<string, string>();
@@ -140,7 +165,8 @@ export class WebPreviewService {
       this.menuLayer(previous, false);
       this.contextMenus.invalidate(previous.id);
       page.rect = previous.rect;
-      previous.view.webContents.stopFindInPage("clearSelection");
+      if (!(previous.view instanceof GuestPageView) || previous.view.contents)
+        previous.view.webContents.stopFindInPage("clearSelection");
       previous.view.setVisible(false);
     }
     this.activeTabs.set(page.owner.id, page.id);
@@ -161,6 +187,25 @@ export class WebPreviewService {
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();
   constructor(private surfaces: SurfaceService) {
+    ipcMain.on("browser:guest-open-link", (event, input: unknown) => {
+      const data = z
+        .object({ url: z.string().max(4000), background: z.boolean() })
+        .strict()
+        .safeParse(input);
+      if (!data.success || event.senderFrame !== event.sender.mainFrame) return;
+      const page = [...this.entries.values()].find(
+        (entry) =>
+          entry.view instanceof GuestPageView &&
+          entry.view.contents === event.sender,
+      );
+      if (!page || !page.view.getVisible() || this.active(page.owner) !== page)
+        return;
+      try {
+        this.openRelayed(page, data.data.url, data.data.background, "relay");
+      } catch {
+        /* Closed/revoked guests cannot open tabs. */
+      }
+    });
     this.containers = new PageContainers(surfaces);
     this.automation = new PageAutomation(
       {
@@ -170,11 +215,11 @@ export class WebPreviewService {
         pageScope: (owner, context) => this.containers.scope(owner, context),
         pageTab: (page, close) => page.tab(close),
       },
-      (owner) => {
+      async (owner) => {
         const page = this.entries.get(owner.id);
         if (!page) throw new Error("Browser page unavailable");
         page.owner.assert();
-        return page.view.webContents;
+        return this.contents(page);
       },
       {
         list: (owners) =>
@@ -209,9 +254,7 @@ export class WebPreviewService {
           const url = command.url ? webUrl(command.url) : "";
           const page = this.select(this.create(owner));
           if (url) {
-            void page.view.webContents
-              .loadURL(url)
-              .catch(() => this.notify(page));
+            this.navigate(page, url);
           }
           owner.tab(false);
           return this.pageSurface(page);
@@ -285,24 +328,36 @@ export class WebPreviewService {
         });
       });
     }
-    const view = new WebContentsView({
-      webPreferences: {
-        session: isolated,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webSecurity: true,
-        devTools: true,
-        disableDialogs: true,
-        // Fullscreen belongs to the native page adapter, not Electron's default window resizing.
-        disableHtmlFullscreenWindowResize: true,
-        navigateOnDragDrop: false,
-        spellcheck: false,
-        // Intentionally NO preload. Remote documents cannot call even the restricted plugin SDK.
-      },
-    });
+    const id = randomUUID();
+    const view: PageView = owner.legacy
+      ? new WebContentsView({
+          webPreferences: {
+            session: isolated,
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            webSecurity: true,
+            devTools: true,
+            disableDialogs: true,
+            // Fullscreen belongs to the native page adapter, not Electron's default window resizing.
+            disableHtmlFullscreenWindowResize: true,
+            navigateOnDragDrop: false,
+            spellcheck: false,
+            // Intentionally NO preload. Remote documents cannot call even the restricted plugin SDK.
+          },
+        })
+      : this.guests.create(
+          id,
+          owner.parent,
+          owner.persistentSession
+            ? `persist:plugin-web-${owner.owner}`
+            : `web-preview-${owner.id}`,
+          () => entry.owner.assert(),
+          () => this.attach(entry),
+          () => this.closePage(id),
+        );
     const entry: Preview = {
-      id: randomUUID(),
+      id,
       owner,
       view,
       rect: { x: 0, y: 0, width: 0, height: 0, visible: false },
@@ -312,8 +367,15 @@ export class WebPreviewService {
     };
     this.entries.set(entry.id, entry);
     view.setVisible(false);
-    owner.parent.contentView.addChildView(view);
+    if (view instanceof WebContentsView) {
+      owner.parent.contentView.addChildView(view);
+      this.attach(entry);
+    }
+    return entry;
+  }
+  private attach(entry: Preview): void {
     const current = entry;
+    const view = entry.view;
     const wc = view.webContents;
     current.device = new PageDevice(view, () => {
       if (!this.live(current) || this.active(current.owner) !== current)
@@ -374,7 +436,10 @@ export class WebPreviewService {
           current.id,
           wc,
           params,
-          current.rect,
+          {
+            x: view.getBounds().x / current.owner.scale(),
+            y: view.getBounds().y / current.owner.scale(),
+          },
           this.multipleTabs.get(current.owner.id) !== false,
           current.owner.scale(),
         );
@@ -408,10 +473,11 @@ export class WebPreviewService {
         // Do not turn a POST or unsupported popup into a different GET request.
         if (details.postBody || details.disposition === "other")
           throw new Error("Unsupported popup");
-        this.openFromPage(
+        this.openRelayed(
           current,
           url,
           details.disposition === "background-tab",
+          "window",
         );
       } catch {
         current.error = "popup-blocked";
@@ -421,6 +487,7 @@ export class WebPreviewService {
     });
     const guard = (event: Electron.Event, url: string) => {
       try {
+        current.owner.assert();
         webUrl(url);
       } catch {
         event.preventDefault();
@@ -489,7 +556,45 @@ export class WebPreviewService {
       view.setVisible(false);
       this.notify(current);
     });
-    return entry;
+  }
+  private url(entry: Preview): string {
+    const view = entry.view;
+    const wc = view instanceof GuestPageView ? view.contents : view.webContents;
+    const url = wc?.getURL() ?? "";
+    return /^https?:/.test(url)
+      ? url
+      : view instanceof GuestPageView
+        ? view.url
+        : "";
+  }
+  private title(entry: Preview): string {
+    const view = entry.view;
+    const wc = view instanceof GuestPageView ? view.contents : view.webContents;
+    return wc && /^https?:/.test(wc.getURL())
+      ? wc.getTitle().slice(0, 300)
+      : "";
+  }
+  private async contents(entry: Preview): Promise<WebContents> {
+    const wc =
+      entry.view instanceof GuestPageView
+        ? await entry.view.ready()
+        : entry.view.webContents;
+    if (!this.live(entry)) throw new Error("Browser page closed");
+    entry.owner.assert();
+    return wc;
+  }
+  private navigate(entry: Preview, url: string): void {
+    if (entry.view instanceof GuestPageView) entry.view.url = url;
+    this.notify(entry);
+    void this.contents(entry)
+      .then((wc) => {
+        if (entry.view instanceof GuestPageView && entry.view.url !== url)
+          return;
+        return wc.loadURL(url);
+      })
+      .catch(() => {
+        if (this.live(entry)) this.notify(entry);
+      });
   }
   private openFind(entry: Preview) {
     this.find.open(
@@ -508,7 +613,10 @@ export class WebPreviewService {
     );
   }
   private state(entry: Preview): WebPreviewState {
-    const wc = entry.view.webContents;
+    const wc =
+      entry.view instanceof GuestPageView
+        ? entry.view.contents
+        : entry.view.webContents;
     const contextMenu = this.contextMenus.view(entry.id);
     return {
       ...(contextMenu ? { contextMenu } : {}),
@@ -519,18 +627,22 @@ export class WebPreviewService {
       multipleTabs: this.multipleTabs.get(entry.owner.id) !== false,
       tabs: this.pages(entry.owner).map((page) => ({
         id: page.id,
-        url: page.view.webContents.getURL(),
-        title: page.view.webContents.getTitle().slice(0, 300),
-        loading: page.view.webContents.isLoading(),
+        url: this.url(page),
+        title: this.title(page),
+        loading:
+          (page.view instanceof GuestPageView
+            ? page.view.contents
+            : page.view.webContents
+          )?.isLoading() ?? false,
         ...(page.favicon ? { favicon: page.favicon } : {}),
       })),
-      url: wc.getURL(),
-      title: wc.getTitle().slice(0, 300),
-      loading: wc.isLoading(),
-      canGoBack: wc.navigationHistory.canGoBack(),
-      canGoForward: wc.navigationHistory.canGoForward(),
+      url: this.url(entry),
+      title: this.title(entry),
+      loading: wc?.isLoading() ?? false,
+      canGoBack: wc?.navigationHistory.canGoBack() ?? false,
+      canGoForward: wc?.navigationHistory.canGoForward() ?? false,
       error: entry.error,
-      zoomFactor: wc.getZoomFactor(),
+      zoomFactor: wc?.getZoomFactor() ?? 1,
     };
   }
   private notify(entry: Preview, immediate = false): void {
@@ -550,7 +662,9 @@ export class WebPreviewService {
   }
   async capture(sender: WebContents): Promise<string> {
     const entry = this.get(sender);
-    const image = await entry.view.webContents.capturePage();
+    const image = await (await this.contents(entry)).capturePage();
+    entry.owner.assert();
+    if (!this.live(entry)) throw new Error("Preview closed");
     return (
       "data:image/jpeg;base64," +
       image
@@ -603,7 +717,7 @@ export class WebPreviewService {
   async hostCapture(token: string): Promise<string> {
     const owner = this.containers.get(token);
     const page = this.active(owner) ?? this.select(this.create(owner));
-    const image = await page.view.webContents.capturePage();
+    const image = await (await this.contents(page)).capturePage();
     this.containers.get(token);
     if (!this.live(page)) throw new Error("Browser page unavailable");
     return "data:image/png;base64," + image.toPNG().toString("base64");
@@ -613,6 +727,7 @@ export class WebPreviewService {
     command: WebPreviewCommand,
   ): Promise<WebPreviewState> {
     entry.owner.assert();
+    if (command.type === "state") return this.state(entry);
     if (command.type === "context-present") {
       if (this.contextMenus.view(entry.id)?.token !== command.token)
         throw new Error("Page menu expired");
@@ -625,6 +740,7 @@ export class WebPreviewService {
       return this.state(entry);
     }
     if (command.type === "context-action") {
+      await this.contents(entry);
       this.menuLayer(entry, false);
       await this.contextMenus.execute(
         entry.id,
@@ -673,7 +789,13 @@ export class WebPreviewService {
               this.activeTabs.set(page.owner.id, page.id);
               page.view.setVisible(false);
               this.notify(page, true);
-              page.owner.tab(false, page.view.webContents.getTitle());
+              page.owner.tab(
+                false,
+                (page.view instanceof GuestPageView
+                  ? page.view.contents
+                  : page.view.webContents
+                )?.getTitle(),
+              );
             });
             entry.owner.tab(false);
           } finally {
@@ -702,8 +824,8 @@ export class WebPreviewService {
     }
     if (++entry.calls > 20)
       throw new Error("Web preview request rate exceeded");
-    const wc = entry.view.webContents;
-    if (command.type !== "state") entry.error = "";
+    const wc = await this.contents(entry);
+    entry.error = "";
     switch (command.type) {
       case "zoom":
         wc.setZoomFactor(command.factor);
@@ -766,9 +888,7 @@ export class WebPreviewService {
       case "navigate": {
         const url = webUrl(command.url);
         // Do not keep IPC pending for the network load; state is delivered as bounded events.
-        void wc.loadURL(url).catch(() => {
-          if (this.live(entry)) this.notify(entry);
-        });
+        this.navigate(entry, url);
         break;
       }
       case "back":
@@ -827,7 +947,10 @@ export class WebPreviewService {
         height: Math.round(entry.rect.height * scale),
       });
     entry.view.setVisible(visible);
-    if (visible) {
+    if (
+      visible &&
+      (!(entry.view instanceof GuestPageView) || entry.view.contents)
+    ) {
       this.find.layout(entry.view);
       try {
         entry.device?.flush();
@@ -876,12 +999,23 @@ export class WebPreviewService {
     if (next) this.notify(next);
     clearTimeout(entry.timer);
     clearTimeout(entry.notification);
-    if (!entry.owner.parent.isDestroyed())
+    if (
+      entry.view instanceof WebContentsView &&
+      !entry.owner.parent.isDestroyed()
+    )
       entry.owner.parent.contentView.removeChildView(entry.view);
-    const wc = entry.view.webContents;
-    if (!wc.isDestroyed()) {
+    this.guests.remove(entry.id);
+    const wc =
+      entry.view instanceof GuestPageView
+        ? entry.view.contents
+        : entry.view.webContents;
+    if (wc && !wc.isDestroyed()) {
       const lastInPartition = ![...this.entries.values()].some(
-        (page) => page.view.webContents.session === wc.session,
+        (page) =>
+          (page.view instanceof GuestPageView
+            ? page.view.contents
+            : page.view.webContents
+          )?.session === wc.session,
       );
       if (!entry.owner.persistentSession && lastInPartition)
         wc.session.webRequest.onBeforeRequest(null);

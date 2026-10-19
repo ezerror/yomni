@@ -1,0 +1,73 @@
+import { createHostPanelMenu } from "./host-panel-menu";
+/** Shared host DOM overlay plane. Mirror scoped styles without moving any live page. */
+export function createHostPanelOverlay(source: ShadowRoot) {
+  const host = document.createElement("div");
+  host.dataset.hostPanelOverlay = "";
+  Object.assign(host.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147483500",
+    pointerEvents: "none",
+  });
+  // Mirrored :host rules carry theme tokens, but must never paint a full-window panel.
+  for (const [key, value] of Object.entries({
+    background: "transparent",
+    border: "0",
+    boxShadow: "none",
+    padding: "0",
+    margin: "0",
+    overflow: "visible",
+    transform: "none",
+  }))
+    host.style.setProperty(
+      key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+      value,
+      "important",
+    );
+  const shadow = host.attachShadow({ mode: "open" });
+  const styles = document.createElement("div");
+  const portal = document.createElement("div");
+  portal.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  const interactionStyle = document.createElement("style");
+  interactionStyle.textContent =
+    ".mu-dialog,.mu-dialog-overlay,.mu-menu-surface{pointer-events:auto}";
+  const sync = () => {
+    styles.replaceChildren(
+      ...Array.from(source.children)
+        .filter((node) => node.tagName === "STYLE")
+        .map((node) => node.cloneNode(true)),
+    );
+  };
+  sync();
+  shadow.append(styles, interactionStyle, portal);
+  document.body.append(host);
+  const menu = createHostPanelMenu(portal);
+  const observer = new MutationObserver((records) => {
+    if (
+      records.some(
+        (record) =>
+          record.target === source ||
+          (record.target instanceof Element &&
+            record.target.closest("style")) ||
+          record.target.parentElement?.tagName === "STYLE",
+      )
+    )
+      sync();
+  });
+  observer.observe(source, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  return {
+    portal,
+    shadow,
+    host,
+    menu: menu.api,
+    dispose: () => {
+      observer.disconnect();
+      menu.dispose();
+      host.remove();
+    },
+  };
+}

@@ -206,6 +206,8 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Only host-issued guests pass GuestPageHost's will-attach-webview admission.
+      webviewTag: true,
     },
   });
 

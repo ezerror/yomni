@@ -50,7 +50,7 @@ export class PageAutomation<
       pageScope(owner: string, context: ToolContext): Promise<Page[]>;
       pageTab(page: Page, close: boolean): void;
     },
-    private contents: (surface: Page) => WebContents,
+    private contents: (surface: Page) => WebContents | Promise<WebContents>,
     private pages?: {
       list(owners: Page[]): Page[];
       active(page: Page): boolean;
@@ -106,17 +106,17 @@ export class PageAutomation<
       return this.pages ? this.pages.list(entries) : entries;
     };
     let entries = await scope();
-    const info = (entry: Page): WebPageInfo => {
-      const wc = this.contents(entry);
+    const info = async (entry: Page): Promise<WebPageInfo> => {
+      const wc = await this.contents(entry);
       return {
         instanceId: entry.id,
-        title: wc.getTitle(),
-        url: wc.getURL(),
+        title: /^https?:/.test(wc.getURL()) ? wc.getTitle() : "",
+        url: /^https?:/.test(wc.getURL()) ? wc.getURL() : "",
         loading: wc.isLoading(),
         active: this.pages ? this.pages.active(entry) : entry.view.getVisible(),
       };
     };
-    if (command.type === "list") return entries.map(info);
+    if (command.type === "list") return Promise.all(entries.map(info));
     if (command.type === "create") {
       const initialUrl = command.url ? webUrl(command.url) : "";
       if (entries.length >= 6)
@@ -139,8 +139,8 @@ export class PageAutomation<
         );
         if (created) {
           if (initialUrl)
-            void this.contents(created)
-              .loadURL(initialUrl)
+            void Promise.resolve(this.contents(created))
+              .then((wc) => wc.loadURL(initialUrl))
               .catch(() => {});
           return info(created);
         }
@@ -156,7 +156,7 @@ export class PageAutomation<
       throw new Error(
         "Browser page unavailable. Open this conversation and use create/list first.",
       );
-    const wc = this.contents(entry);
+    const wc = await this.contents(entry);
     const run = async () => {
       switch (command.type) {
         case "focus":
@@ -180,7 +180,7 @@ export class PageAutomation<
         case "cookies":
         case "cookieDelete":
           return {
-            ...info(entry),
+            ...(await info(entry)),
             ...(await browserCookies(wc.session.cookies, command)),
           };
         case "console":
@@ -193,7 +193,7 @@ export class PageAutomation<
           return {
             mimeType: "image/jpeg",
             data: resized.toJPEG(75).toString("base64"),
-            ...info(entry),
+            ...(await info(entry)),
           };
         }
         case "evaluate": {

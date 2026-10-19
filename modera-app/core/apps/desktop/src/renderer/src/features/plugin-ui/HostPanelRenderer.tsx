@@ -1,4 +1,4 @@
-import { useHostModal } from "./use-host-modal";
+import { createHostPanelOverlay } from "./host-panel-overlay";
 import scrollbarCss from "@modera/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
@@ -21,6 +21,7 @@ import {
 } from "../../app/theme";
 
 type PanelProps = {
+  overlayRoot?: HTMLElement | undefined;
   api: Pick<
     PluginFrontendApi,
     | "commands"
@@ -408,7 +409,19 @@ function HostPanelInstance({
   snapshot: PluginSurfaceSnapshot;
 }) {
   const [root, setRoot] = React.useState<ShadowRoot>();
-  const hostModal = useHostModal();
+  const [overlay, setOverlay] =
+    React.useState<ReturnType<typeof createHostPanelOverlay>>();
+  React.useLayoutEffect(() => {
+    if (!root) return;
+    const value = createHostPanelOverlay(root);
+    setOverlay(value);
+    return () => value.dispose();
+  }, [root]);
+  React.useLayoutEffect(() => {
+    if (!overlay) return;
+    overlay.host.style.visibility = active ? "visible" : "hidden";
+    if (!active) overlay.menu.dismiss();
+  }, [overlay, active]);
   const lastWebBounds = React.useRef<
     Parameters<PluginFrontendApi["webPreview"]["layout"]>[0] | undefined
   >(undefined);
@@ -416,6 +429,7 @@ function HostPanelInstance({
   const api = React.useMemo(
     () => ({
       ...entry.api,
+      menu: overlay?.menu ?? entry.api.menu,
       webPreview: {
         ...entry.api.webPreview,
         layout: async (
@@ -423,7 +437,7 @@ function HostPanelInstance({
         ) => {
           lastWebBounds.current = bounds;
           if (!root) return;
-          const nativeVisible = bounds.visible && !hostModal;
+          const nativeVisible = bounds.visible;
           const frame = root.host.getBoundingClientRect();
           const x = Math.ceil(frame.x),
             y = Math.ceil(frame.y);
@@ -445,14 +459,14 @@ function HostPanelInstance({
         },
       },
     }),
-    [entry, root, hostModal],
+    [entry, root, overlay],
   );
   React.useLayoutEffect(() => {
     if (lastWebBounds.current)
       void api.webPreview.layout(lastWebBounds.current).catch(() => {});
   }, [api]);
   React.useEffect(() => {
-    if (!root) return;
+    if (!overlay) return;
     const call = (operation: string, input: unknown) =>
       window.modera.plugins.hostPanelCall(entry.token, "public", {
         operation,
@@ -471,9 +485,9 @@ function HostPanelInstance({
           call("interaction.action", { id, action }) as Promise<void>,
         onChanged: (listener) => window.modera.publicHost.onChanged(listener),
       },
-      root,
+      overlay.shadow,
     );
-  }, [root, entry.token]);
+  }, [overlay, entry.token]);
   const attach = React.useCallback((element: HTMLDivElement | null) => {
     if (element)
       setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));
@@ -494,6 +508,7 @@ function HostPanelInstance({
             <style>{scrollbarCss}</style>
             {React.createElement(entry.renderer, {
               api,
+              overlayRoot: overlay?.portal,
               snapshot,
               active,
             })}

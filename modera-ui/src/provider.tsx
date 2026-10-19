@@ -7,13 +7,15 @@ import {
   type ReactNode,
 } from "react";
 import { useReducedMotion } from "motion/react";
+import { createPortal } from "react-dom";
 import { appearanceVariables, resolveAppearance, type Appearance, type ThemeConfiguration } from "./appearance.js";
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "compact";
 export type MotionPreference = "system" | "reduced";
 export type Locale = "zh-CN" | "en";
-const defaultContext: { portal: HTMLElement | null; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void } = {
+const defaultContext: { portal: HTMLElement | null; externalPortal: boolean; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void } = {
   portal: null,
+  externalPortal: false,
   theme: "system",
   accent: "#ef6624",
   locale: "zh-CN",
@@ -26,6 +28,8 @@ export function useUi() {
   return useContext(Context);
 }
 export interface UiProviderProps {
+  /** Trusted host overlay container; theme and density stay scoped to this provider. */
+  portalContainer?: HTMLElement | undefined;
   children: ReactNode;
   theme?: Theme;
   accent?: string;
@@ -41,6 +45,7 @@ export interface UiProviderProps {
 /** Portals stay inside this scope: theme tokens never depend on document.body. */
 export function UiProvider({
   children,
+  portalContainer,
   theme: themeProp,
   accent: accentProp,
   onThemeConfigurationChange,
@@ -67,9 +72,9 @@ export function UiProvider({
     ? variables
     : Object.fromEntries([...Object.keys(variables), "--mu-muted", "--mu-success", "--mu-danger"].map(key => [key, "inherit"]));
   return (
-    <Context.Provider value={{ portal, theme, accent, onThemeConfigurationChange: changeTheme, locale, density: effectiveDensity, motion: effectiveMotion, appearance, onAppearanceChange: changeAppearance }}>
+    <Context.Provider value={{ portal, externalPortal: !!portalContainer, theme, accent, onThemeConfigurationChange: changeTheme, locale, density: effectiveDensity, motion: effectiveMotion, appearance, onAppearanceChange: changeAppearance }}>
       <div
-        ref={setPortal}
+        ref={portalContainer ? undefined : setPortal}
         className={`mu-scope ${className}`}
         data-theme={theme}
         data-density={effectiveDensity}
@@ -82,6 +87,7 @@ export function UiProvider({
       >
         {children}
       </div>
+      {portalContainer && createPortal(<div ref={setPortal} className="mu-scope" data-theme={theme} data-density={effectiveDensity} lang={locale} style={{ ...scopedVariables, "--mu-accent": accent, ...style, pointerEvents: "none" } as unknown as CSSProperties} />, portalContainer)}
     </Context.Provider>
   );
 }

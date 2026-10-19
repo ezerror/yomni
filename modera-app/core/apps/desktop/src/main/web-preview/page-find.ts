@@ -1,4 +1,5 @@
-import { BrowserWindow, nativeTheme, type WebContentsView } from "electron";
+import { BrowserWindow, nativeTheme } from "electron";
+import type { PageView } from "./guest-page-view";
 import { pageFindContent } from "./page-find-content";
 import type { PageContainer } from "./page-containers";
 
@@ -6,14 +7,14 @@ import type { PageContainer } from "./page-containers";
 export class PageFind {
   private current:
     | {
-        view: WebContentsView;
+        view: PageView;
         window: BrowserWindow;
         detach(): void;
         position(): void;
       }
     | undefined;
   open(
-    view: WebContentsView,
+    view: PageView,
     owner: PageContainer,
     assert: () => void,
     dark = nativeTheme.shouldUseDarkColors,
@@ -135,10 +136,10 @@ export class PageFind {
       })
       .catch(() => this.close(view));
   }
-  layout(view: WebContentsView) {
+  layout(view: PageView) {
     if (this.current?.view === view) this.current.position();
   }
-  close(view?: WebContentsView) {
+  close(view?: PageView) {
     const state = this.current;
     if (!state || (view && state.view !== view)) return;
     this.current = undefined;

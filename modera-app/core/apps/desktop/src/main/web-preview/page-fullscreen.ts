@@ -1,18 +1,20 @@
-import type { BrowserWindow, WebContentsView } from "electron";
+import type { BrowserWindow } from "electron";
+import { WebContentsView } from "electron";
+import { GuestPageView, type PageView } from "./guest-page-view";
 
 /** HTML fullscreen presentation for native pages, independent of plugin identity. */
 export class PageFullscreen {
   private entries = new Map<
-    WebContentsView,
+    PageView,
     {
       parent: BrowserWindow;
       wasFullscreen: boolean;
       detach(): void;
     }
   >();
-  constructor(private restore: (view: WebContentsView) => void) {}
+  constructor(private restore: (view: PageView) => void) {}
 
-  enter(view: WebContentsView, parent: BrowserWindow): void {
+  enter(view: PageView, parent: BrowserWindow): void {
     if (this.entries.has(view) || parent.isDestroyed()) return;
     for (const [other, state] of this.entries)
       if (state.parent === parent) this.leave(other);
@@ -28,13 +30,14 @@ export class PageFullscreen {
     });
     parent.on("resize", resize);
     parent.on("leave-full-screen", leaveWindow);
-    parent.contentView.addChildView(view);
+    if (view instanceof WebContentsView) parent.contentView.addChildView(view);
+    if (view instanceof GuestPageView) view.fullscreen = true;
     parent.setFullScreen(true);
     this.layout(view);
     view.webContents.focus();
   }
 
-  layout(view: WebContentsView): boolean {
+  layout(view: PageView): boolean {
     const state = this.entries.get(view);
     if (!state || state.parent.isDestroyed()) return false;
     const { width, height } = state.parent.getContentBounds();
@@ -42,10 +45,11 @@ export class PageFullscreen {
     return true;
   }
 
-  leave(view: WebContentsView, exitHtml = true, restoreWindow = true): void {
+  leave(view: PageView, exitHtml = true, restoreWindow = true): void {
     const state = this.entries.get(view);
     if (!state) return;
     this.entries.delete(view);
+    if (view instanceof GuestPageView) view.fullscreen = false;
     state.detach();
     if (exitHtml && !view.webContents.isDestroyed())
       void view.webContents

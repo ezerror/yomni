@@ -100,3 +100,16 @@ export interface WebPreviewApi {
   }): Promise<void>;
   onChanged(listener: (state: WebPreviewState) => void): () => void;
 }
+
+/** Internal trusted-host presentation snapshot; never passed into remote pages. */
+export interface BrowserGuestSnapshot {
+  revision: number;
+  pages: {
+    id: string;
+    src: string;
+    partition: string;
+    visible: boolean;
+    fullscreen: boolean;
+    bounds: { x: number; y: number; width: number; height: number };
+  }[];
+}
