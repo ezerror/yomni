@@ -127,7 +127,8 @@ export function PopoverMorph({
       : Math.max(8, Math.min(y, window.innerHeight - 320));
   const portalHost =
     anchor instanceof HTMLElement
-      ? (anchor.closest(".mu-scope") ?? document.body)
+      ? (anchor.closest('[role="dialog"], [role="alertdialog"]') ??
+        anchor.closest(".mu-scope") ?? document.body)
       : (document.querySelector(".mu-scope") ?? document.body);
   return createPortal(
     <AnimatePresence>
