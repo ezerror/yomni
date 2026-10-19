@@ -788,7 +788,8 @@ nav {
 .file-actions button:hover:not(:disabled),
 .file-actions button[aria-pressed="true"],
 .file-actions button[aria-expanded="true"] {
-  background: var(--mu-soft);
+  background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
+  color: var(--mu-accent);
 }
 .file-actions button:disabled {
   opacity: 0.4;
@@ -806,6 +807,24 @@ nav {
 }
 .file-actions button[aria-pressed="true"] {
   color: var(--mu-accent);
+  border-color: transparent;
+}
+.file-actions button svg {
+  color: currentColor;
+}
+.breadcrumb-popover.mu-menu-popover {
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  backdrop-filter: none;
+  border: 1px solid var(--border);
+}
+.breadcrumb-popover > [role="dialog"] {
+  background: transparent;
+  border-radius: inherit;
+}
+.breadcrumb-picker {
+  background: transparent;
 }
 .file-open-control {
   display: flex;

@@ -37,6 +37,9 @@ import {
   type FileTab,
 } from "./state/file-tabs";
 
+import { TabsIcon } from "@phosphor-icons/react/dist/csr/Tabs";
+import { TreeStructureIcon } from "@phosphor-icons/react/dist/csr/TreeStructure";
+import { GitBranchIcon } from "@phosphor-icons/react/dist/csr/GitBranch";
 import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
 import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
@@ -571,11 +574,7 @@ export default function App({
     if (!source || !activeBinding.current || operations.current > 0) return;
     const revision = bindingRevision.current;
     try {
-      if (
-        action === "save-as" ||
-        action === "default" ||
-        action === "application"
-      ) {
+      if (action === "default" || action === "application") {
         if (source.conflict) {
           void api.toast
             .show({
@@ -602,30 +601,64 @@ export default function App({
       if (!activeBinding.current || revision !== bindingRevision.current)
         return;
       if (action === "save-as") {
-        const target = (
-          await api.dialog.prompt({
-            title: zh ? "另存为" : "Save as",
-            label: zh ? "项目内新路径" : "New path in project",
-            initialValue: source.file.path,
-          })
-        )?.trim();
-        if (
-          !target ||
-          !activeBinding.current ||
-          revision !== bindingRevision.current
-        )
-          return;
-        // Existing exclusive copy preserves binary formats, permissions and no-overwrite checks.
-        if (
-          await run(
-            "context-action",
-            { path: source.file.path, action: "paste", target, move: false },
-            { toastError: true },
+        ++operations.current;
+        setBusy(true);
+        try {
+          const response = await api.commands.execute<{
+            saveAs?: {
+              saved: boolean;
+              sourceReplaced?: boolean;
+              version?: string;
+              size?: number;
+            };
+          }>("pal.file-manager.save-as", {
+            path: source.file.path,
+            version: source.file.version,
+            ...(!source.file.readOnly &&
+            !source.file.external &&
+            !source.restore
+              ? { content: source.content }
+              : {}),
+          });
+          if (
+            !activeBinding.current ||
+            revision !== bindingRevision.current ||
+            !response.saveAs?.saved
           )
-        )
+            return;
+          const result = response.saveAs;
+          if (result.sourceReplaced && result.version) {
+            tabs.update((state) => {
+              const current = state.tabs.find(
+                (tab) => tab.file.path === source.file.path,
+              );
+              if (current?.file !== source.file) return state;
+              return source.file.readOnly || source.file.external
+                ? updateTab(state, source.file.path, (tab) => ({
+                    ...tab,
+                    file: {
+                      ...tab.file,
+                      version: result.version!,
+                      size: result.size ?? tab.file.size,
+                    },
+                  }))
+                : savedTab(
+                    state,
+                    source.file.path,
+                    result.version!,
+                    source.content,
+                  );
+            });
+          }
           void api.toast
-            .show({ text: zh ? "副本已保存" : "Copy saved", level: "success" })
+            .show({ text: zh ? "已另存" : "Saved copy", level: "success" })
             .catch(() => {});
+        } finally {
+          if (revision === bindingRevision.current) {
+            --operations.current;
+            setBusy(operations.current > 0);
+          }
+        }
       } else {
         await api.commands.execute(
           action === "terminal"
@@ -650,7 +683,10 @@ export default function App({
       console.error("File open action failed", error);
       void api.toast
         .show({
-          text: operationErrorNotice(error, snapshot.locale).description,
+          text:
+            action === "save-as" && isSaveConflict(error)
+              ? saveErrorText(error, snapshot.locale)
+              : operationErrorNotice(error, snapshot.locale).description,
           level: "error",
         })
         .catch(() => {});
@@ -1061,16 +1097,19 @@ export default function App({
             items={[
               {
                 label: zh ? "多标签页" : "Multiple tabs",
+                icon: TabsIcon,
                 checked: multiple,
                 onSelect: () => void toggleMultiple(!multiple),
               },
               {
                 label: zh ? "合并单子目录" : "Flatten empty directories",
+                icon: TreeStructureIcon,
                 checked: flatten,
                 onSelect: () => setFlatten(!flatten),
               },
               {
                 label: zh ? "显示 Git 状态" : "Show Git status",
+                icon: GitBranchIcon,
                 checked: showGit,
                 onSelect: () => {
                   setShowGit(!showGit);

@@ -87,7 +87,7 @@ export function FileOpenControl({
     {
       label: zh ? "另存为…" : "Save as…",
       separatorBefore: !canOpen,
-      disabled: busy || !!file.external,
+      disabled: busy,
       onSelect: () => onAction("save-as"),
     },
   ];

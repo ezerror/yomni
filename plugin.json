@@ -1,9 +1,6 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": [
-    "local",
-    "ssh"
-  ],
+  "workspaceTargets": ["local", "ssh"],
   "activationScope": "scoped",
   "id": "pal.file-manager",
   "name": "File Manager",
@@ -29,7 +26,7 @@
     "plugin.hostPanel": 1,
     "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
-    "plugin.files.commands": 6,
+    "plugin.files.commands": 7,
     "plugin.providers": 1,
     "plugin.process.commands": 2
   },
@@ -47,9 +44,7 @@
           "title": "list",
           "visibility": "public",
           "readOnly": true,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -58,9 +53,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -69,9 +62,7 @@
           "title": "search",
           "visibility": "public",
           "readOnly": true,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -85,9 +76,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "query"
-            ],
+            "required": ["query"],
             "additionalProperties": false
           }
         },
@@ -96,9 +85,7 @@
           "title": "Watch file changes",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -115,9 +102,7 @@
           "title": "Check open file versions",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -130,9 +115,7 @@
                 }
               }
             },
-            "required": [
-              "paths"
-            ],
+            "required": ["paths"],
             "additionalProperties": false
           }
         },
@@ -141,9 +124,7 @@
           "title": "read",
           "visibility": "public",
           "readOnly": true,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -161,9 +142,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -172,10 +151,7 @@
           "title": "save",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "fs.write"
-          ],
+          "requiredPermissions": ["fs.read", "fs.write"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -192,11 +168,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path",
-              "content",
-              "version"
-            ],
+            "required": ["path", "content", "version"],
             "additionalProperties": false
           }
         },
@@ -205,10 +177,7 @@
           "title": "create",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "fs.write"
-          ],
+          "requiredPermissions": ["fs.read", "fs.write"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -217,16 +186,10 @@
                 "maxLength": 4096
               },
               "kind": {
-                "enum": [
-                  "file",
-                  "directory"
-                ]
+                "enum": ["file", "directory"]
               }
             },
-            "required": [
-              "path",
-              "kind"
-            ],
+            "required": ["path", "kind"],
             "additionalProperties": false
           }
         },
@@ -235,10 +198,7 @@
           "title": "rename",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "fs.write"
-          ],
+          "requiredPermissions": ["fs.read", "fs.write"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -251,10 +211,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path",
-              "target"
-            ],
+            "required": ["path", "target"],
             "additionalProperties": false
           }
         },
@@ -263,10 +220,7 @@
           "title": "delete",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "fs.write"
-          ],
+          "requiredPermissions": ["fs.read", "fs.write"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -275,9 +229,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -286,10 +238,7 @@
           "title": "open",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["fs.read", "process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -303,10 +252,7 @@
                 "maxLength": 80
               }
             },
-            "required": [
-              "path",
-              "opener"
-            ],
+            "required": ["path", "opener"],
             "additionalProperties": false
           }
         },
@@ -325,9 +271,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -336,10 +280,7 @@
           "title": "读取文件 Git 状态",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["fs.read", "process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {},
@@ -351,9 +292,7 @@
           "title": "Open linked file",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read"
-          ],
+          "requiredPermissions": ["fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -371,11 +310,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "path",
-              "href",
-              "multiple"
-            ],
+            "required": ["path", "href", "multiple"],
             "additionalProperties": false
           }
         },
@@ -384,10 +319,7 @@
           "title": "Default application",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["fs.read", "process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -396,9 +328,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -407,18 +337,11 @@
           "title": "File context action",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "fs.write",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["fs.read", "fs.write", "process.spawn"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "path",
-              "action"
-            ],
+            "required": ["path", "action"],
             "properties": {
               "path": {
                 "type": "string",
@@ -446,6 +369,34 @@
               },
               "move": {
                 "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.file-manager.save-as",
+          "title": "Save file as",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read", "fs.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "version"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 10485760
               }
             }
           }
@@ -527,6 +478,10 @@
         {
           "id": "files.add-to-chat",
           "reason": "将选中的文件引用添加到当前聊天草稿"
+        },
+        {
+          "id": "files.save-as",
+          "reason": "Save a file to a destination selected in the system save dialog"
         }
       ]
     }

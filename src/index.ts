@@ -549,6 +549,12 @@ async function executeFileCommand(
   openPanel?: (path: string, context: ToolContext) => Promise<void>,
 ): Promise<{
   root: string;
+  saveAs?: {
+    saved: boolean;
+    sourceReplaced?: boolean;
+    version?: string;
+    size?: number;
+  };
   defaultApplication?: DefaultApplication;
   applications?: OpenWithApplication[];
   paths?: { absolute: string; relative: string };
@@ -594,6 +600,7 @@ async function executeFileCommand(
               "read",
               "open",
               "default-application",
+              "save-as",
               "context-action",
               "watch",
               "sync",
@@ -602,6 +609,7 @@ async function executeFileCommand(
               "read",
               "open",
               "default-application",
+              "save-as",
               "context-action",
               "watch",
               "sync",
@@ -691,6 +699,25 @@ async function executeFileCommand(
           entries: await gitStatus(root, context.signal),
         },
       };
+    if (id === "save-as") {
+      const source =
+        opened?.external && !directory
+          ? opened.path
+          : (await existing(root, input.path)).target;
+      const saveAs = (await execution.commands.execute("files.save-as", {
+        path: source,
+        expectedVersion: text(input.version, "version"),
+        ...(typeof input.content === "string"
+          ? { content: input.content }
+          : {}),
+      })) as {
+        saved: boolean;
+        sourceReplaced?: boolean;
+        version?: string;
+        size?: number;
+      };
+      return { root, saveAs };
+    }
     if (id === "context-action") {
       const source =
         opened?.external && !directory
