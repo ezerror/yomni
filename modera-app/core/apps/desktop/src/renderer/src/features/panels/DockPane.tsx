@@ -25,6 +25,7 @@ import {
   PanelDockToolbar,
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
+import { PanelTabIcon } from "./PanelTabIcon";
 import { type DockRegion } from "./dock-layout";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
@@ -195,29 +196,12 @@ export function Pane({
                 onClose={() => panels.close(tab.key)}
                 closeLabel={zh ? "关闭标签" : "Close tab"}
                 icon={
-                  tab.icon ? (
-                    <img
-                      draggable={false}
-                      src={tab.icon}
-                      width={16}
-                      height={16}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : tab.id.includes("terminal") ? (
-                    <Terminal size={13} />
-                  ) : descriptors.find((item) => item.id === tab.id)?.launcher
-                      ?.image ? (
-                    <img
-                      src={
-                        descriptors.find((item) => item.id === tab.id)!
-                          .launcher!.image
-                      }
-                      width={19}
-                      height={19}
-                      alt=""
-                    />
-                  ) : undefined
+                  <PanelTabIcon
+                    tab={tab}
+                    launcher={
+                      descriptors.find((item) => item.id === tab.id)?.launcher
+                    }
+                  />
                 }
               >
                 {tab.dirty ? "• " : ""}
