@@ -8,7 +8,6 @@ import {
 import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import React, { useState } from "react";
 
@@ -20,9 +19,9 @@ export function FileActionsMenu({
   onCreate,
   onRename,
   onDelete,
-  onRefresh,
   extensions = [],
   actions = [],
+  trailingActions = [],
 }: {
   anchor: HTMLElement | { x: number; y: number };
   zh: boolean;
@@ -31,8 +30,8 @@ export function FileActionsMenu({
   onCreate(kind: "file" | "directory"): void;
   onRename(): void;
   onDelete(): void;
-  onRefresh(): void;
   actions?: readonly MenuItem[];
+  trailingActions?: readonly MenuItem[];
   extensions?: readonly {
     id: string;
     title: string;
@@ -94,20 +93,12 @@ export function FileActionsMenu({
               </MenuAction>
               <MenuAction
                 icon={<Trash2 size={16} />}
-                danger
                 onSelect={select(onDelete)}
               >
                 {zh ? "删除" : "Delete"}
               </MenuAction>
             </>
           )}
-          <div className="mu-menu-separator" role="separator" />
-          <MenuAction
-            icon={<RefreshCw size={16} />}
-            onSelect={select(onRefresh)}
-          >
-            {zh ? "刷新" : "Refresh"}
-          </MenuAction>
           {!!extensions.length && (
             <>
               <div className="mu-menu-separator" role="separator" />
@@ -185,6 +176,7 @@ export function FileActionsMenu({
               )}
             </>
           )}
+          <MenuItems items={trailingActions} close={onClose} />
         </MenuPanel>
       </div>
     </PopoverMorph>

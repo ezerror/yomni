@@ -1407,3 +1407,17 @@ nav {
 .file-context-menu .mu-menu-separator {
   margin: 4px 0;
 }
+
+.file-context-menu .mu-menu-item:has(> span:first-child)::before {
+  content: "";
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.file-context-menu .mu-menu-item > svg,
+.file-context-menu .mu-menu-item > img {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}

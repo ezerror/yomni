@@ -37,7 +37,7 @@ export function useFileContextActions({
     move: boolean,
   ): Promise<boolean | undefined>;
   error(error: unknown): void;
-}): MenuItem[] {
+}): { items: MenuItem[]; addToChat: MenuItem; cutPath?: string } {
   const [applications, setApplications] = useState<{
     path: string;
     items: Application[];
@@ -83,6 +83,15 @@ export function useFileContextActions({
       alive = false;
     };
   }, [active, entry?.path, entry?.kind, canOpen, api]);
+
+  useEffect(() => {
+    if (!clipboard?.move) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setClipboard(undefined);
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [clipboard?.move]);
 
   const path = entry?.path ?? "";
   const directory =
@@ -151,11 +160,6 @@ export function useFileContextActions({
       onSelect: perform(() => call("terminal")),
     },
     {
-      label: zh ? "添加到聊天" : "Add to chat",
-      separatorBefore: true,
-      onSelect: perform(() => call("chat")),
-    },
-    {
       label: zh ? "在文件夹中查找…" : "Find in folder…",
       separatorBefore: true,
       onSelect: () => search(directory),
@@ -217,5 +221,14 @@ export function useFileContextActions({
           );
       }),
     });
-  return items;
+  return {
+    items,
+    addToChat: {
+      label: zh ? "添加到聊天" : "Add to chat",
+      separatorBefore: true,
+      disabled: entry?.kind !== "file",
+      onSelect: perform(() => call("chat")),
+    },
+    cutPath: clipboard?.move ? clipboard.entry.path : undefined,
+  };
 }

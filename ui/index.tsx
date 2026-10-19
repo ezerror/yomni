@@ -1235,7 +1235,13 @@ export default function App({
                 {searchResult.entries.map((entry) => (
                   <button
                     key={entry.path}
-
+                    style={
+                      contextActions.cutPath &&
+                      (entry.path === contextActions.cutPath ||
+                        entry.path.startsWith(contextActions.cutPath + "/"))
+                        ? { opacity: 0.45 }
+                        : undefined
+                    }
                     onClick={() => openFile(entry)}
                   >
                     <TypeIcon entry={entry} />
@@ -1294,6 +1300,9 @@ export default function App({
                 }}
                 onError={(error) => setMessage(operationErrorDetail(error))}
                 selected={file?.path}
+                cutPaths={
+                  contextActions.cutPath ? [contextActions.cutPath] : []
+                }
                 theme={snapshot.theme?.mode}
                 label={zh ? "文件" : "Files"}
                 onOpen={async (path) => {
@@ -1447,7 +1456,8 @@ export default function App({
           anchor={contextMenu.anchor ?? { x: contextMenu.x, y: contextMenu.y }}
           zh={zh}
           hasEntry={!!contextMenu.entry}
-          actions={contextActions}
+          actions={contextActions.items}
+          trailingActions={[contextActions.addToChat]}
           onClose={() => setContextMenu(undefined)}
           onCreate={(kind) =>
             create(
@@ -1462,14 +1472,6 @@ export default function App({
           }}
           onDelete={() => {
             if (contextMenu.entry) deleteEntry(contextMenu.entry);
-          }}
-          onRefresh={() => {
-            void run("list", {
-              path:
-                contextMenu.entry?.kind === "directory"
-                  ? contextMenu.entry.path
-                  : parentOf(contextMenu.entry?.path || ""),
-            });
           }}
         />
       )}
