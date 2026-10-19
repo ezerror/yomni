@@ -10,6 +10,7 @@ import { z } from "zod";
 const requestSchema = z.object({
   variant: z.enum(["context", "dropdown"]).optional(),
   width: z.number().int().min(200).max(420).optional(),
+  maxHeight: z.number().int().min(80).max(1200).optional(),
   x: z.number().finite(),
   y: z.number().finite(),
   tokens: z
@@ -23,7 +24,12 @@ const requestSchema = z.object({
         label: z.string().max(200),
         disabled: z.boolean().optional(),
         separator: z.boolean().optional(),
-        icon: z.enum(["globe", "file", "terminal", "box"]).optional(),
+        icon: z.enum(["globe", "file", "terminal", "box", "folder"]).optional(),
+        image: z
+          .string()
+          .max(200000)
+          .regex(/^(https?:\/\/|data:image\/)/i)
+          .optional(),
         children: z
           .array(
             z.object({

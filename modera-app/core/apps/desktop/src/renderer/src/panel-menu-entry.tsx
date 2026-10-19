@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@modera/ui/provider";
@@ -18,6 +19,7 @@ import {
   File,
   Terminal,
   Box,
+  Folder,
   ChevronRight,
   ChevronLeft,
   Plus,
@@ -48,6 +50,21 @@ function Popup() {
   return state.request ? (
     <Content key={state.id} id={state.id} request={state.request} />
   ) : null;
+}
+function MenuImage({ src, fallback }: { src: string; fallback: ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return failed ? (
+    fallback
+  ) : (
+    <img
+      className="menu-item-image"
+      src={src}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
 }
 function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -117,7 +134,16 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
           items[index]?.focus();
         }}
       >
-        <MenuSurface ref={ref} variant={request.variant ?? "context"}>
+        <MenuSurface
+          ref={ref}
+          variant={request.variant ?? "context"}
+          className={request.maxHeight ? "menu-bounded" : undefined}
+          style={
+            request.maxHeight
+              ? { maxHeight: request.maxHeight, overflowY: "auto" }
+              : undefined
+          }
+        >
           <MenuPanel label="Menu">
             {parent?.children && (
               <>
@@ -165,7 +191,7 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                             }
                           >
                             {index === 0 ? (
-                            "−"
+                              "−"
                             ) : index === 1 ? (
                               <Plus size={15} />
                             ) : (
@@ -178,9 +204,13 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                   </div>
                 );
               const Icon = item.icon
-                ? { globe: Globe, file: File, terminal: Terminal, box: Box }[
-                    item.icon
-                  ]
+                ? {
+                    globe: Globe,
+                    file: File,
+                    terminal: Terminal,
+                    box: Box,
+                    folder: Folder,
+                  }[item.icon]
                 : (
                     {
                       close: X,
@@ -197,7 +227,16 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                 <MenuAction
                   key={item.id}
                   disabled={!!item.disabled}
-                  icon={Icon ? <Icon size={16} /> : undefined}
+                  icon={
+                    item.image ? (
+                      <MenuImage
+                        src={item.image}
+                        fallback={Icon ? <Icon size={16} /> : null}
+                      />
+                    ) : Icon ? (
+                      <Icon size={16} />
+                    ) : undefined
+                  }
                   onSelect={() =>
                     item.children ? setSubmenu(item.id) : choose(item.id)
                   }

@@ -72,3 +72,16 @@ body {
   border-inline: 1px solid var(--mu-line);
   font-variant-numeric: tabular-nums;
 }
+
+.menu-item-image {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
+.menu-bounded .mu-menu-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}

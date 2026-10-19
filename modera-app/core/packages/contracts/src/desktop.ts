@@ -529,6 +529,8 @@ export interface DesktopApi {
 export interface PanelMenuRequest {
   variant?: "context" | "dropdown";
   width?: number;
+  /** Maximum menu surface height in CSS pixels, with scrolling. */
+  maxHeight?: number;
   tokens?: Record<string, string>;
   x: number;
   y: number;
@@ -537,7 +539,9 @@ export interface PanelMenuRequest {
     label: string;
     disabled?: boolean;
     separator?: boolean;
-    icon?: "globe" | "file" | "terminal" | "box";
+    icon?: "globe" | "file" | "terminal" | "box" | "folder";
+    /** Passive image; the icon remains the fallback when loading fails. */
+    image?: string;
     children?: { id: string; label: string; disabled?: boolean }[];
     controls?: {
       /** Stepper: decrease, increase, and optional reset; actions leave the menu open. */
