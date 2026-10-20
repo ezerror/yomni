@@ -246,8 +246,13 @@ export class BrowserExtensions {
   install(
     session: Session,
     source: BrowserExtensionSource,
+    options?: {
+      signal?: AbortSignal;
+      approve?(manifest: Record<string, unknown>): Promise<boolean>;
+    },
   ): Promise<BrowserExtensionInfo[]> {
     return this.serial(async () => {
+      options?.signal?.throwIfAborted();
       await this.restore(session);
       await mkdir(this.root, { recursive: true });
       const directory = randomUUID();
@@ -291,7 +296,10 @@ export class BrowserExtensions {
               x: `id=${expectedId}&uc`,
             }).toString();
             const response = await session.fetch(url.href, {
-              signal: AbortSignal.timeout(60000),
+              signal: AbortSignal.any([
+                AbortSignal.timeout(60000),
+                ...(options?.signal ? [options.signal] : []),
+              ]),
             });
             if (!response.ok || !response.body)
               throw new Error("无法下载此扩展，请尝试从本地 CRX 安装");
@@ -315,7 +323,14 @@ export class BrowserExtensions {
           key = payload.key;
           await writeFile(zipPath, payload.zip, { flag: "wx" });
           await mkdir(target);
-          await extractZip(zipPath, target, AbortSignal.timeout(60000));
+          await extractZip(
+            zipPath,
+            target,
+            AbortSignal.any([
+              AbortSignal.timeout(60000),
+              ...(options?.signal ? [options.signal] : []),
+            ]),
+          );
         }
         const manifestPath = join(target, "manifest.json");
         const manifest = JSON.parse(
@@ -345,8 +360,37 @@ export class BrowserExtensions {
           if (entries.some((entry) => entry.id === id))
             throw new Error("此扩展已安装，请先移除旧版本");
         }
+        options?.signal?.throwIfAborted();
+        let displayName = manifest.name;
+        const message =
+          typeof displayName === "string"
+            ? /^__MSG_(\w+)__$/i.exec(displayName)?.[1]
+            : undefined;
+        if (
+          message &&
+          typeof manifest.default_locale === "string" &&
+          /^[a-z_\-]{2,20}$/i.test(manifest.default_locale)
+        ) {
+          const messages = await readFile(
+            join(target, "_locales", manifest.default_locale, "messages.json"),
+            "utf8",
+          )
+            .then(
+              (text) =>
+                JSON.parse(text) as Record<string, { message?: string }>,
+            )
+            .catch(() => undefined);
+          displayName = messages?.[message]?.message ?? displayName;
+        }
+        if (
+          options?.approve &&
+          !(await options.approve({ ...manifest, name: displayName }))
+        )
+          throw new Error("Extension installation cancelled");
+        options?.signal?.throwIfAborted();
         const extension = await session.extensions.loadExtension(target);
         loadedId = extension.id;
+        options?.signal?.throwIfAborted();
         if (expectedId && loadedId !== expectedId)
           throw new Error("下载扩展与所选扩展不匹配");
         if (entries.some((entry) => entry.id === loadedId))

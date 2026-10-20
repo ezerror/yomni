@@ -47,6 +47,14 @@ export interface WebPreviewState {
     | undefined;
   extensions?: WebPreviewExtension[] | undefined;
   extensionsAvailable?: boolean;
+  extensionStorePrompt?:
+    | {
+        token: string;
+        operation: "install" | "uninstall" | "enable";
+        name: string;
+        permissions: string[];
+      }
+    | undefined;
   contextMenu?: WebPreviewContextMenu;
   openRequests?: WebPreviewOpenRequest[];
   /** Present only in the response that consumes a queued new-tab request. */
@@ -131,6 +139,7 @@ export type WebPreviewCommand =
   | { type: "annotation-dismiss" }
   | { type: "annotation-edit" | "annotation-remove"; id: string }
   | { type: "extension-list" }
+  | { type: "extension-store-response"; token: string; confirmed: boolean }
   | {
       type: "extension-install";
       source: "directory" | "crx" | "store";

@@ -35,6 +35,7 @@ import { GuestPageView, type PageView } from "./guest-page-view";
 import { PageAnnotations } from "./page-annotations";
 import { AnnotationDrafts } from "./annotation-drafts";
 import { BrowserExtensions } from "./browser-extensions";
+import { PageChromeStore } from "./page-chrome-store";
 
 interface Preview {
   id: string;
@@ -56,6 +57,7 @@ export class WebPreviewService {
   private readonly annotationDrafts = new AnnotationDrafts();
   private readonly annotationSubmissions = new Set<string>();
   private readonly extensionManagers = new Map<string, BrowserExtensions>();
+  private readonly chromeStores = new WeakMap<WebContents, PageChromeStore>();
   private readonly extensionStates = new WeakMap<
     Electron.Session,
     import("@modera/contracts").WebPreviewExtension[]
@@ -68,6 +70,41 @@ export class WebPreviewService {
     Electron.Session,
     Set<BrowserWindow>
   >();
+  private updateExtensionState(
+    isolated: Electron.Session,
+    items: import("@modera/contracts").WebPreviewExtension[],
+    source?: WebContents,
+  ): void {
+    const before = this.extensionStates.get(isolated) ?? [];
+    this.extensionStates.set(isolated, items);
+    for (const page of this.entries.values()) {
+      const wc =
+        page.view instanceof GuestPageView
+          ? page.view.contents
+          : page.view.webContents;
+      if (wc?.session !== isolated) continue;
+      const store = wc === source ? undefined : this.chromeStores.get(wc);
+      for (const item of before) {
+        if (!items.some((next) => next.id === item.id))
+          store?.emit("uninstalled", item.id);
+      }
+      for (const item of items) {
+        const previous = before.find((entry) => entry.id === item.id);
+        const info = {
+          id: item.id,
+          name: item.name,
+          version: item.version,
+          enabled: item.enabled,
+          installType: "normal",
+          type: "extension",
+        };
+        if (!previous) store?.emit("installed", info);
+        else if (previous.enabled !== item.enabled)
+          store?.emit(item.enabled ? "enabled" : "disabled", info);
+      }
+      this.notify(page);
+    }
+  }
   private extensions(owner: PageContainer): BrowserExtensions {
     let manager = this.extensionManagers.get(owner.owner);
     if (!manager) {
@@ -512,6 +549,53 @@ export class WebPreviewService {
     const current = entry;
     const view = entry.view;
     const wc = view.webContents;
+    if (entry.owner.persistentSession && view instanceof GuestPageView) {
+      const manager = this.extensions(entry.owner);
+      const refresh = async () => {
+        this.updateExtensionState(
+          wc.session,
+          await manager.list(wc.session),
+          wc,
+        );
+      };
+      this.chromeStores.set(
+        wc,
+        new PageChromeStore(wc, {
+          assert: (active) => {
+            entry.owner.assert();
+            if (!this.live(entry)) throw new Error("Browser page unavailable");
+            if (active) this.assertActive(entry);
+          },
+          list: () => manager.list(wc.session),
+          install: async (id, signal, approve) => {
+            await manager.install(
+              wc.session,
+              { source: "store", id },
+              { signal, approve },
+            );
+            await refresh();
+          },
+          remove: async (id) => {
+            for (const window of this.extensionWindows.get(wc.session) ?? []) {
+              if (
+                !window.isDestroyed() &&
+                window.webContents
+                  .getURL()
+                  .startsWith(`chrome-extension://${id}/`)
+              )
+                window.close();
+            }
+            await manager.remove(wc.session, id);
+            await refresh();
+          },
+          enable: async (id) => {
+            await manager.setEnabled(wc.session, id, true);
+            await refresh();
+          },
+          changed: () => this.notify(entry),
+        }),
+      );
+    }
     current.device = new PageDevice(view, () => {
       if (!this.live(current) || this.active(current.owner) !== current)
         throw new Error("Page unavailable");
@@ -763,6 +847,7 @@ export class WebPreviewService {
     return {
       annotations: wc ? this.annotations.state(wc) : undefined,
       extensionsAvailable: !!entry.owner.persistentSession,
+      extensionStorePrompt: wc ? this.chromeStores.get(wc)?.prompt : undefined,
       extensions: wc ? this.extensionStates.get(wc.session) : undefined,
       ...(contextMenu ? { contextMenu } : {}),
       openRequests: (this.pendingOpens.get(entry.owner.id) ?? []).map(
@@ -891,7 +976,11 @@ export class WebPreviewService {
       assertUi();
       const contents = await this.contents(entry);
       assertUi();
-      if (command.type === "annotation-start") {
+      if (command.type === "extension-store-response") {
+        const store = this.chromeStores.get(contents);
+        if (!store) throw new Error("Store unavailable");
+        store.respond(command.token, command.confirmed);
+      } else if (command.type === "annotation-start") {
         webUrl(contents.getURL());
         if (!(entry.view instanceof GuestPageView))
           throw new Error("Browser annotations require a host guest");
@@ -1138,14 +1227,7 @@ export class WebPreviewService {
             throw error;
           }
         }
-        this.extensionStates.set(isolated, await manager.list(isolated));
-        for (const page of this.entries.values()) {
-          const wc =
-            page.view instanceof GuestPageView
-              ? page.view.contents
-              : page.view.webContents;
-          if (wc?.session === isolated) this.notify(page);
-        }
+        this.updateExtensionState(isolated, await manager.list(isolated));
       }
       entry.owner.assert();
       if (!this.live(entry)) throw new Error("Browser page unavailable");

@@ -1,7 +1,9 @@
 import { ipcRenderer } from "electron";
 import { installBrowserAnnotations } from "./browser-annotations";
+import { installBrowserChromeStore } from "./browser-chrome-store";
 
 installBrowserAnnotations();
+installBrowserChromeStore();
 
 // Electron webview target=_blank clicks do not consistently reach windowOpenHandler.
 // Relay trusted user link activations only; remote documents get no host API.

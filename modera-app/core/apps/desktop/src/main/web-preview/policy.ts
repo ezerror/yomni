@@ -43,6 +43,13 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("extension-list") }).strict(),
   z
     .object({
+      type: z.literal("extension-store-response"),
+      token: z.string().uuid(),
+      confirmed: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("extension-install"),
       source: z.enum(["directory", "crx", "store"]),
       id: z.string().max(4000).optional(),
