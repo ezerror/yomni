@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { createHash } from "node:crypto";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import { snapshot } from "../src/file-snapshot";
 let uninstall: (() => void) | undefined;
 afterEach(() => uninstall?.());

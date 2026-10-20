@@ -24,7 +24,9 @@ export default {
       fileURLToPath(new URL("./tests/host-files.setup.ts", import.meta.url)),
     ],
     include: [
-      "../../plugins/plugin-filesystem/tests/**/*.test.ts",
+      fileURLToPath(
+        new URL("./tests/**/*.test.ts", import.meta.url),
+      ).replaceAll("\\", "/"),
       "core/tests/prepared-tools.test.ts",
       "core/tests/tool-images.test.ts",
       "core/tests/plugin-standalone.test.ts",

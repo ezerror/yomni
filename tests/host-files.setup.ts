@@ -4,7 +4,7 @@ vi.mock("../src/files", async (original) => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
   const selected = new AsyncLocalStorage<any>();
   const actual = await original<typeof import("../src/files")>();
-  const fs = await import("@modera/plugin-sdk/workspace-fs");
+  const fs = await import("@pal/plugin-sdk/workspace-fs");
   const { FileTransactions } =
     await import("@modera-host/../apps/desktop/src/main/plugins/files/file-transactions");
   const { readFileChunk } =

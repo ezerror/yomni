@@ -14,7 +14,7 @@ import { decodeText } from "../src/codec";
 import { replaceText } from "../src/edit-text";
 const resourcePath = resolve(
   process.env.MODERA_PLUGINS_DIR ?? "../../plugins",
-  "plugin-filesystem",
+  "pal-filesystem",
 );
 async function fixture(run: (root: string, context: any) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "filesystem-capabilities-"));
