@@ -168,10 +168,13 @@ export default function App({
   useEffect(() => {
     let alive = true;
     let sequence = 0;
-    setCanOpenFile(false);
     if (!panelActive) return;
     const refresh = async () => {
       const current = ++sequence;
+      // Child effects run before the host's resume effect. Defer IPC until that
+      // effect has queued resume; inactive panels must not query capabilities.
+      await Promise.resolve();
+      if (!alive || current !== sequence) return;
       try {
         const value = await pal.commands.isAvailable("files.open");
         if (alive && current === sequence) setCanOpenFile(value);
@@ -227,21 +230,31 @@ export default function App({
   }, []);
   useEffect(() => {
     active.current = panelActive;
-    if (!panelActive) invalidate();
+    if (!panelActive) {
+      ++sequence.current;
+      setBusy(false);
+      return;
+    }
     let alive = true;
-    const stop = pal.commands.onChanged(() => {
-      void pal.commands
+    let check = 0;
+    const refresh = async () => {
+      const request = ++check;
+      await Promise.resolve();
+      if (!alive || request !== check) return;
+      await pal.commands
         .isAvailable("pal.git.review.load")
         .then((available) => {
-          if (alive && !available) {
+          if (alive && request === check && !available) {
             invalidate();
             setLocal(undefined);
           }
         })
         .catch(() => {
-          if (alive) invalidate();
+          if (alive && request === check) invalidate();
         });
-    });
+    };
+    void refresh();
+    const stop = pal.commands.onChanged(() => void refresh());
     return () => {
       alive = false;
       stop();
@@ -464,14 +477,17 @@ export default function App({
     let alive = true;
     const request = ++sequence.current;
     setBusy(true);
-    void pal.commands
-      .execute<Data>("pal.git.review.load", {
-        ...(saved.scope ? { scope: saved.scope } : {}),
-        ...(saved.runId ? { runId: saved.runId } : {}),
-        ...(saved.path ? { path: saved.path } : {}),
+    void Promise.resolve()
+      .then(() => {
+        if (!alive || request !== sequence.current) return;
+        return pal.commands.execute<Data>("pal.git.review.load", {
+          ...(saved.scope ? { scope: saved.scope } : {}),
+          ...(saved.runId ? { runId: saved.runId } : {}),
+          ...(saved.path ? { path: saved.path } : {}),
+        });
       })
       .then((value) => {
-        if (!alive || request !== sequence.current) return;
+        if (!value || !alive || request !== sequence.current) return;
         restoreReady.current = true;
         remember(value);
         setLocal(value);
@@ -508,14 +524,17 @@ export default function App({
     setError(undefined);
     setPreview(false);
     setQuery("");
-    void pal.commands
-      .execute<Data>("pal.git.review.load", {
-        scope: { kind: "turn" },
-        runId: target.runId,
-        ...(target.path ? { path: target.path } : {}),
+    void Promise.resolve()
+      .then(() => {
+        if (!alive || request !== sequence.current) return;
+        return pal.commands.execute<Data>("pal.git.review.load", {
+          scope: { kind: "turn" },
+          runId: target.runId,
+          ...(target.path ? { path: target.path } : {}),
+        });
       })
       .then((value) => {
-        if (!alive || request !== sequence.current) return;
+        if (!value || !alive || request !== sequence.current) return;
         const path = value.selected?.path;
         if (path) {
           setClosed((previous) => ({ ...previous, [path]: false }));

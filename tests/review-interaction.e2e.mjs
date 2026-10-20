@@ -32,17 +32,19 @@ const bundle = await build({
     const colors={page:"#fff",card:"#f8f9fb",control:"#f0f3f7",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
     const files=["src/one.ts","src/two.ts","src/three.ts"].map((path,i)=>({path,status:"added",added:512,removed:0,before:"",after:Array.from({length:512},(_,n)=>"const file"+i+"line"+n+" = "+n+";").join("\\n")}));
     const result=(args={})=>({mode:"turn",runId:args.runId??"turn",scope:args.scope??{kind:"turn"},files,overview:files,selected:files.find(f=>f.path===args.path)??files[0],added:1536,removed:0,git:{commits:[{ref:"commit",label:"Initial"}],branches:[{ref:"main",label:"main"}],currentBranch:"main"}});
-    window.calls=[];window.opens=0;window.tab=false;window.active=true;window.theme="light";
+    window.calls=[];window.opens=0;window.tab=false;window.active=true;window.commandReady=true;window.theme="light";
     const scopes=["a","b"];
     const views=Object.fromEntries(scopes.map(scope=>[scope,{title:"",children:[],data:{reviewScope:scope,runId:"turn",files,added:1536,removed:0}}]));
     const panelView={title:"",children:[],data:{...result(),reviewScope:"a"}};
-    const apis=Object.fromEntries(scopes.map(scope=>[scope,{commands:{onChanged:()=>()=>{},isAvailable:async()=>true,execute:async(id,args)=>{
+    const apis=Object.fromEntries(scopes.map(scope=>[scope,{commands:{onChanged:()=>()=>{},isAvailable:async()=>{if(!window.commandReady)throw Error("Host panel inactive");return true},execute:async(id,args)=>{
       window.calls.push({scope,id,args});
+      if(id==="files.open"){window.active=false;window.render();return {opened:true}}
       if(id.endsWith(".preview")){await new Promise(r=>setTimeout(r,300));return {preview:true,selected:files.find(f=>f.path===args.path)}}
       if(id.endsWith(".open")){window.opens++;await new Promise(r=>setTimeout(r,150));window.tab=true;window.active=true;window.render();return {opened:true}}
-      if(id.endsWith(".load")){await new Promise(r=>setTimeout(r,args.path===files[0].path?180:30));return result(args)}
+      if(id.endsWith(".load")){if(!window.commandReady)throw Error("Host panel inactive");await new Promise(r=>setTimeout(r,args.path===files[0].path?180:30));return result(args)}
     }},toast:{show:async()=>{}},workspace:{restored:{version:1,data:{scope:{kind:"unstaged"},path:"src/one.ts",runId:"old",scroll:1000,closed:{"src/two.ts":true}}},updateMetadata:()=>{},saveState:()=>{}}}]));
     function Mount({scope,panel=false}){
+      React.useEffect(()=>{if(panel)window.commandReady=window.active},[panel,window.active]);
       const [shadow,setShadow]=React.useState(null);
       const theme={mode:window.theme,accent:"#7864c4",colors:window.theme==="dark"?{...colors,page:"#18181b",card:"#222225",ink:"#e4e4e7",line:"#343438",soft:"#2a2a30"}:colors};
       return React.createElement("div",{ref:React.useCallback(el=>{if(el)setShadow(el.shadowRoot??el.attachShadow({mode:"open"}))},[]),style:{height:panel?"640px":"auto"}},shadow&&createPortal(React.createElement(Component,{api:apis[scope],active:panel?window.active:true,snapshot:{locale:"zh-CN",slot:panel?"panel":"message",theme,view:panel?panelView:views[scope]}}),shadow));
@@ -50,7 +52,7 @@ const bundle = await build({
     import {createPortal} from "react-dom";
     window.render=()=>root.render(React.createElement(React.StrictMode,null,React.createElement(UiProvider,{theme:window.theme,density:"compact"},
       React.createElement("div",{id:"cards"},scopes.map(scope=>React.createElement("div",{key:scope,id:"card-"+scope},React.createElement(Mount,{scope})))),
-      window.tab&&React.createElement("div",{id:"panel",style:{position:"absolute",left:720,top:10,width:700}},React.createElement(Mount,{scope:"a",panel:true})) )));
+      window.tab&&React.createElement("div",{id:"panel",style:{display:window.active?"block":"none",position:"absolute",left:720,top:10,width:700}},React.createElement(Mount,{scope:"a",panel:true})) )));
     window.render();window.ready=true;
   `,
   },
@@ -204,6 +206,21 @@ try {
   await panel.getByRole("menuitem", { name: "最近一轮", exact: true }).click();
   await page.waitForTimeout(250);
   await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(scroll);
+  const third = panel.locator(
+    '.review-retained:not([inert]) .review-section[data-file="src/three.ts"]',
+  );
+  await third.getByRole("button", { name: "打开文件", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await page.waitForTimeout(200);
+  await page.evaluate(() => {
+    window.active = true;
+    window.render();
+  });
+  await expect(
+    third.getByRole("button", { name: "打开文件", exact: true }),
+  ).toBeVisible();
+  await expect(third.locator(".review-diff")).toContainText("file2line");
+  await expect(third.locator(".review-diff")).toBeInViewport();
   await page.locator("#card-b .turn-changes-file").first().hover();
   await expect(page.locator("#card-b .review-hover-preview")).toBeVisible();
   await page.keyboard.press("Escape");

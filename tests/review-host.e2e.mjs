@@ -27,9 +27,18 @@ await writeFile(join(workspace, "help.md"), "# Help\r\nOld text\r\n");
 git("add", ".");
 git("commit", "-m", "Initial docs");
 await writeFile(join(workspace, "help.md"), "# Help\r\nUpdated text\r\n");
-const bundled = await prepareBundledPlugins(["pal.git"], join(data, "bundle"));
+const bundled = await prepareBundledPlugins(
+  ["pal.git", "pal.file-manager", "pal.terminal"],
+  join(data, "bundle"),
+);
 await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
+await cp(join(bundled, "file-manager"), join(data, "plugins/file-manager"), {
+  recursive: true,
+});
+await cp(join(bundled, "terminal"), join(data, "plugins/terminal"), {
+  recursive: true,
+});
 {
   const source = resolve(
     process.env.PAL_TEST_REVIEW_DIRECTORY ?? "../../plugins/pal-git",
@@ -137,6 +146,32 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 let app, page;
 const errors = [];
+// The current locked File Manager embeds a public stylesheet with these relative
+// imports. They already fail before this review fix; keep them reported separately
+// so real provider navigation is tested without hiding other resource failures.
+const knownFileManagerCss = new Set(
+  [
+    "menu",
+    "capsule-toolbar",
+    "panel-tab-strip",
+    "scroll-area",
+    "tokens",
+    "settings-codex",
+    "tool-presentation",
+    "tooltip",
+    "notifications",
+    "tasks",
+    "chat",
+    "agent-results",
+    "execution",
+    "message-scroller",
+    "command-menu",
+    "agent-forms",
+    "collection",
+    "collection-workspace",
+  ].map((name) => pathToFileURL(resolve("out/renderer", `${name}.css`)).href),
+);
+const resourceWarnings = new Set();
 try {
   app = await electron.launch({ args: [bootstrap], env });
   page = await app.firstWindow();
@@ -162,23 +197,44 @@ try {
     )
     .toBe(true);
   page = app.windows().find((p) => p.url().endsWith("/renderer/index.html"));
+  // The test windows stay hidden; route focus-gated public dialogs to this fixture.
+  await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().endsWith("/renderer/index.html"),
+    );
+    BrowserWindow.getFocusedWindow = () => main;
+    main.isFocused = () => true;
+  });
   page.setDefaultTimeout(12000);
+  page.on("requestfailed", (req) => {
+    if (
+      knownFileManagerCss.has(req.url()) &&
+      req.failure()?.errorText === "net::ERR_FILE_NOT_FOUND"
+    )
+      resourceWarnings.add(req.url());
+    else
+      errors.push(`Resource failed: ${req.url()} ${req.failure()?.errorText}`);
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    if (m.type() !== "error") return;
+    if (
+      m.text() === "Failed to load resource: net::ERR_FILE_NOT_FOUND" &&
+      knownFileManagerCss.has(m.location().url)
+    )
+      resourceWarnings.add(m.location().url);
+    else errors.push(m.text());
   });
   await page.evaluate(async () => {
-    const ticket = await window.modera.plugins.prepareEnable(
-      "pal.git",
-      null,
-      true,
-    );
-    await window.modera.plugins.setEnabled(
-      "pal.git",
-      null,
-      true,
-      ticket.value.token,
-    );
+    for (const id of ["pal.git", "pal.terminal", "pal.file-manager"]) {
+      const ticket = await window.modera.plugins.prepareEnable(id, null, true);
+      await window.modera.plugins.setEnabled(
+        id,
+        null,
+        true,
+        ticket.value.token,
+      );
+    }
   });
   await page
     .locator(".project-row")
@@ -190,6 +246,17 @@ try {
     .filter({ hasText: session.title })
     .first()
     .click();
+  await page.evaluate(
+    (sessionId) =>
+      window.modera.plugins.setDefaultProvider({
+        capability: "files.open",
+        version: 1,
+        provider: "pal.file-manager.panel",
+        projectId: "default",
+        sessionId,
+      }),
+    id,
+  );
   const rows = page.locator(".turn-changes-file");
   const popup = page.locator(".turn-changes-preview-popover");
   await expect(rows).toHaveCount(3);
@@ -234,6 +301,32 @@ try {
   await page.waitForTimeout(700);
   await expect(third.locator(".review-diff")).toContainText("file2line0");
   await page.screenshot({ path: join(artifacts, "message-navigation.png") });
+  const reviewTab = page.locator(".panel-tab").filter({ hasText: "最近一轮" });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await third.getByRole("button", { name: "打开文件", exact: true }).click();
+    if (attempt === 0)
+      await page.getByRole("button", { name: "始终允许", exact: true }).click();
+    await page.waitForTimeout(500);
+    await expect(page.locator(".panel-tab")).toHaveCount(2);
+    await expect(
+      page.locator(
+        ".file-manager-root .file-editor-pane:not([hidden]) .editor-host",
+      ),
+    ).toContainText("file2line0");
+    await reviewTab.click();
+    await expect(third.locator(".review-diff")).toContainText("file2line0");
+    await expect(
+      third.getByRole("button", { name: "打开文件", exact: true }),
+    ).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(third.locator(".review-diff")).toContainText("file2line0");
+  }
+  await page.screenshot({ path: join(artifacts, "return-from-file.png") });
+  await page
+    .locator(".panel-tab")
+    .filter({ hasNotText: "最近一轮" })
+    .getByRole("button", { name: /关闭|Close/ })
+    .click();
   await page
     .locator(".panel-tab")
     .getByRole("button", { name: /关闭|Close/ })
@@ -243,8 +336,13 @@ try {
   await expect(popup).toBeVisible();
   await expect(popup).toContainText("file0line0");
   expect(errors).toEqual([]);
+  if (resourceWarnings.size)
+    console.warn(
+      "Known File Manager CSS import failures (also reproduced before this fix):",
+      [...resourceWarnings],
+    );
   console.log(
-    "PASS: real Electron IPC, captured diff hover, fixed tab reuse, explicit file expansion and scrolling, visible Git scope menu, panel lifecycle and preview restoration",
+    "PASS: real Electron IPC, captured diff hover, fixed tab reuse, file expansion and scrolling, scope menu, open via real File Manager and return twice, persistent open buttons and diff, panel lifecycle and preview restoration",
   );
 } finally {
   if (errors.length) console.error(errors);
