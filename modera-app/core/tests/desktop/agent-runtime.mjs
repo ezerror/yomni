@@ -11,12 +11,12 @@ export async function enableDefaultAgent(application, page) {
     await page.waitForFunction(() => !!window.modera?.plugins);
     await page.evaluate(async () => {
       const ticket = await window.modera.plugins.prepareEnable(
-        "modera.default-agent",
+        "pal.default-agent",
         null,
         true,
       );
       await window.modera.plugins.setEnabled(
-        "modera.default-agent",
+        "pal.default-agent",
         null,
         true,
         ticket.value.token,

@@ -12,7 +12,7 @@
       "repository": "modera-ai/plugin-database"
     },
     {
-      "id": "modera.default-agent",
+      "id": "pal.default-agent",
       "directory": "default-agent",
       "repository": "modera-ai/plugin-default-agent"
     },
@@ -122,7 +122,7 @@
       "repository": "modera-ai/plugin-usage"
     },
     {
-      "id": "modera.voice-input",
+      "id": "pal.voice-input",
       "directory": "voice-input",
       "repository": "modera-ai/plugin-voice-input"
     },
@@ -152,7 +152,7 @@
       "repository": "modera-ai/plugin-boot-animation"
     },
     {
-      "id": "modera.pets",
+      "id": "pal.pets",
       "directory": "pets",
       "repository": "modera-ai/plugin-pets"
     },

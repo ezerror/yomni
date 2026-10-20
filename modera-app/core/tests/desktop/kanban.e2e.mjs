@@ -901,7 +901,7 @@ try {
     projectId,
   );
   for (const id of [
-    "modera.default-agent",
+    "pal.default-agent",
     "pal.filesystem",
     "modera.subagents",
     "pal.interaction",

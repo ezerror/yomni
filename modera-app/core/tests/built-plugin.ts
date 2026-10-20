@@ -28,7 +28,8 @@ export function builtPlugin(directory: string): Promise<BuiltPlugin> {
       source,
       module: {
         ...module,
-        activate: (context) => activateCommandPlugin(module, context),
+        activate: (context: Parameters<PluginModule["activate"]>[0]) =>
+          activateCommandPlugin(module, context),
       },
       resourcePath: source.resourcePath ?? target,
     };

@@ -12,6 +12,59 @@ import {
   remoteTransport,
 } from "../packages/plugin-sdk/src/workspace-transport";
 
+it("migrates service owners and bindings while preserving current alias overrides", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-services-"));
+  try {
+    const path = join(root, "config.yml");
+    await writeFile(
+      path,
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          default: {
+            services: {
+              "pal.pets": {
+                active: { provider: "other", service: "other.runtime" },
+              },
+              "modera.pets": {
+                active: {
+                  provider: "modera.default-agent",
+                  service: "modera.default-agent.runtime",
+                },
+                fallback: {
+                  provider: "modera.default-agent",
+                  service: "modera.default-agent.runtime",
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    const expected = {
+      "pal.pets": {
+        active: { provider: "other", service: "other.runtime" },
+        fallback: {
+          provider: "pal.default-agent",
+          service: "pal.default-agent.runtime",
+        },
+      },
+    };
+    expect(
+      (await loadCompositionLayers({ global: path }))[0].document.profiles
+        .default.services,
+    ).toEqual(expected);
+    await setLayerEnabled(path, "default", "pal.pets", true);
+    expect(
+      (await loadCompositionLayers({ global: path }))[0].document.profiles
+        .default.services,
+    ).toEqual(expected);
+    expect(await readFile(path, "utf8")).not.toContain("modera.default-agent");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("stages PAL packages from one implementation without leaking source build hooks", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-devkit-"));
   try {

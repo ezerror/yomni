@@ -71,7 +71,7 @@ export async function codingWorkspace(
   const registry = new ToolRegistry();
   const lifetime = new AbortController();
   let processes: ProcessCommandService;
-  const runtime = new PluginRuntime(
+  const runtime: PluginRuntime = new PluginRuntime(
     registry,
     () => true,
     async () => join(temporary, "plugin-data"),

@@ -1,4 +1,3 @@
-import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -11,7 +10,7 @@ if (!cache) throw new Error("Provide an installed local speech model cache");
 const artifacts = resolve("artifacts/voice-input");
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "desktop-profile-"));
-const storage = join(data, "plugin-storage", "modera.voice-input");
+const storage = join(data, "plugin-storage", "pal.voice-input");
 await mkdir(storage, { recursive: true });
 await symlink(cache, join(storage, "sensevoice"), "junction");
 const source = process.env.VOICE_MODEL_SOURCE ?? "hf-mirror.com";
@@ -48,17 +47,14 @@ try {
       canceled: false,
       filePaths: [path],
     });
-  }, bundledPluginPath("voice-input"));
+  }, resolve("../../plugins/pal-voice-input"));
   await page.evaluate(async () => {
     const imported = await window.modera.plugins.importDirectory();
     if (!imported.ok) throw Error(JSON.stringify(imported));
-    const config = await window.modera.plugins.config(
-      "modera.voice-input",
-      null,
-    );
+    const config = await window.modera.plugins.config("pal.voice-input", null);
     if (!config.ok) throw Error(JSON.stringify(config));
     const saved = await window.modera.plugins.saveConfig({
-      id: "modera.voice-input",
+      id: "pal.voice-input",
       projectId: null,
       revision: config.value.revision,
       overrides: {
@@ -71,13 +67,13 @@ try {
     });
     if (!saved.ok) throw Error(JSON.stringify(saved));
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.voice-input",
+      "pal.voice-input",
       null,
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const enabled = await window.modera.plugins.setEnabled(
-      "modera.voice-input",
+      "pal.voice-input",
       null,
       true,
       ticket.value.token,

@@ -80,7 +80,7 @@ try {
   }, workspace);
   await page.evaluate(() => window.modera.projects.importDirectory());
   const project = await page.evaluate(() => window.modera.projects.list());
-  for (const id of ["modera.default-agent", "pal.git", "pal.file-manager"]) {
+  for (const id of ["pal.default-agent", "pal.git", "pal.file-manager"]) {
     await page.evaluate(
       async ({ id, projectId }) => {
         const ticket = await window.modera.plugins.prepareEnable(

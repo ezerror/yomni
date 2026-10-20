@@ -10,7 +10,7 @@ const data = await mkdtemp(join(tmpdir(), "df-input-queue-"));
 const config = join(data, "overlay.yml");
 await writeFile(
   config,
-  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: modera.default-agent, service: modera.default-agent.runtime }\n",
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
 );
 const requests = [];
 let release;

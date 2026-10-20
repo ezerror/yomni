@@ -56,14 +56,14 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.pets",
+      "pal.pets",
       null,
       true,
     );
     if (!ticket.ok)
       throw Error("Cannot enable pets: " + JSON.stringify(ticket));
     await window.modera.plugins.setEnabled(
-      "modera.pets",
+      "pal.pets",
       null,
       true,
       ticket.value.token,

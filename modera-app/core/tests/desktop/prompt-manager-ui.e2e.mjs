@@ -17,7 +17,7 @@ const agent = await require(
   pluginPath("default-agent", "dist", "index.cjs"),
 ).activate();
 const blocks = [
-  { owner: "modera.default-agent", ...agent.promptPolicy, kind: "base" },
+  { owner: "pal.default-agent", ...agent.promptPolicy, kind: "base" },
   {
     owner: "pal.search",
     id: "tool-guidance",
@@ -104,7 +104,7 @@ try {
           data: {
             projectId: "project-one",
             pluginNames: {
-              "modera.default-agent": "默认智能体",
+              "pal.default-agent": "默认智能体",
               "modera.instructions": "项目约定",
               "pal.search": "代码搜索",
             },
@@ -123,7 +123,7 @@ try {
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/settings.html`);
   const base = page.getByRole("group", {
-    name: "编辑提示词: modera.default-agent",
+    name: "编辑提示词: pal.default-agent",
   });
   const project = page.getByRole("group", { name: "编辑提示词: AGENTS.md" });
   await expect(base).toContainText("你是 Modera");
@@ -155,7 +155,7 @@ try {
   await page.getByRole("button", { name: "默认智能体", exact: true }).click();
   assert.equal(
     await page.evaluate(() => window.lastSettingsPage),
-    "plugin-details:modera.default-agent",
+    "plugin-details:pal.default-agent",
   );
   await page.getByRole("button", { name: "关闭批注" }).click();
   await page
@@ -281,7 +281,7 @@ try {
     const ordinary = await page.locator(".settings-content").boundingBox();
     await page.goto(`http://127.0.0.1:${server.address().port}/host`);
     const source = guest.getByRole("group", {
-      name: "编辑提示词: modera.default-agent",
+      name: "编辑提示词: pal.default-agent",
     });
     await source.click({ position: { x: 100, y: 100 } });
     const text = await source.boundingBox();

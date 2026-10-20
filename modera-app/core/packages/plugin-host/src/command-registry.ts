@@ -164,12 +164,12 @@ export class CommandRegistry {
     };
   }
 
-  /** Legacy palette/account-menu adapter; run commands never become UI entries. */
+  /** Existing UI adapter: callable commands require explicit account-menu placement. */
   list(projectId: string): PluginCommandDescriptor[] {
     return [...this.entries.values()]
       .filter(
         (entry) =>
-          !entry.command.run &&
+          (!entry.command.run || !!entry.command.accountMenu) &&
           !entry.command.surfaceOnly &&
           !entry.signal.aborted &&
           this.available(entry.owner, projectId),
@@ -187,7 +187,7 @@ export class CommandRegistry {
       }));
   }
 
-  /** Legacy execute-only entry point, retained until existing consumers migrate. */
+  /** Existing UI entry point; callable account menu commands use the dispatcher. */
   async execute(
     id: string,
     projectId: string,
@@ -196,12 +196,28 @@ export class CommandRegistry {
     const entry = this.entries.get(id);
     if (
       !entry ||
-      entry.command.run ||
+      (entry.command.run && !entry.command.accountMenu) ||
       entry.command.surfaceOnly ||
       entry.signal.aborted ||
       !this.available(entry.owner, projectId)
     )
       throw new Error("Command unavailable");
+    if (entry.command.run) {
+      await this.executeBound(
+        entry.owner,
+        id,
+        {},
+        {
+          projectId,
+          sessionId,
+          runId: "user-interface",
+          signal: entry.signal,
+        },
+        { id: "account-menu", projectId, sessionId, locale: "zh-CN" },
+        [id],
+      );
+      return;
+    }
     await entry.command.execute!({
       projectId,
       sessionId,

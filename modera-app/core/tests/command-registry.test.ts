@@ -2,6 +2,47 @@ import { describe, expect, it, vi } from "vitest";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
 
 describe("plugin command registry", () => {
+  it("dispatches only opted-in account menu commands with current permissions", async () => {
+    let granted = false;
+    const registry = new CommandRegistry(
+      () => true,
+      () => (granted ? ["storage.read"] : []),
+    );
+    const run = vi.fn();
+    const base = {
+      title: "Open",
+      inputSchema: { type: "object", additionalProperties: false },
+      requiredPermissions: ["storage.read"],
+    };
+    const dispose = registry.register(
+      "demo",
+      [
+        { ...base, id: "demo.open", accountMenu: { title: "Open" }, run },
+        { ...base, id: "demo.internal", run },
+      ],
+      new AbortController().signal,
+    );
+    expect(registry.list("p").map((command) => command.id)).toEqual([
+      "demo.open",
+    ]);
+    await expect(registry.execute("demo.open", "p", "s")).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+    granted = true;
+    await registry.execute("demo.open", "p", "s");
+    expect(run).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        context: expect.objectContaining({ projectId: "p", sessionId: "s" }),
+      }),
+    );
+    await expect(registry.execute("demo.internal", "p", "s")).rejects.toThrow(
+      "unavailable",
+    );
+    dispose();
+    await expect(registry.execute("demo.open", "p", "s")).rejects.toThrow(
+      "unavailable",
+    );
+  });
   it("composes private same-owner commands in the same scope without expanding permissions", async () => {
     const registry = new CommandRegistry(() => true);
     const base = {

@@ -84,9 +84,7 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
     );
     const blocked = [
       "modera.boot-animation",
-      "modera.default-agent",
       "modera.kanban",
-      "modera.pets",
       "modera.scheduler",
       "modera.thoughtdag",
     ];

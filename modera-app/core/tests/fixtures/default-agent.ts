@@ -16,13 +16,13 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
       pluginPath("default-agent/dist/index.cjs"),
     ) as PluginModule;
     const contributions = await module.activate({
-      pluginId: "modera.default-agent",
+      pluginId: "pal.default-agent",
       storagePath: "",
       grantedPermissions: new Set(),
       signal: request.signal,
     } as Parameters<PluginModule["activate"]>[0]);
     const source =
-      contributions?.services?.["modera.default-agent.runtime"]?.methods.run
+      contributions?.services?.["pal.default-agent.runtime"]?.methods.run
         ?.stream;
     if (!source) throw new Error("Built default Agent provider missing");
     for await (const event of source(

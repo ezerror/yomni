@@ -31,7 +31,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
   const defaults = join(root, "default.yml");
   await writeFile(
     defaults,
-    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: modera.default-agent, service: modera.default-agent.runtime }\n    plugins:\n      modera.default-agent: { enabled: true }\n      modera.prompt-manager: { enabled: true }\n      modera.instructions: { enabled: true }\n",
+    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      modera.prompt-manager: { enabled: true }\n      modera.instructions: { enabled: true }\n",
   );
   const service = new PluginService(
     join(root, "prefs.json"),
@@ -41,7 +41,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     {
       pluginDirectories: [pluginPath()],
       trustedBundled: {
-        "modera.default-agent": pluginPath("default-agent"),
+        "pal.default-agent": pluginPath("default-agent"),
         "pal.prompt-manager": pluginPath("prompt-manager"),
         "modera.instructions": pluginPath("instructions"),
       },
@@ -61,28 +61,27 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
       "one",
       "zh-CN",
     );
-    expect(snapshot.data.pluginNames?.["modera.default-agent"]).toBe(
+    expect(snapshot.data.pluginNames?.["pal.default-agent"]).toBe(
       service
         .list("one")
-        .plugins.find((item) => item.manifest.id === "modera.default-agent")
+        .plugins.find((item) => item.manifest.id === "pal.default-agent")
         ?.manifest.locales?.["zh-CN"]?.name ??
         service
           .list("one")
-          .plugins.find((item) => item.manifest.id === "modera.default-agent")
+          .plugins.find((item) => item.manifest.id === "pal.default-agent")
           ?.manifest.name,
     );
-    const state = (await service.settingsAction(
-      "pal.prompt-manager",
-      "one",
-      { id: "read", value: JSON.stringify({ scope: "project" }) },
-    )) as { revision: number; blocks: PromptDocumentBlock[] };
+    const state = (await service.settingsAction("pal.prompt-manager", "one", {
+      id: "pal.prompt-manager.read",
+      value: JSON.stringify({ scope: "project" }),
+    })) as { revision: number; blocks: PromptDocumentBlock[] };
     const base = state.blocks.find((block) => block.kind === "base")!;
     const project = state.blocks.find((block) => block.source === "AGENTS.md")!;
-    expect(base.owner).toBe("modera.default-agent");
+    expect(base.owner).toBe("pal.default-agent");
     expect(project.owner).toBe("modera.instructions");
     expect(project.text).toContain("项目原文");
     await service.settingsAction("pal.prompt-manager", "one", {
-      id: "save",
+      id: "pal.prompt-manager.save",
       value: JSON.stringify({
         scope: "project",
         revision: state.revision,

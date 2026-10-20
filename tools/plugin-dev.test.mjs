@@ -58,12 +58,12 @@ test("Pi development selects the runtime without changing the original binding",
   const config = {
     profiles: {
       default: {
-        plugins: { "modera.default-agent": { enabled: true } },
+        plugins: { "pal.default-agent": { enabled: true } },
         services: {
           host: {
             agent: {
-              provider: "modera.default-agent",
-              service: "modera.default-agent.runtime",
+              provider: "pal.default-agent",
+              service: "pal.default-agent.runtime",
             },
             other: { provider: "other", service: "other" },
           },
@@ -82,7 +82,7 @@ test("Pi development selects the runtime without changing the original binding",
   );
   assert.equal(
     config.profiles.default.services.host.agent.provider,
-    "modera.default-agent",
+    "pal.default-agent",
   );
   assert.deepEqual(result.profiles.default.plugins["modera.pi-agent"], {
     enabled: true,
@@ -195,8 +195,8 @@ test("all plugins include optional local repositories, skip non-plugin directori
           services: {
             host: {
               agent: {
-                provider: "modera.default-agent",
-                service: "modera.default-agent.runtime",
+                provider: "pal.default-agent",
+                service: "pal.default-agent.runtime",
               },
             },
           },
@@ -210,12 +210,9 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     assert.equal(
       composed.profiles.default.services.host.agent.provider,
-      "modera.default-agent",
+      "pal.default-agent",
     );
-    assert.equal(
-      composed.profiles.default.plugins["modera.pets"].enabled,
-      true,
-    );
+    assert.equal(composed.profiles.default.plugins["modera.pets"].enabled, true);
     assert.equal(
       composed.profiles.default.plugins["modera.workspace"],
       undefined,

@@ -2,7 +2,7 @@ import { pluginPath, examplePath } from "../tools/workspace-paths.mjs";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -30,12 +30,12 @@ const input = (): ModelRequest => ({
   signal: new AbortController().signal,
 });
 const defaultBinding = {
-  provider: "modera.default-agent",
-  service: "modera.default-agent.runtime",
+  provider: "pal.default-agent",
+  service: "pal.default-agent.runtime",
 };
 
 async function harness() {
-  const enabled = new Set(["modera.default-agent"]);
+  const enabled = new Set(["pal.default-agent"]);
   const runtime = new PluginRuntime(
     new ToolRegistry(),
     (id) => enabled.has(id),
@@ -100,6 +100,13 @@ it("pins a running provider and supports a second loop by changing only the bind
         { recursive: true },
       );
     }
+    // This service test admits the legacy example explicitly; it does not migrate its source.
+    const manifestPath = join(example, "plugin.json");
+    const exampleManifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    await writeFile(
+      manifestPath,
+      JSON.stringify({ ...exampleManifest, declarations: {} }),
+    );
     // Supply only the published contracts; the fixture must not depend on an
     // npm install or resolve SDK sources through the host workspace.
     const contracts = join(example, "node_modules/@modera/contracts");

@@ -9,7 +9,7 @@ const data = await mkdtemp(join(tmpdir(), "modera-queue-interrupt-"));
 const config = join(data, "overlay.yml");
 await writeFile(
   config,
-  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: modera.default-agent, service: modera.default-agent.runtime }\n",
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
 );
 const requests = [];
 const answer = "**Replacement finished**\n\n```js\nconst result = 2;\n```";
@@ -64,12 +64,12 @@ try {
   await page.evaluate(async (baseUrl) => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.default-agent",
+      "pal.default-agent",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.default-agent",
+      "pal.default-agent",
       null,
       true,
       ticket.value.token,

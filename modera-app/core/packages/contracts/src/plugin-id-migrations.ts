@@ -1,5 +1,12 @@
 /** Temporary upgrade data, never used to transfer permission grants. */
 export const PLUGIN_ID_MIGRATIONS = [
+  { from: "modera.pets", to: "pal.pets", dataDirectories: ["."] },
+  { from: "modera.voice-input", to: "pal.voice-input", dataDirectories: ["."] },
+  {
+    from: "modera.default-agent",
+    to: "pal.default-agent",
+    dataDirectories: [],
+  },
   { from: "modera.workspace", to: "pal.filesystem", dataDirectories: [] },
   { from: "modera.filesystem", to: "pal.filesystem", dataDirectories: [] },
   { from: "modera.websearch", to: "pal.websearch", dataDirectories: ["."] },

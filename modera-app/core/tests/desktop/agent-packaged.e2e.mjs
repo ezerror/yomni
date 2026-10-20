@@ -79,7 +79,7 @@ async function send(page, message) {
   await page.getByRole("button", { name: "发送", exact: true }).click();
 }
 try {
-  await selected("modera.default-agent", "modera.default-agent.runtime");
+  await selected("pal.default-agent", "pal.default-agent.runtime");
   await rename(agentDirectory, heldDirectory);
   held = true;
   let page = await launch();
@@ -87,7 +87,7 @@ try {
     window.modera.plugins.list((await window.modera.projects.list()).activeId),
   );
   assert.ok(
-    !empty.plugins.some((item) => item.manifest.id === "modera.default-agent"),
+    !empty.plugins.some((item) => item.manifest.id === "pal.default-agent"),
   );
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page.locator(".settings-nav")).toBeVisible();
@@ -154,7 +154,7 @@ try {
   app = undefined;
   await rename(heldDirectory, agentDirectory);
   held = false;
-  await selected("modera.default-agent", "modera.default-agent.runtime");
+  await selected("pal.default-agent", "pal.default-agent.runtime");
   page = await launch();
   await enableDefaultAgent(app, page);
   await send(page, "default provider probe");

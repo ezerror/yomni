@@ -8,11 +8,11 @@ profiles:
       host:
         agent:
           {
-            provider: modera.default-agent,
-            service: modera.default-agent.runtime,
+            provider: pal.default-agent,
+            service: pal.default-agent.runtime,
           }
     plugins:
-      modera.default-agent: { enabled: true }
+      pal.default-agent: { enabled: true }
       pal.interaction: { enabled: true }
       pal.file-manager: { enabled: true }
       pal.filesystem: { enabled: true }

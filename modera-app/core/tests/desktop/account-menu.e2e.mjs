@@ -32,18 +32,18 @@ try {
       response: 1,
       checkboxChecked: false,
     });
-  }, resolve("../../plugins/plugin-pets"));
+  }, resolve("../../plugins/pal-pets"));
   const enabledResult = await page.evaluate(async () => {
     const imported = await window.modera.plugins.importDirectory();
     if (!imported.ok) return imported;
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.pets",
+      "pal.pets",
       null,
       true,
     );
     if (!ticket.ok) return ticket;
     return window.modera.plugins.setEnabled(
-      "modera.pets",
+      "pal.pets",
       null,
       true,
       ticket.value.token,
@@ -242,7 +242,7 @@ try {
   await expect(currentMenu.locator(".user-avatar svg")).toBeVisible();
   const project = await page.evaluate(() => window.modera.projects.list());
   await page.evaluate(
-    (projectId) => window.modera.plugins.setEnabled("modera.pets", null, false),
+    (projectId) => window.modera.plugins.setEnabled("pal.pets", null, false),
     project.activeId,
   );
   await currentMenu.click();

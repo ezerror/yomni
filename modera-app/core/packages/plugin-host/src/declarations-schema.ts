@@ -70,6 +70,21 @@ export const declarationsSchema = z
                 visibility: z.enum(["public", "private"]).optional(),
                 requiredPermissions: z.array(id),
                 readOnly: z.boolean().optional(),
+                accountMenu: z
+                  .object({
+                    title: z.string().min(1).max(120),
+                    locales: z
+                      .record(
+                        z
+                          .object({
+                            title: z.string().min(1).max(120).optional(),
+                          })
+                          .strict(),
+                      )
+                      .optional(),
+                  })
+                  .strict()
+                  .optional(),
                 inputSchema: z.record(z.unknown()),
               })
               .strict(),

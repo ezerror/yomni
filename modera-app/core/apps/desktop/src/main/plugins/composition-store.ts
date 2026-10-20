@@ -1,4 +1,8 @@
-import { PLUGIN_ID_MIGRATIONS } from "@modera/contracts";
+import {
+  PLUGIN_ID_MIGRATIONS,
+  currentPluginId,
+  currentContributionId,
+} from "@modera/contracts";
 import { readFile } from "@modera/plugin-sdk/workspace-fs";
 import { isRemotePath, remotePath } from "@modera/plugin-sdk/workspace-path";
 import { remoteTransport } from "@modera/plugin-sdk/workspace-transport";
@@ -8,6 +12,7 @@ import { writeAtomicText } from "../infrastructure/atomic-file";
 import {
   parseCompositionDocument,
   type CompositionLayer,
+  type CompositionDocument,
 } from "@modera/plugin-host";
 
 /** Name of a composition file inside each scope. */
@@ -17,6 +22,34 @@ const edits = new Map<string, Promise<void>>();
 const renamedPlugins = PLUGIN_ID_MIGRATIONS.map(
   ({ from, to }) => [from, to] as const,
 );
+
+type CompositionServices = NonNullable<
+  CompositionDocument["profiles"]
+>[string]["services"];
+function currentServices(services: CompositionServices): CompositionServices {
+  if (!services) return services;
+  const result: NonNullable<CompositionServices> = {};
+  const bindings = (values: NonNullable<CompositionServices>[string]) =>
+    Object.fromEntries(
+      Object.entries(values).map(([alias, binding]) => [
+        alias,
+        {
+          provider: currentPluginId(binding.provider),
+          service: currentContributionId(binding.service),
+        },
+      ]),
+    );
+  const entries = Object.entries(services).sort(
+    ([left], [right]) =>
+      Number(currentPluginId(left) === left) -
+      Number(currentPluginId(right) === right),
+  );
+  for (const [owner, values] of entries) {
+    const current = currentPluginId(owner);
+    result[current] = { ...result[current], ...bindings(values) };
+  }
+  return result;
+}
 
 /** All settings editors share the same queue and preserve unrelated fields and comments. */
 export function editCompositionLayer(
@@ -44,6 +77,12 @@ export function editCompositionLayer(
       for (const [name, profile] of Object.entries(
         parseCompositionDocument(before).profiles ?? {},
       )) {
+        const services = currentServices(profile.services);
+        if (!isDeepStrictEqual(services, profile.services))
+          document.setIn(
+            ["profiles", name, "services"],
+            document.createNode(services),
+          );
         const entries = profile.plugins;
         for (const [legacyId, currentId] of renamedPlugins) {
           if (!entries?.[legacyId]) continue;
@@ -117,6 +156,7 @@ async function readLayer(
     // Compatibility only: preserve old enablement/configuration, never permission grants.
     // Remove after user composition files have migrated to the PAL identity.
     for (const profile of Object.values(document.profiles ?? {})) {
+      profile.services = currentServices(profile.services);
       const plugins = profile.plugins;
       for (const [legacyId, currentId] of renamedPlugins) {
         if (plugins?.[legacyId]) {
