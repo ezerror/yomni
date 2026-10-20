@@ -1,5 +1,8 @@
 /** Only recognize standalone paths, never commands, URLs or code expressions. */
-export function inlineFilePath(value: string): string | undefined {
+export function inlineFilePath(
+  value: string,
+  explicitLink = false,
+): string | undefined {
   if (!value || value !== value.trim() || /[\r\n\t<>|?*"{}();=`]/.test(value))
     return undefined;
   if (value.startsWith("//")) return undefined;
@@ -9,10 +12,13 @@ export function inlineFilePath(value: string): string | undefined {
   if (/\s/.test(value)) return undefined;
   if (
     /^(?:\.{1,2}[\\/])/.test(value) ||
-    /^[\w.@\-\u0080-\uffff]+(?:[\\/][\w.@\-\u0080-\uffff]+)+[\\/]?$/.test(
+    (explicitLink &&
+      /^[\w.@\-\u0080-\uffff]+(?:[\\/][\w.@\-\u0080-\uffff]+)+[\\/]?$/.test(
+        value,
+      )) ||
+    /^(?:[\w.@\-\u0080-\uffff]+[\\/])*[\w@\-\u0080-\uffff]+\.(?:png|jpe?g|webp|gif|svg|bmp|ico|avif|pdf|txt|md|json|ya?ml|toml|csv|html?|css|scss|[cm]?[jt]sx?|py|rs|go|java|c|cpp|h|sh|ps1|zip|xlsx?|docx?|pptx?|mp[34]|wav)$/i.test(
       value,
-    ) ||
-    /^[\w@\-\u0080-\uffff]+\.(?:png|jpe?g|webp|gif|svg|bmp|ico|avif|pdf|txt|md|json|ya?ml|toml|csv|html?|css|scss|[cm]?[jt]sx?|py|rs|go|java|c|cpp|h|sh|ps1|zip|xlsx?|docx?|pptx?|mp[34]|wav)$/i.test(value)
+    )
   )
     return value.startsWith("./") ? value : `./${value.replace(/\\/g, "/")}`;
   return undefined;

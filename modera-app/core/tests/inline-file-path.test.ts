@@ -11,6 +11,21 @@ it("routes absolute and project-relative paths without changing their displayed 
   expect(inlineFilePath("image.png")).toBe("./image.png");
 });
 
+it("keeps branch names as code while allowing explicit directory references", () => {
+  for (const branch of [
+    "fix/ui-polish",
+    "feature/chat-layout",
+    "origin/main",
+    "release/v1.2",
+  ]) {
+    expect(inlineFilePath(branch)).toBeUndefined();
+  }
+  expect(inlineFilePath("src/components")).toBeUndefined();
+  expect(inlineFilePath("./src/components")).toBe("./src/components");
+  expect(inlineFilePath("src/components", true)).toBe("./src/components");
+  expect(inlineFilePath("src/chat/view.tsx")).toBe("./src/chat/view.tsx");
+});
+
 it("leaves commands, URLs, expressions and fenced code as code", () => {
   for (const text of [
     "npm run build",

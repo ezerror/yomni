@@ -18,7 +18,7 @@ export function PreviewLink({
           /^\/([a-z]:\/)/i,
           "$1",
         )
-      : inlineFilePath(decoded);
+      : inlineFilePath(decoded, true);
   } catch {
     /* Malformed links retain the ordinary link rendering. */
   }
