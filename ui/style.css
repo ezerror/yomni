@@ -766,21 +766,21 @@ nav {
   background: transparent;
   box-shadow: none;
 }
-.file-actions > button:hover:not(:disabled),
-.file-actions > button[aria-expanded="true"] {
+.file-actions button:not(:where(.mu-capsule-group *)):hover:not(:disabled),
+.file-actions button:not(:where(.mu-capsule-group *))[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
 }
-.file-actions > button[aria-pressed="true"],
-.file-actions > button[aria-pressed="true"]:hover:not(:disabled) {
+.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"],
+.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
   color: var(--mu-accent);
 }
-.file-actions > button:disabled {
+.file-actions button:not(:where(.mu-capsule-group *)):disabled {
   opacity: 0.4;
   cursor: default;
 }
-.file-actions > button:focus-visible {
+.file-actions button:not(:where(.mu-capsule-group *)):focus-visible {
   outline: 2px solid var(--mu-accent);
   outline-offset: 1px;
 }
@@ -790,11 +790,11 @@ nav {
   gap: 5px;
   border-radius: 999px;
 }
-.file-actions > button[aria-pressed="true"] {
+.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"] {
   color: var(--mu-accent);
   border-color: transparent;
 }
-.file-actions > button svg {
+.file-actions button:not(:where(.mu-capsule-group *)) svg {
   color: currentColor;
 }
 .breadcrumb-popover.mu-menu-popover {
