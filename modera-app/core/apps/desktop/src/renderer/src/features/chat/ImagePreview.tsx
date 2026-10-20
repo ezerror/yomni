@@ -25,7 +25,10 @@ export function ImagePreview({
       role="dialog"
       aria-modal="true"
       aria-label={alt}
-      onClose={onClose}
+      onClose={(event) => {
+        // StrictMode reopens the dialog before cleanup's queued close event arrives.
+        if (!event.currentTarget.open) onClose();
+      }}
       onClick={(event) => {
         if (event.target === dialog.current) dialog.current.close();
       }}
