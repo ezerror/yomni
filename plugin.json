@@ -12,7 +12,6 @@
   "extensions": [
     "conversation.before-composer"
   ],
-  "agentGuidance": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
   "hostRenderers": {
     "todo-result": {
       "entry": "todo-result.js",
@@ -243,5 +242,18 @@
         }
       ]
     }
-  }
+  },
+  "promptSections": [
+    {
+      "id": "tool-guidance",
+      "description": "TODO tool usage guidance",
+      "mode": "static",
+      "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
+      "when": {
+        "anyToolAvailable": [
+          "todo_manage"
+        ]
+      }
+    }
+  ]
 }
