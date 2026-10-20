@@ -18,7 +18,7 @@ it.each(["workspace", "filesystem"])(
         target = join(root, "shipped.yml");
       await writeFile(
         source,
-        "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.filesystem: { enabled: true }\n",
+        "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.filesystem: { enabled: true }\n",
       );
       await writeBundledComposition(source, join(root, "plugins"), target);
       expect(
@@ -30,7 +30,7 @@ it.each(["workspace", "filesystem"])(
       expect(await readFile(join(plugin, "plugin.json"), "utf8")).toBe(
         manifest,
       );
-      expect(await readFile(source, "utf8")).toContain("modera.filesystem");
+      expect(await readFile(source, "utf8")).toContain("pal.filesystem");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

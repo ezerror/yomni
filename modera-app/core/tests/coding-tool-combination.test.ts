@@ -83,7 +83,11 @@ it("passes search definitions and guidance to the model, then searches before a 
       codingToolPermissions("workspace+search"),
     );
     const events = [];
-    for await (const event of new AgentLoop({ model, executor }).run({
+    for await (const event of new AgentLoop({
+      model,
+      executor,
+      collectPromptSections: workspace.collectPromptSections,
+    }).run({
       ...context,
       workspacePath: workspace.root,
     }))

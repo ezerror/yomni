@@ -82,6 +82,111 @@ async function fixture() {
     },
   };
 }
+it("commits binary changes and creates parents without changing encoding bytes", async () => {
+  const f = await fixture();
+  const snapshot = (await f.call("example.a", "fs.read", {
+    operation: "snapshot",
+    path: "same.txt",
+  })) as any;
+  const bytes = Buffer.from([0xff, 0xfe, 0x2d, 0x4e]);
+  await f.call("example.a", "fs.write", {
+    operation: "commit",
+    path: "same.txt",
+    changes: [
+      {
+        path: "same.txt",
+        expectedVersion: snapshot.version,
+        content: bytes.toString("base64"),
+      },
+      { path: "nested/deep/new.txt", expectedVersion: null, content: "" },
+    ],
+  });
+  expect(await readFile(join(f.a, "same.txt"))).toEqual(bytes);
+  expect(await readFile(join(f.a, "nested/deep/new.txt"), "utf8")).toBe("");
+  await expect(
+    f.call("example.a", "fs.write", {
+      operation: "commit",
+      path: "same.txt",
+      changes: [
+        {
+          path: "same.txt",
+          expectedVersion: snapshot.version,
+          content: "YQ==",
+        },
+      ],
+    }),
+  ).rejects.toThrow("changed since preview");
+});
+it("validates every target and read-only observation before publishing a batch", async () => {
+  const f = await fixture();
+  const snapshot = (await f.call("example.a", "fs.read", {
+    operation: "snapshot",
+    path: "same.txt",
+  })) as any;
+  await f.service.add("example.a", "project", f.b, false);
+  const source = (await f.call("example.a", "fs.read", {
+    operation: "snapshot",
+    path: join(f.b, "same.txt"),
+  })) as any;
+  await writeFile(join(f.b, "same.txt"), "external");
+  const changes = [
+    { path: "same.txt", expectedVersion: snapshot.version, content: "YQ==" },
+  ];
+  await expect(
+    f.call("example.a", "fs.write", {
+      operation: "commit",
+      path: "same.txt",
+      changes,
+      observed: [
+        { path: join(f.b, "same.txt"), expectedVersion: source.version },
+      ],
+    }),
+  ).rejects.toThrow("changed since preview");
+  await expect(
+    f.call("example.a", "fs.write", {
+      operation: "commit",
+      path: "same.txt",
+      changes: [
+        ...changes,
+        {
+          path: join(f.b, "same.txt"),
+          expectedVersion: source.version,
+          content: "YQ==",
+        },
+      ],
+    }),
+  ).rejects.toThrow("PermissionDenied");
+  expect(await readFile(join(f.a, "same.txt"), "utf8")).toBe("A");
+  await f.service.remove(
+    "example.a",
+    f.service.list("example.a", "project")[0]!.id,
+  );
+  await expect(
+    f.call("example.a", "fs.read", {
+      operation: "snapshot",
+      path: join(f.b, "missing/deep.txt"),
+    }),
+  ).rejects.toThrow("PermissionDenied");
+});
+it("does not publish a batch after cancellation and rejects malformed binary input", async () => {
+  const f = await fixture();
+  const input = {
+    operation: "commit",
+    path: "new.txt",
+    changes: [{ path: "new.txt", expectedVersion: null, content: "invalid!" }],
+  };
+  await expect(f.call("example.a", "fs.write", input)).rejects.toThrow();
+  f.commandScope.abort(new Error("Cancelled"));
+  await expect(
+    f.call("example.a", "fs.write", {
+      ...input,
+      changes: [{ path: "new.txt", expectedVersion: null, content: "YQ==" }],
+    }),
+  ).rejects.toThrow();
+  await expect(readFile(join(f.a, "new.txt"))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+});
 it("reads bounded chunks beyond the text limit and detects concurrent changes", async () => {
   const f = await fixture();
   const content = Buffer.alloc(11 * 1024 * 1024, "x");

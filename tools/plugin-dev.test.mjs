@@ -143,9 +143,9 @@ test("filesystem replaces legacy workspace without changing the source compositi
       minimal: { plugins: {} },
     },
   };
-  const result = developmentComposition(config, "modera.filesystem");
+  const result = developmentComposition(config, "pal.filesystem");
   assert.equal(result.profiles.default.plugins["modera.workspace"], undefined);
-  assert.deepEqual(result.profiles.default.plugins["modera.filesystem"], {
+  assert.deepEqual(result.profiles.default.plugins["pal.filesystem"], {
     enabled: true,
   });
   assert.equal(

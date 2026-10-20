@@ -98,6 +98,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "preview",
                 "readChunk",
                 "watch",
+                "snapshot",
               ]
             : [
                 "save",
@@ -107,6 +108,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "remove",
                 "writeVersion",
                 "copyFile",
+                "commit",
               ],
       },
       path: { type: "string", minLength: 1, maxLength: 4096 },
@@ -115,6 +117,37 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
       target: { type: "string", minLength: 1, maxLength: 4096 },
       content: { type: "string", maxLength: 10485760 },
       encoding: { type: "string", enum: ["utf8", "base64"] },
+      maxBytes: { type: "integer", minimum: 1, maximum: 2097152 },
+      maxEntries: { type: "integer", minimum: 1, maximum: 50000 },
+      expectedIdentity: { type: "string", maxLength: 2048 },
+      changes: {
+        type: "array",
+        minItems: 1,
+        maxItems: 16,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["path", "expectedVersion", "content"],
+          properties: {
+            path: { type: "string", minLength: 1, maxLength: 4096 },
+            expectedVersion: { type: ["string", "null"], maxLength: 4096 },
+            content: { type: "string", maxLength: 2796204 },
+          },
+        },
+      },
+      observed: {
+        type: "array",
+        maxItems: 16,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["path", "expectedVersion"],
+          properties: {
+            path: { type: "string", minLength: 1, maxLength: 4096 },
+            expectedVersion: { type: ["string", "null"], maxLength: 4096 },
+          },
+        },
+      },
       cursor: { type: "string", maxLength: 100 },
       expectedVersion: {},
     },

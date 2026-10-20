@@ -41,16 +41,16 @@ it("passes a real filesystem image through the installed plugin, executor and pr
   try {
     await writeFile(join(root, "pixel.png"), pixelPng());
     const plugin = await builtPlugin("filesystem");
-    const grants = new Set<"workspace.read">(["workspace.read"]);
+    const grants = new Set<"fs.read">(["fs.read"]);
     const contributions = await plugin.module.activate({
-      pluginId: "modera.filesystem",
+      pluginId: "pal.filesystem",
       storagePath: root,
       resourcePath: plugin.resourcePath,
       grantedPermissions: grants,
       signal: new AbortController().signal,
     });
     const registry = new ToolRegistry();
-    registry.register("modera.filesystem", contributions!.tools![0]!);
+    registry.register("pal.filesystem", contributions!.tools![0]!);
     const executor = new ToolExecutor(registry, async () => true, grants);
     const output = await executor.execute(
       { id: "image", name: "filesystem_read", input: { path: "pixel.png" } },

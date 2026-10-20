@@ -902,7 +902,7 @@ try {
   );
   for (const id of [
     "modera.default-agent",
-    "modera.filesystem",
+    "pal.filesystem",
     "modera.subagents",
     "pal.interaction",
     "modera.kanban",

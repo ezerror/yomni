@@ -1,3 +1,4 @@
+import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath, pluginSourcePath } from "../tools/workspace-paths.mjs";
 import { build } from "esbuild";
 import { mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
@@ -28,6 +29,7 @@ it("passes package resources through the runtime to an independently loaded work
         version: "1.0.0",
         main: "index.cjs",
         permissions: [],
+        declarations: {},
       }),
     );
     await writeFile(
@@ -71,7 +73,7 @@ it("builds filesystem as an independent CJS plugin and loads it through the loca
     const source = await localPluginSource(root);
     expect(source.resourcePath).toBe(await realpath(root));
     const module = await source.load();
-    const contribution = await module.activate({
+    const contribution = await activateCommandPlugin(module, {
       pluginId: manifest.id,
       storagePath: root,
       grantedPermissions: new Set(manifest.permissions),

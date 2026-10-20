@@ -1,8 +1,9 @@
+import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { join } from "node:path";
 import type { PluginModule } from "@modera/contracts";
 import type { PluginSource } from "@modera/plugin-host";
-import { buildPlugin } from "../tools/plugin-build/build.mjs";
+import { buildSourcePlugin } from "../tools/plugin-build/source-build.mjs";
 import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
 import { existsSync } from "node:fs";
 
@@ -19,11 +20,16 @@ export function builtPlugin(directory: string): Promise<BuiltPlugin> {
   if (cached) return cached;
   const pending = (async () => {
     const target = pluginPath("", directory);
-    if (existsSync(join(target, "src/index.ts"))) await buildPlugin(target);
+    if (existsSync(join(target, "src/index.ts")))
+      await buildSourcePlugin(target);
     const source = await localPluginSource(target);
+    const module = await source.load();
     return {
       source,
-      module: await source.load(),
+      module: {
+        ...module,
+        activate: (context) => activateCommandPlugin(module, context),
+      },
       resourcePath: source.resourcePath ?? target,
     };
   })();

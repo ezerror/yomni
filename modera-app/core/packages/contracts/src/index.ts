@@ -1,4 +1,5 @@
 export * from "./desktop";
+export * from "./file-commands";
 export * from "./user-accounts";
 export * from "./host-result";
 export * from "./operation-errors";

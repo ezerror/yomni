@@ -1,3 +1,6 @@
+import { FileCommandService } from "../../apps/desktop/src/main/plugins/files/file-command-service";
+import { ProcessCommandService } from "../../apps/desktop/src/main/processes/process-command-service";
+import { backendCommandClient } from "../../apps/desktop/src/main/plugins/commands/backend-command-client";
 import { pluginPath } from "../workspace-paths.mjs";
 import {
   mkdtemp,
@@ -50,8 +53,8 @@ export function parseToolCombination(
 export const codingToolPermissions = (combination: CodingToolCombination) =>
   new Set(
     combination === "workspace+search"
-      ? (["workspace.read", "workspace.write", "process.spawn"] as const)
-      : (["workspace.read", "workspace.write"] as const),
+      ? (["fs.read", "fs.write", "process.spawn"] as const)
+      : (["fs.read", "fs.write"] as const),
   );
 
 export async function codingWorkspace(
@@ -66,11 +69,45 @@ export async function codingWorkspace(
     await writeFile(join(root, path), content);
   }
   const registry = new ToolRegistry();
+  const lifetime = new AbortController();
+  let processes: ProcessCommandService;
   const runtime = new PluginRuntime(
     registry,
     () => true,
     async () => join(temporary, "plugin-data"),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    [
+      {
+        context: (entry) => ({
+          commands: backendCommandClient({
+            owner: entry.source.manifest.id,
+            activation: entry.controller!.signal,
+            registry: runtime.commands,
+            current: () => registry.currentContext(),
+            scope: (project) =>
+              runtime.scopeSignal(entry.source.manifest.id, project),
+            account: () => lifetime.signal,
+            bindOperation: (id, signal) => processes.bindOperation(id, signal),
+          }),
+        }),
+      },
+    ],
   );
+  const files = new FileCommandService(
+    join(temporary, "grants.json"),
+    () => "eval",
+  );
+  await files.initialize();
+  files.register(runtime);
+  processes = new ProcessCommandService(runtime, () => lifetime.signal);
+  processes.register();
   runtime.add({
     manifest: workspaceManifest,
     load: async () => loadPlugin("filesystem"),
@@ -208,6 +245,8 @@ export async function codingWorkspace(
       .update(JSON.stringify(fixture.files))
       .digest("hex"),
     async close() {
+      lifetime.abort();
+      files.dispose();
       await runtime.reconcile(new Set());
       await rm(temporary, {
         recursive: true,

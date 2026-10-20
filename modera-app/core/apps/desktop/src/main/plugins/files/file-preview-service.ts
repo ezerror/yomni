@@ -61,6 +61,7 @@ export async function readFileChunk(
   length: number,
   signal: AbortSignal,
   expectedVersion?: unknown,
+  expectedIdentity?: unknown,
 ) {
   if (
     !Number.isSafeInteger(offset) ||
@@ -75,6 +76,11 @@ export async function readFileChunk(
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw new Error("Not a file");
+    const identityOf = (s: typeof info) =>
+      `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`;
+    const identity = identityOf(info);
+    if (expectedIdentity !== undefined && expectedIdentity !== identity)
+      throw new Error("File identity changed between chunks");
     const version = fileVersion(info);
     if (expectedVersion !== undefined && expectedVersion !== version)
       throw new Error("File changed; reopen before reading more");
@@ -94,11 +100,16 @@ export async function readFileChunk(
       total += result.bytesRead;
     }
     signal.throwIfAborted();
-    if (fileVersion(await handle.stat()) !== version)
+    if (
+      fileVersion(await handle.stat()) !== version ||
+      identityOf(await handle.stat()) !== identity ||
+      identityOf(await fs.stat(path)) !== identity
+    )
       throw new Error("File changed during reading");
     const nextOffset = Math.min(offset + total, info.size);
     return {
       content: bytes.subarray(0, total).toString("base64"),
+      identity,
       version,
       size: info.size,
       nextOffset,

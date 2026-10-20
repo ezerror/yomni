@@ -1,3 +1,4 @@
+import { currentPluginId } from "../../packages/contracts/dist/index.js";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -22,12 +23,15 @@ export async function writeBundledComposition(
       if (error.code !== "ENOENT") throw error;
     }
   }
-  if (!ids.has("modera.filesystem") && ids.has("modera.workspace")) {
-    for (const profile of Object.values(document.profiles ?? {})) {
-      if (profile.plugins?.["modera.filesystem"]) {
-        profile.plugins["modera.workspace"] ??=
-          profile.plugins["modera.filesystem"];
-        delete profile.plugins["modera.filesystem"];
+  for (const profile of Object.values(document.profiles ?? {})) {
+    for (const [configured, value] of Object.entries(profile.plugins ?? {})) {
+      if (ids.has(configured)) continue;
+      const actual = [...ids].find(
+        (id) => currentPluginId(id) === currentPluginId(configured),
+      );
+      if (actual) {
+        profile.plugins[actual] ??= value;
+        delete profile.plugins[configured];
       }
     }
   }

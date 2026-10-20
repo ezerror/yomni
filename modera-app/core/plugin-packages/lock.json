@@ -38,18 +38,6 @@
       }
     },
     {
-      "id": "modera.filesystem",
-      "version": "0.4.2",
-      "directory": "filesystem",
-      "package": "modera.filesystem-0.4.2-c015b831352e.moderax",
-      "sha256": "c015b831352e9687c5fb5fddf7b0f32890247930800540951b7ffea1e1f3e8d9",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "a58cb659896f2f78c4fc664e7a5a0ddb1f65a982",
-        "dirty": false
-      }
-    },
-    {
       "id": "modera.kanban",
       "version": "0.1.1",
       "directory": "kanban",
@@ -106,6 +94,18 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
         "commit": "4361b07ca897daa787c8bfe45f8fe19e06f37330",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.filesystem",
+      "version": "0.4.2",
+      "directory": "filesystem",
+      "package": "pal.filesystem-0.4.2-30c56f7c84ff.moderax",
+      "sha256": "30c56f7c84ff7eb48ff00972b4022fb7ca7a2264b25744d36a3c27c70a43f6c6",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-filesystem.git",
+        "commit": "957f33faf834c5f09b39c5c4c2e0afc8dba08f3b",
         "dirty": false
       }
     },

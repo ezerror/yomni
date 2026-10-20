@@ -56,7 +56,23 @@ export class FileAccessPolicy {
         (error as NodeJS.ErrnoException).code !== "ENOENT"
       )
         throw error;
-      target = join(await fs.realpath(dirname(target)), basename(target));
+      const missing: string[] = [basename(target)];
+      let ancestor = dirname(target);
+      while (true) {
+        try {
+          target = join(await fs.realpath(ancestor), ...missing.reverse());
+          break;
+        } catch (cause) {
+          if (
+            !allowMissing ||
+            (cause as NodeJS.ErrnoException).code !== "ENOENT" ||
+            dirname(ancestor) === ancestor
+          )
+            throw cause;
+          missing.push(basename(ancestor));
+          ancestor = dirname(ancestor);
+        }
+      }
     }
     const defaultRoot = context.workspacePath
       ? await fs.realpath(context.workspacePath)

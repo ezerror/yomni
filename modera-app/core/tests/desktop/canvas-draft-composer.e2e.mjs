@@ -298,11 +298,7 @@ try {
   await page.reload();
   await expect(page.locator(".workspace.new-conversation")).toBeVisible();
   await page.evaluate(async () => {
-    for (const id of [
-      "pal.interaction",
-      "modera.canvas",
-      "modera.filesystem",
-    ]) {
+    for (const id of ["pal.interaction", "modera.canvas", "pal.filesystem"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const result = await window.modera.plugins.setEnabled(

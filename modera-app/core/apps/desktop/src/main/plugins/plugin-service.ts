@@ -2006,20 +2006,6 @@ export class PluginService {
     sessionId?: string,
   ): Promise<ResolvedComposition> {
     const layers = await this.config.refresh(projectId, sessionId);
-    if (
-      this.sources.has("modera.filesystem") &&
-      !this.sources.has("modera.workspace")
-    ) {
-      for (const layer of layers) {
-        for (const profile of Object.values(layer.document?.profiles ?? {})) {
-          const plugins = profile.plugins;
-          if (plugins && "modera.workspace" in plugins) {
-            plugins["modera.filesystem"] ??= plugins["modera.workspace"];
-            delete plugins["modera.workspace"];
-          }
-        }
-      }
-    }
     // Scoped config keeps its own revision-checked editor; composition only
     // reads the outcome so there is a single place that decides a value.
     const withConfig: CompositionLayer[] = layers.map((layer) => {

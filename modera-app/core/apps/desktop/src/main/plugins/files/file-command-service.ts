@@ -1,5 +1,5 @@
+import { FileTransactions } from "./file-transactions";
 import { registerFileChatCommand } from "./file-chat-command";
-import { saveFileAs } from "./file-save-as";
 import { FileWatchService, pollFileChanges } from "./file-watch-service";
 import { randomUUID } from "node:crypto";
 import {
@@ -36,6 +36,7 @@ export class FileCommandService {
   private readonly policy: FileAccessPolicy;
   private readonly previews = new FilePreviewService();
   private readonly watches = new FileWatchService();
+  private readonly transactions = new FileTransactions();
   private runtime: PluginRuntime | undefined;
   constructor(
     file: string,
@@ -94,8 +95,8 @@ export class FileCommandService {
               content: { type: "string", maxLength: MAX_TEXT_BYTES },
             },
           },
-          run: (input, execution) =>
-            saveFileAs(
+          run: async (input, execution) =>
+            (await import("./file-save-as")).saveFileAs(
               input as {
                 path: string;
                 expectedVersion: string;
@@ -142,17 +143,48 @@ export class FileCommandService {
     const check = () => signal.throwIfAborted();
     check();
     const write = permission === "fs.write";
+    if (write && input.operation === "commit")
+      return this.transactions.commit(input, signal, (path, write, cleanup) =>
+        this.policy.authorize(
+          path,
+          write,
+          cleanup
+            ? {
+                ...execution,
+                context: {
+                  ...execution.context,
+                  signal: new AbortController().signal,
+                },
+              }
+            : execution,
+          true,
+          true,
+        ),
+      );
     const path = await this.policy.authorize(
       String(input.path),
       write && input.operation !== "copyFile",
       execution,
       !["lstat", "readlink"].includes(String(input.operation)),
-      input.operation === "watch",
+      ["watch", "snapshot"].includes(String(input.operation)),
     );
     const operation = String(input.operation ?? (write ? "save" : "read"));
     let result: unknown;
     if (!write) {
-      if (operation === "watch") {
+      if (operation === "snapshot") {
+        result = await this.transactions.snapshot(
+          path,
+          signal,
+          Number(input.maxBytes ?? 2097152),
+        );
+        await this.policy.authorize(
+          String(input.path),
+          false,
+          execution,
+          true,
+          true,
+        );
+      } else if (operation === "watch") {
         if (isRemotePath(path)) result = await pollFileChanges(signal);
         else {
           const lifetime = AbortSignal.any([
@@ -257,6 +289,7 @@ export class FileCommandService {
           Number(input.length ?? MAX_FILE_CHUNK_BYTES),
           signal,
           input.expectedVersion,
+          input.expectedIdentity,
         );
       else if (operation === "directory")
         result = await readDirectoryMetadata(
@@ -273,14 +306,18 @@ export class FileCommandService {
           size: info.size,
           mtimeMs: info.mtimeMs,
           mode: info.mode,
+          dev: info.dev,
+          ino: info.ino,
+          nlink: info.nlink,
+          ctimeMs: info.ctimeMs,
           file: info.isFile(),
           directory: info.isDirectory(),
           symlink: info.isSymbolicLink(),
         };
       } else if (operation === "list") {
         const entries = await fs.readdir(path, { withFileTypes: true });
-        if (entries.length > 10000)
-          throw new Error("Directory exceeds 10000 entries");
+        if (entries.length > Number(input.maxEntries ?? 10000))
+          throw new Error("Directory exceeds entry limit");
         result = entries.map((e) => ({
           name: e.name,
           file: e.isFile(),

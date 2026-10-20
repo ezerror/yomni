@@ -1,3 +1,7 @@
+import {
+  PLUGIN_ID_MIGRATIONS,
+  currentPluginId,
+} from "../modera-app/core/packages/contracts/dist/index.js";
 import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
@@ -43,8 +47,9 @@ export function developmentComposition(
   { selectAgent = true } = {},
 ) {
   const result = structuredClone(config);
-  if (id === "modera.filesystem")
-    delete result.profiles.default.plugins["modera.workspace"];
+  for (const migration of PLUGIN_ID_MIGRATIONS)
+    if (migration.to === currentPluginId(id))
+      delete result.profiles.default.plugins[migration.from];
   result.profiles.default.plugins[id] = {
     ...result.profiles.default.plugins[id],
     enabled: true,
@@ -363,7 +368,9 @@ export async function startPluginDev(
   const replacing = new Set(
     selected.flatMap((item) => [
       item.id,
-      ...(item.id === "modera.filesystem" ? ["modera.workspace"] : []),
+      ...PLUGIN_ID_MIGRATIONS.filter(
+        (migration) => migration.to === currentPluginId(item.id),
+      ).map((migration) => migration.from),
     ]),
   );
   const core = [];

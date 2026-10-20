@@ -137,7 +137,7 @@
       "repository": "modera-ai/plugin-workflow"
     },
     {
-      "id": "modera.filesystem",
+      "id": "pal.filesystem",
       "directory": "filesystem",
       "repository": "modera-ai/plugin-filesystem"
     },

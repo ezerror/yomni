@@ -43,12 +43,12 @@ try {
   await page.evaluate(async () => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.filesystem",
+      "pal.filesystem",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.filesystem",
+      "pal.filesystem",
       null,
       true,
       ticket.value.token,

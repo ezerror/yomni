@@ -81,7 +81,7 @@ for (const id of projects) {
   await writeFile(join(data, id, "same.txt"), id === "default" ? "A" : "B");
 }
 const bundled = await prepareBundledPlugins(
-  ["pal.file-manager", "modera.filesystem"],
+  ["pal.file-manager", "pal.filesystem"],
   join(data, "bundled-cache"),
 );
 for (const name of ["file-manager", "filesystem"]) {
@@ -305,7 +305,7 @@ try {
   await page.evaluate(async () => {
     for (const id of [
       "pal.file-manager",
-      "modera.filesystem",
+      "pal.filesystem",
       "example.review-fixture",
       "example.slot-demo",
       "example.fs-preview",

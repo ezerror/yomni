@@ -16,10 +16,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
     // from its built package like any installed plugin.
     const workspace = await builtPlugin("filesystem");
     try {
-      const grants = new Set<"workspace.read" | "workspace.write">([
-        "workspace.read",
-        "workspace.write",
-      ]);
+      const grants = new Set<"fs.read" | "fs.write">(["fs.read", "fs.write"]);
       const contributions = await workspace.module.activate({
         pluginId: workspace.source.manifest.id,
         storagePath: root,
@@ -96,10 +93,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
     const controller = new AbortController();
     try {
       const plugin = await builtPlugin("filesystem");
-      const grants = new Set<"workspace.read" | "workspace.write">([
-        "workspace.read",
-        "workspace.write",
-      ]);
+      const grants = new Set<"fs.read" | "fs.write">(["fs.read", "fs.write"]);
       const contributions = await plugin.module.activate({
         pluginId: plugin.source.manifest.id,
         storagePath: root,

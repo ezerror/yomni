@@ -4,7 +4,7 @@ import type { PluginToolRendererProps } from "../../modera-app/core/packages/con
 import QuestionResult from "../../../plugins/pal-interaction/ui/question-result";
 import TerminalResult from "./TerminalToolPreview";
 import WebResult from "../../../plugins/pal-websearch/ui/web-result";
-import WriteResult from "../../../plugins/plugin-filesystem/ui/write-result";
+import WriteResult from "./FileToolPreview";
 import TodoResult from "../../../plugins/pal-todo/ui/todo-result";
 import questionSource from "../../../plugins/pal-interaction/ui/question-result.tsx?raw";
 import terminalSource from "../../../plugins/pal-terminal/ui/tool-presentation.tsx?raw";
