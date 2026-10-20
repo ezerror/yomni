@@ -14,6 +14,11 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./capsule-toolbar.css": "./dist/capsule-toolbar.css",
+    "./capsule-toolbar": {
+      "types": "./dist/capsule-toolbar.d.ts",
+      "import": "./dist/capsule-toolbar.js"
+    },
     "./public-dialog-styles": {
       "types": "./dist/public-dialog-styles.d.ts",
       "import": "./dist/public-dialog-styles.js"

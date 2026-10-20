@@ -3,6 +3,7 @@ import "./build-reference-css.mjs";
 import "./verify-reference.mjs";
 for (const file of [
   "menu.css",
+  "capsule-toolbar.css",
   "panel-tab-strip.css",
   "scroll-area.css",
   "tasks.css",

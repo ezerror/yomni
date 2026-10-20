@@ -16,6 +16,7 @@ export * from "./usage-charts.js";
 export * from "./charts.js";
 export * from "./chat.js";
 export * from "./panel-dock.js";
+export * from "./capsule-toolbar.js";
 export * from "./agent-result-link.js";
 export * from "./agent-data-result.js";
 export * from "./popover-morph.js";
