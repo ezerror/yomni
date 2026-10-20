@@ -167,10 +167,14 @@ export function mountPublicInteractions(
       if (item.tone) ok.dataset.tone = item.tone;
       ok.textContent = item.confirmText ?? (english ? "OK" : "确定");
       if (item.kind === "approval") {
-        for (const choice of item.choices ?? [])
-          footer.append(
-            button(choice.title, () => safe(api.respond(item.id, choice.id))),
+        for (const choice of item.choices ?? []) {
+          const action = button(choice.title, () =>
+            safe(api.respond(item.id, choice.id)),
           );
+          // Emphasize the temporary grant without encouraging persistent access.
+          if (choice.id === "once") action.dataset.variant = "primary";
+          footer.append(action);
+        }
       } else footer.append(ok);
       form.append(footer);
       form.onsubmit = (e) => {
