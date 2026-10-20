@@ -97,5 +97,8 @@ export default defineConfig({
       ],
     },
   },
-  resolve: { dedupe: ["react", "react-dom", "@modera/ui"] },
+  resolve: {
+    alias: [{ find: /^@pal\/ui(?=\/|$)/, replacement: "@modera/ui" }],
+    dedupe: ["react", "react-dom", "@modera/ui"],
+  },
 });
