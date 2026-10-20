@@ -10,20 +10,6 @@ const components = {
   pre: MarkdownCode,
   table: MarkdownTable,
   img: MarkdownImage,
-  code: ({
-    children,
-    className,
-  }: {
-    children?: React.ReactNode;
-    className?: string | undefined;
-  }) => {
-    const path = typeof children === "string" ? children.trim() : "";
-    return !className && isLocalImage(path) ? (
-      <MarkdownImage src={path} alt={path.split(/[\\/]/).at(-1)} />
-    ) : (
-      <code className={className}>{children}</code>
-    );
-  },
 };
 const cache = new Map<string, ReactElement>();
 let cachedCharacters = 0;

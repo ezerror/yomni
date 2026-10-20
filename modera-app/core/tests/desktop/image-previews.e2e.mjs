@@ -143,10 +143,11 @@ try {
   );
   const url = `http://127.0.0.1:${server.address().port}`;
   await page.goto(url + "/chat");
-  await expect(page.locator(".message-inline-image img")).toHaveCount(3);
+  await expect(page.locator(".message-inline-image img")).toHaveCount(2);
+  await expect(page.locator("code")).toHaveText("assets/table.png");
   assert.deepEqual(
     await page.evaluate(() => window.localRequests.map((x) => x[2])),
-    ["assets/example.png", "assets/table.png", "C:/data/output.png"],
+    ["assets/example.png", "C:/data/output.png"],
   );
   await page.getByRole("button", { name: "本地图片", exact: true }).click();
   assert.equal(

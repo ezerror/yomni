@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const png = (await readFile("core/assets/modera.png")).toString("base64");
 const markdown =
-  "![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)";
+  "图片已经就位（`assets/inline.png`），接下来创建展示页。\n\n![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)\n\n普通路径 assets/plain.png";
 const source = `data:image/png;base64,${png}`;
 const bundle = await build({
   stdin: {
@@ -80,12 +80,16 @@ try {
   page.on("pageerror", (e) => (errors.push(e.message), console.error(e.stack)));
   const url = `http://127.0.0.1:${server.address().port}`;
   await page.goto(url + "/chat");
-  await expect(page.locator(".message-inline-image img")).toHaveCount(3);
+  await expect(page.locator(".message-inline-image img")).toHaveCount(2);
+  await expect(page.locator("code")).toHaveText([
+    "assets/inline.png",
+    "assets/table.png",
+  ]);
   assert.deepEqual(
     await page.evaluate(() => [
       ...new Set(window.localRequests.map((x) => x[2])),
     ]),
-    ["assets/example.png", "assets/table.png", "C:/data/output.png"],
+    ["assets/example.png", "C:/data/output.png"],
   );
   await page.getByRole("button", { name: "本地图片", exact: true }).click();
   assert.equal(

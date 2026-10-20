@@ -18,26 +18,6 @@ export function generatedImageResult(message?: ChatMessage) {
   return undefined;
 }
 
-/** Keep saved images visible in older replies that relied on the separate image block. */
-export function withGeneratedImageReferences(
-  content: string,
-  calls: readonly ToolCall[],
-  results: ReadonlyMap<string, ChatMessage>,
-) {
-  let normalized = content.replace(/\\/g, "/");
-  for (const call of calls) {
-    if (call.name !== "image_generate") continue;
-    const result = generatedImageResult(results.get(call.id));
-    if (!result) continue;
-    const path = result.path.replace(/\\/g, "/");
-    if (normalized.includes(path) || normalized.includes(encodeURI(path)))
-      continue;
-    content += `\n\n![生成图片](<${path}>)`;
-    normalized += path;
-  }
-  return content;
-}
-
 /** Older transcripts may still contain project-local generation artifact summaries. */
 export function withoutGeneratedArtifacts(
   summary: RunChangesSummary,
