@@ -51,8 +51,8 @@ export interface PluginManifest {
   };
   /** Declarative theme package. No selectors, CSS text or executable code. */
   readonly theme?: PluginThemeDefinition;
-  /** Concise model-facing domain guidance; never grants capabilities or permissions. */
-  readonly agentGuidance?: string;
+  /** Declared static text or dynamic prompt providers; never grants permissions. */
+  readonly promptSections?: readonly PromptSectionDeclaration[];
   /** UI slots allowed during activation; undeclared slots reject the plugin. */
   readonly extensions?: readonly (
     | "ui.panel"
@@ -71,7 +71,7 @@ export interface PluginManifest {
   /** Runtime extensions without a dedicated manifest catalog. Declaration never grants permissions. */
   readonly contributions?: readonly Exclude<
     keyof PluginContributions,
-    "ui" | "tools" | "skills" | "settings"
+    "ui" | "tools" | "skills" | "settings" | "promptSections"
   >[];
   /** Named icon or bundled base64 PNG/WebP data URL. */
   readonly icon?: string;
@@ -521,6 +521,7 @@ export interface ProjectOpenerContribution {
 
 /** Host-bound scope for workspace material that is background convention, not history. */
 export interface PromptSectionRequest {
+  readonly availableToolIds?: readonly string[];
   readonly workspacePath?: string;
   readonly projectId?: string;
   readonly sessionId: string;
@@ -540,8 +541,18 @@ export interface PromptSection {
  * Appended to the system policy as project material. Contributions can only add
  * text; the base policy is never replaced, and explicit user requests outrank it.
  */
+export type PromptSectionDeclaration = {
+  readonly id: string;
+  readonly description: string;
+  readonly when?: { readonly anyToolAvailable: readonly string[] };
+} & (
+  | { readonly mode: "static"; readonly text: string }
+  | { readonly mode: "dynamic" }
+);
+
 export interface PromptSectionContribution {
-  provide(request: PromptSectionRequest): Promise<readonly PromptSection[]>;
+  readonly id: string;
+  provide(request: PromptSectionRequest): Promise<string | undefined>;
 }
 
 export interface PluginContext extends AgentPluginContext {

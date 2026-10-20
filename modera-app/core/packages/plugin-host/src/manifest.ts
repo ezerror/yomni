@@ -1,3 +1,4 @@
+import { promptSectionsSchema } from "./prompt-sections-schema";
 import { isHostNamespace } from "./host-namespace";
 import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
@@ -120,7 +121,7 @@ const manifestSchema = z.object({
       "A theme must provide a light or dark palette",
     )
     .optional(),
-  agentGuidance: z.string().trim().min(1).max(2000).optional(),
+  promptSections: promptSectionsSchema.optional(),
   extensions: z
     .array(
       z.enum([
@@ -162,7 +163,6 @@ const manifestSchema = z.object({
         "translations",
         "runChanges",
         "contextProviders",
-        "promptSections",
         "promptPolicy",
         "promptEditor",
         "runCompleted",
@@ -410,6 +410,14 @@ const manifestSchema = z.object({
 });
 
 export function parsePluginManifest(input: unknown): PluginManifest {
+  if (
+    input &&
+    typeof input === "object" &&
+    Object.hasOwn(input, "agentGuidance")
+  )
+    throw new Error(
+      "agentGuidance was removed; declare promptSections instead",
+    );
   const result = manifestSchema.safeParse(input);
   if (!result.success) {
     // Future contract declarations must still be rejected, but should not leak

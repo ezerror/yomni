@@ -5,8 +5,15 @@ import { ExtensionTools } from "../apps/desktop/src/main/extensions/extension-to
 it("selects discovery capabilities from the available catalog without requiring a named skill", () => {
   const registry = new ToolRegistry();
   const tools = Object.create(ExtensionTools.prototype) as ExtensionTools;
+  let guidance = "";
+  Object.assign(tools, {
+    plugins: {
+      registerHostPromptSections(_owner: string, sections: { text: string }[]) {
+        guidance = sections[0]!.text;
+      },
+    },
+  });
   tools.register(registry);
-  const guidance = registry.guidance("host.extensions") ?? "";
   expect(guidance).toContain("based on its description");
   expect(guidance).toContain("If none is available");
   expect(guidance).not.toContain("find-skills");

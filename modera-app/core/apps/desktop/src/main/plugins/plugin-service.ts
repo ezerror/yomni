@@ -274,6 +274,17 @@ export class PluginService {
       ),
     );
   }
+  registerHostPromptSections(
+    owner: string,
+    sections: readonly import("@modera/contracts").PromptSectionDeclaration[],
+  ) {
+    return this.runtime.promptSections.register(
+      owner,
+      sections,
+      [],
+      () => true,
+    );
+  }
   collectPromptSections(
     request: import("@modera/contracts").PromptSectionRequest,
   ) {
@@ -1191,47 +1202,12 @@ export class PluginService {
         sessionId: "prompt-preview",
         runId: "prompt-preview",
       };
-      const owners = new Set(
-        this.toolRegistry
-          .entries()
-          .filter(
-            (tool) =>
-              this.toolRegistry.enabled(tool.contribution.definition.id) &&
-              this.runtime.available(tool.ownerPluginId, request.projectId) &&
-              tool.contribution.definition.requiredPermissions.every(
-                (permission) =>
-                  this.sources
-                    .get(tool.ownerPluginId)
-                    ?.manifest.permissions.includes(permission),
-              ),
-          )
-          .map((tool) => tool.ownerPluginId),
-      );
-      const guidance: import("@modera/contracts").PromptDocumentBlock[] = [
-        ...owners,
-      ]
-        .sort()
-        .flatMap((owner) => {
-          const text = this.toolRegistry.guidance(owner);
-          return text
-            ? [
-                {
-                  owner,
-                  id: "agentGuidance",
-                  kind: "guidance" as const,
-                  source: "plugin.json",
-                  text,
-                },
-              ]
-            : [];
-        });
       const sections = await this.runtime.promptSections.collect(context);
       return [
         base,
-        ...guidance,
         ...sections.map((section) => ({
           ...section,
-          kind: "project" as const,
+          kind: "guidance" as const,
         })),
       ];
     };

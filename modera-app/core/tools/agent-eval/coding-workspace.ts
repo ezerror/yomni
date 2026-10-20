@@ -197,6 +197,9 @@ export async function codingWorkspace(
   return {
     root,
     registry,
+    collectPromptSections: (
+      request: import("@modera/contracts").PromptSectionRequest,
+    ) => runtime.promptSections.collect(request),
     checks,
     setStage(value: number) {
       stage = value;

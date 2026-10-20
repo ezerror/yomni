@@ -126,11 +126,7 @@ export type RecoveryKind = "transport" | "context" | "continuation";
 
 /** Host retains permission enforcement, approval and result ownership. */
 export interface AgentToolExecutor {
-  guidanceSources?(
-    context: ToolContext,
-  ): readonly { owner: string; text: string }[];
   definitions(context?: ToolContext): readonly ToolDefinition[];
-  guidance(context: ToolContext): readonly string[];
   title(name: string): string;
   execute(
     call: ToolCall,

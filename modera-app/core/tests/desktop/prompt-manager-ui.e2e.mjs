@@ -20,7 +20,7 @@ const blocks = [
   { owner: "modera.default-agent", ...agent.promptPolicy, kind: "base" },
   {
     owner: "pal.search",
-    id: "agentGuidance",
+    id: "tool-guidance",
     source: "plugin.json",
     kind: "guidance",
     text: "先搜索相关代码，再读取必要的文件。引用具体路径，避免猜测。",

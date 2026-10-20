@@ -1,3 +1,4 @@
+import { PromptSectionRegistry } from "../packages/agent-host/src/prompt-section-registry";
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
@@ -13,7 +14,15 @@ it.each([true, false])(
       JSON.parse(readFileSync(pluginPath("interaction/plugin.json"), "utf8")),
     );
     const registry = new ToolRegistry();
-    registry.registerGuidance(manifest.id, manifest.agentGuidance!);
+    const sections = new PromptSectionRegistry(
+      () => enabled,
+      (id) => registry.enabled(id),
+    );
+    sections.register(manifest.id, manifest.promptSections!);
+    const text = manifest.promptSections!.find(
+      (section) => section.mode === "static",
+    )!;
+    if (text.mode !== "static") throw new Error("Expected static declaration");
     for (const definition of manifest.tools ?? []) {
       registry.register(manifest.id, {
         definition,
@@ -25,6 +34,7 @@ it.each([true, false])(
     let observed = false;
     const loop = new AgentLoop({
       executor,
+      collectPromptSections: (request) => sections.collect(request),
       model: {
         async *stream(request) {
           observed = true;
@@ -32,7 +42,7 @@ it.each([true, false])(
           expect(
             request.tools.some((tool) => tool.id === "ask_user_question"),
           ).toBe(enabled);
-          expect(policy.includes(manifest.agentGuidance!)).toBe(enabled);
+          expect(policy.includes(text.text)).toBe(enabled);
           if (enabled) {
             expect(policy).toContain(
               "use it whenever you need to ask the user for information",

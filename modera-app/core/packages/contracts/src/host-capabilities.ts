@@ -1,6 +1,7 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "plugin.promptSections": 1,
   "plugin.providers.approval": 1,
   "plugin.browser.navigation": 1,
   "frontend.webPreview.tabs": 2,
@@ -176,6 +177,7 @@ export function requiredHostCapabilities(
           : "pal.interactions"
     ] = 1;
   }
+  if (manifest.promptSections?.length) result["plugin.promptSections"] = 1;
   if (manifest.lightweight) result["plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
   const ownPermissions = new Set(
@@ -315,6 +317,7 @@ export const HOST_CAPABILITY_RELEASES: Readonly<
   "pal.message.show": { "1": null },
   "pal.dialog.alert": { "1": null },
   "pal.dialog.confirm": { "1": null },
+  "plugin.promptSections": { "1": null },
   "pal.dialog.prompt": { "1": null },
   "pal.picker.directory": { "1": null },
   "pal.picker.files": { "1": null },

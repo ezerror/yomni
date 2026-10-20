@@ -84,7 +84,10 @@ export class AgentContributions implements PluginRuntimeExtension {
       runChangeScopeSignal,
     );
     this.contextRegistry = new ContextRegistry(isAvailable);
-    this.promptSections = new PromptSectionRegistry(isAvailable);
+    this.promptSections = new PromptSectionRegistry(
+      isAvailable,
+      (id, request) => tools.enabled(id, request),
+    );
     this.promptDocuments = new PromptDocumentRegistry(isAvailable);
     this.skills = new SkillRegistry(
       tools,
@@ -654,23 +657,15 @@ export class AgentContributions implements PluginRuntimeExtension {
         ),
       );
     }
-    if (contributions?.promptSections?.length) {
-      if (
-        contributions.promptSections.length > 4 ||
-        contributions.promptSections.some(
-          (item) => typeof item.provide !== "function",
-        )
-      )
-        throw new Error("Invalid prompt section contributions");
+    if (entry.source.manifest.promptSections?.length)
       entry.disposers.push(
-        this.promptSections.register(id, contributions.promptSections),
+        this.promptSections.register(
+          id,
+          entry.source.manifest.promptSections,
+          contributions?.promptSections ?? [],
+        ),
       );
-    }
     for (const skill of contributions?.skills ?? [])
       entry.disposers.push(this.skills.register(id, skill));
-    if (entry.source.manifest.agentGuidance)
-      entry.disposers.push(
-        this.tools.registerGuidance(id, entry.source.manifest.agentGuidance),
-      );
   }
 }

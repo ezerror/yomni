@@ -100,3 +100,37 @@ it.each([undefined, false, true])(
     expect(badges).toContain("侧边栏");
   },
 );
+
+it("displays static content, dynamic purpose and explicit conditions from the manifest", () => {
+  const output = renderToStaticMarkup(
+    createElement(PluginCapabilities, {
+      manifest: {
+        ...manifest,
+        promptSections: [
+          {
+            id: "format",
+            description: "文件格式",
+            mode: "static",
+            text: "使用命名链接",
+          },
+          {
+            id: "project",
+            description: "项目约定",
+            mode: "dynamic",
+            when: { anyToolAvailable: ["read_file"] },
+          },
+        ],
+      },
+    }),
+  );
+  for (const text of [
+    "提供：提示词段落",
+    "静态文本",
+    "动态内容",
+    "文件格式",
+    "项目约定",
+    "使用命名链接",
+    "read_file",
+  ])
+    expect(output).toContain(text);
+});

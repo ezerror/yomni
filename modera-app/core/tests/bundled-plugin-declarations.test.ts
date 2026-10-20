@@ -139,10 +139,35 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
         runtime.commands.list("p").some((entry) => entry.owner === id),
       ).toBe(false);
     }
+    const promptRequest = {
+      projectId: "p",
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    const sections = await runtime.promptSections.collect(promptRequest);
+    for (const plugin of runtime.list()) {
+      for (const section of plugin.manifest.promptSections ?? []) {
+        const expected =
+          plugin.state === "active" &&
+          (!section.when ||
+            section.when.anyToolAvailable.some((id: string) =>
+              tools.enabled(id, promptRequest),
+            ));
+        expect(
+          sections.some(
+            (item) =>
+              item.owner === plugin.manifest.id && item.id === section.id,
+          ),
+          plugin.manifest.id,
+        ).toBe(expected);
+      }
+    }
     expect(tools.entries().length).toBeGreaterThan(0);
     expect(runtime.ui.list("p").length).toBeGreaterThan(0);
     await runtime.reconcile(new Set());
     expect(tools.entries()).toEqual([]);
+    expect(await runtime.promptSections.collect(promptRequest)).toEqual([]);
     expect(runtime.ui.list("p")).toEqual([]);
     expect(runtime.commands.list("p")).toEqual([]);
   } finally {

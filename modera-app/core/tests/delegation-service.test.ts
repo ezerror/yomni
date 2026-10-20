@@ -56,7 +56,6 @@ async function harness() {
     ownsActiveCall: () => ownsCall,
     definitions: () => catalog,
     execute,
-    guidance: () => [],
     title: (name: string) => name,
     completedCall: () => undefined,
   };

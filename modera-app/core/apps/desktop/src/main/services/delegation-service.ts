@@ -648,8 +648,6 @@ export class DelegationService {
           });
     return {
       definitions,
-      guidance: (scope) => base.guidance(scope),
-      guidanceSources: (scope) => base.guidanceSources(scope),
       title: (name) => base.title(name),
       completedCall: (sessionId, callId) =>
         base.completedCall(sessionId, callId),

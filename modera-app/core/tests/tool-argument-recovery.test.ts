@@ -42,7 +42,6 @@ it("regenerates invalid streamed JSON and executes only the complete replacement
     }),
     executor: {
       definitions: () => [],
-      guidance: () => [],
       title: (name) => name,
       completedCall: () => undefined,
       execute,
@@ -80,7 +79,6 @@ it("bounds repeated invalid arguments without executing a tool", async () => {
     }),
     executor: {
       definitions: () => [],
-      guidance: () => [],
       title: (name) => name,
       completedCall: () => undefined,
       execute,
@@ -118,7 +116,6 @@ it("does not retry after a complete call has already been emitted", async () => 
     },
     executor: {
       definitions: () => [],
-      guidance: () => [],
       title: (name) => name,
       completedCall: () => undefined,
       execute,

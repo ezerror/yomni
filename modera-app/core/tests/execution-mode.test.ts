@@ -50,7 +50,6 @@ describe("execution modes", () => {
         tool("approve_plan"),
         tool("terminal_execute"),
       ],
-      guidance: () => [],
       title: (name: string) => name,
       completedCall: () => undefined,
       execute,
@@ -124,7 +123,6 @@ describe("execution modes", () => {
     ]) {
       const executor = {
         definitions: () => [tool("approve_plan"), tool("filesystem_create")],
-        guidance: () => [],
         title: (name: string) => name,
         completedCall: () => undefined,
         execute: vi.fn(async () => result),

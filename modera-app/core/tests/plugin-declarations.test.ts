@@ -26,7 +26,6 @@ const keys: NonNullable<PluginManifest["contributions"]> = [
   "translations",
   "runChanges",
   "contextProviders",
-  "promptSections",
   "promptPolicy",
   "promptEditor",
   "runCompleted",

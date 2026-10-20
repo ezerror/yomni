@@ -121,9 +121,20 @@ it("hides search definitions and guidance when disabled or not granted", async (
       expect(
         executor.definitions(request).map((tool) => tool.id),
       ).not.toContain("grep_search");
-      expect(executor.guidance(request).join("\n")).not.toContain(
-        "filename or text search",
-      );
+      expect(
+        (
+          await (
+            root === disabled.root ? disabled : ungranted
+          ).collectPromptSections({
+            ...request,
+            availableToolIds: executor
+              .definitions(request)
+              .map((tool) => tool.id),
+          })
+        )
+          .map((section) => section.text)
+          .join("\n"),
+      ).not.toContain("filename or text search");
     }
   } finally {
     await disabled.close();

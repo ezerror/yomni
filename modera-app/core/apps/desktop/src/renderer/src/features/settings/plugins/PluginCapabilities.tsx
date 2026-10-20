@@ -8,6 +8,10 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
   const provides = manifest.declarations?.provides;
   const consumes = manifest.declarations?.consumes;
   const groups = [
+    [
+      zh ? "提供：提示词段落" : "Provides: prompt sections",
+      manifest.promptSections,
+    ],
     [zh ? "提供：能力契约" : "Provides: capabilities", provides?.capabilities],
     [zh ? "提供：实现" : "Provides: providers", provides?.providers],
     [zh ? "消费：能力" : "Consumes: capabilities", consumes?.capabilities],
@@ -40,6 +44,17 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
               {entries.map((entry) => (
                 <li key={entry.id}>
                   <code>{entry.id}</code>
+                  {"mode" in entry && (
+                    <span>
+                      {entry.mode === "static"
+                        ? zh
+                          ? " · 静态文本"
+                          : " · Static text"
+                        : zh
+                          ? " · 动态内容"
+                          : " · Dynamic content"}
+                    </span>
+                  )}
                   {"messagePresentation" in entry &&
                     entry.messagePresentation === true && (
                       <span>{zh ? " · 消息正文" : " · Message body"}</span>

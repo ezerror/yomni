@@ -31,23 +31,10 @@ export class ToolRegistry {
   }
   readonly hooks = new ToolHookRegistry();
   readonly #tools = new Map<string, RegisteredTool>();
-  readonly #guidance = new Map<string, string>();
   readonly #disabledTools = new Set<string>();
   readonly #disabledOwners = new Set<string>();
   entries(): readonly RegisteredTool[] {
     return [...this.#tools.values()];
-  }
-  guidance(ownerPluginId: string): string | undefined {
-    return this.#guidance.get(ownerPluginId);
-  }
-  registerGuidance(ownerPluginId: string, guidance: string): () => void {
-    if (this.#guidance.has(ownerPluginId))
-      throw new Error(`Agent guidance already registered: ${ownerPluginId}`);
-    this.#guidance.set(ownerPluginId, guidance);
-    return () => {
-      if (this.#guidance.get(ownerPluginId) === guidance)
-        this.#guidance.delete(ownerPluginId);
-    };
   }
   /** Exact names win, including disabled tools. Never guess across ambiguous aliases. */
   resolveName(name: string): string | undefined {

@@ -120,21 +120,29 @@ describe("SSH lifecycle adapted from Snow", () => {
         version: "1.0.0",
         main: "index.cjs",
         permissions: [],
-        contributions: ["promptSections", "contextProviders"],
+        contributions: ["contextProviders"],
+        promptSections: [
+          {
+            id: "remote-policy",
+            mode: "dynamic",
+            description: "Remote policy",
+          },
+          { id: "local-policy", mode: "dynamic", description: "Local policy" },
+        ],
       },
       load: async () => ({
         activate: async () => ({
           promptSections: [
             {
+              id: "remote-policy",
               provide: async () => {
                 await ssh.file("stat", [workspacePath]);
-                return [];
+                return undefined;
               },
             },
             {
-              provide: async () => [
-                { id: "local-policy", text: "Local guidance" },
-              ],
+              id: "local-policy",
+              provide: async () => "Local guidance",
             },
           ],
           contextProviders: [

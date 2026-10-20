@@ -171,7 +171,6 @@ it.each(["tool-round-prepared", "tool-started"] as const)(
       .factory({
         executor: {
           definitions: () => [],
-          guidance: () => [],
           title: (name) => name,
           completedCall: () => undefined,
           execute,
