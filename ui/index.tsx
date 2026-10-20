@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, DialogNotice, Input, UiProvider } from "@modera/ui";
-import { SettingsPage, SettingsPanel, FormItem, FieldRow } from "@modera/ui/settings";
+import { Button, DialogNotice, Input, UiProvider } from "@pal/ui";
+import {
+  SettingsPage,
+  SettingsPanel,
+  FormItem,
+  FieldRow,
+} from "@pal/ui/settings";
 import {
   frontend,
   mountPlugin,
-  settingsAction,
   usePluginSnapshot,
-} from "@modera/plugin-sdk/react";
-import "@modera/ui/styles.css";
+} from "@pal/plugin-sdk/react";
+import "@pal/ui/styles.css";
 import "./pets.css";
 
 interface Pet {
@@ -35,10 +39,22 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      setData(await settingsAction<PetSnapshot>(action, value));
+      const result = await frontend().settings.commands!.execute<PetSnapshot>(
+        `pal.pets.${action}`,
+        action === "import"
+          ? { source: value }
+          : value === undefined
+            ? {}
+            : { id: value },
+      );
+      setData(result);
       if (action === "import") setSource("");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : String(cause));
+      const text = "操作未完成，请检查宠物资源后重试。";
+      setActionError(text);
+      await frontend()
+        .toast.show({ text, level: "error" })
+        .catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -60,7 +76,14 @@ function PetSettings() {
         setSource(path);
       }
     } catch (cause) {
-      setActionError(String(cause));
+      const text = t(
+        "无法选择文件，请重试。",
+        "Unable to choose a file. Please retry.",
+      );
+      setActionError(text);
+      await frontend()
+        .toast.show({ text, level: "error" })
+        .catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -80,27 +103,60 @@ function PetSettings() {
       >
         {(error || actionError || data?.error) && (
           <DialogNotice tone="error">
-            {error || actionError || data?.error}
+            {error
+              ? t(
+                  "无法连接插件，请重试。",
+                  "Unable to connect to the plugin. Please retry.",
+                )
+              : actionError || data?.error}
           </DialogNotice>
         )}
-        <SettingsPanel title={t("导入", "Import")} variant="preferences"><form
-          className="pets-import"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (source.trim() && !busy) void run("import", source.trim());
-          }}
-        >
-          <FormItem variant="inline" className="settings-path-row" label={t("宠物资源", "Pet source")} description={t("支持动画清单、Codex 宠物清单、精灵图、本地路径与安装链接。", "Accepts animation manifests, Codex manifests, spritesheets, local paths and install links.")}>
-            <FieldRow><Input label={t("宠物资源", "Pet source")} hideLabel placeholder={t("链接或本地文件路径", "URL or local file path")} value={source} onChange={setSource} disabled={busy} />
-            <Button variant="outline" type="button" disabled={busy} onClick={() => void browse()}>{t("浏览", "Browse")}</Button></FieldRow>
-          </FormItem>
-          <div className="pets-actions">
-
-            <Button type="submit" disabled={busy || !source.trim()}>
-              {busy ? t("处理中…", "Working…") : t("导入宠物", "Import pet")}
-            </Button>
-          </div>
-        </form></SettingsPanel>
+        <SettingsPanel title={t("导入", "Import")} variant="preferences">
+          <form
+            className="pets-import"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (source.trim() && !busy) void run("import", source.trim());
+            }}
+          >
+            <FormItem
+              variant="inline"
+              className="settings-path-row"
+              label={t("宠物资源", "Pet source")}
+              description={t(
+                "支持动画清单、Codex 宠物清单、精灵图、本地路径与安装链接。",
+                "Accepts animation manifests, Codex manifests, spritesheets, local paths and install links.",
+              )}
+            >
+              <FieldRow>
+                <Input
+                  label={t("宠物资源", "Pet source")}
+                  hideLabel
+                  placeholder={t(
+                    "链接或本地文件路径",
+                    "URL or local file path",
+                  )}
+                  value={source}
+                  onChange={setSource}
+                  disabled={busy}
+                />
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void browse()}
+                >
+                  {t("浏览", "Browse")}
+                </Button>
+              </FieldRow>
+            </FormItem>
+            <div className="pets-actions">
+              <Button type="submit" disabled={busy || !source.trim()}>
+                {busy ? t("处理中…", "Working…") : t("导入宠物", "Import pet")}
+              </Button>
+            </div>
+          </form>
+        </SettingsPanel>
         {!data && !busy && !actionError && (
           <DialogNotice>
             {t("正在连接插件…", "Connecting to plugin…")}
@@ -138,7 +194,11 @@ function PetSettings() {
                   <div className="pets-details">
                     <h3>
                       {pet.name}
-                      <span>{pet.version === 3 ? t("动画", "Animated") : `v${pet.version}`}</span>
+                      <span>
+                        {pet.version === 3
+                          ? t("动画", "Animated")
+                          : `v${pet.version}`}
+                      </span>
                     </h3>
                     {pet.description && <p>{pet.description}</p>}
                     {data.enabled && data.selectedId === pet.id && (

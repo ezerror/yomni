@@ -48,13 +48,22 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
       }),
     },
   } as any);
-  const settings = module!.settings!;
-  const command = module!.commands![0]!;
+  const commands = module!.commands!;
+  const command = commands.find((c) => c.id === "pal.pets.show")!;
   assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
+  assert.ok(module!.settings && "commands" in module!.settings);
+  assert.equal("act" in module!.settings!, false);
   const act = (id: string, value?: string) =>
-    settings.act(
-      { id, value: value === undefined ? undefined : JSON.stringify(value) },
-      { signal: controller.signal },
+    commands.find((c) => c.id === `pal.pets.${id}`)!.run!(
+      id === "import"
+        ? { source: value }
+        : value === undefined
+          ? {}
+          : { id: value },
+      {
+        context: { signal: controller.signal },
+        request: { id: "settings", locale: "zh-CN" },
+      } as any,
     ) as Promise<any>;
   const imported = await act("import", file);
   assert.equal(imported.pets.length, 1);
@@ -65,17 +74,19 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   await act("hide");
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
-  await command.execute({
-    projectId: "independent",
-    sessionId: "",
-    signal: controller.signal,
-  });
+  await command.run!({}, {
+    context: { signal: controller.signal },
+    request: { id: "account-menu", locale: "zh-CN" },
+  } as any);
   assert.equal((await act("snapshot")).enabled, true);
   await act("hide");
   assert.equal(closed, 2);
   await assert.rejects(act("import", "https://example.com/pet.png"), /权限/);
   await assert.rejects(
-    settings.act({ id: "select", value: "42" }, { signal: controller.signal }),
+    commands.find((c) => c.id === "pal.pets.select")!.run!({ id: 42 }, {
+      context: { signal: controller.signal },
+      request: { id: "settings", locale: "zh-CN" },
+    } as any),
     /文字参数/,
   );
   await act("remove", id);

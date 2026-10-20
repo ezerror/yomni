@@ -1,5 +1,5 @@
 {
-  "name": "@modera-plugin/pets",
+  "name": "@pal-plugin/pets",
   "version": "0.1.1",
   "private": true,
   "type": "module",
@@ -9,22 +9,22 @@
     "dist"
   ],
   "scripts": {
-    "build": "modera-plugin-build .",
-    "pack": "modera-plugin pack .",
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@modera/contracts": "file:vendor/modera-contracts-0.1.0.tgz",
-    "@modera/plugin-build": "file:vendor/modera-plugin-build-0.1.0.tgz",
-    "@modera/plugin-sdk": "file:vendor/modera-plugin-sdk-0.1.0.tgz",
+    "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
+    "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
+    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
+    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.9.2"
   },
   "dependencies": {
-    "@modera/ui": "file:vendor/modera-ui-0.1.0.tgz",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   }
