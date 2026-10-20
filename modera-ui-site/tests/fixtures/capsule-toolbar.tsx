@@ -19,6 +19,8 @@ function Example({ name, css }: { name: string; css: string }) {
         <CapsuleGroup className={name === "browser" ? "browser-toolbar-group browser-actions" : name === "files" ? "file-action-capsule" : "review-tools"} aria-label="Actions">
           <CapsuleButton aria-label="Action" onClick={() => setPressed(!pressed)} aria-pressed={pressed}><File /></CapsuleButton>
           <CapsuleButton aria-label="Disabled" disabled><File /></CapsuleButton>
+          <CapsuleButton aria-label="Accent action" hoverTone="accent"><File /></CapsuleButton>
+          <CapsuleButton aria-label="Accent disabled" hoverTone="accent" disabled><File /></CapsuleButton>
           <Menu className={name === "review" ? "review-options-menu" : undefined} label="Options" triggerContent={<File />} items={[{ label: "Example", onSelect() {} }]} />
         </CapsuleGroup>
       </div>

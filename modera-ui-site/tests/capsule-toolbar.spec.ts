@@ -13,6 +13,16 @@ test("shared capsule geometry and states survive each plugin stylesheet in Shado
       await expect(action).toHaveCSS("width", "28px");
       await expect(action).toHaveCSS("height", "28px");
       await expect(action).toHaveCSS("border-radius", "50%");
+      const accent = root.getByRole("button", { name: "Accent action", exact: true });
+      for (const color of ["rgb(200, 60, 40)", "rgb(40, 100, 210)"]) {
+        await group.evaluate((el, color) => (el as HTMLElement).style.setProperty("--mu-accent", color), color);
+        await accent.hover();
+        await expect(accent).toHaveCSS("color", color);
+        expect(await accent.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+      }
+      const accentDisabled = root.getByRole("button", { name: "Accent disabled", exact: true });
+      await accentDisabled.hover({ force: true });
+      await expect(accentDisabled).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const soft = await group.evaluate(el => getComputedStyle(el).getPropertyValue("--mu-soft").trim());
       await action.hover();
       const hover = await action.evaluate(el => getComputedStyle(el).backgroundColor);

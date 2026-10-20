@@ -6,3 +6,4 @@
 .mu-capsule-group button svg,.mu-capsule-button.mu-capsule-button svg{display:block;flex:none;width:16px;height:16px}
 .mu-capsule-group>.mu-menu-host{display:flex;flex:none;align-items:center;width:28px;height:28px}
 .mu-capsule-group>.mu-menu-host>.mu-menu-trigger{position:static;opacity:1;transform:none}
+.mu-capsule-button.mu-capsule-button[data-hover-tone="accent"]:hover:not(:disabled){background:color-mix(in srgb,var(--mu-accent) 12%,transparent);color:var(--mu-accent)}
