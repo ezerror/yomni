@@ -117,6 +117,18 @@ export function Pane({
                 aria-expanded={newOpen}
                 onClick={async (event) => {
                   panels.focusPane(id);
+                  const lastTab = tabs.at(-1);
+                  const repeat =
+                    event.ctrlKey && lastTab
+                      ? available.find((item) => item.id === lastTab.id)
+                      : undefined;
+                  if (repeat) {
+                    launch(
+                      repeat.id,
+                      localizeMetadata(repeat.launcher!, i18n.language).title,
+                    );
+                    return;
+                  }
                   const anchor = event.currentTarget;
                   const bounds = anchor.getBoundingClientRect();
                   setNewOpen(true);
