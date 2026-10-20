@@ -62,7 +62,6 @@
       "entry": "settings.html"
     }
   },
-  "agentGuidance": "For image creation or editing, read skillId pal.imagegen and use image_generate. The configured image provider is independent of the chat model (OpenAI API or Codex CLI). Never automatically retry. References must be authorized project-relative images or attachment:<id> from this conversation.",
   "skills": [
     {
       "id": "pal.imagegen",
@@ -253,5 +252,18 @@
     "settings.commands": 1,
     "context.localData": 1,
     "context.localData.imagegen": 1
-  }
+  },
+  "promptSections": [
+    {
+      "id": "tool-guidance",
+      "description": "Image generation tool usage guidance",
+      "mode": "static",
+      "text": "For image creation or editing, read skillId pal.imagegen and use image_generate. The configured image provider is independent of the chat model (OpenAI API or Codex CLI). Never automatically retry. References must be authorized project-relative images or attachment:<id> from this conversation.",
+      "when": {
+        "anyToolAvailable": [
+          "image_generate"
+        ]
+      }
+    }
+  ]
 }
