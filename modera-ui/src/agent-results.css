@@ -429,3 +429,7 @@ pre.mu-result-text-block {
 .mu-result-compact-output a:hover {
   text-decoration: underline;
 }
+
+pre.mu-result-json {
+  white-space: pre;
+}
