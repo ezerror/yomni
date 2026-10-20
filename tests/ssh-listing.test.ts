@@ -1,12 +1,22 @@
 import { it, expect } from "vitest";
 import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
-import { activate } from "../src/index";
+import { panel } from "./command-panel-fixture";
 it("uses SFTP listing metadata for file sizes without per-file stat requests", async () => {
   const operations: string[] = [];
+  const stats: unknown[] = [];
   const uninstall = installRemoteWorkspaceTransport({
     async file(operation, args) {
       operations.push(operation);
       if (operation === "realpath") return args[0];
+      if (operation === "stat" || operation === "lstat") {
+        stats.push(args[0]);
+        return {
+          isFile: () => true,
+          isDirectory: () => false,
+          isSymbolicLink: () => false,
+          size: 0,
+        };
+      }
       if (operation === "open")
         throw Object.assign(new Error("missing ignore file"), {
           code: "ENOENT",
@@ -20,6 +30,7 @@ it("uses SFTP listing metadata for file sizes without per-file stat requests", a
           name: `a${index}.txt`,
           size: index,
           isDirectory: () => false,
+          isFile: () => true,
           isSymbolicLink: () => false,
         }));
       throw new Error(`Unexpected remote request: ${operation}`);
@@ -32,19 +43,8 @@ it("uses SFTP listing metadata for file sizes without per-file stat requests", a
     },
   });
   try {
-    const contribution = await activate({} as never);
-    const ui = contribution.ui![0]!;
-    const context = {
-      workspacePath: "ssh://test/project",
-      projectId: "p",
-      sessionId: "s",
-      runId: "r",
-      signal: new AbortController().signal,
-    };
-    const view = await ui.render(
-      { id: ui.id, sessionId: "s", locale: "zh-CN" },
-      context,
-    );
+    const p = await panel("ssh://test/project");
+    const view = await p.render();
     const entries = (view.data as any).rootEntries;
     expect(entries).toHaveLength(100);
     expect(entries.find((entry: any) => entry.name === "a99.txt").size).toBe(
@@ -53,7 +53,7 @@ it("uses SFTP listing metadata for file sizes without per-file stat requests", a
     expect(
       operations.filter((operation) => operation === "readdir"),
     ).toHaveLength(1);
-    expect(operations).not.toContain("stat");
+    expect(stats.some((path) => /a\d+\.txt$/.test(String(path)))).toBe(false);
     expect(operations).not.toContain("statIdentity");
   } finally {
     uninstall();

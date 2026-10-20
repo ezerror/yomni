@@ -15,7 +15,8 @@
     "dev": "node tools/pal-dev.mjs",
     "pretest": "npm run build",
     "test": "node --test tests/*.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:integration": "node tools/test-commands.mjs"
   },
   "devDependencies": {
     "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",

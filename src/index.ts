@@ -572,14 +572,26 @@ async function executeFileCommand(
     const { context, request } = execution;
     context.signal.throwIfAborted();
     const workspaceRoot = await rootOf(context);
-    const live = id === "watch" || id === "sync";
-    const opened = await resourceTarget(workspaceRoot, request.resource, live);
+    // A stale reference must not block another tree entry. Keep its external
+    // classification; every actual target is still authorized by the host.
+    const allowMissingReference = [
+      "watch",
+      "sync",
+      "read",
+      "list",
+      "search",
+    ].includes(id);
+    const opened = await resourceTarget(
+      workspaceRoot,
+      request.resource,
+      allowMissingReference,
+    );
     const directory =
       opened &&
       (
         await stat(opened.target).catch((error) => {
           if (
-            !live ||
+            !allowMissingReference ||
             !["ENOENT", "ENOTDIR"].includes(
               String((error as NodeJS.ErrnoException).code),
             )
@@ -1007,14 +1019,18 @@ const plugin = definePlugin((pal) => {
         let resourceError: string | undefined;
         try {
           root = await rootOf(context);
-          directory = await resourceDirectory(root, request.resource);
+          try {
+            directory = await resourceDirectory(root, request.resource);
+          } catch (error) {
+            resourceError = operationErrorDetail(error);
+          }
           root = directory?.target ?? root;
           rootEntries = await list(root, "");
         } catch (error) {
           rootError = operationErrorDetail(error);
           rootEntries = [];
         }
-        if (!rootError) {
+        if (!rootError && !resourceError) {
           try {
             if (!directory) opened = await resourceFile(root, request.resource);
           } catch (error) {
@@ -1058,5 +1074,5 @@ const plugin = definePlugin((pal) => {
   });
 });
 export const activate: PluginModule["activate"] = async (context) => ({
-  ...await plugin.activate(context),
+  ...(await plugin.activate(context)),
 });
