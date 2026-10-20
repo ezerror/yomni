@@ -747,10 +747,14 @@ export class WebPreviewService {
           current.id,
           wc,
           params,
-          {
-            x: view.getBounds().x / current.owner.scale(),
-            y: view.getBounds().y / current.owner.scale(),
-          },
+          // Guest context coordinates already include the webview's position
+          // in its embedder. Native WebContentsView coordinates are local.
+          view instanceof GuestPageView
+            ? { x: 0, y: 0 }
+            : {
+                x: view.getBounds().x / current.owner.scale(),
+                y: view.getBounds().y / current.owner.scale(),
+              },
           this.multipleTabs.get(current.owner.id) !== false,
           current.owner.scale(),
         );

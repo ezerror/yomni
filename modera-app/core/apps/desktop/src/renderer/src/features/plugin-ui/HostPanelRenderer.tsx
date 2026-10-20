@@ -1,6 +1,7 @@
 import { publicDialogStyles } from "@modera/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
 import { createHostPanelOverlay } from "./host-panel-overlay";
+import { browserPanelLayout } from "./browser-panel-layout";
 import scrollbarCss from "@modera/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
@@ -439,25 +440,12 @@ function HostPanelInstance({
         ) => {
           lastWebBounds.current = bounds;
           if (!root) return;
-          const nativeVisible = bounds.visible;
           const frame = root.host.getBoundingClientRect();
-          const x = Math.ceil(frame.x),
-            y = Math.ceil(frame.y);
-          await window.modera.plugins.hostPanelCall(entry.token, "web-layout", {
-            bounds: {
-              ...bounds,
-              x: x + bounds.x,
-              y: y + bounds.y,
-              visible: nativeVisible,
-            },
-            frame: {
-              x,
-              y,
-              width: Math.floor(frame.width),
-              height: Math.floor(frame.height),
-              visible: nativeVisible,
-            },
-          });
+          await window.modera.plugins.hostPanelCall(
+            entry.token,
+            "web-layout",
+            browserPanelLayout(bounds, frame),
+          );
         },
       },
     }),
