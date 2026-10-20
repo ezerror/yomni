@@ -52,6 +52,23 @@ const builtins: ThemeEntry[] = [
     ],
     source: "built-in",
   },
+  {
+    id: "warm-ink",
+    name: "暖墨",
+    light: true,
+    dark: true,
+    swatches: [
+      "#c4492d",
+      "#faf6ee",
+      "#201c19",
+      "#f2e9db",
+      "#2a2420",
+      "#35271f",
+      "#f4e6d5",
+      "#c4492d",
+    ],
+    source: "built-in",
+  },
 ];
 
 export function ThemeSettings(): React.JSX.Element {
@@ -133,7 +150,11 @@ export function ThemeSettings(): React.JSX.Element {
     });
   };
   const catalog: ThemeEntry[] = [
-    ...builtins,
+    ...builtins.map((entry) =>
+      entry.id === "warm-ink"
+        ? { ...entry, name: label("暖墨", "Warm Ink") }
+        : entry,
+    ),
     ...Object.entries(codexThemePresets).map(([id, preset]) => ({
       id: `codex:${id}`,
       name: preset.label,

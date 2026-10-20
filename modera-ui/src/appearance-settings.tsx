@@ -58,6 +58,7 @@ export function AppearanceSettings({
   const presetLabels: Record<AppearancePreset, string> = {
     neutral: t("白灰", "White gray"),
     modera: "Modera",
+    "warm-ink": t("暖墨", "Warm Ink"),
     codex: "Codex",
     compact: t("石墨紧凑", "Graphite"),
     soft: t("暖色柔和", "Warm soft"),
@@ -65,7 +66,8 @@ export function AppearanceSettings({
   const swatches: Record<AppearancePreset, readonly [string, string, string]> =
     {
       neutral: ["#667085", "#ffffff", "#18191b"],
-      modera: ["#3978f6", "#ffffff", "#17191d"],
+      modera: ["#ef6624", "#ffffff", "#17191d"],
+      "warm-ink": ["#c4492d", "#faf6ee", "#201c19"],
       codex: ["#10a37f", "#f4f4f4", "#212121"],
       compact: ["#7c6cf2", "#eceff3", "#1d2026"],
       soft: ["#d16f4d", "#f7eee8", "#27211e"],

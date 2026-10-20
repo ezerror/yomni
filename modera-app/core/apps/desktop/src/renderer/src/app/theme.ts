@@ -40,7 +40,10 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "modera:theme-change";
 export const THEME_PACK_CHANGE_EVENT = "modera:theme-pack-change";
-export const builtinThemeIds: readonly AppearancePreset[] = ["modera"];
+export const builtinThemeIds: readonly AppearancePreset[] = [
+  "modera",
+  "warm-ink",
+];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -82,7 +85,7 @@ export function themeAppearance(
   return (
     override ?? {
       ...preset,
-      ...(id === "modera"
+      ...(builtinThemeIds.includes(id as AppearancePreset)
         ? {
             conversationWidth: 800,
             conversationWidthMode: "fixed" as const,
@@ -265,7 +268,7 @@ export const defaultThemePreferences: ThemePreferences = {
   lightThemeId: "modera",
   darkThemeId: "modera",
   mode: "system",
-  accent: "#c4492d",
+  accent: "#ef6624",
   uiFont: "system",
   contentFont: "noto",
   codeFont: "system",
@@ -344,7 +347,7 @@ export function readThemePreferences(): ThemePreferences {
       !stored.themePluginId &&
       !(
         (legacyPreset ?? "modera") === "modera" &&
-        ["#3978f6", "#ef6624"].includes(stored.accent?.toLowerCase() ?? "")
+        stored.accent?.toLowerCase() === "#3978f6"
       ) &&
       /^#[0-9a-f]{6}$/i.test(stored.accent ?? "") &&
       stored.accent!.toLowerCase() !==
@@ -360,14 +363,14 @@ export function readThemePreferences(): ThemePreferences {
         : {}),
       lightThemeId:
         typeof stored.lightThemeId === "string" &&
-        /^(?:modera|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.lightThemeId,
         )
           ? stored.lightThemeId
           : migratedId,
       darkThemeId:
         typeof stored.darkThemeId === "string" &&
-        /^(?:modera|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.darkThemeId,
         )
           ? stored.darkThemeId

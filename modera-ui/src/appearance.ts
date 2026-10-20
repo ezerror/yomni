@@ -18,7 +18,7 @@ export function resolveThemeConfiguration(value?: unknown): ThemeConfiguration {
     accent:
       typeof input.accent === "string" && /^#[0-9a-f]{6}$/i.test(input.accent)
         ? input.accent
-        : "#c4492d",
+        : "#ef6624",
     appearance: resolveAppearance(input.appearance),
   };
 }
@@ -102,7 +102,7 @@ export function resolveTypography(input: unknown): Typography {
   };
 }
 export interface Appearance {
-  palette: "modera" | "codex" | "graphite" | "warm" | "neutral";
+  palette: "modera" | "warm-ink" | "codex" | "graphite" | "warm" | "neutral";
   layout: "separated" | "connected";
   execution: ExecutionStyle;
   executionOverflow: "expanded" | "scroll";
@@ -124,7 +124,7 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset =
-  "modera" | "codex" | "compact" | "soft" | "neutral";
+  "modera" | "warm-ink" | "codex" | "compact" | "soft" | "neutral";
 const base = {
   conversationWidthMode: "auto",
   executionOverflow: "expanded",
@@ -158,6 +158,18 @@ export const appearancePresets: Record<
   },
   modera: {
     ...base,
+    layout: "connected",
+    execution: "standard",
+    outerSpacing: 0,
+    panelGap: 0,
+    panelRadius: 0,
+    sidebarWidth: 256,
+    conversationWidth: 800,
+    conversationPadding: 20,
+  },
+  "warm-ink": {
+    ...base,
+    palette: "warm-ink",
     layout: "connected",
     execution: "standard",
     outerSpacing: 0,
@@ -211,7 +223,8 @@ export const appearancePresets: Record<
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = {
   neutral: "#667085",
-  modera: "#c4492d",
+  modera: "#ef6624",
+  "warm-ink": "#c4492d",
   codex: "#10a37f",
   compact: "#7c6cf2",
   soft: "#d16f4d",
@@ -231,6 +244,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
   };
   return {
     palette:
+      value.palette === "warm-ink" ||
       value.palette === "codex" ||
       value.palette === "graphite" ||
       value.palette === "warm" ||
@@ -311,6 +325,14 @@ export function appearanceVariables(value: Appearance): CSSProperties {
       soft: "light-dark(#f3f3f5,#2b2c30)",
     },
     modera: {
+      page: "light-dark(#ffffff,#17191d)",
+      card: "light-dark(#ffffff,#20232a)",
+      control: "light-dark(#fbfcfe,#252830)",
+      ink: "light-dark(#191b20,#ecedf0)",
+      line: "light-dark(rgba(35,40,52,.10),rgba(238,241,248,.10))",
+      soft: "light-dark(rgba(30,38,55,.055),rgba(255,255,255,.065))",
+    },
+    "warm-ink": {
       page: "light-dark(#faf6ee,#201c19)",
       card: "light-dark(#f2e9db,#2a2420)",
       control: "light-dark(#fffaf2,#342b25)",
@@ -377,8 +399,8 @@ export function appearanceVariables(value: Appearance): CSSProperties {
     "--mu-ink": value.colors.text ?? palette.ink,
     "--mu-line": value.colors.border ?? palette.line,
     "--mu-soft": palette.soft,
-    ...(value.palette === "modera"
-      ? { "--mu-muted": "light-dark(#786450,#bda58e)" }
-      : {}),
+    "--mu-muted": value.palette === "warm-ink"
+      ? "light-dark(#786450,#bda58e)"
+      : "light-dark(#777d87,#9297a0)",
   } as CSSProperties;
 }

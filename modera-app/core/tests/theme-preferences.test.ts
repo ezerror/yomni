@@ -11,13 +11,39 @@ import { codexThemePresets } from "../apps/desktop/src/renderer/src/app/codex-th
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
-  it("defaults both modes and plugin surfaces to the built-in vermilion", () => {
+  it("defaults both modes to monochrome Modera with the original accent", () => {
     vi.stubGlobal("localStorage", { getItem: () => null });
     for (const mode of ["light", "dark"] as const) {
       const preferences = { ...readThemePreferences(), mode };
-      expect(preferences.accent).toBe("#c4492d");
+      expect(preferences.accent).toBe("#ef6624");
+      expect(themeAccent(preferences)).toBe("#ef6624");
+      expect(pluginThemeSnapshot(preferences).accent).toBe("#ef6624");
+      expect(pluginThemeSnapshot(preferences).colors).toMatchObject(
+        mode === "light"
+          ? { page: "#ffffff", ink: "#191b20", muted: "#777d87" }
+          : { page: "#17191d", ink: "#ecedf0", muted: "#9297a0" },
+      );
+    }
+  });
+
+  it("persists Warm Ink independently in each mode and keeps plugin surfaces aligned", () => {
+    for (const mode of ["light", "dark"] as const) {
+      vi.stubGlobal("localStorage", {
+        getItem: () =>
+          JSON.stringify({
+            mode,
+            [mode === "light" ? "lightThemeId" : "darkThemeId"]: "warm-ink",
+          }),
+      });
+      const preferences = readThemePreferences();
+      expect(
+        preferences[mode === "light" ? "lightThemeId" : "darkThemeId"],
+      ).toBe("warm-ink");
+      expect(
+        preferences[mode === "light" ? "darkThemeId" : "lightThemeId"],
+      ).toBe("modera");
+      expect(themeAppearance(preferences).palette).toBe("warm-ink");
       expect(themeAccent(preferences)).toBe("#c4492d");
-      expect(pluginThemeSnapshot(preferences).accent).toBe("#c4492d");
       expect(pluginThemeSnapshot(preferences).colors).toMatchObject(
         mode === "light"
           ? { page: "#faf6ee", ink: "#35271f", muted: "#786450" }
@@ -30,11 +56,11 @@ describe("theme preference migration", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#3978F6" }),
     });
-    expect(themeAccent(readThemePreferences())).toBe("#c4492d");
+    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#ef6624" }),
     });
-    expect(themeAccent(readThemePreferences())).toBe("#c4492d");
+    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", lightAccent: "#3978F6" }),
     });
