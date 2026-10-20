@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ToolRegistry } from "@modera/agent-host";
@@ -31,19 +31,48 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
   const defaults = join(root, "default.yml");
   await writeFile(
     defaults,
-    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      modera.prompt-manager: { enabled: true }\n      modera.instructions: { enabled: true }\n",
+    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      pal.prompt-manager: { enabled: true }\n      example.project-policy: { enabled: true }\n",
   );
   const service = new PluginService(
     join(root, "prefs.json"),
     join(root, "storage"),
     new ToolRegistry(),
-    [],
+    [
+      {
+        manifest: {
+          apiVersion: 1,
+          id: "example.project-policy",
+          name: "Project policy fixture",
+          version: "0.0.0",
+          main: "fixture.cjs",
+          permissions: [],
+          declarations: {},
+          promptSections: [
+            { id: "project-policy", description: "AGENTS.md", mode: "dynamic" },
+          ],
+        },
+        load: async () => ({
+          activate: async () => ({
+            promptSections: [
+              {
+                id: "project-policy",
+                provide: async (request) => {
+                  request.signal.throwIfAborted();
+                  return request.workspacePath
+                    ? readFile(join(request.workspacePath, "AGENTS.md"), "utf8")
+                    : undefined;
+                },
+              },
+            ],
+          }),
+        }),
+      },
+    ],
     {
       pluginDirectories: [pluginPath()],
       trustedBundled: {
         "pal.default-agent": pluginPath("default-agent"),
         "pal.prompt-manager": pluginPath("prompt-manager"),
-        "modera.instructions": pluginPath("instructions"),
       },
       defaultComposition: defaults,
       projects: () => [{ id: "one", path: workspace }],
@@ -51,6 +80,8 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
   );
   try {
     await service.initialize();
+    // Explicit fixture consent; composition alone must never grant activation.
+    await service.setEnabled("example.project-policy", "one", true);
     expect(
       service
         .settingsList("one")
@@ -78,7 +109,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     const base = state.blocks.find((block) => block.kind === "base")!;
     const project = state.blocks.find((block) => block.source === "AGENTS.md")!;
     expect(base.owner).toBe("pal.default-agent");
-    expect(project.owner).toBe("modera.instructions");
+    expect(project.owner).toBe("example.project-policy");
     expect(project.text).toContain("项目原文");
     await service.settingsAction("pal.prompt-manager", "one", {
       id: "pal.prompt-manager.save",

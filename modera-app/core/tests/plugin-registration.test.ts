@@ -88,7 +88,7 @@ describe("registration SDK and bound command host routing", () => {
         manifest.id,
         "example.files.read",
       );
-      expect(registered.surfaceOnly).toBeUndefined();
+      expect(Object.hasOwn(registered, "surfaceOnly")).toBe(false);
       expect(registered.execute).toBeUndefined();
       expect(runtime.ui.list("a")[0]?.commands).toEqual(["example.files.read"]);
       const context = {

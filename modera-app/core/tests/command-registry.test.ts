@@ -46,7 +46,6 @@ describe("plugin command registry", () => {
   it("composes private same-owner commands in the same scope without expanding permissions", async () => {
     const registry = new CommandRegistry(() => true);
     const base = {
-      surfaceOnly: true,
       inputSchema: { type: "object" },
       execute() {},
     };
@@ -120,7 +119,6 @@ describe("plugin command registry", () => {
     const command = {
       id: "demo.read",
       title: "Read",
-      surfaceOnly: true,
       requiredPermissions: [],
       inputSchema: {
         type: "object",
@@ -209,7 +207,6 @@ describe("plugin command registry", () => {
         {
           id: "demo.slow",
           title: "Slow",
-          surfaceOnly: true,
           requiredPermissions: [],
           inputSchema: { type: "object" },
           execute() {},

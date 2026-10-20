@@ -133,7 +133,7 @@ export class CommandRegistry {
       )
         throw new Error("Invalid plugin command");
       ids.add(command.id);
-      if (command.run || command.surfaceOnly) {
+      if (command.run) {
         if (
           typeof command.run !== "function" ||
           !command.inputSchema ||
@@ -170,7 +170,6 @@ export class CommandRegistry {
       .filter(
         (entry) =>
           (!entry.command.run || !!entry.command.accountMenu) &&
-          !entry.command.surfaceOnly &&
           !entry.signal.aborted &&
           this.available(entry.owner, projectId),
       )
@@ -197,7 +196,6 @@ export class CommandRegistry {
     if (
       !entry ||
       (entry.command.run && !entry.command.accountMenu) ||
-      entry.command.surfaceOnly ||
       entry.signal.aborted ||
       !this.available(entry.owner, projectId)
     )

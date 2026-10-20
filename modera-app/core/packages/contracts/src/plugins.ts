@@ -389,8 +389,6 @@ export interface PluginContributions extends AgentPluginContributions {
 export interface PluginCommandContribution {
   /** Cross-plugin calls require public; omitted means private. */
   readonly visibility?: "private" | "public";
-  /** @deprecated Legacy callable marker; run now identifies a callable command. */
-  readonly surfaceOnly?: boolean;
   readonly readOnly?: boolean;
   readonly requiredPermissions?: readonly PluginPermission[];
   readonly inputSchema?: Readonly<Record<string, unknown>>;
