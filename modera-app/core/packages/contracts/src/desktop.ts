@@ -45,6 +45,9 @@ export interface DesktopApi {
   };
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
+    browserAnnotationAction(
+      value: import("./web-preview").BrowserAnnotationAction,
+    ): Promise<boolean>;
     onBrowserAnnotation(
       listener: (value: import("./web-preview").BrowserAnnotationDraft) => void,
     ): () => void;

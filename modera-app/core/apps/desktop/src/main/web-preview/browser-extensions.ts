@@ -8,7 +8,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, relative, extname } from "node:path";
 import type { Session } from "electron";
 import { extractZip, PACKAGE_LIMIT } from "../extensions/skill-package";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
@@ -22,6 +22,10 @@ export interface BrowserExtensionInfo {
   loaded?: boolean;
   permissions: string[];
   warning?: string;
+  pinned?: boolean;
+  icon?: string;
+  hasPopup?: boolean;
+  hasOptions?: boolean;
 }
 interface Installed extends BrowserExtensionInfo {
   directory: string;
@@ -151,15 +155,55 @@ export class BrowserExtensions {
   }
   async list(session: Session): Promise<BrowserExtensionInfo[]> {
     await this.restore(session);
-    return (await this.entries()).map(({ directory: _directory, ...entry }) => {
-      const loaded = session.extensions.getExtension(entry.id);
-      return {
-        ...entry,
-        loaded: Boolean(loaded),
-        ...(entry.enabled && !loaded
-          ? { warning: "扩展未能加载，请检查其 Electron 兼容性" }
-          : {}),
-      };
+    return Promise.all(
+      (await this.entries()).map(async ({ directory, ...entry }) => {
+        const loaded = session.extensions.getExtension(entry.id);
+        const manifest = loaded?.manifest as
+          Record<string, unknown> | undefined;
+        const action = (manifest?.action ?? manifest?.browser_action) as
+          { default_popup?: string } | undefined;
+        let icon: string | undefined;
+        const icons = manifest?.icons as Record<string, unknown> | undefined;
+        const iconPath =
+          icons?.["32"] ?? icons?.["16"] ?? Object.values(icons ?? {})[0];
+        if (typeof iconPath === "string") {
+          const base = resolve(this.root, directory);
+          const path = resolve(base, iconPath);
+          if (
+            !relative(base, path).startsWith("..") &&
+            [".png", ".jpg", ".webp"].includes(extname(path).toLowerCase())
+          ) {
+            const bytes = await readFile(path).catch(() => undefined);
+            if (bytes && bytes.length <= 128000)
+              icon = `data:image/${extname(path).slice(1).replace("jpg", "jpeg")};base64,${bytes.toString("base64")}`;
+          }
+        }
+        return {
+          ...entry,
+          ...(icon ? { icon } : {}),
+          hasPopup: !!action?.default_popup,
+          hasOptions: !!(manifest?.options_page || manifest?.options_ui),
+          loaded: Boolean(loaded),
+          ...(entry.enabled && !loaded
+            ? { warning: "扩展未能加载，请检查其 Electron 兼容性" }
+            : {}),
+        };
+      }),
+    );
+  }
+  setPinned(
+    session: Session,
+    id: string,
+    pinned: boolean,
+  ): Promise<BrowserExtensionInfo[]> {
+    return this.serial(async () => {
+      await this.restore(session);
+      const entries = await this.entries();
+      const entry = entries.find((item) => item.id === id);
+      if (!entry) throw new Error("Extension unavailable");
+      entry.pinned = pinned;
+      await this.save(entries);
+      return this.list(session);
     });
   }
   isLoadedUrl(session: Session, value: string): boolean {
@@ -173,15 +217,20 @@ export class BrowserExtensions {
       return false;
     }
   }
-  page(session: Session, id: string): string | undefined {
+  page(
+    session: Session,
+    id: string,
+    preferOptions = false,
+  ): string | undefined {
     const extension = session.extensions.getExtension(id);
     if (!extension) return undefined;
     const manifest = extension.manifest as Record<string, unknown>;
     const action = (manifest.action ?? manifest.browser_action) as
       { default_popup?: unknown } | undefined;
     const options = manifest.options_ui as { page?: unknown } | undefined;
-    const page =
-      action?.default_popup ?? options?.page ?? manifest.options_page;
+    const page = preferOptions
+      ? (options?.page ?? manifest.options_page)
+      : (action?.default_popup ?? options?.page ?? manifest.options_page);
     if (
       typeof page !== "string" ||
       !page ||

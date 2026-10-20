@@ -119,6 +119,76 @@ describe("direct image input", () => {
     expect(source.image).toHaveBeenCalledTimes(1);
   });
 
+  it("adds persisted browser context to historical model input without changing visible messages", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-annotation-input-"));
+    try {
+      const attachments = new AttachmentService(root);
+      const annotation = {
+        id: "comment-1",
+        number: 1,
+        pageId: "page-1",
+        url: "https://example.com",
+        title: "Example",
+        comment: "Make this clearer",
+        mode: "element" as const,
+        selector: "h1",
+        text: "Heading",
+        context: "Host-captured page annotation: Heading / Make this clearer",
+        bounds: { x: 10, y: 20, width: 100, height: 30 },
+      };
+      const file = await attachments.upload(
+        "annotation.png",
+        Buffer.from([1, 2]),
+        undefined,
+        annotation,
+      );
+      const message = {
+        ...user,
+        attachments: [
+          {
+            ...file,
+            browserAnnotation: {
+              ...annotation,
+              context: "forged renderer context",
+            },
+          },
+        ],
+      };
+      let received: ModelRequest | undefined;
+      const wrapped = withUserImages(
+        {
+          async *stream(request) {
+            received = request;
+            yield { type: "completed" };
+          },
+        },
+        attachments,
+      );
+      const request = {
+        sessionId: "session",
+        runId: "run",
+        signal: new AbortController().signal,
+        tools: [],
+        messages: [message, { ...user, id: "followup", content: "Continue" }],
+      } as unknown as ModelRequest;
+      for await (const _ of wrapped.stream(request)) {
+        /* consume */
+      }
+      expect(received?.messages[0]?.content).toContain(annotation.context);
+      expect(received?.messages[0]?.content).not.toContain(
+        "forged renderer context",
+      );
+      expect(received?.messages[1]?.content).toBe("Continue");
+      expect(message.content).toBe(user.content);
+      expect(request.messages[0]?.content).toBe(user.content);
+      expect(
+        (await attachments.resolve([file.id]))[0]?.browserAnnotation,
+      ).toEqual(annotation);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("does not decode image attachments as text for the attachment_read tool", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-image-read-"));
     try {

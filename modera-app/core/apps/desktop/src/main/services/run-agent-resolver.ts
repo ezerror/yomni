@@ -10,7 +10,10 @@ import type {
 import type { ToolExecutor } from "@modera/agent-host";
 import { resolveModelBudget } from "@modera/model-catalog";
 import type { RunAttachmentPort } from "./run-attachment-port";
-import { withUserImages } from "../model/user-image-adapter";
+import {
+  withBrowserAnnotationContext,
+  withUserImages,
+} from "../model/user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
 import { isReadonlyShellCommand } from "./readonly-shell-command";
@@ -32,7 +35,8 @@ export class RunAgentResolver {
     private readonly connections: ModelProfileService["connections"],
     private readonly createAgent: AgentRuntimeFactory,
     private readonly createAdapter: ModelAdapterFactory,
-    private readonly attachments?: Pick<RunAttachmentPort, "image">,
+    private readonly attachments?: Pick<RunAttachmentPort, "image"> &
+      Partial<Pick<RunAttachmentPort, "resolve">>,
     private readonly collectContext?: AgentRuntimeDependencies["collectContext"],
     private readonly collectPromptSections?: AgentRuntimeDependencies["collectPromptSections"],
     private readonly executor?: ToolExecutor,
@@ -143,7 +147,19 @@ export class RunAgentResolver {
             "This execution mode is unavailable for the selected agent connection",
             false,
           );
-        return this.connections.runtime(profile.id, input);
+        {
+          const runtime = await this.connections.runtime(profile.id, input);
+          const attachments = this.attachments;
+          if (!attachments?.resolve) return runtime;
+          const resolve = attachments.resolve.bind(attachments);
+          return {
+            async *run(request) {
+              yield* runtime.run(
+                await withBrowserAnnotationContext(request, { resolve }),
+              );
+            },
+          };
+        }
       case undefined:
       case "api":
       case "account":

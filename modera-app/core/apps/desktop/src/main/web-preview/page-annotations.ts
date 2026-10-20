@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
 
 export type PageAnnotationMode = "element" | "region";
+type Bounds = { x: number; y: number; width: number; height: number };
 export interface PageAnnotationSelection {
   token: string;
   mode: PageAnnotationMode;
@@ -9,8 +10,21 @@ export interface PageAnnotationSelection {
   title: string;
   text: string;
   selector?: string;
-  bounds: { x: number; y: number; width: number; height: number };
+  bounds: Bounds;
+  viewport: { width: number; height: number };
+  scroll: { x: number; y: number };
   screenshot: string;
+  commentId?: string;
+  comment?: string;
+}
+export interface PageAnnotationComment extends PageAnnotationSelection {
+  id: string;
+  number: number;
+  comment: string;
+}
+interface SavedComment {
+  value: PageAnnotationComment;
+  image: Buffer;
 }
 interface Entry {
   token: string;
@@ -19,12 +33,13 @@ interface Entry {
   selecting: boolean;
   selection?: PageAnnotationSelection;
   image?: Buffer;
+  comments: SavedComment[];
   assertCurrent(): void;
   changed(): void;
   detach(): void;
 }
 
-/** Owns page selection tokens and image bytes inside the trusted host. */
+/** Keeps screenshots and annotation ownership inside the trusted host. */
 export class PageAnnotations {
   private readonly entries = new Map<WebContents, Entry>();
 
@@ -35,13 +50,17 @@ export class PageAnnotations {
     onChanged: () => void,
   ): void {
     assertCurrent();
-    this.dispose(contents);
     if (contents.isDestroyed()) throw new Error("页面已关闭");
+    const previous = this.entries.get(contents);
+    const comments =
+      previous?.url === contents.getURL() ? previous.comments : [];
+    previous?.detach();
     const entry: Entry = {
       token: randomUUID(),
       mode,
       url: contents.getURL(),
       selecting: true,
+      comments,
       assertCurrent,
       changed: onChanged,
       detach: () => {},
@@ -55,74 +74,79 @@ export class PageAnnotations {
       )
         return;
       const data = payload as Record<string, unknown>;
-      if (
-        data.token !== entry.token ||
-        !entry.selecting ||
-        this.entries.get(contents) !== entry
-      )
+      if (data.token !== entry.token || this.entries.get(contents) !== entry)
         return;
       try {
-        assertCurrent();
+        entry.assertCurrent();
       } catch {
         this.cancel(contents);
         return;
       }
       if (contents.isDestroyed() || contents.getURL() !== entry.url) return;
+      if (typeof data.commentId === "string") {
+        this.edit(contents, data.commentId);
+        return;
+      }
       if (data.cancelled === true) {
         this.cancel(contents);
         return;
       }
-      if (data.mode !== mode || !data.bounds || typeof data.bounds !== "object")
-        return;
-      const box = data.bounds as Record<string, unknown>;
-      if (
-        ![box.x, box.y, box.width, box.height].every(
-          (value) => typeof value === "number" && Number.isFinite(value),
-        )
-      )
-        return;
-      const { x, y, width, height } = box as PageAnnotationSelection["bounds"];
-      const size = data.viewport as
+      const bounds = this.readBounds(data.bounds);
+      const viewport = data.viewport as
         { width?: unknown; height?: unknown } | undefined;
       if (
-        !size ||
-        typeof size.width !== "number" ||
-        typeof size.height !== "number" ||
-        !Number.isFinite(size.width) ||
-        !Number.isFinite(size.height) ||
-        size.width < 1 ||
-        size.height < 1 ||
-        size.width > 32768 ||
-        size.height > 32768
+        !bounds ||
+        !viewport ||
+        typeof viewport.width !== "number" ||
+        typeof viewport.height !== "number" ||
+        !Number.isFinite(viewport.width) ||
+        !Number.isFinite(viewport.height) ||
+        viewport.width < 1 ||
+        viewport.height < 1 ||
+        viewport.width > 32768 ||
+        viewport.height > 32768
+      )
+        return;
+      if (data.positionOnly === true) {
+        if (entry.selection) {
+          entry.selection = {
+            ...entry.selection,
+            bounds,
+            viewport: { width: viewport.width, height: viewport.height },
+          };
+          entry.changed();
+        }
+        return;
+      }
+      if (
+        !entry.selecting ||
+        (data.mode !== "element" && data.mode !== "region")
       )
         return;
       if (
-        x < 0 ||
-        y < 0 ||
-        width < 2 ||
-        height < 2 ||
-        x + width > size.width ||
-        y + height > size.height ||
-        width * height > 40_000_000
+        bounds.x < 0 ||
+        bounds.y < 0 ||
+        bounds.width < 2 ||
+        bounds.height < 2 ||
+        bounds.x + bounds.width > viewport.width + 1 ||
+        bounds.y + bounds.height > viewport.height + 1 ||
+        bounds.width * bounds.height > 40_000_000
       )
         return;
       entry.selecting = false;
-      const bounds = {
-        x: Math.floor(x),
-        y: Math.floor(y),
-        width: Math.ceil(width),
-        height: Math.ceil(height),
-      };
+      const token = entry.token;
+      const scroll = data.scroll as { x?: unknown; y?: unknown } | undefined;
       void contents
         .capturePage(bounds)
         .then((image) => {
           if (
             this.entries.get(contents) !== entry ||
+            entry.token !== token ||
             contents.isDestroyed() ||
             contents.getURL() !== entry.url
           )
             return;
-          assertCurrent();
+          entry.assertCurrent();
           if (image.isEmpty()) throw new Error("无法截取所选区域");
           const dimensions = image.getSize();
           const scale = Math.min(
@@ -140,8 +164,8 @@ export class PageAnnotations {
           if (entry.image.length > 25 * 1024 * 1024)
             throw new Error("所选区域图片过大");
           entry.selection = {
-            token: entry.token,
-            mode,
+            token,
+            mode: data.mode as PageAnnotationMode,
             url: entry.url,
             title: contents.getTitle(),
             text:
@@ -150,12 +174,28 @@ export class PageAnnotations {
               ? { selector: data.selector.slice(0, 2000) }
               : {}),
             bounds,
+            viewport: {
+              width: viewport.width as number,
+              height: viewport.height as number,
+            },
+            scroll: {
+              x:
+                typeof scroll?.x === "number" && Number.isFinite(scroll.x)
+                  ? scroll.x
+                  : 0,
+              y:
+                typeof scroll?.y === "number" && Number.isFinite(scroll.y)
+                  ? scroll.y
+                  : 0,
+            },
             screenshot: thumbnail.toDataURL(),
           };
-          onChanged();
+          contents.send("browser:annotation-captured", { token });
+          entry.changed();
         })
         .catch(() => {
-          if (this.entries.get(contents) === entry) this.cancel(contents);
+          if (this.entries.get(contents) === entry && entry.token === token)
+            this.cancel(contents);
         });
     };
     const navigate = (
@@ -164,7 +204,10 @@ export class PageAnnotations {
       _inPlace: boolean,
       mainFrame: boolean,
     ) => {
-      if (mainFrame) this.cancel(contents);
+      if (mainFrame) {
+        this.dispose(contents);
+        onChanged();
+      }
     };
     const destroyed = () => this.dispose(contents);
     contents.ipc.on("browser:annotation-selection", receive);
@@ -176,25 +219,22 @@ export class PageAnnotations {
       contents.removeListener("destroyed", destroyed);
     };
     this.entries.set(contents, entry);
-    contents.send("browser:annotation-mode", { token: entry.token, mode });
+    this.sync(contents, entry);
     onChanged();
   }
 
-  state(
-    contents: WebContents,
-  ):
-    | { selecting?: PageAnnotationMode; selection?: PageAnnotationSelection }
-    | undefined {
+  state(contents: WebContents) {
     const entry = this.entries.get(contents);
     return entry
       ? {
           ...(entry.selecting ? { selecting: entry.mode } : {}),
           ...(entry.selection ? { selection: entry.selection } : {}),
+          comments: entry.comments.map(({ value }) => value),
         }
       : undefined;
   }
 
-  /** Read the captured attachment; callers cancel only after staging succeeds. */
+  /** Read the captured attachment without consuming the pending selection. */
   take(
     contents: WebContents,
     token: string,
@@ -212,14 +252,92 @@ export class PageAnnotations {
       return;
     entry.assertCurrent();
     const { screenshot: _screenshot, ...selection } = entry.selection;
-    const image = entry.image;
-    return { selection, image };
+    return { selection, image: entry.image };
+  }
+
+  save(
+    contents: WebContents,
+    token: string,
+    comment: string,
+  ): PageAnnotationComment | undefined {
+    const entry = this.entries.get(contents);
+    if (!entry?.selection || !entry.image || !this.take(contents, token))
+      return;
+    const body = comment.trim().slice(0, 20000);
+    if (!body) return;
+    const existing = entry.selection.commentId
+      ? entry.comments.findIndex(
+          ({ value }) => value.id === entry.selection!.commentId,
+        )
+      : -1;
+    if (existing < 0 && entry.comments.length >= 20)
+      throw new Error("每个页面最多添加 20 条批注");
+    const value: PageAnnotationComment = {
+      ...entry.selection,
+      id: existing < 0 ? randomUUID() : entry.comments[existing]!.value.id,
+      number: existing < 0 ? entry.comments.length + 1 : existing + 1,
+      comment: body,
+    };
+    delete value.commentId;
+    const saved = { value, image: entry.image };
+    if (existing < 0) entry.comments.push(saved);
+    else entry.comments[existing] = saved;
+    delete entry.selection;
+    delete entry.image;
+    entry.token = randomUUID();
+    entry.mode = "element";
+    entry.selecting = true;
+    this.sync(contents, entry);
+    entry.changed();
+    return value;
+  }
+
+  edit(contents: WebContents, id: string): PageAnnotationSelection | undefined {
+    const entry = this.entries.get(contents);
+    if (!entry || contents.isDestroyed() || contents.getURL() !== entry.url)
+      return;
+    entry.assertCurrent();
+    const saved = entry.comments.find(({ value }) => value.id === id);
+    if (!saved) return;
+    entry.token = randomUUID();
+    entry.selecting = false;
+    entry.image = saved.image;
+    entry.selection = { ...saved.value, token: entry.token, commentId: id };
+    this.sync(contents, entry);
+    entry.changed();
+    return entry.selection;
+  }
+
+  remove(contents: WebContents, id: string): boolean {
+    const entry = this.entries.get(contents);
+    if (!entry) return false;
+    entry.assertCurrent();
+    const index = entry.comments.findIndex(({ value }) => value.id === id);
+    if (index < 0) return false;
+    entry.comments.splice(index, 1);
+    entry.comments.forEach(({ value }, number) => {
+      value.number = number + 1;
+    });
+    if (entry.selection?.commentId === id) {
+      delete entry.selection;
+      delete entry.image;
+      entry.selecting = false;
+      entry.token = randomUUID();
+    }
+    this.sync(contents, entry);
+    entry.changed();
+    return true;
   }
 
   cancel(contents: WebContents): void {
     const entry = this.entries.get(contents);
-    this.dispose(contents);
-    entry?.changed();
+    if (!entry) return;
+    entry.token = randomUUID();
+    entry.selecting = false;
+    delete entry.selection;
+    delete entry.image;
+    this.sync(contents, entry);
+    entry.changed();
   }
 
   dispose(contents: WebContents): void {
@@ -228,5 +346,49 @@ export class PageAnnotations {
     entry?.detach();
     if (entry && !contents.isDestroyed())
       contents.send("browser:annotation-mode", null);
+  }
+
+  private sync(contents: WebContents, entry: Entry): void {
+    if (!contents.isDestroyed())
+      contents.send("browser:annotation-mode", {
+        token: entry.token,
+        mode: entry.mode,
+        selecting: entry.selecting,
+        selection: entry.selection
+          ? this.overlaySelection(entry.selection)
+          : undefined,
+        comments: entry.comments.map(({ value }) => ({
+          ...this.overlaySelection(value),
+          id: value.id,
+          number: value.number,
+          url: value.url,
+        })),
+      });
+  }
+
+  private overlaySelection(selection: PageAnnotationSelection) {
+    return {
+      mode: selection.mode,
+      bounds: selection.bounds,
+      scroll: selection.scroll,
+      ...(selection.selector ? { selector: selection.selector } : {}),
+    };
+  }
+
+  private readBounds(value: unknown): Bounds | undefined {
+    if (!value || typeof value !== "object") return;
+    const box = value as Record<string, unknown>;
+    if (
+      ![box.x, box.y, box.width, box.height].every(
+        (item) => typeof item === "number" && Number.isFinite(item),
+      )
+    )
+      return;
+    return {
+      x: Math.floor(box.x as number),
+      y: Math.floor(box.y as number),
+      width: Math.ceil(box.width as number),
+      height: Math.ceil(box.height as number),
+    };
   }
 }

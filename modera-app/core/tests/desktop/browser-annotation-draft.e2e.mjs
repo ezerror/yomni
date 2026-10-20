@@ -22,8 +22,20 @@ await mkdir(join(data, "sessions/conversations"), { recursive: true });
 await mkdir(join(data, "project"));
 const extensionRoot = join(data, "extension");
 await mkdir(extensionRoot);
-await writeFile(join(extensionRoot, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Host extension fixture", version: "1.0.0", content_scripts: [{ matches: ["http://127.0.0.1/*"], js: ["content.js"] }], action: { default_popup: "popup.html" } }));
-await writeFile(join(extensionRoot, "content.js"), "document.documentElement.dataset.extensionFixture = 'active';");
+await writeFile(
+  join(extensionRoot, "manifest.json"),
+  JSON.stringify({
+    manifest_version: 3,
+    name: "Host extension fixture",
+    version: "1.0.0",
+    content_scripts: [{ matches: ["http://127.0.0.1/*"], js: ["content.js"] }],
+    action: { default_popup: "popup.html" },
+  }),
+);
+await writeFile(
+  join(extensionRoot, "content.js"),
+  "document.documentElement.dataset.extensionFixture = 'active';",
+);
 await writeFile(join(extensionRoot, "popup.html"), "<h1>Fixture popup</h1>");
 await writeFile(
   join(data, "projects.json"),
@@ -114,7 +126,9 @@ try {
     .filter({ hasText: record.title })
     .first()
     .click();
-  await page.getByRole("textbox", { name: "消息", exact: true }).fill("Existing draft.");
+  await page
+    .getByRole("textbox", { name: "消息", exact: true })
+    .fill("Existing draft.");
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
       "modera.browser",
@@ -185,7 +199,7 @@ try {
         clickCount: 1,
       });
     }, guestId);
-    await expect(page.locator(".browser-annotation-dialog")).toBeVisible();
+    await expect(page.locator(".browser-comment-editor")).toBeVisible();
   };
   await select();
   const errors = [];
@@ -201,26 +215,27 @@ try {
     await expect
       .poll(() =>
         page
-          .locator(".browser-annotation-dialog")
+          .locator(".browser-comment-editor")
           .evaluate((node) =>
             node.closest("[data-theme]")?.getAttribute("data-theme"),
           ),
       )
       .toBe(theme);
-    await expect(page.locator(".browser-annotation-preview")).toBeVisible();
-    assert.equal(
-      await page
-        .locator(".browser-annotation-preview")
-        .evaluate((image) => image.complete && image.naturalWidth > 0),
-      true,
-    );
+    await expect
+      .poll(() =>
+        page
+          .locator(".browser-comment-editor")
+          .evaluate((node) => Math.round(node.getBoundingClientRect().width)),
+      )
+      .toBe(294);
+    await expect(page.locator("[role=dialog]")).toHaveCount(0);
     await page.screenshot({ path: join(output, `annotation-${theme}.png`) });
   }
   await page
-    .locator(".browser-annotation-dialog textarea")
+    .locator(".browser-comment-editor textarea")
     .fill("Please review this element.");
-  await page.getByRole("button", { name: "添加到对话", exact: true }).click();
-  await expect(page.locator(".browser-annotation-dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "保存批注", exact: true }).click();
+  await expect(page.locator(".browser-comment-editor")).toHaveCount(0);
   const draft = await page.evaluate(
     ({ sessionId }) => {
       const entries = Object.entries(localStorage).filter(
@@ -230,29 +245,101 @@ try {
       );
       return entries
         .map(([, value]) => JSON.parse(value))
-        .find((value) => value.input?.includes("Please review this element."));
+        .find((value) =>
+          value.attachments?.some((file) => file.browserAnnotation),
+        );
     },
     { sessionId: record.id },
   );
   assert(draft && draft.attachments.length === 1);
   assert.match(draft.input, /^Existing draft\./);
-  assert.match(draft.input, /Page context for the comment/);
-  assert.match(draft.input, /#target/);
+  assert.equal(draft.input, "Existing draft.");
+  assert.match(
+    draft.attachments[0].browserAnnotation.context,
+    /Page context for the comment/,
+  );
+  assert.match(draft.attachments[0].browserAnnotation.context, /#target/);
+  const pill = page.getByRole("button", { name: "1 条批注", exact: true });
+  await expect(pill).toBeVisible();
+  await pill.hover();
+  await expect(page.locator(".browser-annotation-popover")).toBeVisible();
+  await expect(page.locator(".browser-annotation-popover")).toHaveCSS(
+    "clip-path",
+    "none",
+  );
+  await page.screenshot({ path: join(output, "annotation-preview-dark.png") });
+  await page.getByRole("button", { name: "编辑批注", exact: true }).click();
+  await expect(page.locator(".browser-comment-editor textarea")).toHaveValue(
+    "Please review this element.",
+  );
+  await page
+    .locator(".browser-comment-editor textarea")
+    .fill("Revised review comment.");
+  await page.getByRole("button", { name: "保存批注", exact: true }).click();
+  await expect(pill).toBeVisible();
+  await command({ type: "annotation-cancel" });
   assert.equal(draft.attachments[0].mimeType, "image/png");
   await command({ type: "extension-list" });
-  await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, extensionRoot);
-  const installed = await command({ type: "extension-install", source: "directory" });
-  const extension = installed.extensions.find(item => item.name === "Host extension fixture");
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
+  }, extensionRoot);
+  const installed = await command({
+    type: "extension-install",
+    source: "directory",
+  });
+  const extension = installed.extensions.find(
+    (item) => item.name === "Host extension fixture",
+  );
   assert(extension?.loaded);
   await command({ type: "reload" });
-  await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("document.documentElement.dataset.extensionFixture"), guestId)).toBe("active");
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ webContents }, id) =>
+          webContents
+            .fromId(id)
+            .executeJavaScript(
+              "document.documentElement.dataset.extensionFixture",
+            ),
+        guestId,
+      ),
+    )
+    .toBe("active");
   await page.getByRole("button", { name: "扩展", exact: true }).click();
-  await expect(page.locator(".browser-extensions-dialog")).toBeVisible();
-  await expect(page.locator(".browser-extension-list")).toContainText("Host extension fixture");
+  await expect(page.locator(".browser-extensions-popover")).toBeVisible();
+  await expect(page.locator(".browser-extensions-menu-list")).toContainText(
+    "Host extension fixture",
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator(".browser-extensions-popover")
+        .evaluate((node) => Math.round(node.getBoundingClientRect().width)),
+    )
+    .toBe(240);
   await page.screenshot({ path: join(output, "extensions-dark.png") });
+  await page.getByRole("button", { name: "固定到工具栏", exact: true }).click();
+  await page.getByRole("button", { name: "管理扩展程序", exact: true }).click();
+  await expect(page.locator(".browser-extension-manager")).toBeVisible();
+  await page.screenshot({ path: join(output, "extension-manager-dark.png") });
   await command({ type: "extension-enable", id: extension.id, enabled: false });
   await command({ type: "reload" });
-  await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("document.documentElement.dataset.extensionFixture ?? ''"), guestId)).toBe("");
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ webContents }, id) =>
+          webContents
+            .fromId(id)
+            .executeJavaScript(
+              "document.documentElement.dataset.extensionFixture ?? ''",
+            ),
+        guestId,
+      ),
+    )
+    .toBe("");
   const removed = await command({ type: "extension-remove", id: extension.id });
   assert.equal(removed.extensions.length, 0);
   assert.deepEqual(errors, []);
@@ -265,7 +352,7 @@ try {
           "authorized guest selection",
           "light/dark overlay",
           "source conversation draft with image and context",
-          "extension management dialog",
+          "extension popover and management view",
         ],
         errors,
       },
@@ -274,7 +361,7 @@ try {
     ),
   );
   console.log(
-    "PASS: host guest annotation editor, theme overlays, draft/image/context staging and extension management dialog",
+    "PASS: host guest annotation editor, theme overlays, draft/image/context staging and extension popover and management view",
   );
 } catch (error) {
   await writeFile(join(output, "failure.log"), logs + "\n" + error.stack);

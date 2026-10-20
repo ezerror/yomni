@@ -33,6 +33,7 @@ import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import type { AudioPreview } from "../plugin-ui/PluginAudioInput";
 import { PluginAudioDraft } from "../plugin-ui/PluginAudioDraft";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
+import { BrowserAnnotationAttachments } from "./BrowserAnnotationAttachments";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
@@ -708,62 +709,72 @@ export function ChatComposer({
           }
         }}
       >
-        {!!attachments.length && (
+        <BrowserAnnotationAttachments
+          files={attachments}
+          projectId={projectId}
+          sessionId={sessionId}
+          disabled={pending || uploading || commandBusy}
+          zh={i18n.language.startsWith("zh")}
+          onError={onAttachmentError}
+        />
+        {attachments.some((file) => !file.browserAnnotation) && (
           <div className="attachment-list">
-            {attachments.map((file) => {
-              const pasted =
-                file.name.startsWith("pasted-text-") &&
-                file.mimeType === "text/markdown";
-              const image = file.mimeType.startsWith("image/");
-              return (
-                <span
-                  className={`attachment-chip${image ? " attachment-chip-image" : ""}${pasted ? " attachment-chip-pasted-text" : ""}`}
-                  key={file.id}
-                >
-                  {pasted ? (
-                    <span className="attachment-pasted-icon">
+            {attachments
+              .filter((file) => !file.browserAnnotation)
+              .map((file) => {
+                const pasted =
+                  file.name.startsWith("pasted-text-") &&
+                  file.mimeType === "text/markdown";
+                const image = file.mimeType.startsWith("image/");
+                return (
+                  <span
+                    className={`attachment-chip${image ? " attachment-chip-image" : ""}${pasted ? " attachment-chip-pasted-text" : ""}`}
+                    key={file.id}
+                  >
+                    {pasted ? (
+                      <span className="attachment-pasted-icon">
+                        <FileTypeIcon path={file.name} />
+                      </span>
+                    ) : image ? (
+                      <button
+                        type="button"
+                        className="attachment-image-open"
+                        aria-label={t("attachments.openImage", {
+                          name: file.name,
+                        })}
+                        onClick={() => setPreviewImage(file)}
+                      >
+                        <AttachmentThumbnail file={file} />
+                      </button>
+                    ) : (
                       <FileTypeIcon path={file.name} />
+                    )}
+                    <span className="attachment-chip-label">
+                      {pasted
+                        ? file.previewText || t("attachments.pastedText")
+                        : file.name}
+                      <small>
+                        {pasted
+                          ? t("attachments.pastedText")
+                          : `${Math.ceil(file.size / 1024)} KB`}
+                      </small>
                     </span>
-                  ) : image ? (
                     <button
                       type="button"
-                      className="attachment-image-open"
-                      aria-label={t("attachments.openImage", {
-                        name: file.name,
-                      })}
-                      onClick={() => setPreviewImage(file)}
+                      className="attachment-remove"
+                      aria-label={t("attachments.remove", { name: file.name })}
+                      disabled={pending || uploading || commandBusy}
+                      onClick={() =>
+                        onAttachments?.(
+                          attachments.filter((item) => item.id !== file.id),
+                        )
+                      }
                     >
-                      <AttachmentThumbnail file={file} />
+                      <X size={13} />
                     </button>
-                  ) : (
-                    <FileTypeIcon path={file.name} />
-                  )}
-                  <span className="attachment-chip-label">
-                    {pasted
-                      ? file.previewText || t("attachments.pastedText")
-                      : file.name}
-                    <small>
-                      {pasted
-                        ? t("attachments.pastedText")
-                        : `${Math.ceil(file.size / 1024)} KB`}
-                    </small>
                   </span>
-                  <button
-                    type="button"
-                    className="attachment-remove"
-                    aria-label={t("attachments.remove", { name: file.name })}
-                    disabled={pending || uploading || commandBusy}
-                    onClick={() =>
-                      onAttachments?.(
-                        attachments.filter((item) => item.id !== file.id),
-                      )
-                    }
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              );
-            })}
+                );
+              })}
           </div>
         )}
         <AttachmentImagePreview

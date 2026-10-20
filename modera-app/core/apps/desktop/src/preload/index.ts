@@ -193,6 +193,8 @@ const api: DesktopApi = {
     },
   },
   composer: {
+    browserAnnotationAction: (value) =>
+      ipcRenderer.invoke("composer:browser-annotation-action", value),
     onBrowserAnnotation: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

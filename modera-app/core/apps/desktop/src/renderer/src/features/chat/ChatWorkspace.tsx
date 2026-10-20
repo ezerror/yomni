@@ -1481,7 +1481,7 @@ export function ChatWorkspace({
     const skillInstruction = selectedSkill
       ? `Use the ${selectedSkill.name} skill for this request. First call skill_execute with skill=${selectedSkill.id}, then follow its instructions.`
       : "";
-    const content = selectedSkill
+    let content = selectedSkill
       ? input.includes(composerSkillMarker)
         ? input.replace(composerSkillMarker, `\n${skillInstruction}\n`)
         : `${skillInstruction}\n\n${input}`
@@ -1500,6 +1500,13 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
+    if (
+      !content.trim() &&
+      sendingAttachments.some((file) => file.browserAnnotation)
+    )
+      content = i18n.language.startsWith("zh")
+        ? "请查看网页批注。"
+        : "Please review the browser annotations.";
     if (!draft && !workbenchView && !running)
       setSubmission({
         sessionId: conversation?.id,

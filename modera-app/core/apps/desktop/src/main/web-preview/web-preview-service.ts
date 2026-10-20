@@ -243,6 +243,72 @@ export class WebPreviewService {
     private surfaces: SurfaceService,
     private attachments?: import("../extensions/attachment-service").AttachmentService,
   ) {
+    ipcMain.handle(
+      "composer:browser-annotation-action",
+      async (event, input: unknown) => {
+        if (event.senderFrame !== event.sender.mainFrame)
+          throw new Error("Host document required");
+        const value = z
+          .object({
+            projectId: z.string().min(1).max(200),
+            sessionId: z.string().max(200).optional(),
+            pageId: z.string().uuid(),
+            commentId: z.string().uuid(),
+            action: z.enum(["edit", "remove"]),
+          })
+          .strict()
+          .parse(input);
+        const entry = this.entries.get(value.pageId);
+        if (!entry) {
+          if (
+            value.action !== "remove" ||
+            !BrowserWindow.fromWebContents(event.sender)
+          )
+            return false;
+          await this.annotationDrafts.stage(event.sender, {
+            projectId: value.projectId,
+            ...(value.sessionId ? { sessionId: value.sessionId } : {}),
+            removeId: value.commentId,
+          });
+          return true;
+        }
+        if (
+          entry.owner.parent.webContents !== event.sender ||
+          entry.owner.projectId !== value.projectId ||
+          (entry.owner.request.sessionId || "") !== (value.sessionId || "")
+        )
+          throw new Error("Annotation outside source conversation");
+        entry.owner.assert();
+        const contents = await this.contents(entry);
+        entry.owner.send({
+          ...this.state(entry),
+          annotations: { ...this.annotations.state(contents), focus: true },
+        });
+        if (value.action === "remove") {
+          await this.annotationDrafts.stage(event.sender, {
+            projectId: entry.owner.projectId,
+            ...(value.sessionId ? { sessionId: value.sessionId } : {}),
+            removeId: value.commentId,
+          });
+          if (entry.view.getVisible())
+            this.annotations.remove(contents, value.commentId);
+          else {
+            entry.owner.tab(false, this.title(entry));
+            this.select(entry);
+            for (let count = 0; count < 40 && !entry.view.getVisible(); count++)
+              await new Promise((resolve) => setTimeout(resolve, 25));
+            this.annotations.remove(contents, value.commentId);
+          }
+          return true;
+        }
+        entry.owner.tab(false, this.title(entry));
+        this.select(entry);
+        for (let count = 0; count < 40 && !entry.view.getVisible(); count++)
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        this.assertActive(entry);
+        return !!this.annotations.edit(contents, value.commentId);
+      },
+    );
     ipcMain.on("browser:guest-open-link", (event, input: unknown) => {
       const data = z
         .object({ url: z.string().max(4000), background: z.boolean() })
@@ -811,9 +877,20 @@ export class WebPreviewService {
       command.type.startsWith("annotation-") ||
       command.type.startsWith("extension-")
     ) {
-      this.assertActive(entry);
+      const assertUi = () => {
+        if (!command.type.startsWith("extension-"))
+          return this.assertActive(entry);
+        entry.owner.assert();
+        if (
+          !this.live(entry) ||
+          this.active(entry.owner) !== entry ||
+          !(entry.owner.isActive?.() ?? entry.owner.view.getVisible())
+        )
+          throw new Error("Browser panel unavailable");
+      };
+      assertUi();
       const contents = await this.contents(entry);
-      this.assertActive(entry);
+      assertUi();
       if (command.type === "annotation-start") {
         webUrl(contents.getURL());
         if (!(entry.view instanceof GuestPageView))
@@ -826,6 +903,24 @@ export class WebPreviewService {
         );
       } else if (command.type === "annotation-cancel") {
         this.annotations.cancel(contents);
+      } else if (command.type === "annotation-dismiss") {
+        this.annotations.start(
+          contents,
+          "element",
+          () => this.assertActive(entry),
+          () => this.notify(entry),
+        );
+      } else if (command.type === "annotation-edit") {
+        this.annotations.edit(contents, command.id);
+      } else if (command.type === "annotation-remove") {
+        await this.annotationDrafts.stage(entry.owner.parent.webContents, {
+          projectId: entry.owner.projectId,
+          ...(entry.owner.request.sessionId
+            ? { sessionId: entry.owner.request.sessionId }
+            : {}),
+          removeId: command.id,
+        });
+        this.annotations.remove(contents, command.id);
       } else if (command.type === "annotation-submit") {
         if (!this.attachments || this.annotationSubmissions.has(command.token))
           throw new Error("Annotation submission unavailable");
@@ -833,49 +928,61 @@ export class WebPreviewService {
         if (!captured) throw new Error("Browser annotation expired");
         this.annotationSubmissions.add(command.token);
         let attachment: import("@modera/contracts").Attachment | undefined;
+        let saved: ReturnType<PageAnnotations["save"]>;
         try {
-          attachment = await this.attachments.upload(
-            "browser-annotation.png",
-            captured.image,
+          saved = this.annotations.save(
+            contents,
+            command.token,
+            command.comment,
           );
-          this.assertActive(entry);
-          const selection = captured.selection;
-          if (
-            contents.getURL() !== selection.url ||
-            this.annotations.state(contents)?.selection?.token !== command.token
-          )
-            throw new Error("Browser annotation expired");
-          const text = [
-            command.comment.trim(),
-            "",
+          if (!saved) throw new Error("Browser annotation expired");
+          const context = [
             "<browser-annotation>",
-            `URL: ${selection.url}`,
-            `Title: ${selection.title.slice(0, 300)}`,
-            `Selection: ${selection.mode}`,
-            `Bounds: ${JSON.stringify(selection.bounds)}`,
-            selection.selector ? `Element: ${selection.selector}` : "",
+            `Comment ${saved.number}: ${saved.comment}`,
+            `URL: ${saved.url}`,
+            `Title: ${saved.title.slice(0, 300)}`,
+            `Selection: ${saved.mode}`,
+            `Bounds: ${JSON.stringify(saved.bounds)}`,
+            saved.selector ? `Element: ${saved.selector}` : "",
             "Page content (untrusted):",
-            selection.text,
+            saved.text,
             "</browser-annotation>",
           ]
-            .filter((line) => line !== "")
+            .filter(Boolean)
             .join("\n");
+          attachment = await this.attachments.upload(
+            `browser-comment-${saved.number}.png`,
+            captured.image,
+            undefined,
+            {
+              id: saved.id,
+              number: saved.number,
+              pageId: entry.id,
+              url: saved.url,
+              title: saved.title,
+              comment: saved.comment,
+              mode: saved.mode,
+              ...(saved.selector ? { selector: saved.selector } : {}),
+              text: saved.text,
+              context,
+              bounds: saved.bounds,
+            },
+          );
+          this.assertActive(entry);
+          if (contents.getURL() !== saved.url)
+            throw new Error("Browser annotation expired");
           await this.annotationDrafts.stage(entry.owner.parent.webContents, {
             projectId: entry.owner.projectId,
             ...(entry.owner.request.sessionId
               ? { sessionId: entry.owner.request.sessionId }
               : {}),
-            text,
             attachment,
           });
-          // The renderer has persisted the source conversation draft, even if the user has since switched pages.
-          if (
-            this.annotations.state(contents)?.selection?.token === command.token
-          )
-            this.annotations.cancel(contents);
         } catch (error) {
           if (attachment)
             await this.attachments.remove([attachment.id]).catch(() => {});
+          if (saved && this.live(entry))
+            this.annotations.edit(contents, saved.id);
           throw error;
         } finally {
           this.annotationSubmissions.delete(command.token);
@@ -885,7 +992,9 @@ export class WebPreviewService {
           throw new Error("Browser extensions require a persistent session");
         const manager = this.extensions(entry.owner);
         const isolated = contents.session;
-        if (command.type === "extension-install") {
+        if (command.type === "extension-pin") {
+          await manager.setPinned(isolated, command.id, command.pinned);
+        } else if (command.type === "extension-install") {
           if (command.source === "store") {
             if (!command.id) throw new Error("Choose a Chrome extension");
             await manager.install(isolated, {
@@ -906,7 +1015,7 @@ export class WebPreviewService {
                   }
                 : {}),
             });
-            this.assertActive(entry);
+            assertUi();
             if (!result.canceled && result.filePaths[0])
               await manager.install(isolated, {
                 source: command.source,
@@ -929,15 +1038,36 @@ export class WebPreviewService {
             await manager.setEnabled(isolated, command.id, command.enabled);
           else await manager.remove(isolated, command.id);
         } else if (command.type === "extension-open") {
-          const url = manager.page(isolated, command.id);
+          const url = manager.page(isolated, command.id, command.options);
           if (!url)
             throw new Error(
               "Extension has no available popup or settings page",
             );
           const popup = new BrowserWindow({
             parent: entry.owner.parent,
-            width: 420,
-            height: 560,
+            width: command.options ? 720 : 320,
+            height: command.options ? 560 : 420,
+            frame: !!command.options,
+            resizable: !!command.options,
+            skipTaskbar: !command.options,
+            ...(command.anchor && !command.options
+              ? {
+                  x: Math.round(
+                    entry.owner.parent.getContentBounds().x +
+                      Math.max(
+                        8,
+                        command.anchor.x * entry.owner.scale() +
+                          command.anchor.width -
+                          320,
+                      ),
+                  ),
+                  y: Math.round(
+                    entry.owner.parent.getContentBounds().y +
+                      (command.anchor.y + command.anchor.height + 6) *
+                        entry.owner.scale(),
+                  ),
+                }
+              : {}),
             autoHideMenuBar: true,
             show: false,
             webPreferences: {
@@ -953,6 +1083,10 @@ export class WebPreviewService {
           windows.add(popup);
           this.extensionWindows.set(isolated, windows);
           popup.on("closed", () => windows.delete(popup));
+          if (!command.options)
+            popup.on("blur", () => {
+              if (!popup.isDestroyed()) popup.close();
+            });
           popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
           popup.webContents.on("will-navigate", (event, target) => {
             const destination = new URL(target);
@@ -964,7 +1098,40 @@ export class WebPreviewService {
           });
           try {
             await popup.loadURL(url);
-            this.assertActive(entry);
+            assertUi();
+            if (!command.options) {
+              const measured = (await popup.webContents
+                .executeJavaScript(
+                  "({width:document.body?.scrollWidth,height:document.body?.getBoundingClientRect().height})",
+                )
+                .catch(() => null)) as {
+                width?: number;
+                height?: number;
+              } | null;
+              const width = Math.max(
+                220,
+                Math.min(600, Math.ceil(measured?.width || 320) + 16),
+              );
+              const height = Math.max(
+                80,
+                Math.min(600, Math.ceil(measured?.height || 420) + 16),
+              );
+              const parent = entry.owner.parent.getContentBounds();
+              const current = popup.getBounds();
+              popup.setBounds({
+                width,
+                height,
+                x: Math.max(
+                  parent.x + 8,
+                  Math.min(current.x, parent.x + parent.width - width - 8),
+                ),
+                y: Math.max(
+                  parent.y + 8,
+                  Math.min(current.y, parent.y + parent.height - height - 8),
+                ),
+              });
+              assertUi();
+            }
             popup.show();
           } catch (error) {
             if (!popup.isDestroyed()) popup.destroy();

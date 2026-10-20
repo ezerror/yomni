@@ -20,6 +20,8 @@ export interface PageContainer {
   request: PluginUiRequest;
   persistentSession?: boolean | undefined;
   view: { getVisible(): boolean };
+  /** Panel activation is independent of hiding its guest viewport for a management view. */
+  isActive?(): boolean;
   bounds(): Electron.Rectangle;
   scale(): number;
   assert(): void;
@@ -150,6 +152,7 @@ export class PageContainers {
           owner.active && owner.visible && !owner.parent.isDestroyed(),
       },
       scale: () => owner.parent.webContents.getZoomFactor(),
+      isActive: () => owner.active && !owner.parent.isDestroyed(),
       bounds: () => {
         const { width, height } = owner.parent.getContentBounds(),
           scale = owner.scale();

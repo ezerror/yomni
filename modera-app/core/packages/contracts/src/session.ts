@@ -33,6 +33,7 @@ export interface ToolImage {
   readonly data: string;
 }
 export interface Attachment {
+  readonly browserAnnotation?: import("./web-preview").BrowserAnnotationMetadata;
   readonly id: string;
   readonly name: string;
   readonly mimeType: string;

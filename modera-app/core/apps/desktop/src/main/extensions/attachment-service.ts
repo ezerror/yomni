@@ -4,6 +4,7 @@ import { basename, join, relative, resolve } from "node:path";
 import type {
   Attachment,
   AttachmentExtraction,
+  BrowserAnnotationMetadata,
   ToolImage,
 } from "@modera/contracts";
 import {
@@ -158,6 +159,7 @@ export class AttachmentService {
     name: string,
     bytes: Uint8Array,
     previewText?: string,
+    browserAnnotation?: BrowserAnnotationMetadata,
   ): Promise<Attachment> {
     if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
       throw new Error("Invalid attachment filename");
@@ -168,6 +170,7 @@ export class AttachmentService {
       name,
       size: bytes.byteLength,
       ...(previewText ? { previewText: previewText.trim().slice(0, 120) } : {}),
+      ...(browserAnnotation ? { browserAnnotation } : {}),
       mimeType:
         types[name.split(".").pop()!.toLowerCase()] ??
         "application/octet-stream",
@@ -208,7 +211,12 @@ export class AttachmentService {
         original.size,
         "Attachment changed while cloning",
       );
-      return this.upload(original.name, buffer, original.previewText);
+      return this.upload(
+        original.name,
+        buffer,
+        original.previewText,
+        original.browserAnnotation,
+      );
     } finally {
       await file.close();
     }

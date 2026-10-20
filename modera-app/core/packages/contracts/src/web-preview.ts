@@ -41,6 +41,8 @@ export interface WebPreviewState {
     | {
         selecting?: "element" | "region";
         selection?: WebPreviewAnnotation;
+        comments?: WebPreviewAnnotationComment[];
+        focus?: boolean;
       }
     | undefined;
   extensions?: WebPreviewExtension[] | undefined;
@@ -69,6 +71,35 @@ export interface WebPreviewAnnotation {
   selector?: string;
   bounds: { x: number; y: number; width: number; height: number };
   screenshot: string;
+  viewport?: { width: number; height: number };
+  scroll?: { x: number; y: number };
+  commentId?: string;
+  comment?: string;
+}
+export interface WebPreviewAnnotationComment extends WebPreviewAnnotation {
+  id: string;
+  number: number;
+  comment: string;
+}
+export interface BrowserAnnotationMetadata {
+  id: string;
+  number: number;
+  pageId: string;
+  url: string;
+  title: string;
+  comment: string;
+  mode: "element" | "region";
+  selector?: string;
+  text: string;
+  context: string;
+  bounds: { x: number; y: number; width: number; height: number };
+}
+export interface BrowserAnnotationAction {
+  projectId: string;
+  sessionId?: string | undefined;
+  pageId: string;
+  commentId: string;
+  action: "edit" | "remove";
 }
 export interface WebPreviewExtension {
   id: string;
@@ -79,19 +110,26 @@ export interface WebPreviewExtension {
   description?: string;
   permissions: string[];
   warning?: string;
+  pinned?: boolean;
+  icon?: string;
+  hasPopup?: boolean;
+  hasOptions?: boolean;
 }
 /** Host-captured browser context staged into the source conversation's draft. */
 export interface BrowserAnnotationDraft {
   requestId: string;
   projectId: string;
   sessionId?: string;
-  text: string;
-  attachment: import("./session").Attachment;
+  text?: string;
+  attachment?: import("./session").Attachment;
+  removeId?: string;
 }
 export type WebPreviewCommand =
   | { type: "annotation-start"; mode: "element" | "region" }
   | { type: "annotation-cancel" }
   | { type: "annotation-submit"; token: string; comment: string }
+  | { type: "annotation-dismiss" }
+  | { type: "annotation-edit" | "annotation-remove"; id: string }
   | { type: "extension-list" }
   | {
       type: "extension-install";
@@ -99,7 +137,15 @@ export type WebPreviewCommand =
       id?: string | undefined;
     }
   | { type: "extension-enable"; id: string; enabled: boolean }
-  | { type: "extension-remove" | "extension-open"; id: string }
+  | { type: "extension-pin"; id: string; pinned: boolean }
+  | { type: "extension-remove"; id: string }
+  | {
+      type: "extension-open";
+      id: string;
+      options?: boolean | undefined;
+      anchor?:
+        { x: number; y: number; width: number; height: number } | undefined;
+    }
   | { type: "context-present"; token: string }
   | { type: "context-action"; token: string; action: WebPreviewContextAction }
   | { type: "context-dismiss"; token: string }

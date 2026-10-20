@@ -73,7 +73,7 @@ async function run() {
   wc.focus();
   wc.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   wc.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
-  await until(() => !annotations.state(wc), "Escape cancellation");
+  await until(() => !annotations.state(wc)?.selecting && !annotations.state(wc)?.selection, "Escape cancellation");
   reports.push("Escape clears the active selection mode");
   await start("element");
   await wc.loadURL(url + "/next");

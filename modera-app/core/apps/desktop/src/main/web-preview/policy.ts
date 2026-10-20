@@ -12,6 +12,20 @@ export function webUrl(value: string): string {
   return url.href;
 }
 export const commandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("annotation-dismiss") }).strict(),
+  z
+    .object({ type: z.literal("annotation-edit"), id: z.string().uuid() })
+    .strict(),
+  z
+    .object({ type: z.literal("annotation-remove"), id: z.string().uuid() })
+    .strict(),
+  z
+    .object({
+      type: z.literal("extension-pin"),
+      id: z.string().regex(/^[a-p]{32}$/),
+      pinned: z.boolean(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("annotation-start"),
@@ -51,6 +65,16 @@ export const commandSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("extension-open"),
       id: z.string().regex(/^[a-p]{32}$/),
+      options: z.boolean().optional(),
+      anchor: z
+        .object({
+          x: z.number().min(0).max(16000),
+          y: z.number().min(0).max(16000),
+          width: z.number().min(0).max(1000),
+          height: z.number().min(0).max(1000),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
