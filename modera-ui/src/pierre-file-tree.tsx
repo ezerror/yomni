@@ -23,6 +23,8 @@ export interface FileTreeViewProps {
   theme?: "light" | "dark";
   label?: string;
   initiallyOpen?: boolean;
+  /** Allow directory selection to navigate collections such as bookmark folders. */
+  selectDirectories?: boolean;
   flattenEmptyDirectories?: boolean;
   gitStatus?: readonly GitStatusEntry[];
   canMutate?: boolean;
@@ -174,11 +176,13 @@ function FileTreeModelView(
     unsafeCSS: scrollbarShadowStyles,
     onSelectionChange: (paths) => {
       if (syncing.current) return;
-      const path = paths.at(-1);
+      const rawPath = paths.at(-1);
+      const path = rawPath ? treePath(rawPath) : undefined;
       if (
         path &&
         currentEntries.current.has(path) &&
-        currentEntries.current.get(path)?.kind !== "directory" &&
+        (latest.current.selectDirectories ||
+          currentEntries.current.get(path)?.kind !== "directory") &&
         path !== treePath(latest.current.selected ?? "") &&
         opening.current !== path
       ) {
@@ -223,9 +227,13 @@ function FileTreeModelView(
         ? treePath(latest.current.selected)
         : undefined;
       for (const path of model.getSelectedPaths())
-        if (path !== selected) model.getItem(path)?.deselect();
+        if (treePath(path) !== selected) model.getItem(path)?.deselect();
       if (selected) {
-        const item = model.getItem(selected);
+        const modelPath =
+          currentEntries.current.get(selected)?.kind === "directory"
+            ? `${selected}/`
+            : selected;
+        const item = model.getItem(modelPath);
         if (item && !item.isSelected()) item.select();
       }
     } finally {
@@ -269,8 +277,15 @@ function FileTreeModelView(
   );
   useEffect(() => {
     restoreSelection.current();
-    if (props.selected)
-      model.scrollToPath(treePath(props.selected), { offset: "nearest" });
+    if (props.selected) {
+      const selected = treePath(props.selected);
+      model.scrollToPath(
+        currentEntries.current.get(selected)?.kind === "directory"
+          ? `${selected}/`
+          : selected,
+        { offset: "nearest" },
+      );
+    }
   }, [model, preparedInput, props.selected]);
   const contextMenu = useMemo(
     () =>

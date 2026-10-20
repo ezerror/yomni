@@ -1,0 +1,237 @@
+.mu-collection-workspace {
+  min-width: 0;
+  font-size: 12px;
+}
+.mu-scope .mu-settings-page.mu-settings-page-collection {
+  max-width: 1040px;
+  padding: 16px 20px 32px;
+}
+.mu-scope .mu-settings-page-collection .mu-settings-heading {
+  margin-bottom: 16px;
+}
+.mu-scope .mu-settings-page-collection .mu-settings-heading h1 {
+  font-size: 18px;
+  line-height: 26px;
+}
+.mu-scope .mu-settings-page-collection .mu-settings-heading p {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.mu-scope .mu-dialog.mu-dialog-compact {
+  width: min(400px, calc(100vw - 24px));
+  border-radius: 8px;
+}
+.mu-dialog.mu-dialog-compact .mu-dialog-header,
+.mu-dialog.mu-dialog-compact .mu-dialog-body,
+.mu-dialog.mu-dialog-compact .mu-dialog-footer {
+  padding: 12px 16px;
+}
+.mu-dialog.mu-dialog-compact .mu-dialog-header h2 {
+  font-size: 14px;
+}
+.mu-dialog.mu-dialog-compact .mu-dialog-close {
+  width: 26px;
+  height: 26px;
+}
+.mu-dialog.mu-dialog-compact .mu-input {
+  min-height: 28px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.mu-dialog.mu-dialog-compact .mu-form {
+  gap: 12px;
+}
+.mu-dialog.mu-dialog-compact .mu-button {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 5px;
+}
+.mu-collection-workspace > .mu-collection-toolbar {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mu-collection-workspace > .mu-collection-toolbar .mu-button {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.mu-collection-workspace .mu-collection-search {
+  flex-basis: 180px;
+}
+.mu-collection-workspace .mu-input-shell {
+  min-height: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
+.mu-collection-workspace .mu-input {
+  min-height: 0;
+  height: 26px;
+  font-size: 12px;
+}
+.mu-collection-workspace .mu-collection-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mu-collection-workspace-body {
+  min-width: 0;
+  border-block: 1px solid var(--mu-line);
+}
+.mu-collection-workspace-split {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+.mu-collection-sidebar {
+  min-width: 0;
+  padding: 8px 8px 8px 0;
+  border-right: 1px solid var(--mu-line);
+}
+.mu-collection-sidebar > .mu-button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 28px;
+  font-size: 12px;
+}
+.mu-collection-main {
+  min-width: 0;
+}
+.mu-collection-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--mu-line);
+  color: var(--mu-muted);
+}
+.mu-collection-selection .mu-button {
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+.mu-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+}
+.mu-checkbox input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--mu-accent);
+  cursor: pointer;
+}
+.mu-checkbox input:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 3px;
+}
+.mu-collection-table-scroll {
+  overflow: auto;
+}
+.mu-collection-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+.mu-collection-table th {
+  height: 30px;
+  font-weight: 500;
+  color: var(--mu-muted);
+}
+.mu-collection-table th,
+.mu-collection-table td {
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+.mu-collection-table td {
+  border-top: 1px solid var(--mu-line);
+}
+.mu-collection-table tbody tr:hover {
+  background: var(--mu-soft);
+}
+.mu-collection-table strong,
+.mu-collection-table small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.mu-collection-table strong {
+  font-weight: 500;
+}
+.mu-collection-table small {
+  margin-top: 2px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.mu-collection-table .mu-button-icon {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 5px;
+}
+.mu-collection-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 12px;
+  color: var(--mu-muted);
+  text-align: center;
+}
+.mu-collection-state strong {
+  color: var(--mu-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mu-collection-state p {
+  margin: 0;
+  font-size: 12px;
+}
+.mu-collection-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--mu-line);
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-collection-pagination > span:first-child {
+  margin-right: auto;
+}
+.mu-collection-pagination .mu-button {
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+.mu-collection-workspace .mu-settings-disclosure > summary {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.mu-collection-workspace .mu-settings-disclosure-body {
+  padding: 0;
+}
+@media (max-width: 560px) {
+  .mu-collection-workspace-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mu-collection-sidebar {
+    max-height: 160px;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--mu-line);
+  }
+}

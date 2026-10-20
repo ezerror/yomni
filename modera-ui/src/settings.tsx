@@ -8,12 +8,14 @@ import {
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "./icons.js";
 import { useLabel } from "./provider.js";
 import { cx } from "./provider.js";
+import { Tooltip } from "./tooltip.js";
 export interface SettingsPageProps {
   title: string;
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  variant?: "default" | "collection";
 }
 export function SettingsPage({
   title,
@@ -21,9 +23,16 @@ export function SettingsPage({
   actions,
   children,
   className,
+  variant = "default",
 }: SettingsPageProps) {
   return (
-    <div className={cx("mu-settings-page", className)}>
+    <div
+      className={cx(
+        "mu-settings-page",
+        variant === "collection" && "mu-settings-page-collection",
+        className,
+      )}
+    >
       <header className="mu-settings-heading">
         <div>
           <h1>{title}</h1>
@@ -242,22 +251,26 @@ export function SettingsBreadcrumbs({
       aria-label={t("设置路径", "Settings path")}
     >
       <div className="mu-settings-breadcrumb-history">
-        <button
-          type="button"
-          aria-label={t("返回", "Back")}
-          disabled={!onBack}
-          onClick={onBack}
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <button
-          type="button"
-          aria-label={t("前进", "Forward")}
-          disabled={!onForward}
-          onClick={onForward}
-        >
-          <ArrowRight size={16} />
-        </button>
+        <Tooltip content={t("返回", "Back")}>
+          <button
+            type="button"
+            aria-label={t("返回", "Back")}
+            disabled={!onBack}
+            onClick={onBack}
+          >
+            <ArrowLeft size={16} />
+          </button>
+        </Tooltip>
+        <Tooltip content={t("前进", "Forward")}>
+          <button
+            type="button"
+            aria-label={t("前进", "Forward")}
+            disabled={!onForward}
+            onClick={onForward}
+          >
+            <ArrowRight size={16} />
+          </button>
+        </Tooltip>
       </div>
       <ol>
         {items.map((item, index) => (

@@ -13,14 +13,14 @@ export interface DialogProps {
   footer?: ReactNode;
   footerStart?: ReactNode;
   icon?: ReactNode;
-  size?: "default" | "wide";
+  size?: "default" | "wide" | "compact";
   className?: string;
   presentation?: "modal" | "inline";
 }
 
 export function Dialog({ open, onOpenChange, title, description, children, footer, footerStart, icon, size = "default", className, presentation = "modal" }: DialogProps) {
   const { portal, locale } = useUi();
-  if (presentation === "inline") return <section className={cx("mu-dialog", "mu-dialog-inline", size === "wide" && "mu-dialog-wide", className)} aria-label={title}>
+  if (presentation === "inline") return <section className={cx("mu-dialog", "mu-dialog-inline", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)} aria-label={title}>
     <header className="mu-dialog-header">{icon && <span className="mu-dialog-icon">{icon}</span>}<div className="mu-dialog-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div></header>
     <div className="mu-dialog-body">{children}</div>
     {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
@@ -28,7 +28,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return <RDialog.Root open={open} onOpenChange={onOpenChange}>
     <RDialog.Portal container={portal ?? undefined}>
       <RDialog.Overlay className="mu-dialog-overlay" />
-      <RDialog.Content className={cx("mu-dialog", size === "wide" && "mu-dialog-wide", className)}>
+      <RDialog.Content className={cx("mu-dialog", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)}>
         <header className="mu-dialog-header">{icon && <span className="mu-dialog-icon">{icon}</span>}<div className="mu-dialog-heading"><RDialog.Title>{title}</RDialog.Title>{description && <RDialog.Description>{description}</RDialog.Description>}</div><RDialog.Close className="mu-dialog-close" aria-label={locale === "en" ? "Close" : "关闭"}><X size={17} /></RDialog.Close></header>
         <div className="mu-dialog-body">{children}</div>
         {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
