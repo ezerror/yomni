@@ -152,11 +152,6 @@
 .mu-terminal-control-command > span { color: var(--mu-success); }
 .mu-terminal-failure-console { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: var(--mu-soft); }
 .mu-terminal-failure-console .mu-terminal-control-output { border: 0; padding-inline: 0; }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal { padding: 10px 12px; border: 1px solid var(--mu-line); border-radius: 6px; background: color-mix(in srgb, var(--mu-soft) 65%, var(--mu-card)); gap: 10px; }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console .mu-agent-console-command { background: transparent; padding: 2px 0; }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console pre:not(.mu-agent-console-command) { padding: 8px 0; border: 0; }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console-description { color: var(--mu-muted); font-family: var(--mu-ui-font, inherit); font-size: calc(var(--mu-ui-size, 14px) - 2px); }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal > small { font-size: calc(var(--mu-ui-size, 14px) - 3px); color: var(--mu-muted); overflow-wrap: anywhere; }
 .mu-tool-execution .mu-tool-execution-metric[data-terminal-status="completed"] { color: light-dark(#18864b, #83dea1); background: color-mix(in srgb, #22c55e 10%, transparent); }
 .mu-tool-execution .mu-tool-execution-metric[data-terminal-status="timed_out"] { color: light-dark(#a65a00, #f4bd77); background: color-mix(in srgb, #f59e0b 12%, transparent); }
 .mu-tool-execution .mu-tool-execution-metric[data-terminal-status="failed"] { color: light-dark(#c83349, #ff8798); background: color-mix(in srgb, #ef4444 10%, transparent); }
@@ -164,28 +159,37 @@
 .mu-tool-execution-header-row > .mu-tool-execution-summary { flex: 1; min-width: 0; }
 .mu-tool-execution[data-kind="terminal"] .mu-tool-execution-header-row > .mu-tool-execution-summary { flex: 0 1 auto; width: auto; }
 .mu-tool-execution-header-actions { flex: none; }
-/* Shared compact terminal input, including standalone and ShadowRoot consumers. */
-.mu-agent-terminal { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 6px; color: var(--mu-ink); background: var(--mu-soft); --mu-terminal-ink: light-dark(#91500b, #f3bd77); --mu-terminal-tint: color-mix(in srgb, #d88a26 9%, var(--mu-card)); }
-.mu-tool-execution[data-kind="terminal"] .mu-tool-execution-header-actions { margin-left: auto; }
-.mu-terminal-live-actions { display: flex; align-items: center; gap: 12px; }
-.mu-terminal-live-actions .mu-terminal-attention { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0; font-size: 11px; font-weight: 500; color: light-dark(#91500b, #eabd7c); background: transparent; white-space: nowrap; }
-.mu-terminal-attention > span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.mu-terminal-live-actions .mu-button { height: 24px; min-height: 24px; padding: 2px 7px; gap: 5px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--mu-ink); background: var(--mu-card); border: 1px solid color-mix(in srgb, var(--mu-ink) 24%, var(--mu-line)); }
-.mu-terminal-live-actions .mu-button:hover:not(:disabled) { background: var(--mu-soft); border-color: color-mix(in srgb, var(--mu-ink) 55%, var(--mu-line)); }
-.mu-agent-terminal .mu-terminal-input-hint { flex: none; color: var(--mu-muted); font-size: 10px; line-height: 16px; white-space: nowrap; padding-right: 4px; }
+/* Theme-aware terminal surface; operation receipts keep the shared tool header. */
+.mu-agent-terminal { display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 6px; overflow: hidden; color: var(--mu-ink); background: var(--mu-soft); --mu-terminal-ink: light-dark(#956c35, #dfb77c); container-type: inline-size; }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal { padding: 0; gap: 0; background: var(--mu-soft); }
+.mu-agent-terminal .mu-agent-console { display: flex; flex-direction: column; gap: 0; background: transparent; border: 0; border-radius: 0; }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console .mu-agent-console-command,
+.mu-agent-terminal .mu-agent-console .mu-agent-console-command { margin: 0; padding: 9px 12px; border: 0; border-radius: 0; background: color-mix(in srgb, var(--mu-ink) 4%, var(--mu-soft)); color: var(--mu-muted); max-height: 100px; overflow: auto; }
+.mu-agent-terminal .mu-agent-console .mu-agent-console-command > span { color: var(--mu-muted); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console pre:not(.mu-agent-console-command),
+.mu-agent-terminal .mu-agent-console pre:not(.mu-agent-console-command) { margin: 0; padding: 10px 12px 16px; border: 0; background: transparent; font: var(--mu-code-size, 12px)/1.65 var(--mu-code-font, monospace); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console .mu-terminal-attention,
+.mu-agent-terminal .mu-agent-console .mu-terminal-attention { display: flex; align-items: center; gap: 6px; padding: 12px 12px 0; color: var(--mu-terminal-ink); font-size: 11px; line-height: 16px; background: transparent; }
+.mu-terminal-attention > span { width: 4px; height: 4px; flex: none; border-radius: 50%; background: currentColor; }
+.mu-agent-terminal .mu-agent-console > small { padding: 0 12px 10px; background: transparent; }
+.mu-agent-terminal > small, .mu-agent-terminal > p { margin: 0; padding: 6px 12px; }
+.mu-terminal-live-actions { display: flex; align-items: center; padding-left: 4px; }
+.mu-tool-execution[data-kind="terminal"] .mu-terminal-live-actions .mu-button,
+.mu-terminal-live-actions .mu-button { height: 24px; min-height: 24px; padding: 2px 4px; gap: 6px; border: 0; border-radius: 4px; font-size: 11px; font-weight: 500; color: var(--mu-ink); background: transparent; }
+.mu-terminal-live-actions .mu-button > svg { color: light-dark(#b75c5c, #dd9090); }
+.mu-terminal-live-actions .mu-button:hover:not(:disabled) { background: color-mix(in srgb, var(--mu-ink) 6%, transparent); }
 .mu-agent-terminal .mu-agent-terminal-input,
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input { display: flex; align-items: center; gap: 6px; padding: 3px; border: 1px solid var(--mu-line); border-radius: 5px; background: var(--mu-card); transition: border-color 120ms, background-color 120ms; }
-.mu-agent-terminal .mu-agent-terminal-input:focus-within { border-color: var(--mu-terminal-ink); background: var(--mu-card); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input { display: flex; align-items: center; gap: 6px; margin: 0 9px 9px; padding: 3px; border: 1px solid transparent; border-radius: 4px; background: light-dark(var(--mu-card), color-mix(in srgb, var(--mu-ink) 6%, var(--mu-soft))); transition: border-color 120ms; }
+.mu-agent-terminal .mu-agent-terminal-input:focus-within { border-color: color-mix(in srgb, var(--mu-terminal-ink) 55%, transparent); }
 .mu-agent-terminal .mu-agent-terminal-input > .mu-terminal-input-prompt { flex: none; width: 14px; margin-left: 5px; color: var(--mu-terminal-ink); font: 16px var(--mu-code-font, monospace); }
 .mu-agent-terminal .mu-agent-terminal-input > .mu-field { flex: 1; min-width: 0; gap: 0; }
 .mu-agent-terminal .mu-agent-terminal-input .mu-input-shell { min-height: 26px; border: 0; border-radius: 0; box-shadow: none; outline: none; background: transparent; }
 .mu-agent-terminal .mu-agent-terminal-input .mu-input { height: 26px; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; font: 12px/20px var(--mu-code-font, monospace); }
-.mu-agent-terminal .mu-agent-terminal-input .mu-terminal-send { flex: none; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; color: light-dark(#fffaf1, #271a0b); background: light-dark(#965f21, #dfb279); }
-.mu-agent-terminal .mu-terminal-send:hover:not(:disabled) { filter: brightness(1.1); }
+.mu-agent-terminal .mu-terminal-input-hint { flex: none; padding-right: 4px; color: var(--mu-muted); font-size: 10px; white-space: nowrap; }
+.mu-agent-terminal .mu-agent-terminal-input .mu-terminal-send { flex: none; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 3px; color: var(--mu-card); background: var(--mu-ink); }
+.mu-agent-terminal .mu-terminal-send:hover:not(:disabled) { opacity: .85; }
 .mu-agent-terminal .mu-terminal-send:focus-visible { outline: 2px solid var(--mu-terminal-ink); outline-offset: 2px; }
-.mu-agent-terminal .mu-agent-console-command { margin: 0; overflow: auto; max-height: 100px; }
-.mu-agent-terminal[data-status="failed"] .mu-agent-console > small,
-.mu-agent-terminal[data-status="timed_out"] .mu-agent-console > small { color: var(--mu-danger, #bd4141); }
+@container (max-width: 350px) { .mu-agent-terminal .mu-terminal-input-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mu-agent-terminal .mu-agent-terminal-input { transition: none; } }
 /* Snow renderer/styles.css: SERP cards and operation-specific browser surfaces. */
 .mu-tool-execution[data-kind] .mu-agent-web-results .mu-agent-result-items { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; padding-right: 2px; }
@@ -278,6 +282,3 @@
 .mu-tool-execution .mu-extension-result .mu-extension-content > pre { max-height: 320px; overflow: auto; font-size: 11px; line-height: 1.6; }
 .mu-extension-result > .mu-extension-label { overflow-wrap: anywhere; }
 
-.mu-agent-terminal .mu-agent-console .mu-agent-console-command > span { color: var(--mu-muted); }
-.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal .mu-agent-console .mu-agent-console-command { padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--mu-line); border-radius: 0; }
-@container (max-width: 420px) { .mu-agent-terminal .mu-terminal-input-hint { display: none; } }
