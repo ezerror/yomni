@@ -9,6 +9,7 @@ import { useLabel } from "./provider.js";
 import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
 export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
 import { AgentDataResult } from "./agent-data-result.js";
+import { AgentFileChange, type AgentFileChangeData } from "./agent-file-change.js";
 import { AgentResultLink } from "./agent-result-link.js";
 import { ToolExecutionData } from "./tool-execution.js";
 import { FileTypeIcon } from "./file-icon.js";
@@ -96,8 +97,14 @@ export function AgentTaskResult({ items }: { items: readonly Record<string, unkn
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const fileChange = (value: unknown): value is AgentFileChangeData => record(value) && typeof value.before === "string" && typeof value.after === "string";
 export function AgentToolOutput({ name, kind, value, input, locale = "zh" }: { name: string; kind?: string | undefined; value: unknown; input?: unknown; locale?: "zh" | "en" }) {
   const zh = locale !== "en";
+  if (kind === "edit" && record(value)) {
+    const files = Array.isArray(value.changes) ? value.changes : Array.isArray(value.files) ? value.files : undefined;
+    if (files?.length && files.every(fileChange)) return <AgentFileChange value={{ ...value, files }} locale={locale} />;
+    if (fileChange(value)) return <AgentFileChange value={value} locale={locale} />;
+  }
   if (["skill_execute", "extensions_manage", "skill_resource_read"].includes(name)) return <AgentExtensionResult name={name} value={value} zh={zh} />;
   if (["terminal_open", "terminal_send", "terminal_read", "terminal_wait", "terminal_resize", "terminal_focus", "terminal_close", "terminal_list"].includes(name)) return <AgentTerminalControlResult name={name} value={value} input={input} zh={zh} />;
   if (kind === "file") return <AgentFileResult value={value} zh={zh} />;
