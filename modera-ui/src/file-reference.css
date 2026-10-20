@@ -18,9 +18,11 @@
   margin-inline-end: 4px;
   vertical-align: -1px;
 }
+.mu-file-reference.mu-file-reference:hover {
+  text-decoration: none;
+}
 .mu-file-reference:hover > span {
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
+  border-bottom: 1px dashed currentColor;
 }
 .mu-file-reference:focus-visible {
   outline: 2px solid var(--mu-accent, currentColor);
