@@ -123,6 +123,10 @@ export class ToolSlotService {
       tool: {
         name: request.tool!.name,
         input: request.tool!.input,
+        ...(entry.binding.phase === "result" &&
+        request.tool!.result !== undefined
+          ? { result: request.tool!.result }
+          : {}),
         callId: request.toolCallId,
         phase: entry.binding.phase,
       },

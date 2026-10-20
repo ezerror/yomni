@@ -130,6 +130,22 @@ it("running result calls rehydrate completed output rather than keeping the moun
   expect(f.plugins.toolSlotCall.mock.calls[1]![3].tool.result).toContain(
     "REAL RESULT",
   );
+  await f.service.call(1, token, {
+    operation: "update",
+    mount: "unused",
+    context: { tool: { result: "FORGED" } },
+  });
+  expect(f.plugins.toolSlotCall.mock.calls[2]![1].context.tool.result).toBe(
+    f.plugins.toolSlotCall.mock.calls[1]![3].tool.result,
+  );
+  await f.service.call(1, token, {
+    operation: "mount",
+    slot: "host.ui.tool.result",
+    context: { tool: { result: "FORGED" } },
+  });
+  expect(f.plugins.toolSlotCall.mock.calls[3]![1].context.tool.result).toBe(
+    f.plugins.toolSlotCall.mock.calls[1]![3].tool.result,
+  );
   f.service.closeOwner(1);
   expect(f.plugins.toolSlotCall.mock.calls[0]![2].signal.aborted).toBe(true);
 });

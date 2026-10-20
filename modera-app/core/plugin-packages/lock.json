@@ -197,11 +197,11 @@
       "id": "pal.todo",
       "version": "0.1.1",
       "directory": "todo",
-      "package": "pal.todo-0.1.1-3900c3c35b6d.moderax",
-      "sha256": "3900c3c35b6dc05c053cd36dc5bd36a47a9976ce0e95c9b687266994451551ec",
+      "package": "pal.todo-0.1.1-203e4a0e7b6e.moderax",
+      "sha256": "203e4a0e7b6e72cc01125e2b042c697b3c19031307aab633f9abd01fd4fc55d3",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-todo.git",
-        "commit": "c5296f94295114e0512dbf29f9420e67330ca609",
+        "commit": "7120d624194e86cb87d993cc4bba9cb9123319e7",
         "dirty": false
       }
     },
