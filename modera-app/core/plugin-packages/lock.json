@@ -29,11 +29,11 @@
       "id": "modera.default-agent",
       "version": "0.1.1",
       "directory": "default-agent",
-      "package": "modera.default-agent-0.1.1-c0ad7693b338.moderax",
-      "sha256": "c0ad7693b3386ac6eda04d56b8599e9874454960ce4f8312afd4cdbbc839adf5",
+      "package": "modera.default-agent-0.1.1-c23ba0cc54df.moderax",
+      "sha256": "c23ba0cc54df38b739575988431ce465e96a1d19871e015309dab6d69fdaa296",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-default-agent.git",
-        "commit": "a34de1ae890f395ab6f249ef1dcbf16c250a0ee0",
+        "commit": "467a19b7f760b09902cb0068eccf798fce6827c5",
         "dirty": false
       }
     },
