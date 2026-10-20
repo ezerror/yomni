@@ -28,6 +28,7 @@ async function setup(
   const directory = join(root, "plugin");
   await mkdir(directory);
   const manifest = {
+    declarations: {},
     apiVersion: 1,
     id: "example.local",
     name: "Local",
@@ -842,6 +843,7 @@ describe("local plugin service", () => {
     await writeFile(
       join(core, "plugin.json"),
       JSON.stringify({
+        declarations: {},
         apiVersion: 1,
         id: "example.core",
         name: "Core",

@@ -57,6 +57,7 @@ async function setup(
   );
   runtime.add({
     manifest: {
+      declarations: {},
       id: "test.observer",
       name: "observer",
       version: "1.0.0",
@@ -136,6 +137,7 @@ it("routes explicit observations only to the requesting owner", async () => {
   for (const id of ["test.first", "test.second"]) {
     runtime.add({
       manifest: {
+        declarations: {},
         id,
         name: id,
         version: "1.0.0",

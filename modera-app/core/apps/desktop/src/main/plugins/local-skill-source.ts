@@ -117,6 +117,7 @@ export async function localSkillSource(
       version: "1.0.0",
       main: "SKILL.md",
       permissions: [],
+      declarations: {},
       skills: [skill],
     },
     load: async () => ({

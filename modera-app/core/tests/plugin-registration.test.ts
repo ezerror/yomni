@@ -3,6 +3,25 @@ import { definePlugin } from "../packages/plugin-sdk/src/registration";
 import { PluginRuntime, type PluginSource } from "@modera/plugin-host";
 
 const manifest: PluginSource["manifest"] = {
+  declarations: {
+    provides: {
+      commands: [
+        {
+          id: "example.files.read",
+          title: "Read",
+          readOnly: true,
+          requiredPermissions: ["workspace.read"],
+          inputSchema: {
+            type: "object",
+            properties: { path: { type: "string" } },
+            required: ["path"],
+            additionalProperties: false,
+          },
+        },
+      ],
+      ui: [{ id: "example.files.panel", slot: "ui.panel" }],
+    },
+  },
   apiVersion: 1,
   id: "example.files",
   name: "Files",
@@ -123,6 +142,29 @@ describe("registration SDK and bound command host routing", () => {
     const files = source();
     runtime.add({
       ...files,
+      manifest: {
+        ...files.manifest,
+        declarations: {
+          provides: {
+            ...files.manifest.declarations!.provides,
+            commands: [
+              {
+                id: "example.files.read",
+                title: "Read",
+                readOnly: true,
+                requiredPermissions: ["workspace.read"],
+                inputSchema: {
+                  type: "object",
+                  properties: { path: { type: "string" } },
+                  required: ["path"],
+                  additionalProperties: false,
+                },
+                visibility: "public",
+              },
+            ],
+          },
+        },
+      },
       load: async () => {
         const module = await files.load();
         return {
@@ -145,6 +187,22 @@ describe("registration SDK and bound command host routing", () => {
     runtime.add({
       manifest: {
         ...manifest,
+        declarations: {
+          provides: {
+            commands: [
+              {
+                id: "example.review.inspect",
+                title: "Inspect",
+                readOnly: true,
+                requiredPermissions: ["workspace.read"],
+                inputSchema: { type: "object" },
+              },
+            ],
+          },
+          consumes: {
+            commands: [{ id: "example.files.read", reason: "Inspect file" }],
+          },
+        },
         id: "example.review",
         name: "Review",
         extensions: [],
@@ -206,6 +264,24 @@ describe("registration SDK and bound command host routing", () => {
             ...manifest,
             id,
             name: id,
+            declarations: {
+              provides: {
+                commands: [
+                  {
+                    id: id + ".read",
+                    title: "Read",
+                    visibility: "public",
+                    readOnly: true,
+                    requiredPermissions: ["workspace.read"],
+                    inputSchema: { type: "object" },
+                  },
+                ],
+              },
+              consumes: {
+                commands:
+                  id === "a" ? [{ id: "b.read", reason: "Read provider" }] : [],
+              },
+            },
             activationScope: "scoped",
             frontends: {},
             extensions: [],

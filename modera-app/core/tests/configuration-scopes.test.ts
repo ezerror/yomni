@@ -46,6 +46,12 @@ async function fixture(
   };
   const source: PluginSource = {
     manifest: {
+      declarations: {
+        provides: {
+          ui: [{ id: "test.settings.header", slot: "conversation.header" }],
+          commands: [{ id: "test.settings.echo", title: "Echo settings" }],
+        },
+      },
       apiVersion: 1,
       id: "test.settings",
       name: "Settings",

@@ -30,6 +30,7 @@ describe("plugin lifecycle failures", () => {
     ] as const) {
       runtime.add({
         manifest: {
+          declarations: {},
           apiVersion: 1,
           id,
           name: id,

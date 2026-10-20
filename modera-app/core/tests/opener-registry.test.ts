@@ -107,6 +107,7 @@ const source = (
   permissions: readonly PluginPermission[] = [],
 ): PluginSource => ({
   manifest: {
+    declarations: {},
     apiVersion: 1,
     id,
     name: id,

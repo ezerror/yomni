@@ -454,6 +454,7 @@ it("exposes history only with permission and revokes retained handles on disable
     );
     runtime.add({
       manifest: {
+        declarations: {},
         apiVersion: 1,
         id: "test.history",
         name: "history",

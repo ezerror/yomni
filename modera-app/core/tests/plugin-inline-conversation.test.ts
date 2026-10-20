@@ -30,6 +30,16 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
   );
   runtime.add({
     manifest: {
+      declarations: {
+        provides: {
+          ui: [
+            {
+              id: "example.inline.tasks",
+              slot: "conversation.before-composer",
+            },
+          ],
+        },
+      },
       apiVersion: 1,
       id: "example.inline",
       name: "Inline",

@@ -14,6 +14,7 @@ it("reports live managed tasks, removes settled tasks, and cancels on disable", 
   );
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "example.background",
       name: "Worker",
@@ -86,6 +87,7 @@ it("reports unexpected background task failures without retaining completed task
     );
     runtime.add({
       manifest: {
+        declarations: {},
         apiVersion: 1,
         id: "example.failed-background",
         name: "Worker",

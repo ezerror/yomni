@@ -23,6 +23,7 @@ afterEach(async () => {
 });
 function fixture(version = "1.0.0", extra: Partial<PluginManifest> = {}) {
   const manifest: PluginManifest = {
+    declarations: {},
     id: "modera.fixture",
     name: "Fixture",
     version,

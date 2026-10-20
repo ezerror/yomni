@@ -10,6 +10,7 @@ import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { validateContributionDeclarations } from "../packages/plugin-host/src/contribution-declarations";
 
 const manifest: PluginManifest = {
+  declarations: {},
   apiVersion: 1,
   id: "example.declarations",
   name: "Declarations",
@@ -132,7 +133,13 @@ it("publishes no declared commands when another contribution is undeclared", asy
     async () => "unused",
   );
   runtime.add({
-    manifest: { ...manifest, contributions: ["commands"] },
+    manifest: {
+      ...manifest,
+      contributions: ["commands"],
+      declarations: {
+        provides: { commands: [{ id: manifest.id + ".run", title: "Run" }] },
+      },
+    },
     load: async () => ({
       activate: async () => ({
         commands: [{ id: manifest.id + ".run", title: "Run", execute }],
@@ -167,7 +174,13 @@ it("activates declared commands, executes them and revokes them on disable", asy
     async () => "unused",
   );
   runtime.add({
-    manifest: { ...manifest, contributions: ["commands"] },
+    manifest: {
+      ...manifest,
+      contributions: ["commands"],
+      declarations: {
+        provides: { commands: [{ id: manifest.id + ".run", title: "Run" }] },
+      },
+    },
     load: async () => ({
       activate: async () => ({
         commands: [{ id: manifest.id + ".run", title: "Run", execute }],
@@ -203,6 +216,9 @@ it.each([false, true])(
       manifest: {
         ...manifest,
         extensions: declared ? ["conversation.header"] : ["panel"],
+        declarations: {
+          provides: { ui: [{ id, slot: "conversation.header" }] },
+        },
       },
       load: async () => ({
         activate: async () => ({

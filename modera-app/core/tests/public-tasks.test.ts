@@ -146,6 +146,7 @@ it("registers command tasks in existing scope bookkeeping and rejects old result
   );
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: owner,
       name: "Worker",

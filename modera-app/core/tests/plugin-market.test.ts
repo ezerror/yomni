@@ -31,6 +31,7 @@ const compatibility = {
 };
 function pack(version = "1.0.0", extra: Record<string, string> = {}) {
   const manifest = {
+    declarations: {},
     apiVersion: 1,
     id: "example.market",
     name: "Market fixture",

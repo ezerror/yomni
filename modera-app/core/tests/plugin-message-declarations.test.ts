@@ -92,7 +92,9 @@ it.each([
       await runtime.reconcile(new Set([manifest.id]));
       expect(runtime.list()[0]).toMatchObject({ state: "error" });
       expect(runtime.list()[0]?.error).toContain(
-        "Undeclared message presentation",
+        declarations
+          ? "Undeclared message presentation"
+          : "Plugin migration required",
       );
       expect(adapter).not.toHaveBeenCalled();
       expect(runtime.ui.list("p")).toEqual([]);
@@ -198,7 +200,7 @@ it("validates message declaration types and rejects non-panel declarations", () 
   }
 });
 
-it("does not require a message declaration for an ordinary legacy panel", () => {
+it("rejects an ordinary legacy panel without declarations", () => {
   expect(() =>
     validateDeclarations(parsePluginManifest(base), {
       ui: [
@@ -210,5 +212,5 @@ it("does not require a message declaration for an ordinary legacy panel", () => 
         },
       ],
     }),
-  ).not.toThrow();
+  ).toThrow("Plugin migration required");
 });

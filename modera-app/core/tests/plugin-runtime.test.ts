@@ -27,8 +27,10 @@ const source = (
   id: string,
   module: PluginModule,
   tools: PluginManifest["tools"] = [],
+  declarations: PluginManifest["declarations"] = {},
 ): PluginSource => ({
   manifest: {
+    declarations,
     apiVersion: 1,
     id,
     name: id,
@@ -251,18 +253,27 @@ it("does not let UI context adapters replace host fields or one another", async 
     async () => "storage",
   );
   runtime.add(
-    source("example.ui-context", {
-      activate: async () => ({
-        ui: [
-          {
-            id: "example.ui-context.card",
-            slot: "conversation.header",
-            requiredPermissions: [],
-            render,
-          },
-        ],
-      }),
-    }),
+    source(
+      "example.ui-context",
+      {
+        activate: async () => ({
+          ui: [
+            {
+              id: "example.ui-context.card",
+              slot: "conversation.header",
+              requiredPermissions: [],
+              render,
+            },
+          ],
+        }),
+      },
+      [],
+      {
+        provides: {
+          ui: [{ id: "example.ui-context.card", slot: "conversation.header" }],
+        },
+      },
+    ),
   );
   await runtime.reconcile(new Set(["example.ui-context"]));
   await expect(
@@ -283,18 +294,27 @@ it("does not let UI context adapters replace host fields or one another", async 
     async () => "storage",
   );
   overlapping.add(
-    source("example.ui-overlap", {
-      activate: async () => ({
-        ui: [
-          {
-            id: "example.ui-overlap.card",
-            slot: "conversation.header",
-            requiredPermissions: [],
-            render,
-          },
-        ],
-      }),
-    }),
+    source(
+      "example.ui-overlap",
+      {
+        activate: async () => ({
+          ui: [
+            {
+              id: "example.ui-overlap.card",
+              slot: "conversation.header",
+              requiredPermissions: [],
+              render,
+            },
+          ],
+        }),
+      },
+      [],
+      {
+        provides: {
+          ui: [{ id: "example.ui-overlap.card", slot: "conversation.header" }],
+        },
+      },
+    ),
   );
   await overlapping.reconcile(new Set(["example.ui-overlap"]));
   await expect(

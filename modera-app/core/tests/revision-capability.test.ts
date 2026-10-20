@@ -35,6 +35,7 @@ it("exposes revision management only by declared permission and revokes it with 
   ] as [string, PluginPermission[]][]) {
     runtime.add({
       manifest: {
+        declarations: {},
         apiVersion: 1,
         id,
         name: id,

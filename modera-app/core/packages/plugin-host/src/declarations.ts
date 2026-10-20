@@ -1,5 +1,13 @@
 import type { PluginContributions, PluginManifest } from "@modera/contracts";
 
+export function requirePluginDeclarations(manifest: PluginManifest) {
+  if (!manifest.declarations)
+    throw new Error(
+      "Plugin migration required: manifest.declarations must be provided before activation",
+    );
+  return manifest.declarations;
+}
+
 function canonical(value: unknown): string {
   if (Array.isArray(value))
     return JSON.stringify(value.map((v) => JSON.parse(canonical(v))));
@@ -18,13 +26,12 @@ export function validateDeclarations(
   manifest: PluginManifest,
   contributions: PluginContributions | void,
 ): void {
-  const declarations = manifest.declarations;
-  // Message mounting always needs a manifest opt-in, including legacy plugins
-  // that omit the declarations block entirely.
+  const declarations = requirePluginDeclarations(manifest);
+  // Message mounting additionally requires an explicit UI entry opt-in.
   for (const contribution of contributions?.ui ?? []) {
     if (
       contribution.messagePresentation &&
-      !declarations?.provides?.ui?.some(
+      !declarations.provides?.ui?.some(
         (entry) =>
           entry.id === contribution.id &&
           (entry.slot === "ui.panel" ? "panel" : entry.slot) ===
@@ -36,7 +43,6 @@ export function validateDeclarations(
         `Undeclared message presentation: ${contribution.id}; add declarations.provides.ui.messagePresentation`,
       );
   }
-  if (!declarations) return;
   const provides = declarations.provides;
   for (const [expected, actual, label] of [
     [

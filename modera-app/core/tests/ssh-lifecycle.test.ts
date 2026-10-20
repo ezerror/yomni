@@ -84,6 +84,7 @@ describe("SSH lifecycle adapted from Snow", () => {
       kind: "skill",
       directory: `ssh://${id}/project/SKILL.md`,
       manifest: JSON.stringify({
+        declarations: {},
         apiVersion: 1,
         id: "skill.remote",
         name: "Remote",
@@ -112,6 +113,7 @@ describe("SSH lifecycle adapted from Snow", () => {
     const workspacePath = `ssh://${id}/project`;
     const source: PluginSource = {
       manifest: {
+        declarations: {},
         apiVersion: 1,
         id: "test.context",
         name: "Context",

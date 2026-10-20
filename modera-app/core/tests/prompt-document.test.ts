@@ -104,6 +104,7 @@ describe("prompt document", () => {
     const add = (id: string, permissions: PluginPermission[], editor = false) =>
       runtime.add({
         manifest: {
+          declarations: {},
           apiVersion: 1,
           id,
           name: id,

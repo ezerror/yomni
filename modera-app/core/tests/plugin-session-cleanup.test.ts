@@ -15,6 +15,7 @@ it("retains disabled plugin cleanup, delivers the host-bound choice, and retries
   );
   runtime.add({
     manifest: {
+      declarations: {},
       id: "test.cleanup",
       name: "cleanup",
       version: "1.0.0",

@@ -21,6 +21,7 @@ const compatibility = {
 };
 function pack(name: string, extra: Partial<PluginManifest> = {}) {
   const manifest: PluginManifest = {
+    declarations: {},
     apiVersion: 1,
     id: `modera.${name}`,
     name,

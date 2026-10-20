@@ -36,6 +36,7 @@ it("manages lifecycle and exposes service diagnostics with no Agent extension in
   const contract = { contract: "test.diagnostics", apiVersion: 1 };
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "test.empty",
       name: "Diagnostics",
@@ -91,6 +92,7 @@ it("diagnoses domain contributions when their host adapter is absent", async () 
   );
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "test.domain",
       name: "Domain",

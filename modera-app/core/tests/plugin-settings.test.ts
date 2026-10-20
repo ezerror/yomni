@@ -24,6 +24,7 @@ it("settings actions require activation, declared action and a permitted scope; 
   let observed: AbortSignal | undefined;
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "example.settings",
       name: "Settings",

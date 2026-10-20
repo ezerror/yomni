@@ -16,6 +16,7 @@ it("blocks loading dependent skill instructions after source invalidation or pro
   );
   runtime.add({
     manifest: {
+      declarations: {},
       id: "source",
       name: "source",
       version: "1.0.0",
@@ -39,6 +40,7 @@ it("blocks loading dependent skill instructions after source invalidation or pro
   };
   runtime.add({
     manifest: {
+      declarations: {},
       id: "dependent",
       name: "dependent",
       version: "1.0.0",

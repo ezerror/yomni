@@ -14,6 +14,7 @@ afterEach(async () => {
 
 const builtin: PluginSource = {
   manifest: {
+    declarations: {},
     apiVersion: 1,
     id: "test.opener",
     name: "Opener",

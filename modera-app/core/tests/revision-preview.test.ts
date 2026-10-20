@@ -39,6 +39,7 @@ async function candidate(code: string) {
     {
       sources: {
         "plugin.json": JSON.stringify({
+          declarations: {},
           apiVersion: 1,
           id: "test.preview",
           name: "Preview",

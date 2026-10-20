@@ -17,6 +17,7 @@ let revisions: PluginRevisionService;
 let registry: ToolRegistry;
 const id = "test.candidate";
 const manifest = {
+  declarations: {},
   apiVersion: 1,
   id,
   name: "Candidate",

@@ -13,6 +13,7 @@ import type { ServiceHandle, PluginManifest } from "@modera/contracts";
 const contract = "example.text-transform";
 const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
   parsePluginManifest({
+    declarations: {},
     id,
     apiVersion: 1,
     version: "1.0.0",

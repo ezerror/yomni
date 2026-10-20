@@ -26,6 +26,7 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
       await writeFile(
         join(directory, "plugin.json"),
         JSON.stringify({
+          declarations: {},
           id,
           apiVersion: 1,
           version: "1.0.0",

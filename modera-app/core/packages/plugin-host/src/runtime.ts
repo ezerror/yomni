@@ -11,7 +11,10 @@ import { UiRegistry } from "./ui-registry";
 import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
 import { PermissionRegistry } from "./permission-registry";
-import { validateDeclarations } from "./declarations";
+import {
+  requirePluginDeclarations,
+  validateDeclarations,
+} from "./declarations";
 import { SlotRegistry } from "./slots/slot-registry";
 import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
@@ -256,9 +259,9 @@ export class PluginRuntime {
     (owner, id) => {
       const manifest = this.entries.get(owner)?.source.manifest;
       return (
-        !manifest?.declarations ||
-        id.startsWith(owner + ".") ||
-        !!manifest.declarations.consumes?.commands?.some((c) => c.id === id)
+        !!manifest?.declarations &&
+        (id.startsWith(owner + ".") ||
+          !!manifest.declarations.consumes?.commands?.some((c) => c.id === id))
       );
     },
   );
@@ -664,6 +667,7 @@ export class PluginRuntime {
     }
     entry.serviceBindings = structuredClone(this.bindings[id] ?? {});
     try {
+      requirePluginDeclarations(entry.source.manifest);
       visiting.add(id);
       for (const dep of entry.source.manifest.dependencies ?? []) {
         if (dep.optional && !wanted.has(dep.id)) continue;

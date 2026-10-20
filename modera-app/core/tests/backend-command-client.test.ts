@@ -76,6 +76,13 @@ it("managed backend commands survive closing the source tool channel, then revok
   let host!: PluginContext;
   runtime.add({
     manifest: {
+      declarations: {
+        consumes: {
+          commands: [
+            { id: "process.read", reason: "Read managed process output" },
+          ],
+        },
+      },
       apiVersion: 1,
       id: "example.task",
       name: "Task",

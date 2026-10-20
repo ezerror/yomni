@@ -302,6 +302,7 @@ describe("tool hook plugin declarations and permissions", () => {
     );
     runtime.add({
       manifest: {
+        declarations: {},
         apiVersion: 1,
         id: "fixture.policy",
         name: "policy",
