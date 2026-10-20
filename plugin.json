@@ -12,7 +12,6 @@
   "author": "Modera",
   "category": "search",
   "main": "dist/index.cjs",
-  "agentGuidance": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
   "tools": [
     {
       "id": "grep_search",
@@ -433,5 +432,20 @@
         }
       ]
     }
-  }
+  },
+  "promptSections": [
+    {
+      "id": "tool-guidance",
+      "description": "Search tool usage guidance",
+      "mode": "static",
+      "text": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
+      "when": {
+        "anyToolAvailable": [
+          "grep_search",
+          "glob_files",
+          "research_project"
+        ]
+      }
+    }
+  ]
 }
