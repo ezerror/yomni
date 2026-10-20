@@ -261,6 +261,45 @@ try {
       });
     }
   }
+  await page.evaluate(() =>
+    localStorage.setItem("pal.browser.multiple-tabs", "false"),
+  );
+  await command({ type: "tabs-mode", multiple: false });
+  await command({ type: "tab-select", id: initial.id });
+  for (const mode of ["click", "menu"]) {
+    await page.waitForTimeout(500);
+    const singleView = page.locator('webview[aria-hidden="false"]').last();
+    const singleBox = await singleView.boundingBox();
+    const previousToken = await app.evaluate(
+      () => globalThis.browserPanel.token,
+    );
+    if (mode === "menu") {
+      await page.mouse.click(singleBox.x + 50, singleBox.y + 40, {
+        button: "right",
+      });
+      await page.getByText("在新标签页打开链接", { exact: true }).click();
+    } else await page.mouse.click(singleBox.x + 50, singleBox.y + 40);
+    await expect
+      .poll(() => app.evaluate(() => globalThis.browserPanel.token))
+      .not.toBe(previousToken);
+    await expect
+      .poll(() => singleView.evaluate((el) => el.getURL()))
+      .toBe("https://fixture.test/next");
+    await expect
+      .poll(() =>
+        singleView.evaluate((el) =>
+          el.executeJavaScript("document.body.textContent"),
+        ),
+      )
+      .toContain("Open target link");
+    await expect(page.locator(".browser-tabs")).toHaveCount(0);
+    checks.push({
+      multiple: false,
+      mode,
+      url: await singleView.evaluate((el) => el.getURL()),
+    });
+    await page.screenshot({ path: join(output, `single-${mode}.png`) });
+  }
   assert(
     !logs.includes("Page viewport exceeds its host panel"),
     logs.slice(-10000),
