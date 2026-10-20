@@ -26,12 +26,13 @@ const result = buildSync({
         <output>{chosen}</output><button>Outside</button>
       </UiProvider>;
     }
+    const favicon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="blue"/></svg>');
     const snapshot={locale:'en',theme:{mode:'light'},view:{data:{bookmarks:[{title:'Docs bookmark',url:'https://docs.example.com/'}]}}};
     const state={url:'https://example.com/',title:'Example',loading:false,error:'',tabs:[],multipleTabs:false};
     window.navigations=[];
     const api={snapshot:async()=>snapshot,onChanged:()=>()=>{},toast:{show:async()=>{}},dialog:{},
       menu:{prepare:async()=>{},dismiss:()=>{},show:async()=>null},
-      commands:{execute:async(name,args)=>args?.operation==='history'?[{title:'Modera UI',url:'http://127.0.0.1:4317/'}]:undefined},
+      commands:{execute:async(name,args)=>args?.operation==='history'?[{title:'Modera UI',url:'http://127.0.0.1:4317/',favicon}]:undefined},
       webPreview:{onChanged:()=>()=>{},layout:async()=>{},command:async(cmd)=>{if(cmd.type==='navigate'){window.navigations.push(cmd.url);state.url=cmd.url;}return {...state};}}
     };
     createRoot(mount).render(location.search ? <BrowserProvider density="compact" portalContainer={portal}><BrowserPanel api={api} snapshot={snapshot} active/></BrowserProvider> : <App/>);
@@ -86,10 +87,15 @@ test("external suggestions inherit both themes and accept pointer selection", as
 test("browser address suggestions navigate history, bookmarks and searches", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://docs.example.com/favicon.ico", (route) => route.abort());
   await page.goto("/autocomplete-fixture?browser");
   const input = page.getByRole("combobox");
   await input.click();
   await expect(page.getByRole("option", {name:/Modera UI/})).toBeVisible();
+  const historyIcon=page.getByRole("option", {name:/Modera UI/}).locator("img");
+  await expect(historyIcon).toBeVisible();
+  await expect.poll(() => historyIcon.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(16);
+  await expect(page.getByRole("option", {name:/Docs bookmark/}).locator('svg[data-icon="star"]')).toBeVisible();
   await page.screenshot({path:"test-results/browser-address-suggestions.png", animations:"disabled"});
   await input.fill("127");
   await page.getByRole("option", {name:/Modera UI/}).click();
