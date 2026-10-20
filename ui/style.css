@@ -86,13 +86,6 @@ button svg {
 .review-heading small {
   color: var(--review-muted);
 }
-.review-tools {
-  gap: 3px;
-}
-.review-tools button {
-  width: 28px;
-  height: 28px;
-}
 .added {
   color: #248354;
 }
@@ -397,9 +390,6 @@ button svg {
 .review-toolbar {
   padding: 7px 12px;
 }
-.review-tools {
-  gap: 6px;
-}
 .review-columns {
   color: var(--review-muted);
   font-size: 11px;
@@ -421,13 +411,6 @@ button svg {
   background: color-mix(in srgb, var(--review-accent) 35%, transparent);
   outline: none;
 }
-.review-tools .review-mode-button {
-  width: auto;
-  min-width: 46px;
-  padding: 0 8px;
-  border-inline: 1px solid var(--review-line);
-  border-radius: 0;
-}
 
 /* Two compact control islands, leaving the document as the main surface. */
 .review-toolbar {
@@ -435,8 +418,7 @@ button svg {
   padding: 8px 10px;
   background: var(--review-page);
 }
-.review-heading,
-.review-tools {
+.review-heading {
   min-height: 34px;
   padding: 3px 8px;
   border: 1px solid var(--review-line);
@@ -451,28 +433,11 @@ button svg {
 .review-heading strong {
   font-weight: 400;
 }
-.review-tools {
-  gap: 2px;
-  padding: 3px 5px;
-}
-.review-tools > button {
-  border-radius: 50%;
-}
-.review-tools .review-mode-button {
-  border: 0;
-  border-radius: 999px;
-  min-width: 44px;
-}
 .review-file-heading {
   min-height: 36px;
   padding: 6px 4px 6px 12px;
 }
 
-.review-tools .review-mode-button {
-  min-width: 28px;
-  width: 28px;
-  padding: 4px;
-}
 .review-tool-divider {
   width: 1px;
   height: 16px;
@@ -494,8 +459,7 @@ button svg {
   padding: 6px 8px;
   flex-wrap: nowrap;
 }
-.review-heading,
-.review-tools {
+.review-heading {
   height: 32px;
   min-height: 32px;
   padding-block: 2px;
@@ -557,16 +521,6 @@ button svg {
 /* Shared Menu owns popup rows, checks, submenus and dismissal. Only triggers are local. */
 .review-scope-menu > .mu-menu-trigger,
 .review-branch-menu > .mu-menu-trigger,
-.review-options-menu > .mu-menu-trigger {
-  position: static;
-  transform: none;
-  opacity: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: inherit;
-}
 .review-scope-menu > .mu-menu-trigger {
   width: auto;
   height: 26px;
@@ -576,11 +530,6 @@ button svg {
 .review-scope-menu > .mu-menu-trigger:hover,
 .review-scope-menu > .mu-menu-trigger[aria-expanded="true"] {
   background: var(--review-soft);
-}
-.review-options-menu > .mu-menu-trigger {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
 }
 .review-branch-menu > .mu-menu-trigger {
   width: auto;

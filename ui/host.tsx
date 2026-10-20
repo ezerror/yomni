@@ -1,3 +1,5 @@
+// @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
+import capsuleCss from "@pal/ui/capsule-toolbar.css";
 import React from "react";
 import App from "./index";
 import { HighlightPool } from "./HighlightPool";
@@ -30,6 +32,7 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
           css
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +
+          capsuleCss +
           variables}
       </style>
       <div className="review-root" style={{ height: "100%" }}>

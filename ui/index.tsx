@@ -1,3 +1,4 @@
+import { CapsuleGroup, CapsuleButton } from "@pal/ui";
 import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
@@ -54,12 +55,14 @@ type FileChange = RunChangedFile & {
 };
 const ReviewTheme = createContext<"light" | "dark">("light");
 function ReviewButton({
+  capsule = false,
   title,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { capsule?: boolean }) {
   const theme = useContext(ReviewTheme);
+  const Component = capsule ? CapsuleButton : "button";
   const button = (
-    <button {...props} aria-label={props["aria-label"] ?? title} />
+    <Component {...props} aria-label={props["aria-label"] ?? title} />
   );
   return title ? (
     <Tooltip content={title} theme={theme}>
@@ -606,7 +609,7 @@ export default function App({
               <span className="removed">−{data?.removed ?? 0}</span>
             </span>
           </div>
-          <div
+          <CapsuleGroup
             className="review-tools"
             role="group"
             aria-label={t("review.toolbar.label")}
@@ -638,6 +641,7 @@ export default function App({
             />
             {files.length > 0 && (
               <ReviewButton
+                capsule
                 title={t("review.toolbar.find")}
                 onClick={() => {
                   setTree(true);
@@ -652,6 +656,7 @@ export default function App({
               </ReviewButton>
             )}
             <ReviewButton
+              capsule
               title={t("review.toolbar.full")}
               aria-pressed={full}
               onClick={() => setFull(!full)}
@@ -660,6 +665,7 @@ export default function App({
             </ReviewButton>
             <span className="review-tool-divider" aria-hidden="true" />
             <ReviewButton
+              capsule
               className="review-mode-button"
               aria-label={t("review.mode.label")}
               data-mode={mode ?? "auto"}
@@ -683,6 +689,7 @@ export default function App({
               )}
             </ReviewButton>
             <ReviewButton
+              capsule
               title={t("review.toolbar.preview")}
               disabled={
                 !displayed.some(
@@ -698,6 +705,7 @@ export default function App({
             </ReviewButton>
             {files.length > 0 && (
               <ReviewButton
+                capsule
                 title={t("review.toolbar.files")}
                 aria-pressed={showTree}
                 onClick={() => setTree(!showTree)}
@@ -707,6 +715,7 @@ export default function App({
             )}
             {data?.mode === "workspace" && (
               <ReviewButton
+                capsule
                 disabled={busy}
                 title={t("review.toolbar.refresh")}
                 onClick={() => void act("refresh")}
@@ -714,7 +723,7 @@ export default function App({
                 <RefreshCw className={busy ? "spin" : ""} />
               </ReviewButton>
             )}
-          </div>
+          </CapsuleGroup>
         </header>
         {data?.git && data.scope?.kind === "branch" && (
           <div className="review-branch-row">
