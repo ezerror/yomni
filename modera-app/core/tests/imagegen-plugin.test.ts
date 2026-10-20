@@ -3,8 +3,9 @@ import { expect, it, vi } from "vitest";
 import type { PluginContext } from "@modera/contracts";
 import { activate } from "../../../../plugins/pal-imagegen/src/index";
 import manifest from "../../../../plugins/pal-imagegen/plugin.json";
-import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
+import { AgentPluginRuntime, ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
+import { HOST_TOOL_PERMISSIONS } from "../apps/desktop/src/main/tools/host-tool-permissions";
 it("loads imagegen through the real runtime and exposes its settings and skill", async () => {
   const tools = new ToolRegistry();
   const service = {
@@ -36,6 +37,28 @@ it("loads imagegen through the real runtime and exposes its settings and skill",
     await runtime.reconcile(new Set([manifest.id]));
     expect(runtime.available(manifest.id)).toBe(true);
     expect(tools.get("image_generate")).toBeDefined();
+    const context = {
+      workspacePath: "project",
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    const executor = new ToolExecutor(
+      tools,
+      async () => true,
+      HOST_TOOL_PERMISSIONS,
+    );
+    expect(executor.definitions(context).map((tool) => tool.id)).toContain(
+      "image_generate",
+    );
+    const restrictedExecutor = new ToolExecutor(
+      tools,
+      async () => true,
+      new Set(["network.fetch"]),
+    );
+    expect(
+      restrictedExecutor.definitions(context).map((tool) => tool.id),
+    ).not.toContain("image_generate");
     expect(
       await runtime.settingsAction(manifest.id, null, {
         id: "pal.imagegen.status",

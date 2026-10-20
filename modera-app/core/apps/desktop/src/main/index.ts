@@ -96,6 +96,7 @@ import { ApprovalService } from "./tools/approval-service";
 import { ApprovalModeStore } from "./tools/approval-mode";
 import { registerToolIpc } from "./ipc/register-tool-ipc";
 import { ToolSettingsService } from "./tools/tool-settings-service";
+import { HOST_TOOL_PERMISSIONS } from "./tools/host-tool-permissions";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRemovalService } from "./services/project-removal-service";
 import { registerProjectIpc } from "./ipc/register-project-ipc";
@@ -764,18 +765,7 @@ app.whenReady().then(async () => {
         context,
         registry.get(call.name)?.contribution.definition.title,
       ),
-    new Set([
-      "workspace.read",
-      "workspace.write",
-      "process.spawn",
-      "network.fetch",
-      "browser.control",
-      "storage.read",
-      "history.read",
-      "storage.write",
-      "plugins.manage",
-      "runs.delegate",
-    ]),
+    HOST_TOOL_PERMISSIONS,
   );
   registerToolIpc(mcp, approvals, toolSettings);
   const composerStartGuard: ComposerDraftStartGuard = (
