@@ -551,6 +551,12 @@ export interface DesktopApi {
 }
 
 export interface PanelMenuRequest {
+  tabList?: {
+    activeId: string;
+    searchLabel: string;
+    emptyLabel: string;
+    closeLabel: string;
+  };
   /** Host-resolved submenu edge; request input does not control this value. */
   submenuSide?: "left" | "right";
   variant?: "context" | "dropdown";

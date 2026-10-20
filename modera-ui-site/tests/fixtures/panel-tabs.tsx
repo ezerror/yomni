@@ -1,0 +1,32 @@
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { PanelDockTab, PanelTabStrip, PanelTabList, UiProvider } from "@modera/ui";
+import { File } from "@modera/ui/icons";
+import styles from "@modera/ui/styles.css?inline";
+
+function Fixture() {
+  const [tabs, setTabs] = useState(Array.from({ length: 40 }, (_, index) => ({ id: String(index), label: `Document ${index} with a long title` })));
+  const [active, setActive] = useState("39");
+  const [open, setOpen] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  return <UiProvider theme={dark ? "dark" : "light"} density="compact">
+    <button onClick={() => setDark(value => !value)}>Theme</button>
+    <button onClick={() => setNarrow(value => !value)}>Resize</button>
+    <button onClick={() => setActive("0")}>First</button>
+    <div data-header style={{ display: "flex", width: narrow ? 260 : 640, background: "var(--mu-page)" }}>
+      <PanelTabStrip activeId={active} listLabel="Search tabs" onOpenList={() => setOpen(true)}>
+        {tabs.map(tab => <div key={tab.id} data-panel-tab-id={tab.id}><PanelDockTab icon={<File size={16} />} title={tab.label} active={active === tab.id} onSelect={() => setActive(tab.id)} onClose={() => setTabs(current => current.filter(item => item.id !== tab.id))}>{tab.label}</PanelDockTab></div>)}
+      </PanelTabStrip>
+      <button data-tools>Tools</button>
+    </div>
+    {open && <div style={{ width: 290, padding: 8, background: "var(--mu-page)" }}><PanelTabList items={tabs.map(tab => ({ ...tab, icon: <File size={16} /> }))} activeId={active} searchLabel="Search tabs" emptyLabel="No matching tabs" closeLabel="Close tab" onSelect={id => { setActive(id); setOpen(false); }} onClose={id => setTabs(current => current.filter(tab => tab.id !== id))} /></div>}
+  </UiProvider>;
+}
+const shadow = document.getElementById("root")!.attachShadow({ mode: "open" });
+const style = document.createElement("style");
+style.textContent = styles;
+shadow.append(style);
+const target = document.createElement("div");
+shadow.append(target);
+createRoot(target).render(<Fixture />);

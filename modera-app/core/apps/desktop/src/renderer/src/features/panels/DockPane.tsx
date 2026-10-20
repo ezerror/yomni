@@ -1,7 +1,7 @@
 import { useTabReorder } from "./use-tab-reorder";
-import { showPanelMenu } from "./panel-menu";
+import { showPanelMenu, showPanelTabList } from "./panel-menu";
 import { localizeMetadata } from "@modera/contracts";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -21,6 +21,7 @@ import {
   PanelDockLauncher,
   PanelDockSurface,
   PanelDockTab,
+  PanelTabStrip,
   PanelDockToolbar,
   Tooltip,
 } from "@modera/ui";
@@ -67,6 +68,16 @@ export function Pane({
   const showLayoutControls = controlsPane === id;
   const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
   const [newOpen, setNewOpen] = useState(false);
+  const tabListOwner = useMemo(
+    () => crypto.randomUUID(),
+    [panels.workspaceKey, id],
+  );
+  useEffect(
+    () => () => {
+      void window.modera.panelMenu.dismiss(tabListOwner);
+    },
+    [tabListOwner],
+  );
 
   const launch = (toolId: string, title: string) => {
     const descriptor = descriptors.find((item) => item.id === toolId);
@@ -96,10 +107,7 @@ export function Pane({
           : `${region} panel group`
       }
     >
-      <PanelDockHeader
-        role="tablist"
-        aria-label={zh ? "面板标签" : "Panel tabs"}
-      >
+      <PanelDockHeader>
         <div className="panel-new">
           <PanelDockAction
             aria-label={zh ? "新建面板" : "New panel"}
@@ -136,11 +144,71 @@ export function Pane({
             <Plus size={16} />
           </PanelDockAction>
         </div>
-        <div className="panel-tab-strip">
+        <PanelTabStrip
+          activeId={active}
+          listLabel={zh ? "搜索标签页" : "Search tabs"}
+          onOpenList={async (anchor) => {
+            const bounds = anchor.getBoundingClientRect();
+            const snapshot = [...tabs];
+            const selected = await showPanelTabList(
+              {
+                x: bounds.left,
+                y: bounds.bottom + 4,
+                width: 300,
+                tabList: {
+                  activeId: String(
+                    snapshot.findIndex((tab) => tab.key === active),
+                  ),
+                  searchLabel: zh ? "搜索标签页" : "Search tabs",
+                  emptyLabel: zh ? "没有匹配的标签页" : "No matching tabs",
+                  closeLabel: zh ? "关闭标签" : "Close tab",
+                },
+                items: snapshot.map((tab, index) => {
+                  const launcher = descriptors.find(
+                    (item) => item.id === tab.id,
+                  )?.launcher;
+                  const image = tab.icon || launcher?.image;
+                  return {
+                    id: String(index),
+                    label:
+                      `${tab.dirty ? "• " : ""}${tab.contentTitle || (launcher ? localizeMetadata(launcher, i18n.language).title : tab.title)}`.slice(
+                        0,
+                        2048,
+                      ),
+                    icon:
+                      launcher?.icon ??
+                      (tab.id.includes("terminal") ? "terminal" : "box"),
+                    ...(image && /^(https?:\/\/|data:image\/)/i.test(image)
+                      ? { image }
+                      : {}),
+                    controls: {
+                      value: "",
+                      buttons: [
+                        {
+                          id: `close-${index}`,
+                          label: zh ? "关闭标签" : "Close tab",
+                        },
+                      ],
+                    },
+                  };
+                }),
+              },
+              (index) => {
+                const tab = snapshot[index];
+                if (tab) panels.close(tab.key);
+              },
+              tabListOwner,
+            );
+            const tab =
+              selected === null ? undefined : snapshot[Number(selected)];
+            if (tab) panels.select(tab.key);
+          }}
+        >
           {tabs.map((tab) => (
             <div
               key={tab.key}
               className="panel-tab"
+              data-panel-tab-id={tab.key}
               draggable
               data-dragging={drag.dragging === tab.key || undefined}
               data-drop-edge={
@@ -234,7 +302,7 @@ export function Pane({
               </PanelDockTab>
             </div>
           ))}
-        </div>
+        </PanelTabStrip>
         <PanelDockToolbar>
           <PanelDockAction
             className="panel-expand-action"

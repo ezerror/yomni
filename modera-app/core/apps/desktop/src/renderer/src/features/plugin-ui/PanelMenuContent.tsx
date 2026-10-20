@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { UiProvider } from "@modera/ui/provider";
-import { IconButton } from "@modera/ui";
+import { IconButton, PanelTabList } from "@modera/ui";
 import { Tooltip } from "@modera/ui/tooltip";
 import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
 import {
@@ -69,6 +69,7 @@ export function PanelMenuContent({
   const [childTop, setChildTop] = useState(8);
   const parent = request.items.find((item) => item.id === submenu);
   const items = request.items;
+  const [closedTabs, setClosedTabs] = useState<string[]>([]);
   const reserve = request.items.some((item) => item.children?.length) ? 220 : 0;
   const returnToParent = () => {
     const trigger = Array.from(
@@ -124,10 +125,11 @@ export function PanelMenuContent({
     };
     measure();
     if (
-      embedded ||
-      (ref.current?.getRootNode() instanceof ShadowRoot
-        ? (ref.current.getRootNode() as ShadowRoot).activeElement
-        : document.activeElement) === document.body
+      !request.tabList &&
+      (embedded ||
+        (ref.current?.getRootNode() instanceof ShadowRoot
+          ? (ref.current.getRootNode() as ShadowRoot).activeElement
+          : document.activeElement) === document.body)
     )
       ref.current.parentElement?.focus({ preventScroll: true });
     const observer = new ResizeObserver(measure);
@@ -217,6 +219,7 @@ export function PanelMenuContent({
             if (submenu) returnToParent();
             else choose(null);
           }
+          if (request.tabList) return;
           if (event.key === "ArrowLeft" && submenu) {
             event.preventDefault();
             returnToParent();
@@ -273,135 +276,183 @@ export function PanelMenuContent({
               : undefined
           }
         >
-          <MenuPanel label="Menu">
-            {items.map((raw) => {
-              const item = raw as PanelMenuRequest["items"][number];
-              if (item.separator)
-                return (
-                  <div
-                    key={item.id}
-                    className="mu-menu-separator"
-                    role="separator"
-                  />
-                );
-              if (item.controls)
-                return (
-                  <div
-                    key={item.id}
-                    className="menu-control-row"
-                    role="group"
-                    aria-label={item.label}
-                  >
-                    <span>{item.label}</span>
-                    <div className="menu-control-buttons">
-                      {item.controls.buttons.map((button, index) => (
-                        <span key={button.id}>
-                          {index === 1 && (
-                            <output>{item.controls!.value}</output>
-                          )}
-                          <Tooltip content={button.label}>
-                            <IconButton
-                              variant="ghost"
-                              size="icon"
-                              type="button"
-                              aria-label={button.label}
-                              disabled={item.disabled || button.disabled}
-                              onClick={() => action(button.id)}
-                            >
-                              {index === 0 ? (
-                                "−"
-                              ) : index === 1 ? (
-                                <Plus size={15} />
-                              ) : (
-                                <RefreshCw size={15} />
-                              )}
-                            </IconButton>
-                          </Tooltip>
-                        </span>
-                      ))}
+          {request.tabList ? (
+            <PanelTabList
+              {...request.tabList}
+              activeId={
+                closedTabs.includes(request.tabList.activeId)
+                  ? items.filter((item) => !closedTabs.includes(item.id)).at(-1)
+                      ?.id
+                  : request.tabList.activeId
+              }
+              items={items
+                .filter((item) => !closedTabs.includes(item.id))
+                .map((item) => {
+                  const Icon =
+                    item.icon === "globe"
+                      ? Globe
+                      : item.icon === "terminal"
+                        ? Terminal
+                        : item.icon === "folder"
+                          ? Folder
+                          : item.icon === "file"
+                            ? File
+                            : Box;
+                  return {
+                    id: item.id,
+                    label: item.label,
+                    icon: item.image ? (
+                      <MenuImage
+                        src={item.image}
+                        fallback={<Icon size={16} />}
+                      />
+                    ) : (
+                      <Icon size={16} />
+                    ),
+                  };
+                })}
+              onSelect={choose}
+              onClose={(id) => {
+                const control = items.find((item) => item.id === id)?.controls
+                  ?.buttons[0];
+                if (!control) return;
+                action(control.id);
+                setClosedTabs((previous) => [...previous, id]);
+              }}
+            />
+          ) : (
+            <MenuPanel label="Menu">
+              {items.map((raw) => {
+                const item = raw as PanelMenuRequest["items"][number];
+                if (item.separator)
+                  return (
+                    <div
+                      key={item.id}
+                      className="mu-menu-separator"
+                      role="separator"
+                    />
+                  );
+                if (item.controls)
+                  return (
+                    <div
+                      key={item.id}
+                      className="menu-control-row"
+                      role="group"
+                      aria-label={item.label}
+                    >
+                      <span>{item.label}</span>
+                      <div className="menu-control-buttons">
+                        {item.controls.buttons.map((button, index) => (
+                          <span key={button.id}>
+                            {index === 1 && (
+                              <output>{item.controls!.value}</output>
+                            )}
+                            <Tooltip content={button.label}>
+                              <IconButton
+                                variant="ghost"
+                                size="icon"
+                                type="button"
+                                aria-label={button.label}
+                                disabled={item.disabled || button.disabled}
+                                onClick={() => action(button.id)}
+                              >
+                                {index === 0 ? (
+                                  "−"
+                                ) : index === 1 ? (
+                                  <Plus size={15} />
+                                ) : (
+                                  <RefreshCw size={15} />
+                                )}
+                              </IconButton>
+                            </Tooltip>
+                          </span>
+                        ))}
+                      </div>
                     </div>
+                  );
+                const Icon = item.icon
+                  ? {
+                      globe: Globe,
+                      file: File,
+                      terminal: Terminal,
+                      box: Box,
+                      folder: Folder,
+                    }[item.icon]
+                  : (
+                      {
+                        close: X,
+                        horizontal: Columns2,
+                        vertical: Rows2,
+                        move:
+                          item.label.includes("底部") ||
+                          item.label.includes("bottom")
+                            ? PanelBottom
+                            : PanelRight,
+                      } as Record<string, typeof X>
+                    )[item.id];
+                return (
+                  <div
+                    key={item.id}
+                    data-menu-branch={item.id}
+                    className={
+                      submenu === item.id ? "menu-branch-open" : undefined
+                    }
+                    onMouseEnter={() =>
+                      setSubmenu(
+                        item.children && !item.disabled ? item.id : null,
+                      )
+                    }
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "ArrowRight" &&
+                        item.children &&
+                        !item.disabled
+                      ) {
+                        event.preventDefault();
+                        focusChild.current = true;
+                        setSubmenu(item.id);
+                        requestAnimationFrame(() => {
+                          childRef.current
+                            ?.querySelector<HTMLButtonElement>(
+                              "button:not(:disabled)",
+                            )
+                            ?.focus({ preventScroll: true });
+                        });
+                      }
+                    }}
+                  >
+                    <MenuAction
+                      hasPopup={item.children ? "menu" : undefined}
+                      expanded={item.children ? submenu === item.id : undefined}
+                      disabled={!!item.disabled}
+                      icon={
+                        item.image ? (
+                          <MenuImage
+                            src={item.image}
+                            fallback={Icon ? <Icon size={16} /> : null}
+                          />
+                        ) : Icon ? (
+                          <Icon size={16} />
+                        ) : undefined
+                      }
+                      onSelect={() =>
+                        item.children ? setSubmenu(item.id) : choose(item.id)
+                      }
+                    >
+                      {item.children ? (
+                        <span className="menu-submenu-label">
+                          {item.label}
+                          <ChevronRight size={14} />
+                        </span>
+                      ) : (
+                        item.label
+                      )}
+                    </MenuAction>
                   </div>
                 );
-              const Icon = item.icon
-                ? {
-                    globe: Globe,
-                    file: File,
-                    terminal: Terminal,
-                    box: Box,
-                    folder: Folder,
-                  }[item.icon]
-                : (
-                    {
-                      close: X,
-                      horizontal: Columns2,
-                      vertical: Rows2,
-                      move:
-                        item.label.includes("底部") ||
-                        item.label.includes("bottom")
-                          ? PanelBottom
-                          : PanelRight,
-                    } as Record<string, typeof X>
-                  )[item.id];
-              return (
-                <div
-                  key={item.id}
-                  data-menu-branch={item.id}
-                  className={
-                    submenu === item.id ? "menu-branch-open" : undefined
-                  }
-                  onMouseEnter={() =>
-                    setSubmenu(item.children && !item.disabled ? item.id : null)
-                  }
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "ArrowRight" &&
-                      item.children &&
-                      !item.disabled
-                    ) {
-                      event.preventDefault();
-                      focusChild.current = true;
-                      setSubmenu(item.id);
-                      requestAnimationFrame(() => {
-                        childRef.current
-                          ?.querySelector<HTMLButtonElement>(
-                            "button:not(:disabled)",
-                          )
-                          ?.focus({ preventScroll: true });
-                      });
-                    }
-                  }}
-                >
-                  <MenuAction
-                    hasPopup={item.children ? "menu" : undefined}
-                    expanded={item.children ? submenu === item.id : undefined}
-                    disabled={!!item.disabled}
-                    icon={
-                      item.image ? (
-                        <MenuImage
-                          src={item.image}
-                          fallback={Icon ? <Icon size={16} /> : null}
-                        />
-                      ) : Icon ? (
-                        <Icon size={16} />
-                      ) : undefined
-                    }
-                    onSelect={() =>
-                      item.children ? setSubmenu(item.id) : choose(item.id)
-                    }
-                  >
-                    {item.children ? (
-                      <span className="menu-submenu-label">
-                        {item.label}
-                        <ChevronRight size={14} />
-                      </span>
-                    ) : (
-                      item.label
-                    )}
-                  </MenuAction>
-                </div>
-              );
-            })}
-          </MenuPanel>
+              })}
+            </MenuPanel>
+          )}
         </MenuSurface>
         {parent?.children && (
           <MenuSurface

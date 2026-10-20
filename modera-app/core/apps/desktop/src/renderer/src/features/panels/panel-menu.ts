@@ -11,3 +11,27 @@ export function showPanelMenu(
     tokens: readUiThemeTokens(source),
   });
 }
+
+export async function showPanelTabList(
+  request: PanelMenuRequest,
+  onClose: (index: number) => void,
+  owner: string,
+): Promise<string | null> {
+  const stop = window.modera.panelMenu.onAction((event) => {
+    if (event.owner !== owner) return;
+    const index = request.items.findIndex(
+      (item) => item.controls?.buttons[0]?.id === event.action,
+    );
+    if (index >= 0) onClose(index);
+  });
+  try {
+    const source =
+      document.querySelector(".desktop-appearance") ?? document.documentElement;
+    return await window.modera.panelMenu.show(
+      { ...request, tokens: readUiThemeTokens(source) },
+      owner,
+    );
+  } finally {
+    stop();
+  }
+}

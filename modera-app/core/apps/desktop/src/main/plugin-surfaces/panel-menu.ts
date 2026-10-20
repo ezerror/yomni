@@ -7,57 +7,71 @@ import {
 import { join } from "node:path";
 import { z } from "zod";
 
-const requestSchema = z.object({
-  variant: z.enum(["context", "dropdown"]).optional(),
-  width: z.number().int().min(200).max(420).optional(),
-  maxHeight: z.number().int().min(80).max(1200).optional(),
-  x: z.number().finite(),
-  y: z.number().finite(),
-  tokens: z
-    .record(z.string().regex(/^--mu-/), z.string().max(500))
-    .refine((value) => Object.keys(value).length <= 256)
-    .optional(),
-  items: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(200),
-        label: z.string().max(200),
-        disabled: z.boolean().optional(),
-        separator: z.boolean().optional(),
-        icon: z.enum(["globe", "file", "terminal", "box", "folder"]).optional(),
-        image: z
-          .string()
-          .max(200000)
-          .regex(/^(https?:\/\/|data:image\/)/i)
-          .optional(),
-        children: z
-          .array(
-            z.object({
-              id: z.string().min(1).max(200),
-              label: z.string().max(200),
-              disabled: z.boolean().optional(),
-            }),
-          )
-          .max(30)
-          .optional(),
-        controls: z
-          .object({
-            value: z.string().max(100),
-            buttons: z
-              .array(
-                z.object({
-                  id: z.string().min(1).max(200),
-                  label: z.string().max(100),
-                  disabled: z.boolean().optional(),
-                }),
-              )
-              .max(4),
-          })
-          .optional(),
-      }),
-    )
-    .max(100),
-});
+const requestSchema = z
+  .object({
+    tabList: z
+      .object({
+        activeId: z.string().max(200),
+        searchLabel: z.string().max(100),
+        emptyLabel: z.string().max(100),
+        closeLabel: z.string().max(100),
+      })
+      .optional(),
+    variant: z.enum(["context", "dropdown"]).optional(),
+    width: z.number().int().min(200).max(420).optional(),
+    maxHeight: z.number().int().min(80).max(1200).optional(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    tokens: z
+      .record(z.string().regex(/^--mu-/), z.string().max(500))
+      .refine((value) => Object.keys(value).length <= 256)
+      .optional(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(200),
+          label: z.string().max(2048),
+          disabled: z.boolean().optional(),
+          separator: z.boolean().optional(),
+          icon: z
+            .enum(["globe", "file", "terminal", "box", "folder"])
+            .optional(),
+          image: z
+            .string()
+            .max(200000)
+            .regex(/^(https?:\/\/|data:image\/)/i)
+            .optional(),
+          children: z
+            .array(
+              z.object({
+                id: z.string().min(1).max(200),
+                label: z.string().max(200),
+                disabled: z.boolean().optional(),
+              }),
+            )
+            .max(30)
+            .optional(),
+          controls: z
+            .object({
+              value: z.string().max(100),
+              buttons: z
+                .array(
+                  z.object({
+                    id: z.string().min(1).max(200),
+                    label: z.string().max(100),
+                    disabled: z.boolean().optional(),
+                  }),
+                )
+                .max(4),
+            })
+            .optional(),
+        }),
+      )
+      .max(10000),
+  })
+  .refine((request) => !!request.tabList || request.items.length <= 100, {
+    message: "Ordinary menus support at most 100 items",
+  });
 type Request = z.infer<typeof requestSchema> & {
   submenuSide?: "left" | "right" | undefined;
 };
@@ -272,7 +286,9 @@ export function registerPanelMenu(): void {
         (item) =>
           !item.disabled &&
           !item.separator &&
-          ((!item.children && !item.controls && item.id === action) ||
+          ((!item.children &&
+            (!item.controls || entry.request?.tabList) &&
+            item.id === action) ||
             item.children?.some(
               (child) => child.id === action && !child.disabled,
             )),

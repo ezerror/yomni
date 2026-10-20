@@ -1,0 +1,76 @@
+"use client";
+import { Children, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Search, X } from "./icons.js";
+import { Input } from "./primitives.js";
+import { Tooltip } from "./tooltip.js";
+
+/** The list can be hosted in a native popup when a dock contains native views. */
+export function PanelTabStrip({ activeId, children, listLabel, onOpenList }: {
+  activeId: string;
+  children: ReactNode;
+  listLabel: string;
+  onOpenList(anchor: HTMLElement): void;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    const reveal = () => {
+      if (node.querySelector('[data-dragging="true"]')) return;
+      const selected = Array.from(node.children).find(child => (child as HTMLElement).dataset.panelTabId === activeId) as HTMLElement | undefined;
+      if (!selected) return;
+      const bounds = selected.getBoundingClientRect(), area = node.getBoundingClientRect();
+      if (bounds.left < area.left) node.scrollLeft -= area.left - bounds.left;
+      else if (bounds.right > area.right) node.scrollLeft += bounds.right - area.right;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(node);
+    for (const child of node.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [activeId, children]);
+  return <div className="mu-panel-tab-strip">
+    <Tooltip content={listLabel}><button type="button" disabled={!Children.count(children)} className="mu-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>
+    <div ref={viewport} className="mu-panel-tab-viewport" role="tablist" aria-label={listLabel}>{children}</div>
+  </div>;
+}
+
+export interface PanelTabListItem { id: string; label: string; icon?: ReactNode }
+export function PanelTabList({ items, activeId, searchLabel, emptyLabel, closeLabel, onSelect, onClose }: {
+  items: readonly PanelTabListItem[];
+  activeId?: string | undefined;
+  searchLabel: string;
+  emptyLabel: string;
+  closeLabel: string;
+  onSelect(id: string): void;
+  onClose(id: string): void;
+}) {
+  const [query, setQuery] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = items.filter(item => item.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  useLayoutEffect(() => {
+    const rows = ref.current?.querySelector<HTMLElement>(".mu-panel-tab-list-rows");
+    const selected = rows?.querySelector<HTMLElement>("[data-active]");
+    if (!rows) return;
+    if (!selected) { rows.scrollTop = 0; return; }
+    const row = selected.getBoundingClientRect(), area = rows.getBoundingClientRect();
+    if (row.top < area.top) rows.scrollTop -= area.top - row.top;
+    else if (row.bottom > area.bottom) rows.scrollTop += row.bottom - area.bottom;
+  }, [activeId, query, items.length]);
+  return <div className="mu-panel-tab-list" role="dialog" aria-label={searchLabel} ref={ref} onKeyDown={event => {
+    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("[data-tab-choice]") ?? []);
+    const current = buttons.indexOf(event.target as HTMLButtonElement);
+    buttons[current < 0 ? (event.key === "ArrowDown" ? 0 : buttons.length - 1) : (current + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+  }}>
+    <Input label={searchLabel} hideLabel placeholder={searchLabel} leftIcon={<Search size={15} />} value={query} onChange={setQuery} autoFocus onKeyDown={event => { if (event.key === "Enter" && visible[0]) onSelect(visible[0].id); }} />
+    <div className="mu-panel-tab-list-rows">
+      {visible.map(item => <div key={item.id} className="mu-panel-tab-list-row" data-active={item.id === activeId || undefined}>
+        <Tooltip content={item.label}><button type="button" data-tab-choice aria-current={item.id === activeId ? "true" : undefined} onClick={() => onSelect(item.id)}>{item.icon}<span>{item.label}</span></button></Tooltip>
+        <Tooltip content={closeLabel}><button type="button" className="mu-panel-dock-action" aria-label={`${closeLabel}: ${item.label}`} onClick={() => onClose(item.id)}><X size={13} /></button></Tooltip>
+      </div>)}
+      {!visible.length && <div className="mu-panel-tab-list-empty" role="status">{emptyLabel}</div>}
+    </div>
+  </div>;
+}

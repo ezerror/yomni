@@ -112,18 +112,7 @@
   > .panel-split {
   border-right: 0;
 }
-.panel-tab-strip {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  gap: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.panel-tab-strip::-webkit-scrollbar {
-  display: none;
-}
+
 .panel-pane .mu-panel-dock-toolbar {
   flex: none;
 }
