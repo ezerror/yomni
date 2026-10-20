@@ -1,10 +1,7 @@
 import type { ChatMessage, ToolCall } from "@modera/contracts";
 import { GeneratedImage } from "./GeneratedImage";
 import { ImageGenerationFrame } from "./ImageGenerationFrame";
-import {
-  generatedImageResult,
-  isImageGenerationCall,
-} from "./generated-image-results";
+import { generatedImageResult } from "./generated-image-results";
 export function ConversationImages({
   calls,
   results,
@@ -18,44 +15,46 @@ export function ConversationImages({
 }) {
   return (
     <>
-      {calls.filter(isImageGenerationCall).map((call) => {
-        const message = results.get(call.id),
-          result = generatedImageResult(message);
-        const input = call.input as
-          | { prompt?: unknown; revisedPrompt?: unknown; size?: unknown }
-          | undefined;
-        const prompt =
-          typeof input?.prompt === "string"
-            ? input.prompt
-            : typeof input?.revisedPrompt === "string"
-              ? input.revisedPrompt
-              : undefined;
-        const size = typeof input?.size === "string" ? input.size : undefined;
-        return (
-          <div className="conversation-image-result" key={call.id}>
-            {result ? (
-              result.images.map((image, index) => (
-                <GeneratedImage
-                  key={index}
-                  image={image}
-                  path={result.path}
+      {calls
+        .filter((call) => call.name === "cli.imageGeneration")
+        .map((call) => {
+          const message = results.get(call.id),
+            result = generatedImageResult(message);
+          const input = call.input as
+            | { prompt?: unknown; revisedPrompt?: unknown; size?: unknown }
+            | undefined;
+          const prompt =
+            typeof input?.prompt === "string"
+              ? input.prompt
+              : typeof input?.revisedPrompt === "string"
+                ? input.revisedPrompt
+                : undefined;
+          const size = typeof input?.size === "string" ? input.size : undefined;
+          return (
+            <div className="conversation-image-result" key={call.id}>
+              {result ? (
+                result.images.map((image, index) => (
+                  <GeneratedImage
+                    key={index}
+                    image={image}
+                    path={result.path}
+                    zh={zh}
+                    prompt={prompt}
+                  />
+                ))
+              ) : (
+                <ImageGenerationFrame
+                  status={
+                    message ? "error" : running ? "generating" : "interrupted"
+                  }
                   zh={zh}
                   prompt={prompt}
+                  size={size}
                 />
-              ))
-            ) : (
-              <ImageGenerationFrame
-                status={
-                  message ? "error" : running ? "generating" : "interrupted"
-                }
-                zh={zh}
-                prompt={prompt}
-                size={size}
-              />
-            )}
-          </div>
-        );
-      })}
+              )}
+            </div>
+          );
+        })}
     </>
   );
 }

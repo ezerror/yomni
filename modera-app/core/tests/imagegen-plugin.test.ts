@@ -3,7 +3,11 @@ import { expect, it, vi } from "vitest";
 import type { PluginContext } from "@modera/contracts";
 import { activate } from "../../../../plugins/pal-imagegen/src/index";
 import manifest from "../../../../plugins/pal-imagegen/plugin.json";
-import { AgentPluginRuntime, ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import {
+  AgentPluginRuntime,
+  ToolExecutor,
+  ToolRegistry,
+} from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
 import { HOST_TOOL_PERMISSIONS } from "../apps/desktop/src/main/tools/host-tool-permissions";
 it("loads imagegen through the real runtime and exposes its settings and skill", async () => {
@@ -124,7 +128,10 @@ it("publishes skill, settings and an approval-prepared paid tool without exposin
   expect(await tool.prepare!({ prompt: "image" }, context)).toMatchObject({
     executionTimeoutMs: 200000,
   });
-  await tool.execute({ prompt: "image" }, context);
+  expect(await tool.execute({ prompt: "image" }, context)).toMatchObject({
+    path: "image.png",
+    markdown: "![生成图片](<image.png>)",
+  });
   expect(service.generate.mock.calls[0]?.[0]).toEqual({
     prompt: "image",
     model: "gpt-image-1",

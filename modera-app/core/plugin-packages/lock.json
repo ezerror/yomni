@@ -125,11 +125,11 @@
       "id": "pal.imagegen",
       "version": "0.1.2",
       "directory": "imagegen",
-      "package": "pal.imagegen-0.1.2-fa4c5449d146.moderax",
-      "sha256": "fa4c5449d1465c6a2c3253326f80eb4414244cc8fa2ce488d12ecdc396f828a1",
+      "package": "pal.imagegen-0.1.2-9ae0f04fbf26.moderax",
+      "sha256": "9ae0f04fbf261679c47e083bef9414b914f6d6627a29cc05e9811065f2a856a7",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-imagegen.git",
-        "commit": "17ba5c3260cbd83a2e550f7bb25035e6e8b8d19a",
+        "commit": "b68f7d9a0ce149baf9743713f10a772cde0dddb7",
         "dirty": false
       }
     },

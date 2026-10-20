@@ -1,5 +1,6 @@
 import {
   generatedImageResult,
+  withGeneratedImageReferences,
   withoutGeneratedArtifacts,
 } from "./generated-image-results";
 import { committedDraft } from "./process-render-identity";
@@ -510,7 +511,17 @@ const ProcessTurn = memo(function ProcessTurn({
           </section>
         ) : (
           <MessageView
-            message={{ ...final, thinking: "" }}
+            message={{
+              ...final,
+              thinking: "",
+              content: withGeneratedImageReferences(
+                final.content,
+                items.flatMap((item) =>
+                  item.kind === "tools" ? item.calls : [],
+                ),
+                results,
+              ),
+            }}
             onQuote={onQuote}
             bookmarks={bookmarks}
             deletion={deletion}
