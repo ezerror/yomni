@@ -74,7 +74,11 @@ export function HostPanelRenderer({
   owner,
   active = true,
   workspace,
+  errorFallback,
+  loadingFallback,
 }: {
+  errorFallback?: React.ReactNode;
+  loadingFallback?: React.ReactNode;
   active?: boolean;
   workspace?: PanelWorkspaceApi;
   request: PluginUiRequest;
@@ -379,7 +383,8 @@ export function HostPanelRenderer({
   }, [active, selected, entries]);
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{errorFallback ?? error}</p>}
+      {!error && entries.length === 0 && loadingFallback}
       {entries.map((entry) => (
         <HostPanelInstance
           key={entry.key}

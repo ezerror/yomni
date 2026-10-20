@@ -302,6 +302,24 @@ const ProcessTurn = memo(function ProcessTurn({
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
   );
+  const turnChanges = steps
+    .flatMap((message) => message.changes ?? [])
+    .map((summary) =>
+      withoutGeneratedArtifacts(
+        summary,
+        [...results.values()].flatMap((message) => {
+          const result = generatedImageResult(message);
+          return result ? [result.path] : [];
+        }),
+      ),
+    )
+    .filter((summary): summary is NonNullable<typeof summary> => !!summary)
+    .map((summary) => (
+      <TurnChanges
+        key={`${summary.owner}:${summary.runId}`}
+        summary={summary}
+      />
+    ));
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
   const elapsed = useProcessElapsed({
@@ -505,6 +523,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 onQuote={onQuote}
                 bookmarks={bookmarks}
                 deletion={deletion}
+                after={turnChanges}
               />
             </div>
           </section>
@@ -517,10 +536,15 @@ const ProcessTurn = memo(function ProcessTurn({
             onQuote={onQuote}
             bookmarks={bookmarks}
             deletion={deletion}
+            after={turnChanges}
           />
         ))}
       {live?.content && liveFinalAnswer && (
-        <MessageView message={{ ...live, thinking: "" }} live={running} />
+        <MessageView
+          message={{ ...live, thinking: "" }}
+          live={running}
+          after={!final?.content ? turnChanges : undefined}
+        />
       )}
       <ConversationImages
         calls={items.flatMap((item) =>
@@ -530,24 +554,7 @@ const ProcessTurn = memo(function ProcessTurn({
         running={running}
         zh={zh}
       />
-      {steps
-        .flatMap((message) => message.changes ?? [])
-        .map((summary) =>
-          withoutGeneratedArtifacts(
-            summary,
-            [...results.values()].flatMap((message) => {
-              const result = generatedImageResult(message);
-              return result ? [result.path] : [];
-            }),
-          ),
-        )
-        .filter((summary): summary is NonNullable<typeof summary> => !!summary)
-        .map((summary) => (
-          <TurnChanges
-            key={`${summary.owner}:${summary.runId}`}
-            summary={summary}
-          />
-        ))}
+      {!final?.content && !(live?.content && liveFinalAnswer) && turnChanges}
     </div>
   );
 });

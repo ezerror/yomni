@@ -11,7 +11,7 @@ import {
   DeleteMessageTurn,
   type MessageDeletionContext,
 } from "./DeleteMessageTurn";
-import { memo, useEffect, useRef, useState } from "react";
+import { Children, memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -49,7 +49,9 @@ export const MessageView = memo(function MessageView({
   onQuote,
   bookmarks,
   deletion,
+  after,
 }: {
+  readonly after?: React.ReactNode;
   readonly message: ChatMessage;
   readonly canEdit?: boolean;
   readonly live?: boolean;
@@ -340,6 +342,7 @@ export const MessageView = memo(function MessageView({
           )}
         </div>
       )}
+      {Children.count(after) > 0 && <div className="message-after">{after}</div>}
       {passage &&
         onQuote &&
         !live &&

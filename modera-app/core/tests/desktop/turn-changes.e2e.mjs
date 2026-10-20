@@ -71,20 +71,22 @@ window.ready=true;
         b.onResolve(
           {
             filter:
-              /^react-i18next$|PanelProvider$|PluginUiProvider$|useApprovalMode$|FullAccessConfirmation$/,
+              /^react-i18next$|PanelProvider$|PluginUiProvider$|HostPanelRenderer$|useApprovalMode$|FullAccessConfirmation$/,
           },
           (args) => ({ path: args.path, namespace: "test-host" }),
         );
         b.onLoad({ filter: /.*/, namespace: "test-host" }, (args) => ({
-          contents: args.path.endsWith("useApprovalMode")
-            ? 'export const useApprovalMode=()=>({mode:"full",busy:false,update:()=>{}});'
-            : args.path.endsWith("FullAccessConfirmation")
-              ? "export const FullAccessConfirmation=()=>null;"
-              : args.path === "react-i18next"
-                ? 'export const useTranslation=()=>({i18n:{language:"en"},t:(key,vars={})=>({"review.summary.single":"Edited "+vars.file,"review.summary.edited":"Edited "+vars.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes","review.summary.more":"Show "+vars.count+" more "+(vars.count===1?"file":"files"),"review.summary.collapse":"Collapse files"}[key]??key)});'
-                : args.path.endsWith("PluginUiProvider")
-                  ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"panel"}]});'
-                  : "export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});",
+          contents: args.path.endsWith("HostPanelRenderer")
+            ? "export const HostPanelRenderer=()=>null;"
+            : args.path.endsWith("useApprovalMode")
+              ? 'export const useApprovalMode=()=>({mode:"full",busy:false,update:()=>{}});'
+              : args.path.endsWith("FullAccessConfirmation")
+                ? "export const FullAccessConfirmation=()=>null;"
+                : args.path === "react-i18next"
+                  ? 'export const useTranslation=()=>({i18n:{language:"en"},t:(key,vars={})=>({"review.summary.single":"Edited "+vars.file,"review.summary.edited":"Edited "+vars.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes","review.summary.more":"Show "+vars.count+" more "+(vars.count===1?"file":"files"),"review.summary.collapse":"Collapse files"}[key]??key)});'
+                  : args.path.endsWith("PluginUiProvider")
+                    ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"panel"}]});'
+                    : "export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});",
         }));
       },
     },
@@ -143,12 +145,12 @@ try {
     (node) => getComputedStyle(node).backgroundColor,
   );
   const cardBackground = await page
-    .locator(".turn-changes > header")
+    .locator(".turn-changes header")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
   await title.hover();
   assert.notEqual(
     await page
-      .locator(".turn-changes > header")
+      .locator(".turn-changes header")
       .evaluate((node) => getComputedStyle(node).backgroundColor),
     cardBackground,
   );
@@ -185,11 +187,11 @@ try {
       ]),
     single,
   );
-  const rows = page.locator(".turn-changes-files > button");
+  const rows = page.locator(".turn-changes-files .turn-changes-file");
   await expect(rows).toHaveCount(3);
   await page.mouse.move(0, 0);
   const multiCard = page.locator(".turn-changes");
-  const header = multiCard.locator(":scope > header");
+  const header = multiCard.locator("header");
   await page.evaluate(() => document.activeElement?.blur());
   const multiIdle = await multiCard.evaluate(
     (node) => getComputedStyle(node).backgroundColor,
