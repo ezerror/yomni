@@ -11,7 +11,9 @@ export const publicDialogStyles = `
 }
 [data-pal-interactions] dialog.pal-dialog::backdrop { background:rgb(0 0 0 / .28); }
 [data-pal-interactions] .pal-dialog form { margin:0;padding:0;display:grid;gap:12px; }
-[data-pal-interactions] .pal-dialog h2 { margin:18px 20px 0;padding:0;font:600 15px/1.4 var(--mu-font,system-ui,sans-serif); }
+[data-pal-interactions] .pal-dialog .pal-dialog-heading { display:flex;align-items:flex-start;gap:8px;margin:0;padding:18px 20px 0; }
+[data-pal-interactions] .pal-dialog-heading svg { flex:none;margin-top:2px;color:var(--text,var(--mu-ink,CanvasText)); }
+[data-pal-interactions] .pal-dialog h2 { min-width:0;margin:0;padding:0;font:600 15px/1.4 var(--mu-font,system-ui,sans-serif); }
 [data-pal-interactions] .pal-dialog p { margin:0 20px;white-space:pre-wrap;color:color-mix(in srgb,currentColor 78%,var(--surface,var(--mu-card,Canvas)));line-height:1.65; }
 [data-pal-interactions] .pal-dialog label { margin:0 20px; }
 [data-pal-interactions] .pal-dialog footer { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:4px 0 0;padding:12px 16px;border-top:1px solid var(--border,var(--mu-line,#d9dadd));background:var(--bg,var(--mu-page,Canvas)); }

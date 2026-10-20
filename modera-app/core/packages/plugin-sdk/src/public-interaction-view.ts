@@ -143,7 +143,22 @@ export function mountPublicInteractions(
       body.textContent = item.text;
       body.id = "pal-public-description";
       if (item.text) d.setAttribute("aria-describedby", body.id);
-      form.append(title);
+      const heading = document.createElement("header");
+      heading.className = "pal-dialog-heading";
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("width", "16");
+      icon.setAttribute("height", "16");
+      icon.setAttribute("aria-hidden", "true");
+      const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      outline.setAttribute("d", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.01");
+      outline.setAttribute("fill", "none");
+      outline.setAttribute("stroke", "currentColor");
+      outline.setAttribute("stroke-width", "1.5");
+      outline.setAttribute("stroke-linecap", "round");
+      icon.append(outline);
+      heading.append(icon, title);
+      form.append(heading);
       if (item.text) form.append(body);
       let input: HTMLInputElement | undefined;
       if (item.kind === "prompt") {
