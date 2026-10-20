@@ -24,9 +24,27 @@ export default function TodoResult({
     typeof output === "object" &&
     "todos" in output &&
     Array.isArray(output.todos)
-      ? (output.todos as { content?: string; status?: string }[])
-      : [];
-  const completed = tasks.filter((item) => item.status === "completed").length;
+      ? (output.todos as { id?: string; content?: string; status?: string }[])
+      : undefined;
+  const completed =
+    tasks?.filter((item) => item.status === "completed").length ?? 0;
+  const zh = locale === "zh";
+  const unavailable =
+    state === "running"
+      ? zh
+        ? "正在更新任务清单…"
+        : "Updating tasks…"
+      : state === "failed"
+        ? zh
+          ? "任务清单操作失败，请查看工具结果。"
+          : "Task operation failed. Check the tool result."
+        : state === "interrupted"
+          ? zh
+            ? "任务清单操作已中断。"
+            : "Task operation interrupted."
+          : zh
+            ? "本次调用未返回任务清单。"
+            : "No task list was returned.";
   const action =
     call.input && typeof call.input === "object" && "action" in call.input
       ? String(call.input.action)
@@ -37,7 +55,7 @@ export default function TodoResult({
       name={call.name}
       title={title}
       target={action}
-      metric={tasks.length ? `${completed}/${tasks.length}` : undefined}
+      metric={tasks ? `${completed}/${tasks.length}` : undefined}
       tone="blue"
       state={state}
       input={call.input}
@@ -46,17 +64,26 @@ export default function TodoResult({
       onOpenChange={onOpenChange}
       locale={locale}
     >
-      <TodoList
-        maxHeight={152}
-        items={tasks.map((item, index) => ({
-          id: String(index),
-          title: item.content,
-          status:
-            item.status === "inProgress"
-              ? "in-progress"
-              : (item.status as "pending" | "completed" | "cancelled"),
-        }))}
-      />
+      {tasks && state === "done" ? (
+        tasks.length ? (
+          <TodoList
+            title={zh ? "任务清单" : "To-dos"}
+            maxHeight={152}
+            items={tasks.map((item, index) => ({
+              id: item.id ?? String(index),
+              title: item.content,
+              status:
+                item.status === "inProgress"
+                  ? "in-progress"
+                  : (item.status as "pending" | "completed" | "cancelled"),
+            }))}
+          />
+        ) : (
+          <p>{zh ? "暂无任务" : "No tasks yet"}</p>
+        )
+      ) : (
+        <p role="status">{unavailable}</p>
+      )}
     </ToolExecution>
   );
 }
