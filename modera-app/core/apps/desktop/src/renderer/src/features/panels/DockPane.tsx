@@ -241,20 +241,6 @@ export function Pane({
                   y: event.clientY,
                   items: [
                     {
-                      id: "close",
-                      label: zh ? "关闭标签" : "Close tab",
-                    },
-                    {
-                      id: "left",
-                      label: zh ? "关闭左侧标签" : "Close tabs to the left",
-                      disabled: keys.indexOf(tab.key) === 0,
-                    },
-                    {
-                      id: "right",
-                      label: zh ? "关闭右侧标签" : "Close tabs to the right",
-                      disabled: keys.indexOf(tab.key) === keys.length - 1,
-                    },
-                    {
                       id: "move",
                       label: zh
                         ? `移至${otherRegion === "bottom" ? "底部" : "右侧"}面板`
@@ -267,6 +253,21 @@ export function Pane({
                     {
                       id: "vertical",
                       label: zh ? "向下拆分" : "Split down",
+                    },
+                    { id: "close-separator", label: "", separator: true },
+                    {
+                      id: "close",
+                      label: zh ? "关闭标签" : "Close tab",
+                    },
+                    {
+                      id: "left",
+                      label: zh ? "关闭左侧标签" : "Close tabs to the left",
+                      disabled: keys.indexOf(tab.key) === 0,
+                    },
+                    {
+                      id: "right",
+                      label: zh ? "关闭右侧标签" : "Close tabs to the right",
+                      disabled: keys.indexOf(tab.key) === keys.length - 1,
                     },
                   ],
                 }).then((action) => {

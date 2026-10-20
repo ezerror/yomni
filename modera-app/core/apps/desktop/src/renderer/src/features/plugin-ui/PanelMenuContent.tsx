@@ -12,6 +12,8 @@ import { Tooltip } from "@modera/ui/tooltip";
 import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
 import {
   X,
+  ArrowLeft,
+  ArrowRight,
   PanelBottom,
   PanelRight,
   Columns2,
@@ -381,6 +383,8 @@ export function PanelMenuContent({
                   : (
                       {
                         close: X,
+                        left: ArrowLeft,
+                        right: ArrowRight,
                         horizontal: Columns2,
                         vertical: Rows2,
                         move:
