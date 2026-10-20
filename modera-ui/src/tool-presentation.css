@@ -175,9 +175,9 @@
 .mu-agent-terminal > small, .mu-agent-terminal > p { margin: 0; padding: 6px 12px; }
 .mu-terminal-live-actions { display: flex; align-items: center; padding-left: 4px; }
 .mu-tool-execution[data-kind="terminal"] .mu-terminal-live-actions .mu-button,
-.mu-terminal-live-actions .mu-button { height: 24px; min-height: 24px; padding: 2px 4px; gap: 6px; border: 0; border-radius: 4px; font-size: 11px; font-weight: 500; color: var(--mu-ink); background: transparent; }
+.mu-terminal-live-actions .mu-button { height: 24px; min-height: 24px; padding: 2px 7px; gap: 6px; border: 1px solid light-dark(#b64242, #dc8585); border-radius: 4px; font-size: 11px; font-weight: 500; color: light-dark(#a32c2c, #f0a0a0); background: transparent; }
 .mu-terminal-live-actions .mu-button > svg { color: light-dark(#b75c5c, #dd9090); }
-.mu-terminal-live-actions .mu-button:hover:not(:disabled) { background: color-mix(in srgb, var(--mu-ink) 6%, transparent); }
+.mu-terminal-live-actions .mu-button:hover:not(:disabled) { background: light-dark(#fbeaea, #44282b); color: light-dark(#922525, #ffc0c0); }
 .mu-agent-terminal .mu-agent-terminal-input,
 .mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input { display: flex; align-items: center; gap: 6px; margin: 0 9px 9px; padding: 3px; border: 1px solid transparent; border-radius: 4px; background: light-dark(var(--mu-card), color-mix(in srgb, var(--mu-ink) 6%, var(--mu-soft))); transition: border-color 120ms; }
 .mu-agent-terminal .mu-agent-terminal-input:focus-within { border-color: color-mix(in srgb, var(--mu-terminal-ink) 55%, transparent); }
@@ -187,7 +187,7 @@
 .mu-agent-terminal .mu-agent-terminal-input .mu-input { height: 26px; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; font: 12px/20px var(--mu-code-font, monospace); }
 .mu-agent-terminal .mu-terminal-input-hint { flex: none; padding-right: 4px; color: var(--mu-muted); font-size: 10px; white-space: nowrap; }
 .mu-agent-terminal .mu-agent-terminal-input .mu-terminal-send { flex: none; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 3px; color: var(--mu-card); background: var(--mu-ink); }
-.mu-agent-terminal .mu-terminal-send:hover:not(:disabled) { opacity: .85; }
+.mu-agent-terminal .mu-agent-terminal-input .mu-terminal-send:hover:not(:disabled) { color: light-dark(#f7f8fa, #1b1d21); background: light-dark(#353b45, #dce1e9); opacity: 1; }
 .mu-agent-terminal .mu-terminal-send:focus-visible { outline: 2px solid var(--mu-terminal-ink); outline-offset: 2px; }
 @container (max-width: 350px) { .mu-agent-terminal .mu-terminal-input-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mu-agent-terminal .mu-agent-terminal-input { transition: none; } }

@@ -28,9 +28,18 @@ test("compact terminal attention, input, tooltip and completion in both themes",
     });
     await panel.getByRole("button", { name: "发送", exact: true }).hover();
     await expect(page.getByRole("tooltip")).toContainText("Enter");
+    const send = panel.getByRole("button", { name: "发送", exact: true });
+    const colors = await send.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { ink: style.color, background: style.backgroundColor };
+    });
+    expect(colors.ink).not.toBe(colors.background);
+    await expect(panel.getByRole("button", { name: "终止", exact: true })).toHaveCSS("border-top-width", "1px");
+    await panel.screenshot({ path: `test-results/terminal-compact/${theme}-hover.png` });
     await input.press("Enter");
     await expect(card.locator("form")).toHaveCount(0);
     await expect(panel.locator(".mu-terminal-attention")).toHaveCount(0);
+    await expect(card).not.toContainText("执行完成");
     await page.setViewportSize({ width: 540, height: 850 });
     expect(
       await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -80,4 +89,29 @@ test("standalone terminal keeps compact input and tooltip inside a ShadowRoot", 
   await host.screenshot({
     path: "test-results/terminal-compact/shadow-dark.png",
   });
+});
+
+test("terminal controls show empty and populated lists without internal IDs", async ({ page }) => {
+  await page.goto("/#/components/tools/terminal_execute");
+  const uiPath = resolve(import.meta.dirname, "../../modera-ui/dist").replaceAll("\\", "/");
+  await page.addScriptTag({ type: "module", content: `
+    import React from '/node_modules/.vite/deps/react.js';
+    import ReactDOMClient from '/node_modules/.vite/deps/react-dom_client.js';
+    import { AgentTerminalControlResult } from '/@fs/${uiPath}/agent-terminal-control.js';
+    import { UiProvider } from '/@fs/${uiPath}/provider.js';
+    const host = document.createElement('div'); host.id='terminal-controls'; document.body.prepend(host);
+    const root=ReactDOMClient.createRoot(host);
+    window.renderTerminalList=(theme,value)=>root.render(React.createElement(UiProvider,{theme,density:'compact'},React.createElement(AgentTerminalControlResult,{name:'terminal_list',value})));
+    window.renderTerminalList('light',{terminals:[]});
+  ` });
+  const controls = page.locator("#terminal-controls");
+  await expect(controls).toContainText("没有打开的终端");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => (window as any).renderTerminalList(theme, { terminals: [{ tabId: "internal-secret-id", title: "开发终端", cwd: "D:/project", alive: true, isActive: true }] }), theme);
+    await expect(controls).toContainText("开发终端");
+    await expect(controls).toContainText("当前");
+    await expect(controls).toContainText("运行中");
+    await expect(controls).not.toContainText("internal-secret-id");
+    await controls.screenshot({ path: `test-results/terminal-compact/list-${theme}.png` });
+  }
 });
