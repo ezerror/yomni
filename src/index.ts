@@ -1,4 +1,3 @@
-import { fileReferencePrompt } from "./file-reference-prompt";
 import type { PluginModule } from "@pal/contracts";
 import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
 import { copyEntry } from "./copy-entry";
@@ -1060,5 +1059,4 @@ const plugin = definePlugin((pal) => {
 });
 export const activate: PluginModule["activate"] = async (context) => ({
   ...await plugin.activate(context),
-  promptSections: [fileReferencePrompt],
 });

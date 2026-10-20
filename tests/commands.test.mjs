@@ -16,7 +16,7 @@ test("provides and consumes are the single source of command metadata", () =>
       readFileSync(new URL("../plugin.json", import.meta.url), "utf8"),
     );
     assert.equal(manifest.permissions, undefined);
-    assert.deepEqual(manifest.contributions, ["promptSections"]);
+    assert.equal(manifest.promptSections[0].mode, "static");
     assert.equal(manifest.extensions, undefined);
     assert.deepEqual(
       manifest.declarations.consumes.commands.map((c) => c.id),
