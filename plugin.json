@@ -34,6 +34,7 @@
           "title": "Read file or directory"
         },
         "zh-CN": {
+          "title": "读取文件或目录",
           "description": "读取文本、目录、图片及 PDF/Office 文档；支持分页和按行读取，文档提取正文，图片返回视觉数据。"
         }
       },
@@ -132,6 +133,7 @@
           "title": "Create file"
         },
         "zh-CN": {
+          "title": "创建文件",
           "description": "创建 UTF-8 文件，宿主在一次调用内预览并审批后写入；覆盖需显式指定。"
         }
       },
@@ -200,6 +202,7 @@
           "title": "Replace file text"
         },
         "zh-CN": {
+          "title": "替换文件文本",
           "description": "替换文件文本，保留编码及未修改换行；可选空白、缩进和模糊匹配，先预览实际内容再审批，歧义或冲突时拒绝写入。"
         }
       },
@@ -277,6 +280,7 @@
           "title": "Copy or cut file lines"
         },
         "zh-CN": {
+          "title": "复制或剪切文件行",
           "description": "按行号复制或剪切文本，支持插入、替换及同文件搬移；同时预览源和目标改动，审批后检查冲突并应用。"
         }
       },
