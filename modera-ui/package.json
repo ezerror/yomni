@@ -14,6 +14,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./file-reference.css": "./dist/file-reference.css",
     "./capsule-toolbar.css": "./dist/capsule-toolbar.css",
     "./capsule-toolbar": {
       "types": "./dist/capsule-toolbar.d.ts",

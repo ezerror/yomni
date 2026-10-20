@@ -1,0 +1,29 @@
+.mu-file-reference.mu-file-reference {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mu-file-reference > .mu-file-type-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+.mu-file-reference:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mu-file-reference:focus-visible {
+  outline: 2px solid var(--mu-accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 2px;
+}

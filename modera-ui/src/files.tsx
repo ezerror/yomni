@@ -1,5 +1,6 @@
 import { FileTreeView } from "./pierre-file-tree.js";
 export { PierreFileIcon } from "./pierre-file-icon.js";
+export { FileReference } from "./file-reference.js";
 export { FileTypeIcon } from "./file-icon.js";
 export {
   FileTreeView,

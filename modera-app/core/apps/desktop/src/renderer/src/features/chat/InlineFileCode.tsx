@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { PierreFileIcon } from "@modera/ui/files";
-import { PreviewLink } from "../panels/PreviewLink";
+import { FileReference } from "@modera/ui/files";
+import { usePanels } from "../panels/PanelProvider";
 import { inlineFilePath } from "./inline-file-path";
 
 export function InlineFileCode({
@@ -10,24 +10,17 @@ export function InlineFileCode({
   children?: ReactNode;
   className?: string | undefined;
 }) {
+  const panels = usePanels();
   const path =
     !className && typeof children === "string"
       ? inlineFilePath(children)
       : undefined;
-  return (
-    <code className={className}>
-      {path ? (
-        <PreviewLink
-          href={path}
-          className="inline-file-path"
-          aria-label={String(children)}
-        >
-          <PierreFileIcon path={path} />
-          {children}
-        </PreviewLink>
-      ) : (
-        children
-      )}
-    </code>
+  return path ? (
+    <FileReference
+      path={path}
+      onOpen={(target) => panels.openFile(target, "")}
+    />
+  ) : (
+    <code className={className}>{children}</code>
   );
 }

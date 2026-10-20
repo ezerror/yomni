@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
 import { InlineFileCode } from "./InlineFileCode";
+import { inlineFilePath } from "./inline-file-path";
 const components = {
   a: PreviewLink,
   pre: MarkdownCode,
@@ -27,7 +28,10 @@ function renderedMarkdown(content: string): ReactElement {
     // The UI package and desktop resolve separate React declaration instances.
     components: components as unknown as MarkdownComponents,
     urlTransform: (url, key) =>
-      key === "src" && isLocalImage(url) ? url : defaultUrlTransform(url),
+      (key === "src" && isLocalImage(url)) ||
+      (key === "href" && (!!inlineFilePath(url) || url.startsWith("file:")))
+        ? url
+        : defaultUrlTransform(url),
   });
   // Bound cache by text volume as well as entry count; skip oversized entries.
   if (content.length <= 500_000) {
