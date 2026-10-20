@@ -169,8 +169,8 @@
 .mu-terminal-live-actions { display: flex; align-items: center; gap: 8px; }
 .mu-terminal-live-actions .mu-terminal-attention { display: inline-flex; align-items: center; gap: 5px; min-height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 500; color: light-dark(#91500b, #f3bd77); background: color-mix(in srgb, #d88a26 12%, transparent); white-space: nowrap; }
 .mu-terminal-attention > span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.mu-terminal-live-actions .mu-button { min-height: 24px; padding: 2px 5px; border-radius: 4px; font-size: 11px; color: var(--mu-muted); }
-.mu-terminal-live-actions .mu-button:hover { color: var(--mu-danger, #bd4141); }
+.mu-terminal-live-actions .mu-button { min-height: 24px; padding: 2px 5px; border-radius: 4px; font-size: 11px; font-weight: 500; color: light-dark(#b12e3d, #ff9aa5); background: color-mix(in srgb, #dc4458 11%, transparent); border: 1px solid color-mix(in srgb, #dc4458 24%, transparent); }
+.mu-terminal-live-actions .mu-button:hover:not(:disabled) { color: light-dark(#922332, #ffb4bd); background: color-mix(in srgb, #dc4458 19%, transparent); border-color: color-mix(in srgb, #dc4458 45%, transparent); }
 .mu-agent-terminal .mu-terminal-input-hint { color: var(--mu-terminal-ink); font-size: 11px; line-height: 16px; margin-top: 2px; }
 .mu-agent-terminal .mu-agent-terminal-input,
 .mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input { display: flex; align-items: center; gap: 6px; padding: 3px; border: 1px solid color-mix(in srgb, #d88a26 35%, var(--mu-line)); border-radius: 6px; background: var(--mu-terminal-tint); transition: border-color 120ms, background-color 120ms; }
