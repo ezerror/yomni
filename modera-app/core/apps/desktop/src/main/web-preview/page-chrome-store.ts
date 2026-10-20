@@ -3,6 +3,7 @@ import type { WebContents } from "electron";
 import type { WebPreviewState } from "@modera/contracts";
 import { z } from "zod";
 import type { BrowserExtensionInfo } from "./browser-extensions";
+import { BrowserExtensionInstallError } from "./browser-extension-errors";
 
 type Prompt = NonNullable<WebPreviewState["extensionStorePrompt"]>;
 type Extension = Pick<
@@ -109,11 +110,13 @@ export class PageChromeStore {
         return {
           ok: false,
           error:
-            error instanceof Error && error.message === "User cancelled"
-              ? "用户已取消。"
-              : this.document.signal.aborted
-                ? "页面已离开，操作已取消。"
-                : "扩展操作未完成，请检查网络和扩展兼容性后重试。",
+            error instanceof BrowserExtensionInstallError
+              ? error.message
+              : error instanceof Error && error.message === "User cancelled"
+                ? "用户已取消。"
+                : this.document.signal.aborted
+                  ? "页面已离开，操作已取消。"
+                  : "扩展操作未完成，请检查网络和扩展兼容性后重试。",
         };
       }
     });

@@ -1,3 +1,4 @@
+import { BrowserExtensionInstallError } from "../apps/desktop/src/main/web-preview/browser-extension-errors";
 import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
 import type { WebContents } from "electron";
@@ -161,4 +162,23 @@ it("IPC rejects child frames even when their URL is on the store origin", async 
   expect(
     await receive({ senderFrame: { url: contents.url } }, { method: "list" }),
   ).toMatchObject({ ok: false });
+});
+
+it("returns a known package error to the store without exposing internal failure details", async () => {
+  const { contents, host, gesture } = fixture();
+  host.install.mockRejectedValueOnce(
+    new BrowserExtensionInstallError(
+      "unpack",
+      "扩展解压后超过 256 MB。",
+      new Error("private storage path"),
+    ),
+  );
+  const receive = contents.ipc.handle.mock.calls[0]![1] as Function;
+  gesture();
+  expect(
+    await receive(
+      { senderFrame: contents.mainFrame },
+      { method: "begin", value: { id } },
+    ),
+  ).toEqual({ ok: false, error: "扩展解压后超过 256 MB。" });
 });

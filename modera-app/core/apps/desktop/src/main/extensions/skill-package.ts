@@ -14,6 +14,17 @@ import { createWriteStream } from "node:fs";
 import yauzl from "yauzl";
 
 export const PACKAGE_LIMIT = 50 * 1024 * 1024;
+export class ZipLimitError extends Error {
+  constructor(
+    readonly reason: "entries" | "bytes",
+    maxEntries: number,
+    maxBytes: number,
+  ) {
+    super(
+      `Package exceeds ${maxEntries} entries or ${maxBytes / 1024 / 1024} MB`,
+    );
+  }
+}
 export function childPath(root: string, name: string) {
   if (
     !name ||
@@ -38,6 +49,7 @@ export async function extractZip(
   path: string,
   destination: string,
   signal: AbortSignal,
+  limits = { maxEntries: 2000, maxBytes: PACKAGE_LIMIT },
 ) {
   const zip = await new Promise<yauzl.ZipFile>((resolve, reject) =>
     yauzl.open(
@@ -59,8 +71,14 @@ export async function extractZip(
     zip.on("entry", (entry: yauzl.Entry) => {
       void (async () => {
         signal.throwIfAborted();
-        if (++count > 2000 || (total += entry.uncompressedSize) > PACKAGE_LIMIT)
-          throw new Error("Package exceeds 2000 entries or 50 MB");
+        if (++count > limits.maxEntries)
+          throw new ZipLimitError(
+            "entries",
+            limits.maxEntries,
+            limits.maxBytes,
+          );
+        if ((total += entry.uncompressedSize) > limits.maxBytes)
+          throw new ZipLimitError("bytes", limits.maxEntries, limits.maxBytes);
         const name = entry.fileName.replace(/\/$/, "");
         const target = childPath(destination, name);
         const key = name.toLowerCase();

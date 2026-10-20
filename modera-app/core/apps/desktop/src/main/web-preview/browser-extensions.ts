@@ -10,8 +10,15 @@ import {
 } from "node:fs/promises";
 import { join, resolve, relative, extname } from "node:path";
 import type { Session } from "electron";
-import { extractZip, PACKAGE_LIMIT } from "../extensions/skill-package";
+import { extractZip, ZipLimitError } from "../extensions/skill-package";
+import { BrowserExtensionInstallError } from "./browser-extension-errors";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+
+export const BROWSER_EXTENSION_LIMITS = {
+  downloadBytes: 50 * 1024 * 1024,
+  expandedBytes: 256 * 1024 * 1024,
+  entries: 10000,
+} as const;
 
 export interface BrowserExtensionInfo {
   id: string;
@@ -259,6 +266,8 @@ export class BrowserExtensions {
       const target = join(this.root, directory);
       const zipPath = join(this.root, `${directory}.zip`);
       let loadedId: string | undefined;
+      let stage: "download" | "unpack" | "load" | "save" =
+        source.source === "directory" ? "unpack" : "download";
       try {
         let expectedId: string | undefined;
         let key: string | undefined;
@@ -269,8 +278,14 @@ export class BrowserExtensions {
             const stat = await lstat(path);
             if (stat.isSymbolicLink())
               throw new Error("扩展目录不能包含符号链接");
-            if (++count > 10000 || (size += stat.size) > PACKAGE_LIMIT)
-              throw new Error("扩展目录过大");
+            if (
+              ++count > BROWSER_EXTENSION_LIMITS.entries ||
+              (size += stat.size) > BROWSER_EXTENSION_LIMITS.expandedBytes
+            )
+              throw new BrowserExtensionInstallError(
+                "unpack",
+                "扩展目录超过 10000 项或 256 MB。",
+              );
             if (stat.isDirectory())
               for (const name of await readdir(path))
                 await check(join(path, name));
@@ -302,7 +317,10 @@ export class BrowserExtensions {
               ]),
             });
             if (!response.ok || !response.body)
-              throw new Error("无法下载此扩展，请尝试从本地 CRX 安装");
+              throw new BrowserExtensionInstallError(
+                "download",
+                "无法下载此扩展，请检查网络或尝试从本地 CRX 安装。",
+              );
             const chunks: Uint8Array[] = [];
             let size = 0;
             const reader = response.body.getReader();
@@ -310,15 +328,26 @@ export class BrowserExtensions {
               const { done, value: chunk } = await reader.read();
               if (done) break;
               size += chunk.length;
-              if (size > PACKAGE_LIMIT) throw new Error("扩展文件超过 50 MB");
+              if (size > BROWSER_EXTENSION_LIMITS.downloadBytes)
+                throw new BrowserExtensionInstallError(
+                  "download",
+                  "扩展下载文件超过 50 MB。",
+                );
               chunks.push(chunk);
             }
             data = Buffer.concat(chunks);
           } else {
-            if ((await lstat(source.path)).size > PACKAGE_LIMIT)
-              throw new Error("扩展文件超过 50 MB");
+            if (
+              (await lstat(source.path)).size >
+              BROWSER_EXTENSION_LIMITS.downloadBytes
+            )
+              throw new BrowserExtensionInstallError(
+                "download",
+                "扩展安装文件超过 50 MB。",
+              );
             data = await readFile(source.path);
           }
+          stage = "unpack";
           const payload = crxPayload(data);
           key = payload.key;
           await writeFile(zipPath, payload.zip, { flag: "wx" });
@@ -330,6 +359,10 @@ export class BrowserExtensions {
               AbortSignal.timeout(60000),
               ...(options?.signal ? [options.signal] : []),
             ]),
+            {
+              maxEntries: BROWSER_EXTENSION_LIMITS.entries,
+              maxBytes: BROWSER_EXTENSION_LIMITS.expandedBytes,
+            },
           );
         }
         const manifestPath = join(target, "manifest.json");
@@ -388,6 +421,7 @@ export class BrowserExtensions {
         )
           throw new Error("Extension installation cancelled");
         options?.signal?.throwIfAborted();
+        stage = "load";
         const extension = await session.extensions.loadExtension(target);
         loadedId = extension.id;
         options?.signal?.throwIfAborted();
@@ -413,12 +447,40 @@ export class BrowserExtensions {
           permissions,
           directory,
         });
+        stage = "save";
         await this.save(entries);
         return this.list(session);
       } catch (error) {
         if (loadedId) session.extensions.removeExtension(loadedId);
-        await rm(target, { recursive: true, force: true });
-        throw error;
+        await rm(target, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
+        if (error instanceof BrowserExtensionInstallError) throw error;
+        if (error instanceof ZipLimitError)
+          throw new BrowserExtensionInstallError(
+            "unpack",
+            error.reason === "bytes"
+              ? "扩展解压后超过 256 MB。"
+              : "扩展解压后超过 10000 项。",
+            error,
+          );
+        if (
+          options?.signal?.aborted ||
+          (error instanceof Error &&
+            error.message === "Extension installation cancelled")
+        )
+          throw error;
+        const message = {
+          download: "扩展下载失败，请检查网络后重试。",
+          unpack: "扩展安装包无法解包或校验失败。",
+          load: "扩展无法加载，当前浏览器可能不支持其所需能力。",
+          save: "扩展安装状态无法保存，请检查磁盘空间。",
+        }[stage];
+        console.warn("Browser extension installation failed", { stage }, error);
+        throw new BrowserExtensionInstallError(stage, message, error);
       } finally {
         await rm(zipPath, { force: true });
       }
@@ -455,6 +517,8 @@ export class BrowserExtensions {
       await rm(join(this.root, entry.directory), {
         recursive: true,
         force: true,
+        maxRetries: 10,
+        retryDelay: 100,
       });
       return this.list(session);
     });
