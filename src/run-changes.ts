@@ -329,6 +329,11 @@ export class WorkspaceChangeReview {
         }) => ({
           ...file,
           resource: JSON.stringify({ runId: review.runId, path: file.path }),
+          previewResource: JSON.stringify({
+            runId: review.runId,
+            path: file.path,
+            preview: true,
+          }),
         }),
       ),
       added: review.added,

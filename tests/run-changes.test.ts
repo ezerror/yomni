@@ -294,6 +294,15 @@ it("review command returns complete historical before/after for added, edited an
       result.overview?.find((item) => item.path === file.path),
     ).toMatchObject(file);
   expect(result.selected).toMatchObject(expected[0]!);
+  const preview = await new ReviewCommands(changes).preview(
+    { runId: "run", path: "file.ts" },
+    execution,
+  );
+  expect(preview.preview).toBe(true);
+  expect(preview.selected).toMatchObject(expected[0]!);
+  expect(preview).not.toHaveProperty("overview");
+  expect(JSON.parse(changes.summary(await changes.load(context(), "run")).files[0].previewResource!))
+    .toMatchObject({ runId: "run", preview: true });
   expect(
     result.files.every((file) => !("before" in file) && !("after" in file)),
   ).toBe(true);

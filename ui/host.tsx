@@ -3,6 +3,7 @@ import capsuleCss from "@pal/ui/capsule-toolbar.css";
 import React from "react";
 import App from "./index";
 import { HighlightPool } from "./HighlightPool";
+import { ReviewHoverPreview } from "./ReviewHoverPreview";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
@@ -37,7 +38,12 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
       </style>
       <div className="review-root" style={{ height: "100%" }}>
         <HighlightPool>
-          <App {...props} />
+          {(props.snapshot.view.data as { preview?: boolean } | undefined)
+            ?.preview ? (
+            <ReviewHoverPreview snapshot={props.snapshot} />
+          ) : (
+            <App {...props} />
+          )}
         </HighlightPool>
       </div>
     </>

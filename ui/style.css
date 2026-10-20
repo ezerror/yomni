@@ -603,3 +603,12 @@ button svg {
 .review-retained > .review-layout {
   height: 100%;
 }
+
+.review-hover-preview { max-height: min(400px, calc(100vh - 32px)); display: flex; flex-direction: column; min-width: 0; color: var(--mu-ink); background: var(--mu-page); }
+.review-hover-preview > header { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--review-line); background: var(--review-card); font-size: 13px; }
+.review-hover-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.review-hover-counts { display: flex; flex: none; gap: 4px; font: 12px ui-monospace, Consolas, monospace; }
+.review-hover-added { color: light-dark(#248354, #6bc798); }
+.review-hover-removed { color: light-dark(#c34e54, #ec8990); }
+.review-hover-body { flex: 1; min-height: 0; max-height: min(360px, calc(100vh - 76px)); overflow: auto; }
+.review-hover-body > p { padding: 12px; color: var(--review-muted); }

@@ -32,10 +32,20 @@ export function registerReviewPanel(
     requiredPermissions: ["fs.read", "process.spawn", "clipboard.write"],
     async render(request, context, execution) {
       if (!execution) throw new Error("Host command execution unavailable");
+      const resource = request.resource
+        ? (JSON.parse(request.resource) as {
+            preview?: boolean;
+            runId?: string;
+            path?: string;
+          })
+        : undefined;
       return {
         title: reviewTranslator(request.locale)("review.title"),
         children: [],
-        data: await commands.load({}, execution),
+        data:
+          resource?.preview === true
+            ? await commands.preview(resource, execution)
+            : await commands.load({}, execution),
       };
     },
   });

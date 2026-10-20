@@ -11,6 +11,29 @@ export interface ReviewInput {
 }
 export class ReviewCommands {
   constructor(private readonly changes: WorkspaceChangeReview) {}
+  /** Hover only reads the captured turn; it never queries the working tree. */
+  async preview(input: ReviewInput, execution: PluginCommandExecution) {
+    if (!input.runId || !input.path) throw new Error("Missing preview resource");
+    const review = await this.changes.load(execution.context, input.runId);
+    execution.context.signal.throwIfAborted();
+    const file = review.files.find((item) => item.path === input.path);
+    if (!file) return { preview: true };
+    const { beforeImage: _beforeImage, afterImage: _afterImage, ...selected } = file;
+    const text = (file.before ?? "") + (file.after ?? "");
+    if (text.length > 300_000 || text.split("\n").length > 6_000) {
+      return {
+        preview: true,
+        selected: {
+          path: file.path,
+          added: file.added,
+          removed: file.removed,
+          status: file.status,
+          unavailable: "large",
+        },
+      };
+    }
+    return { preview: true, selected };
+  }
   load(input: ReviewInput, execution: PluginCommandExecution) {
     return withCommands(execution.commands, async () => {
       const context = execution.context;
