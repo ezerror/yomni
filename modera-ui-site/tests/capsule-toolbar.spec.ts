@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 
+test("address input stays inside its capsule and leaves neutral hover visible", async ({ page }) => {
+  await page.goto("/tests/fixtures/capsule-toolbar.html");
+  const root = page.locator("#browser");
+  const capsule = root.locator(".browser-address");
+  const input = root.getByRole("combobox", { name: "Address", exact: true });
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await root.getByRole("button", { name: "Theme", exact: true }).click();
+    await page.mouse.move(1400, 900);
+    const normal = await capsule.evaluate(el => getComputedStyle(el).backgroundColor);
+    const before = await capsule.boundingBox();
+    const bounds = await input.boundingBox();
+    expect(bounds!.y).toBeGreaterThanOrEqual(before!.y);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(before!.y + before!.height);
+    await expect(input).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await input.hover();
+    expect(await capsule.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(normal);
+    expect(await capsule.boundingBox()).toEqual(before);
+    await input.click();
+    await expect(input).toHaveCSS("text-align", "left");
+    await input.fill("example");
+    await expect(page.getByRole("option", { name: /example.com/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await root.getByRole("button", { name: "Theme", exact: true }).focus();
+  }
+});
+
 test("shared capsule geometry and states survive each plugin stylesheet in ShadowRoot", async ({ page }) => {
   await page.goto("/tests/fixtures/capsule-toolbar.html");
   for (const name of ["browser", "files", "review"]) {
