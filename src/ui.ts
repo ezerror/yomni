@@ -11,7 +11,8 @@ export function registerReviewPanel(
     slot: "ui.panel",
     scope: "conversation",
     hostRenderer: "review",
-    messagePresentation: true,
+    messagePresentation:
+      manifest.declarations.provides.ui[0].messagePresentation,
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),

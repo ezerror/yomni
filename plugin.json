@@ -42,7 +42,7 @@
     "plugin.runChanges.commands": 1,
     "frontend.commands.isAvailable": 1,
     "host.files.navigation": 1,
-    "plugin.hostPanel.message": 1,
+    "plugin.hostPanel.message": 2,
     "context.panels": 1
   },
   "declarations": {
@@ -186,6 +186,7 @@
         {
           "id": "pal.git.panel",
           "slot": "ui.panel",
+          "messagePresentation": true,
           "description": "变更审查面板，固定打开时的项目、会话和轮次"
         }
       ]
