@@ -26,6 +26,7 @@ export interface PluginDeclarations {
     readonly ui?: readonly {
       readonly id: string;
       readonly slot: string;
+      readonly messagePresentation?: boolean;
       readonly description?: string;
     }[];
   };

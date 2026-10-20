@@ -18,11 +18,17 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       ),
       ...(manifest.settings ? ["settings" as const] : []),
       ...(manifest.hostInjection ? ["host.inject" as const] : []),
+      ...(manifest.declarations?.provides?.ui?.some(
+        (entry) => entry.messagePresentation === true,
+      )
+        ? ["message" as const]
+        : []),
     ]),
   ];
   const labels = {
     workbench: [LayoutTemplate, "工作台", "Workbench"],
     panel: [PanelRight, "侧边栏", "Sidebar"],
+    message: [LayoutTemplate, "消息正文", "Message body"],
     "composer.environment": [
       Settings,
       "输入区环境配置",

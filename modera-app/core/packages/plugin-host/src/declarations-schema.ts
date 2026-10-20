@@ -105,9 +105,17 @@ export const declarationsSchema = z
               .object({
                 id,
                 slot: z.string().min(1).max(120),
+                messagePresentation: z.boolean().optional(),
                 description: z.string().max(1000).optional(),
               })
-              .strict(),
+              .strict()
+              .refine(
+                (entry) =>
+                  !entry.messagePresentation ||
+                  entry.slot === "panel" ||
+                  entry.slot === "ui.panel",
+                "Message presentation requires a panel UI declaration",
+              ),
           )
           .max(20)
           .optional(),

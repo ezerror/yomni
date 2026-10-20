@@ -19,6 +19,23 @@ export function validateDeclarations(
   contributions: PluginContributions | void,
 ): void {
   const declarations = manifest.declarations;
+  // Message mounting always needs a manifest opt-in, including legacy plugins
+  // that omit the declarations block entirely.
+  for (const contribution of contributions?.ui ?? []) {
+    if (
+      contribution.messagePresentation &&
+      !declarations?.provides?.ui?.some(
+        (entry) =>
+          entry.id === contribution.id &&
+          (entry.slot === "ui.panel" ? "panel" : entry.slot) ===
+            contribution.slot &&
+          entry.messagePresentation === true,
+      )
+    )
+      throw new Error(
+        `Undeclared message presentation: ${contribution.id}; add declarations.provides.ui.messagePresentation`,
+      );
+  }
   if (!declarations) return;
   const provides = declarations.provides;
   for (const [expected, actual, label] of [
@@ -59,7 +76,9 @@ export function validateDeclarations(
         !contributions?.ui?.some(
           (c) =>
             c.id === d.id &&
-            c.slot === (d.slot === "ui.panel" ? "panel" : d.slot),
+            c.slot === (d.slot === "ui.panel" ? "panel" : d.slot) &&
+            (c.messagePresentation === true) ===
+              (d.messagePresentation === true),
         ),
     )
   )

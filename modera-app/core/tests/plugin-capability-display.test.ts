@@ -69,3 +69,34 @@ it("shows provided and consumed declarations separately from required permission
   ])
     expect(output).toContain(text);
 });
+
+it.each([undefined, false, true])(
+  "shows message placement only from an explicit manifest declaration (%s)",
+  (messagePresentation) => {
+    const declared = {
+      ...manifest,
+      declarations: {
+        provides: {
+          ui: [
+            {
+              id: "example.review.panel",
+              slot: "ui.panel",
+              ...(messagePresentation !== undefined
+                ? { messagePresentation }
+                : {}),
+            },
+          ],
+        },
+      },
+    };
+    const badges = renderToStaticMarkup(
+      createElement(ExtensionPoints, { manifest: declared }),
+    );
+    const details = renderToStaticMarkup(
+      createElement(PluginCapabilities, { manifest: declared }),
+    );
+    expect(badges.includes("消息正文")).toBe(messagePresentation === true);
+    expect(details.includes("消息正文")).toBe(messagePresentation === true);
+    expect(badges).toContain("侧边栏");
+  },
+);

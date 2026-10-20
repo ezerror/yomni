@@ -40,6 +40,10 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
               {entries.map((entry) => (
                 <li key={entry.id}>
                   <code>{entry.id}</code>
+                  {"messagePresentation" in entry &&
+                    entry.messagePresentation === true && (
+                      <span>{zh ? " · 消息正文" : " · Message body"}</span>
+                    )}
                   {"title" in entry && typeof entry.title === "string" && (
                     <> — {entry.title}</>
                   )}

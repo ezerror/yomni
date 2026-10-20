@@ -35,7 +35,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "frontend.notification": 1,
   "extension.ui.panel": 1,
   "plugin.hostPanel": 1,
-  "plugin.hostPanel.message": 1,
+  "plugin.hostPanel.message": 2,
   "plugin.hostPanel.workspace": 1,
   "plugin.hostPanel.terminal": 1,
   "plugin.hostPanel.webPreview": 2,
