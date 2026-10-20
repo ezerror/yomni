@@ -1,5 +1,6 @@
 .mu-panel-tab-strip{display:flex;align-items:center;flex:1;min-width:0;gap:4px;overflow:hidden}
-.mu-panel-tab-viewport{display:flex;align-items:center;flex:1;min-width:0;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.mu-panel-tab-viewport{display:flex;align-items:center;flex:0 1 auto;min-width:0;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.mu-panel-tab-trailing{display:flex;align-items:center;flex:none}
 .mu-panel-tab-viewport::-webkit-scrollbar{display:none}
 .mu-panel-tab-viewport> *{flex:0 1 200px;min-width:64px;max-width:200px}
 .mu-panel-tab-viewport .mu-panel-dock-tab{min-width:0;width:100%;max-width:100%}

@@ -108,43 +108,45 @@ export function Pane({
       }
     >
       <PanelDockHeader>
-        <div className="panel-new">
-          <PanelDockAction
-            aria-label={zh ? "新建面板" : "New panel"}
-            aria-haspopup="menu"
-            aria-expanded={newOpen}
-            onClick={async (event) => {
-              panels.focusPane(id);
-              const anchor = event.currentTarget;
-              const bounds = anchor.getBoundingClientRect();
-              setNewOpen(true);
-              try {
-                const selected = await showPanelMenu({
-                  x: bounds.left,
-                  y: bounds.bottom + 6,
-                  width: 200,
-                  items: available.map((item) => ({
-                    id: item.id,
-                    icon: item.launcher!.icon ?? "box",
-                    label: localizeMetadata(item.launcher!, i18n.language)
-                      .title,
-                  })),
-                });
-                const item = available.find((item) => item.id === selected);
-                if (item)
-                  launch(
-                    item.id,
-                    localizeMetadata(item.launcher!, i18n.language).title,
-                  );
-              } finally {
-                setNewOpen(false);
-              }
-            }}
-          >
-            <Plus size={16} />
-          </PanelDockAction>
-        </div>
         <PanelTabStrip
+          trailingAction={
+            <div className="panel-new">
+              <PanelDockAction
+                aria-label={zh ? "新建面板" : "New panel"}
+                aria-haspopup="menu"
+                aria-expanded={newOpen}
+                onClick={async (event) => {
+                  panels.focusPane(id);
+                  const anchor = event.currentTarget;
+                  const bounds = anchor.getBoundingClientRect();
+                  setNewOpen(true);
+                  try {
+                    const selected = await showPanelMenu({
+                      x: bounds.left,
+                      y: bounds.bottom + 6,
+                      width: 200,
+                      items: available.map((item) => ({
+                        id: item.id,
+                        icon: item.launcher!.icon ?? "box",
+                        label: localizeMetadata(item.launcher!, i18n.language)
+                          .title,
+                      })),
+                    });
+                    const item = available.find((item) => item.id === selected);
+                    if (item)
+                      launch(
+                        item.id,
+                        localizeMetadata(item.launcher!, i18n.language).title,
+                      );
+                  } finally {
+                    setNewOpen(false);
+                  }
+                }}
+              >
+                <Plus size={16} />
+              </PanelDockAction>
+            </div>
+          }
           activeId={active}
           listLabel={zh ? "搜索标签页" : "Search tabs"}
           onOpenList={async (anchor) => {

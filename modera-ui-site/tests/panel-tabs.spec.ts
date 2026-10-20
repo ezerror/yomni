@@ -1,5 +1,27 @@
 import { test, expect } from "@playwright/test";
 
+test("list appears only when compressed and the add action follows tabs until space runs out", async ({ page }) => {
+  await page.goto("/tests/fixtures/panel-tabs.html");
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
+  const add = page.locator("[data-add]");
+  const right = await add.boundingBox();
+  await page.getByRole("button", { name: "One tab", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+  const single = await add.boundingBox();
+  expect(single!.x).toBeLessThan(right!.x);
+  const tab = await page.locator("[data-panel-tab-id]").boundingBox();
+  expect(single!.x - (tab!.x + tab!.width)).toBeLessThanOrEqual(5);
+  await page.getByRole("button", { name: "Resize", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add tab", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
+  const strip = await page.locator(".mu-panel-tab-strip").boundingBox();
+  const fixed = await add.boundingBox();
+  expect(Math.abs(fixed!.x + fixed!.width - strip!.x - strip!.width)).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Resize", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+});
+
 test("many tabs stay inside the group and reveal the active tab after selection and resize", async ({ page }) => {
   await page.goto("/tests/fixtures/panel-tabs.html");
   const strip = page.locator(".mu-panel-tab-viewport");

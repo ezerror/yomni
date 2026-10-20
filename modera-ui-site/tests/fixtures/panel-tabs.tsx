@@ -14,8 +14,10 @@ function Fixture() {
     <button onClick={() => setDark(value => !value)}>Theme</button>
     <button onClick={() => setNarrow(value => !value)}>Resize</button>
     <button onClick={() => setActive("0")}>First</button>
-    <div data-header style={{ display: "flex", width: narrow ? 260 : 640, background: "var(--mu-page)" }}>
-      <PanelTabStrip activeId={active} listLabel="Search tabs" onOpenList={() => setOpen(true)}>
+    <button onClick={() => setTabs(current => current.slice(0, 1))}>One tab</button>
+    <button onClick={() => setTabs(current => [...current, { id: String(current.length), label: `Added ${current.length}` }])}>Add tab</button>
+    <div data-header style={{ display: "flex", width: narrow ? 360 : 640, background: "var(--mu-page)" }}>
+      <PanelTabStrip activeId={active} listLabel="Search tabs" trailingAction={<button data-add>+</button>} onOpenList={() => setOpen(true)}>
         {tabs.map(tab => <div key={tab.id} data-panel-tab-id={tab.id}><PanelDockTab icon={<File size={16} />} title={tab.label} active={active === tab.id} onSelect={() => setActive(tab.id)} onClose={() => setTabs(current => current.filter(item => item.id !== tab.id))}>{tab.label}</PanelDockTab></div>)}
       </PanelTabStrip>
       <button data-tools>Tools</button>

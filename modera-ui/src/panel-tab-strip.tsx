@@ -5,13 +5,31 @@ import { Input } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 
 /** The list can be hosted in a native popup when a dock contains native views. */
-export function PanelTabStrip({ activeId, children, listLabel, onOpenList }: {
+export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trailingAction }: {
   activeId: string;
   children: ReactNode;
   listLabel: string;
+  trailingAction?: ReactNode;
   onOpenList(anchor: HTMLElement): void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trailing = useRef<HTMLDivElement>(null);
+  const [compressed, setCompressed] = useState(false);
+  const count = Children.count(children);
+  const preferredWidth = Math.max(0, count * 204 - 4);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const width = root.current?.clientWidth ?? 0;
+      const reserved = trailing.current?.offsetWidth ?? 0;
+      setCompressed(count > 0 && preferredWidth > width - reserved - (reserved ? 4 : 0) + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (root.current) observer.observe(root.current);
+    if (trailing.current) observer.observe(trailing.current);
+    return () => observer.disconnect();
+  }, [count, preferredWidth, trailingAction]);
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node) return;
@@ -28,10 +46,11 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList }: {
     observer.observe(node);
     for (const child of node.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [activeId, children]);
-  return <div className="mu-panel-tab-strip">
-    <Tooltip content={listLabel}><button type="button" disabled={!Children.count(children)} className="mu-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>
-    <div ref={viewport} className="mu-panel-tab-viewport" role="tablist" aria-label={listLabel}>{children}</div>
+  }, [activeId, children, compressed]);
+  return <div ref={root} className="mu-panel-tab-strip" data-compressed={compressed || undefined}>
+    {compressed && <Tooltip content={listLabel}><button type="button" className="mu-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}
+    <div ref={viewport} style={{ flexBasis: preferredWidth }} className="mu-panel-tab-viewport" role="tablist" aria-label={listLabel}>{children}</div>
+    {trailingAction && <div ref={trailing} className="mu-panel-tab-trailing">{trailingAction}</div>}
   </div>;
 }
 
