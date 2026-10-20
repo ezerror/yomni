@@ -61,8 +61,8 @@ export function ToolCard({
           : zh
             ? "已中断"
             : "Interrupted";
-  const fallback =
-    state === "failed" ? (
+  const imageProgress = isImageGenerationCall(call) && state !== "done";
+  const fallback = imageProgress ? null : state === "failed" ? (
       <div className="tool-failure">
         <AlertCircle size={18} />
         <div>
