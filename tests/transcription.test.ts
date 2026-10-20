@@ -10,11 +10,24 @@ afterEach(() => {
 const signal = new AbortController().signal;
 const context = { projectId: "p", sessionId: "s", runId: "audio", signal };
 async function plugin(values: Record<string, unknown> = {}) {
-  return (await activate({
+  let contributions: Awaited<ReturnType<typeof activate>>;
+  contributions = await activate({
     storagePath: "unused",
     signal,
     config: { read: async () => ({ values }) },
-  } as unknown as Parameters<typeof activate>[0]))!;
+    commands: (boundContext: typeof context) => ({
+      execute: async (id: string, input: unknown) => {
+        const command = contributions!.commands!.find(
+          (command) => command.id === id,
+        )!;
+        return command.run!(input, {
+          context: boundContext,
+          request: { id, locale: "zh-CN" },
+        } as any);
+      },
+    }),
+  } as unknown as Parameters<typeof activate>[0]);
+  return contributions!;
 }
 it("defaults to final-only recognition and cheap local cleanup", async () => {
   vi.spyOn(SpeechBackend.prototype, "ready").mockResolvedValue(true);
@@ -24,7 +37,7 @@ it("defaults to final-only recognition and cheap local cleanup", async () => {
   const contributions = await plugin();
   expect(
     await contributions.ui![0]!.render(
-      { id: "modera.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
+      { id: "pal.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
       context,
     ),
   ).toMatchObject({ audioInput: { realtime: false, optimize: true } });

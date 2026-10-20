@@ -6,33 +6,93 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
   let report: ((progress: InstallProgress) => void) | undefined;
   let fail: ((error: Error) => void) | undefined;
   let task: Promise<void> | undefined;
-  const install = vi.spyOn(SpeechBackend.prototype, "install").mockImplementation(async (_python, _signal, _source, update) => {
-    report = update;
-    await new Promise<void>((_resolve, reject) => { fail = reject; });
-  });
-  const ready = vi.spyOn(SpeechBackend.prototype, "ready").mockResolvedValue(false);
+  const install = vi
+    .spyOn(SpeechBackend.prototype, "install")
+    .mockImplementation(async (_python, _signal, _source, update) => {
+      report = update;
+      await new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      });
+    });
+  const ready = vi
+    .spyOn(SpeechBackend.prototype, "ready")
+    .mockResolvedValue(false);
   const signal = new AbortController().signal;
   const invalidateUi = vi.fn();
+  let contributions: Awaited<ReturnType<typeof activate>>;
   const host = {
-    storagePath: "unused", signal, invalidateUi,
+    storagePath: "unused",
+    signal,
+    invalidateUi,
     config: { read: async () => ({ values: {} }) },
-    runBackground: (_context: unknown, run: (signal: AbortSignal) => Promise<void>) => { task = run(signal); },
+    commands: (context: any) => ({
+      execute: (id: string, input: unknown) =>
+        contributions!.commands!.find((command) => command.id === id)!.run!(
+          input,
+          { context, request: { id, locale: "zh-CN" } } as any,
+        ),
+    }),
+    public: (context: any) => ({
+      tasks: {
+        submit: async (spec: any) => {
+          task = Promise.resolve(
+            contributions!.commands!.find(
+              (command) => command.id === spec.command,
+            )!.run!(spec.input, {
+              context,
+              request: { id: spec.command, locale: "zh-CN" },
+              task: { signal, update: vi.fn() },
+            } as any),
+          );
+          return { result: () => task };
+        },
+      },
+    }),
   } as unknown as Parameters<typeof activate>[0];
   try {
-    const contributions = await activate(host);
+    contributions = await activate(host);
     const ui = contributions!.ui![0]!;
     const context = { projectId: "p", sessionId: "", runId: "ui", signal };
-    const request = { projectId: "p", sessionId: "", id: ui.id, locale: "zh-CN" };
+    const request = {
+      projectId: "p",
+      sessionId: "",
+      id: ui.id,
+      locale: "zh-CN",
+    };
     await ui.act!({ id: "install" }, context, request);
-    report!({ stage: "download", file: "model.int8.onnx", completed: 42, total: 100 });
-    expect(await ui.render(request, context)).toMatchObject({ live: true, audioInput: { preparing: true, progress: { label: "下载语音模型", completed: 42, total: 100 } } });
+    report!({
+      stage: "download",
+      file: "model.int8.onnx",
+      completed: 42,
+      total: 100,
+    });
+    expect(await ui.render(request, context)).toMatchObject({
+      live: true,
+      audioInput: {
+        preparing: true,
+        progress: { label: "下载语音模型", completed: 42, total: 100 },
+      },
+    });
     fail!(new Error("fetch failed", { cause: { code: "ETIMEDOUT" } }));
-    await task;
-    expect(await ui.render(request, context)).toMatchObject({ live: false, audioInput: { preparing: false, error: "fetch failed (ETIMEDOUT)" } });
-    install.mockImplementation(async () => { ready.mockResolvedValue(true); });
+    await task!.catch(() => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await ui.render(request, context)).toMatchObject({
+      live: false,
+      audioInput: { preparing: false, error: "fetch failed (ETIMEDOUT)" },
+    });
+    install.mockImplementation(async () => {
+      ready.mockResolvedValue(true);
+    });
     await ui.act!({ id: "install" }, context, request);
-    await task;
-    expect(await ui.render(request, context)).toMatchObject({ audioInput: { ready: true, preparing: false, error: "" } });
+    await task!.catch(() => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await ui.render(request, context)).toMatchObject({
+      audioInput: { ready: true, preparing: false, error: "" },
+    });
     expect(invalidateUi).toHaveBeenCalled();
-  } finally { vi.restoreAllMocks(); }
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

@@ -1,6 +1,6 @@
 {
   "apiVersion": 1,
-  "id": "modera.voice-input",
+  "id": "pal.voice-input",
   "name": "Local Voice Input",
   "version": "0.1.1",
   "description": "Offline speech recognition with an on-demand SenseVoice CPU model.",
@@ -14,7 +14,9 @@
     "storage.read",
     "storage.write"
   ],
-  "extensions": ["conversation.composer"],
+  "extensions": [
+    "conversation.composer"
+  ],
   "locales": {
     "zh-CN": {
       "name": "本地语音输入",
@@ -26,7 +28,11 @@
       "type": "enum",
       "title": "Final recognition model",
       "default": "sensevoice",
-      "options": ["sensevoice", "zipformer-small", "zipformer-bilingual"],
+      "options": [
+        "sensevoice",
+        "zipformer-small",
+        "zipformer-bilingual"
+      ],
       "description": "SenseVoice: multilingual final recognition. Zipformer small: lightweight Chinese. Zipformer bilingual: Chinese and English. Download only the selected models.",
       "locales": {
         "zh-CN": {
@@ -51,7 +57,10 @@
       "type": "enum",
       "title": "Live recognition model",
       "default": "zipformer-small",
-      "options": ["zipformer-small", "zipformer-bilingual"],
+      "options": [
+        "zipformer-small",
+        "zipformer-bilingual"
+      ],
       "locales": {
         "zh-CN": {
           "title": "实时识别模型",
@@ -63,7 +72,11 @@
       "type": "enum",
       "title": "Text cleanup",
       "default": "basic",
-      "options": ["none", "basic", "ollama"],
+      "options": [
+        "none",
+        "basic",
+        "ollama"
+      ],
       "description": "Basic: conservative spacing cleanup without another model. Ollama: optional installed local text model, no cloud API.",
       "locales": {
         "zh-CN": {
@@ -89,22 +102,44 @@
       "type": "enum",
       "title": "Model download source",
       "default": "huggingface.co",
-      "options": ["huggingface.co", "hf-mirror.com"],
-      "locales": { "zh-CN": { "title": "模型下载源" } }
+      "options": [
+        "huggingface.co",
+        "hf-mirror.com"
+      ],
+      "locales": {
+        "zh-CN": {
+          "title": "模型下载源"
+        }
+      }
     },
     "pythonExecutable": {
       "type": "string",
       "title": "Python executable (3.10+)",
       "default": "python",
       "maxLength": 1000,
-      "locales": { "zh-CN": { "title": "Python 可执行文件（3.10+）" } }
+      "locales": {
+        "zh-CN": {
+          "title": "Python 可执行文件（3.10+）"
+        }
+      }
     },
     "language": {
       "type": "enum",
       "title": "Recognition language",
       "default": "auto",
-      "options": ["auto", "zh", "en", "yue", "ja", "ko"],
-      "locales": { "zh-CN": { "title": "识别语言" } }
+      "options": [
+        "auto",
+        "zh",
+        "en",
+        "yue",
+        "ja",
+        "ko"
+      ],
+      "locales": {
+        "zh-CN": {
+          "title": "识别语言"
+        }
+      }
     },
     "threads": {
       "type": "number",
@@ -112,8 +147,175 @@
       "default": 2,
       "minimum": 1,
       "maximum": 8,
-      "locales": { "zh-CN": { "title": "CPU 线程数" } }
+      "locales": {
+        "zh-CN": {
+          "title": "CPU 线程数"
+        }
+      }
     }
   },
-  "contributions": ["composer"]
+  "contributions": [
+    "composer"
+  ],
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.voice-input.status",
+          "title": "读取语音状态",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "storage.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.voice-input.install",
+          "title": "准备语音模型",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "audio.record",
+            "process.spawn",
+            "network.fetch",
+            "storage.read",
+            "storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.voice-input.install.run",
+          "title": "安装语音模型",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "audio.record",
+            "process.spawn",
+            "network.fetch",
+            "storage.read",
+            "storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.voice-input.transcribe",
+          "title": "转写录音",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "audio.record",
+            "process.spawn",
+            "network.fetch",
+            "storage.read",
+            "storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locale",
+              "query"
+            ],
+            "properties": {
+              "locale": {
+                "type": "string",
+                "maxLength": 30
+              },
+              "query": {
+                "type": "string",
+                "maxLength": 1000000
+              },
+              "audioTask": {
+                "type": "string",
+                "enum": [
+                  "transcribe",
+                  "polish"
+                ]
+              },
+              "audio": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mimeType",
+                  "base64"
+                ],
+                "properties": {
+                  "mimeType": {
+                    "const": "audio/wav"
+                  },
+                  "base64": {
+                    "type": "string",
+                    "maxLength": 5120060,
+                    "minLength": 60,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                  }
+                }
+              },
+              "audioSession": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "operation"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "operation": {
+                    "enum": [
+                      "chunk",
+                      "close"
+                    ]
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.voice-input.microphone",
+          "slot": "conversation.composer"
+        }
+      ]
+    },
+    "consumes": {
+      "host": [
+        {
+          "id": "pal.tasks",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "plugin.declarations": 1,
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "context.public": 1,
+    "pal.tasks.submit": 1
+  }
 }
