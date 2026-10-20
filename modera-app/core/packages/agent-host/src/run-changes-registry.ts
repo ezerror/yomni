@@ -145,7 +145,6 @@ export class RunChangesRegistry {
                     !file.path ||
                     file.path.length > 2000 ||
                     (file.resource?.length ?? 0) > 4000 ||
-                    (file.previewResource?.length ?? 0) > 4000 ||
                     !["added", "modified", "deleted"].includes(file.status) ||
                     !Number.isSafeInteger(file.added) ||
                     file.added < 0 ||

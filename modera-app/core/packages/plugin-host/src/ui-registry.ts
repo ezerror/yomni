@@ -383,6 +383,14 @@ export class UiRegistry {
     signal: AbortSignal,
   ): () => void {
     const contribution = { ...input };
+    if (
+      contribution.messagePresentation !== undefined &&
+      (typeof contribution.messagePresentation !== "boolean" ||
+        contribution.slot !== "panel" ||
+        !contribution.hostRenderer ||
+        !!contribution.nativeCapabilities?.length)
+    )
+      throw new Error("Message presentation requires a trusted panel renderer");
     if (contribution.restoreVersion !== undefined) {
       contribution.restoreVersion = z
         .number()
@@ -851,6 +859,7 @@ export class UiRegistry {
             accepts,
             frontend,
             hostRenderer,
+            messagePresentation,
             restoreVersion,
             nativeCapabilities,
             audioInput,
@@ -892,6 +901,7 @@ export class UiRegistry {
           slot,
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
+          ...(messagePresentation ? { messagePresentation } : {}),
           ...(restoreVersion ? { restoreVersion } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
           ...(audioInput ? { audioInput } : {}),
@@ -1182,6 +1192,8 @@ export class UiRegistry {
     const entry = this.entries.get(request.id);
     if (!entry || !this.available(entry.owner, context.projectId))
       throw new Error("UI contribution unavailable");
+    if (request.presentation && !entry.contribution.messagePresentation)
+      throw new Error("Message presentation unavailable");
     if (
       request.tool &&
       !entry.contribution.toolNames?.includes(request.tool.name)

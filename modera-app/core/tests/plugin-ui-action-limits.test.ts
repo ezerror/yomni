@@ -8,6 +8,52 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+test("message presentation requires a trusted opt-in and preserves the request mode", async () => {
+  const contribution = {
+    id: "example.review.panel",
+    slot: "panel" as const,
+    hostRenderer: "review",
+    messagePresentation: true,
+    requiredPermissions: [],
+    render: async (request: { presentation?: "message" }) => ({
+      title: "Review",
+      children: [],
+      data: request.presentation,
+    }),
+  };
+  const registry = new UiRegistry(() => true);
+  registry.register("example.review", contribution, context.signal);
+  expect(registry.list("project")[0]?.messagePresentation).toBe(true);
+  const request = {
+    id: contribution.id,
+    sessionId: context.sessionId,
+    locale: "en",
+    presentation: "message" as const,
+  };
+  expect((await registry.request(request, context)).data).toBe("message");
+  const { hostRenderer: _hostRenderer, ...withoutHostRenderer } = contribution;
+  for (const invalid of [
+    withoutHostRenderer,
+    { ...contribution, slot: "conversation.header" as const },
+  ]) {
+    expect(() =>
+      new UiRegistry(() => true).register(
+        "example.review",
+        invalid,
+        context.signal,
+      ),
+    ).toThrow("Message presentation");
+  }
+  const ordinary = new UiRegistry(() => true);
+  ordinary.register(
+    "example.review",
+    { ...contribution, messagePresentation: false },
+    context.signal,
+  );
+  await expect(ordinary.request(request, context)).rejects.toThrow(
+    "Message presentation unavailable",
+  );
+});
 test("conversation views are frontend workbench opt-ins with copied metadata", () => {
   const registry = new UiRegistry(() => true);
   const metadata = { title: "Graph", locales: { "zh-CN": { title: "图" } } };
@@ -118,7 +164,11 @@ test("dense data views use immutable opt-in budgets without widening default con
     render: async () => ({ title: "Graph", data, children: [] }),
   };
   registry.register("example.graph", contribution, context.signal);
-  const request = { id: contribution.id, sessionId: "", locale: "en" };
+  const request = {
+    id: contribution.id,
+    sessionId: "",
+    locale: "en",
+  };
   await expect(registry.request(request, context)).rejects.toThrow("complex");
   const limits = { maxChars: 6000000, maxValues: 40000 };
   registry.register(

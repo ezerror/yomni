@@ -1,4 +1,5 @@
 import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
+import { attachmentsFromChanges } from "../../shared/plugin-message-attachments";
 import { randomUUID } from "node:crypto";
 import {
   ModelLimitError,
@@ -266,6 +267,7 @@ export class RunExecutionService {
       const goalComplete =
         input.executionMode === "goal" &&
         goalCompletionSignal(projection.content);
+      const completedChanges = changes ? await finishChanges() : undefined;
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         role: "assistant",
@@ -280,7 +282,12 @@ export class RunExecutionService {
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
         metrics: projection.metrics.snapshot(),
         outcome: "completed",
-        ...(changes ? { changes: await finishChanges() } : {}),
+        ...(completedChanges
+          ? {
+              changes: completedChanges,
+              uiAttachments: attachmentsFromChanges(completedChanges),
+            }
+          : {}),
         ...(projection.phase ? { phase: projection.phase } : {}),
       };
       const startMessage = [...messages]
@@ -363,7 +370,12 @@ export class RunExecutionService {
               createdAt: new Date().toISOString(),
               metrics: projection.metrics.snapshot(),
               outcome: cancelled ? "cancelled" : "failed",
-              ...(changeSummaries ? { changes: changeSummaries } : {}),
+              ...(changeSummaries
+                ? {
+                    changes: changeSummaries,
+                    uiAttachments: attachmentsFromChanges(changeSummaries),
+                  }
+                : {}),
               ...(projection.phase ? { phase: projection.phase } : {}),
             } satisfies ChatMessage)
           : undefined;

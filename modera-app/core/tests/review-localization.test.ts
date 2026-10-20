@@ -33,11 +33,9 @@ it("host i18next uses the shared hierarchy and keeps an English region preferenc
   const { i18n } = await import("../apps/desktop/src/renderer/src/i18n");
   await i18n.changeLanguage("en-AU");
   expect(i18n.language).toBe("en-AU");
-  expect(i18n.t("review.summary.view")).toBe("View changes");
-  expect(i18n.t("review.summary.edited", { count: 1 })).toBe("Edited 1 file");
-  expect(i18n.t("review.summary.edited", { count: 2 })).toBe("Edited 2 files");
+  expect(i18n.t("sidebarSections.save")).toBe("Save");
   await i18n.changeLanguage("zh-Hant-TW");
-  expect(i18n.t("review.summary.view")).toBe("查看变更");
+  expect(i18n.t("sidebarSections.save")).toBe("保存");
   await i18n.changeLanguage("fr-CA");
-  expect(i18n.t("review.summary.view")).toBe("View changes");
+  expect(i18n.t("sidebarSections.save")).toBe("Save");
 });

@@ -222,7 +222,7 @@ export function HostPanelRenderer({
               : {}),
             snapshot: async () => ({
               locale: request.locale,
-              slot: "panel",
+              slot: request.presentation ?? "panel",
               view: (await window.modera.plugins.hostPanelCall(
                 opened.token,
                 "snapshot",
@@ -395,7 +395,7 @@ export function HostPanelRenderer({
           }
           snapshot={{
             locale: request.locale,
-            slot: "panel",
+            slot: request.presentation ?? "panel",
             view: entry.view,
             theme,
           }}
@@ -493,7 +493,7 @@ function HostPanelInstance({
       ref={attach}
       data-host-plugin-panel={entry.key}
       style={{
-        height: "100%",
+        height: snapshot.slot === "message" ? "auto" : "100%",
         position: "relative",
         display: visible ? "block" : "none",
       }}

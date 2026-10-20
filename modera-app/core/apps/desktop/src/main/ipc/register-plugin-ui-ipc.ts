@@ -28,6 +28,7 @@ const requestSchema = z
   .object({
     id: z.string().min(1).max(200),
     resource: z.string().max(4000).optional(),
+    presentation: z.literal("message").optional(),
     toolCallId: z.string().min(1).max(200).optional(),
     approvalId: z.string().uuid().optional(),
     sessionId: z.union([z.string().uuid(), z.literal("")]),
@@ -701,6 +702,8 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (descriptor?.slot !== "panel" || !descriptor.hostRenderer)
       throw new Error("Host panel unavailable");
+    if (request.presentation && !descriptor.messagePresentation)
+      throw new Error("Message presentation unavailable");
     await plugins.hostRenderer(
       descriptor.owner,
       projectId,
@@ -717,6 +720,7 @@ export function registerPluginUiIpc(
       locale: request.locale,
       projectId,
       ...(request.resource ? { resource: request.resource } : {}),
+      ...(request.presentation ? { presentation: request.presentation } : {}),
     };
     const context = {
       projectId,
@@ -868,6 +872,8 @@ export function registerPluginUiIpc(
         (item) => item.id === panel.request.id && item.owner === panel.owner,
       );
     if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
+    if (panel.request.presentation && !descriptor.messagePresentation)
+      throw new Error("Message presentation unavailable");
     const signal = AbortSignal.any([
       panel.controller.signal,
       AbortSignal.timeout(

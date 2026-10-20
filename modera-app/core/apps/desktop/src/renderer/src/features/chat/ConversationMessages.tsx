@@ -1,7 +1,3 @@
-import {
-  generatedImageResult,
-  withoutGeneratedArtifacts,
-} from "./generated-image-results";
 import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
@@ -27,7 +23,8 @@ import {
 export { groupTurns } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
-import { TurnChanges } from "./TurnChanges";
+import { PluginMessageAttachments } from "../plugin-ui/PluginMessageAttachments";
+import { messagePluginAttachments } from "../../../../shared/plugin-message-attachments";
 import { extractProposedPlan } from "./plan-document";
 import { planDocumentTitle } from "./plan-document";
 import { PlanActions } from "./PlanDocument";
@@ -302,24 +299,10 @@ const ProcessTurn = memo(function ProcessTurn({
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
   );
-  const turnChanges = steps
-    .flatMap((message) => message.changes ?? [])
-    .map((summary) =>
-      withoutGeneratedArtifacts(
-        summary,
-        [...results.values()].flatMap((message) => {
-          const result = generatedImageResult(message);
-          return result ? [result.path] : [];
-        }),
-      ),
-    )
-    .filter((summary): summary is NonNullable<typeof summary> => !!summary)
-    .map((summary) => (
-      <TurnChanges
-        key={`${summary.owner}:${summary.runId}`}
-        summary={summary}
-      />
-    ));
+  const attachments = steps.flatMap(messagePluginAttachments);
+  const turnAttachments = attachments.length ? (
+    <PluginMessageAttachments items={attachments} />
+  ) : undefined;
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
   const elapsed = useProcessElapsed({
@@ -523,7 +506,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 onQuote={onQuote}
                 bookmarks={bookmarks}
                 deletion={deletion}
-                after={turnChanges}
+                after={turnAttachments}
               />
             </div>
           </section>
@@ -536,14 +519,14 @@ const ProcessTurn = memo(function ProcessTurn({
             onQuote={onQuote}
             bookmarks={bookmarks}
             deletion={deletion}
-            after={turnChanges}
+            after={turnAttachments}
           />
         ))}
       {live?.content && liveFinalAnswer && (
         <MessageView
           message={{ ...live, thinking: "" }}
           live={running}
-          after={!final?.content ? turnChanges : undefined}
+          after={!final?.content ? turnAttachments : undefined}
         />
       )}
       <ConversationImages
@@ -554,7 +537,9 @@ const ProcessTurn = memo(function ProcessTurn({
         running={running}
         zh={zh}
       />
-      {!final?.content && !(live?.content && liveFinalAnswer) && turnChanges}
+      {!final?.content &&
+        !(live?.content && liveFinalAnswer) &&
+        turnAttachments}
     </div>
   );
 });

@@ -63,6 +63,7 @@ export interface ChatMessage {
   readonly delegationReport?: import("./plugin-delegation").DelegationReportSource;
   /** Host presentation metadata; never injected into model messages. */
   readonly changes?: readonly import("./run-changes").RunChangesSummary[];
+  readonly uiAttachments?: readonly import("./plugin-ui").PluginMessageAttachment[];
   /** Scheduling hint while in pendingInputs; legacy values remain readable. */
   readonly queueTiming?: "safe-boundary" | "after-turn" | "steer";
   readonly queueFailure?: {

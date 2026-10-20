@@ -22,14 +22,11 @@ const harness = await build({
       import {createRoot} from "react-dom/client";
       import {UiProvider} from "@modera/ui";
       import "@modera/ui/styles.css";
-      import {TurnChanges} from "./core/apps/desktop/src/renderer/src/features/chat/TurnChanges";
+      import {PluginMessageAttachments} from "./core/apps/desktop/src/renderer/src/features/plugin-ui/PluginMessageAttachments";
       const root=createRoot(document.getElementById("app"));
       window.opens=[]; window.mounts=0; window.closes=0;
       window.render=(theme="light")=>root.render(React.createElement(UiProvider,{theme,density:"compact",motion:"reduced"},
-        React.createElement(TurnChanges,{summary:{owner:"pal.git",panelId:"pal.git.panel",resource:"turn",runId:"run",added:2,removed:1,files:[
-          {path:"src/features/chat/example.ts",status:"modified",added:1,removed:1,resource:"file",previewResource:JSON.stringify({runId:"run",path:"src/features/chat/example.ts",preview:true})},
-          {path:"index.html",status:"added",added:1,removed:0}
-        ]}})));
+        React.createElement(PluginMessageAttachments,{items:[{owner:"pal.git",id:"pal.git.panel",resource:'{"runId":"run"}'}]})));
       window.render(); window.ready=true;
     `,
   },
@@ -68,16 +65,18 @@ const harness = await build({
             const [root,setRoot]=useState(null),[Component,setComponent]=useState(null);
             const {theme}=useUi();
             useEffect(()=>{let alive=true;window.mounts++;pending.then(c=>{if(alive)setComponent(()=>c)});return()=>{alive=false;window.closes++}},[]);
-            const data={preview:true,selected:{path:JSON.parse(request.resource).path,status:"modified",added:1,removed:1,before:"const value = 1;\\n",after:"const value = 2; // "+"x".repeat(160)+"\\n"}};
+            const preview={preview:true,selected:{path:"src/features/chat/example.ts",status:"modified",added:1,removed:1,before:"const value = 1;\\n",after:"const value = 2; // "+"x".repeat(160)+"\\n"}};
+            const data={runId:"run",added:2,removed:1,files:[{path:"src/features/chat/example.ts",status:"modified",added:1,removed:1},{path:"index.html",status:"added",added:1,removed:0}]};
+            const [api]=useState(()=>({commands:{execute:async(id,args)=>{if(id.endsWith(".preview"))return preview;window.opens.push([id,args]);}},toast:{show:async()=>{}}}));
             const colors=theme==="dark"?{page:"#18181b",card:"#222225",ink:"#e4e4e7",muted:"#a1a1aa",line:"#343438",soft:"#2a2a30"}:{page:"#fff",card:"#f8f9fb",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
             return React.createElement("div",{style:{height:"100%"},ref:el=>{if(el&&!el.shadowRoot)setRoot(el.attachShadow({mode:"open"}))}},
-              root&&createPortal(Component?React.createElement(Component,{snapshot:{locale:"zh-CN",slot:"panel",theme:{mode:theme,colors},view:{title:"",children:[],data}}}):loadingFallback,root));
+              root&&createPortal(Component?React.createElement(Component,{api,snapshot:{locale:"zh-CN",slot:"message",theme:{mode:theme,colors},view:{title:"",children:[],data}}}):loadingFallback,root));
           }
         `
             : args.path === "react-i18next"
               ? `export const useTranslation=()=>({i18n:{language:"en"},t:(key,v={})=>({"review.summary.edited":"Edited "+v.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes"}[key]??key)});`
               : args.path.endsWith("PluginUiProvider")
-                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"panel",hostRenderer:"review"}]});`
+                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:window.disabled?[]:[{id:"pal.git.panel",owner:"pal.git",slot:"panel",hostRenderer:"review",messagePresentation:true}]});`
                 : `export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});`,
         }));
       },
@@ -142,15 +141,14 @@ try {
   await page.screenshot({ path: "artifacts/desktop/turn-diff-hover/dark.png" });
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.closes)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.closes)).toBe(0);
   await row.focus();
   await expect(popup).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(popup).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
-    "pal.git.panel",
-    "Turn changes",
-    "file",
+    "pal.git.review.open",
+    { runId: "run", path: "src/features/chat/example.ts" },
   ]);
   await page.setViewportSize({ width: 400, height: 560 });
   await page.mouse.move(0, 0);
@@ -160,6 +158,12 @@ try {
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 400);
   await page.mouse.move(0, 0);
   await expect(popup).toHaveCount(0);
+  await page.evaluate(() => {
+    window.disabled = true;
+    window.render();
+  });
+  await expect(row).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.closes)).toBe(1);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: shipped diff, hover transfer, theme switch, ShadowRoot, Escape, keyboard open, narrow viewport and unmount",

@@ -2,8 +2,6 @@
 export interface RunChangedFile {
   readonly path: string;
   readonly resource?: string;
-  /** Optional opaque resource for the provider's lightweight hover panel. */
-  readonly previewResource?: string;
   readonly status: "added" | "modified" | "deleted";
   readonly added: number;
   readonly removed: number;

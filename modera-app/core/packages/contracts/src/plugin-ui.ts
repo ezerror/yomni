@@ -263,6 +263,8 @@ export interface PluginUiDescriptor {
   frontend?: string;
   /** Named host React module. Available only to trusted bundled plugins. */
   hostRenderer?: string;
+  /** Opt-in to rendering this provider's resource as a message attachment. */
+  messagePresentation?: boolean;
   /** Opt-in action shown in the empty sidebar launcher. */
   launcher?: {
     image?: string;
@@ -296,6 +298,8 @@ export interface PluginUiDescriptor {
   icon?: "checklist" | "box";
 }
 export interface PluginUiRequest {
+  /** Host-selected presentation; does not grant additional authority. */
+  presentation?: "message";
   /** Project-scoped workbench requests use an empty sessionId, without creating a conversation. */
   projectId?: string;
   resource?: string;
@@ -306,6 +310,12 @@ export interface PluginUiRequest {
   locale: string;
   tool?: { name: string; input: unknown; result?: string };
   action?: { id: string; value?: string };
+}
+/** Opaque provider-owned content, rendered outside the message's Markdown. */
+export interface PluginMessageAttachment {
+  readonly owner: string;
+  readonly id: string;
+  readonly resource: string;
 }
 /** Props passed directly to a trusted plugin's React tool renderer. */
 export interface PluginToolRendererProps {
