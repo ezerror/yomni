@@ -19,7 +19,7 @@
   vertical-align: -1px;
 }
 .mu-file-reference:hover > span {
-  text-decoration: underline;
+  text-decoration: underline dashed;
   text-underline-offset: 3px;
 }
 .mu-file-reference:focus-visible {
