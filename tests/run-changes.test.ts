@@ -301,11 +301,37 @@ it("review command returns complete historical before/after for added, edited an
   expect(preview.preview).toBe(true);
   expect(preview.selected).toMatchObject(expected[0]!);
   expect(preview).not.toHaveProperty("overview");
-  expect(JSON.parse(changes.summary(await changes.load(context(), "run")).files[0].previewResource!))
-    .toMatchObject({ runId: "run", preview: true });
+  const card = await new ReviewCommands(changes).card(
+    { runId: "run" },
+    execution,
+  );
+  expect(card.files.map((file) => file.path)).toEqual(
+    result.files.map((file) => file.path),
+  );
+  expect(
+    card.files.every((file) => !("before" in file) && !("after" in file)),
+  ).toBe(true);
   expect(
     result.files.every((file) => !("before" in file) && !("after" in file)),
   ).toBe(true);
+});
+
+it("keeps user images but excludes reserved generated artifacts from the message card", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const capture = (await changes.begin(context()))!;
+  const folder = "generated-images/12345678-1234-1234-1234-123456789abc";
+  await mkdir(join(workspace, folder), { recursive: true });
+  await writeFile(join(workspace, folder, "metadata.json"), "{}\n");
+  await writeFile(join(workspace, "cover.png"), "user image");
+  await capture.finish(signal());
+  const card = await new ReviewCommands(changes).card({ runId: "run" }, {
+    context: context(),
+    request: {},
+    commands: {},
+  } as PluginCommandExecution);
+  expect(card.files.map((file) => file.path)).toEqual(["cover.png"]);
+  expect(card.added).toBe(card.files[0]!.added);
+  expect(card.removed).toBe(card.files[0]!.removed);
 });
 
 it("enters branch selection without comparing an empty ref and honors remote HEAD", async () => {

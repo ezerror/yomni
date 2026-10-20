@@ -12,10 +12,24 @@ export const activate: PluginModule["activate"] = async (host) => {
       pal.commands.register({
         ...definition,
         visibility: definition.visibility as "public" | "private",
-        run: (input, execution) =>
-          definition.id === "pal.git.review.patch"
+        run: async (input, execution) => {
+          if (definition.id === "pal.git.review.preview")
+            return commands.preview(input as ReviewInput, execution);
+          if (definition.id === "pal.git.review.open") {
+            const { runId, path } = input as ReviewInput;
+            if (!runId || !host.panels)
+              throw new Error("Review navigation unavailable");
+            await host.panels.open(
+              "pal.git.panel",
+              JSON.stringify({ runId, ...(path ? { path } : {}) }),
+              execution.context,
+            );
+            return { opened: true };
+          }
+          return definition.id === "pal.git.review.patch"
             ? commands.patch(input as ReviewInput, execution)
-            : commands.load(input as ReviewInput, execution),
+            : commands.load(input as ReviewInput, execution);
+        },
       });
     }
     registerReviewPanel(pal, commands);

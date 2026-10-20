@@ -329,11 +329,6 @@ export class WorkspaceChangeReview {
         }) => ({
           ...file,
           resource: JSON.stringify({ runId: review.runId, path: file.path }),
-          previewResource: JSON.stringify({
-            runId: review.runId,
-            path: file.path,
-            preview: true,
-          }),
         }),
       ),
       added: review.added,
@@ -433,13 +428,21 @@ export class WorkspaceChangeReview {
     const [numbers, statusOutput, untracked] = await Promise.all([
       git(root, command("--numstat"), context.signal),
       git(root, command("--name-status"), context.signal),
-      !targetRef ? git(root, ["ls-files", "-z", "--others", "--exclude-standard"], context.signal) : "",
+      !targetRef
+        ? git(
+            root,
+            ["ls-files", "-z", "--others", "--exclude-standard"],
+            context.signal,
+          )
+        : "",
     ]);
     const statuses = statusOutput.split("\0");
     const kinds = new Map<string, string>();
     for (let i = 0; i < statuses.length - 1; i += 2)
       kinds.set(statuses[i + 1]!, statuses[i]!);
-    const paths = [...new Set([...kinds.keys(), ...untracked.split("\0").filter(Boolean)])];
+    const paths = [
+      ...new Set([...kinds.keys(), ...untracked.split("\0").filter(Boolean)]),
+    ];
     const files: ChangedFile[] = [];
     const stats = new Map(
       numbers

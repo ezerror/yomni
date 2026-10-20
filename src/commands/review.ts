@@ -1,7 +1,11 @@
 import { createTwoFilesPatch } from "diff";
 import type { PluginCommandExecution } from "@pal/plugin-sdk";
 import { withCommands } from "../adapters/host";
-import { WorkspaceChangeReview, type ChangeReview, type ChangedFile } from "../run-changes";
+import {
+  WorkspaceChangeReview,
+  type ChangeReview,
+  type ChangedFile,
+} from "../run-changes";
 import { repository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 export interface ReviewInput {
@@ -11,14 +15,39 @@ export interface ReviewInput {
 }
 export class ReviewCommands {
   constructor(private readonly changes: WorkspaceChangeReview) {}
+  async card(input: ReviewInput, execution: PluginCommandExecution) {
+    if (!input.runId) throw new Error("Missing turn resource");
+    const review = await this.changes.load(execution.context, input.runId);
+    execution.context.signal.throwIfAborted();
+    const summary = this.changes.summary(review);
+    // These reserved paths belonged to legacy generated-image artifacts.
+    const files = summary.files.filter(
+      (file) =>
+        !/^generated-images\/[0-9a-f-]{36}\/(?:image\.(?:png|jpg)|metadata\.json)$/.test(
+          file.path.replaceAll("\\", "/"),
+        ),
+    );
+    return {
+      ...summary,
+      runId: review.runId,
+      files,
+      added: files.reduce((total, file) => total + file.added, 0),
+      removed: files.reduce((total, file) => total + file.removed, 0),
+    };
+  }
   /** Hover only reads the captured turn; it never queries the working tree. */
   async preview(input: ReviewInput, execution: PluginCommandExecution) {
-    if (!input.runId || !input.path) throw new Error("Missing preview resource");
+    if (!input.runId || !input.path)
+      throw new Error("Missing preview resource");
     const review = await this.changes.load(execution.context, input.runId);
     execution.context.signal.throwIfAborted();
     const file = review.files.find((item) => item.path === input.path);
     if (!file) return { preview: true };
-    const { beforeImage: _beforeImage, afterImage: _afterImage, ...selected } = file;
+    const {
+      beforeImage: _beforeImage,
+      afterImage: _afterImage,
+      ...selected
+    } = file;
     const text = (file.before ?? "") + (file.after ?? "");
     if (text.length > 300_000 || text.split("\n").length > 6_000) {
       return {
@@ -46,8 +75,10 @@ export class ReviewCommands {
       const optionsPending = reviewOptions(context, root);
       void optionsPending.catch(() => {});
       // Only branch/commit comparisons require refs before loading data.
-      const options = input.scope?.kind === "branch" || input.scope?.kind === "commit"
-        ? await optionsPending : undefined;
+      const options =
+        input.scope?.kind === "branch" || input.scope?.kind === "commit"
+          ? await optionsPending
+          : undefined;
       context.signal.throwIfAborted();
       let scope = input.scope ?? {
         kind: runId || !root ? "turn" : "uncommitted",
@@ -109,9 +140,9 @@ export class ReviewCommands {
         const { beforeImage, afterImage, ...metadata } = selected;
         selected = { ...metadata, unavailable: "budget" };
       }
-      const complete = (contents as (ChangedFile | undefined)[] | undefined)?.filter(
-        (file): file is ChangedFile => !!file,
-      );
+      const complete = (
+        contents as (ChangedFile | undefined)[] | undefined
+      )?.filter((file): file is ChangedFile => !!file);
       const overview =
         complete &&
         complete.reduce(
@@ -126,7 +157,7 @@ export class ReviewCommands {
           2 * 1024 * 1024
           ? complete
           : undefined;
-      const resolvedOptions = options ?? await optionsPending;
+      const resolvedOptions = options ?? (await optionsPending);
       context.signal.throwIfAborted();
       return {
         mode: review.runId ? "turn" : "workspace",

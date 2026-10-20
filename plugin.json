@@ -41,7 +41,9 @@
     "plugin.process.commands": 2,
     "plugin.runChanges.commands": 1,
     "frontend.commands.isAvailable": 1,
-    "host.files.navigation": 1
+    "host.files.navigation": 1,
+    "plugin.hostPanel.message": 1,
+    "context.panels": 1
   },
   "declarations": {
     "provides": {
@@ -128,6 +130,54 @@
               }
             },
             "required": ["path"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.preview",
+          "title": "预览轮次文件差异",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": ["runId", "path"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.open",
+          "title": "打开轮次变更审查",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": ["runId"],
             "additionalProperties": false
           }
         }

@@ -11,6 +11,7 @@ export function registerReviewPanel(
     slot: "ui.panel",
     scope: "conversation",
     hostRenderer: "review",
+    messagePresentation: true,
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),
@@ -43,9 +44,11 @@ export function registerReviewPanel(
         title: reviewTranslator(request.locale)("review.title"),
         children: [],
         data:
-          resource?.preview === true
-            ? await commands.preview(resource, execution)
-            : await commands.load({}, execution),
+          request.presentation === "message"
+            ? await commands.card(resource ?? {}, execution)
+            : resource?.preview === true
+              ? await commands.preview(resource, execution)
+              : await commands.load({}, execution),
       };
     },
   });

@@ -1,5 +1,18 @@
 import type { ReviewMessages } from "./index";
 export const zhCN: ReviewMessages = {
+  "review.summary.label": "本轮文件变更",
+  "review.summary.single": "已编辑 $",
+  "review.summary.edited_one": "已编辑 $ 个文件",
+  "review.summary.edited_other": "已编辑 $ 个文件",
+  "review.summary.view": "查看变更",
+  "review.summary.incomplete": "部分变更未记录。",
+  "review.summary.collapse": "收起文件",
+  "review.summary.more_one": "再显示 $ 个文件",
+  "review.summary.more_other": "再显示 $ 个文件",
+  "review.summary.loading": "正在加载差异…",
+  "review.summary.previewFailed": "暂时无法预览，请点击文件查看变更。",
+  "review.summary.openFailed": "暂时无法打开变更审查。",
+
   "review.diff.unchanged": "$ 行未变",
   "review.scope.lastTurn": "最近一轮",
   "review.scope.uncommitted": "未提交",

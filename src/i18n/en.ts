@@ -1,4 +1,18 @@
 export const en = {
+  "review.summary.label": "Files changed this turn",
+  "review.summary.single": "Edited $",
+  "review.summary.edited_one": "Edited $ file",
+  "review.summary.edited_other": "Edited $ files",
+  "review.summary.view": "View changes",
+  "review.summary.incomplete": "Some changes were not recorded.",
+  "review.summary.collapse": "Collapse files",
+  "review.summary.more_one": "Show $ more file",
+  "review.summary.more_other": "Show $ more files",
+  "review.summary.loading": "Loading diff…",
+  "review.summary.previewFailed":
+    "Preview unavailable. Open the file to review changes.",
+  "review.summary.openFailed": "Could not open changes.",
+
   "review.diff.unchanged": "$ unchanged lines",
   "review.scope.lastTurn": "Last turn",
   "review.scope.uncommitted": "Uncommitted",
