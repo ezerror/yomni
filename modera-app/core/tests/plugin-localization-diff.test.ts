@@ -14,6 +14,10 @@ it("static metadata survives manifest parsing, supports locale fallback and keep
   expect(localizeMetadata(tool, "en").id).toBe(tool.id);
   expect(localizeMetadata(tool, "en").inputSchema).toBe(tool.inputSchema);
   expect(localizeMetadata(tool, "zh-CN").description).toContain("按行读取");
+  for (const definition of parsed.tools!) {
+    expect(localizeMetadata(definition, "zh-CN").title).toBe(definition.title);
+    expect(localizeMetadata(definition, "en-US").title).toBe(definition.locales?.en?.title);
+  }
 });
 it("diff supports create/replace, line offsets, repeated lines and bounded large inputs", () => {
   expect(lineDiff("", "a\nb\nc\n")).toMatchObject({ added: 3, removed: 0 });

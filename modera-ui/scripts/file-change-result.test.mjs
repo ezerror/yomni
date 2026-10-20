@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AgentToolOutput } from "../dist/agent-tool-results.js";
+import { PierreFileIcon } from "../dist/pierre-file-icon.js";
+import { ToolExecution } from "../dist/tool-execution.js";
 
 const render = (name, value, kind = "edit") => renderToStaticMarkup(
   createElement(AgentToolOutput, { name, kind, value }),
@@ -42,4 +44,14 @@ test("unknown edit output keeps JSON fallback and file reads keep their layout",
   const read = render("filesystem_read", { path: "read.txt", content: "body", startLine: 1 }, "file");
   assert.match(read, /mu-filesystem-source/);
   assert.doesNotMatch(read, /mu-agent-diff/);
+});
+
+test("tool targets and change previews share the file manager icon", () => {
+  for (const path of ["room-walkthrough.html", "notes.txt", "help.md"]) {
+    const icon = renderToStaticMarkup(createElement(PierreFileIcon, { path }));
+    const header = renderToStaticMarkup(createElement(ToolExecution, { name: "filesystem_create", kind: "edit", title: "创建文件", target: path, state: "done" }));
+    const diff = render("filesystem_create", { status: "applied", path, before: "", after: "content" });
+    assert.ok(header.includes(icon), `${path}: tool target icon`);
+    assert.ok(diff.includes(icon), `${path}: file change icon`);
+  }
 });

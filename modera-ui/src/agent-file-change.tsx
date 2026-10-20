@@ -1,6 +1,6 @@
 "use client";
 import { AgentDiffResult } from "./agent-tool-results.js";
-import { FileTypeIcon } from "./file-icon.js";
+import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 export interface AgentFileChangeData {
   path?: string;
   before?: string;

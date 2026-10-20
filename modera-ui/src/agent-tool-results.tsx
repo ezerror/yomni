@@ -12,7 +12,7 @@ import { AgentDataResult } from "./agent-data-result.js";
 import { AgentFileChange, type AgentFileChangeData } from "./agent-file-change.js";
 import { AgentResultLink } from "./agent-result-link.js";
 import { ToolExecutionData } from "./tool-execution.js";
-import { FileTypeIcon } from "./file-icon.js";
+import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };
 export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };

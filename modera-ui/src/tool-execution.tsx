@@ -26,7 +26,7 @@ import { cx } from "./provider.js";
 import type { ExecutionStyle } from "./appearance.js";
 import { useExecutionStyle } from "./execution-style.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
-import { FileTypeIcon } from "./files.js";
+import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
 
 export type ToolExecutionState =

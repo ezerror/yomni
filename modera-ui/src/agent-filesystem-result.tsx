@@ -1,5 +1,5 @@
 "use client";
-import { FileTypeIcon } from "./files.js";
+import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { AgentResultLink } from "./agent-result-link.js";
 import { AgentDataResult } from "./agent-data-result.js";
 

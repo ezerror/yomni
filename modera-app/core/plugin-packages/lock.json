@@ -41,11 +41,11 @@
       "id": "modera.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
-      "package": "modera.filesystem-0.4.2-51e5335c1aa9.moderax",
-      "sha256": "51e5335c1aa97369e4d0f64e742b0fc7977bdb60b630ad9a15a439a57d15e587",
+      "package": "modera.filesystem-0.4.2-6b326c95b247.moderax",
+      "sha256": "6b326c95b247530e0406a59cec34762fa6c5bb327bb3890ef6e132e395070523",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "613639c8c1680fad434e1a76da237f36c74e4997",
+        "commit": "10ca7f7b87d770b896b784ed2cd663d9464f93b4",
         "dirty": false
       }
     },
