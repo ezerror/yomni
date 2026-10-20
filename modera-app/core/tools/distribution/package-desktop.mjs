@@ -164,6 +164,23 @@ try {
     ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
     "runtime-install",
   );
+  // Staging installs skip lifecycle scripts; apply the same pinned runtime
+  // patches used by development before packaging fresh npm dependencies.
+  await cp(join(root, "patches"), join(appDir, "patches"), { recursive: true });
+  const patched = await exec(
+    process.execPath,
+    [
+      join(root, "node_modules/patch-package/index.js"),
+      "--patch-dir",
+      "patches",
+      "--error-on-fail",
+    ],
+    { cwd: appDir },
+  );
+  await writeFile(
+    join(run, "runtime-patches.txt"),
+    patched.stdout + patched.stderr,
+  );
   await npmRun(["rebuild", "@vscode/ripgrep"], "ripgrep-install");
   const installedPackage = JSON.parse(
     await readFile(join(appDir, "package.json"), "utf8"),

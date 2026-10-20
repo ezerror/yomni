@@ -12,6 +12,7 @@ import { join, resolve, relative, extname } from "node:path";
 import type { Session } from "electron";
 import { extractZip, ZipLimitError } from "../extensions/skill-package";
 import { BrowserExtensionInstallError } from "./browser-extension-errors";
+import { downloadStoreExtension } from "./browser-store-download";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 
 export const BROWSER_EXTENSION_LIMITS = {
@@ -271,7 +272,16 @@ export class BrowserExtensions {
       try {
         let expectedId: string | undefined;
         let key: string | undefined;
-        if (source.source === "directory") {
+        if (source.source === "store") {
+          expectedId = chromiumExtensionId(source.id);
+          await downloadStoreExtension(
+            expectedId,
+            target,
+            session,
+            options?.signal,
+          );
+          stage = "unpack";
+        } else if (source.source === "directory") {
           let count = 0,
             size = 0;
           const check = async (path: string): Promise<void> => {
@@ -299,54 +309,15 @@ export class BrowserExtensions {
           });
         } else {
           let data: Buffer;
-          if (source.source === "store") {
-            expectedId = chromiumExtensionId(source.id);
-            const url = new URL(
-              "https://clients2.google.com/service/update2/crx",
+          if (
+            (await lstat(source.path)).size >
+            BROWSER_EXTENSION_LIMITS.downloadBytes
+          )
+            throw new BrowserExtensionInstallError(
+              "download",
+              "扩展安装文件超过 50 MB。",
             );
-            url.search = new URLSearchParams({
-              response: "redirect",
-              prodversion: process.versions.chrome ?? "130.0.0.0",
-              acceptformat: "crx2,crx3",
-              x: `id=${expectedId}&uc`,
-            }).toString();
-            const response = await session.fetch(url.href, {
-              signal: AbortSignal.any([
-                AbortSignal.timeout(60000),
-                ...(options?.signal ? [options.signal] : []),
-              ]),
-            });
-            if (!response.ok || !response.body)
-              throw new BrowserExtensionInstallError(
-                "download",
-                "无法下载此扩展，请检查网络或尝试从本地 CRX 安装。",
-              );
-            const chunks: Uint8Array[] = [];
-            let size = 0;
-            const reader = response.body.getReader();
-            while (true) {
-              const { done, value: chunk } = await reader.read();
-              if (done) break;
-              size += chunk.length;
-              if (size > BROWSER_EXTENSION_LIMITS.downloadBytes)
-                throw new BrowserExtensionInstallError(
-                  "download",
-                  "扩展下载文件超过 50 MB。",
-                );
-              chunks.push(chunk);
-            }
-            data = Buffer.concat(chunks);
-          } else {
-            if (
-              (await lstat(source.path)).size >
-              BROWSER_EXTENSION_LIMITS.downloadBytes
-            )
-              throw new BrowserExtensionInstallError(
-                "download",
-                "扩展安装文件超过 50 MB。",
-              );
-            data = await readFile(source.path);
-          }
+          data = await readFile(source.path);
           stage = "unpack";
           const payload = crxPayload(data);
           key = payload.key;
