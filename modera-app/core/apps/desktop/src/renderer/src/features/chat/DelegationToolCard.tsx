@@ -11,6 +11,7 @@ import { ToolExecution } from "@modera/ui";
 import type { Conversation, SessionId, ToolCall } from "@modera/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { useToolLabel } from "../plugin-ui/useToolLabel";
 import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useToolApprovals } from "./useToolApprovals";
 import { toolResult } from "./toolPresentation";
@@ -30,7 +31,8 @@ export function DelegationToolCard({
   onToggle: (open: boolean) => void;
   fallback: React.ReactNode;
 }) {
-  const { sessionId, tools, openConversation } = usePluginUi();
+  const { sessionId, openConversation } = usePluginUi();
+  const toolLabel = useToolLabel();
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [child, setChild] = useState<Conversation | null>(null);
@@ -186,12 +188,7 @@ export function DelegationToolCard({
               const approval = pendingApprovals.some(
                 (request) => request.call.id === tool.id,
               );
-              const definition = tools.find((item) => item.id === tool.name);
-              const label =
-                definition?.locales?.[i18n.language]?.title ??
-                definition?.title ??
-                tool.title ??
-                tool.name;
+              const label = toolLabel(tool.name, tool.title ?? tool.name);
               return (
                 <div
                   className="delegation-tool-row"

@@ -3,6 +3,23 @@ import { createPluginCatalogReader } from "../apps/desktop/src/renderer/src/app/
 
 const snapshot = () => ({ plugins: [], errors: [] });
 
+it("exposes resolved metadata synchronously only for the matching live scope", async () => {
+  let complete!: (value: ReturnType<typeof snapshot>) => void;
+  const reader = createPluginCatalogReader(
+    () => new Promise((resolve) => (complete = resolve)),
+  );
+  const pending = reader.read("a", "s");
+  expect(reader.peek("a", "s")).toBeUndefined();
+  const value = snapshot();
+  complete(value);
+  await pending;
+  expect(reader.peek("a", "s")).toBe(value);
+  expect(reader.peek("b", "s")).toBeUndefined();
+  expect(reader.peek("a", "other")).toBeUndefined();
+  reader.invalidate(true);
+  expect(reader.peek("a", "s")).toBeUndefined();
+});
+
 it("shares a loaded snapshot and an in-flight read without repeated IPC", async () => {
   const load = vi.fn(async () => snapshot());
   const reader = createPluginCatalogReader(load);

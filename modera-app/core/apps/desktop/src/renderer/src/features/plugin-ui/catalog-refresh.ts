@@ -12,6 +12,7 @@ export function createCatalogRefresh<T, U>(options: {
   loadTools(): Promise<U>;
   ui(value: T): void;
   tools(value: U): void;
+  toolsError?(): void;
   error(message: string): void;
 }) {
   let active = true;
@@ -42,7 +43,9 @@ export function createCatalogRefresh<T, U>(options: {
       .then((value) => {
         if (active && version === generation) options.tools(value);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active && version === generation) options.toolsError?.();
+      });
   };
   return {
     refresh() {

@@ -1,4 +1,4 @@
-import { readPluginCatalog } from "../../app/plugin-catalog";
+import { peekPluginCatalog, readPluginCatalog } from "../../app/plugin-catalog";
 import { useStableEvent } from "../chat/useStableEvent";
 import {
   createContext,
@@ -19,6 +19,7 @@ const Context = createContext({
   catalogError: "",
   refreshCatalog: () => {},
   tools: [] as readonly ToolDefinition[],
+  toolsReady: false,
   revisions: {} as Record<string, number>,
   codeRevisions: {} as Record<string, number>,
   openId: "",
@@ -52,7 +53,21 @@ export function PluginUiProvider({
   const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
     {},
   );
-  const [tools, setTools] = useState<readonly ToolDefinition[]>([]);
+  const scope = JSON.stringify([projectId, sessionId]);
+  const [toolSnapshot, setToolSnapshot] = useState<{
+    scope: string;
+    tools: readonly ToolDefinition[];
+  }>();
+  const cached = peekPluginCatalog(projectId, sessionId || undefined);
+  const currentTools = toolSnapshot?.scope === scope ? toolSnapshot : undefined;
+  const tools = useMemo(
+    () =>
+      cached?.plugins.flatMap((item) => item.toolDefinitions) ??
+      currentTools?.tools ??
+      [],
+    [cached, currentTools],
+  );
+  const toolsReady = !!cached || !!currentTools;
   const sessionRef = useRef(sessionId);
   sessionRef.current = sessionId;
   const previousProject = useRef(projectId);
@@ -67,7 +82,14 @@ export function PluginUiProvider({
       loadTools: () => readPluginCatalog(projectId, sessionId || undefined),
       ui: (items) => setCatalogSnapshot({ projectId, items }),
       tools: (snapshot) =>
-        setTools(snapshot.plugins.flatMap((item) => item.toolDefinitions)),
+        setToolSnapshot({
+          scope,
+          tools: snapshot.plugins.flatMap((item) => item.toolDefinitions),
+        }),
+      toolsError: () =>
+        setToolSnapshot((previous) =>
+          previous?.scope === scope ? previous : { scope, tools: [] },
+        ),
       error: setCatalogError,
     });
     const refresh = catalog.refresh;
@@ -75,7 +97,6 @@ export function PluginUiProvider({
     setCatalogError("");
     if (previousProject.current !== projectId) {
       setCatalogSnapshot({ projectId, items: [] });
-      setTools([]);
     }
     previousProject.current = projectId;
     open("");
@@ -128,6 +149,7 @@ export function PluginUiProvider({
       catalogError,
       refreshCatalog,
       tools,
+      toolsReady,
       revisions,
       codeRevisions,
       openId,
@@ -141,6 +163,7 @@ export function PluginUiProvider({
       catalogError,
       refreshCatalog,
       tools,
+      toolsReady,
       revisions,
       codeRevisions,
       openId,

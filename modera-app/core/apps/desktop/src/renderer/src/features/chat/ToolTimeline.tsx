@@ -38,7 +38,7 @@ export function ToolTimeline({
   standalone?: boolean;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
-  const { tools } = usePluginUi();
+  const { tools, toolsReady } = usePluginUi();
   const awaitingInteraction = (call: ToolCall) =>
     running &&
     !results?.has(call.id) &&
@@ -116,7 +116,8 @@ export function ToolTimeline({
             label={
               definition
                 ? localizeMetadata(definition, i18n.language).title
-                : (cli?.label ?? call.title ?? call.name)
+                : (cli?.label ??
+                  (definitions || toolsReady ? (call.title ?? call.name) : "…"))
             }
             state={state}
             awaitingInput={awaitingInput}
