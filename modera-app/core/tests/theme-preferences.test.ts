@@ -11,13 +11,18 @@ import { codexThemePresets } from "../apps/desktop/src/renderer/src/app/codex-th
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
-  it("defaults both modes and plugin surfaces to the logo orange", () => {
+  it("defaults both modes and plugin surfaces to the built-in vermilion", () => {
     vi.stubGlobal("localStorage", { getItem: () => null });
     for (const mode of ["light", "dark"] as const) {
       const preferences = { ...readThemePreferences(), mode };
-      expect(preferences.accent).toBe("#ef6624");
-      expect(themeAccent(preferences)).toBe("#ef6624");
-      expect(pluginThemeSnapshot(preferences).accent).toBe("#ef6624");
+      expect(preferences.accent).toBe("#c4492d");
+      expect(themeAccent(preferences)).toBe("#c4492d");
+      expect(pluginThemeSnapshot(preferences).accent).toBe("#c4492d");
+      expect(pluginThemeSnapshot(preferences).colors).toMatchObject(
+        mode === "light"
+          ? { page: "#faf6ee", ink: "#35271f", muted: "#786450" }
+          : { page: "#201c19", ink: "#f4e6d5", muted: "#bda58e" },
+      );
     }
   });
 
@@ -25,7 +30,11 @@ describe("theme preference migration", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#3978F6" }),
     });
-    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
+    expect(themeAccent(readThemePreferences())).toBe("#c4492d");
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ mode: "light", accent: "#ef6624" }),
+    });
+    expect(themeAccent(readThemePreferences())).toBe("#c4492d");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", lightAccent: "#3978F6" }),
     });

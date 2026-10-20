@@ -17,7 +17,7 @@ const defaultContext: { portal: HTMLElement | null; externalPortal: boolean; loc
   portal: null,
   externalPortal: false,
   theme: "system",
-  accent: "#ef6624",
+  accent: "#c4492d",
   locale: "zh-CN",
   density: "comfortable",
   motion: "system",

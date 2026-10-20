@@ -1,14 +1,14 @@
 .mu-scope {
-  --mu-ink: #191b20;
-  --mu-muted: #777d87;
-  --mu-line: rgba(35, 40, 52, .1);
-  --mu-card: rgba(255, 255, 255, .72);
-  --mu-control: rgba(255, 255, 255, .84);
-  --mu-soft: rgba(30, 38, 55, .055);
-  --mu-accent: #ef6624;
+  --mu-ink: #35271f;
+  --mu-muted: #786450;
+  --mu-line: #d6c5b0;
+  --mu-card: #f2e9db;
+  --mu-control: #fffaf2;
+  --mu-soft: #ebe0d0;
+  --mu-accent: #c4492d;
   --mu-success: #19834a;
   --mu-danger: #d93962;
-  --mu-page: #ffffff;
+  --mu-page: #faf6ee;
   --mu-font: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mu-control-height: 37px;
   --mu-switch-width: 42px;
@@ -19,31 +19,31 @@
   color-scheme: light;
 }
 .mu-scope[data-theme="dark"] {
-  --mu-ink: #ecedf0;
-  --mu-muted: #9297a0;
-  --mu-line: rgba(238, 241, 248, .1);
-  --mu-card: rgba(24, 26, 30, .76);
-  --mu-control: rgba(24, 26, 30, .88);
-  --mu-soft: rgba(255, 255, 255, .065);
-  --mu-accent: #ef6624;
+  --mu-ink: #f4e6d5;
+  --mu-muted: #bda58e;
+  --mu-line: #574538;
+  --mu-card: #2a2420;
+  --mu-control: #342b25;
+  --mu-soft: #382d25;
+  --mu-accent: #c4492d;
   --mu-success: #19834a;
   --mu-danger: #d93962;
-  --mu-page: #17191d;
+  --mu-page: #201c19;
   --mu-switch-thumb: #ffffff;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   .mu-scope[data-theme="system"] {
-    --mu-ink: #ecedf0;
-    --mu-muted: #9297a0;
-    --mu-line: rgba(238, 241, 248, .1);
-    --mu-card: rgba(24, 26, 30, .76);
-    --mu-control: rgba(24, 26, 30, .88);
-    --mu-soft: rgba(255, 255, 255, .065);
-    --mu-accent: #ef6624;
+    --mu-ink: #f4e6d5;
+    --mu-muted: #bda58e;
+    --mu-line: #574538;
+    --mu-card: #2a2420;
+    --mu-control: #342b25;
+    --mu-soft: #382d25;
+    --mu-accent: #c4492d;
   --mu-success: #19834a;
   --mu-danger: #d93962;
-    --mu-page: #17191d;
+    --mu-page: #201c19;
     --mu-switch-thumb: #ffffff;
     color-scheme: dark;
   }

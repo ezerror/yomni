@@ -18,7 +18,7 @@ export function resolveThemeConfiguration(value?: unknown): ThemeConfiguration {
     accent:
       typeof input.accent === "string" && /^#[0-9a-f]{6}$/i.test(input.accent)
         ? input.accent
-        : "#ef6624",
+        : "#c4492d",
     appearance: resolveAppearance(input.appearance),
   };
 }
@@ -211,7 +211,7 @@ export const appearancePresets: Record<
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = {
   neutral: "#667085",
-  modera: "#ef6624",
+  modera: "#c4492d",
   codex: "#10a37f",
   compact: "#7c6cf2",
   soft: "#d16f4d",
@@ -311,12 +311,12 @@ export function appearanceVariables(value: Appearance): CSSProperties {
       soft: "light-dark(#f3f3f5,#2b2c30)",
     },
     modera: {
-      page: "light-dark(#ffffff,#17191d)",
-      card: "light-dark(#ffffff,#20232a)",
-      control: "light-dark(#fbfcfe,#252830)",
-      ink: "light-dark(#191b20,#ecedf0)",
-      line: "light-dark(rgba(35,40,52,.10),rgba(238,241,248,.10))",
-      soft: "light-dark(rgba(30,38,55,.055),rgba(255,255,255,.065))",
+      page: "light-dark(#faf6ee,#201c19)",
+      card: "light-dark(#f2e9db,#2a2420)",
+      control: "light-dark(#fffaf2,#342b25)",
+      ink: "light-dark(#35271f,#f4e6d5)",
+      line: "light-dark(#d6c5b0,#574538)",
+      soft: "light-dark(#ebe0d0,#382d25)",
     },
     codex: {
       page: "light-dark(#ffffff,#171717)",
@@ -377,5 +377,8 @@ export function appearanceVariables(value: Appearance): CSSProperties {
     "--mu-ink": value.colors.text ?? palette.ink,
     "--mu-line": value.colors.border ?? palette.line,
     "--mu-soft": palette.soft,
+    ...(value.palette === "modera"
+      ? { "--mu-muted": "light-dark(#786450,#bda58e)" }
+      : {}),
   } as CSSProperties;
 }

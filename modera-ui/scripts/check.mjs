@@ -59,5 +59,5 @@ const inherited = renderToString(createElement(UiProvider, { locale: "en", motio
 assert.ok(inherited.includes("en|reduced|compact|dark|#8855cc"), "nested providers must preserve host preferences");
 const overridden = renderToString(createElement(UiProvider, { locale: "en", motion: "reduced", density: "compact" },
   createElement(UiProvider, { locale: "zh-CN", appearance: { motion: "system", density: "comfortable" } }, createElement(ReadContext))));
-assert.ok(overridden.includes("zh-CN|system|comfortable|system|#ef6624"), "explicit child preferences must override inheritance");
+assert.ok(overridden.includes("zh-CN|system|comfortable|system|#c4492d"), "explicit child preferences must override inheritance");
 console.log("PASS: nested provider preference inheritance and explicit overrides.");

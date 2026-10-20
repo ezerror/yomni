@@ -250,9 +250,7 @@ export function pluginThemeSnapshot(
         ? codexThemeColors(
             codexThemeSeed(selectedThemeId(preferences, mode), mode)!,
           ).muted
-        : mode === "dark"
-          ? "#9297a0"
-          : "#777d87",
+        : color("muted") || (mode === "dark" ? "#9297a0" : "#777d87"),
       line: color("line"),
       soft: codexThemeSeed(selectedThemeId(preferences, mode), mode)
         ? codexThemeColors(
@@ -267,7 +265,7 @@ export const defaultThemePreferences: ThemePreferences = {
   lightThemeId: "modera",
   darkThemeId: "modera",
   mode: "system",
-  accent: "#ef6624",
+  accent: "#c4492d",
   uiFont: "system",
   contentFont: "noto",
   codeFont: "system",
@@ -346,7 +344,7 @@ export function readThemePreferences(): ThemePreferences {
       !stored.themePluginId &&
       !(
         (legacyPreset ?? "modera") === "modera" &&
-        stored.accent?.toLowerCase() === "#3978f6"
+        ["#3978f6", "#ef6624"].includes(stored.accent?.toLowerCase() ?? "")
       ) &&
       /^#[0-9a-f]{6}$/i.test(stored.accent ?? "") &&
       stored.accent!.toLowerCase() !==
