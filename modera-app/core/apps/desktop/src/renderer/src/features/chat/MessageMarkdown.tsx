@@ -6,7 +6,7 @@ import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
 import { InlineFileCode } from "./InlineFileCode";
-import { inlineFilePath } from "./inline-file-path";
+import { parseFileReference } from "@modera/ui/files";
 const components = {
   a: PreviewLink,
   pre: MarkdownCode,
@@ -29,7 +29,7 @@ function renderedMarkdown(content: string): ReactElement {
     components: components as unknown as MarkdownComponents,
     urlTransform: (url, key) =>
       (key === "src" && isLocalImage(url)) ||
-      (key === "href" && (!!inlineFilePath(url) || url.startsWith("file:")))
+      (key === "href" && (!!parseFileReference(url) || url.startsWith("file:")))
         ? url
         : defaultUrlTransform(url),
   });

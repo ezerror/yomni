@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import { WebsiteFavicon } from "@modera/ui";
-import { FileReference } from "@modera/ui/files";
-import { inlineFilePath } from "../chat/inline-file-path";
+import { FileReference, parseFileReference } from "@modera/ui/files";
 import { usePanels } from "./PanelProvider";
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */
 export function PreviewLink({
@@ -10,33 +9,18 @@ export function PreviewLink({
   ...props
 }: ComponentProps<"a">): React.JSX.Element {
   const panels = usePanels();
-  let filePath: string | undefined;
-  try {
-    const decoded = decodeURIComponent(href ?? "");
-    filePath = decoded.startsWith("file:")
-      ? decodeURIComponent(new URL(decoded).pathname).replace(
-          /^\/([a-z]:\/)/i,
-          "$1",
-        )
-      : inlineFilePath(decoded, true);
-  } catch {
-    /* Malformed links retain the ordinary link rendering. */
-  }
+  const reference = href ? parseFileReference(href) : undefined;
   if (
-    filePath &&
+    reference &&
     props["data-open-external" as keyof typeof props] !== "true"
   ) {
-    const label =
-      typeof children === "string" &&
-      (children === href || !!inlineFilePath(children))
-        ? undefined
-        : children;
     return (
       <FileReference
-        path={filePath}
-        onOpen={(path) => panels.openFile(path, "")}
+        path={reference.path}
+        location={reference}
+        onOpen={(path) => panels.openFile(path, "", reference)}
       >
-        {label}
+        {children === href ? undefined : children}
       </FileReference>
     );
   }
@@ -67,47 +51,6 @@ export function PreviewLink({
           event.altKey
         )
           return;
-        let localPath = href;
-        try {
-          localPath = decodeURIComponent(href);
-        } catch {
-          /* Keep malformed percent escapes as literal path text. */
-        }
-        if (
-          /^[a-zA-Z]:[\\/]/.test(localPath) ||
-          localPath.startsWith("/") ||
-          localPath.startsWith("./")
-        ) {
-          event.preventDefault();
-          panels.openFile(
-            localPath,
-            localPath.replace(/\\/g, "/").split("/").at(-1) || localPath,
-          );
-          return;
-        }
-        try {
-          const url = new URL(href);
-          if (
-            ["http:", "https:"].includes(url.protocol) &&
-            !url.username &&
-            !url.password &&
-            panels.openWeb(url.href, url.hostname)
-          )
-            event.preventDefault();
-          else if (url.protocol === "file:") {
-            const path = decodeURIComponent(url.pathname).replace(
-              /^\/([a-zA-Z]:\/)/,
-              "$1",
-            );
-            event.preventDefault();
-            panels.openFile(
-              path,
-              path.replace(/\\/g, "/").split("/").at(-1) || path,
-            );
-          }
-        } catch {
-          /* Other schemes keep their normal anchor behavior. */
-        }
       }}
     >
       {!props["aria-label"] && <WebsiteFavicon href={href} />}

@@ -24,7 +24,20 @@ export function registerNavigationIpc(
           .object({
             ...scopeFields,
             id: z.literal("files.open"),
-            input: z.object({ path: z.string().min(1).max(4096) }).strict(),
+            input: z
+              .object({
+                path: z.string().min(1).max(4096),
+                line: z.number().int().positive().max(2147483647).optional(),
+                column: z.number().int().positive().max(2147483647).optional(),
+                endLine: z.number().int().positive().max(2147483647).optional(),
+                endColumn: z
+                  .number()
+                  .int()
+                  .positive()
+                  .max(2147483647)
+                  .optional(),
+              })
+              .strict(),
           })
           .strict(),
         z

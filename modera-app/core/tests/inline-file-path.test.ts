@@ -1,43 +1,40 @@
 import { expect, it } from "vitest";
-import { inlineFilePath } from "../apps/desktop/src/renderer/src/features/chat/inline-file-path";
-
-it("routes absolute and project-relative paths without changing their displayed text", () => {
-  expect(inlineFilePath("C:\\My Images\\image.png")).toBe(
-    "C:\\My Images\\image.png",
-  );
-  expect(inlineFilePath("/tmp/image.png")).toBe("/tmp/image.png");
-  expect(inlineFilePath("assets/image.png")).toBe("./assets/image.png");
-  expect(inlineFilePath("../image.png")).toBe("./../image.png");
-  expect(inlineFilePath("image.png")).toBe("./image.png");
-});
-
-it("keeps branch names as code while allowing explicit directory references", () => {
-  for (const branch of [
-    "fix/ui-polish",
-    "feature/chat-layout",
-    "origin/main",
-    "release/v1.2",
-  ]) {
-    expect(inlineFilePath(branch)).toBeUndefined();
-  }
-  expect(inlineFilePath("src/components")).toBeUndefined();
-  expect(inlineFilePath("./src/components")).toBe("./src/components");
-  expect(inlineFilePath("src/components", true)).toBe("./src/components");
-  expect(inlineFilePath("src/chat/view.tsx")).toBe("./src/chat/view.tsx");
-});
-
-it("leaves commands, URLs, expressions and fenced code as code", () => {
+import {
+  parseFileReference,
+  fileLocationSuffix,
+} from "../../../modera-ui/src/file-location";
+import { InlineFileCode } from "../apps/desktop/src/renderer/src/features/chat/InlineFileCode";
+it("keeps branch names and expressions as ordinary code", () => {
   for (const text of [
-    "npm run build",
-    "https://example.com/a.png",
-    "//example.com/a.png",
-    "foo()",
-    "a / b",
-    "assets/image.png\n",
-    "const x = 1",
-    "value",
+    "fix/ui-polish",
+    "release/v1.2",
+    "origin/main",
     "value.length",
+    "src/app.ts",
   ]) {
-    expect(inlineFilePath(text)).toBeUndefined();
+    const element = InlineFileCode({ children: text });
+    expect(element.type).toBe("code");
+    expect(element.props.children).toBe(text);
   }
+});
+it("separates named link targets from positions", () => {
+  expect(parseFileReference("D:/moderas/AGENTS.md:150")).toEqual({
+    path: "D:/moderas/AGENTS.md",
+    line: 150,
+  });
+  expect(parseFileReference("src/app.ts#L12C3-L15C8")).toEqual({
+    path: "./src/app.ts",
+    line: 12,
+    column: 3,
+    endLine: 15,
+    endColumn: 8,
+  });
+  expect(parseFileReference("file:///D:/My%20Project/app.ts:9")).toEqual({
+    path: "D:/My Project/app.ts",
+    line: 9,
+  });
+  expect(fileLocationSuffix({ line: 150 })).toBe(" (line 150)");
+  expect(parseFileReference("https://example.com/a.ts:12")).toBeUndefined();
+  expect(parseFileReference("app.ts:0")).toBeUndefined();
+  expect(parseFileReference("app.ts:10-2")).toBeUndefined();
 });

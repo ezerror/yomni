@@ -177,7 +177,7 @@ export interface DesktopApi {
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
     hostCommandExecute(
       input: (
-        | { id: "files.open"; input: { path: string } }
+        | { id: "files.open"; input: import("./file-navigation").OpenFileInput }
         | { id: "browser.open"; input: { url: string } }
       ) & {
         locale?: string;

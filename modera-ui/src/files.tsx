@@ -1,5 +1,10 @@
 import { FileTreeView } from "./pierre-file-tree.js";
 export { PierreFileIcon } from "./pierre-file-icon.js";
+export {
+  parseFileReference,
+  fileLocationSuffix,
+  type FileLocation,
+} from "./file-location.js";
 export { FileReference } from "./file-reference.js";
 export { FileTypeIcon } from "./file-icon.js";
 export {
@@ -39,4 +44,7 @@ export function FileNavigationTree({
   );
 }
 
-export { pierreThemeStyles, pierreThemeVariables } from "./pierre-theme-styles.js";
+export {
+  pierreThemeStyles,
+  pierreThemeVariables,
+} from "./pierre-theme-styles.js";

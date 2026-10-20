@@ -34,7 +34,7 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
               "files",
               "files.open",
               1,
-              { path },
+              { ...(input as import("@modera/contracts").OpenFileInput), path },
               execution.context,
               execution.request,
               [{ id: "files.open", version: 1 }],

@@ -100,7 +100,16 @@ const Context = createContext({
     _region?: DockRegion,
   ) => {},
   openWeb: (_url: string, _title: string): boolean => false,
-  openFile: (_path: string, _title: string): boolean => false,
+  openFile: (
+    _path: string,
+    _title: string,
+    _location?: {
+      line?: number;
+      column?: number;
+      endLine?: number;
+      endColumn?: number;
+    },
+  ): boolean => false,
   openPlan: (_messageId: string, _title: string, _content: string) => {},
 });
 export const usePanels = () => useContext(Context);
@@ -600,11 +609,11 @@ export function PanelProvider({
           );
         return true;
       },
-      openFile: (path, _title) => {
+      openFile: (path, _title, location) => {
         void window.modera.plugins
           .hostCommandExecute({
             id: "files.open",
-            input: { path },
+            input: { ...location, path },
             projectId,
             sessionId,
             locale: i18n.language,
