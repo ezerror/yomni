@@ -1,3 +1,5 @@
+// @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
+import capsuleCss from "@pal/ui/capsule-toolbar.css";
 import React from "react";
 import { UiProvider } from "@pal/ui";
 import { resolveLocale } from "@pal/contracts";
@@ -33,6 +35,7 @@ export default function FileManagerPanel(
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .file-manager-root")
             .replace(/body\s*\{/g, ":host {") +
+          capsuleCss +
           variables}
       </style>
       <UiProvider

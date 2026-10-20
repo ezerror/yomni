@@ -766,54 +766,21 @@ nav {
   background: transparent;
   box-shadow: none;
 }
-.file-action-capsule > button,
-.file-action-capsule > .mu-menu-host > .mu-menu-trigger {
-  min-height: 28px;
-  height: 28px;
-  width: 28px;
-  padding: 0;
-  border-radius: 50%;
-}
-.file-action-capsule {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-  height: 32px;
-  padding: 1px;
-  border: 1px solid var(--mu-line);
-  border-radius: 999px;
-  background: var(--mu-page);
-}
-.file-actions button {
-  border: 0;
-  background: transparent;
-}
-.file-action-capsule > .mu-menu-host {
-  width: 28px;
-  height: 28px;
-  flex: none;
-}
-.file-action-capsule > .mu-menu-host > .mu-menu-trigger {
-  position: static;
-  transform: none;
-  opacity: 1;
-}
-.file-actions button:hover:not(:disabled),
-.file-actions button[aria-expanded="true"] {
+.file-actions > button:hover:not(:disabled),
+.file-actions > button[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
 }
-.file-actions button[aria-pressed="true"],
-.file-actions button[aria-pressed="true"]:hover:not(:disabled) {
+.file-actions > button[aria-pressed="true"],
+.file-actions > button[aria-pressed="true"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
   color: var(--mu-accent);
 }
-.file-actions button:disabled {
+.file-actions > button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.file-actions button:focus-visible {
+.file-actions > button:focus-visible {
   outline: 2px solid var(--mu-accent);
   outline-offset: 1px;
 }
@@ -823,11 +790,11 @@ nav {
   gap: 5px;
   border-radius: 999px;
 }
-.file-actions button[aria-pressed="true"] {
+.file-actions > button[aria-pressed="true"] {
   color: var(--mu-accent);
   border-color: transparent;
 }
-.file-actions button svg {
+.file-actions > button svg {
   color: currentColor;
 }
 .breadcrumb-popover.mu-menu-popover {

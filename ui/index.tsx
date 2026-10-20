@@ -1,3 +1,4 @@
+import { CapsuleGroup, CapsuleButton } from "@pal/ui";
 import { FileOpenControl, type OpenAction } from "./FileOpenControl";
 import { useAutosave } from "./state/use-autosave";
 import { useFileContextActions } from "./state/use-file-context-actions";
@@ -1092,7 +1093,7 @@ export default function App({
           )}
         </div>
         <div className="file-actions">
-          <div className="file-action-capsule">
+          <CapsuleGroup className="file-action-capsule">
             <Menu
               label={zh ? "显示选项" : "View options"}
               triggerContent={<More />}
@@ -1121,7 +1122,7 @@ export default function App({
               ]}
             />
             <Tooltip content={zh ? "查找文件" : "Find file"}>
-              <button
+              <CapsuleButton
                 aria-label={zh ? "查找文件" : "Find file"}
                 onClick={() => {
                   setCollapsed(false);
@@ -1133,12 +1134,12 @@ export default function App({
                 }}
               >
                 <Search />
-              </button>
+              </CapsuleButton>
             </Tooltip>
             {!file?.external && (
               <>
                 <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-                  <button
+                  <CapsuleButton
                     aria-label={zh ? "切换目录树" : "Toggle tree"}
                     aria-pressed={!collapsed}
                     onClick={() => setCollapsed(!collapsed)}
@@ -1154,11 +1155,11 @@ export default function App({
                     ) : (
                       <PanelRightClose />
                     )}
-                  </button>
+                  </CapsuleButton>
                 </Tooltip>
               </>
             )}
-          </div>
+          </CapsuleGroup>
           {file &&
             !file.readOnly &&
             !selectedTab?.conflict &&
