@@ -23,7 +23,7 @@ const harness = await build({
   import {createRoot} from "react-dom/client";
   import {loadTrustedComponent} from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
   const Panel=await loadTrustedComponent(await(await fetch('/panel.js')).text());
-  window.calls=[];window.slotCalls=[];window.errors=[];window.confirm=false;window.failSave=false;window.failMove=false;
+  window.calls=[];window.slotCalls=[];window.errors=[];window.toasts=[];window.confirm=false;window.failSave=false;window.failMove=false;
   class Boundary extends React.Component {
     state={failed:false};static getDerivedStateFromError(){return {failed:true};}
     componentDidCatch(error){window.errors.push(String(error));console.error(error);}
@@ -33,12 +33,12 @@ const harness = await build({
   const entry=(path,kind='file')=>({path,name:path.split('/').at(-1),kind});
   const api={
     dialog:{confirm:async()=>window.confirm,prompt:async()=>null},
-    toast:{show:async()=>({close:async()=>{}})},
+    toast:{show:async(input)=>{window.toasts.push(input);return {close:async()=>{}};}},
     slots:{mount:async(input)=>{window.slotCalls.push(input);return {
       snapshot:async()=>({context:input.context,contributions:[]}),subscribe:()=>()=>{},
       update:async(next)=>({context:next.context,contributions:[]}),dispose:async()=>{}
     };}},
-    commands:{execute:async(id,input)=>{
+    commands:{isAvailable:async()=>false,onChanged:()=>()=>{},execute:async(id,input)=>{
       window.calls.push({id,input});
       if(id.endsWith('.list'))return {result:{type:'listing',path:input.path,entries:input.path==='src'?[entry('src/child.js')]:[entry('src','directory'),entry('root.txt')]}};
       if(id.endsWith('.save')) {if(window.failSave) throw Error('File changed externally');return {result:{type:'changed',parent:'src',entries:[entry('src/child.js')],version:'2'}};}
@@ -49,7 +49,9 @@ const harness = await build({
     }}
   };
   const snapshot={locale:'zh-CN',theme:{mode:'light'},view:{data:{rootName:'Project',rootEntries:[entry('src','directory'),entry('root.txt')]}}};
-  window.mountPanel=(active=true)=>root.render(React.createElement(Boundary,{},React.createElement(Panel,{snapshot,api,active})));
+  window.mountPanel=async(active=true)=>{root.render(React.createElement(Boundary,{},React.createElement(Panel,{snapshot,api,active})));await new Promise(requestAnimationFrame);};
+  window.resourceError=(error,active=true)=>{snapshot.view.data.resourceError=error;return window.mountPanel(active);};
+  window.theme=(mode)=>{snapshot.theme={mode};return window.mountPanel();};
   window.mountPanel();window.ready=true;
 `,
   },
@@ -58,6 +60,7 @@ const harness = await build({
     "react-dom": resolve("node_modules/react-dom"),
   },
   bundle: true,
+  loader: { ".css": "text" },
   platform: "browser",
   format: "esm",
   write: false,
@@ -97,228 +100,315 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.ready);
-  await page.getByRole("button", { name: "显示选项", exact: true }).click();
-  await page.getByRole("checkbox", { name: "合并单子目录" }).uncheck();
-  const tree = page.locator("file-tree-container");
-  await expect(tree).toBeVisible();
-  const directory = tree.getByRole("treeitem", { name: "src", exact: true });
-  await directory.click();
-  const child = tree.getByRole("treeitem", { name: "child.js", exact: true });
-  await expect(child).toBeVisible();
-  await directory.click();
-  await expect(child).toHaveCount(0);
-  await directory.click();
-  await expect(child).toBeVisible();
-  assert.equal(
-    await page.evaluate(
-      () =>
-        window.calls.filter(
-          (call) => call.id.endsWith(".list") && call.input.path === "src",
-        ).length,
-    ),
-    1,
-  );
-  await child.click();
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toHaveText("content: src/child.js");
-  await child.click({ button: "right" });
-  await expect(
-    page.getByRole("menuitem", { name: "重命名", exact: true }),
-  ).toBeVisible();
+  await page.evaluate(() => window.resourceError("ENOENT: missing-first.txt"));
   await expect
     .poll(() =>
-      page.evaluate(() => window.slotCalls.at(-1)?.context.file.relativePath),
+      page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
     )
-    .toBe("src/child.js");
-  await page.keyboard.press("Escape");
-  await child.hover();
-  await tree.locator('[data-type="context-menu-trigger"]').click();
-  await expect(
-    page.getByRole("menu", { name: "文件操作", exact: true }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page
-    .locator(".file-pane:not([inert]) .editor-host")
-    .getByRole("textbox")
-    .click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type(" modified");
-  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-  await expect(page.getByRole("tab")).toHaveCount(2);
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toHaveText("content: root.txt");
-  await page.getByRole("tab", { name: /child.js/ }).click();
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toContainText("src/child.js modified");
-  const warmTimes = [];
-  const editorBefore = await page
-    .locator(".file-pane:not([inert]) .editor-host")
-    .elementHandle();
-  const readsBefore = await page.evaluate(
-    () => window.calls.filter((c) => c.id.endsWith(".read")).length,
+    .toBe(1);
+  await expect(page.locator(".file-open-error")).toHaveCount(0);
+  await page.evaluate(() => window.theme("dark"));
+  await expect(page.locator("main.shell")).toHaveAttribute("data-theme", "dark");
+  await page.evaluate(() => window.theme("light"));
+  await expect(page.locator("main.shell")).toHaveAttribute("data-theme", "light");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
+    )
+    .toBe(1);
+  await page.evaluate(() => window.resourceError(undefined, false));
+  await page.evaluate(() =>
+    window.resourceError("ENOENT: stale-hidden.txt", false),
   );
-  for (let i = 0; i < 12; i++) {
-    const name = i % 2 === 0 ? /root.txt/ : /child.js/;
-    warmTimes.push(
-      await page.getByRole("tab", { name }).evaluate(async (el) => {
-        const start = performance.now();
-        const done = new Promise((resolve) => {
-          const o = new MutationObserver(() => {
-            if (el.getAttribute("aria-selected") === "true") {
-              o.disconnect();
-              resolve(performance.now() - start);
-            }
+  await page.evaluate(() => window.mountPanel(true));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
+    )
+    .toBe(1);
+  await page.evaluate(() => window.resourceError("ENOENT: missing-second.txt"));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
+    )
+    .toBe(2);
+  if (process.env.PAL_TEST_RESOURCE_TOAST_ONLY === "1") {
+    await page.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: root.txt");
+    await expect(page.locator(".file-open-error")).toHaveCount(0);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
+      2,
+    );
+    await page.evaluate(() => window.mountPanel(false));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(await page.evaluate(() => window.errors), []);
+    console.log(
+      "PASS: resource error toast once, light/dark rerender, hidden stale error and file switch in ShadowRoot",
+    );
+  } else {
+    await page.getByRole("button", { name: "显示选项", exact: true }).click();
+    await page.getByRole("checkbox", { name: "合并单子目录" }).uncheck();
+    const tree = page.locator("file-tree-container");
+    await expect(tree).toBeVisible();
+    const directory = tree.getByRole("treeitem", { name: "src", exact: true });
+    await directory.click();
+    const child = tree.getByRole("treeitem", { name: "child.js", exact: true });
+    await expect(child).toBeVisible();
+    await directory.click();
+    await expect(child).toHaveCount(0);
+    await directory.click();
+    await expect(child).toBeVisible();
+    assert.equal(
+      await page.evaluate(
+        () =>
+          window.calls.filter(
+            (call) => call.id.endsWith(".list") && call.input.path === "src",
+          ).length,
+      ),
+      1,
+    );
+    await child.click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: src/child.js");
+    assert.equal(
+      await page.evaluate(
+        () =>
+          window.toasts.filter(
+            (item) => item.text === "文件或文件夹已移动或删除。",
+          ).length,
+      ),
+      2,
+    );
+    await expect(page.locator(".file-open-error")).toHaveCount(0);
+    await page.evaluate(() => window.resourceError(undefined));
+    await child.click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "重命名", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.slotCalls.at(-1)?.context.file.relativePath),
+      )
+      .toBe("src/child.js");
+    await page.keyboard.press("Escape");
+    await child.hover();
+    await tree.locator('[data-type="context-menu-trigger"]').click();
+    await expect(
+      page.getByRole("menu", { name: "文件操作", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox")
+      .click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" modified");
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await expect(page.getByRole("tab")).toHaveCount(2);
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: root.txt");
+    await page.getByRole("tab", { name: /child.js/ }).click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toContainText("src/child.js modified");
+    const warmTimes = [];
+    const editorBefore = await page
+      .locator(".file-pane:not([inert]) .editor-host")
+      .elementHandle();
+    const readsBefore = await page.evaluate(
+      () => window.calls.filter((c) => c.id.endsWith(".read")).length,
+    );
+    for (let i = 0; i < 12; i++) {
+      const name = i % 2 === 0 ? /root.txt/ : /child.js/;
+      warmTimes.push(
+        await page.getByRole("tab", { name }).evaluate(async (el) => {
+          const start = performance.now();
+          const done = new Promise((resolve) => {
+            const o = new MutationObserver(() => {
+              if (el.getAttribute("aria-selected") === "true") {
+                o.disconnect();
+                resolve(performance.now() - start);
+              }
+            });
+            o.observe(el, { attributes: true });
           });
-          o.observe(el, { attributes: true });
-        });
-        el.click();
-        return done;
-      }),
+          el.click();
+          return done;
+        }),
+      );
+    }
+    assert.equal(
+      await page.evaluate(
+        () => window.calls.filter((c) => c.id.endsWith(".read")).length,
+      ),
+      readsBefore,
+    );
+    assert.equal(await editorBefore.evaluate((el) => el.isConnected), true);
+    console.log("Warm file tab event-to-DOM (ms):", JSON.stringify(warmTimes));
+    await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
+    await page.screenshot({
+      path: "artifacts/desktop/file-manager-tree/multiple-tabs.png",
+    });
+    await (
+      await import("node:fs/promises")
+    ).writeFile(
+      "artifacts/desktop/file-manager-tree/warm-performance.json",
+      JSON.stringify({ fileCommitMs: warmTimes }),
+    );
+    // Closing a dirty tab is declined; switching does not discard or reread it.
+    await page
+      .getByRole("button", { name: "关闭 src/child.js", exact: true })
+      .click();
+    await expect(page.getByRole("tab")).toHaveCount(2);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          window.calls.filter(
+            (c) => c.id.endsWith(".read") && c.input.path === "src/child.js",
+          ).length,
+      ),
+      1,
+    );
+    await expect(child).toHaveAttribute("aria-selected", "true");
+    await page
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox")
+      .focus();
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.calls.findLast((call) => call.id.endsWith(".save"))?.input,
+        ),
+      )
+      .toEqual({
+        path: "src/child.js",
+        content: "content: src/child.js modified",
+        version: "1",
+      });
+    await page
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox")
+      .click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" draft");
+    await page.evaluate(() => (window.failSave = true));
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "File changed externally",
+    );
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toContainText("modified draft");
+    await page.getByRole("checkbox", { name: "显示 Git 状态" }).check();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.calls.some((call) => call.id.endsWith(".git-status")),
+        ),
+      )
+      .toBe(true);
+
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(child).toBeFocused();
+    await expect(tree.locator('[role="tree"]')).toHaveCSS(
+      "scrollbar-width",
+      "auto",
+    );
+    await page.evaluate(() => {
+      window.confirm = true;
+      window.failMove = true;
+    });
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await page.getByRole("checkbox", { name: "多标签页", exact: true }).click();
+    await expect(
+      page.getByRole("checkbox", { name: "多标签页", exact: true }),
+    ).not.toBeChecked();
+    await expect(page.getByRole("tablist")).toHaveCount(0);
+    await child.click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: src/child.js");
+    await child.focus();
+    await page.keyboard.press("F2");
+    await tree.locator("[data-item-rename-input]").fill("renamed.js");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
+        ),
+      )
+      .toEqual({ path: "src/child.js", target: "src/renamed.js" });
+    await expect(child).toBeVisible();
+    await expect(
+      tree.getByRole("treeitem", { name: "renamed.js", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("status")).toContainText("移动未完成");
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: root.txt");
+    await tree
+      .getByRole("treeitem", { name: "root.txt", exact: true })
+      .dragTo(directory);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
+        ),
+      )
+      .toEqual({ path: "root.txt", target: "src/root.txt" });
+    await expect(
+      tree.getByRole("treeitem", { name: "root.txt", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("checkbox", { name: "合并单子目录" }).check();
+    await expect(child).toBeVisible();
+    await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
+    await page.screenshot({
+      path: "artifacts/desktop/file-manager-tree/pierre.png",
+    });
+    await page.evaluate(() => window.mountPanel(false));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(await page.evaluate(() => window.errors), []);
+    console.log(
+      "PASS: packaged file tree lazy loading, cached expansion, read, right-click/button menus, slot context, dirty guard and keyboard navigation",
     );
   }
-  assert.equal(
-    await page.evaluate(
-      () => window.calls.filter((c) => c.id.endsWith(".read")).length,
-    ),
-    readsBefore,
-  );
-  assert.equal(await editorBefore.evaluate((el) => el.isConnected), true);
-  console.log("Warm file tab event-to-DOM (ms):", JSON.stringify(warmTimes));
-  await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
-  await page.screenshot({
-    path: "artifacts/desktop/file-manager-tree/multiple-tabs.png",
-  });
-  await (
-    await import("node:fs/promises")
-  ).writeFile(
-    "artifacts/desktop/file-manager-tree/warm-performance.json",
-    JSON.stringify({ fileCommitMs: warmTimes }),
-  );
-  // Closing a dirty tab is declined; switching does not discard or reread it.
-  await page
-    .getByRole("button", { name: "关闭 src/child.js", exact: true })
-    .click();
-  await expect(page.getByRole("tab")).toHaveCount(2);
-  assert.equal(
-    await page.evaluate(
-      () =>
-        window.calls.filter(
-          (c) => c.id.endsWith(".read") && c.input.path === "src/child.js",
-        ).length,
-    ),
-    1,
-  );
-  await expect(child).toHaveAttribute("aria-selected", "true");
-  await page
-    .locator(".file-pane:not([inert]) .editor-host")
-    .getByRole("textbox")
-    .focus();
-  await page.keyboard.press("ControlOrMeta+s");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => window.calls.findLast((call) => call.id.endsWith(".save"))?.input,
-      ),
-    )
-    .toEqual({
-      path: "src/child.js",
-      content: "content: src/child.js modified",
-      version: "1",
-    });
-  await page
-    .locator(".file-pane:not([inert]) .editor-host")
-    .getByRole("textbox")
-    .click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type(" draft");
-  await page.evaluate(() => (window.failSave = true));
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "File changed externally",
-  );
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toContainText("modified draft");
-  await page.getByRole("checkbox", { name: "显示 Git 状态" }).check();
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        window.calls.some((call) => call.id.endsWith(".git-status")),
-      ),
-    )
-    .toBe(true);
-
-  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).focus();
-  await page.keyboard.press("ArrowUp");
-  await expect(child).toBeFocused();
-  await expect(tree.locator('[role="tree"]')).toHaveCSS(
-    "scrollbar-width",
-    "auto",
-  );
-  await page.evaluate(() => {
-    window.confirm = true;
-    window.failMove = true;
-  });
-  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-  await page.getByRole("checkbox", { name: "多标签页", exact: true }).click();
-  await expect(
-    page.getByRole("checkbox", { name: "多标签页", exact: true }),
-  ).not.toBeChecked();
-  await expect(page.getByRole("tablist")).toHaveCount(0);
-  await child.click();
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toHaveText("content: src/child.js");
-  await child.focus();
-  await page.keyboard.press("F2");
-  await tree.locator("[data-item-rename-input]").fill("renamed.js");
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
-      ),
-    )
-    .toEqual({ path: "src/child.js", target: "src/renamed.js" });
-  await expect(child).toBeVisible();
-  await expect(
-    tree.getByRole("treeitem", { name: "renamed.js", exact: true }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("移动未完成");
-  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-  await expect(
-    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
-  ).toHaveText("content: root.txt");
-  await tree
-    .getByRole("treeitem", { name: "root.txt", exact: true })
-    .dragTo(directory);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
-      ),
-    )
-    .toEqual({ path: "root.txt", target: "src/root.txt" });
-  await expect(
-    tree.getByRole("treeitem", { name: "root.txt", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("checkbox", { name: "合并单子目录" }).check();
-  await expect(child).toBeVisible();
-  await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
-  await page.screenshot({
-    path: "artifacts/desktop/file-manager-tree/pierre.png",
-  });
-  await page.evaluate(() => window.mountPanel(false));
-  assert.deepEqual(errors, []);
-  assert.deepEqual(await page.evaluate(() => window.errors), []);
-  console.log(
-    "PASS: packaged file tree lazy loading, cached expansion, read, right-click/button menus, slot context, dirty guard and keyboard navigation",
-  );
 } finally {
   await browser?.close();
   server.close();
