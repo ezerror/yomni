@@ -457,8 +457,7 @@ nav {
 .markdown img {
   max-width: 100%;
 }
-.tree-error,
-.file-open-error {
+.tree-error {
   padding: 12px;
   color: var(--danger, #c53b48);
   font-size: 12px;
@@ -772,7 +771,10 @@ nav {
   color: var(--text);
 }
 .file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"],
-.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"]:hover:not(:disabled) {
+.file-actions
+  button:not(:where(.mu-capsule-group *))[aria-pressed="true"]:hover:not(
+    :disabled
+  ) {
   background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
   color: var(--mu-accent);
 }

@@ -280,6 +280,17 @@ export default function App({
       ++readSequence.current;
     };
   }, [active]);
+  const reportedResourceError = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const error = data?.resourceError;
+    if (!error) {
+      reportedResourceError.current = undefined;
+      return;
+    }
+    if (reportedResourceError.current === error) return;
+    reportedResourceError.current = error;
+    if (active) reportError(error, "preview");
+  }, [active, data?.resourceError, reportError]);
   const openLinkedFile = useCallback(
     async (path: string, href: string) => {
       if (!activeBinding.current) return;
@@ -1490,15 +1501,6 @@ export default function App({
                 />
               ))}
           </div>
-          {data?.resourceError && (
-            <div className="file-open-error" role="alert">
-              {fileActionErrorText(
-                data.resourceError,
-                snapshot.locale,
-                "preview",
-              )}
-            </div>
-          )}
         </section>
       </div>
       {tabMenu && (
