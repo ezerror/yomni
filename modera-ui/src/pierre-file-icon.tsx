@@ -56,10 +56,12 @@ const colors: Record<string, string> = {
 export function PierreFileIcon({
   path,
   kind = "file",
+  color,
 }: {
   path: string;
   kind?: "file" | "directory";
   open?: boolean;
+  color?: string;
 }) {
   const icon = resolver.resolveIcon("file-tree-icon-file", path);
   const symbol = symbols.get(
@@ -79,7 +81,7 @@ export function PierreFileIcon({
       style={
         {
           flex: "none",
-          color: `var(--trees-file-icon-color-${token}, ${colors[groups[token] ?? "gray"]})`,
+          color: color ?? `var(--trees-file-icon-color-${token}, ${colors[groups[token] ?? "gray"]})`,
         } as CSSProperties
       }
       dangerouslySetInnerHTML={{ __html: symbol.content }}

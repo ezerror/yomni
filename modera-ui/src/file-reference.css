@@ -3,9 +3,9 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--mu-accent, inherit);
   font: inherit;
-  font-weight: 500;
+  font-weight: inherit;
   line-height: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;

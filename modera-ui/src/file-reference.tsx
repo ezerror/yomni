@@ -23,7 +23,7 @@ export function FileReference({
           onOpen(path);
         }}
       >
-        <PierreFileIcon path={path} />
+        <PierreFileIcon path={path} color="inherit" />
         <span>{children ?? name}</span>
       </a>
     </Tooltip>
