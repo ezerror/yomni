@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Button, Dialog, DialogNotice } from "@modera/ui";
-import "./close-application-dialog.css";
 
 export function CloseApplicationDialog() {
   const [state, setState] = useState({ open: false, tray: false });
@@ -53,16 +52,25 @@ export function CloseApplicationDialog() {
       }}
       footer={
         <>
-          <Button disabled={busy} onClick={() => void choose("cancel")}>
+          <Button
+            variant="quiet"
+            disabled={busy}
+            onClick={() => void choose("cancel")}
+          >
             取消
           </Button>
           {state.tray && (
-            <Button disabled={busy} onClick={() => void choose("tray")}>
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => void choose("tray")}
+            >
               最小化到托盘
             </Button>
           )}
           <Button
-          className="close-application-exit"
+            variant="primary"
+            data-tone="danger"
             disabled={busy}
             onClick={() => void choose("exit")}
           >

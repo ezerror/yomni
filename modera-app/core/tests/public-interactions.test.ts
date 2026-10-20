@@ -26,7 +26,11 @@ it("settles dialogs as cancellation and removes messages when the source is revo
   const service = new InteractionService(() => {}),
     controller = new AbortController(),
     a = { ...source(), signal: controller.signal };
-  const result = service.dialog(a, "confirm", { title: "Confirm" });
+  const result = service.dialog(a, "confirm", {
+    title: "Confirm",
+    description: "Requested by files",
+  });
+  expect(service.list()[0]?.description).toBe("Requested by files");
   service.show(a, "message", { text: "pending" });
   controller.abort();
   expect(await result).toBeNull();

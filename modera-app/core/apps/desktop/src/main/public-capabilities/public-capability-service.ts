@@ -30,6 +30,7 @@ const message = z
 const dialogInput = z
   .object({
     title: z.string().min(1).max(200),
+    description: z.string().max(400).optional(),
     content: z.string().max(4000).optional(),
     confirmText: z.string().max(60).optional(),
     tone: z.literal("danger").optional(),

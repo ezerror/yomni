@@ -1,7 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
-import { X } from "./icons.js";
+import { Info, X } from "./icons.js";
 import { Dialog as RDialog } from "radix-ui";
+import { Tooltip } from "./tooltip.js";
 import { cx, useUi } from "./provider.js";
 
 export interface DialogProps {
@@ -21,7 +22,7 @@ export interface DialogProps {
 export function Dialog({ open, onOpenChange, title, description, children, footer, footerStart, icon, size = "default", className, presentation = "modal" }: DialogProps) {
   const { portal, locale } = useUi();
   if (presentation === "inline") return <section className={cx("mu-dialog", "mu-dialog-inline", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)} aria-label={title}>
-    <header className="mu-dialog-header">{icon && <span className="mu-dialog-icon">{icon}</span>}<div className="mu-dialog-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div></header>
+    <header className="mu-dialog-header"><span className="mu-dialog-icon" aria-hidden="true">{icon ?? <Info size={16} />}</span><div className="mu-dialog-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div></header>
     <div className="mu-dialog-body">{children}</div>
     {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
   </section>;
@@ -29,7 +30,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
     <RDialog.Portal container={portal ?? undefined}>
       <RDialog.Overlay className="mu-dialog-overlay" />
       <RDialog.Content className={cx("mu-dialog", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)}>
-        <header className="mu-dialog-header">{icon && <span className="mu-dialog-icon">{icon}</span>}<div className="mu-dialog-heading"><RDialog.Title>{title}</RDialog.Title>{description && <RDialog.Description>{description}</RDialog.Description>}</div><RDialog.Close className="mu-dialog-close" aria-label={locale === "en" ? "Close" : "关闭"}><X size={17} /></RDialog.Close></header>
+        <header className="mu-dialog-header"><span className="mu-dialog-icon" aria-hidden="true">{icon ?? <Info size={16} />}</span><div className="mu-dialog-heading"><RDialog.Title>{title}</RDialog.Title>{description && <RDialog.Description>{description}</RDialog.Description>}</div><Tooltip content={locale === "en" ? "Close" : "关闭"}><RDialog.Close className="mu-dialog-close" aria-label={locale === "en" ? "Close" : "关闭"}><X size={14} /></RDialog.Close></Tooltip></header>
         <div className="mu-dialog-body">{children}</div>
         {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
       </RDialog.Content>

@@ -141,23 +141,51 @@ export function mountPublicInteractions(
       title.id = "pal-public-title";
       d.setAttribute("aria-labelledby", title.id);
       body.textContent = item.text;
-      body.id = "pal-public-description";
+      body.id = "pal-public-content";
       if (item.text) d.setAttribute("aria-describedby", body.id);
       const heading = document.createElement("header");
       heading.className = "pal-dialog-heading";
-      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const headingCopy = document.createElement("div");
+      headingCopy.className = "pal-dialog-heading-copy";
+      headingCopy.append(title);
+      if (item.description) {
+        const description = document.createElement("p");
+        description.className = "pal-dialog-description";
+        description.id = "pal-public-description";
+        description.textContent = item.description;
+        headingCopy.append(description);
+        d.setAttribute(
+          "aria-describedby",
+          `${description.id}${item.text ? ` ${body.id}` : ""}`,
+        );
+      }
+      const iconBox = document.createElement("span");
+      iconBox.className = "pal-dialog-icon";
+      const icon = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
       icon.setAttribute("viewBox", "0 0 24 24");
       icon.setAttribute("width", "16");
       icon.setAttribute("height", "16");
       icon.setAttribute("aria-hidden", "true");
-      const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      outline.setAttribute("d", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.01");
+      const outline = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "path",
+      );
+      outline.setAttribute(
+        "d",
+        item.kind === "approval"
+          ? "M15 3a6 6 0 0 0-5.6 8.2L3 17.6V21h3.4v-3.4H10v-3.4l1.8-1.8A6 6 0 1 0 15 3ZM16 7h.01"
+          : "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.01",
+      );
       outline.setAttribute("fill", "none");
       outline.setAttribute("stroke", "currentColor");
       outline.setAttribute("stroke-width", "1.5");
       outline.setAttribute("stroke-linecap", "round");
       icon.append(outline);
-      heading.append(icon, title);
+      iconBox.append(icon);
+      heading.append(iconBox, headingCopy);
       form.append(heading);
       if (item.text) form.append(body);
       let input: HTMLInputElement | undefined;

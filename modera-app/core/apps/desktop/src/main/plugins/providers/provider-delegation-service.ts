@@ -155,7 +155,8 @@ export class ProviderDelegationService {
         signal,
         {
           title: messages.request(source.label, title),
-          content: `${details}${details ? "\n\n" : ""}${messages.using}: ${providerLabel}\n${messages.scope}`,
+          description: `${messages.using}: ${providerLabel}`,
+          content: `${details}${details ? "\n\n" : ""}${messages.scope}`,
           choices: [
             { id: "deny", title: messages.deny },
             { id: "once", title: messages.once },

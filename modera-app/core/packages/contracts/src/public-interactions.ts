@@ -14,6 +14,7 @@ export interface MessageInput {
 }
 export interface DialogInput {
   title: string;
+  description?: string;
   content?: string;
   confirmText?: string;
   tone?: "danger";
@@ -81,6 +82,7 @@ export interface InteractionRecord {
   kind: "toast" | "message" | "alert" | "confirm" | "prompt" | "approval";
   text: string;
   title?: string;
+  description?: string;
   level?: InteractionLevel | "loading";
   actions?: MessageAction[];
   confirmText?: string;

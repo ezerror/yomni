@@ -49,6 +49,7 @@ export function PluginUninstallDialog({
           </Button>
           <Button
             variant="primary"
+            data-tone="danger"
             disabled={busy || !!item.dependents?.length}
             onClick={onConfirm}
           >

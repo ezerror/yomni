@@ -1245,10 +1245,6 @@
 .plugin-trust-ui-dialog .plugin-trust-permissions code {
   color: var(--mu-muted);
 }
-.plugin-uninstall-ui-dialog .mu-button-primary {
-  background: var(--mu-danger);
-  border-color: var(--mu-danger);
-}
 .extension-toolbar > .mu-field {
   flex: 1;
   min-width: 180px;
