@@ -16,7 +16,7 @@ test("provides and consumes are the single source of command metadata", () =>
       readFileSync(new URL("../plugin.json", import.meta.url), "utf8"),
     );
     assert.equal(manifest.permissions, undefined);
-    assert.equal(manifest.contributions, undefined);
+    assert.deepEqual(manifest.contributions, ["promptSections"]);
     assert.equal(manifest.extensions, undefined);
     assert.deepEqual(
       manifest.declarations.consumes.commands.map((c) => c.id),
@@ -28,6 +28,9 @@ test("provides and consumes are the single source of command metadata", () =>
         "process.release",
         "files.open",
         "browser.open",
+        "pal.terminal.open",
+        "files.add-to-chat",
+        "files.save-as",
       ],
     );
     assert.deepEqual(
@@ -270,7 +273,7 @@ async function fixture(operation) {
 
 test("registers owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
-    assert.equal(contributions.commands.length, 11);
+    assert.equal(contributions.commands.length, 16);
     assert.deepEqual(contributions.slots, [
       {
         id: "pal.file-manager.ui.file.menu",
@@ -289,7 +292,7 @@ test("registers owner-bound commands and one following panel without legacy act"
     assert.equal(panel.slot, "panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
-    assert.equal(panel.commands.length, contributions.commands.length - 1 + 2);
+    assert.equal(panel.commands.length, contributions.commands.length - 1 + 3);
   }));
 
 test("creates, reads, saves with version checking, renames and deletes", () =>
