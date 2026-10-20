@@ -23,6 +23,11 @@ const bundle = await build({
     {
       name: "context",
       setup(b) {
+        b.onLoad({ filter: /PanelProvider\.tsx$/ }, () => ({
+          contents:
+            "export const usePanels=()=>({openFile:(path)=>{(window.openedFiles??=[]).push(path);return true;}});",
+          loader: "js",
+        }));
         b.onLoad({ filter: /PluginUiProvider\.tsx$/ }, () => ({
           contents:
             "export const usePluginUi=()=>({projectId: 'project',sessionId:'00000000-0000-0000-0000-000000000001'}); export const PluginUiProvider=({children})=>children;",
@@ -84,6 +89,17 @@ try {
   await expect(page.locator("code")).toHaveText([
     "assets/inline.png",
     "assets/table.png",
+  ]);
+  await page
+    .getByRole("link", { name: "assets/inline.png", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "assets/table.png", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.openedFiles), [
+    "./assets/inline.png",
+    "./assets/table.png",
   ]);
   assert.deepEqual(
     await page.evaluate(() => [

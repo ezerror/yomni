@@ -5,11 +5,13 @@ import { defaultUrlTransform } from "react-markdown";
 import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
+import { InlineFileCode } from "./InlineFileCode";
 const components = {
   a: PreviewLink,
   pre: MarkdownCode,
   table: MarkdownTable,
   img: MarkdownImage,
+  code: InlineFileCode,
 };
 const cache = new Map<string, ReactElement>();
 let cachedCharacters = 0;
