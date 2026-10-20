@@ -46,6 +46,8 @@ import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
 import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
+import { ReviewNavigation } from "./ReviewNavigation";
+import { useReviewController } from "./use-review-controller";
 
 type FileChange = RunChangedFile & {
   before?: string;
@@ -73,6 +75,9 @@ function ReviewButton({
   );
 }
 type Data = {
+  reviewScope: string;
+  gitError?: boolean;
+  navigation?: { path: string };
   runId?: string;
   scope?: { kind: string; ref?: string };
   git?: {
@@ -90,6 +95,12 @@ type Data = {
   incomplete?: boolean;
   error?: string;
 };
+const scopeKey = (scope: Data["scope"], runId?: string) =>
+  JSON.stringify([
+    scope?.kind ?? "turn",
+    scope?.ref ?? "",
+    scope?.kind === "turn" ? (runId ?? "") : "",
+  ]);
 export default function App({
   snapshot,
   api: pal,
@@ -99,6 +110,21 @@ export default function App({
   api: PluginFrontendApi & { workspace?: PanelWorkspaceApi };
   active?: boolean;
 }) {
+  const shared = useReviewController((snapshot.view.data as Data).reviewScope);
+  const panelRegistration = useRef<
+    ReturnType<typeof shared.controller.mount> | undefined
+  >(undefined);
+  useEffect(() => {
+    const registration = shared.controller.mount(panelActive);
+    panelRegistration.current = registration;
+    return () => {
+      registration.dispose();
+      panelRegistration.current = undefined;
+    };
+  }, [shared.controller]);
+  useEffect(() => {
+    panelRegistration.current?.setActive(panelActive);
+  }, [panelActive]);
   const restored = useRef(
     pal.workspace?.restored?.version === 1
       ? (pal.workspace.restored.data as {
@@ -117,8 +143,23 @@ export default function App({
         })
       : undefined,
   );
-  const restoreReady = useRef(!restored.current);
-  const scrollPosition = useRef(restored.current?.scroll ?? 0);
+  // Explicit navigation from a message wins over a saved scope/path/scroll.
+  // Display preferences (tree, diff mode, etc.) may still be restored.
+  const navigation = (snapshot.view.data as Data | undefined)?.navigation;
+  const [fileNavigation, setFileNavigation] = useState<
+    { path: string; scope: string } | undefined
+  >(() => {
+    const initial = snapshot.view.data as Data;
+    return navigation
+      ? { path: navigation.path, scope: scopeKey(initial.scope, initial.runId) }
+      : undefined;
+  });
+  const restoreReady = useRef(
+    !restored.current || !!navigation || !!shared.navigation,
+  );
+  const scrollPosition = useRef(
+    navigation ? 0 : (restored.current?.scroll ?? 0),
+  );
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
   const reviewRunId =
@@ -150,12 +191,6 @@ export default function App({
   const pending = useRef(new Map<string, Promise<Data>>());
   const epoch = useRef(0);
   const [cacheGeneration, setCacheGeneration] = useState(0);
-  const scopeKey = (scope: Data["scope"], runId?: string) =>
-    JSON.stringify([
-      scope?.kind ?? "turn",
-      scope?.ref ?? "",
-      scope?.kind === "turn" ? (runId ?? "") : "",
-    ]);
   const remember = (value: Data) => {
     const key = scopeKey(value.scope, value.runId);
     snapshots.current.delete(key);
@@ -274,6 +309,15 @@ export default function App({
     if (!active.current) return;
     setError(undefined);
     if (id === "file") ++sequence.current;
+    if (id === "file" && value) {
+      setFileNavigation({
+        path: value,
+        scope: scopeKey(data?.scope, reviewRunId),
+      });
+      setClosed((previous) =>
+        previous[value] ? { ...previous, [value]: false } : previous,
+      );
+    }
     if (id === "file" && data?.selected?.path === value) return;
     if (id === "file" && data) {
       const selected =
@@ -382,6 +426,14 @@ export default function App({
       snapshot: snapshot.view,
     };
     lastNavigation.current = current;
+    if (previous && previous.snapshot !== current.snapshot) {
+      const incoming = snapshot.view.data as Data;
+      if (incoming.overview && incoming.selected)
+        setFileNavigation({
+          path: incoming.selected.path,
+          scope: scopeKey(incoming.scope, incoming.runId),
+        });
+    }
     // A retained scope already owns its scroll position. Measuring its restored
     // DOM here forces a synchronous layout before the scope button can respond.
     if (
@@ -395,20 +447,6 @@ export default function App({
     setClosed((previous) =>
       previous[path] ? { ...previous, [path]: false } : previous,
     );
-    const main = root.current?.querySelector<HTMLElement>(
-      ".review-retained:not([inert]) .review-main",
-    );
-    const section = Array.from(
-      main?.querySelectorAll<HTMLElement>(".review-section") ?? [],
-    ).find((element) => element.dataset.file === path);
-    if (!main || !section) return;
-    const align = () => {
-      main.scrollTop +=
-        section.getBoundingClientRect().top - main.getBoundingClientRect().top;
-    };
-    align();
-    const frame = requestAnimationFrame(align);
-    return () => cancelAnimationFrame(frame);
   }, [data?.selected?.path, data?.overview, snapshot.view, cacheGeneration]);
   const scopeLabel = (
     {
@@ -459,6 +497,50 @@ export default function App({
       alive = false;
     };
   }, [pal, panelActive, snapshot.view]);
+  useEffect(() => {
+    const target = shared.navigation;
+    if (!target || !panelActive) return;
+    restoreReady.current = true;
+    let alive = true;
+    invalidate();
+    const request = ++sequence.current;
+    setBusy(true);
+    setError(undefined);
+    setPreview(false);
+    setQuery("");
+    void pal.commands
+      .execute<Data>("pal.git.review.load", {
+        scope: { kind: "turn" },
+        runId: target.runId,
+        ...(target.path ? { path: target.path } : {}),
+      })
+      .then((value) => {
+        if (!alive || request !== sequence.current) return;
+        const path = value.selected?.path;
+        if (path) {
+          setClosed((previous) => ({ ...previous, [path]: false }));
+          setFileNavigation({
+            path,
+            scope: scopeKey(value.scope, value.runId),
+          });
+        }
+        remember(value);
+        setLocal(value);
+      })
+      .catch((cause) => {
+        if (alive && request === sequence.current)
+          reportError(cause, "review.error.load");
+      })
+      .finally(() => {
+        if (alive && request === sequence.current) {
+          setBusy(false);
+          shared.controller.consume(target.sequence);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [shared.controller, shared.navigation, panelActive, pal]);
   useEffect(() => {
     pal.workspace?.updateMetadata({ title: scopeLabel });
     if (!restoreReady.current || !data) return;
@@ -588,22 +670,14 @@ export default function App({
       >
         <header className="review-toolbar">
           <div className="review-heading">
-            {data?.git ? (
-              <ReviewScopeMenu
-                git={data.git}
-                scope={data.scope}
-                label={scopeLabel}
-                onSelect={scope}
-                t={t}
-                locale={locale}
-              />
-            ) : (
-              <strong>
-                {data?.mode === "turn"
-                  ? t("review.title.turn")
-                  : t("review.title.workspace")}
-              </strong>
-            )}
+            <ReviewScopeMenu
+              git={data?.git}
+              scope={data?.scope}
+              label={scopeLabel}
+              onSelect={scope}
+              t={t}
+              locale={locale}
+            />
             <span className="review-total">
               <span className="added">+{data?.added ?? 0}</span>
               <span className="removed">−{data?.removed ?? 0}</span>
@@ -763,6 +837,11 @@ export default function App({
         {data?.incomplete && (
           <p className="review-notice">{t("review.notice.incomplete")}</p>
         )}
+        {data?.gitError && (
+          <p className="review-notice" role="status">
+            {t("review.error.gitDiscovery")}
+          </p>
+        )}
         <RetainedReview
           id={`${scopeKey(data?.scope, reviewRunId)}:${data?.overview ? "overview" : (data?.selected?.path ?? "")}`}
           generation={cacheGeneration}
@@ -772,6 +851,14 @@ export default function App({
               className="review-main"
               contentClassName="review-main-content"
             >
+              <ReviewNavigation
+                target={
+                  data?.overview &&
+                  fileNavigation?.scope === scopeKey(data.scope, reviewRunId)
+                    ? fileNavigation
+                    : undefined
+                }
+              />
               {!snapshot || (busy && !files.length) ? (
                 <p className="review-empty">{t("review.state.loading")}</p>
               ) : !files.length ? (

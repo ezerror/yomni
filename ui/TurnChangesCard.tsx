@@ -9,6 +9,7 @@ import type {
 } from "@pal/contracts";
 import { reviewTranslator } from "../src/i18n";
 import { TurnChangePreview } from "./TurnChangePreview";
+import { useReviewController } from "./use-review-controller";
 
 export function TurnChangesCard({
   snapshot,
@@ -17,24 +18,26 @@ export function TurnChangesCard({
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi;
 }) {
-  const summary = snapshot.view.data as RunChangesSummary;
+  const summary = snapshot.view.data as RunChangesSummary & {
+    reviewScope: string;
+  };
+  const { controller, panels } = useReviewController(summary.reviewScope);
   const t = reviewTranslator(snapshot.locale);
   const [all, setAll] = useState(false);
-  const [opening, setOpening] = useState(false);
   const open = async (path?: string) => {
-    if (opening) return;
-    setOpening(true);
     try {
-      await api.commands.execute("pal.git.review.open", {
-        runId: summary.runId,
-        ...(path ? { path } : {}),
-      });
+      await controller.navigate(
+        {
+          runId: summary.runId,
+          ...(path ? { path } : {}),
+        },
+        () =>
+          api.commands.execute("pal.git.review.open", { runId: summary.runId }),
+      );
     } catch {
       await api.toast
         .show({ text: t("review.summary.openFailed"), level: "error" })
         .catch(() => {});
-    } finally {
-      setOpening(false);
     }
   };
   if (!summary.files.length) return null;
@@ -42,6 +45,7 @@ export function TurnChangesCard({
   return (
     <section className="turn-changes" aria-label={t("review.summary.label")}>
       <TurnChangePreview
+        disabled={panels > 0}
         api={api}
         snapshot={snapshot}
         runId={summary.runId}
@@ -55,7 +59,6 @@ export function TurnChangesCard({
             variant="ghost"
             size="small"
             className="turn-changes-open"
-            disabled={opening}
             onClick={() => void open(single?.path)}
           >
             <strong>
@@ -85,8 +88,6 @@ export function TurnChangesCard({
             variant="ghost"
             size="small"
             className="turn-changes-review"
-            disabled={opening}
-
             onClick={() => void open()}
           >
             {t("review.summary.view")}
@@ -97,6 +98,7 @@ export function TurnChangesCard({
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
             <TurnChangePreview
+              disabled={panels > 0}
               key={file.path}
               api={api}
               snapshot={snapshot}
@@ -107,7 +109,6 @@ export function TurnChangesCard({
                 variant="ghost"
                 size="small"
                 className="turn-changes-file"
-                disabled={opening}
                 onClick={() => void open(file.path)}
               >
                 <span className="turn-changes-path" aria-label={file.path}>

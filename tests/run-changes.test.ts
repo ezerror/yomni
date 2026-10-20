@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
 import type { PluginCommandExecution } from "@pal/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
+import * as hostCommands from "../src/adapters/host";
 
 let root: string, workspace: string, storage: string;
 const signal = () => new AbortController().signal;
@@ -332,6 +333,36 @@ it("keeps user images but excludes reserved generated artifacts from the message
   expect(card.files.map((file) => file.path)).toEqual(["cover.png"]);
   expect(card.added).toBe(card.files[0]!.added);
   expect(card.removed).toBe(card.files[0]!.removed);
+});
+
+it("reports Git discovery failures without discarding a captured turn", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const capture = (await changes.begin(context()))!;
+  await writeFile(join(workspace, "file.ts"), "const value = 3;\n");
+  await capture.finish(signal());
+  const original = hostCommands.execute;
+  const command = vi
+    .spyOn(hostCommands, "execute")
+    .mockImplementation((id, input) =>
+      id === "process.start"
+        ? Promise.reject(new Error("Git command unavailable"))
+        : original(id, input),
+    );
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const result = await new ReviewCommands(changes).load({ runId: "run" }, {
+      context: context(),
+      request: {},
+      commands: {},
+    } as PluginCommandExecution);
+    expect(result.gitError).toBe(true);
+    expect(result.git).toBeUndefined();
+    expect(result.selected?.after).toBe("const value = 3;\n");
+    expect(warn).toHaveBeenCalledOnce();
+  } finally {
+    command.mockRestore();
+    warn.mockRestore();
+  }
 });
 
 it("enters branch selection without comparing an empty ref and honors remote HEAD", async () => {

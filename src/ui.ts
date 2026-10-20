@@ -40,15 +40,22 @@ export function registerReviewPanel(
             path?: string;
           })
         : undefined;
+      const data =
+        request.presentation === "message"
+          ? await commands.card(resource ?? {}, execution)
+          : resource?.preview === true
+            ? await commands.preview(resource, execution)
+            : await commands.load({}, execution);
       return {
         title: reviewTranslator(request.locale)("review.title"),
         children: [],
-        data:
-          request.presentation === "message"
-            ? await commands.card(resource ?? {}, execution)
-            : resource?.preview === true
-              ? await commands.preview(resource, execution)
-              : await commands.load({}, execution),
+        data: {
+          ...data,
+          reviewScope: JSON.stringify([
+            execution.context.projectId,
+            execution.context.sessionId,
+          ]),
+        },
       };
     },
   });

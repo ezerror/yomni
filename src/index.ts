@@ -16,12 +16,12 @@ export const activate: PluginModule["activate"] = async (host) => {
           if (definition.id === "pal.git.review.preview")
             return commands.preview(input as ReviewInput, execution);
           if (definition.id === "pal.git.review.open") {
-            const { runId, path } = input as ReviewInput;
+            const { runId } = input as ReviewInput;
             if (!runId || !host.panels)
               throw new Error("Review navigation unavailable");
             await host.panels.open(
               "pal.git.panel",
-              JSON.stringify({ runId, ...(path ? { path } : {}) }),
+              undefined,
               execution.context,
             );
             return { opened: true };

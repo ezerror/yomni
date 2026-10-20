@@ -26,7 +26,7 @@ export function ReviewScopeMenu({
   locale,
   onSelect,
   t,
-}: ScopeProps & { label: string }) {
+}: Omit<ScopeProps, "git"> & { label: string; git?: GitOptions }) {
   const names = {
     turn: t("review.scope.lastTurn"),
     uncommitted: t("review.scope.uncommitted"),
@@ -36,6 +36,7 @@ export function ReviewScopeMenu({
   const items: MenuItem[] = Object.entries(names).map(([kind, label]) => ({
     label,
     checked: scope?.kind === kind,
+    disabled: kind !== "turn" && !git,
     separatorBefore: kind === "uncommitted",
     onSelect: () => onSelect(kind),
   }));
@@ -43,8 +44,8 @@ export function ReviewScopeMenu({
     label: t("review.scope.commits"),
     submenuWidth: 380,
     separatorBefore: true,
-    disabled: !git.commits.length,
-    children: git.commits.map((item) => ({
+    disabled: !git?.commits.length,
+    children: (git?.commits ?? []).map((item) => ({
       label: item.label,
       checked: scope?.kind === "commit" && scope.ref === item.ref,
       shortcut: item.date
@@ -59,6 +60,7 @@ export function ReviewScopeMenu({
   items.push({
     label: t("review.scope.branches"),
     checked: scope?.kind === "branch",
+    disabled: !git,
     onSelect: () => onSelect("branch"),
   });
   return (

@@ -1,5 +1,6 @@
 import type { ReviewMessages } from "./index";
 export const zhCN: ReviewMessages = {
+  "review.error.gitDiscovery": "未能加载 Git 范围，请刷新重试。",
   "review.summary.label": "本轮文件变更",
   "review.summary.single": "已编辑 $",
   "review.summary.edited_one": "已编辑 $ 个文件",

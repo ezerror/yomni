@@ -71,8 +71,19 @@ export class ReviewCommands {
         : {};
       const runId = input.runId ?? resource.runId;
       // Reuse repository discovery within this request only; never cache authorization.
-      const root = await repository(context).catch(() => undefined);
-      const optionsPending = reviewOptions(context, root);
+      let gitError = false;
+      const failedGit = (cause: unknown) => {
+        context.signal.throwIfAborted();
+        if (!/not a git repository/i.test(String(cause))) {
+          gitError = true;
+          console.warn("Review Git discovery failed", cause);
+        }
+        return undefined;
+      };
+      const root = await repository(context).catch(failedGit);
+      const optionsPending = root
+        ? reviewOptions(context, root).catch(failedGit)
+        : Promise.resolve(undefined);
       void optionsPending.catch(() => {});
       // Only branch/commit comparisons require refs before loading data.
       const options =
@@ -161,9 +172,11 @@ export class ReviewCommands {
       context.signal.throwIfAborted();
       return {
         mode: review.runId ? "turn" : "workspace",
+        ...(resource.path ? { navigation: { path: resource.path } } : {}),
         runId: review.runId,
         scope,
         ...(resolvedOptions ? { git: resolvedOptions } : {}),
+        ...(gitError ? { gitError: true } : {}),
         ...(overview ? { overview } : {}),
         files: review.files.map(
           ({ before, after, beforeImage, afterImage, ...file }) => file,

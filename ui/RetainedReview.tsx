@@ -25,20 +25,23 @@ export class RetainedReview extends React.Component<
   render() {
     return (
       <div className="review-viewports">
-        {[...this.state.pages].map(([id, children]) => (
-          <div
-            key={id}
-            className="review-retained"
-            inert={id !== this.props.id}
-            aria-hidden={id !== this.props.id}
-            style={{
-              visibility: id === this.props.id ? "visible" : "hidden",
-              zIndex: id === this.props.id ? 1 : 0,
-            }}
-          >
-            {children}
-          </div>
-        ))}
+        {/* Keep LRU updates from moving live diff custom elements in the DOM. */}
+        {[...this.state.pages]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([id, children]) => (
+            <div
+              key={id}
+              className="review-retained"
+              inert={id !== this.props.id}
+              aria-hidden={id !== this.props.id}
+              style={{
+                visibility: id === this.props.id ? "visible" : "hidden",
+                zIndex: id === this.props.id ? 1 : 0,
+              }}
+            >
+              {children}
+            </div>
+          ))}
       </div>
     );
   }
