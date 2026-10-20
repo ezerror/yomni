@@ -1,5 +1,12 @@
-import { realpath, mkdir, rmdir, stat } from "@modera/plugin-sdk/workspace-fs";
-import { resolve, dirname, basename, isRemotePath, workspaceUri, remotePath } from "@modera/plugin-sdk/workspace-path";
+import { realpath, stat } from "./files";
+import {
+  resolve,
+  dirname,
+  basename,
+  isRemotePath,
+  workspaceUri,
+  remotePath,
+} from "@pal/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
 
 export function localPath(workspace: string, path: string) {
@@ -10,8 +17,12 @@ export function localPath(workspace: string, path: string) {
     .replace(/^\uFEFF/, "");
   if (!normalized) throw new Error("File path must not be empty");
   if (isRemotePath(workspace) && /^~(?:\/|$)/.test(normalized)) {
-    if (normalized.split("/").includes("..")) throw new Error("Use an absolute server path when traversing above ~");
-    return workspaceUri(remotePath(workspace).profileId, "/~" + normalized.slice(1));
+    if (normalized.split("/").includes(".."))
+      throw new Error("Use an absolute server path when traversing above ~");
+    return workspaceUri(
+      remotePath(workspace).profileId,
+      "/~" + normalized.slice(1),
+    );
   }
   return resolve(
     workspace,
@@ -24,12 +35,7 @@ export function localPath(workspace: string, path: string) {
 }
 
 /** Resolve existing links without imposing a project boundary. */
-export async function writeTarget(
-  workspace: string,
-  path: string,
-  createParents = false,
-  created: string[] = [],
-) {
+export async function writeTarget(workspace: string, path: string) {
   const root = resolve(workspace);
   async function resolveTarget(
     target: string,
@@ -47,29 +53,8 @@ export async function writeTarget(
       if (directory === target) throw error;
       const actualParent = await resolveTarget(directory, true);
       const actual = resolve(actualParent, basename(target));
-      if (parent && createParents) {
-        try {
-          await mkdir(actual);
-          created.push(actual);
-        } catch (cause) {
-          if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
-        }
-        if (!(await stat(actual)).isDirectory())
-          throw new Error("Expected directory parent");
-        return realpath(actual);
-      }
       return actual;
     }
   }
   return { root, target: await resolveTarget(localPath(root, path), false) };
-}
-
-export async function cleanParents(created: string[]): Promise<void> {
-  for (const path of created.reverse()) {
-    try {
-      await rmdir(path);
-    } catch {
-      /* Only remove empty created directories. */
-    }
-  }
 }

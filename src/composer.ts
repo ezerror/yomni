@@ -1,10 +1,10 @@
-import { opendir, open, stat, readFile } from "@modera/plugin-sdk/workspace-fs";
+import { opendir, open, stat, readFile } from "./files";
 import { createHash } from "node:crypto";
 import ignore from "ignore";
 
 import { detectEncoding, decodePrefix } from "./codec";
-import { readTarget } from "@modera/plugin-sdk";
-import type { ComposerContribution } from "@modera/plugin-sdk";
+import { readTarget } from "./files";
+import type { ComposerContribution } from "@pal/plugin-sdk";
 
 type FileEntry = { id: string; title: string };
 const INDEX_TTL_MS = 15_000;
@@ -96,10 +96,10 @@ function fileIndex(root: string): Promise<FileEntry[]> {
 }
 
 export const workspaceMentions: ComposerContribution = {
-  id: "modera.filesystem.files",
+  id: "pal.filesystem.files",
   title: "Project files",
   kind: "mentionProvider",
-  requiredPermissions: ["workspace.read"],
+  requiredPermissions: ["fs.read"],
   async search(request, context) {
     if (!context.workspacePath) return { items: [] };
     const offset = Number(request.cursor ?? "0");

@@ -13,6 +13,13 @@ it("lists and pages SSH directories in two transport calls without per-entry met
       operations.push(operation);
       await new Promise((resolve) => setTimeout(resolve, 100));
       if (operation === "stat") return { isDirectory: () => true };
+      if (operation === "readdir")
+        return Array.from({ length: extra ? 221 : 220 }, (_, index) => ({
+          name: `file-${String(index).padStart(3, "0")}`,
+          isFile: () => true,
+          isDirectory: () => false,
+          isSymbolicLink: () => false,
+        }));
       if (operation === "opendir")
         return {
           async *[Symbol.asyncIterator]() {
@@ -45,7 +52,7 @@ it("lists and pages SSH directories in two transport calls without per-entry met
     await vi.runAllTimersAsync();
     const first = (await reading) as any;
     expect(Date.now() - start).toBe(200);
-    expect(operations).toEqual(["stat", "opendir"]);
+    expect(operations).toEqual(["stat", "readdir"]);
     expect(first.entries).toHaveLength(200);
     expect(first.nextOffset).toBe(200);
     const paging = readWorkspace(

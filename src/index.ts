@@ -1,62 +1,101 @@
+import type { PluginCommandDeclaration } from "@pal/contracts";
 import manifest from "../plugin.json";
-import { declaredTool } from "@modera/plugin-sdk";
-import type { PluginModule } from "@modera/plugin-sdk";
+import {
+  declaredTool,
+  definePlugin,
+  type PluginModule,
+  type ToolContext,
+} from "@pal/plugin-sdk";
 import { readWorkspace } from "./read";
 import { WorkspaceWriter } from "./write";
-import {
-  createDefinition,
-  editDefinition,
-  copyDefinition,
-} from "./write-definitions";
-import { writeUi } from "./ui";
-import { WriteQueue } from "./write-queue";
+import { registerPresentation } from "./ui";
 import { workspaceMentions } from "./composer";
+import { withFileCommands } from "./files";
 
-const readDefinition = declaredTool(manifest, "filesystem_read");
 export const activate: PluginModule["activate"] = async (host) => {
-  const queue = new WriteQueue();
-  const writer = new WorkspaceWriter(queue, async (context) => {
+  const writer = new WorkspaceWriter(undefined, async (context) => {
     const values = (await host.config?.read(context.projectId))?.values;
     return {
       autoFormat: values?.autoFormat === true,
       fuzzyMatching: values?.fuzzyMatching === true,
     };
   });
-  host.signal.addEventListener(
-    "abort",
-    () => {
-      writer.clear();
-    },
-    { once: true },
-  );
+  host.signal.addEventListener("abort", () => writer.clear(), { once: true });
+  const client = (context: ToolContext) => {
+    const commands = host.commands?.(context);
+    if (!commands) throw new Error("Host command client unavailable");
+    return commands;
+  };
+  const registered = await definePlugin((pal) => {
+    for (const definition of manifest.declarations.provides.commands.filter(
+      (c) => !c.id.includes(".presentation."),
+    )) {
+      pal.commands.register({
+        ...(definition as PluginCommandDeclaration),
+        requiredPermissions: definition.requiredPermissions,
+        inputSchema: definition.inputSchema,
+        run: (input, execution) =>
+          withFileCommands(execution.commands, async () => {
+            const action = definition.id.slice("pal.filesystem.".length);
+            if (action === "read")
+              return readWorkspace(input, execution.context, host.resourcePath);
+            return writer.execute(
+              action as "create" | "edit" | "copy",
+              input,
+              execution.context,
+            );
+          }),
+      });
+    }
+    registerPresentation(pal);
+  }).activate(host);
+  const actions = [
+    ["filesystem_read", "read"],
+    ["filesystem_create", "create"],
+    ["filesystem_replace_edit", "edit"],
+    ["filesystem_copy", "copy"],
+  ] as const;
   return {
-    composer: [workspaceMentions],
-    ui: writeUi(),
-    tools: [
+    ...registered,
+    composer: [
       {
-        definition: readDefinition,
-        isAvailable: () => true,
-        execute: (input, context) =>
-          readWorkspace(input, context, host.resourcePath),
+        ...workspaceMentions,
+        search: (request, context) =>
+          withFileCommands(client(context), () =>
+            workspaceMentions.search!(request, context),
+          ),
+        resolve: (request, context) =>
+          withFileCommands(client(context), () =>
+            workspaceMentions.resolve!(request, context),
+          ),
       },
-      ...(
-        [
-          [createDefinition, "create"],
-          [editDefinition, "edit"],
-          [copyDefinition, "copy"],
-        ] as const
-      ).map(([definition, kind]) => ({
-        definition,
-        prepare: (
-          input: unknown,
-          context: import("@modera/plugin-sdk").ToolContext,
-        ) => writer.prepare(kind, input, context),
-        isAvailable: () => true,
-        execute: (
-          input: unknown,
-          context: import("@modera/plugin-sdk").ToolContext,
-        ) => writer.execute(kind, input, context),
-      })),
     ],
+    tools: actions.map(([id, action]) => ({
+      definition: declaredTool(manifest, id),
+      isAvailable: () => true,
+      ...(action === "read"
+        ? {}
+        : {
+            prepare: async (raw: unknown, context: ToolContext) => {
+              const input = raw as Record<string, unknown>;
+              const key = action === "copy" ? "phase" : "mode";
+              const preview = (await client(context).execute(
+                `pal.filesystem.${action}`,
+                { ...input, [key]: "preview" },
+              )) as { previewId: string };
+              return {
+                input: {
+                  ...input,
+                  [key]: "apply",
+                  previewId: preview.previewId,
+                },
+                preview,
+                dispose: () => writer.discard(preview.previewId),
+              };
+            },
+          }),
+      execute: (input: unknown, context: ToolContext) =>
+        client(context).execute(`pal.filesystem.${action}`, input),
+    })),
   };
 };

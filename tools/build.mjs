@@ -1,4 +1,4 @@
-import { buildPlugin } from "@modera/plugin-build";
+import { buildPlugin } from "@pal/plugin-build";
 import { copyFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve, join } from "node:path";

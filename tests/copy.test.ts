@@ -10,7 +10,7 @@ import { readWorkspace } from "../src/read";
 import { localPath } from "../src/write-path";
 import { homedir } from "node:os";
 import { WriteQueue } from "../src/write-queue";
-import { activate } from "../src";
+import { activateForTest as activate } from "./command-fixture";
 import { ToolRegistry } from "@modera-host/agent-host/src/tool-registry";
 import { ToolExecutor } from "@modera-host/agent-host/src/tool-executor";
 
@@ -268,20 +268,17 @@ it.each(["allow", "deny", "conflict", "cancel"])(
       await writeFile(join(root, "source"), "a\nb\n");
       await writeFile(join(root, "target"), "x\n");
       const controller = new AbortController(),
-        grants = new Set<"workspace.read" | "workspace.write">([
-          "workspace.read",
-          "workspace.write",
-        ]);
+        grants = new Set<"fs.read" | "fs.write">(["fs.read", "fs.write"]);
       context.signal = controller.signal;
       const contribution = await activate({
-        pluginId: "modera.filesystem",
+        pluginId: "pal.filesystem",
         storagePath: root,
         signal: context.signal,
         grantedPermissions: grants,
       });
       const registry = new ToolRegistry();
       for (const tool of contribution!.tools!)
-        registry.register("modera.filesystem", tool);
+        registry.register("pal.filesystem", tool);
       let approvals = 0;
       const executor = new ToolExecutor(
         registry,

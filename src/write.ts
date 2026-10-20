@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ToolContext } from "@modera/plugin-sdk";
+import type { ToolContext } from "@pal/plugin-sdk";
 import { replaceText } from "./edit-text";
 import { copyText, type CopyInput } from "./copy-text";
 import { FILE_LIMIT, hash, snapshot } from "./file-snapshot";
@@ -45,6 +45,9 @@ export class WorkspaceWriter {
     }> = async () => ({}),
   ) {}
   private plans = new Map<string, Plan>();
+  discard(previewId: string): void {
+    this.plans.delete(previewId);
+  }
   clear(): void {
     this.plans.clear();
   }

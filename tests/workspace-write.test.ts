@@ -11,12 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WorkspaceWriter } from "../src/write";
-import { activate } from "../src";
+import { activateForTest as activate } from "./command-fixture";
 import { readPluginManifest } from "@modera/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 
-import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera-host/agent-host/src/tool-registry";
 import { ToolExecutor } from "@modera-host/agent-host/src/tool-executor";
 
@@ -180,24 +179,12 @@ it("rejects invalid filesystem targets, binary and oversized data; cancellation 
 it("real kernel approval denial cannot apply a write", () =>
   fixture(async (root, _writer, context) => {
     const registry = new ToolRegistry();
-    const runtime = new PluginRuntime(
-      registry,
-      () => true,
-      async () => root,
-    );
-    runtime.add({
-      manifest,
-      load: async () => ({ activate }),
-      readFrontend: async () => ({
-        body: new Uint8Array(
-          await readFile(
-            new URL("../dist/ui/write-result.js", import.meta.url),
-          ),
-        ),
-        mime: "text/javascript",
-      }),
+    const contribution = await activate({
+      storagePath: root,
+      signal: context.signal,
     });
-    await runtime.reconcile(new Set([manifest.id]));
+    for (const tool of contribution!.tools!)
+      registry.register(manifest.id, tool);
     const executor = new ToolExecutor(
       registry,
       async () => false,
@@ -221,5 +208,4 @@ it("real kernel approval denial cannot apply a write", () =>
       retryable: false,
     });
     await expect(readFile(join(root, "denied.txt"))).rejects.toThrow();
-    await runtime.close();
   }));

@@ -1,11 +1,11 @@
-import { opendir, stat } from "@modera/plugin-sdk/workspace-fs";
+import { opendir, stat } from "./files";
 import { localPath } from "./write-path";
 import { readText } from "./read-text";
-import type { ToolContext } from "@modera/plugin-sdk";
+import type { ToolContext } from "@pal/plugin-sdk";
 import { extensionOf, mediaExtensions, readMedia } from "./media";
 import { readOptions } from "./read-options";
 import { hash } from "./file-snapshot";
-import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
+import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
 
 export async function readWorkspace(
   input: unknown,

@@ -28,7 +28,7 @@ it("uses SFTP content versions without requiring POSIX inode or exec capabilitie
   const file = provider({ content: Buffer.from("abc"), version });
   const result = await snapshot("ssh://test/a");
   expect(result?.text).toBe("abc");
-  expect(result?.remoteVersion).toEqual(version);
+  expect(JSON.parse(result!.version)).toEqual(version);
   expect(file).toHaveBeenCalledWith("readVersion", [
     "ssh://test/a",
     { maxBytes: 2 * 1024 * 1024 },

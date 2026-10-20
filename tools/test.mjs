@@ -38,5 +38,10 @@ execFileSync(
     ...files,
     ...args,
   ],
-  { cwd: host, stdio: "inherit", windowsHide: true },
+  {
+    cwd: host,
+    stdio: "inherit",
+    windowsHide: true,
+    env: { ...process.env, MODERA_PLUGINS_DIR: resolve(root, "..") },
+  },
 );

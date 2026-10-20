@@ -1,5 +1,5 @@
 {
-  "name": "@modera-plugin/filesystem",
+  "name": "@pal-plugin/filesystem",
   "version": "0.4.2",
   "type": "module",
   "description": "Read local files, preview and apply creation, text replacement and line copy/cut operations.",
@@ -12,20 +12,20 @@
     "test": "node tools/test.mjs",
     "test:integration": "node tools/test.mjs --integration",
     "build": "node tools/build.mjs",
-    "pack": "modera-plugin pack .",
-    "release": "modera-plugin release . --publish",
+    "pack": "pal-plugin pack .",
+    "release": "pal-plugin release . --publish",
     "prepack": "node tools/build.mjs",
     "prerelease": "node tools/build.mjs",
-    "dev": "node tools/modera-dev.mjs"
+    "dev": "node tools/pal-dev.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
-    "@modera/contracts": "file:vendor/modera-contracts-0.1.0.tgz",
-    "@modera/plugin-build": "file:vendor/modera-plugin-build-0.1.0.tgz",
-    "@modera/plugin-sdk": "file:vendor/modera-plugin-sdk-0.1.0.tgz",
-    "@modera/ui": "file:vendor/modera-ui-0.1.0.tgz",
+    "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
+    "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
+    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
+    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
     "@types/react": "^19.2.17",
     "react": "^19.1.1"
   },

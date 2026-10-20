@@ -1,22 +1,78 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   AgentFileChange,
   ToolExecution,
   parseToolOutput,
   type AgentFileChangeData,
-} from "@modera/ui";
-import type { PluginToolRendererProps } from "@modera/plugin-sdk";
-export default function WriteResult({
-  call,
-  result,
-  state,
-  title,
-  locale,
-  open,
-  onOpenChange,
-  data,
-  error,
-}: PluginToolRendererProps) {
+} from "@pal/ui";
+interface Props {
+  context: {
+    locale: string;
+    tool: {
+      name: string;
+      input: unknown;
+      result?: string;
+      phase: "approval" | "result";
+    };
+  };
+  presentation: {
+    state: "running" | "done" | "failed" | "interrupted";
+    open: boolean;
+    onOpenChange(open: boolean): void;
+    fallback: React.ReactNode;
+  };
+  api: {
+    signal: AbortSignal;
+    commands: { execute<T>(id: string, input: unknown): Promise<T> };
+    onInvalidate(listener: () => void): () => void;
+  };
+}
+export default function WriteResult({ context, presentation, api }: Props) {
+  const [view, setView] = useState<{
+    binding: Props["api"];
+    title: string;
+    data: AgentFileChangeData;
+  }>();
+  const [error, setError] = useState<{ binding: Props["api"]; cause: Error }>();
+  useEffect(() => {
+    let alive = true,
+      revision = 0;
+    const refresh = async () => {
+      const selected = ++revision;
+      try {
+        const value = await api.commands.execute<{
+          title: string;
+          data: AgentFileChangeData;
+        }>("pal.filesystem.presentation.read", {});
+        if (alive && selected === revision && !api.signal.aborted) {
+          setView({ ...value, binding: api });
+          setError(undefined);
+        }
+      } catch (cause) {
+        if (alive && selected === revision && !api.signal.aborted)
+          setError({
+            binding: api,
+            cause: cause instanceof Error ? cause : new Error(String(cause)),
+          });
+      }
+    };
+    void refresh();
+    const stop = api.onInvalidate(() => {
+      void refresh();
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [api]);
+  if (error?.binding === api) throw error.cause;
+  if (!view || view.binding !== api) return <>{presentation.fallback}</>;
+  const call = context.tool;
+  const result = call.result;
+  const { state, open, onOpenChange } = presentation;
+  const title = view.title;
+  const data = view.data;
+  const locale = context.locale.startsWith("zh") ? "zh" : "en";
   const payload = data ?? (result ? parseToolOutput(result) : undefined);
   const value = (
     payload && typeof payload === "object" && !Array.isArray(payload)
@@ -48,7 +104,6 @@ export default function WriteResult({
       onOpenChange={onOpenChange}
     >
       {review}
-      {error && <p role="alert">{error}</p>}
     </ToolExecution>
   );
 }

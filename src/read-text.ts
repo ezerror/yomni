@@ -1,6 +1,6 @@
-import { open } from "@modera/plugin-sdk/workspace-fs";
+import { open } from "./files";
 
-import type { ToolContext } from "@modera/plugin-sdk";
+import type { ToolContext } from "@pal/plugin-sdk";
 import { readOptions } from "./read-options";
 import {
   decodeText,

@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { activate } from "../src";
+import { activateForTest as activate } from "./command-fixture";
 
 it("reads bounded numbered lines and accepts absolute and parent paths", async () => {
   const parent = await mkdtemp(join(tmpdir(), "modera-workspace-test-"));
@@ -11,9 +11,10 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
   try {
     await writeFile(join(root, "sample.txt"), "one\ntwo\nthree");
     const contributions = await activate({
-      pluginId: "modera.filesystem",
+      pluginId: "pal.filesystem",
       storagePath: root,
-      grantedPermissions: new Set(["workspace.read"]),
+      readDirectories: [parent],
+      grantedPermissions: new Set(["fs.read"]),
       signal: new AbortController().signal,
     });
     const tool = contributions!.tools![0]!;
@@ -83,7 +84,7 @@ it("reports an empty directory without guessing files", async () => {
     const contributions = await activate({
       pluginId: "test",
       storagePath: root,
-      grantedPermissions: new Set(["workspace.read"]),
+      grantedPermissions: new Set(["fs.read"]),
       signal: new AbortController().signal,
     });
     expect(

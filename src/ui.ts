@@ -1,26 +1,35 @@
-import type { PluginUiContribution } from "@modera/plugin-sdk";
-export function writeUi(): PluginUiContribution[] {
-  return (["tool.result", "tool.approval"] as const).map((slot) => ({
-    id: `modera.filesystem.write-${slot === "tool.approval" ? "approval" : "result"}`,
-    slot,
-    hostRenderer: "write-result",
-    toolNames: [
-      "filesystem_create",
-      "filesystem_replace_edit",
-      "filesystem_copy",
-    ],
-    requiredPermissions: ["workspace.read"],
-    async render(request) {
-      if (slot === "tool.approval" && !request.tool?.result)
-        throw new Error("Approval preview unavailable");
-      const result = request.tool?.result
-        ? JSON.parse(request.tool.result)
-        : null;
+import type { PluginCommandDeclaration } from "@pal/contracts";
+import manifest from "../plugin.json";
+import type { PluginRegistration } from "@pal/plugin-sdk";
+export function registerPresentation(pal: PluginRegistration) {
+  for (const contribution of manifest.declarations.consumes.slots)
+    pal.slots.contribute(contribution);
+  const definition = manifest.declarations.provides.commands.find(
+    (c) => c.id === "pal.filesystem.presentation.read",
+  )!;
+  pal.commands.register({
+    ...(definition as PluginCommandDeclaration),
+    requiredPermissions: definition.requiredPermissions,
+    inputSchema: definition.inputSchema,
+    async run(_input, { request }) {
+      if (
+        !request.tool ||
+        ![
+          "filesystem_create",
+          "filesystem_replace_edit",
+          "filesystem_copy",
+        ].includes(request.tool.name)
+      )
+        throw new Error("File tool presentation binding required");
+      if (!request.tool.result)
+        throw new Error("File change preview unavailable");
       return {
         title: request.locale.startsWith("zh") ? "文件变更" : "File changes",
-        data: { ...result, approval: slot === "tool.approval" },
-        children: [],
+        data: {
+          ...JSON.parse(request.tool.result),
+          approval: !!request.approvalId,
+        },
       };
     },
-  }));
+  });
 }
