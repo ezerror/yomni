@@ -29,6 +29,7 @@ import { hasRichPreview } from "./RichTextPreview";
 import { useFileTabs } from "./state/use-file-tabs";
 import {
   openTab,
+  openFileLocation,
   closeTab,
   savedTab,
   moveTabs,
@@ -98,6 +99,7 @@ type Data = {
   rootEntries?: Entry[];
   result?: Result;
   resourceFile?: FileData;
+  resourceLocation?: import("./state/file-tabs").FileLocation;
   openers?: { id: string; label: string }[];
 };
 type ContextMenu = {
@@ -398,16 +400,21 @@ export default function App({
     if (!data?.resourceFile) return;
     const skip = !initialResource.current && restored.state.tabs.length > 0;
     initialResource.current = true;
-    if (skip) return;
+    if (skip && !data.resourceLocation?.line) return;
     tabs.update((s) =>
-      openTab(
+      openFileLocation(
         s,
         data.resourceFile!,
         multiple,
         isMarkdown(data.resourceFile!.path),
+        data.resourceLocation,
       ),
     );
-  }, [data?.resourceFile?.path, data?.resourceFile?.version]);
+  }, [
+    data?.resourceFile?.path,
+    data?.resourceFile?.version,
+    data?.resourceLocation?.navigationId,
+  ]);
   const run = async (
     id: string,
     value: Record<string, unknown>,

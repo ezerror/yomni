@@ -105,6 +105,7 @@ export function useWorkspaceFiles(
                     saved: draft.saved,
                     preview: tab.preview,
                     scroll: tab.scroll,
+                    location: tab.location,
                   },
                   file,
                 )
@@ -114,6 +115,7 @@ export function useWorkspaceFiles(
                   saved: file.content,
                   preview: tab.preview,
                   scroll: tab.scroll,
+                  location: tab.location,
                 };
           }),
         }));

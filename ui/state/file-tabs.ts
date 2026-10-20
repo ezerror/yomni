@@ -11,7 +11,15 @@ export type FileData = {
   deferred?: boolean;
   textPage?: { offset: number; nextOffset: number; eof: boolean };
 };
+export type FileLocation = {
+  line?: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
+  navigationId?: string;
+};
 export type FileTab = {
+  location?: FileLocation;
   conflict?: { disk: FileData };
   editorRevision?: number;
   externalChange?: "modified" | "deleted";
@@ -140,4 +148,23 @@ export function moveTabs(
           : tabs[0]?.file.path
         : state.selected,
   };
+}
+
+/** A navigation changes the view, never the user's live draft. */
+export function openFileLocation(
+  state: TabsState,
+  file: FileData,
+  multiple: boolean,
+  preview: boolean,
+  location?: FileLocation,
+): TabsState {
+  const next = openTab(state, file, multiple, preview);
+  return location?.line
+    ? updateTab(next, file.path, (tab) => ({
+        ...tab,
+        preview: false,
+        location,
+        scroll: undefined,
+      }))
+    : next;
 }

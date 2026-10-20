@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   openTab,
+  openFileLocation,
   closeTab,
   savedTab,
   updateTab,
@@ -51,4 +52,29 @@ test("close chooses adjacent tab; single mode replaces; directory moves update a
   s = moveTabs(s, "c");
   assert.equal(s.tabs.length, 0);
   assert.equal(s.selected, undefined);
+});
+
+test("line navigation preserves drafts and reopens Markdown as source", () => {
+  let state = openTab(initialTabs, file("a.md"), true, true);
+  state = updateTab(state, "a.md", (tab) => ({
+    ...tab,
+    content: "unsaved",
+    scroll: { edit: { top: 42, left: 0 } },
+  }));
+  state = openFileLocation(
+    state,
+    { ...file("a.md"), version: "2", content: "new disk" },
+    true,
+    true,
+    { line: 150, navigationId: "first" },
+  );
+  assert.equal(state.tabs[0].content, "unsaved");
+  assert.equal(state.tabs[0].preview, false);
+  assert.equal(state.tabs[0].scroll, undefined);
+  state = openFileLocation(state, file("a.md"), true, true, {
+    line: 20,
+    navigationId: "second",
+  });
+  assert.equal(state.tabs.length, 1);
+  assert.equal(state.tabs[0].location.line, 20);
 });

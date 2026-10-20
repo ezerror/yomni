@@ -948,7 +948,10 @@ const plugin = definePlugin((pal) => {
             };
           await pal.context.panels.open(
             "pal.file-manager.panel",
-            JSON.stringify({ path: (input as { path: string }).path }),
+            JSON.stringify({
+              ...(input as Record<string, unknown>),
+              navigationId: crypto.randomUUID(),
+            }),
             execution.context,
           );
           return { opened: true };
@@ -1033,7 +1036,12 @@ const plugin = definePlugin((pal) => {
             ...(rootEntries ? { rootEntries } : {}),
             ...(rootError ? { rootError } : {}),
             ...(resourceError ? { resourceError } : {}),
-            ...(opened ? { resourceFile: opened } : {}),
+            ...(opened
+              ? {
+                  resourceFile: opened,
+                  resourceLocation: parse(request.resource ?? "{}"),
+                }
+              : {}),
             openers: (isRemotePath(root) || rootError
               ? []
               : await availableOpeners()

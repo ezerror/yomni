@@ -141,6 +141,7 @@ export const FilePane = React.memo(function FilePane({
               key={tab.editorRevision ?? 0}
               documentKey={tab.editorRevision ?? 0}
               autoFocus={!!tab.editorRevision && visible}
+              location={tab.location}
               file={tab.file}
               value={tab.content}
               onChange={onChange}
