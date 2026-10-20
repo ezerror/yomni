@@ -51,6 +51,7 @@ await writeFile(
       productName: "Modera",
       version: pkg.version,
       private: true,
+      license: pkg.license,
       type: "module",
       main: "out/main/index.js",
       dependencies,

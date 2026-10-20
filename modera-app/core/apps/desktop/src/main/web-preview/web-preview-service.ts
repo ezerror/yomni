@@ -35,6 +35,7 @@ import { GuestPageView, type PageView } from "./guest-page-view";
 import { PageAnnotations } from "./page-annotations";
 import { AnnotationDrafts } from "./annotation-drafts";
 import { BrowserExtensions } from "./browser-extensions";
+import { BrowserExtensionRuntime } from "./browser-extension-runtime";
 import { PageChromeStore } from "./page-chrome-store";
 
 interface Preview {
@@ -118,6 +119,85 @@ export class WebPreviewService {
       this.extensionManagers.set(owner.owner, manager);
     }
     return manager;
+  }
+  private readonly extensionRuntimes = new WeakMap<
+    Electron.Session,
+    BrowserExtensionRuntime
+  >();
+  private extensionPage(contents: WebContents): Preview | undefined {
+    return [...this.entries.values()].find(
+      (page) =>
+        (page.view instanceof GuestPageView
+          ? page.view.contents
+          : page.view.webContents) === contents,
+    );
+  }
+  private ensureExtensionRuntime(
+    isolated: Electron.Session,
+    initialOwner: PageContainer,
+  ): void {
+    if (this.extensionRuntimes.has(isolated)) return;
+    const owner = () => {
+      const page = [...this.entries.values()].find(
+        (page) =>
+          page.owner.owner === initialOwner.owner &&
+          page.owner.view.getVisible(),
+      );
+      const current = page?.owner ?? initialOwner;
+      current.assert();
+      return current;
+    };
+    const allowed = (value: string) => {
+      if (
+        value === "about:blank" ||
+        this.extensions(initialOwner).isLoadedUrl(isolated, value)
+      )
+        return value;
+      return webUrl(value);
+    };
+    const runtime = new BrowserExtensionRuntime(isolated, {
+      assert: () => {
+        owner();
+      },
+      url: allowed,
+      createTab: async (details) => {
+        const current = owner();
+        if (details.windowId != null && details.windowId !== current.parent.id)
+          throw new Error("Window is outside this browser owner");
+        const url = allowed(details.url ?? "about:blank");
+        const page = this.create(current);
+        try {
+          if (details.active !== false || !this.active(current))
+            this.select(page);
+          else {
+            page.rect = this.active(current)!.rect;
+            this.notify(page);
+          }
+          const wc = await this.contents(page);
+          await wc.loadURL(url);
+          this.notify(page);
+          return [wc, current.parent];
+        } catch (error) {
+          this.closePage(page.id);
+          throw error;
+        }
+      },
+      selectTab: (contents) => {
+        const page = this.extensionPage(contents);
+        if (page && this.active(page.owner) !== page) {
+          page.owner.assert();
+          this.select(page);
+        }
+      },
+      removeTab: (contents) => {
+        const page = this.extensionPage(contents);
+        if (page) {
+          page.owner.assert();
+          this.closePage(page.id);
+        }
+      },
+    });
+    this.extensionRuntimes.set(isolated, runtime);
   }
   private assertActive(entry: Preview): void {
     entry.owner.assert();
@@ -260,6 +340,14 @@ export class WebPreviewService {
       previous.view.setVisible(false);
     }
     this.activeTabs.set(page.owner.id, page.id);
+    const contents =
+      page.view instanceof GuestPageView
+        ? page.view.contents
+        : page.view.webContents;
+    if (contents)
+      this.extensionRuntimes
+        .get(contents.session)
+        ?.extensions.selectTab(contents);
     this.layoutEntry(page);
     this.notify(page);
     return page;
@@ -468,6 +556,7 @@ export class WebPreviewService {
         cache: false,
       },
     );
+    if (owner.persistentSession) this.ensureExtensionRuntime(isolated, owner);
     if (owner.persistentSession && !this.extensionReady.has(isolated)) {
       const ready = this.extensions(owner)
         .list(isolated)
@@ -549,6 +638,9 @@ export class WebPreviewService {
     const current = entry;
     const view = entry.view;
     const wc = view.webContents;
+    const runtime = this.extensionRuntimes.get(wc.session);
+    runtime?.extensions.addTab(wc, entry.owner.parent);
+    if (this.active(entry.owner) === entry) runtime?.extensions.selectTab(wc);
     if (entry.owner.persistentSession && view instanceof GuestPageView) {
       const manager = this.extensions(entry.owner);
       const refresh = async () => {
@@ -1499,6 +1591,16 @@ export class WebPreviewService {
       ),
     );
     this.entries.delete(id);
+    if (annotationContents) {
+      const runtime = this.extensionRuntimes.get(annotationContents.session);
+      runtime?.extensions.removeTab(annotationContents);
+      if (
+        ![...this.entries.values()].some(
+          (page) => page.owner.owner === entry.owner.owner,
+        )
+      )
+        runtime?.closeWindows();
+    }
     if (
       this.active(entry.owner) === undefined &&
       this.activeTabs.get(entry.owner.id) === id
