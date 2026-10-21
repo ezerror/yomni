@@ -69,7 +69,7 @@ export async function panel(workspacePath: string) {
       contributions.ui![0]!.render(boundRequest, boundContext, {
         request: boundRequest,
         context: boundContext,
-        commands: commands(boundContext, boundRequest),
+        command: commands(boundContext, boundRequest),
       }),
     run: (
       name: string,

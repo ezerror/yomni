@@ -20,7 +20,7 @@ export function FileOpenControl({
   openers,
   onAction,
 }: {
-  api: Pick<PluginFrontendApi, "commands">;
+  api: Pick<PluginFrontendApi, "command">;
   file: FileData;
   active: boolean;
   busy: boolean;

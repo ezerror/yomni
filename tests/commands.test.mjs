@@ -9,7 +9,12 @@ import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
-const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
+const require = createRequire(import.meta.url);
+const activate = (...args) => {
+  const entry = require.resolve("../dist/index.cjs");
+  delete require.cache[entry];
+  return require(entry).activate(...args);
+};
 test("provides and consumes are the single source of command metadata", () =>
   fixture(async ({ contributions }) => {
     const manifest = JSON.parse(

@@ -47,7 +47,7 @@ export function restoredFiles(workspace?: PanelWorkspaceApi): {
   };
 }
 export function useWorkspaceFiles(
-  api: Pick<PluginFrontendApi, "commands" | "toast"> & {
+  api: Pick<PluginFrontendApi, "command" | "toast"> & {
     workspace?: PanelWorkspaceApi;
   },
   state: TabsState,

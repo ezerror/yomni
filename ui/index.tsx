@@ -140,7 +140,7 @@ export default function App({
   snapshot,
   active,
 }: {
-  api: Pick<PluginFrontendApi, "commands" | "slots" | "dialog" | "toast"> & {
+  api: Pick<PluginFrontendApi, "command" | "slots" | "dialog" | "toast"> & {
     workspace?: PanelWorkspaceApi;
   };
   snapshot: PluginSurfaceSnapshot;

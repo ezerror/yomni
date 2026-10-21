@@ -34,7 +34,7 @@ export function useFileContextActions({
   paste,
   error,
 }: {
-  api: Pick<PluginFrontendApi, "commands">;
+  api: Pick<PluginFrontendApi, "command">;
   entry?: Entry;
   active: boolean;
   zh: boolean;

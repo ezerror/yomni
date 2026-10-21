@@ -17,7 +17,7 @@ type GitEntry = {
     "added" | "deleted" | "modified" | "renamed" | "untracked" | "ignored";
 };
 type Options = {
-  api: Pick<PluginFrontendApi, "commands" | "toast">;
+  api: Pick<PluginFrontendApi, "command" | "toast">;
   active: boolean;
   busy: boolean;
   tree: Record<string, Entry[]>;

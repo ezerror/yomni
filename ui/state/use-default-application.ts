@@ -6,7 +6,7 @@ type CachedIcon = { application?: DefaultApp; expires: number };
 
 /** Prefetch on selection and share in-flight queries for the same file type. */
 export function useDefaultApplication(
-  api: Pick<PluginFrontendApi, "commands">,
+  api: Pick<PluginFrontendApi, "command">,
   path: string | undefined,
   enabled: boolean,
 ): DefaultApp | undefined {
