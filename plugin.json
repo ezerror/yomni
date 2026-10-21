@@ -107,7 +107,7 @@
         "targets": ["path"],
         "tone": "blue"
       },
-      "requiredPermissions": ["fs.read"],
+      "requiredPermissions": ["pal.fs.read"],
       "title": "读取文件或目录"
     },
     {
@@ -168,7 +168,7 @@
         "targets": ["path"],
         "tone": "teal"
       },
-      "requiredPermissions": ["fs.read", "fs.write"],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "title": "创建文件"
     },
     {
@@ -236,7 +236,7 @@
         "targets": ["path"],
         "tone": "amber"
       },
-      "requiredPermissions": ["fs.read", "fs.write"],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "title": "替换文件文本"
     },
     {
@@ -309,7 +309,7 @@
         },
         "required": ["path", "sourceFilePath", "sourceStartLine"]
       },
-      "requiredPermissions": ["fs.read", "fs.write"],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "presentation": {
         "icon": "file",
         "kind": "edit",
@@ -352,7 +352,7 @@
   "contributions": ["composer"],
   "promptSections": [
     {
-      "id": "tool-guidance",
+      "id": "pal.filesystem.tool-guidance",
       "description": "Filesystem tool usage guidance",
       "mode": "static",
       "text": "Read relevant files before editing. Prefer filesystem_copy when the desired text already exists on disk; its line coordinates refer to the files before the operation. Inspect every changed file in the approval preview. Use absolute paths outside the project; relative paths resolve from the current project, ~ expands to the user home directory. Carry returned versions on read continuation, reread after formatting, and avoid unrelated changes.",
@@ -369,12 +369,12 @@
   "requiresHost": {
     "pal.commands.dispatch": 1,
     "pal.commands.callable": 1,
-    "plugin.declarations": 1,
-    "plugin.files.commands": 8,
-    "plugin.slots": 1,
-    "context.commands": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 8,
+    "pal.plugin.slots": 1,
+    "pal.context.commands": 1,
     "pal.commands.execute": 1,
-    "plugin.hostPanel": 1
+    "pal.plugin.hostPanel": 1
   },
   "declarations": {
     "provides": {
@@ -384,7 +384,7 @@
           "title": "读取文件或目录",
           "visibility": "public",
           "readOnly": true,
-          "requiredPermissions": ["fs.read"],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -442,7 +442,7 @@
           "title": "创建文件",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["fs.read", "fs.write"],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -493,7 +493,7 @@
           "title": "替换文件文本",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["fs.read", "fs.write"],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -551,7 +551,7 @@
           "title": "复制或剪切文件行",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["fs.read", "fs.write"],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -623,7 +623,7 @@
           "title": "读取文件变更展示",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["fs.read"],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -647,7 +647,7 @@
         {
           "id": "pal.filesystem.approval",
           "target": {
-            "slot": "host.ui.tool.approval",
+            "slot": "pal.host.ui.tool.approval",
             "version": 1
           },
           "content": {
@@ -667,7 +667,7 @@
         {
           "id": "pal.filesystem.result",
           "target": {
-            "slot": "host.ui.tool.result",
+            "slot": "pal.host.ui.tool.result",
             "version": 1
           },
           "content": {

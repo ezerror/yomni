@@ -14,7 +14,7 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
       pluginId: "pal.filesystem",
       storagePath: root,
       readDirectories: [parent],
-      grantedPermissions: new Set(["fs.read"]),
+      grantedPermissions: new Set(["pal.fs.read"]),
       signal: new AbortController().signal,
     });
     const tool = contributions!.tools![0]!;
@@ -84,7 +84,7 @@ it("reports an empty directory without guessing files", async () => {
     const contributions = await activate({
       pluginId: "test",
       storagePath: root,
-      grantedPermissions: new Set(["fs.read"]),
+      grantedPermissions: new Set(["pal.fs.read"]),
       signal: new AbortController().signal,
     });
     expect(

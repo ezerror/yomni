@@ -99,7 +99,7 @@ export const workspaceMentions: ComposerContribution = {
   id: "pal.filesystem.files",
   title: "Project files",
   kind: "mentionProvider",
-  requiredPermissions: ["fs.read"],
+  requiredPermissions: ["pal.fs.read"],
   async search(request, context) {
     if (!context.workspacePath) return { items: [] };
     const offset = Number(request.cursor ?? "0");

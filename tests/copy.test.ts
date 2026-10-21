@@ -268,7 +268,10 @@ it.each(["allow", "deny", "conflict", "cancel"])(
       await writeFile(join(root, "source"), "a\nb\n");
       await writeFile(join(root, "target"), "x\n");
       const controller = new AbortController(),
-        grants = new Set<"fs.read" | "fs.write">(["fs.read", "fs.write"]);
+        grants = new Set<"pal.fs.read" | "pal.fs.write">([
+          "pal.fs.read",
+          "pal.fs.write",
+        ]);
       context.signal = controller.signal;
       const contribution = await activate({
         pluginId: "pal.filesystem",

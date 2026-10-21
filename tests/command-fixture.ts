@@ -24,7 +24,7 @@ export async function activateForTest(
   const owner = "pal.filesystem";
   const registry = new CommandRegistry(
     () => true,
-    () => ["fs.read", "fs.write"],
+    () => ["pal.fs.read", "pal.fs.write"],
   );
   const storage = await mkdtemp(join(tmpdir(), "filesystem-command-fixture-"));
   directories.push(storage);
@@ -55,7 +55,7 @@ export async function activateForTest(
   const contributions = await activate({
     pluginId: owner,
     ...options,
-    grantedPermissions: new Set(["fs.read", "fs.write"]),
+    grantedPermissions: new Set(["pal.fs.read", "pal.fs.write"]),
     commands: commandClient,
   } as PluginContext);
   registry.register(owner, contributions!.commands ?? [], options.signal);
