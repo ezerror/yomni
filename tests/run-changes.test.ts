@@ -274,7 +274,7 @@ it("review command returns complete historical before/after for added, edited an
   const execution = {
     context: context(),
     request: {},
-    commands: {},
+    command: {},
   } as PluginCommandExecution;
   const result = await new ReviewCommands(changes).load(
     { runId: "run", path: "file.ts" },
@@ -328,7 +328,7 @@ it("keeps user images but excludes reserved generated artifacts from the message
   const card = await new ReviewCommands(changes).card({ runId: "run" }, {
     context: context(),
     request: {},
-    commands: {},
+    command: {},
   } as PluginCommandExecution);
   expect(card.files.map((file) => file.path)).toEqual(["cover.png"]);
   expect(card.added).toBe(card.files[0]!.added);
@@ -353,7 +353,7 @@ it("reports Git discovery failures without discarding a captured turn", async ()
     const result = await new ReviewCommands(changes).load({ runId: "run" }, {
       context: context(),
       request: {},
-      commands: {},
+      command: {},
     } as PluginCommandExecution);
     expect(result.gitError).toBe(true);
     expect(result.git).toBeUndefined();
@@ -370,7 +370,7 @@ it("enters branch selection without comparing an empty ref and honors remote HEA
   const execution = {
     context: context(),
     request: {},
-    commands: {},
+    command: {},
   } as PluginCommandExecution;
   const pending = await commands.load({ scope: { kind: "branch" } }, execution);
   expect(pending.scope).toEqual({ kind: "branch" });
@@ -397,7 +397,7 @@ it("materializes selected and overview files once per load", async () => {
   const reads = vi.spyOn(changes, "currentFile");
   const result = await new ReviewCommands(changes).load(
     { scope: { kind: "uncommitted" }, path: "file.ts" },
-    { context: context(), request: {}, commands: {} } as PluginCommandExecution,
+    { context: context(), request: {}, command: {} } as PluginCommandExecution,
   );
   expect(result.selected?.after).toBe("const value = 3;\n");
   expect(reads.mock.calls.map((call) => call[2]).sort()).toEqual([

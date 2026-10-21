@@ -1,8 +1,13 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": ["local", "ssh"],
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
   "activationScope": "scoped",
-  "extensions": ["pal.ui.panel"],
+  "extensions": [
+    "pal.ui.panel"
+  ],
   "id": "pal.git",
   "name": "Change Review",
   "version": "0.1.1",
@@ -22,7 +27,9 @@
       "description": "查看每轮文件变更，支持 Git 差异对比。"
     }
   },
-  "contributions": ["runChanges"],
+  "contributions": [
+    "runChanges"
+  ],
   "hostRenderers": {
     "review": {
       "root": "dist/ui",
@@ -30,9 +37,9 @@
     }
   },
   "requiresHost": {
-    "pal.commands.callable": 1,
-    "pal.commands.dispatch": 1,
-    "pal.commands.execute": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.command.execute": 1,
     "pal.plugin.hostPanel": 1,
     "pal.plugin.hostPanel.workspace": 1,
     "pal.plugin.declarations": 1,
@@ -40,7 +47,7 @@
     "pal.plugin.files.commands": 3,
     "pal.plugin.process.commands": 2,
     "pal.plugin.runChanges.commands": 1,
-    "pal.frontend.commands.isAvailable": 1,
+    "pal.frontend.command.isAvailable": 1,
     "pal.host.files.navigation": 1,
     "pal.plugin.hostPanel.message": 2,
     "pal.context.panels": 1
@@ -53,7 +60,10 @@
           "title": "读取变更审查",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -76,7 +86,9 @@
                     "maxLength": 500
                   }
                 },
-                "required": ["kind"]
+                "required": [
+                  "kind"
+                ]
               },
               "path": {
                 "type": "string",
@@ -95,7 +107,10 @@
           "title": "生成当前文件补丁",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -118,7 +133,9 @@
                     "maxLength": 500
                   }
                 },
-                "required": ["kind"]
+                "required": [
+                  "kind"
+                ]
               },
               "path": {
                 "type": "string",
@@ -129,7 +146,9 @@
                 "maxLength": 200
               }
             },
-            "required": ["path"],
+            "required": [
+              "path"
+            ],
             "additionalProperties": false
           }
         },
@@ -138,7 +157,9 @@
           "title": "预览轮次文件差异",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["pal.fs.read"],
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -153,7 +174,10 @@
                 "maxLength": 2000
               }
             },
-            "required": ["runId", "path"],
+            "required": [
+              "runId",
+              "path"
+            ],
             "additionalProperties": false
           }
         },
@@ -162,7 +186,9 @@
           "title": "打开轮次变更审查",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read"],
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -177,7 +203,9 @@
                 "maxLength": 2000
               }
             },
-            "required": ["runId"],
+            "required": [
+              "runId"
+            ],
             "additionalProperties": false
           }
         }
@@ -216,12 +244,30 @@
         {
           "id": "pal.files.open",
           "reason": "通过宿主默认文件查看器打开审查文件，不绑定文件管理器插件"
-        }
-      ],
-      "host": [
+        },
         {
-          "id": "pal.toast",
+          "id": "pal.toast.show",
           "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.close",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.list",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.respond",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.action",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
         }
       ]
     }

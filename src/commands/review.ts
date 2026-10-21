@@ -64,7 +64,7 @@ export class ReviewCommands {
     return { preview: true, selected };
   }
   load(input: ReviewInput, execution: PluginCommandExecution) {
-    return withCommands(execution.commands, async () => {
+    return withCommands(execution.command, async () => {
       const context = execution.context;
       const resource = execution.request.resource
         ? (JSON.parse(execution.request.resource) as ReviewInput)

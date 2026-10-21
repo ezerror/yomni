@@ -70,7 +70,7 @@ export function TurnChangePreview({
     if (wanted && path && !disabled) {
       const key = JSON.stringify([runId, path]);
       if (cached.current?.key !== key) {
-        const value = api.commands.execute("pal.git.review.preview", {
+        const value = api.command.execute("pal.git.review.preview", {
           runId,
           path,
         });

@@ -9,7 +9,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const commands = new ReviewCommands(changes);
   const plugin = definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands) {
-      pal.commands.register({
+      pal.command.register({
         ...definition,
         visibility: definition.visibility as "public" | "private",
         run: async (input, execution) => {
@@ -38,7 +38,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     ...(await plugin.activate(host)),
     runChanges: {
       async begin(context) {
-        const capture = await withCommands(context.commands, () =>
+        const capture = await withCommands(context.command, () =>
           changes.begin(context),
         );
         if (!capture) return undefined;

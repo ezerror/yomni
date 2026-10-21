@@ -176,14 +176,14 @@ export default function App({
       await Promise.resolve();
       if (!alive || current !== sequence) return;
       try {
-        const value = await pal.commands.isAvailable("pal.files.open");
+        const value = await pal.command.isAvailable("pal.files.open");
         if (alive && current === sequence) setCanOpenFile(value);
       } catch {
         if (alive && current === sequence) setCanOpenFile(false);
       }
     };
     void refresh();
-    const stop = pal.commands.onChanged(() => void refresh());
+    const stop = pal.command.onChanged(() => void refresh());
     return () => {
       alive = false;
       stop();
@@ -241,7 +241,7 @@ export default function App({
       const request = ++check;
       await Promise.resolve();
       if (!alive || request !== check) return;
-      await pal.commands
+      await pal.command
         .isAvailable("pal.git.review.load")
         .then((available) => {
           if (alive && request === check && !available) {
@@ -254,7 +254,7 @@ export default function App({
         });
     };
     void refresh();
-    const stop = pal.commands.onChanged(() => void refresh());
+    const stop = pal.command.onChanged(() => void refresh());
     return () => {
       alive = false;
       stop();
@@ -367,7 +367,7 @@ export default function App({
     try {
       let loading = pending.current.get(requestKey);
       if (!loading) {
-        loading = pal.commands.execute("pal.git.review.load", {
+        loading = pal.command.execute("pal.git.review.load", {
           ...(scope ? { scope } : {}),
           ...(reviewRunId ? { runId: reviewRunId } : {}),
           ...(id === "file"
@@ -480,7 +480,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return pal.commands.execute<Data>("pal.git.review.load", {
+        return pal.command.execute<Data>("pal.git.review.load", {
           ...(saved.scope ? { scope: saved.scope } : {}),
           ...(saved.runId ? { runId: saved.runId } : {}),
           ...(saved.path ? { path: saved.path } : {}),
@@ -527,7 +527,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return pal.commands.execute<Data>("pal.git.review.load", {
+        return pal.command.execute<Data>("pal.git.review.load", {
           scope: { kind: "turn" },
           runId: target.runId,
           ...(target.path ? { path: target.path } : {}),
@@ -648,7 +648,7 @@ export default function App({
   const copyPatch = async () => {
     setError(undefined);
     try {
-      const result = (await pal.commands.execute("pal.git.review.patch", {
+      const result = (await pal.command.execute("pal.git.review.patch", {
         scope: data?.scope,
         path: file?.path,
         ...(reviewRunId ? { runId: reviewRunId } : {}),
@@ -658,7 +658,7 @@ export default function App({
       if (!patch) throw Error("No patch available");
       let marker = "PAL_PATCH";
       while (patch.includes(marker)) marker += "_";
-      await pal.commands.execute("pal.clipboard.write", {
+      await pal.command.execute("pal.clipboard.write", {
         text: `git apply <<'${marker}'\n${patch}\n${marker}`,
       });
       notify(t("review.copy.success"), "success");
@@ -952,7 +952,7 @@ export default function App({
                         <ReviewButton
                           title={t("review.file.open")}
                           onClick={() => {
-                            void pal.commands
+                            void pal.command
                               .execute("pal.files.open", { path: file.path })
                               .catch((cause) =>
                                 reportError(cause, "review.error.open"),
@@ -1005,7 +1005,7 @@ export default function App({
                             split={fileSplit(file)}
                             t={t}
                             copyCode={(source) =>
-                              pal.commands
+                              pal.command
                                 .execute("pal.clipboard.write", { text: source })
                                 .then(() => {})
                             }

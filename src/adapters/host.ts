@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { PluginCommandExecution } from "@pal/plugin-sdk";
-type Commands = PluginCommandExecution["commands"];
+type Commands = PluginCommandExecution["command"];
 const scope = new AsyncLocalStorage<Commands>();
 export function withCommands<T>(
   commands: Commands | undefined,
