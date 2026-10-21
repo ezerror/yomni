@@ -645,7 +645,7 @@ async function executeFileCommand(
       const linked = await existing(root, relative(root, candidate));
       if (!(await stat(linked.target)).isFile())
         throw new Error("链接目标不是文件");
-      const outcome = (await execution.commands.execute("pal.files.open", {
+      const outcome = (await execution.command.execute("pal.files.open", {
         path: linked.target,
       })) as { opened?: boolean; fileManagerTarget?: string } | undefined;
       context.signal.throwIfAborted();
@@ -717,7 +717,7 @@ async function executeFileCommand(
         opened?.external && !directory
           ? opened.path
           : (await existing(root, input.path)).target;
-      const saveAs = (await execution.commands.execute("pal.files.save-as", {
+      const saveAs = (await execution.command.execute("pal.files.save-as", {
         path: source,
         expectedVersion: text(input.version, "version"),
         ...(typeof input.content === "string"
@@ -768,7 +768,7 @@ async function executeFileCommand(
         return { root };
       }
       if (action === "terminal") {
-        await execution.commands.execute("pal.terminal.open", {
+        await execution.command.execute("pal.terminal.open", {
           cwd: (await stat(source.target)).isDirectory()
             ? source.target
             : dirname(source.target),
@@ -776,7 +776,7 @@ async function executeFileCommand(
         return { root };
       }
       if (action === "chat") {
-        await execution.commands.execute("pal.files.add-to-chat", {
+        await execution.command.execute("pal.files.add-to-chat", {
           path: source.target,
         });
         return { root };
@@ -944,7 +944,7 @@ const plugin = definePlugin((pal) => {
   const ids = definitions.map((d) => d.id.slice("pal.file-manager.".length));
   for (const declaration of definitions) {
     const name = declaration.id.slice("pal.file-manager.".length);
-    pal.commands.register({
+    pal.command.register({
       ...declaration,
       visibility: declaration.visibility as "public" | "private",
       run: async (input, execution) => {

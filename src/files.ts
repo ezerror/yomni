@@ -23,7 +23,7 @@ export function fileCommand(
   const execution = scope.getStore();
   if (!execution) throw new Error("File operation outside bound command");
   execution.context.signal.throwIfAborted();
-  return execution.commands.execute(id, input);
+  return execution.command.execute(id, input);
 }
 export const realpath = (path: string): Promise<string> =>
   fileCommand("pal.fs.read", { operation: "realpath", path });

@@ -30,7 +30,7 @@ export function useDefaultApplication(
     }
     let request = pending.current.get(key);
     if (!request) {
-      request = api.commands
+      request = api.command
         .execute<{ defaultApplication?: DefaultApp }>(
           "pal.file-manager.default-application",
           { path },

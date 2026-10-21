@@ -41,7 +41,7 @@ function DirectoryPicker({
     pending.current.add(directory);
     setFailed(false);
     try {
-      const result = await api.commands.execute<{
+      const result = await api.command.execute<{
         result?: { entries?: Entry[] };
       }>("pal.file-manager.list", { path: directory });
       if (epoch !== generation.current) return;

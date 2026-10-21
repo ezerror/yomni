@@ -35,7 +35,7 @@ export function FileOpenControl({
     let alive = true;
     setTerminal(false);
     if (active)
-      void api.commands
+      void api.command
         .isAvailable("pal.terminal.open")
         .then((available) => {
           if (alive) setTerminal(available);

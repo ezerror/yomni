@@ -31,12 +31,18 @@ test("provides and consumes are the single source of command metadata", () =>
         "pal.terminal.open",
         "pal.files.add-to-chat",
         "pal.files.save-as",
+        "pal.dialog.alert",
+        "pal.dialog.confirm",
+        "pal.dialog.prompt",
+        "pal.host.interaction.close",
+        "pal.host.interaction.list",
+        "pal.host.interaction.respond",
+        "pal.host.interaction.action",
+        "pal.toast.show",
+        "pal.frontend.context",
       ],
     );
-    assert.deepEqual(
-      manifest.declarations.consumes.host.map((c) => c.id),
-      ["pal.dialog", "pal.toast"],
-    );
+    assert.equal(manifest.declarations.consumes.host, undefined);
     assert.deepEqual(
       contributions.commands.map(({ run, ...metadata }) => metadata),
       manifest.declarations.provides.commands,
@@ -235,7 +241,7 @@ async function fixture(operation) {
       render(request, context, {
         request,
         context,
-        commands: { execute: hostFile },
+        command: { execute: hostFile },
       });
   }
   const run = (name, input, root = a, signal = lifetime.signal, resource) =>
@@ -253,7 +259,7 @@ async function fixture(operation) {
         locale: "en",
         ...(resource ? { resource } : {}),
       },
-      commands: { execute: hostFile },
+      command: { execute: hostFile },
     });
   try {
     await operation({

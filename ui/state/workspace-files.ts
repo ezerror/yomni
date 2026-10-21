@@ -76,7 +76,7 @@ export function useWorkspaceFiles(
     if (!active || !selected?.restore) return;
     const request = ++generation.current;
     let alive = true;
-    void api.commands
+    void api.command
       .execute<{ result?: { type: string } & FileTab["file"] }>(
         "pal.file-manager.read",
         { path: selected.file.path },

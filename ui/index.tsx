@@ -298,13 +298,13 @@ export default function App({
       const sequence = ++readSequence.current;
       try {
         if (/^(?:https?:|\/\/)/i.test(href)) {
-          if (!(await api.commands.isAvailable("pal.host.browser.open")))
+          if (!(await api.command.isAvailable("pal.host.browser.open")))
             throw new Error(
               zh ? "没有可用的浏览器提供者" : "No browser provider available",
             );
           if (!activeBinding.current || revision !== bindingRevision.current)
             return;
-          await api.commands.execute<{ opened: boolean }>(
+          await api.command.execute<{ opened: boolean }>(
             "pal.host.browser.open",
             {
               url: href,
@@ -315,13 +315,13 @@ export default function App({
         }
         if (/^[a-z][a-z0-9+.-]*:/i.test(href))
           throw new Error(zh ? "不支持此链接类型" : "Unsupported link type");
-        if (!(await api.commands.isAvailable("pal.files.open")))
+        if (!(await api.command.isAvailable("pal.files.open")))
           throw new Error(
             zh ? "没有可用的文件打开方式" : "No file opener available",
           );
         if (!activeBinding.current || revision !== bindingRevision.current)
           return;
-        const response = await api.commands.execute<{ result?: Result }>(
+        const response = await api.command.execute<{ result?: Result }>(
           "pal.file-manager.follow-link",
           { path, href, multiple },
         );
@@ -472,7 +472,7 @@ export default function App({
           ? pendingReads.current.get(String(value.path))
           : undefined;
       if (!operation) {
-        operation = api.commands.execute<{ result?: Result }>(
+        operation = api.command.execute<{ result?: Result }>(
           `pal.file-manager.${id}`,
           value,
         );
@@ -533,7 +533,7 @@ export default function App({
           console.error("File save failed", e);
           if (savingFile && isSaveConflict(e)) {
             try {
-              const response = await api.commands.execute<{ result?: Result }>(
+              const response = await api.command.execute<{ result?: Result }>(
                 "pal.file-manager.read",
                 { path: value.path },
               );
@@ -627,7 +627,7 @@ export default function App({
         ++operations.current;
         setBusy(true);
         try {
-          const response = await api.commands.execute<{
+          const response = await api.command.execute<{
             saveAs?: {
               saved: boolean;
               sourceReplaced?: boolean;
@@ -683,7 +683,7 @@ export default function App({
           }
         }
       } else {
-        await api.commands.execute(
+        await api.command.execute(
           action === "terminal"
             ? "pal.file-manager.context-action"
             : "pal.file-manager.open",
@@ -733,7 +733,7 @@ export default function App({
     ++operations.current;
     setBusy(true);
     try {
-      const response = await api.commands.execute<{ result?: Result }>(
+      const response = await api.command.execute<{ result?: Result }>(
         "pal.file-manager.read",
         { path },
       );
@@ -1496,7 +1496,7 @@ export default function App({
                   onError={reportError}
                   onOpenLink={openLinkedFile}
                   loadPage={async (path, offset, version) => {
-                    const data = await api.commands.execute<{
+                    const data = await api.command.execute<{
                       result: { type: "file" } & FileData;
                     }>("pal.file-manager.read", { path, offset, version });
                     return data.result;
