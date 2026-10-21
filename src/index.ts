@@ -26,11 +26,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     error = "";
   let progress: InstallProgress | undefined;
   const permissions = [
-    "audio.record",
-    "process.spawn",
-    "network.fetch",
-    "storage.read",
-    "storage.write",
+    "pal.audio.record",
+    "pal.process.spawn",
+    "pal.network.fetch",
+    "pal.storage.read",
+    "pal.storage.write",
   ] as const;
   const settings = async (projectId?: string) => {
     const values = (await host.config?.read(projectId))?.values ?? {};
@@ -267,23 +267,18 @@ export const activate: PluginModule["activate"] = async (host) => {
       });
     pal.ui.register({
       id: "pal.voice-input.microphone",
-      slot: "conversation.composer",
+      slot: "pal.conversation.composer",
       requiredPermissions: permissions,
       audioInput: {
         contributionId: "pal.voice-input.transcribe",
-        prepareAction: "install",
+        prepareCommand: "pal.voice-input.install",
       },
-      actions: ["install"],
+      commands: ["pal.voice-input.install"],
       render: (request, context, execution) =>
         (execution?.commands ?? commands(context)).execute(
           "pal.voice-input.status",
           {},
         ) as Promise<PluginUiView>,
-      // Existing host microphone preparation seam. Business execution has one command.
-      act: async (action, context) => {
-        if (action.id !== "install") throw new Error("Unknown voice action");
-        await commands(context).execute("pal.voice-input.install", {});
-      },
     });
   }).activate(host);
   return {
@@ -296,16 +291,15 @@ export const activate: PluginModule["activate"] = async (host) => {
         requiredPermissions: permissions,
         audioInput: { maxDurationSeconds: 120 },
         execute: (request, context) =>
-          commands(context).execute(
-            "pal.voice-input.transcribe",
-            {
-              locale: request.locale,
-              query: request.query,
-              ...(request.audio ? { audio: request.audio } : {}),
-              ...(request.audioTask ? { audioTask: request.audioTask } : {}),
-              ...(request.audioSession ? { audioSession: request.audioSession } : {}),
-            },
-          ) as Promise<readonly ComposerEdit[]>,
+          commands(context).execute("pal.voice-input.transcribe", {
+            locale: request.locale,
+            query: request.query,
+            ...(request.audio ? { audio: request.audio } : {}),
+            ...(request.audioTask ? { audioTask: request.audioTask } : {}),
+            ...(request.audioSession
+              ? { audioSession: request.audioSession }
+              : {}),
+          }) as Promise<readonly ComposerEdit[]>,
       },
     ],
   };

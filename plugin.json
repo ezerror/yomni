@@ -8,15 +8,13 @@
   "category": "productivity",
   "icon": "mic",
   "permissions": [
-    "audio.record",
-    "process.spawn",
-    "network.fetch",
-    "storage.read",
-    "storage.write"
+    "pal.audio.record",
+    "pal.process.spawn",
+    "pal.network.fetch",
+    "pal.storage.read",
+    "pal.storage.write"
   ],
-  "extensions": [
-    "conversation.composer"
-  ],
+  "extensions": ["pal.conversation.composer"],
   "locales": {
     "zh-CN": {
       "name": "本地语音输入",
@@ -28,11 +26,7 @@
       "type": "enum",
       "title": "Final recognition model",
       "default": "sensevoice",
-      "options": [
-        "sensevoice",
-        "zipformer-small",
-        "zipformer-bilingual"
-      ],
+      "options": ["sensevoice", "zipformer-small", "zipformer-bilingual"],
       "description": "SenseVoice: multilingual final recognition. Zipformer small: lightweight Chinese. Zipformer bilingual: Chinese and English. Download only the selected models.",
       "locales": {
         "zh-CN": {
@@ -57,10 +51,7 @@
       "type": "enum",
       "title": "Live recognition model",
       "default": "zipformer-small",
-      "options": [
-        "zipformer-small",
-        "zipformer-bilingual"
-      ],
+      "options": ["zipformer-small", "zipformer-bilingual"],
       "locales": {
         "zh-CN": {
           "title": "实时识别模型",
@@ -72,11 +63,7 @@
       "type": "enum",
       "title": "Text cleanup",
       "default": "basic",
-      "options": [
-        "none",
-        "basic",
-        "ollama"
-      ],
+      "options": ["none", "basic", "ollama"],
       "description": "Basic: conservative spacing cleanup without another model. Ollama: optional installed local text model, no cloud API.",
       "locales": {
         "zh-CN": {
@@ -102,10 +89,7 @@
       "type": "enum",
       "title": "Model download source",
       "default": "huggingface.co",
-      "options": [
-        "huggingface.co",
-        "hf-mirror.com"
-      ],
+      "options": ["huggingface.co", "hf-mirror.com"],
       "locales": {
         "zh-CN": {
           "title": "模型下载源"
@@ -127,14 +111,7 @@
       "type": "enum",
       "title": "Recognition language",
       "default": "auto",
-      "options": [
-        "auto",
-        "zh",
-        "en",
-        "yue",
-        "ja",
-        "ko"
-      ],
+      "options": ["auto", "zh", "en", "yue", "ja", "ko"],
       "locales": {
         "zh-CN": {
           "title": "识别语言"
@@ -154,9 +131,7 @@
       }
     }
   },
-  "contributions": [
-    "composer"
-  ],
+  "contributions": ["composer"],
   "declarations": {
     "provides": {
       "commands": [
@@ -165,9 +140,7 @@
           "title": "读取语音状态",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "storage.read"
-          ],
+          "requiredPermissions": ["pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -180,11 +153,11 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "audio.record",
-            "process.spawn",
-            "network.fetch",
-            "storage.read",
-            "storage.write"
+            "pal.audio.record",
+            "pal.process.spawn",
+            "pal.network.fetch",
+            "pal.storage.read",
+            "pal.storage.write"
           ],
           "inputSchema": {
             "type": "object",
@@ -198,11 +171,11 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "audio.record",
-            "process.spawn",
-            "network.fetch",
-            "storage.read",
-            "storage.write"
+            "pal.audio.record",
+            "pal.process.spawn",
+            "pal.network.fetch",
+            "pal.storage.read",
+            "pal.storage.write"
           ],
           "inputSchema": {
             "type": "object",
@@ -216,19 +189,16 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "audio.record",
-            "process.spawn",
-            "network.fetch",
-            "storage.read",
-            "storage.write"
+            "pal.audio.record",
+            "pal.process.spawn",
+            "pal.network.fetch",
+            "pal.storage.read",
+            "pal.storage.write"
           ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "locale",
-              "query"
-            ],
+            "required": ["locale", "query"],
             "properties": {
               "locale": {
                 "type": "string",
@@ -240,18 +210,12 @@
               },
               "audioTask": {
                 "type": "string",
-                "enum": [
-                  "transcribe",
-                  "polish"
-                ]
+                "enum": ["transcribe", "polish"]
               },
               "audio": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "mimeType",
-                  "base64"
-                ],
+                "required": ["mimeType", "base64"],
                 "properties": {
                   "mimeType": {
                     "const": "audio/wav"
@@ -267,10 +231,7 @@
               "audioSession": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "id",
-                  "operation"
-                ],
+                "required": ["id", "operation"],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -278,10 +239,7 @@
                     "maxLength": 200
                   },
                   "operation": {
-                    "enum": [
-                      "chunk",
-                      "close"
-                    ]
+                    "enum": ["chunk", "close"]
                   },
                   "sequence": {
                     "type": "integer",
@@ -297,7 +255,7 @@
       "ui": [
         {
           "id": "pal.voice-input.microphone",
-          "slot": "conversation.composer"
+          "slot": "pal.conversation.composer"
         }
       ]
     },
@@ -311,11 +269,12 @@
     }
   },
   "requiresHost": {
-    "plugin.declarations": 1,
+    "pal.plugin.declarations": 1,
     "pal.commands.callable": 1,
     "pal.commands.dispatch": 1,
-    "context.commands": 1,
-    "context.public": 1,
-    "pal.tasks.submit": 1
+    "pal.context.commands": 1,
+    "pal.context.public": 1,
+    "pal.tasks.submit": 1,
+    "pal.ui.audio.prepareCommand": 1
   }
 }

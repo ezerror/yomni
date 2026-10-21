@@ -59,7 +59,9 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
       id: ui.id,
       locale: "zh-CN",
     };
-    await ui.act!({ id: "install" }, context, request);
+    await contributions!
+      .commands!.find((command) => command.id === "pal.voice-input.install")!
+      .run({}, { context, request } as any);
     report!({
       stage: "download",
       file: "model.int8.onnx",
@@ -84,7 +86,9 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
     install.mockImplementation(async () => {
       ready.mockResolvedValue(true);
     });
-    await ui.act!({ id: "install" }, context, request);
+    await contributions!
+      .commands!.find((command) => command.id === "pal.voice-input.install")!
+      .run({}, { context, request } as any);
     await task!.catch(() => {});
     await Promise.resolve();
     await Promise.resolve();
