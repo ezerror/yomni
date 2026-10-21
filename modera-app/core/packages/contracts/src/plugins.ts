@@ -37,7 +37,7 @@ export interface PluginDependency {
 
 export interface PluginManifest {
   readonly declarations?: import("./plugin-declarations").PluginDeclarations;
-  /** Declarative isolated panel; no backend entry or build is needed. */
+  /** Frontend-only panel; this declaration does not guarantee isolation. */
   readonly lightweight?: { readonly frontend: string };
   /** Required for project file/process plugins to operate in an SSH workspace. */
   readonly workspaceTargets?: readonly ("local" | "ssh")[];

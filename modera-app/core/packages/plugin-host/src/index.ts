@@ -1,4 +1,5 @@
 export * from "./manifest";
+export * from "./plugin-package";
 export * from "./lightweight";
 export * from "./config";
 export * from "./composition";

@@ -405,6 +405,27 @@ const manifestSchema = z.object({
     .optional(),
 });
 
+/** Formal npm declarations reuse the same contribution and permission schemas. */
+export const pluginPackageDeclarationSchema = manifestSchema
+  .omit({
+    id: true,
+    apiVersion: true,
+    name: true,
+    version: true,
+    description: true,
+    main: true,
+    kind: true,
+    lightweight: true,
+  })
+  .extend({
+    title: z.string().trim().min(1).max(200),
+    frontend: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,50}$/)
+      .optional(),
+  })
+  .strict();
+
 export function parsePluginManifest(input: unknown): PluginManifest {
   if (
     input &&
