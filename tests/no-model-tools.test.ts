@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import manifest from "../plugin.json";
+import { readPluginManifest } from "../../../modera/modera-app/core/packages/plugin-host/src/testing";
+const manifest=readPluginManifest(new URL("../",import.meta.url));
 import { activate } from "../src/index";
 
 test("keeps review contributions without exposing Git tools to the model", async () => {

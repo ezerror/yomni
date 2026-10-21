@@ -1,5 +1,5 @@
 {
-  "apiVersion": 1,
+  "title": "Change Review",
   "workspaceTargets": [
     "local",
     "ssh"
@@ -8,14 +8,9 @@
   "extensions": [
     "pal.ui.panel"
   ],
-  "id": "pal.git",
-  "name": "Change Review",
-  "version": "0.1.1",
-  "description": "Review file changes by turn and compare Git diffs.",
   "author": "Modera",
   "category": "development",
   "icon": "git-branch",
-  "main": "dist/index.cjs",
   "tools": [],
   "locales": {
     "zh-CN": {

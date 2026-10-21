@@ -1,4 +1,5 @@
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
+import pkg from "../package.json";
 import { expect, it } from "vitest";
 import { reviewTranslator, dictionaries } from "../src/i18n";
 import { en } from "../src/i18n/en";
@@ -48,7 +49,7 @@ it("keeps IPC details separate from the short localized error", () => {
 });
 
 it("keeps the installation description aligned with the dictionaries", () => {
-  expect(manifest.description).toBe(en["review.description"]);
+  expect(pkg.description).toBe(en["review.description"]);
   expect(manifest.locales["zh-CN"].description).toBe(
     zhCN["review.description"],
   );

@@ -1,7 +1,7 @@
 import { reviewTranslator, dictionaries } from "./i18n";
 import type { PluginRegistration } from "@pal/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 export function registerReviewPanel(
   pal: PluginRegistration,
   commands: ReviewCommands,

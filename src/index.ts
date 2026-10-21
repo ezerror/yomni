@@ -1,5 +1,5 @@
 import { definePlugin, type PluginModule } from "@pal/plugin-sdk";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { withCommands } from "./adapters/host";
 import { ReviewCommands, type ReviewInput } from "./commands/review";
 import { WorkspaceChangeReview } from "./run-changes";

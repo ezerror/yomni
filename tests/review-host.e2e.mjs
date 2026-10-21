@@ -5,7 +5,7 @@ const hostRoot = fileURLToPath(
 const require = createRequire(join(hostRoot, "package.json"));
 const { _electron: electron, expect } = require("@playwright/test");
 process.chdir(hostRoot);
-import { mkdtemp, mkdir, writeFile, cp } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, symlink, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -32,21 +32,13 @@ const bundled = await prepareBundledPlugins(
   join(data, "bundle"),
 );
 await mkdir(join(data, "plugins"));
-await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
-await cp(join(bundled, "file-manager"), join(data, "plugins/file-manager"), {
-  recursive: true,
-});
-await cp(join(bundled, "terminal"), join(data, "plugins/terminal"), {
-  recursive: true,
-});
+for (const name of ["file-manager", "terminal"])
+  await symlink(await realpath(join(bundled, name)), join(data, "plugins", name), process.platform === "win32" ? "junction" : "dir");
 {
   const source = resolve(
     process.env.PAL_TEST_REVIEW_DIRECTORY ?? "../../plugins/pal-git",
   );
-  await cp(join(source, "plugin.json"), join(data, "plugins/git/plugin.json"));
-  await cp(join(source, "dist"), join(data, "plugins/git/dist"), {
-    recursive: true,
-  });
+  await symlink(source, join(data, "plugins/git"), process.platform === "win32" ? "junction" : "dir");
 }
 await writeFile(
   join(data, "projects.json"),
