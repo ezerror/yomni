@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { activate } from "../src/index.ts";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const activate = (...args: unknown[]) => {
+  const entry = require.resolve("../dist/index.cjs");
+  delete require.cache[entry];
+  return require(entry).activate(...args);
+};
 
 test("settings SDK JSON payload imports, selects and hides a persisted desktop pet", async (t) => {
   const root = await mkdtemp(path.resolve("tests/.pet-backend-"));

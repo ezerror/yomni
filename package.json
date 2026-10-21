@@ -12,8 +12,9 @@
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
-    "release": "npm publish"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
+    "release": "npm publish",
+    "pretest": "npm run build"
   },
   "devDependencies": {
     "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",

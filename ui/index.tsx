@@ -1,3 +1,4 @@
+import { pal } from "@pal/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
 import { Button, DialogNotice, Input, UiProvider } from "@pal/ui";
 import {
@@ -7,7 +8,6 @@ import {
   FieldRow,
 } from "@pal/ui/settings";
 import {
-  frontend,
   mountPlugin,
   usePluginSnapshot,
 } from "@pal/plugin-sdk/react";
@@ -39,7 +39,7 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      const result = await frontend().command.execute<PetSnapshot>(
+      const result = await pal.command.execute<PetSnapshot>(
         `pal.pets.${action}`,
         action === "import"
           ? { source: value }
@@ -52,7 +52,7 @@ function PetSettings() {
     } catch (cause) {
       const text = "操作未完成，请检查宠物资源后重试。";
       setActionError(text);
-      await frontend()
+      await pal
         .toast.show({ text, level: "error" })
         .catch(() => {});
     } finally {
@@ -60,7 +60,7 @@ function PetSettings() {
     }
   }, []);
   useEffect(() => {
-    void frontend()
+    void pal
       .ready()
       .catch(() => {});
   }, []);
@@ -71,7 +71,7 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      const path = await frontend().settings.pickFile();
+      const path = await pal.settings.pickFile();
       if (path) {
         setSource(path);
       }
@@ -81,7 +81,7 @@ function PetSettings() {
         "Unable to choose a file. Please retry.",
       );
       setActionError(text);
-      await frontend()
+      await pal
         .toast.show({ text, level: "error" })
         .catch(() => {});
     } finally {

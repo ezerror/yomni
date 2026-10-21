@@ -1,25 +1,21 @@
 import manifest from "../pal-manifest.json" with { type: "json" };
-import { definePlugin } from "@pal/plugin-sdk";
+import { definePlugin, pal } from "@pal/plugin-sdk";
 import type { PluginCommandDeclaration } from "@pal/contracts";
 import type {
-  PluginContext,
   PluginDesktopWindow,
-  PluginModule,
 } from "@pal/plugin-sdk";
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";
 
-export const activate: PluginModule["activate"] = async (
-  host: PluginContext,
-) => {
-  const store = new PetStore(host.storagePath);
+const plugin = definePlugin(async () => {
+  const store = new PetStore(pal.storagePath);
   let petWindow: PluginDesktopWindow | undefined;
   let failure = "";
   let pending = Promise.resolve();
   const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = pending.then(() => {
-      host.signal.throwIfAborted();
+      pal.signal.throwIfAborted();
       return operation();
     });
     pending = result.then(
@@ -38,17 +34,17 @@ export const activate: PluginModule["activate"] = async (
     petWindow = undefined;
     await store.select(null);
   };
-  const show = async (id: string, requestSignal = host.signal) => {
-    const signal = AbortSignal.any([host.signal, requestSignal]);
+  const show = async (id: string, requestSignal = pal.signal) => {
+    const signal = AbortSignal.any([pal.signal, requestSignal]);
     signal.throwIfAborted();
-    if (!host.desktopWindows)
+    if (!pal.desktopWindows)
       throw new Error(
         "当前宿主不支持桌面宠物，请更新 Modera 并授予桌面窗口权限。",
       );
     const pet = await store.get(id);
     await petWindow?.close();
     petWindow = undefined;
-    const opened = await host.desktopWindows.open({
+    const opened = await pal.desktopWindows.open({
       id: "pet",
       title: pet.name,
       width: 192,
@@ -125,11 +121,11 @@ export const activate: PluginModule["activate"] = async (
       const saved = await store.readSelection();
       if (saved.enabled && saved.selectedId) await show(saved.selectedId);
     }).catch((error) => {
-      if (!host.signal.aborted)
+      if (!pal.signal.aborted)
         failure = "宠物恢复未完成，请在设置中重新显示。";
     });
   }, 0);
-  host.signal.addEventListener(
+  pal.signal.addEventListener(
     "abort",
     () => {
       clearTimeout(restoration);
@@ -138,7 +134,6 @@ export const activate: PluginModule["activate"] = async (
     },
     { once: true },
   );
-  const registered = await definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands) {
       pal.command.register({
         ...(definition as PluginCommandDeclaration),
@@ -147,7 +142,7 @@ export const activate: PluginModule["activate"] = async (
         run: (raw, execution) =>
           enqueue(async () => {
             const signal = AbortSignal.any([
-              host.signal,
+              pal.signal,
               execution.context.signal,
             ]);
             signal.throwIfAborted();
@@ -164,7 +159,7 @@ export const activate: PluginModule["activate"] = async (
                 if (typeof input.source !== "string")
                   throw new Error("宠物操作需要文字参数。");
                 if (
-                  !host.grantedPermissions.has("pal.network.fetch") &&
+                  !pal.grantedPermissions.has("pal.network.fetch") &&
                   /^https?:|^codex:/i.test(input.source)
                 )
                   throw new Error("导入链接需要网络访问权限。");
@@ -191,12 +186,11 @@ export const activate: PluginModule["activate"] = async (
           }),
       });
     }
-  }).activate(host);
   return {
-    ...registered,
     settings: {
       timeoutMs: 120000,
       commands: manifest.declarations.provides.commands.map((c) => c.id),
     },
   };
-};
+});
+export const activate = plugin.activate;
