@@ -15,7 +15,7 @@ test("optional plugin only publishes to the system; it owns no inbox or completi
         return command.run!(input, {
           context,
           request: { id, sessionId: context.sessionId, locale: "en" },
-          commands: host.commands!(context),
+          command: host.command!(context),
         });
       },
     }),

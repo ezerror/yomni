@@ -8,7 +8,7 @@ import { conversationNotification } from "./publish";
 export const activate: PluginModule["activate"] = async (host) => {
   const definition = manifest.declarations.provides.commands[0]!;
   const plugin = definePlugin((pal) =>
-    pal.commands.register({
+    pal.command.register({
       ...definition,
       visibility: "public",
       async run(raw, execution) {
@@ -30,9 +30,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: declaredTools(manifest).map((definition) => ({
       definition,
       execute(raw, context) {
-        if (!host.commands)
+        if (!host.command)
           throw new Error("Host command dispatcher unavailable");
-        return host.commands(context).execute("pal.notifications.publish", raw);
+        return host.command(context).execute("pal.notifications.publish", raw);
       },
     })),
   };
