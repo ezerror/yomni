@@ -10,6 +10,8 @@ import {
 } from "node:fs/promises";
 import { resolve, join, relative, isAbsolute, delimiter } from "node:path";
 import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { c } from "tar";
 import { verifyBundledProduct } from "./bundled-product.mjs";
@@ -30,8 +32,7 @@ const unwrap = (value) => {
   if (value?.ok === false) throw new Error(JSON.stringify(value.error));
   return value?.ok === true ? value.value : value;
 };
-async function launch() {
-  const started = Date.now();
+function runtimeEnvironment() {
   const env = {
     ...process.env,
     MODERA_DATA_DIR: join(testRoot, "profile"),
@@ -58,10 +59,14 @@ async function launch() {
           ),
       )
       .join(delimiter);
+  return env;
+}
+async function launch() {
+  const started = Date.now();
   app = await electron.launch({
     executablePath: join(product, "Modera.exe"),
     cwd: testRoot,
-    env,
+    env: runtimeEnvironment(),
   });
   app.process().stderr?.on("data", (data) => {
     void appendFile(join(evidence, "runtime-stderr.log"), data).catch(() => {});
@@ -131,6 +136,25 @@ async function list() {
 }
 try {
   const verified = await verifyBundledProduct(product, join(testRoot, "cache"));
+  if (process.argv.includes("--prepared-cache")) {
+    const started = Date.now();
+    await promisify(execFile)(
+      join(product, "Modera.exe"),
+      ["--prepare-plugin-cache"],
+      {
+        cwd: testRoot,
+        env: runtimeEnvironment(),
+        windowsHide: true,
+        timeout: 180_000,
+      },
+    );
+    expect(existsSync(join(testRoot, "profile", "user-accounts.json"))).toBe(
+      false,
+    );
+    result.steps.push(
+      `Installer preparation finished after ${Date.now() - started} ms without creating an account`,
+    );
+  }
   await launch();
   const initial = await list();
   await writeFile(
@@ -256,6 +280,12 @@ try {
   await expect(
     verifyBundledProduct(product, join(testRoot, "tampered-cache")),
   ).rejects.toThrow();
+  if (process.argv.includes("--prepared-cache")) {
+    await expect(promisify(execFile)(join(product, "Modera.exe"), ["--prepare-plugin-cache"], {
+      cwd: testRoot, env: runtimeEnvironment(), windowsHide: true, timeout: 180_000,
+    })).rejects.toMatchObject({ code: 1 });
+    result.steps.push("Installer preparation rejects modified bundled bytes even with an existing cache");
+  }
   result.steps.push(
     "Product tampering is rejected by the runtime package decoder",
   );

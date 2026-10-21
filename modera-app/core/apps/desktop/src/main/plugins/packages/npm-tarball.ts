@@ -1,5 +1,7 @@
-import { lstat, mkdir, readFile } from "node:fs/promises";
+import { access, lstat, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { t, x } from "tar";
 import { packageDigest } from "./installation-tree";
 import { inspectPluginPackage } from "./inspect-package";
@@ -65,6 +67,39 @@ export async function extractRegularArchive(
   });
   if (failure) throw failure;
   await mkdir(directory);
+  // The archive has already passed the bounded, regular-entry-only scan.
+  // Windows libarchive avoids thousands of per-entry JS filesystem callbacks.
+  // Use the OS binary by absolute path, never a plugin/PATH supplied command.
+  if (process.platform === "win32") {
+    const executable = join(
+      process.env.SystemRoot ?? "C:\\Windows",
+      "System32",
+      "tar.exe",
+    );
+    const available = await access(executable).then(
+      () => true,
+      (error) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+    if (available) {
+      await promisify(execFile)(
+        executable,
+        [
+          "-xmf",
+          file,
+          "-C",
+          directory,
+          "--no-same-owner",
+          "--no-same-permissions",
+          ...(prefix ? ["--strip-components", "1"] : []),
+        ],
+        { windowsHide: true, timeout: 180_000, maxBuffer: 64 * 1024 },
+      );
+      return;
+    }
+  }
   await x({
     file,
     cwd: directory,

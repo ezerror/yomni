@@ -96,8 +96,20 @@ export async function localPluginSource(
       await unchanged();
       if ((await realpath(join(root, manifest.main))) !== main)
         throw new Error("Plugin entry path changed");
+      const started = performance.now();
       await verify();
-      return loadNodePlugin(main, inspected.package.type);
+      const verified = performance.now();
+      const module = await loadNodePlugin(main, inspected.package.type);
+      if (process.env.PAL_STARTUP_PROFILE === "1")
+        console.info(
+          "[pal.plugin.load]",
+          JSON.stringify({
+            id: manifest.id,
+            verificationMs: Math.round(verified - started),
+            moduleMs: Math.round(performance.now() - verified),
+          }),
+        );
+      return module;
     },
   };
 }

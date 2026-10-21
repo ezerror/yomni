@@ -12,9 +12,10 @@ import { RunService as HostRunService } from "../../apps/desktop/src/main/servic
 // Product host tests exercise the actual independently built artifact, never a kernel fallback.
 export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
   async *run(request) {
-    const module = createRequire(resolve("package.json"))(
-      pluginPath("default-agent/dist/index.cjs"),
-    ) as PluginModule;
+    const require = createRequire(resolve("package.json"));
+    const entry = require.resolve(pluginPath("default-agent/dist/index.cjs"));
+    delete require.cache[entry];
+    const module = require(entry) as PluginModule;
     const contributions = await module.activate({
       pluginId: "pal.default-agent",
       storagePath: "",

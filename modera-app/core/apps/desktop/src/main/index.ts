@@ -108,7 +108,7 @@ import {
   distributionPaths,
   pluginDirectoryArgument,
 } from "./plugins/distribution-paths";
-import { unpackBundledPlugins } from "./plugins/bundled-plugin-packages";
+import { prepareProductPluginRoot } from "./plugins/product-plugin-root";
 import { PluginMarket } from "./plugins/plugin-market";
 import product from "../../../../../package.json";
 import { readJson } from "./infrastructure/atomic-json";
@@ -174,6 +174,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const mainWindows = new Set<BrowserWindow>();
+const preparePluginCache = process.argv.includes("--prepare-plugin-cache");
 installBottomPanelShortcut(mainWindows);
 let accountWindows: AccountWindows | undefined;
 let accountSession: ReturnType<UserAccountService["session"]>;
@@ -182,8 +183,12 @@ let desktopShell: DesktopShell | undefined;
 let pendingShellArgs: string[] | undefined;
 const primaryInstance =
   !!process.env.MODERA_TEST_DATA || app.requestSingleInstanceLock();
-if (!primaryInstance) app.quit();
+if (!primaryInstance) {
+  if (preparePluginCache) app.exit(2);
+  else app.quit();
+}
 app.on("second-instance", (_event, args) => {
+  if (args.includes("--prepare-plugin-cache")) return;
   if (desktopShell) void desktopShell.command(args).catch(console.warn);
   else pendingShellArgs = args;
 });
@@ -243,6 +248,32 @@ app.whenReady().then(async () => {
   startupMark("ready");
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  const bundledConfig = app.isPackaged
+    ? join(process.resourcesPath, "config/default.yml")
+    : resolve(__dirname, "../../core/config/default.yml");
+  const packageRoot = app.isPackaged
+    ? join(process.resourcesPath, "plugin-packages")
+    : resolve(__dirname, "../../core/plugin-packages");
+  const prepareRoot = (verifyTreeOnLoad: boolean) =>
+    prepareProductPluginRoot({
+      composition: bundledConfig,
+      packages: packageRoot,
+      cache: join(dataPath, "bundled-plugins"),
+      hostVersion: app.isPackaged ? app.getVersion() : product.version,
+      verifyTreeOnLoad,
+    });
+  if (preparePluginCache) {
+    try {
+      // Installer-owned preparation reads only bundled bytes. No account,
+      // window, plugin activation, network or package manager is initialized.
+      await prepareRoot(false);
+      app.exit(0);
+    } catch (error) {
+      console.error("Bundled plugin preparation failed", error);
+      app.exit(1);
+    }
+    return;
+  }
   let resetPublicCapabilities: (() => void) | undefined;
   let accountNotificationHost: NotificationHost | undefined;
   const userAccounts = new UserAccountService(
@@ -334,26 +365,10 @@ app.whenReady().then(async () => {
     if (login.isDestroyed()) return;
     startupMark("login-visible");
   }
-  const bundledConfig = app.isPackaged
-    ? join(process.resourcesPath, "config/default.yml")
-    : resolve(__dirname, "../../core/config/default.yml");
   const selectedPluginRoot =
     pluginDirectoryArgument(process.argv) ?? process.env.MODERA_PLUGINS_DIR;
-  const packageRoot = app.isPackaged
-    ? join(process.resourcesPath, "plugin-packages")
-    : resolve(__dirname, "../../core/plugin-packages");
-  const bundledIds = Object.keys(
-    parse(await readFile(bundledConfig, "utf8")).profiles.default.plugins,
-  ).filter((id) => id !== "pal.find-skills");
   const bundledRoot = await (app.isPackaged || !selectedPluginRoot
-    ? unpackBundledPlugins(
-        packageRoot,
-        join(dataPath, "bundled-plugins"),
-        app.isPackaged ? app.getVersion() : product.version,
-        bundledIds,
-        undefined,
-        { verifyTreeOnLoad: true },
-      )
+    ? prepareRoot(true)
     : selectedPluginRoot);
   configureImageArtifacts(dataPath);
   startupMark("bundled-prepared");
