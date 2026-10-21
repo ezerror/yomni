@@ -3,14 +3,14 @@
   "version": "0.1.1",
   "type": "module",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist",
     "LICENSE"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "dev": "node tools/pal-dev.mjs"
   },
   "devDependencies": {
@@ -18,5 +18,13 @@
     "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
     "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "pal": {
+    "id": "pal.notifications",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Publish agent messages to the system notification center."
 }

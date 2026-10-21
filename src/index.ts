@@ -3,7 +3,7 @@ import {
   declaredTools,
   type PluginModule,
 } from "@pal/plugin-sdk";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { conversationNotification } from "./publish";
 export const activate: PluginModule["activate"] = async (host) => {
   const definition = manifest.declarations.provides.commands[0]!;
