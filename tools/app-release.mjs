@@ -1,3 +1,5 @@
+import { inspectInstaller } from "../modera-app/core/tools/distribution/installer-inventory.mjs";
+import { selectBundledPlugins } from "../modera-app/core/tools/distribution/bundled-product.mjs";
 import { createHash } from "node:crypto";
 import { readFile, mkdir, cp, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -70,17 +72,19 @@ export async function createReleaseMetadata({
   installer,
   version,
   notes,
-  bundledPlugins,
-  capabilities,
+  expectedLock,
   publishedAt = new Date().toISOString(),
 }) {
   const filename = `Modera-Setup-${version}-x64.exe`;
   if (basename(installer) !== filename)
     throw new Error("Installer filename/version mismatch");
   const bytes = await readFile(installer);
-  const { readInstallerPayload } =
-    await import("../modera-app/core/tools/distribution/installer-integrity.mjs");
-  readInstallerPayload(bytes);
+  if (!expectedLock) throw new Error("Expected bundled product lock required");
+  const actual = await inspectInstaller(bytes, expectedLock);
+  if (actual.version !== version)
+    throw new Error("Installer application version mismatch");
+  if (actual.platform !== "win32" || actual.arch !== "x64")
+    throw new Error("Installer platform does not match win32-x64 release");
   const api = await releaseApi();
   return api.parseAppRelease({
     format: 1,
@@ -89,8 +93,8 @@ export async function createReleaseMetadata({
     version,
     publishedAt,
     notes: { zhCN: notes },
-    capabilities,
-    bundledPlugins,
+    capabilities: actual.capabilities,
+    bundledPlugins: actual.bundledPlugins,
     assets: [
       {
         platform: "win32-x64",
@@ -276,20 +280,13 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   const config = parse(
     await readFile(join(host, "core/config/default.yml"), "utf8"),
   );
-  const wanted = new Set(
-    Object.keys(config.profiles.default.plugins).filter(
-      (id) => id !== "modera.find-skills",
-    ),
-  );
-  const selected = lock.plugins.filter((item) => wanted.has(item.id));
-  if (selected.length !== wanted.size)
-    throw new Error("Default bundled plugin inventory is incomplete");
+  const expectedLock = selectBundledPlugins(lock, config);
+  const selected = expectedLock.plugins;
   const metadata = await createReleaseMetadata({
     installer,
     version,
     notes,
-    capabilities: api.HOST_CAPABILITIES,
-    bundledPlugins: selected.map(({ id, version }) => ({ id, version })),
+    expectedLock,
   });
   const output = join(host, "release", `app-release-${version}-${Date.now()}`);
   await mkdir(output, { recursive: true });
@@ -303,7 +300,8 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     join(output, "provenance.json"),
     JSON.stringify(
       {
-        source,
+        source: value("--installer") ? null : source,
+        verifiedAgainst: source,
         dirty: !!dirty,
         checksSkipped: skipChecks,
         bundledSources: selected.map((item) => ({

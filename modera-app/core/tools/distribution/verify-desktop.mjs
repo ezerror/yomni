@@ -1,282 +1,238 @@
 import { _electron as electron, expect } from "@playwright/test";
-import {
-  mkdir,
-  mkdtemp,
-  cp,
-  readFile,
-  writeFile,
-  rename,
-  readdir,
-} from "node:fs/promises";
-import { dirname, join, resolve, relative, isAbsolute } from "node:path";
+import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { resolve, join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { verifyBundledProduct } from "./bundled-product.mjs";
 
 if (!process.argv[2])
   throw new Error("Usage: verify-desktop.mjs <portable-directory>");
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const source = resolve(process.argv[2]);
-const testRoot = await mkdtemp(join(tmpdir(), "modera-packaged-"));
-const product = join(testRoot, "Modera");
-const evidence = join(
-  root,
-  "artifacts/m1-independent-delivery",
-  `desktop-${Date.now()}`,
-);
+const testRoot = await mkdtemp(join(tmpdir(), "pal-packaged-verification-"));
+const product = join(testRoot, "product");
+const evidence = resolve("artifacts/desktop", "packaged-" + Date.now());
 await mkdir(evidence, { recursive: true });
 await cp(source, product, { recursive: true });
-const result = { source, product, testRoot, passed: false, steps: [] };
+const result = { passed: false, source, evidence, steps: [] };
+const errors = [];
 let app;
 let page;
-const errors = [];
-async function launch(data) {
-  await mkdir(join(testRoot, data), { recursive: true });
+const unwrap = (value) => {
+  if (value?.ok === false) throw new Error(JSON.stringify(value.error));
+  return value?.ok === true ? value.value : value;
+};
+async function launch() {
   const env = {
     ...process.env,
-    NODE_PATH: "",
+    MODERA_DATA_DIR: join(testRoot, "profile"),
     ELECTRON_RENDERER_URL: "",
-    MODERA_DATA_DIR: join(testRoot, data),
+    NODE_PATH: "",
   };
-  delete env.ELECTRON_RUN_AS_NODE;
+  for (const key of [
+    "ELECTRON_RUN_AS_NODE",
+    "MODERA_PLUGINS_DIR",
+    "MODERA_DEFAULT_CONFIG",
+    "MODERA_CONFIG",
+    "MODERA_TRUSTED_CORE_PLUGINS_DIR",
+  ])
+    delete env[key];
   app = await electron.launch({
     executablePath: join(product, "Modera.exe"),
-    args: [],
     cwd: testRoot,
     env,
   });
+  app.process().stderr?.on("data", (data) => {
+    if (
+      /ReferenceError|ERR_MODULE_NOT_FOUND|UnhandledPromiseRejection/.test(
+        String(data),
+      )
+    )
+      errors.push(String(data));
+  });
   page = await app.firstWindow();
-  page.setDefaultTimeout(20000);
+  await page.waitForFunction(() => !!window.modera?.userAccounts);
+  await page.evaluate(async () => {
+    const session = await window.modera.userAccounts.session();
+    if (session.setupRequired)
+      await window.modera.userAccounts.setup({
+        username: "verification",
+        displayName: "Verification",
+        password: "VerificationPass123!",
+      });
+    else if (!session.user)
+      await window.modera.userAccounts.login(
+        "verification",
+        "VerificationPass123!",
+      );
+  });
+  await expect
+    .poll(
+      () =>
+        app
+          .windows()
+          .some(
+            (window) =>
+              window.url().includes("index.html") &&
+              !window.url().endsWith("#account"),
+          ),
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  page = app
+    .windows()
+    .find(
+      (window) =>
+        window.url().includes("index.html") &&
+        !window.url().endsWith("#account"),
+    );
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
-  ).toBeEditable();
+  ).toBeEditable({ timeout: 30000 });
   const actual = await app.evaluate(({ app }) => ({
     packaged: app.isPackaged,
     path: app.getAppPath(),
     data: app.getPath("userData"),
-    versions: process.versions,
   }));
   expect(actual.packaged).toBe(true);
-  expect(actual.data).toBe(join(testRoot, data));
   expect(actual.path.startsWith(product)).toBe(true);
-  result.runtime = actual;
+  expect(actual.data).toBe(join(testRoot, "profile"));
 }
-async function guest(code) {
-  return app.evaluate(async ({ webContents }, code) => {
-    const target = webContents
-      .getAllWebContents()
-      .find((w) => w.getURL().includes("settings.html"));
-    if (!target) return null;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      try {
-        return await target.executeJavaScript(code);
-      } catch (error) {
-        if (
-          !String(error).includes("Frontend request rate exceeded") ||
-          attempt === 11
-        )
-          throw error;
-        await new Promise((resolve) => setTimeout(resolve, 120));
-      }
-    }
-  }, code);
+async function list() {
+  return page.evaluate(async () =>
+    window.modera.plugins.list((await window.modera.projects.list()).activeId),
+  );
 }
 try {
-  await launch("data");
-  const list = await page.evaluate(async () => {
-    const project = (await window.modera.projects.list()).activeId;
-    return window.modera.plugins.list(project);
-  });
-  const selection = JSON.parse(
-    await readFile(join(product, "resources/bundled-plugins.json"), "utf8"),
+  const verified = await verifyBundledProduct(product, join(testRoot, "cache"));
+  await launch();
+  const initial = await list();
+  await writeFile(
+    join(evidence, "plugins.json"),
+    JSON.stringify(initial, null, 2),
   );
-  expect(list.plugins).toHaveLength(selection.core.length + 1);
   expect(
-    list.plugins.find((item) => item.manifest.id === "pal.find-skills")
+    initial.plugins
+      .filter((item) => item.manifest.kind !== "skill")
+      .map((item) => item.manifest.id)
+      .sort(),
+  ).toEqual(verified.lock.plugins.map((item) => item.id).sort());
+  expect(
+    initial.plugins.find((item) => item.manifest.id === "pal.find-skills")
       ?.manifest.kind,
   ).toBe("skill");
-  expect(
-    list.plugins.some((item) => item.manifest.id === "modera.memory"),
-  ).toBe(false);
-  result.steps.push(
-    "packaged host discovered only configured core plugins outside checkout",
-  );
-  const packageRoot = resolve(
-    process.argv[3] || join(root, "release/plugin-market"),
-  );
-  const packageName = (await readdir(packageRoot)).find(
-    (name) => name.startsWith("modera.memory-") && name.endsWith(".moderax"),
-  );
-  if (!packageName)
-    throw new Error(
-      "Build optional packages first with npm run package:plugins",
+  for (const entry of verified.lock.plugins) {
+    const plugin = initial.plugins.find(
+      (item) => item.manifest.id === entry.id,
     );
-  await app.evaluate(
-    ({ dialog }, path) => {
-      globalThis.originalOpenDialog = dialog.showOpenDialog;
-      dialog.showOpenDialog = async () => ({
-        canceled: false,
-        filePaths: [path],
-      });
-    },
-    join(packageRoot, packageName),
-  );
-  await page.evaluate(() => window.modera.plugins.market.importPackage());
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = globalThis.originalOpenDialog;
-  });
+    expect(plugin?.manifest.version).toBe(entry.version);
+    if (plugin?.state !== "active")
+      errors.push(`${entry.id}: ${plugin?.error ?? plugin?.state}`);
+  }
   result.steps.push(
-    "memory installed from standalone binary package without activation",
+    "Default locked plugin inventory matches outside checkout; activation failures are recorded separately",
   );
-  const lucaPackage = (await readdir(packageRoot)).find(
-    (name) =>
-      name.startsWith("modera.luca-stage-") && name.endsWith(".moderax"),
+  const id = "example.delivery-fixture";
+  const manifest = {
+    apiVersion: 1,
+    id,
+    name: "Delivery fixture",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    permissions: [],
+    declarations: {},
+  };
+  const bytes = gzipSync(
+    JSON.stringify({
+      format: 1,
+      compatibility: {
+        minHostVersion: "0.1.0",
+        maxHostVersion: "1.0.0",
+        platforms: ["any"],
+      },
+      files: {
+        "plugin.json": Buffer.from(JSON.stringify(manifest)).toString("base64"),
+        "dist/index.cjs": Buffer.from("exports.activate=()=>({});").toString(
+          "base64",
+        ),
+      },
+    }),
   );
-  if (!lucaPackage) throw new Error("Missing independent Luca package");
-  await app.evaluate(
-    ({ dialog }, path) => {
-      globalThis.originalOpenDialog = dialog.showOpenDialog;
-      dialog.showOpenDialog = async () => ({
-        canceled: false,
-        filePaths: [path],
-      });
-    },
-    join(packageRoot, lucaPackage),
+  const fixture = join(testRoot, "delivery.moderax");
+  await writeFile(fixture, bytes);
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
+  }, fixture);
+  unwrap(
+    await page.evaluate(() => window.modera.plugins.market.importPackage()),
   );
-  await page.evaluate(() => window.modera.plugins.market.importPackage());
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = globalThis.originalOpenDialog;
-  });
-  await page.evaluate(async () => {
-    const project = null; // The no-conversation settings page uses global scope.
-    for (const id of ["modera.memory", "modera.search", "modera.luca-stage"]) {
-      const ticket = await window.modera.plugins.prepareEnable(
-        id,
-        project,
-        true,
-      );
-      await window.modera.plugins.setEnabled(id, project, true, ticket.token);
-    }
-  });
-  result.enabled = await page.evaluate(async () =>
-    window.modera.plugins.list((await window.modera.projects.list()).activeId),
-  );
-  for (const id of ["modera.memory", "modera.search"])
-    expect(
-      result.enabled.plugins.find((plugin) => plugin.manifest.id === id)?.state,
-    ).toBe("active");
-  await page.getByRole("button", { name: "卢卡的小屋", exact: true }).click();
-  const scene = page
-    .frameLocator("iframe[data-plugin-stage]")
-    .locator("#scene");
-  await expect
-    .poll(async () => Number(await scene.getAttribute("data-frames")), {
-      timeout: 30000,
-    })
-    .toBeGreaterThan(12);
-  await expect(
-    page.frameLocator("iframe[data-plugin-stage]").locator("#error"),
-  ).toBeHidden();
-  await page.screenshot({ path: join(evidence, "luca-independent.png") });
-  result.steps.push(
-    "independently installed Luca renders Three.js and binary GLB assets in packaged host",
-  );
-  await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "记忆设置", exact: true })
-    .click();
-  await expect
-    .poll(() => guest("document.body.innerText"), { timeout: 20000 })
-    .toContain("学习与召回");
-  const added = await guest(
-    `window.palPlugin.settings.action('manage', JSON.stringify({action:'add',scope:'global',text:'M1 packaged SQLite worker verification'}))`,
-  );
-  const stored = await guest(
-    `window.palPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
-  );
-  expect(JSON.stringify(stored)).toContain(
-    "M1 packaged SQLite worker verification",
-  );
-  result.memory = { added, stored };
-  result.steps.push(
-    "memory frontend and native database worker write/read passed",
-  );
-  await page.screenshot({ path: join(evidence, "memory.png") });
-  // Playwright's page screenshot excludes Electron child WebContentsViews.
-  const frontendImage = await app.evaluate(
-    async ({ webContents, BrowserWindow }) => {
-      const target = webContents
-        .getAllWebContents()
-        .find((w) => w.getURL().includes("settings.html"));
-      const view = BrowserWindow.getAllWindows()[0].contentView.children.find(
-        (v) => v.webContents === target,
-      );
-      if (!view?.getVisible() || view.getBounds().width <= 0)
-        throw new Error("Memory frontend is not visible");
-      return (await target.capturePage()).toPNG().toString("base64");
-    },
-  );
-  await writeFile(
-    join(evidence, "memory-frontend.png"),
-    Buffer.from(frontendImage, "base64"),
-  );
-  await app.close();
-  app = undefined;
-
-  await launch("data");
-  await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "记忆设置", exact: true })
-    .click();
-  await expect
-    .poll(() => guest("document.body.innerText"), { timeout: 20000 })
-    .toContain("学习与召回");
-  expect(
-    JSON.stringify(
-      await guest(
-        `window.palPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
-      ),
+  const ticket = unwrap(
+    await page.evaluate(
+      (id) => window.modera.plugins.prepareEnable(id, null, true),
+      id,
     ),
-  ).toContain("M1 packaged SQLite worker verification");
-  result.steps.push("memory survives packaged host restart");
+  );
+  unwrap(
+    await page.evaluate(
+      ({ id, token }) =>
+        window.modera.plugins.setEnabled(id, null, true, token),
+      { id, token: ticket.token },
+    ),
+  );
+  expect(
+    (await list()).plugins.find((item) => item.manifest.id === id)?.state,
+  ).toBe("active");
   await app.close();
   app = undefined;
-
-  // Move only the disposable copy's plugin directory, after verifying containment.
-  const pluginRoot = resolve(product, "resources/plugins");
-  const inside = relative(resolve(testRoot), pluginRoot);
-  if (inside.startsWith("..") || isAbsolute(inside))
-    throw new Error("Unsafe test plugin move");
-  await rename(pluginRoot, join(testRoot, "plugins-held-for-verification"));
-  await launch("empty-data");
-  const empty = await page.evaluate(async () =>
-    window.modera.plugins.list((await window.modera.projects.list()).activeId),
+  await launch();
+  expect(
+    (await list()).plugins.find((item) => item.manifest.id === id)?.state,
+  ).toBe("active");
+  unwrap(await page.evaluate((id) => window.modera.plugins.remove(id), id));
+  expect((await list()).plugins.some((item) => item.manifest.id === id)).toBe(
+    false,
   );
-  expect(empty.plugins).toHaveLength(0);
-  await page.screenshot({ path: join(evidence, "empty-host.png") });
-  result.steps.push("host boots with no shipped plugins and fresh data");
+  result.steps.push(
+    "Controlled independent package installs, enables, survives restart and uninstalls",
+  );
+  await page.screenshot({ path: join(evidence, "desktop.png") });
+  await app.close();
+  app = undefined;
+  const entry = verified.lock.plugins[0];
+  const file = join(product, "resources/plugin-packages", entry.package);
+  const changed = await readFile(file);
+  changed[changed.length - 1] ^= 1;
+  await writeFile(file, changed);
+  await expect(
+    verifyBundledProduct(product, join(testRoot, "tampered-cache")),
+  ).rejects.toThrow();
+  result.steps.push(
+    "Product tampering is rejected by the runtime package decoder",
+  );
   expect(errors).toEqual([]);
-  result.abi = JSON.parse(
-    await readFile(join(product, "resources/host-runtime.json"), "utf8"),
-  );
   result.passed = true;
 } catch (error) {
   result.error = String(error.stack ?? error);
-  if (page)
-    await page
-      .screenshot({ path: join(evidence, "failure.png") })
-      .catch(() => {});
   process.exitCode = 1;
+  await page
+    ?.screenshot({ path: join(evidence, "failure.png") })
+    .catch(() => {});
 } finally {
   await app?.close();
-  result.errors = errors;
   await writeFile(
     join(evidence, "result.json"),
-    JSON.stringify(result, null, 2),
+    JSON.stringify({ ...result, errors }, null, 2),
   );
-  process.stdout.write(
-    `Packaged acceptance ${result.passed ? "passed" : "failed"}: ${evidence}\n`,
+  const inside = relative(resolve(tmpdir()), testRoot);
+  if (!inside || inside.startsWith("..") || isAbsolute(inside))
+    throw new Error("Unsafe product verification directory");
+  await rm(testRoot, { recursive: true, force: true });
+  console.log(
+    "Packaged acceptance " +
+      (result.passed ? "passed: " : "failed: ") +
+      evidence,
   );
 }

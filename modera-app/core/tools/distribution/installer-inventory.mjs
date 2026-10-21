@@ -1,0 +1,133 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { readInstallerPayload } from "./installer-integrity.mjs";
+import { verifyBundledProduct } from "./bundled-product.mjs";
+
+const exec = promisify(execFile);
+
+/** Windows ships libarchive tar. Read known members, never execute the installer. */
+export async function inspectInstaller(bytes, expected) {
+  const payload = readInstallerPayload(bytes);
+  const root = await mkdtemp(join(tmpdir(), "pal-installer-inventory-"));
+  const archive = join(root, "application.7z");
+  const product = join(root, "product");
+  const tar =
+    process.platform === "win32"
+      ? join(process.env.SystemRoot ?? "C:\\Windows", "System32/tar.exe")
+      : "tar";
+  const run = async (args, maxBuffer = 2 * 1024 * 1024) =>
+    exec(tar, args, {
+      encoding: "buffer",
+      maxBuffer,
+      timeout: 180000,
+      windowsHide: true,
+    });
+  try {
+    await writeFile(archive, payload);
+    const listing = (await run(["-tf", archive], 16 * 1024 * 1024)).stdout
+      .toString("utf8")
+      .trim()
+      .split(/\r?\n/);
+    const details = (await run(["-tvf", archive], 16 * 1024 * 1024)).stdout
+      .toString("utf8")
+      .split(/\r?\n/);
+    const sizes = new Map();
+    const member = (path) => {
+      const matches = listing.filter(
+        (entry) => entry === path || entry === "./" + path,
+      );
+      if (matches.length !== 1)
+        throw new Error(`Installer member missing or duplicated: ${path}`);
+      const rows = details.filter((line) => line.endsWith(" " + matches[0]));
+      const fields = rows[0]?.trim().split(/\s+/);
+      const maximum = path.endsWith(".moderax")
+        ? 64 * 1024 * 1024
+        : 2 * 1024 * 1024;
+      if (
+        rows.length !== 1 ||
+        !fields?.[0]?.startsWith("-") ||
+        !/^\d+$/.test(fields[4] ?? "") ||
+        Number(fields[4]) > maximum
+      )
+        throw new Error(
+          `Installer member is not a bounded regular file: ${path}`,
+        );
+      sizes.set(path, Number(fields[4]));
+      return matches[0];
+    };
+    const lockPath = "resources/plugin-packages/lock.json";
+    const lock = JSON.parse(
+      (await run(["-xOf", archive, member(lockPath)])).stdout.toString("utf8"),
+    );
+    if (
+      lock?.format !== 1 ||
+      !Array.isArray(lock.plugins) ||
+      lock.plugins.length > 128
+    )
+      throw new Error("Invalid installer plugin lock");
+    const paths = [
+      "resources/app/package.json",
+      "resources/config/default.yml",
+      "resources/host-runtime.json",
+      lockPath,
+    ];
+    for (const item of lock.plugins) {
+      if (
+        typeof item.package !== "string" ||
+        !/^[a-zA-Z0-9_.-]+\.moderax$/.test(item.package)
+      )
+        throw new Error("Invalid installer package path");
+      paths.push("resources/plugin-packages/" + item.package);
+    }
+    if (new Set(paths).size !== paths.length)
+      throw new Error("Duplicate installer package path");
+    const archivedPackages = listing.filter((path) =>
+      /^\.?\/?resources\/plugin-packages\/.+/.test(path),
+    );
+    if (archivedPackages.length !== lock.plugins.length + 1)
+      throw new Error("Unexpected installer plugin package inventory");
+    await mkdir(product);
+    const selected = paths.map(member);
+    if (
+      [...sizes.values()].reduce((sum, size) => sum + size, 0) >
+      1024 * 1024 * 1024
+    )
+      throw new Error("Installer plugin inventory exceeds extraction budget");
+    // Only these exact leaf members are extracted; archive parent links are never selected.
+    await run([
+      "-xf",
+      archive,
+      "-C",
+      product,
+      "--no-same-owner",
+      "--no-same-permissions",
+      ...selected,
+    ]);
+    for (const path of paths) {
+      const target = join(product, path);
+      const stat = await lstat(target);
+      if (
+        !stat.isFile() ||
+        stat.isSymbolicLink() ||
+        stat.size > 64 * 1024 * 1024
+      )
+        throw new Error(`Invalid installer file: ${path}`);
+      for (
+        let parent = dirname(target);
+        parent !== product;
+        parent = dirname(parent)
+      )
+        if ((await lstat(parent)).isSymbolicLink())
+          throw new Error("Installer parent link forbidden");
+    }
+    return await verifyBundledProduct(product, join(root, "cache"), expected);
+  } finally {
+    const inside = relative(resolve(tmpdir()), root);
+    if (!inside || inside.startsWith("..") || isAbsolute(inside))
+      throw new Error("Unsafe installer verification directory");
+    await rm(root, { recursive: true, force: true });
+  }
+}

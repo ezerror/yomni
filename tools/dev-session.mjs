@@ -1,7 +1,7 @@
 import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { watch, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,23 +46,10 @@ const profile = args.includes("--fresh")
   ? await mkdtemp(join(artifacts, "dev-profile-"))
   : join(artifacts, "dev-profile");
 await mkdir(profile, { recursive: true });
-const { prepareBundledPackages } =
-  await import("../modera-app/core/tools/distribution/bundled-packages.mjs");
-const pkg = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
-const gh =
-  process.env.MODERA_GH_COMMAND ||
-  (existsSync(resolve(root, "../tools/gh.exe"))
-    ? resolve(root, "../tools/gh.exe")
-    : "gh");
-const core = await prepareBundledPackages(
-  join(host, "core/config/bundled-plugins.lock.json"),
+const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
+const core = await prepareBundledPlugins(
+  undefined,
   join(profile, "core-plugins"),
-  {
-    gh,
-    cacheDirectory: join(artifacts, "bundled-package-cache"),
-    packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
-    hostVersion: pkg.version,
-  },
 );
 const env = {
   ...process.env,
@@ -72,7 +59,6 @@ const env = {
   MODERA_DEFAULT_CONFIG: join(host, "core/config/default.yml"),
   MODERA_TRUSTED_CORE_PLUGINS_DIR: core,
 };
-env.MODERA_GH_COMMAND = gh;
 console.log(`Modera 开发数据：${profile}`);
 const desktop = run(
   host,

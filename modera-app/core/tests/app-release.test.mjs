@@ -1,8 +1,11 @@
+import {
+  productFixture,
+  installerFixture,
+} from "./fixtures/bundled-product.mjs";
 import { expect, it } from "vitest";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { crc32 } from "node:zlib";
 import {
   createReleaseMetadata,
   releaseNotes,
@@ -24,47 +27,37 @@ it("extracts versioned Chinese notes and excludes internal commit bookkeeping", 
   ).not.toContain("internal");
   expect(() => releaseNotes("# empty", "0.1.0")).toThrow();
 });
-it("generates runtime-validated metadata and rejects partial installers", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-app-release-"));
-  try {
-    const data = Buffer.from("application"),
-      inventory = Buffer.from("inventory"),
-      header = Buffer.alloc(32);
-    Buffer.from("377abcaf271c0004", "hex").copy(header);
-    header.writeBigUInt64LE(BigInt(data.length), 12);
-    header.writeBigUInt64LE(BigInt(inventory.length), 20);
-    header.writeUInt32LE(crc32(inventory), 28);
-    header.writeUInt32LE(crc32(header.subarray(12)), 8);
-    const installer = join(root, "Modera-Setup-0.1.0-x64.exe");
-    await writeFile(
-      installer,
-      Buffer.concat([Buffer.from("MZfixture"), header, data, inventory]),
-    );
-    const api = await releaseApi();
-    const result = await createReleaseMetadata({
-      installer,
-      version: "0.1.0",
-      notes: "初次发布",
-      bundledPlugins: [],
-      capabilities: api.HOST_CAPABILITIES,
-    });
-    expect(result.repository).toBe(api.APP_REPOSITORY);
-    expect(result.assets[0].sha256).toHaveLength(64);
-    expect(result.capabilities["pal.plugin.api"]).toBe(1);
-    await writeFile(installer, "interrupted");
-    await expect(
-      createReleaseMetadata({
+it.runIf(process.platform === "win32")(
+  "generates runtime-validated metadata from the actual installer and rejects partial installers",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-app-release-"));
+    try {
+      const api = await releaseApi();
+      const fixture = await productFixture(root, api.HOST_CAPABILITIES);
+      const installer = await installerFixture(fixture);
+      const result = await createReleaseMetadata({
         installer,
         version: "0.1.0",
-        notes: "内容",
-        bundledPlugins: [],
-        capabilities: {},
-      }),
-    ).rejects.toThrow("incomplete");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+        notes: "初次发布",
+        expectedLock: fixture.lock,
+      });
+      expect(result.repository).toBe(api.APP_REPOSITORY);
+      expect(result.assets[0].sha256).toHaveLength(64);
+      expect(result.capabilities["pal.plugin.api"]).toBe(1);
+      await writeFile(installer, "interrupted");
+      await expect(
+        createReleaseMetadata({
+          installer,
+          version: "0.1.0",
+          notes: "内容",
+          expectedLock: fixture.lock,
+        }),
+      ).rejects.toThrow("incomplete");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
 
 it("selects the owned draft from release listings before its tag is published", () => {
   const draft = {

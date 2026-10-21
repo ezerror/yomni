@@ -18,8 +18,11 @@ import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 
-import { pluginsRoot } from "../workspace-paths.mjs";
-import { corePluginDirectories } from "./core-selection.mjs";
+import { HOST_CAPABILITIES } from "../../packages/contracts/dist/index.js";
+import {
+  stageBundledPlugins,
+  verifyBundledProduct,
+} from "./bundled-product.mjs";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 if (process.platform !== "win32")
@@ -76,16 +79,6 @@ await cp(
   join(resources, "plugin-build"),
   { recursive: true },
 );
-const core = await corePluginDirectories(
-  join(root, "core/config/default.yml"),
-  pluginsRoot,
-  ["pal.find-skills"],
-);
-const bundled = { core, optional: [] };
-await writeFile(
-  join(resources, "bundled-plugins.json"),
-  JSON.stringify(bundled),
-);
 if (process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG)
   await cp(
     resolve(process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG),
@@ -94,36 +87,21 @@ if (process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG)
 const composition = parse(
   await readFile(join(resources, "config/default.yml"), "utf8"),
 );
-const bundledIds = new Set(
-  await Promise.all(
-    bundled.core.map(
-      async (id) =>
-        JSON.parse(await readFile(join(pluginsRoot, id, "plugin.json"), "utf8"))
-          .id,
-    ),
-  ),
+const selected = await stageBundledPlugins(
+  join(root, "core/plugin-packages"),
+  composition,
+  join(resources, "plugin-packages"),
+  pkg.version,
+  join(root, "artifacts/bundled-plugins"),
 );
-bundledIds.add("pal.find-skills");
+const bundledIds = new Set([
+  "pal.find-skills",
+  ...selected.plugins.map((item) => item.id),
+]);
 for (const profile of Object.values(composition.profiles))
   for (const id of Object.keys(profile.plugins ?? {}))
     if (!bundledIds.has(id)) delete profile.plugins[id];
 await writeFile(join(resources, "config/default.yml"), stringify(composition));
-const packageRoot = join(root, "core/plugin-packages");
-const lock = JSON.parse(await readFile(join(packageRoot, "lock.json"), "utf8"));
-const selectedPackages = lock.plugins.filter((item) =>
-  bundled.core.includes(item.directory),
-);
-if (selectedPackages.length !== bundled.core.length)
-  throw new Error("Bundled package inventory is incomplete");
-for (const item of selectedPackages)
-  await cp(
-    join(packageRoot, item.package),
-    join(resources, "plugin-packages", item.package),
-  );
-await writeFile(
-  join(resources, "plugin-packages/lock.json"),
-  JSON.stringify({ format: 1, plugins: selectedPackages }, null, 2),
-);
 await cp(join(root, "LICENSE"), join(resources, "LICENSE"));
 const hasNotices = await access(join(root, "third-party")).then(
   () => true,
@@ -238,6 +216,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
   await rm(probe);
   const abi = {
     version: 1,
+    capabilities: HOST_CAPABILITIES,
     platform: process.platform,
     arch: process.arch,
     electronVersion,
@@ -273,13 +252,18 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "plugin-packages"),
       join(resources, "skills"),
       join(resources, "config"),
-      join(resources, "bundled-plugins.json"),
       join(resources, "market-source.json"),
       join(resources, "plugin-build"),
       join(resources, "host-runtime.json"),
       join(resources, "update-helper"),
     ],
   });
+  for (const product of paths)
+    await verifyBundledProduct(
+      product,
+      join(run, "verified-plugin-cache"),
+      selected,
+    );
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.
   for (const product of paths) {
     const source = resolve(product, "resources/app/node_modules");

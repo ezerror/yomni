@@ -31,8 +31,7 @@ function run(script, args = []) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-if (process.env.MODERA_PLUGINS_DIR && !process.env.MODERA_BUNDLED_PLUGINS_LOCK)
-  run("core/tools/plugin-build/build.mjs");
+if (process.env.MODERA_PLUGINS_DIR) run("core/tools/plugin-build/build.mjs");
 if (command !== "dev")
   run("node_modules/typescript/bin/tsc", [
     "--noEmit",

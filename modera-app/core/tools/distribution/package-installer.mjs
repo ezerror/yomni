@@ -1,3 +1,5 @@
+import { inspectInstaller } from "./installer-inventory.mjs";
+import { verifyBundledProduct } from "./bundled-product.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, writeFile, readFile, access } from "node:fs/promises";
@@ -10,6 +12,10 @@ await access(join(product, "Modera.exe"));
 await access(join(product, "resources/modera.ico"));
 const output = resolve("release", `installer-${Date.now()}`);
 await mkdir(output, { recursive: true });
+const actual = await verifyBundledProduct(
+  product,
+  join(output, "verified-plugin-cache"),
+);
 const config = join(output, "builder.json");
 await writeFile(
   config,
@@ -70,9 +76,13 @@ const result = await promisify(execFile)(
   { maxBuffer: 32 * 1024 * 1024, windowsHide: true },
 );
 await writeFile(join(output, "build.log"), result.stdout + result.stderr);
-const { version } = JSON.parse(await readFile("package.json", "utf8"));
+const { version } = actual;
 const installer = join(output, `Modera-Setup-${version}-x64.exe`);
-const payload = readInstallerPayload(await readFile(installer));
+const installerBytes = await readFile(installer);
+const payload = readInstallerPayload(installerBytes);
+const packaged = await inspectInstaller(installerBytes, actual.lock);
+if (packaged.version !== version)
+  throw new Error("Installer product version mismatch");
 await writeFile(
   join(output, "integrity.json"),
   JSON.stringify(

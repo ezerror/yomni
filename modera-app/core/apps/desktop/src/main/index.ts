@@ -522,14 +522,6 @@ app.whenReady().then(async () => {
                 resolve(__dirname, "../../core/config/default.yml"),
             )
           : {},
-      removableDirectories: app.isPackaged
-        ? (
-            await readJson<{ optional: string[] }>(
-              join(process.resourcesPath, "bundled-plugins.json"),
-              { optional: [] },
-            )
-          ).optional
-        : [],
       // Which plugins exist and which are on is a configuration question, not
       // a code one, so it is answered by these layers rather than an import.
       globalComposition: join(dataPath, "config.yml"),
