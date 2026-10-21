@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { developmentPluginDirectories } from "./development-plugin-selection.mjs";
@@ -177,7 +177,7 @@ async function prepareCorePlugins(parent, includeExamples = false) {
   const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
   pluginDir ??= await prepareBundledPlugins();
   const core = await corePluginDirectories(config, pluginDir, [
-    "modera.find-skills",
+    "pal.find-skills",
   ]);
   const selected = includeExamples
     ? developmentPluginDirectories(core, pluginDir)
@@ -185,10 +185,12 @@ async function prepareCorePlugins(parent, includeExamples = false) {
   const destination = join(parent, "plugins");
   mkdirSync(destination, { recursive: true });
   for (const name of selected) {
-    cpSync(join(pluginDir, name), join(destination, name), {
-      recursive: true,
-      filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
-    });
+    // Keep the package attached to its verified pnpm installation and dependencies.
+    symlinkSync(
+      realpathSync(join(pluginDir, name)),
+      join(destination, name),
+      process.platform === "win32" ? "junction" : "dir",
+    );
   }
   return destination;
 }
