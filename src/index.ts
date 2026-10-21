@@ -1,4 +1,4 @@
-import manifest from "../plugin.json" with { type: "json" };
+import manifest from "../pal-manifest.json" with { type: "json" };
 import { definePlugin } from "@pal/plugin-sdk";
 import type { PluginCommandDeclaration } from "@pal/contracts";
 import type {

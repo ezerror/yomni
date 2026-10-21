@@ -1,15 +1,10 @@
 {
-  "apiVersion": 1,
+  "title": "Desktop Pets",
   "activationScope": "global",
   "configScope": "global",
-  "id": "pal.pets",
-  "name": "Desktop Pets",
-  "version": "0.1.1",
-  "description": "Import Codex pet resources and display an interactive desktop companion.",
   "author": "Modera",
   "category": "personalization",
   "icon": "paw-print",
-  "main": "dist/index.cjs",
   "permissions": [
     "pal.desktop.windows",
     "pal.storage.read",
