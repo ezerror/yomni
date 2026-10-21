@@ -105,7 +105,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   };
   const registered = await definePlugin((pal) => {
     const declaration = manifest.declarations.provides.commands[0]!;
-    pal.commands.register({
+    pal.command.register({
       ...declaration,
       visibility: "public",
       run: (input, execution) => execute(input, execution.context),
@@ -113,9 +113,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     for (const slot of manifest.declarations.consumes.slots)
       pal.slots.contribute(slot);
     for (const ui of todoUi((input, context) => {
-      if (!host.commands)
+      if (!host.command)
         throw new Error("Host command dispatcher unavailable");
-      return host.commands(context).execute("pal.todo.manage", input);
+      return host.command(context).execute("pal.todo.manage", input);
     }))
       pal.ui.register(ui);
   }).activate(host);
@@ -125,9 +125,9 @@ export const activate: PluginModule["activate"] = async (host) => {
       {
         definition,
         execute: (input, context) => {
-          if (!host.commands)
+          if (!host.command)
             throw new Error("Host command dispatcher unavailable");
-          return host.commands(context).execute("pal.todo.manage", input);
+          return host.command(context).execute("pal.todo.manage", input);
         },
       },
     ],

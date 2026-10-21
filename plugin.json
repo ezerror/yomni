@@ -9,7 +9,9 @@
   "category": "tasks",
   "icon": "tasks",
   "main": "dist/index.cjs",
-  "extensions": ["pal.conversation.before-composer"],
+  "extensions": [
+    "pal.conversation.before-composer"
+  ],
   "hostRenderers": {
     "todo-result": {
       "entry": "todo-result.js",
@@ -40,7 +42,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["get", "add", "update", "delete"]
+            "enum": [
+              "get",
+              "add",
+              "update",
+              "delete"
+            ]
           },
           "content": {
             "oneOf": [
@@ -62,7 +69,12 @@
             ]
           },
           "status": {
-            "enum": ["pending", "inProgress", "completed", "cancelled"]
+            "enum": [
+              "pending",
+              "inProgress",
+              "completed",
+              "cancelled"
+            ]
           },
           "todoId": {
             "oneOf": [
@@ -82,7 +94,9 @@
             ]
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "presentation": {
@@ -96,10 +110,15 @@
             "path": "todos"
           }
         ],
-        "targets": ["action"],
+        "targets": [
+          "action"
+        ],
         "tone": "teal"
       },
-      "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+      "requiredPermissions": [
+        "pal.storage.read",
+        "pal.storage.write"
+      ],
       "title": "管理任务清单"
     }
   ],
@@ -112,9 +131,9 @@
     }
   },
   "requiresHost": {
-    "pal.commands.callable": 1,
-    "pal.commands.dispatch": 1,
-    "pal.context.commands": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
     "pal.plugin.slots": 1,
     "pal.plugin.declarations": 1
   },
@@ -126,12 +145,20 @@
           "title": "管理任务清单",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "action": {
-                "enum": ["get", "add", "update", "delete"]
+                "enum": [
+                  "get",
+                  "add",
+                  "update",
+                  "delete"
+                ]
               },
               "content": {
                 "oneOf": [
@@ -153,7 +180,12 @@
                 ]
               },
               "status": {
-                "enum": ["pending", "inProgress", "completed", "cancelled"]
+                "enum": [
+                  "pending",
+                  "inProgress",
+                  "completed",
+                  "cancelled"
+                ]
               },
               "todoId": {
                 "oneOf": [
@@ -173,7 +205,9 @@
                 ]
               }
             },
-            "required": ["action"],
+            "required": [
+              "action"
+            ],
             "type": "object"
           }
         }
@@ -195,7 +229,9 @@
             "version": 1
           },
           "content": {
-            "toolNames": ["todo_manage"],
+            "toolNames": [
+              "todo_manage"
+            ],
             "component": {
               "module": "todo-presentation",
               "export": "default"
@@ -203,6 +239,12 @@
             "props": {}
           },
           "commands": []
+        }
+      ],
+      "commands": [
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
         }
       ]
     }
@@ -214,7 +256,9 @@
       "mode": "static",
       "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
       "when": {
-        "anyToolAvailable": ["todo_manage"]
+        "anyToolAvailable": [
+          "todo_manage"
+        ]
       }
     }
   ]
