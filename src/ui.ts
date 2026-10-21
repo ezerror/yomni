@@ -8,7 +8,7 @@ export function registerReviewPanel(
 ) {
   pal.ui.register({
     id: "pal.git.panel",
-    slot: "ui.panel",
+    slot: "pal.ui.panel",
     scope: "conversation",
     hostRenderer: "review",
     messagePresentation:
@@ -19,7 +19,12 @@ export function registerReviewPanel(
       "pal.clipboard.write",
       "pal.files.open",
     ],
-    commandLimits: { maxInputChars: 8000, maxResultChars: 10000000, maxResultValues: 120000, timeoutMs: 150000 },
+    commandLimits: {
+      maxInputChars: 8000,
+      maxResultChars: 10000000,
+      maxResultValues: 120000,
+      timeoutMs: 150000,
+    },
     viewLimits: { maxChars: 10000000, maxValues: 120000 },
     launcher: {
       title: reviewTranslator("en")("review.title"),
@@ -31,7 +36,11 @@ export function registerReviewPanel(
         ]),
       ),
     },
-    requiredPermissions: ["fs.read", "process.spawn", "clipboard.write"],
+    requiredPermissions: [
+      "pal.fs.read",
+      "pal.process.spawn",
+      "pal.clipboard.write",
+    ],
     async render(request, context, execution) {
       if (!execution) throw new Error("Host command execution unavailable");
       const resource = request.resource

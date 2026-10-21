@@ -249,7 +249,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.modera.plugins.setDefaultProvider({
-        capability: "files.open",
+        capability: "pal.files.open",
         version: 1,
         provider: "pal.file-manager.panel",
         projectId: "default",
