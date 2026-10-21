@@ -1,3 +1,4 @@
+import { generateImage, validateImageRequest } from "./image-generation";
 import { definePlugin, declaredTool, type PluginModule } from "@pal/plugin-sdk";
 import manifest from "../plugin.json";
 const guidance = `# Image generation
@@ -5,9 +6,67 @@ Use image_generate for requested image creation and editing. Organize the prompt
 The image provider is separate from the chat model. Configure OpenAI API or Codex CLI in Image generation settings. Codex CLI uses the selected connection's existing login, even when the chat model is from another provider; no API key is needed. No fallback provider is used. Size and quality are preferences for CLI; never claim they are enforced by CLI.
 The host saves the generated image as a durable file outside the project and returns its path. Display the generated image in your reply body using Markdown image syntax: ![description](<returned path>). Use the exact returned path with forward slashes; do not merely mention the filename or assume the host displays it separately. Reference the returned path for subsequent edits. Display existing or locally transformed pictures using the same Markdown image syntax. Do not invent results or use placeholders. Describe failures in one short sentence; keep raw errors and diagnostics in tool details. A timeout may still have been billed; never automatically retry a paid request. A new user-requested attempt must use normal tool permission and approval handling. Skill instructions never grant permissions.`;
 export const activate: PluginModule["activate"] = async (host) => {
-  const service = host.localData?.imagegen;
-  if (!service)
-    throw new Error("Image generation requires an updated desktop host");
+  const storage = host.localData;
+  if (!storage || !host.commands)
+    throw new Error("Required host capabilities unavailable");
+  const invoke = async <T>(
+    context: import("@pal/plugin-sdk").ToolContext,
+    id: string,
+    input: unknown,
+  ): Promise<T> => host.commands!(context).execute(id, input) as Promise<T>;
+  const status = async (context: import("@pal/plugin-sdk").ToolContext) => ({
+    configured: await storage.hasSecret("openai-api-key"),
+    connections: await invoke(context, "pal.host.connections.list", {}),
+  });
+  const service = {
+    async save(key: string) {
+      if (
+        typeof key !== "string" ||
+        !key.trim() ||
+        key.length > 1000 ||
+        /[\r\n]/.test(key)
+      )
+        throw new Error("Invalid OpenAI API key");
+      await storage.setSecret("openai-api-key", key.trim());
+    },
+    clear: () => storage.deleteSecret("openai-api-key"),
+    async generate(
+      input: import("./image-generation").ImageRequest,
+      context: import("@pal/plugin-sdk").ToolContext,
+    ) {
+      validateImageRequest(
+        input.provider === "codex-cli"
+          ? { ...input, model: "gpt-image-1.5" }
+          : input,
+      );
+      if (input.provider === "codex-cli") {
+        const result = await invoke<{
+          output: string;
+          images?: { mimeType: string; data: string }[];
+        }>(context, "pal.host.connections.run", {
+          connectionId: input.connectionId,
+          ...(input.cliModel ? { model: input.cliModel } : {}),
+          capability: "pal.connection.image-generation",
+          content: `Generate exactly one image, or edit the supplied references.\nRequested size: ${input.size ?? "auto"}. Requested quality: ${input.quality ?? "auto"}. These are preferences; do not claim unsupported settings were enforced.\n\n${input.prompt}`,
+          references: input.references ?? [],
+        });
+        return { ...JSON.parse(result.output), images: result.images };
+      }
+      const key = await storage.getSecret("openai-api-key");
+      if (!key)
+        throw new Error(
+          "IMAGE_NOT_CONFIGURED: save an OpenAI API key in Image generation settings",
+        );
+      return generateImage(input, context, key, fetch, {
+        prepare: (bound) =>
+          invoke(bound, "pal.host.resources.prepare-image-output", {}),
+        read: (path, bound) =>
+          invoke(bound, "pal.host.resources.read-image", { path }),
+        save: (data, metadata, bound) =>
+          invoke(bound, "pal.host.resources.save-image", { data, metadata }),
+      });
+    },
+  };
   const generate = async (
     input: unknown,
     context: import("@pal/plugin-sdk").ToolContext,
@@ -66,13 +125,13 @@ export const activate: PluginModule["activate"] = async (host) => {
             case "pal.imagegen.generate":
               return generate(input, execution.context);
             case "pal.imagegen.status":
-              return service.status();
+              return status(execution.context);
             case "pal.imagegen.credentials.save":
               await service.save((input as { key: string }).key);
-              return service.status();
+              return status(execution.context);
             case "pal.imagegen.credentials.clear":
               await service.clear();
-              return service.status();
+              return status(execution.context);
             default:
               throw new Error("Unknown image command");
           }
