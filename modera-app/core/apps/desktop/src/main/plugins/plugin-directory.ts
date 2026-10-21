@@ -48,7 +48,9 @@ export async function scanPluginDirectories(
         continue;
       }
       try {
-        const source = await localPluginSource(directory);
+        const source = await localPluginSource(directory, {
+          deferInstallationVerification: true,
+        });
         if (seen.has(source.manifest.id))
           throw new Error("Duplicate plugin id: " + source.manifest.id);
         seen.add(source.manifest.id);

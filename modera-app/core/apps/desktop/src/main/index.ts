@@ -68,7 +68,7 @@ import { TerminalService } from "./terminal/terminal-service";
 import { registerTerminal } from "./terminal/register-terminal";
 import { appIcon } from "./window/app-icon";
 import { is } from "@electron-toolkit/utils";
-import { registerIpc } from "./ipc/register-ipc";
+import { registerIpc, registerThemeIpc } from "./ipc/register-ipc";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
 import { JsonProjectRepository } from "./infrastructure/json-project-repository";
 import { NodeWorkspaceDirectory } from "./infrastructure/node-workspace-directory";
@@ -235,6 +235,12 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(async () => {
   if (!primaryInstance) return;
+  const startupStages: { stage: string; ms: number }[] = [];
+  const startupMark = (stage: string) => {
+    if (process.env.PAL_STARTUP_PROFILE === "1")
+      startupStages.push({ stage, ms: Math.round(process.uptime() * 1000) });
+  };
+  startupMark("ready");
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
   let resetPublicCapabilities: (() => void) | undefined;
@@ -281,6 +287,21 @@ app.whenReady().then(async () => {
   );
   await userAccounts.initialize();
   accountSession = userAccounts.session();
+  accountWindows = new AccountWindows({
+    signedIn: !!accountSession.user,
+    workspaceReady: false,
+    workspaces: mainWindows,
+    createWorkspace: createWindow,
+    createLogin: () => {
+      const window = createLoginWindow(
+        [...mainWindows][0],
+        accountSession.setupRequired,
+      );
+      desktopShell?.attach(window);
+      if (!desktopShell) window.on("close", () => app.quit());
+      return window;
+    },
+  });
   installAccountIpcGuard(userAccounts);
   registerUserAccounts(
     userAccounts,
@@ -289,6 +310,30 @@ app.whenReady().then(async () => {
       [...mainWindows].some((window) => window.webContents === contents),
     (contents) => accountWindows?.closeLogin(contents),
   );
+  registerThemeIpc();
+  if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
+    desktopShell = new DesktopShell({
+      dataPath,
+      window: () => accountWindows!.show(),
+      route: (channel, value) => accountWindows!.route(channel, value),
+      tasks: () =>
+        new JsonConversationRepository(join(dataPath, "sessions")).list(),
+    });
+    await desktopShell.initialize();
+  }
+  if (!accountSession.user) {
+    const login = accountWindows.show();
+    // Let the usable login paint before extraction saturates disk/worker IO.
+    await new Promise<void>((resolve, reject) => {
+      login.once("ready-to-show", resolve);
+      login.once("closed", resolve);
+      login.webContents.once("did-fail-load", (_event, code, description) =>
+        reject(new Error(`Login load failed (${code}): ${description}`)),
+      );
+    });
+    if (login.isDestroyed()) return;
+    startupMark("login-visible");
+  }
   const bundledConfig = app.isPackaged
     ? join(process.resourcesPath, "config/default.yml")
     : resolve(__dirname, "../../core/config/default.yml");
@@ -300,18 +345,20 @@ app.whenReady().then(async () => {
   const bundledIds = Object.keys(
     parse(await readFile(bundledConfig, "utf8")).profiles.default.plugins,
   ).filter((id) => id !== "pal.find-skills");
-  const bundledRoot =
-    app.isPackaged || !selectedPluginRoot
-      ? await unpackBundledPlugins(
-          packageRoot,
-          join(dataPath, "bundled-plugins"),
-          app.isPackaged ? app.getVersion() : product.version,
-          bundledIds,
-        )
-      : selectedPluginRoot;
+  const bundledRoot = await (app.isPackaged || !selectedPluginRoot
+    ? unpackBundledPlugins(
+        packageRoot,
+        join(dataPath, "bundled-plugins"),
+        app.isPackaged ? app.getVersion() : product.version,
+        bundledIds,
+        undefined,
+        { verifyTreeOnLoad: true },
+      )
+    : selectedPluginRoot);
   configureImageArtifacts(dataPath);
-  // Apply the outbound proxy before any window, fetch, or CLI child exists so
-  // the whole host (renderer, main fetch, codex/claude/acp children) shares it.
+  startupMark("bundled-prepared");
+  // Apply the outbound proxy before workspace/plugin network activity and CLI
+  // children. The early login window uses only local assets and account IPC.
   const networkProxy = new NetworkProxyService(
     join(dataPath, "network-proxy.json"),
   );
@@ -551,6 +598,7 @@ app.whenReady().then(async () => {
   );
   await market.initialize();
   await plugins.initialize(() => market.applyPending());
+  startupMark("plugins-initialized");
   plugins.onUiChanged(() => {
     const obsolete = notifications
       .snapshot()
@@ -1365,31 +1413,10 @@ app.whenReady().then(async () => {
   });
   registerAppUpdates(updates);
   await updates.initialize();
-  accountWindows = new AccountWindows({
-    signedIn: !!accountSession.user,
-    workspaces: mainWindows,
-    createWorkspace: createWindow,
-    createLogin: () => {
-      const window = createLoginWindow(
-        [...mainWindows][0],
-        accountSession.setupRequired,
-      );
-      desktopShell?.attach(window);
-      if (!desktopShell) window.on("close", () => app.quit());
-      return window;
-    },
-  });
-  if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
-    desktopShell = new DesktopShell({
-      dataPath,
-      window: () => accountWindows!.show(),
-      route: (channel, value) => accountWindows!.route(channel, value),
-      tasks: () =>
-        new JsonConversationRepository(join(dataPath, "sessions")).list(),
-    });
-    await desktopShell.initialize();
-  }
-  accountWindows.show();
+  startupMark("services-initialized");
+  if (process.env.PAL_STARTUP_PROFILE === "1")
+    console.info("[pal.startup]", JSON.stringify(startupStages));
+  accountWindows.ready();
   updates.start();
   app.once("before-quit", () => updates.stop());
   if (desktopShell)

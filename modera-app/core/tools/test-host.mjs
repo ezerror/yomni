@@ -18,7 +18,13 @@ const child = spawn(
   ],
   {
     cwd: root,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      npm_execpath:
+        process.env.npm_execpath ??
+        resolve(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"),
+    },
     stdio: "inherit",
     windowsHide: true,
   },

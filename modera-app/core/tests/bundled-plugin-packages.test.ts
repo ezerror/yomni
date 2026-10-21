@@ -7,6 +7,7 @@ import { readPluginManifest } from "./fixtures/plugin-package";
 import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
 import { fileURLToPath } from "node:url";
 import { unpackBundledPlugins } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
+import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
 
 it("ships the browser package and enables it in the default profile", async () => {
   const packages = fileURLToPath(
@@ -88,6 +89,70 @@ it("rejects modified package bytes before extraction", () =>
     await expect(
       unpackBundledPlugins(packages, cache, "0.1.0"),
     ).rejects.toThrow("digest mismatch");
+  }));
+
+it("defers repeated tree work but rejects changed code before execution and changed frontend before delivery", () =>
+  fixture(async (_root, packages, cache) => {
+    const options = { verifyTreeOnLoad: true };
+    const root = await unpackBundledPlugins(
+      packages,
+      cache,
+      "0.1.0",
+      undefined,
+      undefined,
+      options,
+    );
+    const source = await localPluginSource(join(root, "test"), {
+      deferInstallationVerification: true,
+    });
+    await writeFile(
+      join(root, "test", source.manifest.main),
+      "throw new Error('must not execute');",
+    );
+    await unpackBundledPlugins(
+      packages,
+      cache,
+      "0.1.0",
+      undefined,
+      undefined,
+      options,
+    );
+    await expect(source.load()).rejects.toThrow("content changed");
+    await expect(source.readFrontend!("panel", "index.html")).rejects.toThrow(
+      "content changed",
+    );
+  }));
+
+it("checks pinned declaration metadata even when whole-tree validation belongs to load", () =>
+  fixture(async (_root, packages, cache) => {
+    const options = { verifyTreeOnLoad: true };
+    const root = await unpackBundledPlugins(
+      packages,
+      cache,
+      "0.1.0",
+      undefined,
+      undefined,
+      options,
+    );
+    const file = join(root, "test", "pal-manifest.json");
+    const declaration = JSON.parse(await readFile(file, "utf8"));
+    declaration.title = "Changed declaration";
+    await writeFile(file, JSON.stringify(declaration));
+    await expect(
+      unpackBundledPlugins(
+        packages,
+        cache,
+        "0.1.0",
+        undefined,
+        undefined,
+        options,
+      ),
+    ).rejects.toThrow("metadata changed");
+    await expect(
+      localPluginSource(join(root, "test"), {
+        deferInstallationVerification: true,
+      }),
+    ).rejects.toThrow("metadata changed");
   }));
 
 it("rejects unknown selections, mismatched identities and incompatible hosts", () =>

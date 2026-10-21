@@ -1,13 +1,9 @@
-import {
-  InMemoryModelsStore,
-  getSupportedThinkingLevels,
-  type Api,
-  type CredentialStore,
-  type Model,
-  type MutableModels,
+import type {
+  Api,
+  CredentialStore,
+  Model,
+  MutableModels,
 } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import type {
   CatalogModel,
   ModelProfile,
@@ -29,24 +25,32 @@ const emptyCredentials: CredentialStore = {
   modify: async (_id, fn) => fn(undefined),
   delete: async () => undefined,
 };
-const reasoningEfforts = (model: Model<Api>): ReasoningEffort[] =>
+type ThinkingLevels =
+  (typeof import("@earendil-works/pi-ai"))["getSupportedThinkingLevels"];
+const reasoningEfforts = (
+  model: Model<Api>,
+  levels: ThinkingLevels,
+): ReasoningEffort[] =>
   model.reasoning
     ? [
         "none",
-        ...getSupportedThinkingLevels(model).filter(
+        ...levels(model).filter(
           (level): level is Exclude<ReasoningEffort, "none"> =>
             level !== "off" && level !== "max",
         ),
       ]
     : ["none"];
-const publicModel = (model: Model<Api>): VendorModel => ({
+const publicModel = (
+  model: Model<Api>,
+  levels: ThinkingLevels,
+): VendorModel => ({
   id: model.id,
   name: model.name,
   api: model.api,
   baseUrl: model.baseUrl,
   contextWindow: model.contextWindow,
   maxTokens: model.maxTokens,
-  reasoningEfforts: reasoningEfforts(model),
+  reasoningEfforts: reasoningEfforts(model, levels),
 });
 /**
  * models.dev owns the facts published about a vendor's models, so its values win
@@ -72,44 +76,67 @@ const withCatalogFacts = (
 
 /** Each signed-in row owns its own credential store and provider model collection. */
 export class AccountService {
-  private readonly catalog: MutableModels;
+  private catalog!: MutableModels;
+  private initialization: Promise<void> | undefined;
+  private thinkingLevels!: ThinkingLevels;
   private readonly collections = new Map<string, MutableModels>();
-  private readonly login: AccountLogin;
+  private login?: AccountLogin;
   private readonly chains = new Map<string, Promise<unknown>>();
   constructor(
     private readonly store: AccountStore,
     private readonly emit: (event: VendorLoginEvent) => void,
     private readonly openExternal: (url: string) => Promise<void>,
-    private readonly createModels: (
-      credentials: CredentialStore,
-    ) => MutableModels = (credentials) =>
-      builtinModels({ credentials, modelsStore: new InMemoryModelsStore() }),
+    private createModels?: (credentials: CredentialStore) => MutableModels,
     private readonly modelCatalog?: ModelCatalogService,
-  ) {
-    registerBunOAuthFlows();
-    this.catalog = createModels(emptyCredentials);
-    this.login = new AccountLogin(
-      store,
-      this.catalog,
-      (account) => this.collection(account),
-      (accountId) => {
-        this.collections.delete(accountId);
-      },
-      (vendorId, model) => this.decorate(vendorId, publicModel(model)),
-      emit,
-      openExternal,
-    );
+  ) {}
+  /** Stored profiles do not need the OAuth/provider SDK. Load it on actual use. */
+  private initialize(): Promise<void> {
+    return (this.initialization ??= (async () => {
+      const pi = await import("@earendil-works/pi-ai");
+      this.thinkingLevels = pi.getSupportedThinkingLevels;
+      if (!this.createModels) {
+        const { builtinModels } =
+          await import("@earendil-works/pi-ai/providers/all");
+        this.createModels = (credentials) =>
+          builtinModels({
+            credentials,
+            modelsStore: new pi.InMemoryModelsStore(),
+          });
+      }
+      const { registerBunOAuthFlows } =
+        await import("@earendil-works/pi-ai/bun-oauth");
+      registerBunOAuthFlows();
+      this.catalog = this.createModels(emptyCredentials);
+      this.login = new AccountLogin(
+        this.store,
+        this.catalog,
+        (account) => this.collection(account),
+        (accountId) => {
+          this.collections.delete(accountId);
+        },
+        (vendorId, model) =>
+          this.decorate(vendorId, publicModel(model, this.thinkingLevels)),
+        this.emit,
+        this.openExternal,
+      );
+    })().catch((cause) => {
+      this.initialization = undefined;
+      throw cause;
+    }));
   }
-  start(vendorId: string) {
-    return this.login.start(vendorId);
+  async start(vendorId: string) {
+    await this.initialize();
+    return this.login!.start(vendorId);
   }
   respond(loginId: string, promptId: string, value: string) {
+    if (!this.login) throw new Error("登录请求不存在");
     this.login.respond(loginId, promptId, value);
   }
   cancel(loginId: string) {
-    this.login.cancel(loginId);
+    this.login?.cancel(loginId);
   }
   async list(): Promise<readonly VendorAccountProvider[]> {
+    await this.initialize();
     const accounts = await this.store.list();
     return this.catalog
       .getProviders()
@@ -180,6 +207,7 @@ export class AccountService {
     );
     if (!account || !account.selectedModelIds.includes(modelId))
       throw new Error("厂商账户模型不可用");
+    await this.initialize();
     const models = this.collection(account);
     let model = models.getModel(account.vendorId, modelId);
     if (!model) {
@@ -190,7 +218,7 @@ export class AccountService {
     return new AccountModelAdapter(models, model, reasoning);
   }
   async remove(accountId: string): Promise<void> {
-    this.login.cancelAccount(accountId);
+    this.login?.cancelAccount(accountId);
     this.collections.delete(accountId);
     await this.store.remove(accountId);
   }
@@ -199,6 +227,7 @@ export class AccountService {
       (item) => item.id === accountId && item.connected,
     );
     if (!account) throw new Error("厂商账户尚未连接");
+    await this.initialize();
     const models = this.collection(account);
     const refreshed = await models.refresh({
       providers: [account.vendorId],
@@ -208,7 +237,10 @@ export class AccountService {
     if (failure) throw failure;
     const available = await Promise.all(
       (await models.getAvailable(account.vendorId)).map((model) =>
-        this.decorate(account.vendorId, publicModel(model)),
+        this.decorate(
+          account.vendorId,
+          publicModel(model, this.thinkingLevels),
+        ),
       ),
     );
     const selectedModelIds = account.selectedModelIds.filter((id) =>
@@ -262,7 +294,7 @@ export class AccountService {
   private collection(account: VendorAccount): MutableModels {
     const existing = this.collections.get(account.id);
     if (existing) return existing;
-    const models = this.createModels(this.credentialsFor(account));
+    const models = this.createModels!(this.credentialsFor(account));
     this.collections.set(account.id, models);
     return models;
   }

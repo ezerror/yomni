@@ -15,6 +15,7 @@ import { hostCompatibilityIssues, minimumHostVersion } from "@modera/contracts";
 import {
   importOfflineInstallation,
   verifyPluginInstallation,
+  inspectPluginInstallation,
   currentInstallationRuntime,
   type PluginInstallationRuntime,
 } from "./packages/offline-installation";
@@ -75,11 +76,14 @@ export async function unpackBundledPlugins(
   hostVersion: string,
   ids?: readonly string[],
   runtime: PluginInstallationRuntime = currentInstallationRuntime(),
+  options: { verifyTreeOnLoad?: boolean } = {},
 ) {
   const key = resolve(cacheInput);
   const operation = (cacheOperations.get(key) ?? Promise.resolve())
     .catch(() => {})
-    .then(() => unpack(packageRoot, cacheInput, hostVersion, ids, runtime));
+    .then(() =>
+      unpack(packageRoot, cacheInput, hostVersion, ids, runtime, options),
+    );
   cacheOperations.set(key, operation);
   try {
     return await operation;
@@ -93,6 +97,7 @@ async function unpack(
   hostVersion: string,
   ids: readonly string[] | undefined,
   runtime: PluginInstallationRuntime,
+  options: { verifyTreeOnLoad?: boolean },
 ) {
   const lock = await readBundledPluginLock(packageRoot);
   const selected = ids
@@ -108,7 +113,7 @@ async function unpack(
   if ((await realpath(installations)) !== resolve(installations))
     throw new Error("Invalid bundled installation cache");
   const roots = new Map<string, string>();
-  for (const item of selected) {
+  const prepare = async (item: (typeof selected)[number]) => {
     if (
       item.platform !== runtime.platform ||
       item.arch !== runtime.arch ||
@@ -131,8 +136,18 @@ async function unpack(
     if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
       throw new Error("Invalid bundled installation directory");
     const value = existing
-      ? await verifyPluginInstallation(directory, item.generation, runtime)
-      : await importOfflineInstallation(archive, item, installations, runtime);
+      ? await (
+          options.verifyTreeOnLoad
+            ? inspectPluginInstallation
+            : verifyPluginInstallation
+        )(directory, item.generation, runtime)
+      : await importOfflineInstallation(
+          archive,
+          item,
+          installations,
+          runtime,
+          options,
+        );
     if (
       !value.ready ||
       value.receipt.id !== item.id ||
@@ -156,7 +171,19 @@ async function unpack(
       item.directory,
       await realpath(join(directory, "node_modules", item.packageName)),
     );
-  }
+  };
+  // Bound disk work while avoiding serial extraction of independent packages.
+  // Drain all workers before reporting a failure, so no writes outlive startup.
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.min(3, selected.length) },
+    async () => {
+      while (next < selected.length) await prepare(selected[next++]!);
+    },
+  );
+  const results = await Promise.allSettled(workers);
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
   const key = packageDigest(
       JSON.stringify(selected.map((x) => [x.id, x.sha256])),
     ),

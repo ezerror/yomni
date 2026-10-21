@@ -1,4 +1,12 @@
-import { lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+} from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { c } from "tar";
 import { z } from "zod";
@@ -8,6 +16,7 @@ import {
   installationTree,
   packageDigest,
   restoreInstallationLinks,
+  assertInstallationLayout,
 } from "./installation-tree";
 import { inspectPluginPackage } from "./inspect-package";
 
@@ -59,6 +68,24 @@ export async function verifyPluginInstallation(
   generation: string,
   runtime = currentInstallationRuntime(),
 ) {
+  return readInstallation(directory, generation, runtime, true);
+}
+
+/** Metadata only. Code/resource loaders must verify the full tree before use. */
+export async function inspectPluginInstallation(
+  directory: string,
+  generation: string,
+  runtime = currentInstallationRuntime(),
+) {
+  return readInstallation(directory, generation, runtime, false);
+}
+
+async function readInstallation(
+  directory: string,
+  generation: string,
+  runtime: PluginInstallationRuntime,
+  verifyTree: boolean,
+) {
   const receiptFile = join(directory, "receipt.json"),
     info = await lstat(receiptFile);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 24 * 1024 * 1024)
@@ -73,19 +100,11 @@ export async function verifyPluginInstallation(
     receipt.modules !== runtime.modules
   )
     throw new Error("Plugin installation runtime mismatch");
-  const seen = new Set<string>();
-  for (const file of receipt.files) {
-    const key = file.path.toLowerCase();
-    if (seen.has(key) || file.path === "receipt.json" || file.path === ".npmrc")
-      throw new Error("Duplicate or reserved installation file");
-    seen.add(key);
-  }
-  for (const link of receipt.files.filter((file) => "target" in file))
-    if (receipt.files.some((file) => file.path.startsWith(link.path + "/")))
-      throw new Error("Installation link cannot contain archive entries");
+  assertInstallationLayout(receipt.files);
   if (
+    verifyTree &&
     JSON.stringify(await installationTree(directory)) !==
-    JSON.stringify(receipt.files)
+      JSON.stringify(receipt.files)
   )
     throw new Error("Plugin installation content changed");
   if (
@@ -101,6 +120,20 @@ export async function verifyPluginInstallation(
   const inspected = await inspectPluginPackage(
     join(directory, "node_modules", receipt.packageName),
   );
+  if (!verifyTree) {
+    const packageRoot = join(directory, "node_modules", receipt.packageName);
+    for (const path of ["package.json", inspected.package.pal.manifest]) {
+      const file = await realpath(join(packageRoot, path));
+      const name = relative(directory, file).replaceAll("\\", "/");
+      const expected = receipt.files.find((item) => item.path === name);
+      if (
+        !expected ||
+        !("sha256" in expected) ||
+        packageDigest(await readFile(file)) !== expected.sha256
+      )
+        throw new Error("Plugin installation metadata changed");
+    }
+  }
   if (
     receipt.id !== inspected.package.pal.id ||
     receipt.version !== inspected.package.version ||
@@ -164,6 +197,7 @@ export async function importOfflineInstallation(
   expected: { sha256: string; generation: string },
   rootInput: string,
   runtime = currentInstallationRuntime(),
+  options: { verifyTreeOnLoad?: boolean } = {},
 ) {
   if (
     (await lstat(file)).size > 512 * 1024 * 1024 ||
@@ -186,26 +220,17 @@ export async function importOfflineInstallation(
     )
       throw new Error("Offline plugin receipt integrity mismatch");
     const receipt = receiptSchema.parse(JSON.parse(text.toString("utf8")));
-    if (
-      receipt.files.some(
-        (entry) =>
-          "target" in entry &&
-          receipt.files.some((other) =>
-            other.path.startsWith(entry.path + "/"),
-          ),
-      )
-    )
-      throw new Error("Offline link ancestor forbidden");
+    assertInstallationLayout(receipt.files);
     // Move before creating Windows junctions, whose targets are absolute.
     const proposed = join(root, expected.generation);
     await rename(directory, proposed);
     destination = proposed;
     await restoreInstallationLinks(destination, receipt.files);
-    const verified = await verifyPluginInstallation(
-      destination,
-      expected.generation,
-      runtime,
-    );
+    const verified = await (
+      options.verifyTreeOnLoad
+        ? inspectPluginInstallation
+        : verifyPluginInstallation
+    )(destination, expected.generation, runtime);
     complete = true;
     return verified;
   } finally {

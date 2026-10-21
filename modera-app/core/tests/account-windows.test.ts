@@ -33,6 +33,26 @@ const signedIn = {
   },
 };
 
+it("allows login during preparation but opens no workspace before services are ready", () => {
+  const login = fixture(),
+    workspace = fixture();
+  const createWorkspace = vi.fn(() => workspace.native);
+  const windows = new AccountWindows({
+    signedIn: false,
+    workspaceReady: false,
+    workspaces: new Set(),
+    createWorkspace,
+    createLogin: () => login.native,
+  });
+  windows.show();
+  windows.notify(signedIn);
+  login.window.emit("ready-to-show");
+  expect(login.window.show).toHaveBeenCalled();
+  expect(createWorkspace).not.toHaveBeenCalled();
+  windows.ready();
+  expect(createWorkspace).toHaveBeenCalledOnce();
+});
+
 it("keeps the login sender until the workspace is ready and restores the existing workspace", async () => {
   const login = fixture();
   const workspace = fixture();

@@ -34,6 +34,27 @@ import { hostIpcResult } from "./host-ipc-result";
 import { HostError } from "../infrastructure/host-error";
 import { registerTaskbarBadge } from "../window/taskbar-badge";
 
+export function registerThemeIpc(): void {
+  ipcMain.handle("app:set-theme", (event, input: unknown) => {
+    const theme = z.enum(["system", "light", "dark"]).parse(input);
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window) return;
+    // Chromium propagates this preference to isolated plugin renderers as well.
+    nativeTheme.themeSource = theme;
+    const dark = nativeTheme.shouldUseDarkColors;
+    if (event.sender.getURL().endsWith("#account")) {
+      window.setBackgroundColor("#00000000");
+      return;
+    }
+    window.setBackgroundColor(dark ? "#15171c" : "#edf1f6");
+    window.setTitleBarOverlay({
+      color: "#00000000",
+      symbolColor: dark ? "#b5bbc8" : "#536178",
+      height: 44,
+    });
+  });
+}
+
 export function registerIpc(
   conversations: ConversationService,
   models: ModelProfileService,
@@ -54,24 +75,6 @@ export function registerIpc(
     event.sender.setZoomFactor(factor);
   });
   ipcMain.handle("app:get-version", () => app.getVersion());
-  ipcMain.handle("app:set-theme", (event, input: unknown) => {
-    const theme = z.enum(["system", "light", "dark"]).parse(input);
-    const window = BrowserWindow.fromWebContents(event.sender);
-    if (!window) return;
-    // Chromium propagates this preference to isolated plugin renderers as well.
-    nativeTheme.themeSource = theme;
-    const dark = nativeTheme.shouldUseDarkColors;
-    if (event.sender.getURL().endsWith("#account")) {
-      window.setBackgroundColor("#00000000");
-      return;
-    }
-    window.setBackgroundColor(dark ? "#15171c" : "#edf1f6");
-    window.setTitleBarOverlay({
-      color: "#00000000",
-      symbolColor: dark ? "#b5bbc8" : "#536178",
-      height: 44,
-    });
-  });
   const projectId = (input: unknown): string => {
     const parsed = z.string().min(1).max(80).safeParse(input);
     if (!parsed.success)

@@ -1,18 +1,19 @@
-import { PublicTasks } from "./features/public-capabilities/PublicTasks";
-import { PublicInteractions } from "./features/public-capabilities/PublicInteractions";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./app/App";
 import { CloseApplicationDialog } from "./app/CloseApplicationDialog";
 import "./i18n";
 import "./styles.css";
 import "@modera/ui/scroll-area.css";
-import { WindowTitlebar } from "./app/WindowTitlebar";
 import { initializeTheme } from "./app/theme";
-import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
-import { NotificationOverlay } from "./features/notifications/NotificationOverlay";
 import { AccountGate } from "./features/accounts/AccountGate";
 import { mountBrowserGuests } from "./features/plugin-ui/browser-guest-host";
+
+const Workspace = lazy(() => import("./app/WorkspaceRoot"));
+const NotificationOverlay = lazy(() =>
+  import("./features/notifications/NotificationOverlay").then((module) => ({
+    default: module.NotificationOverlay,
+  })),
+);
 
 const notificationOverlay = location.hash === "#notification-overlay";
 const accountWindow = location.hash === "#account";
@@ -32,19 +33,18 @@ window.addEventListener("pagehide", disposeGuests, { once: true });
 createRoot(root).render(
   <StrictMode>
     {notificationOverlay ? (
-      <NotificationOverlay />
+      <Suspense fallback={null}>
+        <NotificationOverlay />
+      </Suspense>
     ) : (
       <>
         {accountWindow ? (
           <AccountGate />
         ) : (
           <AccountGate>
-            <WindowTitlebar />
-            <DesktopAppearanceProvider>
-              <App />
-              <PublicInteractions />
-              <PublicTasks />
-            </DesktopAppearanceProvider>
+            <Suspense fallback={null}>
+              <Workspace />
+            </Suspense>
           </AccountGate>
         )}
         <CloseApplicationDialog />

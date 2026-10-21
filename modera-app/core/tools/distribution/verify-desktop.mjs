@@ -73,6 +73,7 @@ async function launch() {
       errors.push(String(data));
   });
   page = await app.firstWindow({ timeout: 180000 });
+  page.on("pageerror", (error) => errors.push(error.message));
   result.steps.push(`First window after ${Date.now() - started} ms`);
   await page.waitForFunction(() => !!window.modera?.userAccounts);
   await page.evaluate(async () => {
@@ -113,6 +114,7 @@ async function launch() {
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable({ timeout: 30000 });
+  result.steps.push(`Workspace editable after ${Date.now() - started} ms`);
   const actual = await app.evaluate(({ app }) => ({
     packaged: app.isPackaged,
     path: app.getAppPath(),

@@ -5,11 +5,24 @@ import { mainWorkers } from "./core/build/main-workers";
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin(), mainWorkers()],
+    plugins: [externalizeDepsPlugin({ exclude: ["effect"] }), mainWorkers()],
     build: {
       rollupOptions: {
         external: ["@vscode/ripgrep"],
         input: resolve("core/apps/desktop/src/main/index.ts"),
+        output: {
+          // The entry and bundled libraries use Node's CJS globals. Dynamic
+          // chunks retain electron-vite's normal per-chunk compatibility shim.
+          banner: (chunk) =>
+            chunk.isEntry
+              ? `// -- CommonJS Shims --
+import __cjs_mod__ from 'node:module';
+const __filename = import.meta.filename;
+const __dirname = import.meta.dirname;
+const require = __cjs_mod__.createRequire(import.meta.url);
+`
+              : "",
+        },
       },
     },
   },

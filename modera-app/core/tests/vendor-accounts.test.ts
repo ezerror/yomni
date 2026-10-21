@@ -7,6 +7,27 @@ import type { VendorLoginEvent } from "@modera/contracts";
 import { AccountStore } from "../apps/desktop/src/main/vendor-accounts/account-store";
 import { AccountService } from "../apps/desktop/src/main/vendor-accounts/account-service";
 
+it("reads stored profiles without preparing provider SDKs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-vendor-startup-"));
+  try {
+    const store = new AccountStore(join(root, "accounts.json"), {
+      encrypt: (value) => value,
+      decrypt: (value) => value,
+    });
+    const service = new AccountService(
+      store,
+      () => {},
+      async () => {},
+      () => {
+        throw new Error("Provider SDK must remain unloaded");
+      },
+    );
+    expect(await service.profiles()).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("keeps two vendor accounts isolated and streams through the Modera model adapter", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-vendor-"));
   try {

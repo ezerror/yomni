@@ -7,6 +7,7 @@ import {
   symlink,
   unlink,
   mkdir,
+  readFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
@@ -17,6 +18,32 @@ export interface InstallationFile {
   sha256?: string;
   target?: string;
   executable?: boolean;
+}
+
+/** Validate link ancestry without comparing every link against the entire tree. */
+export function assertInstallationLayout(
+  files: readonly InstallationFile[],
+): void {
+  const seen = new Set<string>();
+  const links = new Set<string>();
+  for (const file of files) {
+    const key = file.path.toLowerCase();
+    if (seen.has(key) || key === "receipt.json" || key === ".npmrc")
+      throw new Error("Duplicate or reserved installation file");
+    seen.add(key);
+    if (file.target) links.add(key);
+  }
+  for (const file of files) {
+    const path = file.path.toLowerCase();
+    for (
+      let offset = path.indexOf("/");
+      offset !== -1;
+      offset = path.indexOf("/", offset + 1)
+    ) {
+      if (links.has(path.slice(0, offset)))
+        throw new Error("Installation link cannot contain archive entries");
+    }
+  }
 }
 
 /** Windows pnpm junctions contain absolute targets and must be rebuilt after a move. */
@@ -86,12 +113,18 @@ export async function installationTree(
         throw new Error("Plugin installation size limit exceeded");
       const digest = createHash("sha256");
       let read = 0;
-      for await (const chunk of createReadStream(target, { signal })) {
-        signal?.throwIfAborted();
-        read += chunk.length;
-        if (read > info.size)
-          throw new Error("Plugin installation changed during validation");
-        digest.update(chunk);
+      if (info.size <= 256 * 1024) {
+        const body = await readFile(target, { signal });
+        read = body.length;
+        digest.update(body);
+      } else {
+        for await (const chunk of createReadStream(target, { signal })) {
+          signal?.throwIfAborted();
+          read += chunk.length;
+          if (read > info.size)
+            throw new Error("Plugin installation changed during validation");
+          digest.update(chunk);
+        }
       }
       if (read !== info.size)
         throw new Error("Plugin installation changed during validation");
@@ -109,7 +142,7 @@ export async function installationTree(
     const pump = () => {
       if (failed) pending.length = 0;
       while (!failed && active < 4 && pending.length) {
-        const path = pending.shift()!;
+        const path = pending.pop()!;
         active++;
         void visit(path)
           .catch((error) => {

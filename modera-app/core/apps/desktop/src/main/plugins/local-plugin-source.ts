@@ -15,6 +15,8 @@ export async function localPluginSource(
   verification: {
     revision?: string | undefined;
     development?: string | undefined;
+    /** Bulk declaration discovery; content is still checked before code/assets. */
+    deferInstallationVerification?: boolean;
   } = {},
 ): Promise<PluginSource> {
   const root = await realpath(directory);
@@ -32,7 +34,16 @@ export async function localPluginSource(
       throw new Error("Installed revision content changed");
     return files;
   };
-  await verify();
+  // Discovery reads declarations only. Verify executable content at load (or
+  // first frontend asset access), rather than hashing every installation twice.
+  if (
+    !installation ||
+    !verification.deferInstallationVerification ||
+    verification.revision ||
+    verification.development
+  )
+    await verify();
+  else await installation.inspect();
   const inspected = await inspectPluginPackage(root);
   const { manifest } = inspected;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (

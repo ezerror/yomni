@@ -6,17 +6,26 @@ export class AccountWindows {
   private login: BrowserWindow | undefined;
   private started = false;
   private signedIn: boolean;
+  private workspaceReady: boolean;
   private pendingRoute: { channel: string; value: unknown } | undefined;
 
   constructor(
     private readonly options: {
       signedIn: boolean;
+      workspaceReady?: boolean;
       workspaces: Set<BrowserWindow>;
       createWorkspace: () => BrowserWindow;
       createLogin: () => BrowserWindow;
     },
   ) {
     this.signedIn = options.signedIn;
+    this.workspaceReady = options.workspaceReady ?? true;
+  }
+
+  /** Login can work while plugins prepare; workspace waits for its real services. */
+  ready(): void {
+    this.workspaceReady = true;
+    this.show();
   }
 
   ownsLogin(contents: WebContents): boolean {
@@ -49,7 +58,7 @@ export class AccountWindows {
 
   show(): BrowserWindow {
     this.started = true;
-    if (!this.signedIn) {
+    if (!this.signedIn || !this.workspaceReady) {
       for (const workspace of this.options.workspaces) workspace.hide();
       if (!this.login || this.login.isDestroyed()) {
         const login = this.options.createLogin();
@@ -58,7 +67,10 @@ export class AccountWindows {
           if (this.login === login) this.login = undefined;
         });
         login.once("ready-to-show", () => {
-          if (!this.signedIn && !login.isDestroyed()) {
+          if (
+            (!this.signedIn || !this.workspaceReady) &&
+            !login.isDestroyed()
+          ) {
             login.show();
             login.focus();
           }

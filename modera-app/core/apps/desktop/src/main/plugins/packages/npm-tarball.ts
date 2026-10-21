@@ -71,7 +71,10 @@ export async function extractRegularArchive(
     strip: prefix ? 1 : 0,
     strict: true,
     preservePaths: false,
-    noChmod: false,
+    // Timestamps are not installation identity. Avoid an extra metadata write
+    // per dependency file; preserve executable modes where the OS uses them.
+    noMtime: true,
+    noChmod: process.platform === "win32",
   });
 }
 

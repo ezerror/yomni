@@ -1,6 +1,9 @@
 import { access, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import { verifyPluginInstallation } from "./offline-installation";
+import {
+  inspectPluginInstallation,
+  verifyPluginInstallation,
+} from "./offline-installation";
 import { packageDigest } from "./installation-tree";
 
 /** Extra integrity enforcement for packages living inside an immutable installation.
@@ -18,6 +21,7 @@ export async function installationBoundary(packageRoot: string) {
       if (exists) {
         const directory = parent;
         let snapshot: Awaited<ReturnType<typeof verifyPluginInstallation>>;
+        let frontendVerification: Promise<unknown> | undefined;
         const verify = async () => {
           const result = await verifyPluginInstallation(directory, generation);
           const expected = await realpath(
@@ -32,8 +36,30 @@ export async function installationBoundary(packageRoot: string) {
         };
         return {
           generation,
+          async inspect() {
+            const result = await inspectPluginInstallation(
+              directory,
+              generation,
+            );
+            if (
+              !result.ready ||
+              (await realpath(
+                join(directory, "node_modules", result.receipt.packageName),
+              )) !== packageRoot
+            )
+              throw new Error(
+                "Plugin installation metadata has a different package root",
+              );
+          },
           verify,
           async file(path: string, body: Uint8Array) {
+            if (!snapshot) {
+              frontendVerification ??= verify().catch((error) => {
+                frontendVerification = undefined;
+                throw error;
+              });
+              await frontendVerification;
+            }
             if (
               !snapshot ||
               packageDigest(await readFile(join(directory, "receipt.json"))) !==
