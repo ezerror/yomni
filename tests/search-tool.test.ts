@@ -15,7 +15,7 @@ it("Search skips generated directories, matches literal text and rejects out-of-
       commands: fixtureCommands,
       pluginId: "search",
       storagePath: root,
-      grantedPermissions: new Set(["fs.read"]),
+      grantedPermissions: new Set(["pal.fs.read"]),
       signal: new AbortController().signal,
     });
     const execute = contributions!.tools![0]!.execute;

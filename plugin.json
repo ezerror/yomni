@@ -1,9 +1,6 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": [
-    "local",
-    "ssh"
-  ],
+  "workspaceTargets": ["local", "ssh"],
   "activationScope": "scoped",
   "id": "pal.search",
   "name": "Search",
@@ -60,9 +57,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "pattern"
-        ],
+        "required": ["pattern"],
         "type": "object"
       },
       "presentation": {
@@ -76,17 +71,12 @@
             "path": "matches"
           }
         ],
-        "targets": [
-          "pattern",
-          "path"
-        ],
+        "targets": ["pattern", "path"],
         "tone": "violet"
       },
-      "requiredPermissions": [
-        "fs.read",
-        "process.spawn"
-      ],
-      "title": "搜索项目内容"
+      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "title": "搜索项目内容",
+      "workspaceEffects": "none"
     },
     {
       "id": "glob_files",
@@ -143,17 +133,12 @@
             "path": "matches"
           }
         ],
-        "targets": [
-          "glob",
-          "path"
-        ],
+        "targets": ["glob", "path"],
         "tone": "violet"
       },
-      "requiredPermissions": [
-        "fs.read",
-        "process.spawn"
-      ],
-      "title": "查找项目文件"
+      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "title": "查找项目文件",
+      "workspaceEffects": "none"
     },
     {
       "id": "research_project",
@@ -201,9 +186,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "pattern"
-              ],
+              "required": ["pattern"],
               "type": "object"
             },
             "maxItems": 4,
@@ -211,10 +194,7 @@
             "type": "array"
           }
         },
-        "required": [
-          "objective",
-          "queries"
-        ],
+        "required": ["objective", "queries"],
         "type": "object"
       },
       "presentation": {
@@ -228,17 +208,12 @@
             "path": "matches"
           }
         ],
-        "targets": [
-          "pattern",
-          "path"
-        ],
+        "targets": ["pattern", "path"],
         "tone": "violet"
       },
-      "requiredPermissions": [
-        "fs.read",
-        "process.spawn"
-      ],
-      "title": "专项检索项目证据"
+      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "title": "专项检索项目证据",
+      "workspaceEffects": "none"
     }
   ],
   "locales": {
@@ -252,10 +227,11 @@
   "requiresHost": {
     "pal.commands.callable": 1,
     "pal.commands.dispatch": 1,
-    "context.commands": 1,
-    "plugin.declarations": 1,
-    "plugin.files.commands": 3,
-    "plugin.process.commands": 2
+    "pal.context.commands": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 3,
+    "pal.plugin.process.commands": 2,
+    "pal.plugin.tools.workspaceEffects": 1
   },
   "declarations": {
     "provides": {
@@ -265,10 +241,7 @@
           "title": "搜索项目内容",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -304,9 +277,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "pattern"
-            ],
+            "required": ["pattern"],
             "type": "object"
           }
         },
@@ -315,10 +286,7 @@
           "title": "查找项目文件",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -351,10 +319,7 @@
           "title": "专项检索项目证据",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "fs.read",
-            "process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -389,9 +354,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": [
-                    "pattern"
-                  ],
+                  "required": ["pattern"],
                   "type": "object"
                 },
                 "maxItems": 4,
@@ -399,10 +362,7 @@
                 "type": "array"
               }
             },
-            "required": [
-              "objective",
-              "queries"
-            ],
+            "required": ["objective", "queries"],
             "type": "object"
           }
         }
@@ -435,16 +395,12 @@
   },
   "promptSections": [
     {
-      "id": "tool-guidance",
+      "id": "pal.search.tool-guidance",
       "description": "Search tool usage guidance",
       "mode": "static",
       "text": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
       "when": {
-        "anyToolAvailable": [
-          "grep_search",
-          "glob_files",
-          "research_project"
-        ]
+        "anyToolAvailable": ["grep_search", "glob_files", "research_project"]
       }
     }
   ]
