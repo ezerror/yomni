@@ -1,14 +1,9 @@
 {
-  "apiVersion": 1,
+  "title": "WebSearch",
   "activationScope": "scoped",
-  "id": "pal.websearch",
-  "name": "WebSearch",
-  "version": "0.1.2",
-  "description": "Search DuckDuckGo/Bing and read public rendered web pages with an isolated system browser.",
   "author": "Modera",
   "category": "web",
   "icon": "globe",
-  "main": "dist/index.cjs",
   "hostRenderers": {
     "web-result": {
       "entry": "web-result.js",

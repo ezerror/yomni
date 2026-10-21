@@ -3,7 +3,7 @@ import { localizeMetadata, type ToolDefinition } from "@pal/contracts";
 import { searchView } from "./search-view";
 import { fetchView } from "./fetch-view";
 import Result from "./web-result";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 interface Props {
   context: {
     locale: string;

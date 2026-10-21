@@ -11,7 +11,7 @@ import { config, settings } from "./config";
 import { fetchDefinition, fetchPage } from "./fetch";
 import { searchDefinition } from "./search";
 import { searchWeb } from "./engines";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 let drivers: BrowserDriver[] = [];
 export const activate: PluginModule["activate"] = async (host) => {
   const diagnostics = new SearchDiagnostics(host.storagePath);

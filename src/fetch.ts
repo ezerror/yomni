@@ -1,4 +1,4 @@
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import type { Page } from "puppeteer-core";
 import type { ToolDefinition } from "@pal/plugin-sdk";
 import { declaredTool, webUrl } from "@pal/plugin-sdk";
