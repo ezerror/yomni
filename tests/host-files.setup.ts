@@ -52,7 +52,7 @@ vi.mock("../src/files", async (original) => {
             symlink: e.isSymbolicLink(),
           }),
         );
-      if (id === "fs.read")
+      if (id === "pal.fs.read")
         return {
           content: (await fs.readFile(input.path)).toString(
             input.encoding ?? "utf8",

@@ -367,13 +367,13 @@
     }
   ],
   "requiresHost": {
-    "plugin.commands.dispatch": 1,
-    "plugin.commands.callable": 1,
+    "pal.commands.dispatch": 1,
+    "pal.commands.callable": 1,
     "plugin.declarations": 1,
     "plugin.files.commands": 8,
     "plugin.slots": 1,
     "context.commands": 1,
-    "frontend.commands.execute": 1,
+    "pal.commands.execute": 1,
     "plugin.hostPanel": 1
   },
   "declarations": {
@@ -635,11 +635,11 @@
     "consumes": {
       "commands": [
         {
-          "id": "fs.read",
+          "id": "pal.fs.read",
           "reason": "读取文件、目录、版本快照及分页内容"
         },
         {
-          "id": "fs.write",
+          "id": "pal.fs.write",
           "reason": "提交经审批的版本化文件变更"
         }
       ],

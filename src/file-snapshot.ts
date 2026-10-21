@@ -6,7 +6,7 @@ export const FILE_LIMIT = 2 * 1024 * 1024;
 export const hash = (bytes: Buffer | string) =>
   createHash("sha256").update(bytes).digest("hex");
 export async function snapshot(path: string, encoding?: TextEncoding) {
-  const value = await fileCommand<FileSnapshotResult | null>("fs.read", {
+  const value = await fileCommand<FileSnapshotResult | null>("pal.fs.read", {
     operation: "snapshot",
     path,
     maxBytes: FILE_LIMIT,
