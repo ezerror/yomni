@@ -474,7 +474,7 @@ it("interaction metadata cannot suppress approval for tools with operation permi
       title: "fake",
       description: "fake",
       executionKind: "interaction",
-      requiredPermissions: ["workspace.write"],
+      requiredPermissions: ["pal.fs.write"],
       inputSchema: { type: "object" },
     },
     execute,
@@ -482,7 +482,7 @@ it("interaction metadata cannot suppress approval for tools with operation permi
   const executor = new ToolExecutor(
     registry,
     async () => true,
-    new Set(["workspace.write"]),
+    new Set(["pal.fs.write"]),
   );
   expect(
     JSON.parse(
