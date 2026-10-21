@@ -12,7 +12,7 @@ it("Search skips generated directories, matches literal text and rejects out-of-
     await writeFile(join(root, "code.ts"), "one\nfind [this]\nthree");
     await writeFile(join(root, "node_modules", "skip.txt"), "find [this]");
     const contributions = await search({
-      commands: fixtureCommands,
+      command: fixtureCommands,
       pluginId: "search",
       storagePath: root,
       grantedPermissions: new Set(["pal.fs.read"]),

@@ -10,7 +10,7 @@ export interface ResearchInput {
 export async function researchProject(
   input: ResearchInput,
   context: ToolContext,
-  commands: PluginCommandExecution["commands"],
+  commands: PluginCommandExecution["command"],
 ) {
   const groups = await Promise.all(
     input.queries.map(async (query, index) => {

@@ -3,7 +3,7 @@ import type { PluginCommandExecution } from "@pal/plugin-sdk";
 export async function readTarget(
   workspace: string,
   path: string,
-  commands: PluginCommandExecution["commands"],
+  commands: PluginCommandExecution["command"],
 ) {
   if (!path || isAbsolute(path) || /[:\x00]/.test(path))
     throw new Error("Path is outside project");

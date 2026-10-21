@@ -225,9 +225,9 @@
     }
   },
   "requiresHost": {
-    "pal.commands.callable": 1,
-    "pal.commands.dispatch": 1,
-    "pal.context.commands": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
     "pal.plugin.declarations": 1,
     "pal.plugin.files.commands": 3,
     "pal.plugin.process.commands": 2,

@@ -53,7 +53,7 @@ export async function searchProject(
   input: SearchInput,
   context: ToolContext,
   files = false,
-  commands?: PluginCommandExecution["commands"],
+  commands?: PluginCommandExecution["command"],
 ): Promise<SearchResult> {
   context.signal.throwIfAborted();
   if (!commands) throw new Error("Host process commands unavailable");

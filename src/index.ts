@@ -10,7 +10,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   await import("@vscode/ripgrep");
   const plugin = definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands)
-      pal.commands.register({
+      pal.command.register({
         ...definition,
         visibility: "public",
         run: (raw, execution) =>
@@ -18,13 +18,13 @@ export const activate: PluginModule["activate"] = async (host) => {
             ? researchProject(
                 raw as ResearchInput,
                 execution.context,
-                execution.commands,
+                execution.command,
               )
             : searchProject(
                 raw as SearchInput,
                 execution.context,
                 definition.id === "pal.search.files",
-                execution.commands,
+                execution.command,
               ),
       });
   });
@@ -39,9 +39,9 @@ export const activate: PluginModule["activate"] = async (host) => {
       definition,
       isAvailable: (context) => !!context.workspacePath,
       execute: (raw, context) => {
-        if (!host.commands)
+        if (!host.command)
           throw new Error("Host command dispatcher unavailable");
-        return host.commands(context).execute(commandIds[index]!, raw);
+        return host.command(context).execute(commandIds[index]!, raw);
       },
     })),
   };
