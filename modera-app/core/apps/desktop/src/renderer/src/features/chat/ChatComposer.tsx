@@ -494,11 +494,11 @@ export function ChatComposer({
         for (const edit of result)
           if (edit.type === "configure")
             window.dispatchEvent(
-              new CustomEvent("modera:composer-configure", {
+              new CustomEvent("pal.composer-configure", {
                 detail: edit.uiId,
               }),
             );
-        window.dispatchEvent(new Event("modera:composer-state"));
+        window.dispatchEvent(new Event("pal.composer-state"));
         onAttachments?.(merged);
         onReferences(nextReferences);
         onInput(

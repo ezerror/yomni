@@ -26,6 +26,12 @@ vi.mock("electron", async () => {
       if (this.destroyed) throw new TypeError("Object has been destroyed");
       return this.contents;
     }
+    getContentBounds() {
+      return { x: 0, y: 0, width: 800, height: 600 };
+    }
+    getBounds() {
+      return this.getContentBounds();
+    }
     isDestroyed() {
       return this.destroyed;
     }
@@ -45,7 +51,15 @@ vi.mock("electron", async () => {
       handlers,
       handle: (name, handler) => handlers.set(name, handler),
     },
-    screen: {},
+    screen: {
+      getDisplayNearestPoint: () => ({
+        workArea: { x: 0, y: 0, width: 1600, height: 1000 },
+      }),
+      getDisplayMatching: () => ({
+        workArea: { x: 0, y: 0, width: 1600, height: 1000 },
+        scaleFactor: 1,
+      }),
+    },
   };
 });
 

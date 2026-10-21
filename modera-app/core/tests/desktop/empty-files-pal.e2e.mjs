@@ -119,7 +119,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.dispatchEvent(
-        new CustomEvent("modera:notification-panel", {
+        new CustomEvent("pal.notification-panel", {
           detail: { id: "pal.empty-files.panel", sessionId },
         }),
       ),
@@ -388,7 +388,7 @@ try {
     await page.evaluate(
       (sessionId) =>
         window.dispatchEvent(
-          new CustomEvent("modera:notification-panel", {
+          new CustomEvent("pal.notification-panel", {
             detail: { id: "pal.empty-files.panel", sessionId },
           }),
         ),

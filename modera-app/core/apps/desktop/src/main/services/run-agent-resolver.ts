@@ -16,7 +16,6 @@ import {
 } from "../model/user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
-import { isReadonlyShellCommand } from "./readonly-shell-command";
 import {
   approvedPlanInHistory,
   executionModeInstructions,
@@ -55,7 +54,7 @@ export class RunAgentResolver {
     return (
       tool.requiredPermissions.some(
         (permission) =>
-          permission === "workspace.write" || permission === "process.spawn",
+          permission === "pal.fs.write" || permission === "pal.process.spawn",
       ) && !this.isReadOnlyTool(name, context, input)
     );
   }
@@ -71,39 +70,15 @@ export class RunAgentResolver {
       ?.definitions(context)
       .find((item) => item.id === name);
     if (!tool) return false;
-    if (this.executor?.ownsTool("modera.terminal", name, context)) {
-      if (
-        [
-          "terminal_read",
-          "terminal_list",
-          "terminal_wait",
-          "terminal_focus",
-        ].includes(name)
-      )
-        return true;
-      if (name === "terminal_session")
-        return (
-          !!input &&
-          typeof input === "object" &&
-          "action" in input &&
-          ["read", "list", "logs", "read_log"].includes(String(input.action))
-        );
-      if (name === "terminal_execute")
-        return isReadonlyShellCommand(
-          input && typeof input === "object" && "command" in input
-            ? input.command
-            : undefined,
-        );
-    }
+    const effects = this.executor?.hasWorkspaceEffects(name, input, context);
+    if (effects !== undefined) return !effects;
     return (
       !!tool &&
       (tool.executionKind === "interaction" ||
         tool.concurrency === "independent-read") &&
       !tool.requiredPermissions.some(
         (permission) =>
-          permission === "workspace.write" ||
-          (permission === "process.spawn" &&
-            !this.executor?.ownsTool("pal.search", name, context)),
+          permission === "pal.fs.write" || permission === "pal.process.spawn",
       )
     );
   }
@@ -196,7 +171,7 @@ export class RunAgentResolver {
                 ? [
                     {
                       id: "execution-mode",
-                      owner: "host",
+                      owner: "pal.host",
                       source: "Execution mode",
                       text: modeInstructions()!,
                     },
@@ -206,7 +181,7 @@ export class RunAgentResolver {
                 ? [
                     {
                       id: "delegate-role",
-                      owner: "host",
+                      owner: "pal.host",
                       source: delegate.independent ? "Task role" : "Subagent",
                       text: `${delegate.independent ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further." : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools."}\n\n${delegate.execution.prompt}`,
                     },

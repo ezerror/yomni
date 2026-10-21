@@ -134,9 +134,8 @@ export function ConversationList({
       setSortMode(mode);
       localStorage.setItem(preferenceKey + ".mode", mode);
     };
-    window.addEventListener("modera:sidebar-project-sort", apply);
-    return () =>
-      window.removeEventListener("modera:sidebar-project-sort", apply);
+    window.addEventListener("pal.sidebar-project-sort", apply);
+    return () => window.removeEventListener("pal.sidebar-project-sort", apply);
   }, [compact, preferenceKey, scopeKey]);
   useEffect(() => {
     if (sortMode !== "manual") return;
@@ -399,7 +398,7 @@ export function ConversationList({
               if (scopeKey === "recent-work") {
                 localStorage.setItem("modera.sidebar.project-sort", mode);
                 window.dispatchEvent(
-                  new CustomEvent("modera:sidebar-project-sort", {
+                  new CustomEvent("pal.sidebar-project-sort", {
                     detail: mode,
                   }),
                 );
@@ -555,7 +554,7 @@ export function ConversationList({
                           "manual",
                         );
                         window.dispatchEvent(
-                          new CustomEvent("modera:sidebar-project-sort", {
+                          new CustomEvent("pal.sidebar-project-sort", {
                             detail: "manual",
                           }),
                         );

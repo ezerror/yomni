@@ -14,7 +14,7 @@ it("rejects an arbitrary legacy plugin before loading code or starting dependenc
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    extensions: ["panel"],
+    extensions: ["pal.ui.panel"],
     contributions: ["commands"],
     dependencies: [{ id: "example.dependency", version: "1.0.0" }],
   };
@@ -35,7 +35,7 @@ it("rejects an arbitrary legacy plugin before loading code or starting dependenc
         runtime.list().find((entry) => entry.manifest.id === manifest.id),
       ).toMatchObject({
         state: "error",
-        error: expect.stringContaining("Plugin migration required"),
+        error: expect.stringContaining("Plugin declarations required"),
       });
       expect(runtime.available(manifest.id, "project")).toBe(false);
       expect(runtime.ui.list("project")).toEqual([]);

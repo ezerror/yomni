@@ -41,7 +41,7 @@ it("discovers and invokes HTTP MCP tools, and revokes them on disconnect", async
   );
   try {
     expect(await connection.open()).toEqual(["echo"]);
-    const [tool] = registry.listAvailable(new Set(["network.fetch"]));
+    const [tool] = registry.listAvailable(new Set(["pal.network.fetch"]));
     expect(
       await tool!.contribution.execute(
         {},
@@ -49,7 +49,7 @@ it("discovers and invokes HTTP MCP tools, and revokes them on disconnect", async
       ),
     ).toMatchObject({ content: [{ text: "hello" }] });
     await connection.close();
-    expect(registry.listAvailable(new Set(["network.fetch"]))).toEqual([]);
+    expect(registry.listAvailable(new Set(["pal.network.fetch"]))).toEqual([]);
   } finally {
     await connection.close();
     server.closeAllConnections();

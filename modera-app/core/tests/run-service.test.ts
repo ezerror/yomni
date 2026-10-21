@@ -180,7 +180,7 @@ describe("RunService", () => {
           title: "Read",
           description: "Read remote file",
           inputSchema: { type: "object" },
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           concurrency: "independent-read",
         },
         execute: async (_input, context) =>
@@ -189,7 +189,7 @@ describe("RunService", () => {
       const executor = new ToolExecutor(
         registry,
         async () => true,
-        new Set(["workspace.read"]),
+        new Set(["pal.fs.read"]),
       );
       let round = 0;
       const { service, events, messages } = harness(

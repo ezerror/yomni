@@ -27,12 +27,12 @@ try {
   const page = await app.firstWindow();
   await page.evaluate(async () => {
     const t = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
       t.value.token,
@@ -51,9 +51,9 @@ try {
       );
       return v ? v.webContents.executeJavaScript(code) : null;
     }, code);
-  await expect.poll(() => guest("!!window.moderaPlugin")).toBe(true);
+  await expect.poll(() => guest("!!window.palPlugin")).toBe(true);
   await guest(
-    `window.moderaPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
+    `window.palPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
   );
   await expect
     .poll(() => guest("document.getElementById('url').value"))
@@ -83,7 +83,7 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("书签管理器");
   await guest(
-    `(async()=>{for(let i=0;i<6;i++)await window.moderaPlugin.settings.action('saveBookmark',JSON.stringify({title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}));document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{for(let i=0;i<6;i++)await window.palPlugin.settings.action('saveBookmark',JSON.stringify({title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}));document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -106,7 +106,7 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("密码管理器");
   await guest(
-    `(async()=>{await window.moderaPlugin.settings.action('savePassword',JSON.stringify({origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}));document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{await window.palPlugin.settings.action('savePassword',JSON.stringify({origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}));document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))

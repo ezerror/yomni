@@ -7,17 +7,17 @@ export function registerWebPreview(
   attachments: import("../extensions/attachment-service").AttachmentService,
 ): WebPreviewService {
   const service = new WebPreviewService(surfaces, attachments);
-  ipcMain.handle("frontend:web-capture", (event) => {
+  ipcMain.handle("pal.frontend.web-capture", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.capture(event.sender);
   });
-  ipcMain.handle("frontend:web-command", (event, input: unknown) => {
+  ipcMain.handle("pal.frontend.web-command", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.command(event.sender, commandSchema.parse(input));
   });
-  ipcMain.handle("frontend:web-layout", (event, input: unknown) => {
+  ipcMain.handle("pal.frontend.web-layout", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.layout(event.sender, rectangleSchema.parse(input));

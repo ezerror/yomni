@@ -38,6 +38,12 @@ it("browser packages independently with its own frontend assets and no host impo
       platform: "browser",
       format: "iife",
       minify: true,
+      loader: {
+        ".ttf": "file",
+        ".woff2": "file",
+        ".woff": "file",
+        ".otf": "file",
+      },
       outfile: join(root, "dist/ui/settings.js"),
     });
     const source = await localPluginSource(root);
@@ -80,7 +86,7 @@ it("browser packages independently with its own frontend assets and no host impo
         context,
       ),
     ).rejects.toThrow();
-    expect((await source.readFrontend!("browser", "index.html")).mime).toBe(
+    expect((await source.readFrontend!("settings", "settings.html")).mime).toBe(
       "text/html",
     );
   } finally {

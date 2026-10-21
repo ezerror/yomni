@@ -12,7 +12,7 @@ import {
 it("keeps a selected skill as structured draft content and restores it after a failed send", () => {
   const values = new Map<string, string>();
   const key = "modera.composer.draft.v1:skill-chip:new";
-  const skill = { id: "modera.find-skills", name: "find-skills" };
+  const skill = { id: "pal.find-skills", name: "find-skills" };
   vi.stubGlobal("localStorage", {
     getItem: (name: string) => values.get(name) ?? null,
     setItem: (name: string, value: string) => values.set(name, value),

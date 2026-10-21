@@ -60,11 +60,14 @@ export * from "./public-tasks";
 export * from "./public-interactions";
 export * from "./process-commands";
 
-export * from "./plugin-id-migrations";
-
 export * from "./file-navigation";
 
 export * from "./plugin-providers";
 
 export * from "./browser-navigation";
 export * from "./panel-workspace";
+
+export * from "./connection-tasks";
+
+export * from "./resource-commands";
+export * from "./connection-task-commands";

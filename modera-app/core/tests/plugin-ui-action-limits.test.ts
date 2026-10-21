@@ -11,7 +11,7 @@ const context = {
 test("message presentation requires a trusted opt-in and preserves the request mode", async () => {
   const contribution = {
     id: "example.review.panel",
-    slot: "panel" as const,
+    slot: "pal.ui.panel" as const,
     hostRenderer: "review",
     messagePresentation: true,
     requiredPermissions: [],
@@ -34,7 +34,7 @@ test("message presentation requires a trusted opt-in and preserves the request m
   const { hostRenderer: _hostRenderer, ...withoutHostRenderer } = contribution;
   for (const invalid of [
     withoutHostRenderer,
-    { ...contribution, slot: "conversation.header" as const },
+    { ...contribution, slot: "pal.conversation.header" as const },
   ]) {
     expect(() =>
       new UiRegistry(() => true).register(
@@ -59,11 +59,11 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   const metadata = { title: "Graph", locales: { "zh-CN": { title: "图" } } };
   const contribution = {
     id: "example.graph.workbench",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "graph",
     workbench: { title: "Graph" },
     conversationView: metadata,
-    requiredPermissions: ["history.read" as const],
+    requiredPermissions: ["pal.history.read" as const],
     render: async () => ({ title: "Graph", children: [] }),
   };
   registry.register("example.graph", contribution, context.signal);
@@ -83,7 +83,7 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
-      { ...contribution, slot: "conversation.header" },
+      { ...contribution, slot: "pal.conversation.header" },
       context.signal,
     ),
   ).toThrow();
@@ -93,14 +93,14 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
       { ...contribution, requiredPermissions: [] },
       context.signal,
     ),
-  ).toThrow("history.read");
+  ).toThrow("pal.history.read");
 });
 test("action transport accepts bounded documents, but only the registered owner contribution can opt in", async () => {
   const registry = new UiRegistry(() => true),
     act = vi.fn(async () => {});
   const contribution = {
     id: "example.editor.workbench",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "editor",
     workbench: { title: "Editor" },
     requiredPermissions: [],
@@ -157,7 +157,7 @@ test("dense data views use immutable opt-in budgets without widening default con
   let data: unknown = Array.from({ length: 31000 }, (_, index) => index);
   const contribution = {
     id: "example.graph.workbench",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "graph",
     workbench: { title: "Graph" },
     requiredPermissions: [],
@@ -217,7 +217,7 @@ test("dense data views use immutable opt-in budgets without widening default con
       "example.graph",
       {
         ...contribution,
-        slot: "conversation.header",
+        slot: "pal.conversation.header",
         viewLimits: { maxChars: 5000000, maxValues: 30000 },
       },
       context.signal,
@@ -237,7 +237,7 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
         "example.editor",
         {
           id: "example.editor.workbench",
-          slot: "workbench",
+          slot: "pal.ui.workbench",
           frontend: "editor",
           workbench: { title: "Editor" },
           requiredPermissions: [],
@@ -253,7 +253,7 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
       "example.editor",
       {
         id: "example.editor.header",
-        slot: "conversation.header",
+        slot: "pal.conversation.header",
         frontend: "header",
         requiredPermissions: [],
         actionLimits: { maxValueChars: 5000 },

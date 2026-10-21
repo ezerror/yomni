@@ -21,7 +21,7 @@ export function registerFileChatCommand(
         title: "Add file to chat",
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["fs.read"],
+        requiredPermissions: ["pal.fs.read"],
         inputSchema: {
           type: "object",
           additionalProperties: false,

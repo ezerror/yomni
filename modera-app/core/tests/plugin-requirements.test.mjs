@@ -32,8 +32,8 @@ it("infers declared file and interaction capabilities without a legacy permissio
   const required = requiredHostCapabilities(manifest);
   expect(required).toMatchObject({
     "pal.interactions": 1,
-    "plugin.declarations": 1,
-    "plugin.files.commands": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 1,
   });
   expect(minimumHostVersion(required)).toBe("0.1.0");
   expect(samePluginApproval(manifest, { ...manifest })).toBe(true);
@@ -59,7 +59,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData?.imagegen; void api?.status(); const history = context.history; void history?.execute({action: "conversations"}, {} as never); }`,
+      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const history = context.history; void history?.execute({action: "conversations"}, {} as never); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -67,19 +67,19 @@ it("infers specific host API members through aliases without requiring hand-writ
       version: "20.0.0",
       name: "Fixture",
       main: "dist/index.cjs",
-      permissions: ["network.fetch"],
-      extensions: ["panel"],
+      permissions: ["pal.network.fetch"],
+      extensions: ["pal.ui.panel"],
     });
     expect(result).toMatchObject({
-      "extension.panel": 1,
-      "context.public": 1,
+      "pal.extension.ui.panel": 1,
+      "pal.context.public": 1,
       "pal.toast.show": 1,
       "pal.tasks.list": 1,
-      "permission.network.fetch": 1,
-      "context.localData.imagegen.status": 1,
-      "context.history.execute": 1,
+      "pal.permission.network.fetch": 1,
+      "pal.context.localData.getSecret": 1,
+      "pal.context.history.execute": 1,
     });
-    expect(result["context.notifications.show"]).toBeUndefined();
+    expect(result["pal.context.notifications.show"]).toBeUndefined();
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -89,9 +89,9 @@ it("registers public capability revisions without claiming an unpublished host r
   const publicCapabilities = Object.keys(HOST_CAPABILITIES).filter(
     (key) =>
       key.startsWith("pal.") ||
-      key === "plugin.declarations" ||
-      key === "context.public" ||
-      key === "context.notification" ||
+      key === "pal.plugin.declarations" ||
+      key === "pal.context.public" ||
+      key === "pal.context.notification" ||
       /^frontend\.(toast|message|dialog|picker|tasks|notification)$/.test(key),
   );
   for (const key of publicCapabilities) {
@@ -116,7 +116,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       name: "Public fixture",
       version: "1.0.0",
       main: "dist/index.cjs",
-      permissions: ["notifications.show"],
+      permissions: ["pal.notifications.show"],
       declarations: {
         consumes: {
           host: [
@@ -184,7 +184,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     );
     expect(archive.files["dist/index.cjs"]).toBeTruthy();
     expect(packed.requiresHost).toMatchObject({
-      "context.public": 1,
+      "pal.context.public": 1,
       "pal.interactions": 1,
       "pal.tasks": 1,
       "pal.toast.show": 1,
@@ -207,7 +207,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     expect(hostCompatibilityIssues(packed)).toEqual([]);
     const oldHost = Object.fromEntries(
       Object.entries(HOST_CAPABILITIES).filter(
-        ([key]) => !key.startsWith("pal.") && key !== "context.public",
+        ([key]) => !key.startsWith("pal.") && key !== "pal.context.public",
       ),
     );
     expect(hostCompatibilityIssues(packed, oldHost)).toContain(

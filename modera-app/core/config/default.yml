@@ -21,9 +21,9 @@ profiles:
       pal.todo: { enabled: true }
       pal.usage: { enabled: true }
       pal.websearch: { enabled: true }
-      modera.browser: { enabled: true }
+      pal.browser: { enabled: true }
       pal.git: { enabled: true }
-      modera.find-skills: { enabled: true }
+      pal.find-skills: { enabled: true }
       pal.notifications: { enabled: true }
   minimal:
     plugins: {}

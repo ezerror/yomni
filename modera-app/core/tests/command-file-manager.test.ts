@@ -57,7 +57,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
           id: "review.inspect",
           title: "Inspect",
           readOnly: true,
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           inputSchema: { type: "object" },
           run: (input, execution) =>
             execution.commands.execute("pal.file-manager.read", input),

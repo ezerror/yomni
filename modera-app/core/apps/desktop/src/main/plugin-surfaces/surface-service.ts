@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, stat } from "@modera/plugin-sdk/workspace-fs";
+import { randomUUID } from "node:crypto";
+import { stat } from "@modera/plugin-sdk/workspace-fs";
 import { isAbsolute, join } from "@modera/plugin-sdk/workspace-path";
 import { GuestPageView } from "../web-preview/guest-page-view";
 import { guestPageHost } from "../web-preview/guest-page-host";
@@ -36,7 +36,7 @@ import {
   modelLabel,
 } from "@modera/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
-import { readWorkspaceDirectory } from "./workspace-directory";
+import { readDirectoryMetadata as readWorkspaceDirectory } from "../plugins/files/directory-metadata";
 import { PanelBinding } from "./panel-binding";
 import { cancellable } from "@modera/plugin-host";
 import { localizeMetadata } from "@modera/contracts";
@@ -141,7 +141,7 @@ export class SurfaceService {
     if (entry.composerFrame) {
       if (!entry.parent.isDestroyed())
         entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
-    } else entry.view.webContents.send("frontend:changed");
+    } else entry.view.webContents.send("pal.frontend.changed");
   }
   composerWorkbenchAssets(parent: BrowserWindow, id: string) {
     const entry = this.composerWorkbench(parent, id);
@@ -633,20 +633,7 @@ export class SurfaceService {
       if (view.conversationView?.workspaceKey !== input.workspaceKey)
         throw new Error("Native conversation workspace changed");
     };
-    let workspacePath = input.workspacePath;
-    if (!workspacePath && entry.owner === "modera.thoughtdag") {
-      const key = createHash("sha256")
-        .update(
-          `${entry.projectId}\u0000${input.canvasId ?? input.workspaceKey}`,
-        )
-        .digest("hex");
-      workspacePath = join(
-        app.getPath("userData"),
-        "thoughtdag-workspaces",
-        key,
-      );
-      await mkdir(workspacePath, { recursive: true });
-    }
+    const workspacePath = input.workspacePath;
     const receipt = await this.nativeRequests.request(
       entry.parent.id,
       {
@@ -672,7 +659,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      entry.slot !== "workbench" ||
+      entry.slot !== "pal.ui.workbench" ||
       entry.visible === false
     )
       throw new Error("Native conversation workbench unavailable");
@@ -966,7 +953,7 @@ export class SurfaceService {
         (item) =>
           item.owner === owner &&
           item.id === id &&
-          item.slot === "panel" &&
+          item.slot === "pal.ui.panel" &&
           item.nativeCapabilities?.includes("web-preview"),
       );
     if (!descriptor)
@@ -1012,7 +999,9 @@ export class SurfaceService {
       .uiList(projectId, context.sessionId || undefined)
       .find(
         (item) =>
-          item.owner === owner && item.id === id && item.slot === "panel",
+          item.owner === owner &&
+          item.id === id &&
+          item.slot === "pal.ui.panel",
       );
     if (!descriptor)
       throw new Error(
@@ -1067,7 +1056,9 @@ export class SurfaceService {
       .uiList(context.projectId ?? "", context.sessionId)
       .find(
         (item) =>
-          item.owner === owner && item.id === id && item.slot === "panel",
+          item.owner === owner &&
+          item.id === id &&
+          item.slot === "pal.ui.panel",
       );
     if (
       !conversation ||
@@ -1208,7 +1199,7 @@ export class SurfaceService {
           this.dispose(entry);
           continue;
         }
-        entry.view.webContents.send("frontend:ping");
+        entry.view.webContents.send("pal.frontend.ping");
       }
     }, 2000);
     this.watchdog.unref();
@@ -1216,7 +1207,7 @@ export class SurfaceService {
       for (const entry of this.entries.values())
         if (
           !(
-            entry.slot === "settings"
+            entry.slot === "pal.ui.settings"
               ? plugins.settingsList(
                   entry.projectId || null,
                   entry.request.sessionId,
@@ -1269,7 +1260,7 @@ export class SurfaceService {
           );
     const slot =
       "kind" in request
-        ? "settings"
+        ? "pal.ui.settings"
         : this.plugins
             .uiList(
               request.projectId ?? conversation?.projectId ?? "",
@@ -1277,9 +1268,9 @@ export class SurfaceService {
             )
             .find((item) => item.id === request.id)?.slot;
     const bucket = (value: string | undefined) =>
-      value === "panel"
+      value === "pal.ui.panel"
         ? "panel"
-        : value === "settings"
+        : value === "pal.ui.settings"
           ? "settings"
           : "inline";
     const group = bucket(slot);
@@ -1288,14 +1279,14 @@ export class SurfaceService {
       const cached = [...this.entries.values()].find(
         (entry) =>
           entry.parent === parent &&
-          entry.slot === "settings" &&
+          entry.slot === "pal.ui.settings" &&
           entry.owner === request.id &&
           "kind" in entry.request &&
           entry.request.projectId === settingsRequest.projectId,
       );
       if (cached && !cached.view.webContents.isDestroyed()) {
         cached.request = settingsRequest;
-        cached.view.webContents.send("frontend:changed");
+        cached.view.webContents.send("pal.frontend.changed");
         if (settingsRequest.page !== undefined)
           void cached.view.webContents
             .executeJavaScript(
@@ -1350,21 +1341,21 @@ export class SurfaceService {
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId, request.sessionId)
-          .map((item) => ({ ...item, owner: item.id, slot: "settings" }))
+          .map((item) => ({ ...item, owner: item.id, slot: "pal.ui.settings" }))
           .find((item) => item.id === request.id)
       : this.plugins
           .uiList(projectId, request.sessionId)
           .find((item) => item.id === request.id);
     if (!descriptor?.frontend) throw new Error("Custom frontend unavailable");
     if (
-      descriptor.slot === "tool.result" &&
+      descriptor.slot === "pal.tool.result" &&
       !("toolCallId" in request && request.toolCallId)
     )
       throw new Error("Stored tool binding required");
     // Capture the terminal allocated by render until the surface takes ownership.
     // Failed asset/view/window setup must release resources even before attach.
     const workspacePath =
-      descriptor.slot === "panel"
+      descriptor.slot === "pal.ui.panel"
         ? await this.plugins.configurationDirectory(
             projectId,
             request.sessionId,
@@ -1384,7 +1375,7 @@ export class SurfaceService {
       else await this.requestUi(request);
       if (
         !settings &&
-        descriptor.slot === "panel" &&
+        descriptor.slot === "pal.ui.panel" &&
         workspacePath &&
         "nativeCapabilities" in descriptor &&
         descriptor.nativeCapabilities?.includes("terminal")
@@ -1463,7 +1454,7 @@ export class SurfaceService {
         owner: descriptor.owner,
         projectId,
         slot: descriptor.slot,
-        ...(descriptor.slot === "panel"
+        ...(descriptor.slot === "pal.ui.panel"
           ? {
               panelBinding: new PanelBinding(),
               panelGroup: id,
@@ -1486,7 +1477,7 @@ export class SurfaceService {
       createdEntry = entry;
       this.entries.set(id, entry);
       view.setVisible(false);
-      if (entry.slot === "conversation.stage") {
+      if (entry.slot === "pal.conversation.stage") {
         const changed = () => this.notifyVisibility(entry);
         parent.on("show", changed);
         parent.on("hide", changed);
@@ -1572,7 +1563,7 @@ export class SurfaceService {
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
-    if (entry.slot === "panel" && entry.panelBinding?.active) {
+    if (entry.slot === "pal.ui.panel" && entry.panelBinding?.active) {
       // A pending handoff must obey tab/modal visibility and geometry too.
       for (const other of this.entries.values()) {
         if (
@@ -1687,7 +1678,7 @@ export class SurfaceService {
           entry.themeReady = true;
           delete entry.themePendingSignature;
           entry.themeRetryCount = 0;
-          entry.view.webContents.send("frontend:theme-changed", {
+          entry.view.webContents.send("pal.frontend.theme-changed", {
             mode: bounds.mode ?? "light",
             accent: bounds.accent!,
             colors: bounds.colors ?? {},
@@ -1736,7 +1727,7 @@ export class SurfaceService {
           entry.view.getVisible()),
     );
     if (
-      entry.slot === "panel" &&
+      entry.slot === "pal.ui.panel" &&
       entry.panelBinding?.active &&
       entry.view.getVisible()
     ) {
@@ -1760,7 +1751,7 @@ export class SurfaceService {
   }
   private notifyVisibility(entry: Surface): void {
     if (
-      entry.slot !== "conversation.stage" ||
+      entry.slot !== "pal.conversation.stage" ||
       entry.parent.isDestroyed() ||
       entry.view.webContents.isDestroyed()
     )
@@ -1779,7 +1770,7 @@ export class SurfaceService {
     state: import("@modera/contracts").ConversationStageState,
   ): void {
     const entry = this.owned(parent, id);
-    if (entry.slot !== "conversation.stage")
+    if (entry.slot !== "pal.conversation.stage")
       throw new Error("Stage surface required");
     entry.stage = state;
     this.frontendChanged(entry);
@@ -1865,13 +1856,13 @@ export class SurfaceService {
     }
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;
-    if (entry.slot === "settings") {
+    if (entry.slot === "pal.ui.settings") {
       entry.view.setVisible(false);
       if (entry.pendingBounds)
         entry.pendingBounds = { ...entry.pendingBounds, visible: false };
       return;
     }
-    if (entry.slot === "panel" && entry.panelGroup) {
+    if (entry.slot === "pal.ui.panel" && entry.panelGroup) {
       for (const item of [...this.entries.values()])
         if (item.parent === parent && item.panelGroup === entry.panelGroup)
           this.dispose(item);
@@ -1891,7 +1882,7 @@ export class SurfaceService {
     retainPresentation = false,
   ): void {
     const entry = this.owned(parent, id);
-    if (entry.slot !== "panel") throw new Error("Panel required");
+    if (entry.slot !== "pal.ui.panel") throw new Error("Panel required");
     entry.panelBinding?.suspend();
     entry.presenting = retainPresentation;
     entry.cachedAt = Date.now();
@@ -1901,7 +1892,7 @@ export class SurfaceService {
       .executeJavaScript?.("document.documentElement.inert = true")
       .catch(() => {});
     for (const attachment of this.attachments) attachment.layout(entry);
-    entry.view.webContents.send("frontend:workspace-changed", {
+    entry.view.webContents.send("pal.frontend.workspace-changed", {
       epoch: entry.panelBinding?.epoch ?? 0,
       active: false,
       projectId: entry.projectId,
@@ -1915,7 +1906,7 @@ export class SurfaceService {
   ): Promise<string> {
     const previous = this.owned(parent, id);
     if (
-      previous.slot !== "panel" ||
+      previous.slot !== "pal.ui.panel" ||
       "kind" in previous.request ||
       request.id !== previous.request.id ||
       request.resource !== previous.request.resource
@@ -1953,7 +1944,7 @@ export class SurfaceService {
           (item) =>
             item.id === request.id &&
             item.owner === previous.owner &&
-            item.slot === "panel",
+            item.slot === "pal.ui.panel",
         );
       if (!descriptor?.frontend)
         throw new Error("Panel unavailable in this project");
@@ -1990,7 +1981,7 @@ export class SurfaceService {
         .catch(() => {});
       delete next.cachedAt;
       delete next.conversation;
-      next.view.webContents.send("frontend:workspace-changed", {
+      next.view.webContents.send("pal.frontend.workspace-changed", {
         epoch: next.panelBinding?.epoch ?? 0,
         active: true,
         projectId,
@@ -2343,7 +2334,7 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      entry.slot !== "workbench" ||
+      entry.slot !== "pal.ui.workbench" ||
       !this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .some((item) => item.id === entry.request.id)
@@ -2450,7 +2441,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      entry.slot !== "workbench" ||
+      entry.slot !== "pal.ui.workbench" ||
       descriptor?.conversationView?.placement !== "workbench" ||
       !descriptor.conversationView.materials ||
       !this.plugins.canReadHistory(entry.owner, entry.projectId)
@@ -2596,7 +2587,7 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      entry.slot === "tool.approval" ||
+      entry.slot === "pal.tool.approval" ||
       !this.plugins
         .settingsList(entry.projectId || null, entry.request.sessionId)
         .some((item) => item.id === entry.owner)
@@ -2624,13 +2615,15 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
+    if (!entry || entry.slot === "pal.tool.approval" || "kind" in entry.request)
       throw new Error("Panel action unavailable");
     const target = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) =>
-          item.id === id && item.owner === entry.owner && item.slot === "panel",
+          item.id === id &&
+          item.owner === entry.owner &&
+          item.slot === "pal.ui.panel",
       );
     if (!target) throw new Error("Panel must belong to this plugin");
     const release = await this.beginRequest(entry);
@@ -2656,7 +2649,7 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
+    if (!entry || entry.slot === "pal.tool.approval" || "kind" in entry.request)
       throw new Error("File navigation unavailable");
     if (
       /^(?:[A-Za-z]:|[\\/])/.test(path) ||
@@ -2677,7 +2670,7 @@ export class SurfaceService {
     )
       throw new Error("Source plugin unavailable");
     const target = descriptors.find(
-      (item) => item.slot === "panel" && item.accepts === "file",
+      (item) => item.slot === "pal.ui.panel" && item.accepts === "file",
     );
     if (!target)
       throw new Error("没有可用的文件浏览器 / No file viewer enabled");
@@ -2707,7 +2700,7 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      entry.slot !== "panel" ||
+      entry.slot !== "pal.ui.panel" ||
       "kind" in entry.request ||
       entry.parent.isDestroyed() ||
       sender.isDestroyed() ||
@@ -2809,7 +2802,7 @@ export class SurfaceService {
     if (
       !status?.effectiveEnabled ||
       status.state !== "active" ||
-      !status.manifest.permissions.includes("notifications.show")
+      !status.manifest.permissions.includes("pal.notifications.show")
     )
       throw Error("Notification capability unavailable");
     const service = this.plugins.notifications;

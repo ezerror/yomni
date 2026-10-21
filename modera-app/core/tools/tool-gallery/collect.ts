@@ -47,7 +47,7 @@ export async function collect() {
     ...terminalUi(sessions as never, interactive as never),
     sessionUi(),
     questionUi(questions as never),
-  ].filter((ui) => ui.slot === "tool.result");
+  ].filter((ui) => ui.slot === "pal.tool.result");
   const fixtures = [];
   for (const definition of definitions) {
     if (!definition.presentation || !samples[definition.id])

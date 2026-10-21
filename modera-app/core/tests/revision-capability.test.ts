@@ -30,7 +30,7 @@ it("exposes revision management only by declared permission and revokes it with 
     },
   );
   for (const [id, permissions] of [
-    ["test.allowed", ["plugins.manage"]],
+    ["test.allowed", ["pal.plugins.manage"]],
     ["test.denied", []],
   ] as [string, PluginPermission[]][]) {
     runtime.add({

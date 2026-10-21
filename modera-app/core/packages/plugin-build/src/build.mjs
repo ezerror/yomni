@@ -321,14 +321,14 @@ async function buildFrontend(root, manifest, dependencyCheck, aliases) {
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents:
           args.path === "react"
-            ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
+            ? `const React = globalThis.__palTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
             : args.path === "@modera/ui/markdown.css"
-              ? `export default globalThis.__moderaTrustedRenderer.uiMarkdownCss;`
+              ? `export default globalThis.__palTrustedRenderer.uiMarkdownCss;`
               : args.path === "@modera/ui/markdown"
-                ? `const UI = globalThis.__moderaTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                ? `const UI = globalThis.__palTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                 : args.path === "@modera/ui/tool-execution"
-                  ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-                  : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+                  ? `const UI = globalThis.__palTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                  : `const UI = globalThis.__palTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
         loader: "js",
       }));
     },

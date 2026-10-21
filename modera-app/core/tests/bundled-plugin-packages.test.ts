@@ -13,23 +13,23 @@ it("ships the browser package and enables it in the default profile", async () =
   );
   const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
   expect(
-    lock.plugins.find((item: { id: string }) => item.id === "modera.browser"),
+    lock.plugins.find((item: { id: string }) => item.id === "pal.browser"),
   ).toMatchObject({ directory: "browser", version: "0.1.2" });
   const defaults = await readFile(
     new URL("../config/default.yml", import.meta.url),
     "utf8",
   );
-  expect(defaults).toContain("modera.browser: { enabled: true }");
+  expect(defaults).toContain("pal.browser: { enabled: true }");
   const root = await unpackBundledPlugins(
     packages,
     join(packages, "../../artifacts/bundled-plugins"),
     "0.1.0",
-    ["modera.browser"],
+    ["pal.browser"],
   );
   const manifest = JSON.parse(
     await readFile(join(root, "browser/plugin.json"), "utf8"),
   );
-  expect(manifest.id).toBe("modera.browser");
+  expect(manifest.id).toBe("pal.browser");
   expect(manifest.version).toBe("0.1.2");
   expect(
     manifest.tools.some(

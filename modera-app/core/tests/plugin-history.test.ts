@@ -460,7 +460,7 @@ it("exposes history only with permission and revokes retained handles on disable
         name: "history",
         version: "1",
         main: "index.cjs",
-        permissions: permitted ? ["history.read"] : [],
+        permissions: permitted ? ["pal.history.read"] : [],
       },
       load: async () => ({
         activate: async (host) => {

@@ -1,14 +1,23 @@
-const api = window.moderaPlugin.settings;
+const api = window.palPlugin.settings;
 let config;
 const status = document.querySelector("#status");
-api.read().then(value => {
-  config = value;
-  document.querySelector("#greeting").value = value.values.greeting;
-}).catch(error => { status.textContent = String(error); });
+api
+  .read()
+  .then((value) => {
+    config = value;
+    document.querySelector("#greeting").value = value.values.greeting;
+  })
+  .catch((error) => {
+    status.textContent = String(error);
+  });
 document.querySelector("#save").onclick = async () => {
   try {
-    await api.save(config.revision, {greeting: document.querySelector("#greeting").value});
+    await api.save(config.revision, {
+      greeting: document.querySelector("#greeting").value,
+    });
     config = await api.read();
     status.textContent = "Saved / 已保存";
-  } catch (error) { status.textContent = String(error); }
+  } catch (error) {
+    status.textContent = String(error);
+  }
 };

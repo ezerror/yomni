@@ -67,7 +67,7 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
     );
     await writeFile(
       composition,
-      "version: 1\nprofile: default\nprofiles:\n  default:\n    plugins:\n      modera.find-skills: { enabled: true }\n",
+      "version: 1\nprofile: default\nprofiles:\n  default:\n    plugins:\n      pal.find-skills: { enabled: true }\n",
     );
     const registry = new ToolRegistry();
     const service = new PluginService(
@@ -77,9 +77,7 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
       [],
       {
         defaultComposition: composition,
-        bundledSkills: [
-          await localSkillSource(skillFile, "modera.find-skills"),
-        ],
+        bundledSkills: [await localSkillSource(skillFile, "pal.find-skills")],
         projects: () => [{ id: "one", path: join(root, "one") }],
       },
     );
@@ -94,7 +92,7 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
       {
         id: "call",
         name: "skill_execute",
-        input: { skill: "modera.find-skills" },
+        input: { skill: "pal.find-skills" },
       },
       {
         projectId: "one",

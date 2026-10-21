@@ -74,7 +74,7 @@ it("keeps two vendor accounts isolated and streams through the Modera model adap
               type: "toolcall_end",
               toolCall: {
                 id: "call-1",
-                name: "workspace.read",
+                name: "pal.fs.read",
                 arguments: { path: "a.txt" },
               },
             };
@@ -165,7 +165,7 @@ it("keeps two vendor accounts isolated and streams through the Modera model adap
       {
         type: "tool-call",
         id: "call-1",
-        name: "workspace.read",
+        name: "pal.fs.read",
         input: { path: "a.txt" },
       },
       { type: "text-delta", text: "from account" },

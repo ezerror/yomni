@@ -176,10 +176,10 @@ try {
   };
   const action = (id, value) =>
     inspect(
-      `window.moderaPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(typeof value === "string" ? value : JSON.stringify(value))})`,
+      `window.palPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(typeof value === "string" ? value : JSON.stringify(value))})`,
     );
   const tasks = async () =>
-    (await inspect("window.moderaPlugin.snapshot()")).view.data.jobs;
+    (await inspect("window.palPlugin.snapshot()")).view.data.jobs;
   const create = async (fresh) =>
     action("create", {
       title: fresh ? "Fresh task" : "Reusable task",
@@ -279,7 +279,7 @@ try {
     assert.equal(conversation.scheduledSource.owner, "modera.scheduler");
   }
   await inspect(
-    `window.moderaPlugin.openConversation(${JSON.stringify(sourceId)})`,
+    `window.palPlugin.openConversation(${JSON.stringify(sourceId)})`,
   );
   await expect(page.locator(".workspace")).toBeVisible();
   const selectedScope = await page.evaluate(() =>

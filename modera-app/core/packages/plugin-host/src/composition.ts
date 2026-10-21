@@ -41,7 +41,6 @@ const entrySchema = z
 const documentSchema = z
   .object({
     version: z.literal(1),
-    migrations: z.record(z.boolean()).optional(),
     profile: z.string().min(1).max(80).optional(),
     profiles: z
       .record(

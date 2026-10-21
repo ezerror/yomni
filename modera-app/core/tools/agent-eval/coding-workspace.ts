@@ -53,8 +53,8 @@ export function parseToolCombination(
 export const codingToolPermissions = (combination: CodingToolCombination) =>
   new Set(
     combination === "workspace+search"
-      ? (["fs.read", "fs.write", "process.spawn"] as const)
-      : (["fs.read", "fs.write"] as const),
+      ? (["pal.fs.read", "pal.fs.write", "pal.process.spawn"] as const)
+      : (["pal.fs.read", "pal.fs.write"] as const),
   );
 
 export async function codingWorkspace(

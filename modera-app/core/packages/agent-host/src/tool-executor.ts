@@ -80,6 +80,34 @@ export class ToolExecutor implements AgentToolExecutor {
       return this.registry.withContext(context, () => this.ownsTool(owner, id));
     return this.registry.get(id)?.ownerPluginId === owner;
   }
+  /** Conservative metadata evaluation for optional workspace snapshots, independent of grants. */
+  hasWorkspaceEffects(
+    id: string,
+    input: unknown,
+    context: ToolContext,
+  ): boolean | undefined {
+    return this.registry.withContext(context, () => {
+      const registered = this.availableInContext(context).find(
+        (entry) => entry.contribution.definition.id === id,
+      );
+      if (!registered) return true;
+      const tool = registered.contribution;
+      if (tool.definition.workspaceEffects === "none") return false;
+      if (tool.definition.workspaceEffects !== "input") return undefined;
+      try {
+        context.signal.throwIfAborted();
+        const result: unknown = tool.hasWorkspaceEffects?.(
+          structuredClone(input),
+          Object.freeze({ ...context }),
+        );
+        if (result && typeof result === "object" && "then" in result)
+          void Promise.resolve(result).catch(() => {});
+        return result !== false;
+      } catch {
+        return true;
+      }
+    });
+  }
   private readonly validator = new Ajv({
     strict: false,
     allErrors: false,
@@ -93,7 +121,7 @@ export class ToolExecutor implements AgentToolExecutor {
     private readonly registry: ToolRegistry,
     private readonly approve: ToolApproval,
     private readonly grants: ReadonlySet<PluginPermission> = new Set([
-      "network.fetch",
+      "pal.network.fetch",
     ]),
   ) {}
 

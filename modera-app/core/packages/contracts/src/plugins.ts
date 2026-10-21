@@ -5,29 +5,29 @@ import type {
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
-  | "fs.read"
-  | "fs.write"
+  | "pal.fs.read"
+  | "pal.fs.write"
   | (string & {})
-  | "desktop.windows"
-  | "host.inject"
-  | "prompts.read"
-  | "prompts.write"
-  | "plugins.manage"
-  | "history.read"
-  | "runs.observe"
-  | "tools.intercept"
-  | "notifications.show"
-  | "runs.schedule"
-  | "runs.delegate"
-  | "models.generate"
-  | "audio.record"
-  | "workspace.read"
-  | "workspace.write"
-  | "process.spawn"
-  | "network.fetch"
-  | "browser.control"
-  | "storage.read"
-  | "storage.write";
+  | "pal.desktop.windows"
+  | "pal.host.inject"
+  | "pal.prompts.read"
+  | "pal.prompts.write"
+  | "pal.plugins.manage"
+  | "pal.history.read"
+  | "pal.runs.observe"
+  | "pal.tools.intercept"
+  | "pal.notifications.show"
+  | "pal.runs.schedule"
+  | "pal.runs.delegate"
+  | "pal.models.generate"
+  | "pal.audio.record"
+  | "pal.fs.read"
+  | "pal.fs.write"
+  | "pal.process.spawn"
+  | "pal.network.fetch"
+  | "pal.browser.control"
+  | "pal.storage.read"
+  | "pal.storage.write";
 
 export interface PluginDependency {
   readonly id: string;
@@ -55,18 +55,17 @@ export interface PluginManifest {
   readonly promptSections?: readonly PromptSectionDeclaration[];
   /** UI slots allowed during activation; undeclared slots reject the plugin. */
   readonly extensions?: readonly (
-    | "ui.panel"
-    | "workbench"
-    | "panel"
-    | "conversation.before-composer"
-    | "conversation.header"
-    | "conversation.composer"
-    | "composer.environment"
-    | "conversation.stage"
-    | "window.overlay"
-    | "tool.result"
-    | "tool.approval"
-    | "settings"
+    | "pal.ui.panel"
+    | "pal.ui.workbench"
+    | "pal.conversation.before-composer"
+    | "pal.conversation.header"
+    | "pal.conversation.composer"
+    | "pal.composer.environment"
+    | "pal.conversation.stage"
+    | "pal.window.overlay"
+    | "pal.tool.result"
+    | "pal.tool.approval"
+    | "pal.ui.settings"
   )[];
   /** Runtime extensions without a dedicated manifest catalog. Declaration never grants permissions. */
   readonly contributions?: readonly Exclude<
@@ -108,7 +107,7 @@ export interface PluginManifest {
   readonly permissions: readonly PluginPermission[];
   readonly dependencies?: readonly PluginDependency[];
   /**
-   * Services this plugin calls: local aliases with a contract, or legacy `<owner>.<name>`. Declared
+   * Services this plugin calls by local aliases and explicit contracts. Declared
    * here rather than in code so the enable page can show what a plugin asks of
    * other plugins before any of it is loaded, and so the requirements take part
    * in the manifest fingerprint that a user confirms.
@@ -192,6 +191,8 @@ export interface ToolPresentation {
   }[];
 }
 export interface ToolDefinition {
+  /** Optional change-snapshot policy only; never grants permissions or skips approval. */
+  readonly workspaceEffects?: "none" | "input";
   /** Opt in only for reads independent of other calls; all other tools are barriers. */
   readonly concurrency?: "independent-read";
   readonly presentation?: ToolPresentation;
@@ -223,6 +224,8 @@ export interface ToolContext {
 }
 
 export interface ToolContribution {
+  /** Required only for workspaceEffects=input. Unknown/failed evaluations retain snapshots. */
+  hasWorkspaceEffects?(input: unknown, context: ToolContext): boolean;
   /** Text instructions bypass JSON encoding; errors and retained-result envelopes remain JSON. */
   readonly resultFormat?: "text";
   /** Recheck access to an oversized retained result without rerunning the tool. */
@@ -290,7 +293,7 @@ export interface PluginServiceEvent {
 
 /** A named capability one plugin offers to other plugins. */
 export interface PluginService {
-  readonly contract?: string;
+  readonly contract: string;
   readonly transport?: "clone" | "reference";
   readonly events?: Readonly<Record<string, PluginServiceEvent>>;
   /**
@@ -346,10 +349,10 @@ export interface ServiceHandle {
   ): AsyncIterableIterator<unknown>;
 }
 
-/** A service requirement, keyed by local alias (contract mode) or legacy `<owner>.<name>`. */
+/** A service requirement keyed by local alias and resolved through an explicit binding. */
 export interface PluginServiceRequirement {
   /** New consumers key consumes by local alias and state this provider-independent ID. */
-  readonly contract?: string;
+  readonly contract: string;
   readonly transport?: "clone" | "reference";
   /** Integer version required from the provider; injection needs an exact match. */
   readonly apiVersion: number;
@@ -357,8 +360,7 @@ export interface PluginServiceRequirement {
    * When true, any unsatisfied condition (missing provider, version mismatch,
    * missing permission) leaves the handle absent and the plugin still
    * activates, so it can degrade. Required contract bindings order providers
-   * before consumers; legacy names additionally require an explicit owner
-   * dependency. Unsatisfied required services fail activation with diagnostics.
+   * before consumers. Unsatisfied required services fail activation with diagnostics.
    */
   readonly optional?: boolean;
 }
@@ -392,7 +394,7 @@ export interface PluginCommandContribution {
   readonly readOnly?: boolean;
   readonly requiredPermissions?: readonly PluginPermission[];
   readonly inputSchema?: Readonly<Record<string, unknown>>;
-  run?(
+  run(
     input: unknown,
     execution: PluginCommandExecution,
   ): Promise<unknown> | unknown;
@@ -407,10 +409,6 @@ export interface PluginCommandContribution {
   readonly keywords?: readonly string[];
   readonly category?: string;
   readonly kind?: "action" | "navigation" | "help";
-  /** @deprecated Execute-only legacy UI commands; new registrations use run. */
-  execute?(
-    context: Pick<ToolContext, "projectId" | "sessionId" | "signal">,
-  ): Promise<void> | void;
 }
 
 /** Created by the host from a validated surface, never from command arguments. */
@@ -506,7 +504,7 @@ export interface ContextContribution {
   ): Promise<readonly Omit<ContextSnippet, "owner">[]>;
 }
 
-/** External editor launcher owned by a plugin. Requires `process.spawn`. */
+/** External editor launcher owned by a plugin. Requires `pal.process.spawn`. */
 export interface ProjectOpenerContribution {
   /** Globally unique and prefixed with the owning plugin id. */
   readonly id: string;

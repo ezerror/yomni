@@ -96,7 +96,7 @@ const manifest = {
   version: "0.1.0",
   main: "dist/index.cjs",
   permissions: [],
-  extensions: ["panel"],
+  extensions: ["pal.ui.panel"],
   frontends: { main: { root: "dist/ui", entry: "index.html" } },
   tools: [
     {

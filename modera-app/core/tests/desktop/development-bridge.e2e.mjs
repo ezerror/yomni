@@ -54,7 +54,7 @@ try {
       activationScope: "global",
       main: "index.cjs",
       permissions: [],
-      extensions: ["panel"],
+      extensions: ["pal.ui.panel"],
       frontends: { main: { root: "ui", entry: "index.html" } },
     };
     await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));

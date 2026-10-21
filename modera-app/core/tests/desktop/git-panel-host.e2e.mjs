@@ -58,14 +58,14 @@ for (const name of ["first", "second"]) {
       main: "index.cjs",
       permissions: [],
       tools: name === "first" ? [fileTool] : [],
-      extensions: ["panel"],
+      extensions: ["pal.ui.panel"],
       contributions: ["commands", "providers", "capabilities"],
       activationScope: "scoped",
     }),
   );
   await writeFile(
     join(directory, "index.cjs"),
-    `module.exports={activate:async(ctx)=>({capabilities:${name === "first" ? JSON.stringify([{ id: "test.first.preview", version: 1, title: "Custom preview", inputSchema: { type: "object" } }]) : "[]"},commands:[{id:"test.${name}.open",title:"${name} viewer",visibility:"public",requiredPermissions:[],inputSchema:{type:"object",properties:{path:{type:"string"}},required:["path"]},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:[{id:"test.${name}.viewer",capability:"files.open",version:1,title:"${name} viewer",command:"test.${name}.open"},...${name === "first" ? JSON.stringify([{ id: "test.first.custom", capability: "test.first.preview", version: 1, title: "Custom viewer", command: "test.first.open" }]) : "[]"}],tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
+    `module.exports={activate:async(ctx)=>({capabilities:${name === "first" ? JSON.stringify([{ id: "test.first.preview", version: 1, title: "Custom preview", inputSchema: { type: "object" } }]) : "[]"},commands:[{id:"test.${name}.open",title:"${name} viewer",visibility:"public",requiredPermissions:[],inputSchema:{type:"object",properties:{path:{type:"string"}},required:["path"]},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:[{id:"test.${name}.viewer",capability:"pal.files.open",version:1,title:"${name} viewer",command:"test.${name}.open"},...${name === "first" ? JSON.stringify([{ id: "test.first.custom", capability: "test.first.preview", version: 1, title: "Custom viewer", command: "test.first.open" }]) : "[]"}],tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
   );
 }
 await writeFile(
@@ -375,7 +375,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.modera.plugins.setDefaultProvider({
-        capability: "files.open",
+        capability: "pal.files.open",
         version: 1,
         provider: "test.first.viewer",
         projectId: "default",
@@ -391,14 +391,14 @@ try {
   ).toBeVisible();
   await page.evaluate(async (sessionId) => {
     await window.modera.plugins.setDefaultProvider({
-      capability: "files.open",
+      capability: "pal.files.open",
       version: 1,
       provider: "test.second.viewer",
       projectId: "default",
       sessionId,
     });
     await window.modera.plugins.hostCommandExecute({
-      id: "files.open",
+      id: "pal.files.open",
       input: { path: "help.md" },
       projectId: "default",
       sessionId,
@@ -426,7 +426,7 @@ try {
     page.getByText("first viewer", { exact: true }).first(),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("modera:open-settings")),
+    window.dispatchEvent(new Event("pal.open-settings")),
   );
   await expect(
     page.getByRole("combobox", { name: "Custom preview", exact: true }),

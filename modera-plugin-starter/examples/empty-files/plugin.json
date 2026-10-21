@@ -15,10 +15,10 @@
     }
   },
   "requiresHost": {
-    "plugin.lightweight": 1,
-    "plugin.declarations": 1,
-    "plugin.files.commands": 2,
-    "frontend.context": 1,
+    "pal.plugin.lightweight": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 2,
+    "pal.frontend.context": 1,
     "pal.commands.execute": 1
   },
   "declarations": {
@@ -26,7 +26,7 @@
       "ui": [
         {
           "id": "pal.empty-files.panel",
-          "slot": "ui.panel",
+          "slot": "pal.ui.panel",
           "description": "在右侧面板显示当前项目的空文件统计。"
         }
       ]

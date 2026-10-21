@@ -42,7 +42,7 @@ const refs = [{ id: definition.id, version: 1 }];
 async function fixture() {
   const enabled = new Set(["example", "caller", "one", "two"]);
   const grants = new Map<string, readonly PluginPermission[]>(
-    ["caller", "one", "two"].map((owner) => [owner, ["fs.read"]]),
+    ["caller", "one", "two"].map((owner) => [owner, ["pal.fs.read"]]),
   );
   const consumed = new Set(["caller", "one"]);
   const commands = new CommandRegistry(
@@ -71,6 +71,15 @@ async function fixture() {
     set: (id, version, value) => defaults.set(id, version, value),
     choose,
     changed: () => {},
+    approve: async (request) => {
+      const granted = JSON.stringify([...grants]);
+      return {
+        signal: request.context.signal,
+        active: () =>
+          request.active() && JSON.stringify([...grants]) === granted,
+        release() {},
+      };
+    },
   });
   providers.register("example", [definition], [], new AbortController().signal);
   const add = (
@@ -174,14 +183,14 @@ describe("generic capability providers", () => {
   it("enforces consumer declarations, both parties' permissions and UI capability admission", async () => {
     const f = await fixture();
     const called = vi.fn(async () => null);
-    f.add("one", called, ["fs.read"]);
+    f.add("one", called, ["pal.fs.read"]);
     expect(f.available()).toBe(true);
     f.grants.set("caller", []);
-    expect(f.available()).toBe(false);
-    f.grants.set("caller", ["fs.read"]);
+    expect(f.available()).toBe(true); // Explicit provider approval can delegate the operation.
+    f.grants.set("caller", ["pal.fs.read"]);
     f.grants.set("one", []);
     expect(f.available()).toBe(false);
-    f.grants.set("one", ["fs.read"]);
+    f.grants.set("one", ["pal.fs.read"]);
     f.consumed.clear();
     expect(f.available()).toBe(false);
     f.consumed.add("caller");
@@ -217,7 +226,7 @@ describe("generic capability providers", () => {
           finish = resolve;
         }),
     );
-    const dispose = f.add("one", called, ["fs.read"]);
+    const dispose = f.add("one", called, ["pal.fs.read"]);
     const pending = f.run();
     const failure = expect(pending).rejects.toThrow();
     await vi.waitFor(() => expect(called).toHaveBeenCalled());
@@ -349,7 +358,7 @@ describe("generic capability providers", () => {
       [
         {
           id: "one.file-provider",
-          capability: "files.open",
+          capability: "pal.files.open",
           version: 1,
           title: "File viewer",
           command: "one.file",
@@ -399,30 +408,30 @@ it("migrates unversioned preferences without capability-specific mapping", async
     path,
     JSON.stringify({
       "example.preview": "one.provider",
-      "files.open": "pal.file-manager.panel",
+      "pal.files.open": "pal.file-manager.panel",
     }),
   );
   const defaults = new DefaultProviderStore(path);
   await defaults.initialize();
   expect(defaults.get("example.preview", 1)).toBe("one.provider");
-  expect(defaults.get("files.open", 1)).toBe("pal.file-manager.panel");
+  expect(defaults.get("pal.files.open", 1)).toBe("pal.file-manager.panel");
   expect(defaults.get("example.preview", 2)).toBeUndefined();
 });
 
 it("uses the same registration and dispatcher for a host-owned implementation", async () => {
   const f = await fixture();
   const definition = {
-    id: "host.preview",
+    id: "pal.host.preview",
     version: 1,
     title: "Host preview",
     inputSchema: { type: "object" },
   };
   const signal = new AbortController().signal;
   f.commands.register(
-    "host",
+    "pal.host",
     [
       {
-        id: "host.render",
+        id: "pal.host.render",
         title: "Host render",
         visibility: "public",
         requiredPermissions: [],
@@ -434,15 +443,15 @@ it("uses the same registration and dispatcher for a host-owned implementation", 
     true,
   );
   f.providers.register(
-    "host",
+    "pal.host",
     [definition],
     [
       {
-        id: "host.viewer",
+        id: "pal.host.viewer",
         capability: definition.id,
         version: 1,
         title: "Host viewer",
-        command: "host.render",
+        command: "pal.host.render",
       },
     ],
     signal,
@@ -451,10 +460,10 @@ it("uses the same registration and dispatcher for a host-owned implementation", 
   expect(
     f.providers.catalog(context()).find((item) => item.id === definition.id)
       ?.providers,
-  ).toEqual([{ id: "host.viewer", title: "Host viewer" }]);
+  ).toEqual([{ id: "pal.host.viewer", title: "Host viewer" }]);
   expect(
     await f.providers.execute(
-      "host",
+      "pal.host",
       definition.id,
       1,
       {},
@@ -469,13 +478,13 @@ it("rejects plugin registrations in trusted host namespaces", async () => {
   const f = await fixture();
   expect(() =>
     f.providers.register(
-      "files",
-      [{ ...definition, id: "files.fake" }],
+      "pal.files",
+      [{ ...definition, id: "pal.files.fake" }],
       [],
       new AbortController().signal,
     ),
   ).toThrow("reserved");
   expect(() =>
-    f.providers.register("host.fake", [], [], new AbortController().signal),
+    f.providers.register("pal.host.fake", [], [], new AbortController().signal),
   ).toThrow("reserved");
 });

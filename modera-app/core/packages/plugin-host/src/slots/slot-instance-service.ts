@@ -117,7 +117,7 @@ export class SlotInstanceService {
           ...source.context,
           signal: AbortSignal.any([
             source.context.signal,
-            ...(this.scopeSignal && source.owner !== "host"
+            ...(this.scopeSignal && source.owner !== "pal.host"
               ? [this.scopeSignal(source.owner, source.context.projectId ?? "")]
               : []),
           ]),

@@ -46,7 +46,6 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
   const root = await mkdtemp(join(tmpdir(), "df-mcp-install-"));
   const registry = new ToolRegistry(),
     path = join(root, "mcp.json");
-  const mcp = new McpService(path, registry);
   const plugins = new PluginService(
     join(root, "plugins.json"),
     join(root, "storage"),
@@ -54,6 +53,7 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
     [],
   );
   await plugins.initialize();
+  const mcp = new McpService(registry, plugins.config);
   const attachments = new AttachmentService(join(root, "attachments"));
   const extension = new ExtensionTools(
     new SkillInstaller(join(root, "skills"), plugins, attachments),
@@ -68,7 +68,7 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
   const executor = new ToolExecutor(
     registry,
     async () => true,
-    new Set(["network.fetch", "storage.write"]),
+    new Set(["pal.network.fetch", "pal.storage.write"]),
   );
   const context = {
     projectId: "p",
@@ -124,12 +124,12 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
     ).toBe("already_installed");
     expect(await mcp.list()).toHaveLength(1);
     await mcp.close();
-    restart = new McpService(path, registry);
+    restart = new McpService(registry, plugins.config);
     await restart.initialize();
     expect((await restart.list())[0]?.state).toBe("connected");
     await restart.disconnect(result.server.id);
     await restart.close();
-    restart = new McpService(path, registry);
+    restart = new McpService(registry, plugins.config);
     await restart.initialize();
     expect((await restart.list())[0]?.state).toBe("disconnected");
     // A failed new connection rolls its persisted config back.

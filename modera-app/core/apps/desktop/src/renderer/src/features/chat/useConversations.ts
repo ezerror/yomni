@@ -129,9 +129,9 @@ export function useConversations(
     const changed = () => {
       void refresh().catch((cause: unknown) => setError(String(cause)));
     };
-    window.addEventListener("modera:conversations-changed", changed);
+    window.addEventListener("pal.conversations-changed", changed);
     return () =>
-      window.removeEventListener("modera:conversations-changed", changed);
+      window.removeEventListener("pal.conversations-changed", changed);
   }, [refresh]);
 
   function newDraft(targetProjectId = projectId): void {

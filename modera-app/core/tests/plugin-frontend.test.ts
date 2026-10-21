@@ -98,7 +98,7 @@ it("runtime rejects undeclared frontend and preserves ordinary contributions", a
         ui: [
           {
             id: "example.ui.panel",
-            slot: "panel",
+            slot: "pal.ui.panel",
             frontend: "undeclared",
             requiredPermissions: [],
             render: async () => ({ title: "bad", children: [] }),

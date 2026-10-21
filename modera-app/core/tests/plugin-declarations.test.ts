@@ -58,7 +58,13 @@ it.each(keys)(
     );
     const value =
       key === "services"
-        ? { "example.declarations.legacy": { apiVersion: 1, methods: {} } }
+        ? {
+            "example.declarations.legacy": {
+              contract: "example.service",
+              apiVersion: 1,
+              methods: {},
+            },
+          }
         : [{}];
     runtime.add({
       manifest,
@@ -92,16 +98,16 @@ it.each(keys)(
   },
 );
 const slots: PluginUiContribution["slot"][] = [
-  "panel",
-  "workbench",
-  "conversation.before-composer",
-  "conversation.header",
-  "conversation.composer",
-  "composer.environment",
-  "conversation.stage",
-  "window.overlay",
-  "tool.result",
-  "tool.approval",
+  "pal.ui.panel",
+  "pal.ui.workbench",
+  "pal.conversation.before-composer",
+  "pal.conversation.header",
+  "pal.conversation.composer",
+  "pal.composer.environment",
+  "pal.conversation.stage",
+  "pal.window.overlay",
+  "pal.tool.result",
+  "pal.tool.approval",
 ];
 it.each(slots)("requires the exact UI slot declaration for %s", (slot) => {
   const contributions: PluginContributions = {
@@ -136,16 +142,35 @@ it("publishes no declared commands when another contribution is undeclared", asy
       ...manifest,
       contributions: ["commands"],
       declarations: {
-        provides: { commands: [{ id: manifest.id + ".run", title: "Run" }] },
+        provides: {
+          commands: [
+            {
+              id: manifest.id + ".run",
+              title: "Run",
+              requiredPermissions: [],
+              inputSchema: { type: "object" },
+              accountMenu: { title: "Run" },
+            },
+          ],
+        },
       },
     },
     load: async () => ({
       activate: async () => ({
-        commands: [{ id: manifest.id + ".run", title: "Run", execute }],
+        commands: [
+          {
+            id: manifest.id + ".run",
+            title: "Run",
+            run: execute,
+            requiredPermissions: [],
+            inputSchema: { type: "object" },
+            accountMenu: { title: "Run" },
+          },
+        ],
         ui: [
           {
             id: manifest.id + ".card",
-            slot: "conversation.header",
+            slot: "pal.conversation.header",
             requiredPermissions: [],
             render: async () => ({ title: "Card", children: [] }),
           },
@@ -177,12 +202,31 @@ it("activates declared commands, executes them and revokes them on disable", asy
       ...manifest,
       contributions: ["commands"],
       declarations: {
-        provides: { commands: [{ id: manifest.id + ".run", title: "Run" }] },
+        provides: {
+          commands: [
+            {
+              id: manifest.id + ".run",
+              title: "Run",
+              requiredPermissions: [],
+              inputSchema: { type: "object" },
+              accountMenu: { title: "Run" },
+            },
+          ],
+        },
       },
     },
     load: async () => ({
       activate: async () => ({
-        commands: [{ id: manifest.id + ".run", title: "Run", execute }],
+        commands: [
+          {
+            id: manifest.id + ".run",
+            title: "Run",
+            run: execute,
+            requiredPermissions: [],
+            inputSchema: { type: "object" },
+            accountMenu: { title: "Run" },
+          },
+        ],
       }),
     }),
   });
@@ -214,9 +258,9 @@ it.each([false, true])(
     runtime.add({
       manifest: {
         ...manifest,
-        extensions: declared ? ["conversation.header"] : ["panel"],
+        extensions: declared ? ["pal.conversation.header"] : ["pal.ui.panel"],
         declarations: {
-          provides: { ui: [{ id, slot: "conversation.header" }] },
+          provides: { ui: [{ id, slot: "pal.conversation.header" }] },
         },
       },
       load: async () => ({
@@ -224,7 +268,7 @@ it.each([false, true])(
           ui: [
             {
               id,
-              slot: "conversation.header",
+              slot: "pal.conversation.header",
               requiredPermissions: [],
               render,
             },
@@ -341,11 +385,16 @@ it.each(["absent", "changed", "duplicate", "missing"])(
 );
 it("accepts all eleven UI declarations and rejects duplicates and unknown contributions", () => {
   expect(
-    parsePluginManifest({ ...manifest, extensions: [...slots, "settings"] })
-      .extensions,
+    parsePluginManifest({
+      ...manifest,
+      extensions: [...slots, "pal.ui.settings"],
+    }).extensions,
   ).toHaveLength(11);
   expect(() =>
-    parsePluginManifest({ ...manifest, extensions: ["panel", "panel"] }),
+    parsePluginManifest({
+      ...manifest,
+      extensions: ["pal.ui.panel", "pal.ui.panel"],
+    }),
   ).toThrow("extensions");
   expect(() =>
     parsePluginManifest({
@@ -375,7 +424,7 @@ it("requires dedicated catalogs rather than accepting similarly named UI declara
   for (const key of ["tools", "skills", "settings"] as const)
     expect(() =>
       validateContributionDeclarations(
-        { ...manifest, extensions: ["settings"] },
+        { ...manifest, extensions: ["pal.ui.settings"] },
         { [key]: contributions[key] },
       ),
     ).toThrow(`Undeclared contribution: ${key}`);
@@ -413,7 +462,11 @@ it("accepts advertised contract services and separately declared legacy services
   expect(() =>
     validateContributionDeclarations(
       { ...manifest, contributions: ["services"] },
-      { services: { [name]: { apiVersion: 1, methods: {} } } },
+      {
+        services: {
+          [name]: { contract: "example.service", apiVersion: 1, methods: {} },
+        },
+      },
     ),
   ).not.toThrow();
 });
@@ -423,7 +476,7 @@ it.each(["inherited", "non-enumerable", "getter"])(
     const ui = [
       {
         id: manifest.id + ".card",
-        slot: "conversation.header",
+        slot: "pal.conversation.header",
         requiredPermissions: [],
         render: vi.fn(async () => ({ title: "Card", children: [] })),
       },

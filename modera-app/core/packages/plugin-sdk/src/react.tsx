@@ -13,7 +13,7 @@ import type {
 
 /** React is bundled with the plugin; this module never imports host renderer code. */
 export const frontend = (): PluginFrontendApi =>
-  (window as unknown as { moderaPlugin: PluginFrontendApi }).moderaPlugin;
+  (window as unknown as { palPlugin: PluginFrontendApi }).palPlugin;
 export function mountPlugin(
   component: React.ReactNode,
   element = document.getElementById("root"),

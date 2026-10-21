@@ -1,6 +1,9 @@
 import { open } from "node:fs/promises";
 import { isAbsolute, relative } from "node:path";
-import { imagePath, imageReferencePath } from "../plugins/image-generation";
+import {
+  imagePath,
+  imageReferencePath,
+} from "../infrastructure/image-artifacts";
 import { readExactFile } from "../infrastructure/read-exact-file";
 import { registerModelIpc } from "./register-model-ipc";
 import type { AttachmentService } from "../extensions/attachment-service";

@@ -89,7 +89,7 @@ export class PageContainers {
       },
       send: (state) => {
         if (!entry.view.webContents.isDestroyed())
-          entry.view.webContents.send("frontend:web-changed", state);
+          entry.view.webContents.send("pal.frontend.web-changed", state);
       },
       tab: (close, title) => this.surfaces.pageTab(entry, close, title),
       prepare: async (resources) =>

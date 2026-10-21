@@ -15,7 +15,7 @@ export const defaultOrganization: SidebarOrganization = {
   projectSections: {},
 };
 const key = "modera.sidebar.organization";
-const changeEvent = "modera:sidebar-organization";
+const changeEvent = "pal.sidebar-organization";
 
 export function parseOrganization(raw: string | null): SidebarOrganization {
   try {

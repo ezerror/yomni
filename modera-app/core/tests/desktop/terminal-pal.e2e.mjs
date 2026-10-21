@@ -228,7 +228,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.dispatchEvent(
-        new CustomEvent("modera:notification-panel", {
+        new CustomEvent("pal.notification-panel", {
           detail: { id: "pal.terminal.panel", sessionId, resource: "manual-b" },
         }),
       ),
@@ -300,7 +300,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.dispatchEvent(
-        new CustomEvent("modera:notification-panel", {
+        new CustomEvent("pal.notification-panel", {
           detail: {
             id: "pal.terminal.panel",
             sessionId,
@@ -332,7 +332,7 @@ try {
   await page.evaluate(
     (sessionId) =>
       window.dispatchEvent(
-        new CustomEvent("modera:notification-panel", {
+        new CustomEvent("pal.notification-panel", {
           detail: {
             id: "pal.terminal.panel",
             sessionId,

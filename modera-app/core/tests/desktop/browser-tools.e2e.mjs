@@ -79,7 +79,7 @@ try {
       models: ["fixture"],
       apiKey: "fixture",
     });
-    for (const id of ["modera.browser", "modera.websearch"]) {
+    for (const id of ["pal.browser", "modera.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,
@@ -107,7 +107,7 @@ try {
           .filter((wc) => wc.getURL().includes("settings.html"))) {
           try {
             return await wc.executeJavaScript(
-              `(async()=>{const s=await window.moderaPlugin.snapshot();return {text:document.body.innerText,busy:[...document.querySelectorAll("button")].some(b=>b.disabled),slot:s.slot,enabled:s.view.data.enabled}})()`,
+              `(async()=>{const s=await window.palPlugin.snapshot();return {text:document.body.innerText,busy:[...document.querySelectorAll("button")].some(b=>b.disabled),slot:s.slot,enabled:s.view.data.enabled}})()`,
             );
           } catch {}
         }

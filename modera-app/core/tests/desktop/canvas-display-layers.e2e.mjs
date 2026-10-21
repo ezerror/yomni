@@ -183,7 +183,7 @@ try {
       () =>
         frame.evaluate(
           async () =>
-            (await window.moderaPlugin.snapshot()).view.data.nodeSummaries?.[0]
+            (await window.palPlugin.snapshot()).view.data.nodeSummaries?.[0]
               ?.summary.kind,
         ),
       { timeout: 80000 },
@@ -215,7 +215,7 @@ try {
     "FULL_END_MARKER",
   );
   await page.screenshot({ path: join(artifacts, "native-full-details.png") });
-  const snapshot = await frame.evaluate(() => window.moderaPlugin.snapshot());
+  const snapshot = await frame.evaluate(() => window.palPlugin.snapshot());
   const original = await page.evaluate(
     (id) => window.modera.conversations.get(id),
     snapshot.view.data.transcripts[0].sessionId,

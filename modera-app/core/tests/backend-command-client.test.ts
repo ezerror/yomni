@@ -7,7 +7,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
   const activation = new AbortController();
   const registry = new CommandRegistry(
     () => true,
-    () => ["process.spawn"],
+    () => ["pal.process.spawn"],
   );
   const context = {
     projectId: "p",
@@ -33,7 +33,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["process.spawn"],
+        requiredPermissions: ["pal.process.spawn"],
         run: () => "started",
       },
     ],
@@ -48,7 +48,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
         title: "read",
         readOnly: true,
         inputSchema: { type: "object" },
-        requiredPermissions: ["process.spawn"],
+        requiredPermissions: ["pal.process.spawn"],
         run: (_, execution) =>
           commands({ ...execution.context }).execute("pal.process.start", {}),
       },
@@ -88,7 +88,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       name: "Task",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["process.spawn"],
+      permissions: ["pal.process.spawn"],
     },
     load: async () => ({
       activate: async (context) => {
@@ -128,7 +128,7 @@ it("managed backend commands survive closing the source tool channel, then revok
         visibility: "public",
         readOnly: true,
         inputSchema: { type: "object" },
-        requiredPermissions: ["process.spawn"],
+        requiredPermissions: ["pal.process.spawn"],
         run: () => "still-running",
       },
     ],
@@ -161,7 +161,7 @@ it("rolls back a host resource when cancellation wins before result delivery", a
   const settled = vi.fn();
   const registry = new CommandRegistry(
     () => true,
-    () => ["process.spawn"],
+    () => ["pal.process.spawn"],
   );
   registry.register(
     "pal.process",
@@ -171,7 +171,7 @@ it("rolls back a host resource when cancellation wins before result delivery", a
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["process.spawn"],
+        requiredPermissions: ["pal.process.spawn"],
         run: (_, execution) => {
           execution.onResult!(settled);
           queueMicrotask(() => source.abort());

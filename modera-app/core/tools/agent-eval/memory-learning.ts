@@ -132,11 +132,11 @@ async function main() {
         storagePath: join(directory, scenario.id),
         signal: controller.signal,
         grantedPermissions: new Set([
-          "storage.read",
-          "storage.write",
-          "workspace.read",
-          "runs.observe",
-          "models.generate",
+          "pal.storage.read",
+          "pal.storage.write",
+          "pal.fs.read",
+          "pal.runs.observe",
+          "pal.models.generate",
         ]),
         config: {
           read: async () => ({

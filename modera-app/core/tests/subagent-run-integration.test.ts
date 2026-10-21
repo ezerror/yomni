@@ -68,7 +68,7 @@ async function harness(
       title: "Read",
       description: "Read fixture",
       inputSchema: { type: "object" },
-      requiredPermissions: ["workspace.read"],
+      requiredPermissions: ["pal.fs.read"],
     },
     execute: read,
   });
@@ -78,7 +78,7 @@ async function harness(
       title: "Write",
       description: "Write fixture",
       inputSchema: { type: "object" },
-      requiredPermissions: ["workspace.write"],
+      requiredPermissions: ["pal.fs.write"],
     },
     execute: write,
   });
@@ -89,9 +89,9 @@ async function harness(
     registry,
     approvals,
     new Set<PluginPermission>([
-      "runs.delegate",
-      "workspace.read",
-      "workspace.write",
+      "pal.runs.delegate",
+      "pal.fs.read",
+      "pal.fs.write",
     ]),
   );
   let release!: () => void;

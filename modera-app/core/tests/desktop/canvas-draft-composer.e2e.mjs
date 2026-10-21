@@ -334,13 +334,13 @@ try {
       localStorage.setItem("modera.theme", JSON.stringify({ ...stored, mode }));
       document.documentElement.dataset.theme = mode;
       await window.modera.app.setTheme(mode);
-      window.dispatchEvent(new Event("modera:theme-change"));
+      window.dispatchEvent(new Event("pal.theme-change"));
     }, mode);
     await expect
       .poll(async () => {
         try {
-          return (await frame.evaluate(() => window.moderaPlugin.snapshot()))
-            .theme.mode;
+          return (await frame.evaluate(() => window.palPlugin.snapshot())).theme
+            .mode;
         } catch (error) {
           if (String(error).includes("Native composer frame hidden"))
             return "waiting";
@@ -460,14 +460,14 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .references.length,
     )
     .toBe(0);
   await expect(frame.locator(".cv-turn")).toHaveCount(2);
   assert.equal(requests.length, beforeStructural);
   const before = requests.length;
-  const state = await frame.evaluate(() => window.moderaPlugin.snapshot());
+  const state = await frame.evaluate(() => window.palPlugin.snapshot());
   stage = "drag-to-inline-draft";
   const source = await frame
     .locator(".cv-turn .react-flow__handle-bottom")
@@ -489,7 +489,7 @@ try {
   assert.equal(requests.length, before);
   await expect(page.locator(".native-detail-shell")).toBeHidden();
   let draftBefore = await frame.evaluate(
-    async () => (await window.moderaPlugin.snapshot()).view.data.drafts[0],
+    async () => (await window.palPlugin.snapshot()).view.data.drafts[0],
   );
   stage = "draft-execution-settings";
   const canvasSettingsBefore = await page.evaluate(() =>
@@ -633,7 +633,7 @@ try {
     .poll(async () => {
       try {
         const current = (
-          await frame.evaluate(() => window.moderaPlugin.snapshot())
+          await frame.evaluate(() => window.palPlugin.snapshot())
         ).view.data.drafts[0];
         return (
           current.revision > draftBefore.revision &&
@@ -646,8 +646,8 @@ try {
       }
     })
     .toBe(true);
-  draftBefore = (await frame.evaluate(() => window.moderaPlugin.snapshot()))
-    .view.data.drafts[0];
+  draftBefore = (await frame.evaluate(() => window.palPlugin.snapshot())).view
+    .data.drafts[0];
   await expect(page.locator(".composer-workbench-slot textarea")).toHaveValue(
     "PERSISTED_DRAFT_QUESTION",
   );
@@ -768,7 +768,7 @@ try {
   );
   stage = "narrow-draft-composer";
   const narrowDraftBefore = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.drafts[0];
   const narrowRequestsBefore = requests.length;
   for (const theme of ["light", "dark"]) {
@@ -840,7 +840,7 @@ try {
   await changeToolbarTheme("light");
   await frame.locator(".react-flow__controls-fitview").click();
   assert.deepEqual(
-    (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+    (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
       .drafts[0],
     narrowDraftBefore,
   );
@@ -874,7 +874,7 @@ try {
     "PERSISTED_DRAFT_QUESTION",
   );
   const reopenedDraft = await frame.evaluate(
-    async () => (await window.moderaPlugin.snapshot()).view.data.drafts[0],
+    async () => (await window.palPlugin.snapshot()).view.data.drafts[0],
   );
   assert.deepEqual(reopenedDraft, draftBefore);
   assert.equal(requests.length, before);
@@ -892,7 +892,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .canvasId,
     )
     .not.toBe(state.view.data.canvasId);
@@ -911,7 +911,7 @@ try {
   );
   assert.deepEqual(
     await frame.evaluate(
-      async () => (await window.moderaPlugin.snapshot()).view.data.drafts[0],
+      async () => (await window.palPlugin.snapshot()).view.data.drafts[0],
     ),
     draftBefore,
   );
@@ -936,7 +936,7 @@ try {
     .poll(async () => {
       automaticPositionsBefore = await displayedTurnPositions();
       const positions = (
-        await frame.evaluate(() => window.moderaPlugin.snapshot())
+        await frame.evaluate(() => window.palPlugin.snapshot())
       ).view.data.positions;
       return (
         automaticPositionsBefore.length === 2 &&
@@ -952,7 +952,7 @@ try {
     })
     .toBe(true);
   const persistedAutomaticBefore = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.positions
     .filter((position) =>
       automaticPositionsBefore.some((display) => display.id === position.id),
@@ -998,7 +998,7 @@ try {
     })
     .toBe(true);
   const persistedAutomaticAfter = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.positions
     .filter((position) =>
       automaticPositionsBefore.some((display) => display.id === position.id),
@@ -1030,7 +1030,7 @@ try {
   );
   assert.deepEqual(
     await frame.evaluate(
-      async () => (await window.moderaPlugin.snapshot()).view.data.drafts[0],
+      async () => (await window.palPlugin.snapshot()).view.data.drafts[0],
     ),
     draftBefore,
   );
@@ -1155,7 +1155,7 @@ try {
     .poll(() =>
       frame.evaluate(
         async () =>
-          (await window.moderaPlugin.snapshot()).view.data.drafts[0].sources
+          (await window.palPlugin.snapshot()).view.data.drafts[0].sources
             .length,
       ),
     )
@@ -1254,13 +1254,11 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].revision,
     )
     .toBe(draftBefore.revision + 4);
-  const excludedState = await frame.evaluate(() =>
-    window.moderaPlugin.snapshot(),
-  );
+  const excludedState = await frame.evaluate(() => window.palPlugin.snapshot());
   const excludedReference =
     excludedState.view.conversationView.composerDrafts[0].reference;
   await writeFile(
@@ -1291,7 +1289,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].revision,
     )
     .toBe(draftBefore.revision + 5);
@@ -1302,7 +1300,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].sources.length,
     )
     .toBe(1);
@@ -1368,7 +1366,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].sources.length,
     )
     .toBe(2);
@@ -1484,7 +1482,7 @@ try {
   assert.equal(requests.length, startedRequests);
   await expect(frame.locator(".cv-turn")).toHaveCount(3);
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
-  const after = await frame.evaluate(() => window.moderaPlugin.snapshot());
+  const after = await frame.evaluate(() => window.palPlugin.snapshot());
   assert.equal(after.view.data.canvasId, state.view.data.canvasId);
   const created = after.view.data.transcripts.find(
     (item) => item.sessionId !== state.conversation.sessionId,
@@ -1546,7 +1544,7 @@ try {
   const cancelledId = "33333333-3333-4333-8333-333333333333";
   await frame.evaluate(
     async ({ id, draft, canvasId }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
           canvasId,
@@ -1692,8 +1690,8 @@ try {
   await expect.poll(storedDraft).toBe(false);
   assert.equal(requests.length, beforeCancel);
   await frame.evaluate(async () =>
-    window.moderaPlugin.requestConversation({
-      workspaceKey: (await window.moderaPlugin.snapshot()).view.data.canvasId,
+    window.palPlugin.requestConversation({
+      workspaceKey: (await window.palPlugin.snapshot()).view.data.canvasId,
       content: "BACKGROUND_RUNNING_QUESTION",
       references: [],
     }),
@@ -1740,7 +1738,7 @@ try {
     JSON.stringify({ preservedDraftTurn, draftBefore }),
   );
   const persistedPlacement = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.positions.find((item) => item.id === position.id);
   assert.deepEqual(
     { x: persistedPlacement.x, y: persistedPlacement.y },
@@ -1886,10 +1884,10 @@ try {
   const unrelatedId = "88888888-8888-4888-8888-888888888888";
   await frame.evaluate(
     async (id) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
-          canvasId: (await window.moderaPlugin.snapshot()).view.data.canvasId,
+          canvasId: (await window.palPlugin.snapshot()).view.data.canvasId,
           draftId: id,
           x: 500,
           y: 600,
@@ -1928,11 +1926,11 @@ try {
   assert.equal(requests.length, requestsWhileRunning);
   stage = "material-to-native-draft";
   const materialId = await frame.evaluate(async (canvasId) => {
-    await window.moderaPlugin.action(
+    await window.palPlugin.action(
       "materials.auto",
       JSON.stringify({ canvasId, enabled: false }),
     );
-    const files = await window.moderaPlugin.materials.upload([
+    const files = await window.palPlugin.materials.upload([
       {
         name: "draft-evidence.txt",
         bytes: new TextEncoder().encode(
@@ -1940,7 +1938,7 @@ try {
         ),
       },
     ]);
-    await window.moderaPlugin.action(
+    await window.palPlugin.action(
       "materials.add",
       JSON.stringify({
         canvasId,
@@ -2039,7 +2037,7 @@ try {
   await expect(frame.locator(".cv-turn")).toHaveCount(beforeMaterialNodes + 1);
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   const materialResult = await frame.evaluate(() =>
-    window.moderaPlugin.snapshot(),
+    window.palPlugin.snapshot(),
   );
   const materialSession = materialResult.view.data.transcripts.find((item) =>
     item.messages.some(
@@ -2097,7 +2095,7 @@ try {
   stage = "removed-material-rejects-send";
   await frame.evaluate(
     async ({ canvasId, materialId }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
           canvasId,
@@ -2143,7 +2141,7 @@ try {
   assert.ok(sourceBounds.contained);
   assert.ok(sourceBounds.overflow <= 1);
   const removedEvidence = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.materialDifferences;
   assert.ok(
     removedEvidence.some(
@@ -2182,16 +2180,16 @@ try {
       format === "pdf" ? materialPdf(evidence) : await materialDocx(evidence);
     const source = await frame.evaluate(
       async ({ name, bytes, canvasId, x, manual }) => {
-        const [file] = await window.moderaPlugin.materials.upload([
+        const [file] = await window.palPlugin.materials.upload([
           { name, bytes: new Uint8Array(bytes) },
         ]);
-        await window.moderaPlugin.action(
+        await window.palPlugin.action(
           "materials.add",
           JSON.stringify({ canvasId, attachmentIds: [file.id], x, y: 1100 }),
         );
-        const extraction = await window.moderaPlugin.materials.extract(file.id);
+        const extraction = await window.palPlugin.materials.extract(file.id);
         const draftId = crypto.randomUUID();
-        await window.moderaPlugin.action(
+        await window.palPlugin.action(
           "drafts.create",
           JSON.stringify({
             canvasId,
@@ -2246,7 +2244,7 @@ try {
         .poll(
           async () =>
             (
-              await frame.evaluate(() => window.moderaPlugin.snapshot())
+              await frame.evaluate(() => window.palPlugin.snapshot())
             ).view.data.drafts.find((item) => item.id === source.draftId)
               ?.mentions?.length ?? 0,
         )
@@ -2254,7 +2252,7 @@ try {
       await expect(fileInput).toBeEnabled();
     }
     const materialMention = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data.drafts.find((item) => item.id === source.draftId);
     assert.equal(materialMention.revision, 1);
     assert.equal(materialMention.mentions[0].introduced, format !== "pdf");
@@ -2276,14 +2274,14 @@ try {
       .poll(
         async () =>
           (
-            await frame.evaluate(() => window.moderaPlugin.snapshot())
+            await frame.evaluate(() => window.palPlugin.snapshot())
           ).view.data.drafts.find((item) => item.id === source.draftId)
             ?.mentions?.length ?? -1,
       )
       .toBe(0);
     await expect(fileInput).toBeEnabled();
     const materialAfterRemove = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data.drafts.find((item) => item.id === source.draftId);
     assert.deepEqual(
       materialAfterRemove.sources,
@@ -2312,7 +2310,7 @@ try {
       .poll(
         async () =>
           (
-            await frame.evaluate(() => window.moderaPlugin.snapshot())
+            await frame.evaluate(() => window.palPlugin.snapshot())
           ).view.data.drafts.find((item) => item.id === source.draftId)
             ?.mentions?.length ?? 0,
       )
@@ -2336,7 +2334,7 @@ try {
     assert.equal(requests.length, before + 1);
     const payload = JSON.stringify(requests.at(-1).messages);
     assert.equal(payload.split(evidence).length - 1, 1);
-    const result = (await frame.evaluate(() => window.moderaPlugin.snapshot()))
+    const result = (await frame.evaluate(() => window.palPlugin.snapshot()))
       .view.data;
     const transcript = result.transcripts.find((item) =>
       item.messages.some((message) => message.inputText === question),
@@ -2392,7 +2390,7 @@ try {
   }
   stage = "immutable-multi-source-execution-snapshot";
   const snapshotSources = await frame.evaluate(async () => {
-    const view = (await window.moderaPlugin.snapshot()).view;
+    const view = (await window.palPlugin.snapshot()).view;
     const messages = view.data.transcripts.flatMap((transcript) =>
       transcript.messages
         .filter((message) => message.role === "user")
@@ -2416,7 +2414,7 @@ try {
   });
   await frame.evaluate(
     async ({ canvasId, a, b }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
           canvasId,
@@ -2448,10 +2446,9 @@ try {
       capturedRequest.includes("ORIGINAL_ANSWER_EVIDENCE"),
   );
   const rejectedEdit = await frame.evaluate(async ({ canvasId, a, b }) => {
-    const references = (await window.moderaPlugin.snapshot()).view.data
-      .references;
+    const references = (await window.palPlugin.snapshot()).view.data.references;
     try {
-      await window.moderaPlugin.action(
+      await window.palPlugin.action(
         "references.set",
         JSON.stringify({
           canvasId,
@@ -2475,7 +2472,7 @@ try {
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await frame.evaluate(
     async ({ canvasId }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
           canvasId,
@@ -2503,7 +2500,7 @@ try {
   heldResponse = undefined;
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   const snapshotResult = await frame.evaluate(() =>
-    window.moderaPlugin.snapshot(),
+    window.palPlugin.snapshot(),
   );
   const snapshotTurn = snapshotResult.view.data.transcripts
     .flatMap((transcript) => transcript.messages)
@@ -2517,7 +2514,7 @@ try {
     stage = `historical-selection-staging-${mode}`;
     const beforeSelection = requests.length;
     const canvasBeforeSelection = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data.canvasId;
     const sessionsBeforeSelection = await page.evaluate(() =>
       window.modera.conversations.list("default"),
@@ -2552,9 +2549,8 @@ try {
     await expect(frame.locator(".cv-draft")).toHaveCount(1);
     const stagedInput = page.locator(".composer-workbench-slot textarea");
     await expect(stagedInput).toHaveValue(/ORIGINAL_ANSWER_EVIDENCE/);
-    const stagedView = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
-    ).view;
+    const stagedView = (await frame.evaluate(() => window.palPlugin.snapshot()))
+      .view;
     assert.equal(stagedView.data.canvasId, canvasBeforeSelection);
     assert.deepEqual(stagedView.data.drafts[0].sources, [
       { source: snapshotSources.a, depth: "full", excluded: false },
@@ -2602,7 +2598,7 @@ try {
   assert.ok(JSON.stringify(requests.at(-1)).includes("SOURCE_QUESTION_A"));
   assert.ok(!JSON.stringify(requests.at(-1)).includes("SOURCE_QUESTION_B"));
   const historicalView = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   assert.equal(historicalView.data.canvasId, snapshotSources.canvasId);
   const historicalSession = historicalView.data.transcripts.find((transcript) =>
@@ -2667,7 +2663,7 @@ try {
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeExplanation + 1);
   const explanationView = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   assert.equal(explanationView.data.canvasId, snapshotSources.canvasId);
   assert.equal(explanationView.data.drafts.length, 0);
@@ -2726,7 +2722,7 @@ try {
     frame.locator('.react-flow__edge[data-id^="draft-reference:"]'),
   ).toHaveCount(2);
   const selectionView = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   assert.equal(selectionView.data.canvasId, snapshotSources.canvasId);
   assert.deepEqual(
@@ -2747,7 +2743,7 @@ try {
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeSelectionRequests + 1);
   const selectionResult = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   const selectionSession = selectionResult.data.transcripts.find((transcript) =>
     transcript.messages.some(
@@ -2775,7 +2771,7 @@ try {
   const beforeDifferenceRequests = requests.length;
   await frame.evaluate(
     async ({ canvasId, references, target }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "references.set",
         JSON.stringify({
           canvasId,
@@ -2805,7 +2801,7 @@ try {
   );
   assert.equal(requests.length, beforeDifferenceRequests);
   const changedTopology = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.contextDifferences;
   assert.ok(
     changedTopology.some(
@@ -2821,7 +2817,7 @@ try {
   });
   await frame.evaluate(
     async ({ canvasId, references }) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "references.set",
         JSON.stringify({ canvasId, references }),
       ),
@@ -2871,7 +2867,7 @@ try {
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeCompiledEdit + 1);
   const editedNativeView = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   const editedNativeSession = editedNativeView.data.transcripts.find(
     (transcript) =>
@@ -2952,7 +2948,7 @@ try {
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeRegenerate + 1);
   const regeneratedView = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view;
   const regeneratedSession = regeneratedView.data.transcripts.find(
     (transcript) =>
@@ -2982,9 +2978,8 @@ try {
         : "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     await frame.evaluate(
       async ({ draftId, mode }) => {
-        const canvasId = (await window.moderaPlugin.snapshot()).view.data
-          .canvasId;
-        await window.moderaPlugin.action(
+        const canvasId = (await window.palPlugin.snapshot()).view.data.canvasId;
+        await window.palPlugin.action(
           "drafts.create",
           JSON.stringify({
             canvasId,
@@ -3033,7 +3028,7 @@ try {
     await expect(page.locator(".tool-approval")).toHaveCount(0);
     assert.equal(requests.length, beforeInteraction + 1);
     const pendingView = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data;
     const pendingReceipt = pendingView.draftReceipts.find(
       (item) => item.draftId === draftId,
@@ -3127,7 +3122,7 @@ try {
       1,
     );
     const finishedView = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data;
     assert.equal(finishedView.canvasId, regeneratedView.data.canvasId);
     assert.equal(
@@ -3155,7 +3150,7 @@ try {
     const before = requests.length;
     await frame.evaluate(
       async (input) =>
-        window.moderaPlugin.action("drafts.create", JSON.stringify(input)),
+        window.palPlugin.action("drafts.create", JSON.stringify(input)),
       {
         canvasId: regeneratedView.data.canvasId,
         draftId,
@@ -3187,7 +3182,7 @@ try {
     ).toBeDisabled();
     assert.equal(requests.length, before + 1);
     const pendingView = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data;
     const receipt = pendingView.draftReceipts.find(
       (item) => item.draftId === draftId,
@@ -3257,9 +3252,8 @@ try {
       ).length,
       1,
     );
-    const finished = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
-    ).view.data;
+    const finished = (await frame.evaluate(() => window.palPlugin.snapshot()))
+      .view.data;
     assert.equal(finished.canvasId, regeneratedView.data.canvasId);
     assert.equal(
       finished.draftReceipts.find((item) => item.draftId === draftId).sessionId,
@@ -3317,10 +3311,10 @@ try {
   const attachmentDraftId = "fefefefe-fefe-4efe-8efe-fefefefefefe";
   await frame.evaluate(
     async (draftId) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
-          canvasId: (await window.moderaPlugin.snapshot()).view.data.canvasId,
+          canvasId: (await window.palPlugin.snapshot()).view.data.canvasId,
           draftId,
           x: 1700,
           y: 1900,
@@ -3395,7 +3389,7 @@ try {
   );
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   const attachmentReceipt = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.draftReceipts.find((item) => item.draftId === attachmentDraftId);
   assert.ok(attachmentReceipt);
   const attachmentConversation = await page.evaluate(
@@ -3504,13 +3498,13 @@ try {
     );
     document.documentElement.dataset.theme = "dark";
     await window.modera.app.setTheme("dark");
-    window.dispatchEvent(new Event("modera:theme-change"));
+    window.dispatchEvent(new Event("pal.theme-change"));
   });
   await expect
     .poll(async () => {
       try {
-        return (await frame.evaluate(() => window.moderaPlugin.snapshot()))
-          .theme.mode;
+        return (await frame.evaluate(() => window.palPlugin.snapshot())).theme
+          .mode;
       } catch (error) {
         if (String(error).includes("Native composer frame hidden"))
           return "waiting-for-layout";
@@ -3580,10 +3574,10 @@ try {
   const revokedDraftId = "abababab-abab-4bab-8bab-abababababab";
   await frame.evaluate(
     async (draftId) =>
-      window.moderaPlugin.action(
+      window.palPlugin.action(
         "drafts.create",
         JSON.stringify({
-          canvasId: (await window.moderaPlugin.snapshot()).view.data.canvasId,
+          canvasId: (await window.palPlugin.snapshot()).view.data.canvasId,
           draftId,
           x: 2200,
           y: 2500,
@@ -3598,7 +3592,7 @@ try {
     .locator(".composer-workbench-slot textarea")
     .fill("PRESERVED_AFTER_PLUGIN_REVOCATION");
   const revocationBefore = await frame.evaluate(() =>
-    window.moderaPlugin.snapshot(),
+    window.palPlugin.snapshot(),
   );
   const revokedReference =
     revocationBefore.view.conversationView.composerDrafts.find(
@@ -3663,7 +3657,7 @@ try {
     "PRESERVED_AFTER_PLUGIN_REVOCATION",
   );
   const revocationAfter = await frame.evaluate(() =>
-    window.moderaPlugin.snapshot(),
+    window.palPlugin.snapshot(),
   );
   assert.equal(
     revocationAfter.view.data.canvasId,
@@ -3716,7 +3710,7 @@ try {
       .poll(
         async () =>
           (
-            await frame.evaluate(() => window.moderaPlugin.snapshot())
+            await frame.evaluate(() => window.palPlugin.snapshot())
           ).view.data.drafts.find((item) => item.id === revokedDraftId)?.sources
             .length,
       )
@@ -3725,7 +3719,7 @@ try {
   }
   assert.equal(requests.length, mentionBeforeRequests);
   const mentionDraft = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.drafts.find((item) => item.id === revokedDraftId);
   assert.equal(mentionDraft.revision, 1);
   assert.equal(mentionDraft.mentions.length, 1);
@@ -3749,7 +3743,7 @@ try {
     .poll(
       async () =>
         (
-          await frame.evaluate(() => window.moderaPlugin.snapshot())
+          await frame.evaluate(() => window.palPlugin.snapshot())
         ).view.data.drafts.find((item) => item.id === revokedDraftId)?.sources
           .length,
     )
@@ -3763,9 +3757,9 @@ try {
   // Set up an existing manual graph root, then exercise the standard mention UI again.
   await frame.evaluate(
     async ({ draftId, source }) => {
-      const data = (await window.moderaPlugin.snapshot()).view.data,
+      const data = (await window.palPlugin.snapshot()).view.data,
         draft = data.drafts.find((item) => item.id === draftId);
-      await window.moderaPlugin.action(
+      await window.palPlugin.action(
         "drafts.patch",
         JSON.stringify({
           canvasId: data.canvasId,
@@ -3794,14 +3788,14 @@ try {
       .poll(
         async () =>
           (
-            await frame.evaluate(() => window.moderaPlugin.snapshot())
+            await frame.evaluate(() => window.palPlugin.snapshot())
           ).view.data.drafts.find((item) => item.id === revokedDraftId)
             ?.mentions.length,
       )
       .toBe(1);
     await expect(mentionInput).toBeEnabled();
     const data = (
-      await frame.evaluate(() => window.moderaPlugin.snapshot())
+      await frame.evaluate(() => window.palPlugin.snapshot())
     ).view.data.drafts.find((item) => item.id === revokedDraftId);
     assert.deepEqual(data.sources, [
       { source: mentionSource, depth: "node", excluded: false },
@@ -3815,13 +3809,13 @@ try {
         .poll(
           async () =>
             (
-              await frame.evaluate(() => window.moderaPlugin.snapshot())
+              await frame.evaluate(() => window.palPlugin.snapshot())
             ).view.data.drafts.find((item) => item.id === revokedDraftId)
               ?.mentions.length,
         )
         .toBe(0);
       const retained = (
-        await frame.evaluate(() => window.moderaPlugin.snapshot())
+        await frame.evaluate(() => window.palPlugin.snapshot())
       ).view.data.drafts.find((item) => item.id === revokedDraftId);
       assert.deepEqual(retained.sources, [
         { source: mentionSource, depth: "node", excluded: false },
@@ -3876,7 +3870,7 @@ try {
   const mentionRequest = JSON.stringify(requests.at(-1));
   assert.equal(mentionRequest.split("ORIGINAL_ANSWER_EVIDENCE").length - 1, 1);
   const mentionReceipt = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.draftReceipts.find((item) => item.draftId === revokedDraftId);
   assert.ok(mentionReceipt);
   assert.deepEqual(mentionReceipt.sources, [

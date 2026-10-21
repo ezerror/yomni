@@ -14,7 +14,7 @@ test("portable tables validate dimensions and retain plain text", async () => {
     "example.table",
     {
       id: "example.table.panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       requiredPermissions: [],
       render: async () => ({
         title: "Data",

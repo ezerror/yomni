@@ -6,7 +6,7 @@ export function delegationExtension(
 ): PluginRuntimeExtension {
   return {
     context(entry) {
-      if (!entry.source.manifest.permissions.includes("runs.delegate"))
+      if (!entry.source.manifest.permissions.includes("pal.runs.delegate"))
         return {};
       const get = () => {
         entry.controller?.signal.throwIfAborted();

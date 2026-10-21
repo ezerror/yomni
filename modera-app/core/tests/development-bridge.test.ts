@@ -58,7 +58,7 @@ it("requires the local token, rejects browser origins, confirms permission chang
     expect((await call("/deploy")).status).toBe(200);
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(1);
-    manifest.permissions = ["storage.read"];
+    manifest.permissions = ["pal.storage.read"];
     await writeFile(join(plugin, "plugin.json"), JSON.stringify(manifest));
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(2);

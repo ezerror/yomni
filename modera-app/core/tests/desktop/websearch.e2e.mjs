@@ -88,7 +88,7 @@ try {
       models: ["test"],
       apiKey: "test-only",
     });
-    for (const id of ["modera.websearch", "modera.browser"]) {
+    for (const id of ["modera.websearch", "pal.browser"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,

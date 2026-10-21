@@ -2,26 +2,34 @@ import { mkdtemp, open, writeFile, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { AgentRuntime, ChatMessage, ToolContext } from "@modera/contracts";
+import type {
+  AgentRuntime,
+  ChatMessage,
+  ToolContext,
+  ConnectionTaskInput,
+} from "@modera/contracts";
 import {
   imageReferencePath,
   imageType,
-  type ImageRequest,
-} from "./image-generation";
+  assertImageReferenceScope,
+} from "../infrastructure/image-artifacts";
 import { readExactFile } from "../infrastructure/read-exact-file";
 
 /** References are validated by the host and snapshotted before the CLI can read them. */
-export async function codexImageTask(
-  input: ImageRequest,
+export async function runConnectionTask(
+  input: ConnectionTaskInput,
   context: ToolContext,
   runtime: (references: readonly string[]) => Promise<AgentRuntime>,
   attachment?: (id: string, context: ToolContext) => Promise<Buffer>,
+  owner?: string,
 ) {
+  if (input.capability !== "pal.connection.image-generation")
+    throw new Error("Connection capability unavailable");
   if (!context.workspacePath) throw new Error("IMAGE_PROJECT_REQUIRED");
   if (
-    typeof input.prompt !== "string" ||
-    !input.prompt.trim() ||
-    input.prompt.length > 32000
+    typeof input.content !== "string" ||
+    !input.content.trim() ||
+    input.content.length > 32000
   )
     throw new Error("IMAGE_PROMPT_INVALID");
   if (
@@ -29,16 +37,6 @@ export async function codexImageTask(
     (!Array.isArray(input.references) || input.references.length > 8)
   )
     throw new Error("IMAGE_REFERENCE_LIMIT");
-  if (
-    input.size &&
-    !["auto", "1024x1024", "1536x1024", "1024x1536"].includes(input.size)
-  )
-    throw new Error("IMAGE_SIZE_UNSUPPORTED");
-  if (
-    input.quality &&
-    !["auto", "low", "medium", "high"].includes(input.quality)
-  )
-    throw new Error("IMAGE_QUALITY_UNSUPPORTED");
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(600000)]);
   signal.throwIfAborted();
   const directory = await mkdtemp(join(tmpdir(), "modera-image-"));
@@ -52,6 +50,12 @@ export async function codexImageTask(
           throw new Error("IMAGE_ATTACHMENT_UNAVAILABLE");
         bytes = await attachment(ref.slice(11), context);
       } else {
+        await assertImageReferenceScope(
+          ref,
+          context.sessionId,
+          owner,
+          context.workspacePath,
+        );
         const handle = await open(
           await imageReferencePath(context.workspacePath, ref),
           "r",
@@ -82,7 +86,7 @@ export async function codexImageTask(
       id: randomUUID(),
       role: "user",
       createdAt: new Date().toISOString(),
-      content: `Generate exactly one image, or edit the supplied references.\nRequested size: ${input.size ?? "auto"}. Requested quality: ${input.quality ?? "auto"}. These are preferences; do not claim unsupported settings were enforced.\n\n${input.prompt}`,
+      content: input.content,
     };
     let result:
       | { output: string; images: NonNullable<ChatMessage["images"]> }
@@ -113,7 +117,7 @@ export async function codexImageTask(
       throw new Error(
         "CODEX_IMAGE_RESULT_MISSING: no automatic retry / Codex 未返回图片",
       );
-    return { ...JSON.parse(result.output), images: result.images };
+    return result;
   } catch (error) {
     if (signal.aborted && !context.signal.aborted)
       throw new Error(

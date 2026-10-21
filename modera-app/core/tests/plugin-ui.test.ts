@@ -18,7 +18,7 @@ it("native session mount requires a declared workbench action and revocable gran
   let granted = true;
   const contribution = {
     id: "example.canvas.home",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -26,7 +26,10 @@ it("native session mount requires a declared workbench action and revocable gran
       placement: "workbench" as const,
       sessionMountAction: "sessions.mount",
     },
-    requiredPermissions: ["history.read" as const, "storage.write" as const],
+    requiredPermissions: [
+      "pal.history.read" as const,
+      "pal.storage.write" as const,
+    ],
     actions: ["sessions.mount"],
     act: async () => {},
     render: async () => ({ title: "Canvas", children: [] }),
@@ -42,8 +45,8 @@ it("native session mount requires a declared workbench action and revocable gran
   for (const invalid of [
     withoutAct,
     { ...contribution, actions: [] },
-    { ...contribution, requiredPermissions: ["history.read" as const] },
-    { ...contribution, requiredPermissions: ["storage.write" as const] },
+    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
+    { ...contribution, requiredPermissions: ["pal.storage.write" as const] },
     {
       ...contribution,
       conversationView: {
@@ -67,7 +70,7 @@ it("workbench network icons remain a validated public descriptor", () => {
     "example.canvas",
     {
       id: "example.canvas.home",
-      slot: "workbench",
+      slot: "pal.ui.workbench",
       frontend: "home",
       requiredPermissions: [],
       workbench: { title: "Canvas", icon: "network" },
@@ -80,7 +83,7 @@ it("workbench network icons remain a validated public descriptor", () => {
 it("native conversation requests require an explicit workbench and model generation grant", () => {
   const contribution = {
     id: "example.canvas.home",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -88,14 +91,17 @@ it("native conversation requests require an explicit workbench and model generat
       placement: "workbench" as const,
       nativeRequests: true,
     },
-    requiredPermissions: ["history.read" as const, "models.generate" as const],
+    requiredPermissions: [
+      "pal.history.read" as const,
+      "pal.models.generate" as const,
+    ],
     render: async () => ({ title: "Canvas", children: [] }),
   };
   const registry = new UiRegistry(() => true);
   registry.register("example.canvas", contribution, context.signal);
   expect(registry.list("p")[0]?.conversationView?.nativeRequests).toBe(true);
   for (const invalid of [
-    { ...contribution, requiredPermissions: ["history.read" as const] },
+    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
     {
       ...contribution,
       conversationView: {
@@ -117,7 +123,7 @@ it("independent material workbenches explicitly require history and storage gran
   const registry = new UiRegistry(() => available);
   const contribution = {
     id: "example.canvas.home",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     frontend: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -125,7 +131,10 @@ it("independent material workbenches explicitly require history and storage gran
       placement: "workbench" as const,
       materials: true,
     },
-    requiredPermissions: ["history.read" as const, "storage.write" as const],
+    requiredPermissions: [
+      "pal.history.read" as const,
+      "pal.storage.write" as const,
+    ],
     render: async () => ({ title: "Canvas", children: [] }),
   };
   registry.register("example.canvas", contribution, context.signal);
@@ -133,8 +142,8 @@ it("independent material workbenches explicitly require history and storage gran
   available = false;
   expect(registry.list("p")).toEqual([]);
   for (const invalid of [
-    { ...contribution, requiredPermissions: ["history.read" as const] },
-    { ...contribution, requiredPermissions: ["storage.write" as const] },
+    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
+    { ...contribution, requiredPermissions: ["pal.storage.write" as const] },
     {
       ...contribution,
       conversationView: {
@@ -188,10 +197,10 @@ it("terminal bindings require a declared native panel and enforce revocation on 
   const controller = new AbortController();
   const contribution = {
     id: "example.term.panel",
-    slot: "panel" as const,
+    slot: "pal.ui.panel" as const,
     frontend: "term",
     nativeCapabilities: ["terminal" as const],
-    requiredPermissions: ["process.spawn" as const],
+    requiredPermissions: ["pal.process.spawn" as const],
     render: async () => ({ title: "Terminal", children: [] }),
     bindTerminal: () => ({
       snapshot: () => ({
@@ -241,7 +250,7 @@ it("panel stage references remain within the contributing plugin", () => {
   const registry = new UiRegistry(() => true);
   const panel = {
     id: "example.pet.panel",
-    slot: "panel" as const,
+    slot: "pal.ui.panel" as const,
     stageId: "example.pet.stage",
     requiredPermissions: [],
     render: async () => ({ title: "Pet", children: [] }),
@@ -250,7 +259,7 @@ it("panel stage references remain within the contributing plugin", () => {
   expect(registry.list("p")[0]?.stageId).toBe("example.pet.stage");
   for (const invalid of [
     { ...panel, stageId: "other.pet.stage" },
-    { ...panel, slot: "conversation.header" as const },
+    { ...panel, slot: "pal.conversation.header" as const },
   ]) {
     const isolated = new UiRegistry(() => true);
     expect(() =>
@@ -269,7 +278,7 @@ it("stage composer themes accept colors, never host CSS or executable styling", 
   };
   const contribution = {
     id: "example.stage.home",
-    slot: "conversation.stage" as const,
+    slot: "pal.conversation.stage" as const,
     frontend: "home",
     requiredPermissions: [],
     stage: {
@@ -304,7 +313,7 @@ it("result actions require a call binding and declared action; approvals remain 
   let invoked = 0;
   const contribution = {
     id: "example.console.result",
-    slot: "tool.result" as const,
+    slot: "pal.tool.result" as const,
     requiredPermissions: [],
     toolNames: ["example_console"],
     actions: ["send"],
@@ -341,7 +350,11 @@ it("result actions require a call binding and declared action; approvals remain 
   expect(invoked).toBe(1);
   registry.register(
     "example.console",
-    { ...contribution, id: "example.console.approval", slot: "tool.approval" },
+    {
+      ...contribution,
+      id: "example.console.approval",
+      slot: "pal.tool.approval",
+    },
     context.signal,
   );
   await expect(
@@ -417,7 +430,7 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
   const registry = new UiRegistry(() => enabled);
   const descriptor = {
     id: "example.notes.panel",
-    slot: "conversation.header" as const,
+    slot: "pal.conversation.header" as const,
     requiredPermissions: [],
   };
   const signal = new AbortController().signal;
@@ -474,9 +487,9 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
 it("bounds embedded documents to extension slots and keeps overlays read-only", async () => {
   const registry = new UiRegistry(() => true);
   for (const slot of [
-    "conversation.composer",
-    "window.overlay",
-    "panel",
+    "pal.conversation.composer",
+    "pal.window.overlay",
+    "pal.ui.panel",
   ] as const) {
     const id = `example.embed.${slot}`;
     registry.register(
@@ -497,7 +510,7 @@ it("bounds embedded documents to extension slots and keeps overlays read-only", 
       context.signal,
     );
     const request = { id, sessionId: context.sessionId, locale: "en" };
-    if (slot === "panel")
+    if (slot === "pal.ui.panel")
       await expect(registry.request(request, context)).rejects.toThrow(
         "embedded surface slot",
       );
@@ -506,7 +519,7 @@ it("bounds embedded documents to extension slots and keeps overlays read-only", 
         data: { custom: true },
         surface: { width: 70 },
       });
-    if (slot === "window.overlay")
+    if (slot === "pal.window.overlay")
       await expect(
         registry.request({ ...request, action: { id: "go" } }, context),
       ).rejects.toThrow("action unavailable");
@@ -519,7 +532,7 @@ it("exposes validated conversation stages without host capabilities", () => {
     "example.pet",
     {
       id: "example.pet.stage",
-      slot: "conversation.stage",
+      slot: "pal.conversation.stage",
       stage: { title: "Example Stage" },
       frontend: "scene",
       requiredPermissions: [],
@@ -529,7 +542,7 @@ it("exposes validated conversation stages without host capabilities", () => {
   );
   expect(registry.list("p")[0]).toMatchObject({
     owner: "example.pet",
-    slot: "conversation.stage",
+    slot: "pal.conversation.stage",
     stage: { title: "Example Stage" },
   });
   expect(() =>
@@ -537,7 +550,7 @@ it("exposes validated conversation stages without host capabilities", () => {
       "example.bad",
       {
         id: "example.bad.stage",
-        slot: "conversation.stage",
+        slot: "pal.conversation.stage",
         requiredPermissions: [],
         render: async () => ({ title: "Bad", children: [] }),
       },

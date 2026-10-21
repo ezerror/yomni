@@ -15,7 +15,7 @@ test("plugin document accepts a large merge preview within the bounded UI contra
     "example.preview",
     {
       id: "example.preview.workbench",
-      slot: "workbench",
+      slot: "pal.ui.workbench",
       requiredPermissions: [],
       workbench: { title: "Preview" },
       render: async () => ({

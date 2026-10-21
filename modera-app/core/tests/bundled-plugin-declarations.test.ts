@@ -13,7 +13,7 @@ import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { unpackBundledPlugins } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
 import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
 
-it("blocks unmigrated locked plugins before loading code and activates declared defaults", async () => {
+it("ships only PAL declarations and activates every declared default", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-bundled-declarations-"));
   const tools = new ToolRegistry();
   const runtime = new AgentPluginRuntime(
@@ -42,7 +42,7 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
     );
   for (const [owner, ids] of [
     ["pal.files", ["pal.files.add-to-chat", "pal.files.save-as"]],
-    ["pal.browser", ["pal.browser.open"]],
+    ["pal.host.browser", ["pal.host.browser.open"]],
   ] as const)
     runtime.commands.register(
       owner,
@@ -80,27 +80,28 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
       await readFile(resolve("core/config/default.yml"), "utf8"),
     ).profiles.default.plugins;
     const wanted = new Set(
-      Object.keys(defaults).filter((id) => id !== "modera.find-skills"),
+      Object.keys(defaults).filter((id) => id !== "pal.find-skills"),
     );
-    const blocked = [
+    const excluded = [
       "modera.boot-animation",
       "modera.kanban",
       "modera.scheduler",
       "modera.thoughtdag",
     ];
+    expect(lock.plugins.every((plugin) => plugin.id.startsWith("pal."))).toBe(
+      true,
+    );
+    for (const id of excluded)
+      expect(lock.plugins.some((plugin) => plugin.id === id)).toBe(false);
     for (const plugin of lock.plugins) {
       const source = await localPluginSource(join(unpacked, plugin.directory));
-      expect(!source.manifest.declarations, plugin.id).toBe(
-        blocked.includes(plugin.id),
-      );
+      expect(source.manifest.declarations, plugin.id).toBeDefined();
     }
-    const shipped = lock.plugins.filter(
-      (plugin) => wanted.has(plugin.id) || blocked.includes(plugin.id),
-    );
+    const shipped = lock.plugins.filter((plugin) => wanted.has(plugin.id));
     const loads = new Map<string, ReturnType<typeof vi.fn>>();
     for (const plugin of shipped) {
       const source = await localPluginSource(join(unpacked, plugin.directory));
-      expect(!source.manifest.declarations).toBe(blocked.includes(plugin.id));
+      expect(source.manifest.declarations).toBeDefined();
       const load = vi.fn(source.load);
       loads.set(plugin.id, load);
       runtime.add({ ...source, load });
@@ -117,14 +118,12 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
     ).toEqual(
       shipped.map((plugin) => ({
         id: plugin.id,
-        state: blocked.includes(plugin.id) ? "error" : "active",
-        error: blocked.includes(plugin.id)
-          ? expect.stringContaining("Plugin migration required")
-          : undefined,
+        state: "active",
+        error: undefined,
       })),
     );
-    for (const id of blocked) {
-      expect(loads.get(id)).not.toHaveBeenCalled();
+    for (const id of excluded) {
+      expect(loads.has(id)).toBe(false);
       expect(runtime.available(id, "p")).toBe(false);
       expect(tools.entries().some((entry) => entry.ownerPluginId === id)).toBe(
         false,

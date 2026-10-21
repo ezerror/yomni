@@ -1,8 +1,4 @@
-import {
-  currentContributionId,
-  currentPluginId,
-  type PluginMessageAttachment,
-} from "@modera/contracts";
+import { type PluginMessageAttachment } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { usePluginUi } from "./PluginUiProvider";
@@ -18,13 +14,13 @@ export function PluginMessageAttachments({
   if (!projectId || !sessionId) return null;
   const seen = new Set<string>();
   return items.map((item) => {
-    const id = currentContributionId(item.id);
-    const owner = currentPluginId(item.owner);
+    const id = item.id;
+    const owner = item.owner;
     const descriptor = descriptors.find(
       (entry) =>
         entry.id === id &&
         entry.owner === owner &&
-        entry.slot === "panel" &&
+        entry.slot === "pal.ui.panel" &&
         entry.hostRenderer &&
         entry.messagePresentation,
     );

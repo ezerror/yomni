@@ -54,9 +54,7 @@ try {
       .toBe(true);
   };
   const toggleLeft = () =>
-    page.evaluate(() =>
-      window.dispatchEvent(new Event("modera:toggle-sidebar")),
-    );
+    page.evaluate(() => window.dispatchEvent(new Event("pal.toggle-sidebar")));
   const openRight = () => page.locator(".panel-toggle").click();
   const closeRight = () =>
     right.getByRole("button", { name: "收起面板", exact: true }).click();

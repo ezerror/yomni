@@ -1,21 +1,10 @@
-/** Host command owners are reserved independently of capability provider owners. */
-export function isHostCommandNamespace(owner: string): boolean {
-  return (
-    owner === "host" ||
-    owner.startsWith("host.") ||
-    [
-      "pal.fs",
-      "pal.process",
-      "pal.clipboard",
-      "pal.files",
-      "pal.browser",
-    ].includes(owner)
-  );
-}
-/** Capability namespaces are not command IDs and retain their own ownership. */
+/** Reserved host roots cannot be claimed by plugin registrations. Trust still requires a live host entry. */
 export function isHostNamespace(owner: string): boolean {
-  return (
-    isHostCommandNamespace(owner) ||
-    ["fs", "process", "clipboard", "files", "browser"].includes(owner)
-  );
+  return [
+    "pal.host",
+    "pal.fs",
+    "pal.process",
+    "pal.clipboard",
+    "pal.files",
+  ].some((root) => owner === root || owner.startsWith(root + "."));
 }

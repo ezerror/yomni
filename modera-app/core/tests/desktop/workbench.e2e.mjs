@@ -16,7 +16,7 @@ await writeFile(
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    extensions: ["workbench"],
+    extensions: ["pal.ui.workbench"],
     frontends: { page: { root: "ui", entry: "index.html" } },
   }),
 );
@@ -29,7 +29,7 @@ await writeFile(
 );
 await writeFile(
   join(fixture, "ui", "index.html"),
-  '<!doctype html><html><body><aside style="width:180px">插件自定义侧栏</aside><main>插件主界面</main><script>window.moderaPlugin.ready()</script></body></html>',
+  '<!doctype html><html><body><aside style="width:180px">插件自定义侧栏</aside><main>插件主界面</main><script>window.palPlugin.ready()</script></body></html>',
 );
 const artifacts = resolve("artifacts/desktop/workbench");
 await mkdir(artifacts, { recursive: true });

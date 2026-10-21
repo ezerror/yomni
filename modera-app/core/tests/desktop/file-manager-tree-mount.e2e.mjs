@@ -113,9 +113,15 @@ try {
     .toBe(1);
   await expect(page.locator(".file-open-error")).toHaveCount(0);
   await page.evaluate(() => window.theme("dark"));
-  await expect(page.locator("main.shell")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("main.shell")).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
   await page.evaluate(() => window.theme("light"));
-  await expect(page.locator("main.shell")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("main.shell")).toHaveAttribute(
+    "data-theme",
+    "light",
+  );
   await expect
     .poll(() =>
       page.evaluate(
@@ -175,13 +181,21 @@ try {
     );
   } else {
     await page.getByRole("button", { name: "显示选项", exact: true }).click();
-    await page.getByRole("checkbox", { name: "合并单子目录" }).uncheck();
+    await page
+      .getByRole("menuitem", { name: "合并单子目录", exact: true })
+      .click();
     const tree = page.locator("file-tree-container");
     await expect(tree).toBeVisible();
     const directory = tree.getByRole("treeitem", { name: "src", exact: true });
     await directory.click();
     const child = tree.getByRole("treeitem", { name: "child.js", exact: true });
     await expect(child).toBeVisible();
+    const initialDirectoryReads = await page.evaluate(
+      () =>
+        window.calls.filter(
+          (call) => call.id.endsWith(".list") && call.input.path === "src",
+        ).length,
+    );
     await directory.click();
     await expect(child).toHaveCount(0);
     await directory.click();
@@ -193,7 +207,7 @@ try {
             (call) => call.id.endsWith(".list") && call.input.path === "src",
           ).length,
       ),
-      1,
+      initialDirectoryReads,
     );
     await child.click();
     await expect(
@@ -324,14 +338,24 @@ try {
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type(" draft");
     await page.evaluate(() => (window.failSave = true));
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText(
-      "File changed externally",
-    );
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect
+      .poll(() => page.evaluate(() => window.toasts.at(-1)?.text))
+      .toBe("文件已被外部修改，本次未保存。你的修改已保留。");
+    await expect(
+      page.getByRole("region", {
+        name: "文件已被外部修改，请先处理差异。",
+        exact: true,
+      }),
+    ).toContainText("modified draft");
+    await page.getByRole("button", { name: "编辑", exact: true }).click();
     await expect(
       page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
     ).toContainText("modified draft");
-    await page.getByRole("checkbox", { name: "显示 Git 状态" }).check();
+    await page.getByRole("button", { name: "显示选项", exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: "显示 Git 状态", exact: true })
+      .click();
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -352,10 +376,8 @@ try {
       window.failMove = true;
     });
     await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-    await page.getByRole("checkbox", { name: "多标签页", exact: true }).click();
-    await expect(
-      page.getByRole("checkbox", { name: "多标签页", exact: true }),
-    ).not.toBeChecked();
+    await page.getByRole("button", { name: "显示选项", exact: true }).click();
+    await page.getByRole("menuitem", { name: "多标签页", exact: true }).click();
     await expect(page.getByRole("tablist")).toHaveCount(0);
     await child.click();
     await expect(
@@ -377,7 +399,9 @@ try {
     await expect(
       tree.getByRole("treeitem", { name: "renamed.js", exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByRole("status")).toContainText("移动未完成");
+    await expect
+      .poll(() => page.evaluate(() => window.toasts.at(-1)?.level))
+      .toBe("error");
     await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
     await expect(
       page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
@@ -396,7 +420,10 @@ try {
     await expect(
       tree.getByRole("treeitem", { name: "root.txt", exact: true }),
     ).toBeVisible();
-    await page.getByRole("checkbox", { name: "合并单子目录" }).check();
+    await page.getByRole("button", { name: "显示选项", exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: "合并单子目录", exact: true })
+      .click();
     await expect(child).toBeVisible();
     await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
     await page.screenshot({

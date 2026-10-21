@@ -22,7 +22,7 @@ import { requiredHostCapabilities } from "@modera/contracts";
 import { registerSsh } from "./ssh/register-ssh";
 import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
 import { startDevelopmentBridge } from "./plugins/development-bridge";
-import { configureImageArtifacts } from "./plugins/image-generation";
+import { configureImageArtifacts } from "./infrastructure/image-artifacts";
 import { modelEfforts } from "@modera/model-catalog";
 import {
   cliFileResolver,
@@ -301,7 +301,7 @@ app.whenReady().then(async () => {
     : resolve(__dirname, "../../core/plugin-packages");
   const bundledIds = Object.keys(
     parse(await readFile(bundledConfig, "utf8")).profiles.default.plugins,
-  ).filter((id) => id !== "modera.find-skills");
+  ).filter((id) => id !== "pal.find-skills");
   const bundledRoot =
     app.isPackaged || !selectedPluginRoot
       ? await unpackBundledPlugins(
@@ -432,10 +432,6 @@ app.whenReady().then(async () => {
   registerAccountIpc(vendorAccounts);
   const journal = new SessionEventJournal(eventStore);
   const registry = new ToolRegistry();
-  const toolSettings = new ToolSettingsService(
-    join(dataPath, "tools.json"),
-    registry,
-  );
   const plugins = new PluginService(
     join(dataPath, "plugins.json"),
     join(dataPath, "plugin-storage"),
@@ -459,7 +455,7 @@ app.whenReady().then(async () => {
           app.isPackaged
             ? join(process.resourcesPath, "skills/find-skills/SKILL.md")
             : resolve(__dirname, "../../core/skills/find-skills/SKILL.md"),
-          "modera.find-skills",
+          "pal.find-skills",
         ),
       ],
       skillDirectories: [
@@ -534,16 +530,6 @@ app.whenReady().then(async () => {
             )
           ).optional
         : [],
-      ...(app.isPackaged
-        ? {
-            optionalDirectories: (
-              await readJson<{ optional: string[] }>(
-                join(process.resourcesPath, "bundled-plugins.json"),
-                { optional: [] },
-              )
-            ).optional,
-          }
-        : {}),
       // Which plugins exist and which are on is a configuration question, not
       // a code one, so it is answered by these layers rather than an import.
       globalComposition: join(dataPath, "config.yml"),
@@ -556,7 +542,7 @@ app.whenReady().then(async () => {
         ),
     },
   );
-  toolSettings.useConfiguration(plugins.config);
+  const toolSettings = new ToolSettingsService(registry, plugins.config);
   await toolSettings.initialize();
   resetPublicCapabilities = () => plugins.publicCapabilities.reset();
   plugins.notifications = notifications;
@@ -608,7 +594,7 @@ app.whenReady().then(async () => {
     historyIndex,
     attachments,
   );
-  plugins.imageAttachment = async (id, context) => {
+  plugins.attachmentBytes = async (id, context) => {
     context.signal.throwIfAborted();
     const conversation = await conversations.get(
       context.sessionId as import("@modera/contracts").SessionId,
@@ -699,9 +685,9 @@ app.whenReady().then(async () => {
   );
   await approvalMode.initialize();
   const readOnlyPermissions = new Set([
-    "workspace.read",
-    "storage.read",
-    "history.read",
+    "pal.fs.read",
+    "pal.storage.read",
+    "pal.history.read",
   ]);
   const approvals = new ApprovalService(
     approvalGrants,
@@ -730,19 +716,15 @@ app.whenReady().then(async () => {
   connections.approvalMode = () => approvals.mode();
   connections.image = cliImageResolver(attachments);
   connections.file = cliFileResolver(attachments);
-  plugins.imageCli = {
-    connections: () => connections.imageConnections(),
-    generate: (input, context) =>
-      connections.generateImage(input, context, plugins.imageAttachment),
+  plugins.connectionTasks = {
+    list: () => connections.taskConnections(),
+    run: (input, context, owner) =>
+      connections.runTask(input, context, plugins.attachmentBytes, owner),
   };
   models.connections = connections;
   registerConnections(connections);
   app.on("before-quit", () => connections.close());
-  const mcp = new McpService(
-    join(dataPath, "mcp.json"),
-    registry,
-    plugins.config,
-  );
+  const mcp = new McpService(registry, plugins.config);
   plugins.configurationReady = () => mcp.refreshConfiguration();
   connections.mcpServers = async () =>
     (await mcp.list()).filter((server) => server.enabled);
@@ -826,7 +808,9 @@ app.whenReady().then(async () => {
       if (target.type === "file") {
         const descriptor = plugins
           .uiList(notice.projectId!)
-          .find((item) => item.slot === "panel" && item.accepts === "file");
+          .find(
+            (item) => item.slot === "pal.ui.panel" && item.accepts === "file",
+          );
         if (!descriptor) throw Error("没有可用的文件浏览器");
         target = {
           type: "panel",
@@ -843,7 +827,7 @@ app.whenReady().then(async () => {
             (item) =>
               item.id === panelId &&
               item.owner === notice.source &&
-              item.slot === "panel",
+              item.slot === "pal.ui.panel",
           );
         if (!descriptor) throw Error("插件面板已不可用");
       }

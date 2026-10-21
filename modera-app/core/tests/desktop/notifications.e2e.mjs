@@ -16,8 +16,8 @@ await writeFile(
     name: "Test notices",
     version: "1.0.0",
     main: "index.cjs",
-    permissions: ["notifications.show"],
-    extensions: ["panel"],
+    permissions: ["pal.notifications.show"],
+    extensions: ["pal.ui.panel"],
     frontends: { panel: { root: "ui", entry: "index.html" } },
   }),
 );
@@ -36,7 +36,7 @@ await writeFile(
 );
 await writeFile(
   join(fixture, "ui", "index.html"),
-  '<!doctype html><html><body><button id="native">Native plugin surface</button><script>window.moderaPlugin.ready()</script></body></html>',
+  '<!doctype html><html><body><button id="native">Native plugin surface</button><script>window.palPlugin.ready()</script></body></html>',
 );
 const artifacts = resolve("artifacts/desktop/notifications");
 await mkdir(artifacts, { recursive: true });
@@ -379,10 +379,10 @@ try {
       return guest?.executeJavaScript(code);
     }, script);
   await expect
-    .poll(() => nativeEval("!!window.moderaPlugin?.notifications"))
+    .poll(() => nativeEval("!!window.palPlugin?.notifications"))
     .toBe(true);
   await nativeEval(
-    `window.moderaPlugin.notifications.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
+    `window.palPlugin.notifications.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
   );
   await expect(overlay.locator(".mu-notification-banner")).toContainText(
     "Native notice",

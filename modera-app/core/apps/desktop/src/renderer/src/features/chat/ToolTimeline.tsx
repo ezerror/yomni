@@ -142,7 +142,7 @@ export function ToolTimeline({
             : undefined;
         if (
           childId &&
-          definition?.requiredPermissions.includes("runs.delegate") &&
+          definition?.requiredPermissions.includes("pal.runs.delegate") &&
           !result.failed
         )
           return (

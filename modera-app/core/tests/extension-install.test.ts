@@ -68,7 +68,7 @@ async function setup() {
     installer,
     attachments,
     plugins,
-    new McpService(join(root, "mcp.json"), registry),
+    new McpService(registry, plugins.config),
     conversations,
   );
   extensions.register(registry);
@@ -239,7 +239,7 @@ it("persists attachment metadata without injecting binary contents and restricts
   const executor = new ToolExecutor(
     h.registry,
     async () => true,
-    new Set(["storage.read", "storage.write", "network.fetch"]),
+    new Set(["pal.storage.read", "pal.storage.write", "pal.network.fetch"]),
   );
   expect(
     await executor.execute(
@@ -289,7 +289,7 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
   const executor = new ToolExecutor(
     h.registry,
     async () => true,
-    new Set(["storage.read", "storage.write", "network.fetch"]),
+    new Set(["pal.storage.read", "pal.storage.write", "pal.network.fetch"]),
   );
   let step = 0;
   const model: ModelAdapter = {

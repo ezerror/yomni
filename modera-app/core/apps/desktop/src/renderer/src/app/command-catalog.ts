@@ -28,7 +28,7 @@ export function collectCommands(input: {
   const zh = input.language.startsWith("zh");
   const open = (title: string) => (zh ? `打开${title}` : `Open ${title}`);
   const workbenches = input.workbenches
-    .filter((item) => item.slot === "workbench" && item.workbench)
+    .filter((item) => item.slot === "pal.ui.workbench" && item.workbench)
     .map((item) => {
       const title = localizeMetadata(item.workbench!, input.language).title;
       return {
@@ -41,7 +41,7 @@ export function collectCommands(input: {
       };
     });
   const panels = input.panels
-    .filter((item) => item.slot === "panel" && item.launcher)
+    .filter((item) => item.slot === "pal.ui.panel" && item.launcher)
     .map((item) => {
       const title = localizeMetadata(item.launcher!, input.language).title;
       return {

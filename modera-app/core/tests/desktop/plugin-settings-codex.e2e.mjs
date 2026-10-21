@@ -50,11 +50,7 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of [
-      "modera.browser",
-      "pal.terminal",
-      "modera.websearch",
-    ]) {
+    for (const id of ["pal.browser", "pal.terminal", "modera.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(`Cannot enable ${id}`);
       await window.modera.plugins.setEnabled(
@@ -110,7 +106,7 @@ try {
   ).toBe(0);
   await editInput("起始页", "https://example.com/settings-fixture");
   await expect
-    .poll(async () => (await config("modera.browser")).startPage)
+    .poll(async () => (await config("pal.browser")).startPage)
     .toBe("https://example.com/settings-fixture");
   await capture("browser-light");
   await navigate("终端设置");

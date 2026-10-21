@@ -51,7 +51,7 @@ export class KindRegistry {
     definitions: readonly PluginKindDefinition[],
     builtin = false,
   ): () => void {
-    if (!builtin && (owner === "host" || owner.startsWith("host.")))
+    if (!builtin && (owner === "pal.host" || owner.startsWith("pal.host.")))
       throw new Error("Host namespace is reserved");
     if (definitions.length > 32) throw new Error("Too many kinds");
     const added: string[] = [];
@@ -182,10 +182,10 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
     ],
   };
   registry.register(
-    "host",
+    "pal.host",
     [
       {
-        id: "ui.menu",
+        id: "pal.ui.menu",
         version: 1,
         mode: "data",
         contextSchema: schema({}),
@@ -199,7 +199,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "context.file",
+        id: "pal.context.file",
         version: 1,
         contextSchema: schema(
           {
@@ -214,7 +214,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "context.project",
+        id: "pal.context.project",
         version: 1,
         contextSchema: schema(
           { project: schema({ id: { type: "string", minLength: 1 } }, ["id"]) },
@@ -222,23 +222,23 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "ui.file.menu",
+        id: "pal.ui.file.menu",
         version: 1,
         extends: [
-          { id: "ui.menu", version: 1 },
-          { id: "context.file", version: 1 },
+          { id: "pal.ui.menu", version: 1 },
+          { id: "pal.context.file", version: 1 },
         ],
       },
       {
-        id: "ui.project.menu",
+        id: "pal.ui.project.menu",
         version: 1,
         extends: [
-          { id: "ui.menu", version: 1 },
-          { id: "context.project", version: 1 },
+          { id: "pal.ui.menu", version: 1 },
+          { id: "pal.context.project", version: 1 },
         ],
       },
       {
-        id: "ui.tool.presentation",
+        id: "pal.ui.tool.presentation",
         version: 1,
         mode: "ui",
         contextSchema: schema(
@@ -266,7 +266,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "ui.floating-widget",
+        id: "pal.ui.floating-widget",
         version: 1,
         mode: "ui",
         contextSchema: schema({}),

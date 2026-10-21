@@ -75,7 +75,7 @@ it("host approval slot ignores supplied data and uses the pending approval previ
   const { token } = await f.service.open(1, f.binding);
   await f.service.call(1, token, {
     operation: "mount",
-    slot: "host.ui.tool.approval",
+    slot: "pal.host.ui.tool.approval",
     context: { tool: { result: "FORGED" } },
   });
   const [, input, context, request, readOnly] =
@@ -95,7 +95,7 @@ it("host approval slot ignores supplied data and uses the pending approval previ
   await expect(
     f.service.call(1, token, {
       operation: "mount",
-      slot: "host.ui.tool.result",
+      slot: "pal.host.ui.tool.result",
       context: {},
     }),
   ).rejects.toThrow(/mismatch/);
@@ -121,7 +121,7 @@ it("running result calls rehydrate completed output rather than keeping the moun
   });
   await f.service.call(1, token, {
     operation: "mount",
-    slot: "host.ui.tool.result",
+    slot: "pal.host.ui.tool.result",
     context: {},
   });
   expect(f.plugins.toolSlotCall.mock.calls[0]![3].tool.result).toBeUndefined();
@@ -140,7 +140,7 @@ it("running result calls rehydrate completed output rather than keeping the moun
   );
   await f.service.call(1, token, {
     operation: "mount",
-    slot: "host.ui.tool.result",
+    slot: "pal.host.ui.tool.result",
     context: { tool: { result: "FORGED" } },
   });
   expect(f.plugins.toolSlotCall.mock.calls[3]![1].context.tool.result).toBe(
@@ -185,7 +185,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   };
   const contribution = (owner: string) => ({
     id: owner + ".approval",
-    target: { slot: "host.ui.tool.approval", version: 1 },
+    target: { slot: "pal.host.ui.tool.approval", version: 1 },
     content: contents,
     commands: [owner + ".read", owner + ".write"],
   });
@@ -207,7 +207,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   }
   const source = {
     key: "host-tool-a",
-    owner: "host",
+    owner: "pal.host",
     readOnly: true,
     accept: (match: { owner: string }) => match.owner === "terminal",
     context: {
@@ -217,7 +217,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
       signal: lifetime.signal,
     },
     request: {
-      id: "host.ui.tool.approval",
+      id: "pal.host.ui.tool.approval",
       locale: "en",
       sessionId: "s",
       tool: { name: "terminal_execute", input: {}, result: "REAL" },
@@ -231,7 +231,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
     );
   const opened = (await invoke({
     operation: "mount",
-    slot: "host.ui.tool.approval",
+    slot: "pal.host.ui.tool.approval",
     context: { tool: {}, locale: "en" },
   })) as any;
   expect(opened.snapshot.contributions).toHaveLength(1);
@@ -277,7 +277,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
       { ...source, owner: "other", key: "guest" },
       {
         operation: "mount",
-        slot: "host.ui.tool.approval",
+        slot: "pal.host.ui.tool.approval",
         context: { tool: {}, locale: "en" },
       },
       async () => "",
@@ -299,7 +299,7 @@ it("a result placeholder before approval is readonly and becomes writable only a
   });
   await f.service.call(1, token, {
     operation: "mount",
-    slot: "host.ui.tool.result",
+    slot: "pal.host.ui.tool.result",
     context: {},
   });
   expect(f.plugins.toolSlotCall.mock.calls[0]![4]).toBe(true);
@@ -315,7 +315,7 @@ it("moving a conversation to a different project revokes its old presentation bi
   await expect(
     f.service.call(1, token, {
       operation: "mount",
-      slot: "host.ui.tool.approval",
+      slot: "pal.host.ui.tool.approval",
       context: {},
     }),
   ).rejects.toThrow(/scope changed/);

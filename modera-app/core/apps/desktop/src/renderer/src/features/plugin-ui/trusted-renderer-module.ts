@@ -14,13 +14,9 @@ export async function loadTrustedComponent(
   const started = performance.now();
   const bridge = globalThis as typeof globalThis & {
     __palTrustedRenderer?: TrustedRenderer;
-    __moderaTrustedRenderer?: TrustedRenderer;
   };
-  const shared = bridge.__palTrustedRenderer ??
-    bridge.__moderaTrustedRenderer ?? { react: React };
+  const shared = bridge.__palTrustedRenderer ?? { react: React };
   bridge.__palTrustedRenderer = shared;
-  // Compatibility for bundled plugins that have not migrated yet. One React/UI instance.
-  bridge.__moderaTrustedRenderer = shared;
   if (/__(?:pal|modera)TrustedRenderer\.uiFull/.test(source))
     shared.uiFull = await import("@modera/ui");
   if (/__(?:pal|modera)TrustedRenderer\.uiToolExecution/.test(source))

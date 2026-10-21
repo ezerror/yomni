@@ -463,7 +463,7 @@ try {
       { timeout: 20000 },
     )
     .toBe(true);
-  await view("window.moderaPlugin.setTheme('dark')");
+  await view("window.palPlugin.setTheme('dark')");
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.theme), {
       timeout: 10000,
@@ -513,14 +513,14 @@ try {
       JSON.stringify({ ...preferences, mode: "light" }),
     );
     await window.modera.app.setTheme("light");
-    window.dispatchEvent(new Event("modera:theme-change"));
+    window.dispatchEvent(new Event("pal.theme-change"));
   });
   await expect
     .poll(() => view("document.documentElement.dataset.theme"), {
       timeout: 10000,
     })
     .toBe("light");
-  await view("window.moderaPlugin.setTheme('dark')");
+  await view("window.palPlugin.setTheme('dark')");
   await expect
     .poll(() => view("document.documentElement.dataset.theme"), {
       timeout: 10000,

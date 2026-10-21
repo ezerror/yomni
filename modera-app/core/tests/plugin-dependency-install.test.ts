@@ -52,7 +52,7 @@ function pack(name: string, extra: Partial<PluginManifest> = {}) {
   return { manifest, entry, bytes };
 }
 const role = pack("subagents", {
-  permissions: ["storage.read"],
+  permissions: ["pal.storage.read"],
   provides: {
     "modera.subagents.roles": { contract: "modera.agent-roles", apiVersion: 1 },
   },
@@ -63,7 +63,7 @@ const board = pack("kanban", {
     { id: role.manifest.id, version: "1.0.0" },
     { id: interaction.manifest.id, version: "1.0.0" },
   ],
-  consumes: { "modera.subagents.roles": { apiVersion: 1 } },
+  consumes: { roles: { contract: "modera.agent-roles", apiVersion: 1 } },
 });
 async function setup(
   packs = [board, role, interaction],
@@ -160,6 +160,24 @@ async function setup(
       configurationWorkspace: async () => project,
     },
   );
+  await writeFile(
+    join(root, "config.yml"),
+    JSON.stringify({
+      version: 1,
+      profiles: {
+        default: {
+          services: {
+            [board.manifest.id]: {
+              roles: {
+                provider: role.manifest.id,
+                service: "modera.subagents.roles",
+              },
+            },
+          },
+        },
+      },
+    }),
+  );
   await service.initialize();
   cleanup.push(() => service.close());
   const market = new PluginMarket(
@@ -255,6 +273,16 @@ it("resolves transitive shared dependencies once, skips optional dependencies an
       [board.entry, bad.entry, interaction.entry],
       [],
       () => true,
+      [
+        {
+          [board.manifest.id]: {
+            roles: {
+              provider: role.manifest.id,
+              service: "modera.subagents.roles",
+            },
+          },
+        },
+      ],
     ),
   ).toThrow("Service interface incompatible");
 });
@@ -298,7 +326,7 @@ it("reviews the full set, grants it once, enables dependencies and blocks uninst
     interaction.manifest.id,
     board.manifest.id,
   ]);
-  expect(plan.items[0]?.permissions).toEqual(["storage.read"]);
+  expect(plan.items[0]?.permissions).toEqual(["pal.storage.read"]);
   expect(f.service.list("p").plugins).toHaveLength(0);
   await f.market.confirmInstall(plan.token);
   expect(

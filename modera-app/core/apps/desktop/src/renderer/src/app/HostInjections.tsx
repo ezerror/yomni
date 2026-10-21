@@ -49,7 +49,7 @@ export function HostInjections({
           item.effectiveEnabled &&
           item.granted &&
           item.manifest.hostInjection &&
-          item.manifest.permissions.includes("host.inject") &&
+          item.manifest.permissions.includes("pal.host.inject") &&
           (!item.manifest.theme ||
             themePluginIdFor(readThemePreferences()) === item.manifest.id),
       );

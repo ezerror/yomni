@@ -81,7 +81,7 @@ try {
   await page.evaluate(async () => {
     const p = (await window.modera.projects.list()).activeId;
     for (const id of [
-      "modera.browser",
+      "pal.browser",
       "modera.websearch",
       "modera.memory",
       "pal.terminal",
@@ -312,7 +312,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('global').then(c=>c.values.useGlobal)`,
+        `window.palPlugin.settings.read('global').then(c=>c.values.useGlobal)`,
       ),
     )
     .toBe(false);
@@ -335,13 +335,13 @@ try {
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('project').then(c=>c.values.useGlobal)`,
+        `window.palPlugin.settings.read('project').then(c=>c.values.useGlobal)`,
       ),
     )
     .toBe(true);
   expect(
     await guest(
-      `window.moderaPlugin.settings.read('global').then(c=>c.values.useGlobal)`,
+      `window.palPlugin.settings.read('global').then(c=>c.values.useGlobal)`,
     ),
   ).toBe(false);
   await choose("召回项目记忆", "false");
@@ -355,7 +355,7 @@ try {
     .toBe("inherit");
   expect(
     await guest(
-      `window.moderaPlugin.settings.read('project').then(c=>c.values.useProject)`,
+      `window.palPlugin.settings.read('project').then(c=>c.values.useProject)`,
     ),
   ).toBe(false);
   await clickGuest("全局");
@@ -385,7 +385,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('global').then(c=>c.values.startPage)`,
+        `window.palPlugin.settings.read('global').then(c=>c.values.startPage)`,
       ),
     )
     .toBe("https://example.com");
@@ -406,7 +406,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('global').then(c=>({timeout:c.values.timeoutSeconds,engine:c.values.searchEngine}))`,
+        `window.palPlugin.settings.read('global').then(c=>({timeout:c.values.timeoutSeconds,engine:c.values.searchEngine}))`,
       ),
     )
     .toEqual({ timeout: 45, engine: "duckduckgo" });
@@ -416,14 +416,14 @@ try {
     .toBeTruthy();
   expect(
     await guest(
-      `window.moderaPlugin.settings.read('global').then(c=>c.values.timeoutSeconds)`,
+      `window.palPlugin.settings.read('global').then(c=>c.values.timeoutSeconds)`,
     ),
   ).toBe(45);
   await inputGuest(".search-compact-fields input", "25");
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('global').then(c=>c.values.timeoutSeconds)`,
+        `window.palPlugin.settings.read('global').then(c=>c.values.timeoutSeconds)`,
       ),
     )
     .toBe(25);
@@ -438,7 +438,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        `window.moderaPlugin.settings.read('global').then(c=>c.values.fontSize)`,
+        `window.palPlugin.settings.read('global').then(c=>c.values.fontSize)`,
       ),
     )
     .toBe(17);

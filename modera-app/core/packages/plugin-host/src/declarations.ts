@@ -3,7 +3,7 @@ import type { PluginContributions, PluginManifest } from "@modera/contracts";
 export function requirePluginDeclarations(manifest: PluginManifest) {
   if (!manifest.declarations)
     throw new Error(
-      "Plugin migration required: manifest.declarations must be provided before activation",
+      "Plugin declarations required: manifest.declarations must be provided before activation",
     );
   return manifest.declarations;
 }
@@ -34,8 +34,7 @@ export function validateDeclarations(
       !declarations.provides?.ui?.some(
         (entry) =>
           entry.id === contribution.id &&
-          (entry.slot === "ui.panel" ? "panel" : entry.slot) ===
-            contribution.slot &&
+          entry.slot === contribution.slot &&
           entry.messagePresentation === true,
       )
     )
@@ -54,7 +53,7 @@ export function validateDeclarations(
     [
       provides?.commands ?? [],
       (contributions?.commands ?? []).map(
-        ({ run: _run, execute: _execute, ...metadata }) => metadata,
+        ({ run: _run, ...metadata }) => metadata,
       ),
       "commands",
     ],
@@ -82,7 +81,7 @@ export function validateDeclarations(
         !contributions?.ui?.some(
           (c) =>
             c.id === d.id &&
-            c.slot === (d.slot === "ui.panel" ? "panel" : d.slot) &&
+            c.slot === d.slot &&
             (c.messagePresentation === true) ===
               (d.messagePresentation === true),
         ),

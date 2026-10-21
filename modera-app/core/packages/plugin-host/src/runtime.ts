@@ -19,7 +19,7 @@ import {
 import { SlotRegistry } from "./slots/slot-registry";
 import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
-import { ServiceRegistry, serviceOwner } from "./service-registry";
+import { ServiceRegistry } from "./service-registry";
 import { validateContributionDeclarations } from "./contribution-declarations";
 
 export interface PluginSource {
@@ -765,9 +765,7 @@ export class PluginRuntime {
       for (const [name, requirement] of Object.entries(
         entry.source.manifest.consumes ?? {},
       )) {
-        const owner = requirement.contract
-          ? entry.serviceBindings[name]?.provider
-          : serviceOwner(name, wanted);
+        const owner = entry.serviceBindings[name]?.provider;
         if (
           requirement.contract &&
           !requirement.optional &&
@@ -855,7 +853,7 @@ export class PluginRuntime {
           },
           scopeSignal: (projectId) => this.scopeSignal(id, projectId),
           ...(this.revisions &&
-          entry.source.manifest.permissions.includes("plugins.manage")
+          entry.source.manifest.permissions.includes("pal.plugins.manage")
             ? {
                 revisions: {
                   execute: async (
@@ -883,13 +881,15 @@ export class PluginRuntime {
             : {}),
           ...this.serviceHandles(id, entry),
           ...(this.localData &&
-          entry.source.manifest.permissions.includes("storage.write")
+          entry.source.manifest.permissions.some((permission) =>
+            ["pal.storage.read", "pal.storage.write"].includes(permission),
+          )
             ? { localData: this.localData(id, controller.signal) }
             : {}),
           ...(this.config ? { config: this.config(id) } : {}),
           storagePath: await this.storagePath(id),
           ...(this.webPages &&
-          entry.source.manifest.permissions.includes("browser.control")
+          entry.source.manifest.permissions.includes("pal.browser.control")
             ? { webPages: this.webPages(id) }
             : {}),
           ...(this.panels ? { panels: this.panels(id) } : {}),
@@ -984,8 +984,8 @@ export class PluginRuntime {
           )
         )
           throw new Error("Invalid opener contributions");
-        if (!entry.source.manifest.permissions.includes("process.spawn"))
-          throw new Error("Opener contribution requires process.spawn");
+        if (!entry.source.manifest.permissions.includes("pal.process.spawn"))
+          throw new Error("Opener contribution requires pal.process.spawn");
         entry.disposers.push(this.openers.register(id, contributions.openers));
       }
       if (contributions?.services) {
@@ -1102,15 +1102,23 @@ export class PluginRuntime {
 
         const callable = ui.commands ?? [];
         if (callable.length) {
+          const nativePreparation =
+            ui.slot === "pal.conversation.composer" &&
+            !!ui.audioInput?.prepareCommand &&
+            callable.every(
+              (command) => command === ui.audioInput!.prepareCommand,
+            );
           if (
-            (!ui.frontend && !(ui.hostRenderer && ui.slot === "panel")) ||
-            !["panel", "workbench"].includes(ui.slot) ||
+            (!nativePreparation &&
+              ((!ui.frontend &&
+                !(ui.hostRenderer && ui.slot === "pal.ui.panel")) ||
+                !["pal.ui.panel", "pal.ui.workbench"].includes(ui.slot))) ||
             ui.act ||
             ui.actions?.length ||
             new Set(callable).size !== callable.length
           )
             throw new Error(
-              "Callable UI requires a frontend or host panel without legacy actions",
+              "UI commands require an admitted command surface without action handlers",
             );
           for (const name of callable) {
             let command;
@@ -1141,10 +1149,10 @@ export class PluginRuntime {
           ) ||
             !entry.source.readFrontend ||
             ![
-              "panel",
-              "tool.result",
-              "tool.approval",
-              "conversation.before-composer",
+              "pal.ui.panel",
+              "pal.tool.result",
+              "pal.tool.approval",
+              "pal.conversation.before-composer",
             ].includes(ui.slot))
         )
           throw new Error(

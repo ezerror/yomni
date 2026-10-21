@@ -157,7 +157,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   sessionCleanupOwners(): string[] {
     return [...this.entries]
       .filter(([, entry]) =>
-        entry.source.manifest.permissions.includes("runs.observe"),
+        entry.source.manifest.permissions.includes("pal.runs.observe"),
       )
       .map(([id]) => id);
   }
@@ -242,7 +242,9 @@ export class AgentContributions implements PluginRuntimeExtension {
                 signal.throwIfAborted();
                 if (
                   !this.isAvailable(id, event.projectId) ||
-                  !entry.source.manifest.permissions.includes("models.generate")
+                  !entry.source.manifest.permissions.includes(
+                    "pal.models.generate",
+                  )
                 )
                   throw new Error("Model capability unavailable");
                 if (generated || instructions.length > 16000)
@@ -302,7 +304,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {
-      ...(entry.source.manifest.permissions.includes("prompts.read")
+      ...(entry.source.manifest.permissions.includes("pal.prompts.read")
         ? {
             promptDocuments: {
               inspect: async (request: {
@@ -333,8 +335,8 @@ export class AgentContributions implements PluginRuntimeExtension {
           }
         : {}),
       ...(this.requestObservation &&
-      entry.source.manifest.permissions.includes("runs.observe") &&
-      entry.source.manifest.permissions.includes("models.generate")
+      entry.source.manifest.permissions.includes("pal.runs.observe") &&
+      entry.source.manifest.permissions.includes("pal.models.generate")
         ? {
             requestObservation: async (
               context: ToolContext,
@@ -348,7 +350,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           }
         : {}),
       ...(this.history &&
-      entry.source.manifest.permissions.includes("history.read")
+      entry.source.manifest.permissions.includes("pal.history.read")
         ? {
             history: {
               execute: async (
@@ -360,7 +362,7 @@ export class AgentContributions implements PluginRuntimeExtension {
                 if (
                   command.action === "material" &&
                   (!entry.source.manifest.permissions.includes(
-                    "storage.read",
+                    "pal.storage.read",
                   ) ||
                     !this.history!.executeOwned)
                 )
@@ -411,12 +413,12 @@ export class AgentContributions implements PluginRuntimeExtension {
         throw new Error("Undeclared contribution: toolHooks");
       if (
         contributions.toolHooks.some((hook) => hook.guard) &&
-        !entry.source.manifest.permissions.includes("tools.intercept")
+        !entry.source.manifest.permissions.includes("pal.tools.intercept")
       )
         throw new Error("Tool guards require tools.intercept");
       if (
         contributions.toolHooks.some((hook) => hook.result) &&
-        !entry.source.manifest.permissions.includes("runs.observe")
+        !entry.source.manifest.permissions.includes("pal.runs.observe")
       )
         throw new Error("Tool result observation requires runs.observe");
       entry.disposers.push(
@@ -446,7 +448,7 @@ export class AgentContributions implements PluginRuntimeExtension {
         this.promptDocuments.registerPolicy(id, contributions.promptPolicy),
       );
     if (contributions?.promptEditor) {
-      if (!entry.source.manifest.permissions.includes("prompts.write"))
+      if (!entry.source.manifest.permissions.includes("pal.prompts.write"))
         throw new Error("Prompt editing requires prompts.write");
       entry.disposers.push(
         this.promptDocuments.registerEditor(id, contributions.promptEditor),
@@ -455,7 +457,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     if (contributions?.runChanges) {
       if (
         !entry.source.manifest.permissions.some(
-          (p) => p === "fs.read" || p === "workspace.read",
+          (p) => p === "pal.fs.read" || p === "pal.fs.read",
         )
       )
         throw new Error("Run changes require workspace.read");
@@ -469,7 +471,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     for (const ui of contributions?.ui ?? []) {
       if (
-        (ui.slot === "tool.result" || ui.slot === "tool.approval") &&
+        (ui.slot === "pal.tool.result" || ui.slot === "pal.tool.approval") &&
         (!ui.toolNames?.length ||
           !ui.toolNames.every((name) =>
             contributions?.tools?.some((tool) => tool.definition.id === name),
@@ -502,7 +504,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     )
       throw new Error("Activated tools differ from manifest declarations");
     if (contributions?.runCompleted) {
-      if (!entry.source.manifest.permissions.includes("runs.observe"))
+      if (!entry.source.manifest.permissions.includes("pal.runs.observe"))
         throw new Error("Undeclared run observation permission");
       entry.runCompleted = contributions.runCompleted;
       entry.disposers.push(() => {
@@ -511,7 +513,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     if (
       contributions?.observationSchedule &&
-      entry.source.manifest.permissions.includes("runs.observe")
+      entry.source.manifest.permissions.includes("pal.runs.observe")
     ) {
       entry.observationSchedule = contributions.observationSchedule;
       entry.disposers.push(() => {
@@ -525,7 +527,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       });
     }
     if (contributions?.sessionDeleted) {
-      if (!entry.source.manifest.permissions.includes("runs.observe"))
+      if (!entry.source.manifest.permissions.includes("pal.runs.observe"))
         throw new Error("Undeclared session lifecycle permission");
       entry.sessionDeleted = contributions.sessionDeleted;
       entry.disposers.push(() => {
@@ -545,6 +547,18 @@ export class AgentContributions implements PluginRuntimeExtension {
       )
         throw new Error("Undeclared tool permission");
       const wrapped: ToolContribution = {
+        ...(tool.hasWorkspaceEffects
+          ? {
+              hasWorkspaceEffects: (
+                input: unknown,
+                context: import("@modera/contracts").ToolContext,
+              ) => {
+                controller.signal.throwIfAborted();
+                if (!this.isAvailable(id, context.projectId)) return true;
+                return tool.hasWorkspaceEffects!(input, context);
+              },
+            }
+          : {}),
         ...(tool.prepare
           ? {
               prepare: async (

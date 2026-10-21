@@ -92,7 +92,7 @@ try {
   );
   expect(list.plugins).toHaveLength(selection.core.length + 1);
   expect(
-    list.plugins.find((item) => item.manifest.id === "modera.find-skills")
+    list.plugins.find((item) => item.manifest.id === "pal.find-skills")
       ?.manifest.kind,
   ).toBe("skill");
   expect(
@@ -190,10 +190,10 @@ try {
     .poll(() => guest("document.body.innerText"), { timeout: 20000 })
     .toContain("学习与召回");
   const added = await guest(
-    `window.moderaPlugin.settings.action('manage', JSON.stringify({action:'add',scope:'global',text:'M1 packaged SQLite worker verification'}))`,
+    `window.palPlugin.settings.action('manage', JSON.stringify({action:'add',scope:'global',text:'M1 packaged SQLite worker verification'}))`,
   );
   const stored = await guest(
-    `window.moderaPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
+    `window.palPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
   );
   expect(JSON.stringify(stored)).toContain(
     "M1 packaged SQLite worker verification",
@@ -236,7 +236,7 @@ try {
   expect(
     JSON.stringify(
       await guest(
-        `window.moderaPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
+        `window.palPlugin.settings.action('manage', JSON.stringify({action:'list',scope:'global'}))`,
       ),
     ),
   ).toContain("M1 packaged SQLite worker verification");

@@ -92,7 +92,7 @@ export class PublicCapabilityService {
         if (!window.isDestroyed()) {
           window.webContents.send("public:changed");
           for (const guest of webContents.getAllWebContents())
-            if (!guest.isDestroyed()) guest.send("frontend:changed");
+            if (!guest.isDestroyed()) guest.send("pal.frontend.changed");
         }
       });
       this.windows.set(window.id, service);
@@ -115,7 +115,7 @@ export class PublicCapabilityService {
     return this.interactions(window).dialog(
       {
         id: "host.provider-approval",
-        owner: "host",
+        owner: "pal.host",
         label: "",
         signal,
         visible: () => !window.isDestroyed() && window.isFocused(),
@@ -128,7 +128,7 @@ export class PublicCapabilityService {
     this.interactions(window).show(
       {
         id: "host.provider-approval",
-        owner: "host",
+        owner: "pal.host",
         label: "",
         signal: AbortSignal.any([
           this.accountSignal,

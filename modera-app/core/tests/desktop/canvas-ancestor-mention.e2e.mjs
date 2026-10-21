@@ -99,7 +99,7 @@ try {
   let frame = await (await iframe.elementHandle()).contentFrame();
   stage = "native-followup-ancestor-mention";
   await frame.evaluate(() =>
-    window.moderaPlugin.action(
+    window.palPlugin.action(
       "canvas.create",
       JSON.stringify({ title: "Ancestor reference scope" }),
     ),
@@ -165,9 +165,8 @@ try {
   await expect(frame.locator(".cv-turn")).toHaveCount(3);
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, followupRequests + 1);
-  const transcripts = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
-  ).view.data.transcripts;
+  const transcripts = (await frame.evaluate(() => window.palPlugin.snapshot()))
+    .view.data.transcripts;
   assert.equal(transcripts.length, 1);
   const conversation = await page.evaluate(
     (id) => window.modera.conversations.get(id),
@@ -210,15 +209,13 @@ try {
   );
   stage = "native-followup-independent-mention";
   const originalSessionId = transcripts[0].sessionId;
-  const canvasState = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
-  ).view.data;
+  const canvasState = (await frame.evaluate(() => window.palPlugin.snapshot()))
+    .view.data;
   const canvasId = canvasState.canvasId;
   const independentDraftId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await frame.evaluate(
-    (input) =>
-      window.moderaPlugin.action("drafts.create", JSON.stringify(input)),
+    (input) => window.palPlugin.action("drafts.create", JSON.stringify(input)),
     { canvasId, draftId: independentDraftId, x: 600, y: 100, sources: [] },
   );
   await frame
@@ -258,8 +255,8 @@ try {
   await expect(inlineInput).toBeVisible();
   await expect(inlineInput).toHaveValue("MERGE_QUESTION ");
   await expect(inlineInput).toBeEnabled();
-  const staged = (await frame.evaluate(() => window.moderaPlugin.snapshot()))
-    .view.data.drafts[0];
+  const staged = (await frame.evaluate(() => window.palPlugin.snapshot())).view
+    .data.drafts[0];
   assert.equal(staged.sources.length, 2);
   assert.equal(staged.mentions.length, 1);
   const originalInputKey = `modera.composer.draft.v1:${encodeURIComponent(canvasState.projectId)}:${originalSessionId}:node:${["modera.canvas.workbench", canvasId, questions.at(-1).id].map(encodeURIComponent).join(":")}`;
@@ -289,7 +286,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].sources.length,
     )
     .toBe(1);
@@ -308,7 +305,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data
+        (await frame.evaluate(() => window.palPlugin.snapshot())).view.data
           .drafts[0].sources.length,
     )
     .toBe(2);
@@ -337,9 +334,8 @@ try {
   await expect(frame.locator(".cv-turn")).toHaveCount(5);
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeMerge + 1);
-  const mergedData = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
-  ).view.data;
+  const mergedData = (await frame.evaluate(() => window.palPlugin.snapshot()))
+    .view.data;
   const mergeReceipt = mergedData.draftReceipts.find(
     (receipt) => receipt.draftId === staged.id,
   );
@@ -399,23 +395,23 @@ try {
   );
   stage = "native-followup-material-mention";
   const material = await frame.evaluate(async (canvasId) => {
-    await window.moderaPlugin.action(
+    await window.palPlugin.action(
       "materials.auto",
       JSON.stringify({ canvasId, enabled: false }),
     );
-    const [file] = await window.moderaPlugin.materials.upload([
+    const [file] = await window.palPlugin.materials.upload([
       {
         name: "FollowupEvidence.txt",
         bytes: new TextEncoder().encode("INDEPENDENT_FOLLOWUP_MATERIAL_BODY"),
       },
     ]);
-    await window.moderaPlugin.action(
+    await window.palPlugin.action(
       "materials.add",
       JSON.stringify({ canvasId, attachmentIds: [file.id], x: 1000, y: 100 }),
     );
     return {
       id: file.id,
-      revision: (await window.moderaPlugin.materials.extract(file.id)).revision,
+      revision: (await window.palPlugin.materials.extract(file.id)).revision,
     };
   }, canvasId);
   await frame.locator(".react-flow__controls-fitview").click();
@@ -441,7 +437,7 @@ try {
   await expect(inlineInput).toHaveValue("MATERIAL_FOLLOWUP ");
   await expect(inlineInput).toBeEnabled();
   const materialDraft = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.drafts[0];
   assert.equal(materialDraft.sources.length, 2);
   assert.ok(
@@ -477,7 +473,7 @@ try {
   await expect(frame.locator(".cv-turn")).toHaveCount(6);
   await expect(frame.locator(".cv-turn.running")).toHaveCount(0);
   assert.equal(requests.length, beforeMaterial + 1);
-  const finalData = (await frame.evaluate(() => window.moderaPlugin.snapshot()))
+  const finalData = (await frame.evaluate(() => window.palPlugin.snapshot()))
     .view.data;
   const materialReceipt = finalData.draftReceipts.find(
     (receipt) => receipt.draftId === materialDraft.id,
@@ -632,9 +628,8 @@ try {
   await expect(inlineInput).toHaveValue("RESTORED_MULTI_SOURCE_QUESTION");
   await expect(inlineInput).toBeEnabled();
   await expect(page.locator(".native-detail-shell")).toBeHidden();
-  const restoredData = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
-  ).view.data;
+  const restoredData = (await frame.evaluate(() => window.palPlugin.snapshot()))
+    .view.data;
   assert.equal(restoredData.drafts[0].sources.length, 2);
   assert.equal(requests.length, beforeRestoration);
   const retiredInput = await page.evaluate(
@@ -669,8 +664,7 @@ try {
     .at(-1);
   const excludedDraftId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   await frame.evaluate(
-    (input) =>
-      window.moderaPlugin.action("drafts.create", JSON.stringify(input)),
+    (input) => window.palPlugin.action("drafts.create", JSON.stringify(input)),
     {
       canvasId,
       draftId: excludedDraftId,
@@ -713,7 +707,7 @@ try {
     ),
   );
   const excludedReceipt = (
-    await frame.evaluate(() => window.moderaPlugin.snapshot())
+    await frame.evaluate(() => window.palPlugin.snapshot())
   ).view.data.draftReceipts.find(
     (receipt) => receipt.draftId === excludedDraftId,
   );

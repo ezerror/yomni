@@ -31,7 +31,7 @@ function fixture() {
   };
   const contribution: PluginUiContribution = {
     id: request.id,
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     frontend: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -40,11 +40,11 @@ function fixture() {
       roleTasks: true,
     },
     requiredPermissions: [
-      "history.read",
-      "storage.read",
-      "storage.write",
-      "runs.schedule",
-      "runs.delegate",
+      "pal.history.read",
+      "pal.storage.read",
+      "pal.storage.write",
+      "pal.runs.schedule",
+      "pal.runs.delegate",
     ],
     render: async () => ({
       title: "Canvas",
@@ -243,9 +243,9 @@ test("role task declarations require native placement, hooks and explicit grants
       {
         ...f.contribution,
         requiredPermissions: [
-          "history.read" as const,
-          "storage.read" as const,
-          "storage.write" as const,
+          "pal.history.read" as const,
+          "pal.storage.read" as const,
+          "pal.storage.write" as const,
         ],
       },
       {

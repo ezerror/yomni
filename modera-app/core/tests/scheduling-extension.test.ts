@@ -28,10 +28,11 @@ test("live snapshots require observation permission, bind owner and revoke retai
     controller,
   });
   expect(
-    extension.context!(entry(["runs.schedule"]) as never).scheduling?.snapshot,
+    extension.context!(entry(["pal.runs.schedule"]) as never).scheduling
+      ?.snapshot,
   ).toBeUndefined();
   const api = extension.context!(
-    entry(["runs.schedule", "runs.observe"]) as never,
+    entry(["pal.runs.schedule", "pal.runs.observe"]) as never,
   ).scheduling!;
   const target = {
     projectId: "project",
@@ -62,7 +63,7 @@ test("task workspace lookup binds owner and is revoked with the plugin", async (
     () => ({ workspace, inspect: vi.fn(), start: vi.fn(), capture: vi.fn() }),
   );
   const api = extension.context!({
-    source: { manifest: { id: "owner", permissions: ["runs.schedule"] } },
+    source: { manifest: { id: "owner", permissions: ["pal.runs.schedule"] } },
     controller,
   } as never).scheduling!;
   const target = {
@@ -91,7 +92,7 @@ test("plugins activated before the run host is initialized retain lazy role capa
     () => host,
   );
   const api = extension.context!({
-    source: { manifest: { id: "board", permissions: ["runs.schedule"] } },
+    source: { manifest: { id: "board", permissions: ["pal.runs.schedule"] } },
     controller,
   } as never).scheduling!;
   const target = {
@@ -165,7 +166,9 @@ test("project-only scheduling can authorize independent execution but cannot ent
     () => backend,
   );
   const entry = {
-    source: { manifest: { id: "scheduler", permissions: ["runs.schedule"] } },
+    source: {
+      manifest: { id: "scheduler", permissions: ["pal.runs.schedule"] },
+    },
     controller: new AbortController(),
   };
   const api = extension.context!(entry as never).scheduling!;

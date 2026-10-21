@@ -19,7 +19,7 @@ const blocks: PromptDocumentBlock[] = [
     source: "AGENTS.md",
     text: "Original project",
   },
-  { owner: "host", id: "role", kind: "runtime", text: "Host role" },
+  { owner: "pal.host", id: "role", kind: "runtime", text: "Host role" },
 ];
 const request = { projectId: "one", signal: new AbortController().signal };
 
@@ -42,7 +42,12 @@ describe("prompt document", () => {
           disabled: true,
         },
         { owner: "other", id: "base", originalText: "", text: "Unrelated" },
-        { owner: "host", id: "role", originalText: "", text: "Replace role" },
+        {
+          owner: "pal.host",
+          id: "role",
+          originalText: "",
+          text: "Replace role",
+        },
       ],
     });
     const result = await registry.transform(blocks, request);
@@ -120,7 +125,7 @@ describe("prompt document", () => {
           },
         }),
       });
-    add("allowed", ["prompts.read"]);
+    add("allowed", ["pal.prompts.read"]);
     add("denied", []);
     add("writer", [], true);
     await runtime.reconcile(new Set(["allowed", "denied", "writer"]));

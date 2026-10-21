@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parsePluginManifest } from "../packages/plugin-host/src/manifest";
 import { lightweightModule } from "../packages/plugin-host/src/lightweight";
-import { readWorkspaceDirectory } from "../apps/desktop/src/main/plugin-surfaces/workspace-directory";
+import { readDirectoryMetadata as readWorkspaceDirectory } from "../apps/desktop/src/main/plugins/files/directory-metadata";
 import { gzipSync } from "node:zlib";
 import { decodePackage } from "../apps/desktop/src/main/plugins/plugin-package";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
@@ -14,14 +14,14 @@ const declaration = {
   id: "example.small",
   name: "Small",
   version: "1",
-  permissions: ["workspace.read"],
+  permissions: ["pal.fs.read"],
   lightweight: { frontend: "main" },
   frontends: { main: { root: "ui", entry: "index.html" } },
 };
 it("registers a frontend-only panel without evaluating backend code", async () => {
   const manifest = parsePluginManifest(declaration);
   expect(manifest.main).toBe("");
-  expect(manifest.extensions).toEqual(["panel"]);
+  expect(manifest.extensions).toEqual(["pal.ui.panel"]);
   const contribution = await lightweightModule(manifest).activate({} as never);
   expect(contribution?.ui?.[0]?.frontend).toBe("main");
   expect(contribution?.ui?.[0]?.scope).toBe("project");
@@ -96,7 +96,7 @@ it("preserves project binding in panel descriptors and rejects it on other slots
       {
         ...contribution,
         id: "example.invalid.header",
-        slot: "conversation.header",
+        slot: "pal.conversation.header",
       },
       new AbortController().signal,
     ),

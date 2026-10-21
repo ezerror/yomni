@@ -89,7 +89,10 @@ export function ToolPresentationSlot({
           (listener) => window.modera.plugins.onUiChanged(() => listener()),
           loadTrustedComponent,
         );
-        mount = await api.mount({ slot: `host.ui.tool.${phase}`, context: {} });
+        mount = await api.mount({
+          slot: `pal.host.ui.tool.${phase}`,
+          context: {},
+        });
         if (!alive) {
           await close();
           return;

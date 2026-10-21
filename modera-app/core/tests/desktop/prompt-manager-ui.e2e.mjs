@@ -96,10 +96,10 @@ try {
     plugin.settings.act({ id, value }, context),
   );
   await page.addInitScript(() => {
-    window.moderaPlugin = {
+    window.palPlugin = {
       snapshot: async () => ({
         locale: "zh-CN",
-        slot: "settings",
+        slot: "pal.ui.settings",
         view: {
           data: {
             projectId: "project-one",

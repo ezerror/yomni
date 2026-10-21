@@ -94,9 +94,8 @@ export function ProjectPicker({
   useEffect(() => {
     const sync = (event: Event) =>
       setSort((event as CustomEvent<string>).detail);
-    window.addEventListener("modera:sidebar-project-sort", sync);
-    return () =>
-      window.removeEventListener("modera:sidebar-project-sort", sync);
+    window.addEventListener("pal.sidebar-project-sort", sync);
+    return () => window.removeEventListener("pal.sidebar-project-sort", sync);
   }, []);
   const [sshOpen, setSshOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -279,7 +278,7 @@ export function ProjectPicker({
                             "recent",
                           );
                           window.dispatchEvent(
-                            new CustomEvent("modera:sidebar-project-sort", {
+                            new CustomEvent("pal.sidebar-project-sort", {
                               detail: "recent",
                             }),
                           );
@@ -295,7 +294,7 @@ export function ProjectPicker({
                             "manual",
                           );
                           window.dispatchEvent(
-                            new CustomEvent("modera:sidebar-project-sort", {
+                            new CustomEvent("pal.sidebar-project-sort", {
                               detail: "manual",
                             }),
                           );

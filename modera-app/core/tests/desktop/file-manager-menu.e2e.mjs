@@ -114,7 +114,7 @@ try {
     });
   });
   await actual.addInitScript(() => {
-    window.moderaPlugin = {
+    window.palPlugin = {
       context: {
         get: async () => ({
           active: true,

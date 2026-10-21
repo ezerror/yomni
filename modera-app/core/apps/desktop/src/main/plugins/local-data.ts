@@ -1,25 +1,11 @@
 import type { PluginContext } from "@modera/contracts";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
-import { generateImage } from "./image-generation";
 export function localData(
   owner: string,
   allowed: () => boolean,
   browser: () => boolean,
-  images: () => boolean = () => false,
-  attachment?: (
-    id: string,
-    context: import("@modera/contracts").ToolContext,
-  ) => Promise<Buffer>,
-  cli?: {
-    connections(): Promise<
-      readonly { id: string; name: string; models: readonly string[] }[]
-    >;
-    generate(
-      input: import("./image-generation").ImageRequest,
-      context: import("@modera/contracts").ToolContext,
-    ): Promise<unknown>;
-  },
+  permission: (permission: string) => boolean,
 ): NonNullable<PluginContext["localData"]> {
   const check = () => {
     if (!allowed()) throw new Error("Local data capability disabled");
@@ -40,93 +26,109 @@ export function localData(
     const { session } = await import("electron");
     return session.fromPartition(`persist:plugin-web-${owner}`).cookies;
   };
+  const secretFile = async () => {
+    check();
+    const { app } = await import("electron");
+    return join(
+      app.getPath("userData"),
+      "plugin-secrets",
+      encodeURIComponent(owner) + ".json",
+    );
+  };
+  const secretKey = (key: string, access: string) => {
+    check();
+    if (!permission(access)) throw new Error("Storage permission unavailable");
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(key))
+      throw new Error("Invalid secret key");
+  };
   return {
-    ...(owner === "pal.imagegen"
-      ? {
-          imagegen: {
-            status: async () => {
-              check();
-              const { app } = await import("electron");
-              const record = await readJson<{ key?: string }>(
-                join(app.getPath("userData"), "image-credentials.json"),
-                {},
-              );
-              return {
-                configured: !!record.key,
-                ...(cli ? { connections: await cli.connections() } : {}),
-              };
-            },
-            save: async (key: string) => {
-              check();
-              if (
-                typeof key !== "string" ||
-                !key.trim() ||
-                key.length > 1000 ||
-                /[\r\n]/.test(key)
-              )
-                throw new Error("Invalid OpenAI API key");
-              const secure = await encryption();
-              const { app } = await import("electron");
-              await writeJson(
-                join(app.getPath("userData"), "image-credentials.json"),
-                { key: secure.encryptString(key.trim()).toString("base64") },
-              );
-            },
-            clear: async () => {
-              check();
-              const { app } = await import("electron");
-              await writeJson(
-                join(app.getPath("userData"), "image-credentials.json"),
-                {},
-              );
-            },
-            generate: async (
-              input: import("./image-generation").ImageRequest,
-              context: import("@modera/contracts").ToolContext,
-            ) => {
-              check();
-              if (!images())
-                throw new Error("Image generation permissions unavailable");
-              if (input.provider === "codex-cli") {
-                if (!cli) throw new Error("CODEX_IMAGE_UNAVAILABLE");
-                return cli.generate(input, context);
-              }
-              if (input.provider && input.provider !== "openai")
-                throw new Error("IMAGE_PROVIDER_UNSUPPORTED");
-              const secure = await encryption();
-              const { app, nativeImage } = await import("electron");
-              const record = await readJson<{ key?: string }>(
-                join(app.getPath("userData"), "image-credentials.json"),
-                {},
-              );
-              if (!record.key)
-                throw new Error(
-                  "IMAGE_NOT_CONFIGURED: save an OpenAI API key in Image generation settings / 请在图片生成设置中保存 OpenAI 密钥",
-                );
-              let key: string;
-              try {
-                key = secure.decryptString(Buffer.from(record.key, "base64"));
-              } catch {
-                throw new Error(
-                  "IMAGE_CREDENTIAL_UNAVAILABLE: save the credential again",
-                );
-              }
-              return generateImage(
-                input,
-                context,
-                key,
-                fetch,
-                async (bytes) => !nativeImage.createFromBuffer(bytes).isEmpty(),
-                attachment,
-              );
-            },
-          },
-        }
-      : {}),
-    protect: async (text) =>
-      (await encryption()).encryptString(text).toString("base64"),
-    unprotect: async (ciphertext) =>
-      (await encryption()).decryptString(Buffer.from(ciphertext, "base64")),
+    hasSecret: async (key) => {
+      secretKey(key, "pal.storage.read");
+      const records = await readJson<Record<string, string>>(
+        await secretFile(),
+        {},
+      );
+      check();
+      return (
+        Object.hasOwn(records, key) &&
+        typeof records[key] === "string" &&
+        !!records[key]
+      );
+    },
+    getSecret: async (key) => {
+      secretKey(key, "pal.storage.read");
+      const records = await readJson<Record<string, string>>(
+        await secretFile(),
+        {},
+      );
+      check();
+      if (!Object.hasOwn(records, key)) return undefined;
+      const secure = await encryption();
+      try {
+        const record = JSON.parse(
+          secure.decryptString(Buffer.from(records[key]!, "base64")),
+        );
+        if (
+          record.owner !== owner ||
+          record.key !== key ||
+          typeof record.value !== "string"
+        )
+          throw new Error();
+        check();
+        return record.value;
+      } catch {
+        throw new Error("Secret unavailable; save it again");
+      }
+    },
+    setSecret: async (key, value) => {
+      secretKey(key, "pal.storage.write");
+      if (typeof value !== "string" || value.length > 65536)
+        throw new Error("Invalid secret value");
+      const secure = await encryption();
+      const file = await secretFile();
+      await updateSecrets(file, async (records) => {
+        check();
+        return {
+          ...records,
+          [key]: secure
+            .encryptString(JSON.stringify({ owner, key, value }))
+            .toString("base64"),
+        };
+      });
+      check();
+    },
+    deleteSecret: async (key) => {
+      secretKey(key, "pal.storage.write");
+      await updateSecrets(await secretFile(), async (records) => {
+        check();
+        delete records[key];
+        return records;
+      });
+      check();
+    },
+    protect: async (text) => {
+      secretKey("protected-data", "pal.storage.write");
+      const secure = await encryption();
+      check();
+      return secure
+        .encryptString(JSON.stringify({ owner, text }))
+        .toString("base64");
+    },
+    unprotect: async (ciphertext) => {
+      secretKey("protected-data", "pal.storage.read");
+      const secure = await encryption();
+      check();
+      try {
+        const value = JSON.parse(
+          secure.decryptString(Buffer.from(ciphertext, "base64")),
+        );
+        if (value.owner !== owner || typeof value.text !== "string")
+          throw new Error();
+        return value.text;
+      } catch {
+        throw new Error("Protected data unavailable");
+      }
+    },
     cookies: async () =>
       (await (await cookies()).get({})).map(({ name, domain }) => ({
         name,
@@ -138,4 +140,24 @@ export function localData(
       await store.flushStore();
     },
   };
+}
+
+const secretWrites = new Map<string, Promise<void>>();
+function updateSecrets(
+  file: string,
+  update: (records: Record<string, string>) => Promise<Record<string, string>>,
+) {
+  const operation = (secretWrites.get(file) ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      const records = await readJson<Record<string, string>>(file, {});
+      await writeJson(file, await update(records));
+    });
+  secretWrites.set(file, operation);
+  void operation
+    .finally(() => {
+      if (secretWrites.get(file) === operation) secretWrites.delete(file);
+    })
+    .catch(() => {});
+  return operation;
 }

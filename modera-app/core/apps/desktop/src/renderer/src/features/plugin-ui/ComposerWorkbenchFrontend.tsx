@@ -95,7 +95,7 @@ export function ComposerWorkbenchFrontend({
           await window.modera.surfaces.updateConversation(id, state);
           previous = signature;
         }
-        post({ type: "modera:workbench-changed" });
+        post({ type: "pal.workbench-changed" });
       } catch (cause) {
         if (alive) setError(String(cause));
       } finally {
@@ -114,12 +114,12 @@ export function ComposerWorkbenchFrontend({
       if (!alive || event.source !== frame.current?.contentWindow || !id)
         return;
       const data = event.data;
-      if (data?.type === "modera:workbench-ready") {
-        post({ type: "modera:workbench-init" });
+      if (data?.type === "pal.workbench-ready") {
+        post({ type: "pal.workbench-init" });
         return;
       }
       if (data?.token !== generation) return;
-      if (data.type === "modera:composer-slot") {
+      if (data.type === "pal.composer-slot") {
         const rect = container.current!.getBoundingClientRect();
         const next = composerSlot(data.slot, rect.width, rect.height);
         setSlot((current) =>
@@ -138,7 +138,7 @@ export function ComposerWorkbenchFrontend({
         return;
       }
       if (
-        data.type !== "modera:workbench-call" ||
+        data.type !== "pal.workbench-call" ||
         !Number.isSafeInteger(data.id) ||
         data.id <= lastId
       )
@@ -150,7 +150,7 @@ export function ComposerWorkbenchFrontend({
       }
       if (pending >= 16 || ++calls > 30) {
         post({
-          type: "modera:workbench-reply",
+          type: "pal.workbench-reply",
           id: data.id,
           error: "Workbench request budget exceeded",
         });
@@ -168,11 +168,11 @@ export function ComposerWorkbenchFrontend({
             : undefined,
         )
         .then((value) =>
-          post({ type: "modera:workbench-reply", id: data.id, value }),
+          post({ type: "pal.workbench-reply", id: data.id, value }),
         )
         .catch((cause) =>
           post({
-            type: "modera:workbench-reply",
+            type: "pal.workbench-reply",
             id: data.id,
             error: String(cause).slice(0, 2000),
           }),
@@ -183,7 +183,7 @@ export function ComposerWorkbenchFrontend({
     };
     window.addEventListener("message", receive);
     const changed = window.modera.surfaces.onFrontendChanged((value) => {
-      if (value === id) post({ type: "modera:workbench-changed" });
+      if (value === id) post({ type: "pal.workbench-changed" });
     });
     const closed = window.modera.surfaces.onClosed((value) => {
       if (alive && value === id) {
@@ -254,7 +254,7 @@ export function ComposerWorkbenchFrontend({
           sandbox="allow-scripts"
           onLoad={() =>
             frame.current?.contentWindow?.postMessage(
-              { type: "modera:workbench-init", token: token.current },
+              { type: "pal.workbench-init", token: token.current },
               "*",
             )
           }

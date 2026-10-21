@@ -256,10 +256,10 @@ export function PanelProvider({
           if (alive) setLaunchError(String(cause));
         });
     };
-    window.addEventListener("modera:open-child", handler);
+    window.addEventListener("pal.open-child", handler);
     return () => {
       alive = false;
-      window.removeEventListener("modera:open-child", handler);
+      window.removeEventListener("pal.open-child", handler);
     };
   }, [sessionId]);
   useEffect(() => {
@@ -295,11 +295,11 @@ export function PanelProvider({
       setTabs((current) => current.filter((tab) => tab.key !== key));
       setLayout((current) => closeTabs(current, [key]));
     };
-    window.addEventListener("modera:host-panel-open", openHostPanel);
-    window.addEventListener("modera:host-panel-close", closeHostPanel);
+    window.addEventListener("pal.host-panel-open", openHostPanel);
+    window.addEventListener("pal.host-panel-close", closeHostPanel);
     return () => {
-      window.removeEventListener("modera:host-panel-open", openHostPanel);
-      window.removeEventListener("modera:host-panel-close", closeHostPanel);
+      window.removeEventListener("pal.host-panel-open", openHostPanel);
+      window.removeEventListener("pal.host-panel-close", closeHostPanel);
     };
   }, [setTabs, setLayout]);
   const [stageTargets, setStageTargets] = useState(
@@ -337,7 +337,7 @@ export function PanelProvider({
       region?: DockRegion,
     ) => {
       const descriptor = descriptors.find(
-        (item) => item.id === id && item.slot === "panel",
+        (item) => item.id === id && item.slot === "pal.ui.panel",
       );
       if (!descriptor) return;
       if (
@@ -479,9 +479,8 @@ export function PanelProvider({
           ...(target.resource ? { resource: target.resource } : {}),
         };
     };
-    window.addEventListener("modera:notification-panel", handler);
-    return () =>
-      window.removeEventListener("modera:notification-panel", handler);
+    window.addEventListener("pal.notification-panel", handler);
+    return () => window.removeEventListener("pal.notification-panel", handler);
   }, [sessionId, descriptors]);
   useEffect(
     () =>
@@ -594,7 +593,7 @@ export function PanelProvider({
       openWeb: (url, _title) => {
         void window.modera.plugins
           .hostCommandExecute({
-            id: "pal.browser.open",
+            id: "pal.host.browser.open",
             input: { url },
             projectId,
             sessionId,

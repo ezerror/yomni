@@ -11,10 +11,7 @@ export interface PluginPermissionDefinition {
   readonly description: string;
   readonly scope: "filesystem" | "project" | "global";
 }
-export type PluginCommandDeclaration = Omit<
-  PluginCommandContribution,
-  "run" | "execute"
->;
+export type PluginCommandDeclaration = Omit<PluginCommandContribution, "run">;
 export interface PluginDeclarations {
   readonly provides?: {
     readonly capabilities?: readonly import("./plugin-providers").PluginCapabilityDefinition[];
@@ -57,13 +54,13 @@ export interface PluginDeclarations {
 export const FILE_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
   [
     {
-      id: "fs.read",
+      id: "pal.fs.read",
       title: "读取文件",
       description: "读取批准的文件或目录",
       scope: "filesystem",
     },
     {
-      id: "fs.write",
+      id: "pal.fs.write",
       title: "修改文件",
       description: "在批准范围创建、保存、重命名和删除",
       scope: "filesystem",
@@ -77,7 +74,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
   title: operation === "read" ? "读取文件" : "修改文件",
   visibility: "public" as const,
   readOnly: operation === "read",
-  requiredPermissions: [`fs.${operation}` as PluginPermission],
+  requiredPermissions: [`pal.fs.${operation}` as PluginPermission],
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -158,7 +155,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
 export const CLIPBOARD_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
   [
     {
-      id: "clipboard.write",
+      id: "pal.clipboard.write",
       title: "写入剪贴板",
       description: "将插件提供的文本复制到系统剪贴板，不读取剪贴板",
       scope: "global",
@@ -171,7 +168,7 @@ export const CLIPBOARD_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] 
       title: "复制文本",
       visibility: "public",
       readOnly: false,
-      requiredPermissions: ["clipboard.write"],
+      requiredPermissions: ["pal.clipboard.write"],
       inputSchema: {
         type: "object",
         additionalProperties: false,

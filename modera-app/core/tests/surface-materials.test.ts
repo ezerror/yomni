@@ -14,7 +14,7 @@ function fixture() {
       id: "surface",
       owner: "plugin",
       projectId: "project",
-      slot: "workbench",
+      slot: "pal.ui.workbench",
       request: { id: "view", sessionId: "" },
       view: { webContents: sender },
       calls: 0,
@@ -71,7 +71,7 @@ test("unregistered guests, missing grants and non-conversation workbenches canno
       f.plugins.canReadHistory.mockReturnValue(false);
     if (revoke === "placement")
       f.descriptor.conversationView.placement = "inline";
-    if (revoke === "slot") f.entry.slot = "panel";
+    if (revoke === "slot") f.entry.slot = "pal.ui.panel";
     if (revoke === "storage") f.descriptor.conversationView.materials = false;
     if (revoke === "owner") f.descriptor.owner = "foreign";
     await expect(

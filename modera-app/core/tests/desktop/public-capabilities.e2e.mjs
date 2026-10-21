@@ -19,11 +19,11 @@ await writeFile(
     id,
     name: "公共层验收夹具",
     version: "1.0.0",
-    permissions: ["notifications.show"],
+    permissions: ["pal.notifications.show"],
     lightweight: { frontend: "main" },
     frontends: { main: { root: "ui", entry: "index.html" } },
     declarations: {
-      provides: { ui: [{ id: id + ".panel", slot: "ui.panel" }] },
+      provides: { ui: [{ id: id + ".panel", slot: "pal.ui.panel" }] },
       consumes: {
         host: [
           "pal.toast",

@@ -39,7 +39,7 @@ it("derives permissions from provided and consumed commands without a second man
       consumes: { commands: [{ id: "pal.fs.read", reason: "Import a file" }] },
     },
   });
-  expect(manifest.permissions).toEqual(["example.notes.read", "fs.read"]);
+  expect(manifest.permissions).toEqual(["example.notes.read", "pal.fs.read"]);
   expect(parsePluginManifest(manifest).permissions).toEqual(
     manifest.permissions,
   );
@@ -47,7 +47,7 @@ it("derives permissions from provided and consumed commands without a second man
     parsePluginManifest({
       ...base,
       declarations: {
-        provides: { permissions: [{ ...permission, id: "fs.read" }] },
+        provides: { permissions: [{ ...permission, id: "pal.fs.read" }] },
       },
     }),
   ).toThrow("namespace");
@@ -137,11 +137,11 @@ it("a lightweight panel can consume host file commands without duplicate permiss
     lightweight: { frontend: "main" },
     frontends: { main: { root: "ui", entry: "index.html" } },
     declarations: {
-      provides: { ui: [{ id: "example.preview.panel", slot: "ui.panel" }] },
+      provides: { ui: [{ id: "example.preview.panel", slot: "pal.ui.panel" }] },
       consumes: { commands: [{ id: "pal.fs.read", reason: "Preview" }] },
     },
   });
-  expect(manifest.permissions).toEqual(["fs.read"]);
+  expect(manifest.permissions).toEqual(["pal.fs.read"]);
   const runtime = new PluginRuntime(
     [],
     () => true,

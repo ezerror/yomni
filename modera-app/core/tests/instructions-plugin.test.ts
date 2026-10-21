@@ -75,7 +75,7 @@ describe("project instructions plugin", () => {
 
   it("takes its identity and permissions from plugin.json", () => {
     expect(fixture.source.manifest.id).toBe("modera.instructions");
-    expect(fixture.source.manifest.permissions).toEqual(["workspace.read"]);
+    expect(fixture.source.manifest.permissions).toEqual(["pal.fs.read"]);
     expect(fixture.source.manifest.main).toBe("dist/index.cjs");
   });
 

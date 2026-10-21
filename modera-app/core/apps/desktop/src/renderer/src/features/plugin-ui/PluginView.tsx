@@ -289,7 +289,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 className="plugin-open-slot"
                 onClick={() =>
                   descriptors.find((item) => item.id === node.target)?.slot ===
-                  "panel"
+                  "pal.ui.panel"
                     ? panels.open(node.target, node.label)
                     : open(node.target)
                 }
@@ -297,8 +297,8 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                   !descriptors.some(
                     (item) =>
                       item.id === node.target &&
-                      (item.slot === "conversation.header" ||
-                        item.slot === "panel"),
+                      (item.slot === "pal.conversation.header" ||
+                        item.slot === "pal.ui.panel"),
                   )
                 }
               >

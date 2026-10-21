@@ -7,7 +7,7 @@
   "permissions": [],
   "provides": {
     "example.pass-through-agent.runtime": {
-      "contract": "modera.agent.runtime",
+      "contract": "pal.agent.runtime",
       "apiVersion": 1,
       "transport": "reference"
     }

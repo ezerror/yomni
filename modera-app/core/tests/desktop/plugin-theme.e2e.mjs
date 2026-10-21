@@ -33,7 +33,7 @@ try {
     );
     document.documentElement.dataset.theme = "dark";
     await window.modera.app.setTheme("dark");
-    window.dispatchEvent(new Event("modera:theme-change"));
+    window.dispatchEvent(new Event("pal.theme-change"));
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "终端设置", exact: true }).click();
@@ -50,7 +50,7 @@ try {
   await expect
     .poll(() =>
       guest.evaluate(async () =>
-        Boolean((await window.moderaPlugin.snapshot()).theme),
+        Boolean((await window.palPlugin.snapshot()).theme),
       ),
     )
     .toBe(true);
@@ -77,7 +77,7 @@ try {
     .toBe(true);
   await guest.evaluate(() => {
     window.themeChanges = [];
-    window.moderaPlugin.onThemeChanged((theme) =>
+    window.palPlugin.onThemeChanged((theme) =>
       window.themeChanges.push(theme.mode),
     );
   });
@@ -92,7 +92,7 @@ try {
       localStorage.setItem("modera.theme", JSON.stringify({ ...stored, mode }));
       document.documentElement.dataset.theme = mode;
       await window.modera.app.setTheme(mode);
-      window.dispatchEvent(new Event("modera:theme-change"));
+      window.dispatchEvent(new Event("pal.theme-change"));
     }, mode);
   const dark = await guest.evaluate(() =>
     getComputedStyle(document.querySelector(".terminal-settings-ui"))

@@ -65,6 +65,11 @@ export class ToolRegistry {
     tool: ToolContribution,
     version?: string,
   ): () => void {
+    if (
+      (tool.definition.workspaceEffects === "input") !==
+      (typeof tool.hasWorkspaceEffects === "function")
+    )
+      throw new Error("Input workspace effects require a declared evaluator");
     const id = tool.definition.id;
     if (id === "tool_result_read")
       throw new Error("Tool ID is reserved by the kernel");

@@ -12,15 +12,20 @@ describe("plugin manifest", () => {
       permissions: [],
     };
     expect(
-      parsePluginManifest({ ...base, extensions: ["ui.panel"] }).extensions,
-    ).toEqual(["ui.panel"]);
+      parsePluginManifest({ ...base, extensions: ["pal.ui.panel"] }).extensions,
+    ).toEqual(["pal.ui.panel"]);
     expect(() =>
-      parsePluginManifest({ ...base, extensions: ["panel", "ui.panel"] }),
+      parsePluginManifest({
+        ...base,
+        extensions: ["pal.ui.panel", "pal.ui.panel"],
+      }),
     ).toThrow("extensions");
-    expect(() => parsePluginManifest({ ...base, id: "host" })).toThrow("id");
-    expect(() => parsePluginManifest({ ...base, id: "host.sessions" })).toThrow(
+    expect(() => parsePluginManifest({ ...base, id: "pal.host" })).toThrow(
       "id",
     );
+    expect(() =>
+      parsePluginManifest({ ...base, id: "pal.host.sessions" }),
+    ).toThrow("id");
   });
   it("accepts a portable settings group and rejects unknown groups", () => {
     const base = {
@@ -52,7 +57,7 @@ describe("plugin manifest", () => {
       name: "Settings injection",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["host.inject"],
+      permissions: ["pal.host.inject"],
       frontends: { assets: { root: "dist/ui", entry: "index.html" } },
       settings: {
         title: "Appearance",
@@ -184,7 +189,7 @@ it("requires a declared frontend and explicit host.inject grant for host code", 
     name: "Glass",
     version: "1.0.0",
     main: "dist/index.cjs",
-    permissions: ["host.inject"],
+    permissions: ["pal.host.inject"],
     frontends: { assets: { root: "dist/ui", entry: "index.html" } },
     hostInjection: {
       frontend: "assets",
@@ -194,7 +199,7 @@ it("requires a declared frontend and explicit host.inject grant for host code", 
   };
   expect(parsePluginManifest(base).hostInjection).toEqual(base.hostInjection);
   expect(() => parsePluginManifest({ ...base, permissions: [] })).toThrow(
-    "host.inject",
+    "pal.host.inject",
   );
   expect(() =>
     parsePluginManifest({

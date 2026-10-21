@@ -20,7 +20,7 @@ vi.mock(
             {
               id: "fixture.plugin.view",
               owner: state.owner,
-              slot: "panel",
+              slot: "pal.ui.panel",
               hostRenderer: "fixture",
               messagePresentation: true,
             },

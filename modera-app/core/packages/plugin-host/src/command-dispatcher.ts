@@ -113,14 +113,10 @@ export class CommandDispatcher {
     if (depth >= 16) throw new Error("Command nesting limit exceeded");
     const delegated = this.approvedDelegation(call);
     const permissions = entry.command.requiredPermissions ?? [];
-    // Legacy callers keep the old resource scope; aliases do not create grants.
     const has = (
       granted: readonly PluginPermission[],
       permission: PluginPermission,
-    ) =>
-      granted.includes(permission) ||
-      (permission === "fs.read" && granted.includes("workspace.read")) ||
-      (permission === "fs.write" && granted.includes("workspace.write"));
+    ) => granted.includes(permission);
     const budget = call.permissionBudget ?? permissions;
     if (!permissions.every((permission) => has(budget, permission))) {
       throw new Error("Nested command exceeds caller permissions");

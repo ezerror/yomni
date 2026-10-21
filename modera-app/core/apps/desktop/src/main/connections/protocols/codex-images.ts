@@ -6,7 +6,7 @@ import {
   imageReferencePath,
   imageType,
   saveImageArtifact,
-} from "../../plugins/image-generation";
+} from "../../infrastructure/image-artifacts";
 import type { ThreadBinding } from "../adapter";
 
 type ExternalTool = Extract<AgentEvent, { type: "external-tool" }>;

@@ -6,13 +6,13 @@ describe("plugin command registry", () => {
     let granted = false;
     const registry = new CommandRegistry(
       () => true,
-      () => (granted ? ["storage.read"] : []),
+      () => (granted ? ["pal.storage.read"] : []),
     );
     const run = vi.fn();
     const base = {
       title: "Open",
       inputSchema: { type: "object", additionalProperties: false },
-      requiredPermissions: ["storage.read"],
+      requiredPermissions: ["pal.storage.read"],
     };
     const dispose = registry.register(
       "demo",
@@ -47,7 +47,6 @@ describe("plugin command registry", () => {
     const registry = new CommandRegistry(() => true);
     const base = {
       inputSchema: { type: "object" },
-      execute() {},
     };
     registry.register(
       "demo",
@@ -56,21 +55,21 @@ describe("plugin command registry", () => {
           ...base,
           id: "demo.read",
           title: "Read",
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           run: (_input, execution) => execution.context.workspacePath,
         },
         {
           ...base,
           id: "demo.write",
           title: "Write",
-          requiredPermissions: ["workspace.write"],
+          requiredPermissions: ["pal.fs.write"],
           run: () => "write",
         },
         {
           ...base,
           id: "demo.aggregate",
           title: "Aggregate",
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           run: (input, execution) =>
             execution.commands.execute(
               (input as { write?: boolean }).write ? "demo.write" : "demo.read",
@@ -126,7 +125,6 @@ describe("plugin command registry", () => {
         required: ["path"],
         additionalProperties: false,
       },
-      execute() {},
       run,
     };
     const activation = new AbortController();
@@ -209,7 +207,6 @@ describe("plugin command registry", () => {
           title: "Slow",
           requiredPermissions: [],
           inputSchema: { type: "object" },
-          execute() {},
           run: (_input, execution) => {
             signal = execution.context.signal;
             return new Promise((resolve) => {
@@ -245,13 +242,31 @@ describe("plugin command registry", () => {
     const registry = new CommandRegistry(() => true);
     const old = registry.register(
       "demo",
-      [{ id: "demo.open", title: "Old", execute() {} }],
+      [
+        {
+          id: "demo.open",
+          title: "Old",
+          run() {},
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          accountMenu: { title: "Open" },
+        },
+      ],
       new AbortController().signal,
     );
     old();
     registry.register(
       "demo",
-      [{ id: "demo.open", title: "New", execute() {} }],
+      [
+        {
+          id: "demo.open",
+          title: "New",
+          run() {},
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          accountMenu: { title: "Open" },
+        },
+      ],
       new AbortController().signal,
     );
     old();
@@ -259,7 +274,14 @@ describe("plugin command registry", () => {
   });
   it("does not let an old disposer delete a re-registered command object", () => {
     const registry = new CommandRegistry(() => true);
-    const command = { id: "demo.open", title: "Open", execute() {} };
+    const command = {
+      id: "demo.open",
+      title: "Open",
+      run() {},
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+      accountMenu: { title: "Open" },
+    };
     const old = registry.register(
       "demo",
       [command],
@@ -294,7 +316,7 @@ describe("plugin command registry", () => {
     command.id = "demo.mutated";
     command.visibility = "public";
     command.readOnly = false;
-    command.requiredPermissions.push("workspace.write");
+    command.requiredPermissions.push("pal.fs.write");
     command.inputSchema.properties.value.type = "number";
     command.run = () => "replacement";
     const published = registry.bound("demo", "demo.read");
@@ -354,7 +376,16 @@ describe("plugin command registry", () => {
     };
     const dispose = registry.register(
       "pets",
-      [{ id: "pets.show", title: "Show pet", accountMenu: metadata, execute }],
+      [
+        {
+          id: "pets.show",
+          title: "Show pet",
+          accountMenu: metadata,
+          run: execute,
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+        },
+      ],
       new AbortController().signal,
     );
     expect(registry.list("independent")[0]?.accountMenu).toEqual(metadata);
@@ -375,7 +406,16 @@ describe("plugin command registry", () => {
     expect(() =>
       registry.register(
         "pets",
-        [{ id: "pets.bad", title: "Bad", accountMenu: { title: "" }, execute }],
+        [
+          {
+            id: "pets.bad",
+            title: "Bad",
+            accountMenu: { title: "" },
+            run: execute,
+            inputSchema: { type: "object" },
+            requiredPermissions: [],
+          },
+        ],
         new AbortController().signal,
       ),
     ).toThrow();
@@ -387,7 +427,17 @@ describe("plugin command registry", () => {
     );
     const dispose = registry.register(
       "demo",
-      [{ id: "demo.open", title: "Open", keywords: ["launch"], execute }],
+      [
+        {
+          id: "demo.open",
+          title: "Open",
+          keywords: ["launch"],
+          run: execute,
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          accountMenu: { title: "Open" },
+        },
+      ],
       new AbortController().signal,
     );
     expect(registry.list("disabled")).toEqual([]);
@@ -408,14 +458,32 @@ describe("plugin command registry", () => {
     expect(() =>
       registry.register(
         "demo",
-        [{ id: "other.open", title: "Open", execute() {} }],
+        [
+          {
+            id: "other.open",
+            title: "Open",
+            run() {},
+            inputSchema: { type: "object" },
+            requiredPermissions: [],
+            accountMenu: { title: "Open" },
+          },
+        ],
         new AbortController().signal,
       ),
     ).toThrow("Invalid plugin command");
     expect(() =>
       registry.register(
-        "host",
-        [{ id: "host.projects.list", title: "Forged", execute() {} }],
+        "pal.host",
+        [
+          {
+            id: "pal.host.projects.list",
+            title: "Forged",
+            run() {},
+            inputSchema: { type: "object" },
+            requiredPermissions: [],
+            accountMenu: { title: "Open" },
+          },
+        ],
         new AbortController().signal,
       ),
     ).toThrow("Host command namespace is reserved");

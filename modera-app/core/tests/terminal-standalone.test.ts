@@ -28,7 +28,7 @@ it("runs a command through the terminal plugin built and loaded as a package", a
   const executor = new ToolExecutor(
     registry,
     async () => true,
-    new Set(["process.spawn"]),
+    new Set(["pal.process.spawn"]),
   );
   const result = JSON.parse(
     await executor.execute(
@@ -39,12 +39,13 @@ it("runs a command through the terminal plugin built and loaded as a package", a
       },
       {
         workspacePath: terminal.resourcePath,
+        projectId: "project",
         sessionId: "s",
         runId: "r",
         signal: new AbortController().signal,
       },
     ),
   );
-  expect(result.exitCode).toBe(0);
+  expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0 });
   expect(result.output).toContain("standalone");
 });

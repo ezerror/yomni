@@ -1,3 +1,4 @@
+import marketPolicy from "../../../../../config/plugin-market-policy.json";
 import { randomUUID } from "node:crypto";
 import {
   mkdir,
@@ -43,18 +44,9 @@ const semver = z
   .regex(/^\d+\.\d+\.\d+$/)
   .max(40);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
-const retiredRepositories = new Set([
-  "modera-ai/plugin-database",
-  "modera-ai/plugin-evolution",
-  "modera-ai/plugin-instructions",
-  "modera-ai/plugin-glass-theme",
-  "modera-ai/plugin-lsp",
-  "modera-ai/plugin-openers",
-  "modera-ai/plugin-genshin-theme",
-  "modera-ai/plugin-starlight-theme",
-]);
+const excludedRepositories = new Set(marketPolicy.excludedRepositories);
 const availableRepository = (repository: string) =>
-  !retiredRepositories.has(repositoryName(repository).toLowerCase());
+  !excludedRepositories.has(repositoryName(repository).toLowerCase());
 export const marketSourceSchema = z
   .object({
     mode: z.literal("github").default("github"),
@@ -183,16 +175,7 @@ export class PluginMarket {
         join(this.root, "source.json"),
         fallback,
       );
-      // Retired signed catalogs are never parsed or requested. Preserve update preferences.
-      const legacy =
-        stored.mode !== "github" && ("url" in stored || "publicKey" in stored);
-      this.source = marketSourceSchema.parse({
-        mode: "github",
-        repositories: legacy
-          ? (fallback.repositories ?? [])
-          : (stored.repositories ?? fallback.repositories ?? []),
-        autoUpdate: stored.autoUpdate ?? fallback.autoUpdate ?? true,
-      });
+      this.source = marketSourceSchema.parse(stored);
       await writeJson(join(this.root, "source.json"), this.source);
     } catch (cause) {
       this.source = { mode: "github", repositories: [] };
@@ -357,6 +340,7 @@ export class PluginMarket {
             this.hostVersion,
             `${process.platform}-${process.arch}`,
           ),
+        this.plugins.installationBindings(),
       );
       const plan: PluginInstallPlan = {
         token: randomUUID(),
@@ -445,6 +429,7 @@ export class PluginMarket {
               this.hostVersion,
               `${process.platform}-${process.arch}`,
             ),
+          this.plugins.installationBindings(),
         );
         const approvals = saved.plan.items
           .filter((item) => item.reviewRequired)
@@ -935,6 +920,7 @@ export class PluginMarket {
               this.hostVersion,
               `${process.platform}-${process.arch}`,
             ),
+          this.plugins.installationBindings(),
         );
         if (
           plan.some(
@@ -1025,6 +1011,7 @@ export class PluginMarket {
                 this.hostVersion,
                 `${process.platform}-${process.arch}`,
               ),
+            this.plugins.installationBindings(),
           );
           await this.plugins.installPackages(batch, item.approvals ?? []);
         } catch (cause) {

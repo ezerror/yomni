@@ -543,10 +543,10 @@ const guest = async (code) => {
         for (const candidate of visible) {
           try {
             const state = await candidate.executeJavaScript(
-              "window.moderaPlugin?.snapshot()",
+              "window.palPlugin?.snapshot()",
             );
             if (
-              state?.slot === "workbench" &&
+              state?.slot === "pal.ui.workbench" &&
               state.view.title === boardTitle &&
               Array.isArray(state.view.data?.tasks)
             )
@@ -578,7 +578,7 @@ const snapshot = async () =>
   ).data;
 const action = (id, value = {}) =>
   guest(
-    `window.moderaPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(JSON.stringify(value))})`,
+    `window.palPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(JSON.stringify(value))})`,
   );
 
 async function openBoard() {
@@ -610,10 +610,10 @@ async function openBoard() {
               .map((view) => view.webContents)) {
               try {
                 const state = await view.executeJavaScript(
-                  "window.moderaPlugin?.snapshot()",
+                  "window.palPlugin?.snapshot()",
                 );
                 if (
-                  state?.slot === "workbench" &&
+                  state?.slot === "pal.ui.workbench" &&
                   state.view.title === boardTitle &&
                   Array.isArray(state.view.data?.tasks)
                 )
@@ -635,7 +635,7 @@ async function openBoard() {
     .poll(() => guest("!!document.querySelector('.kb-page')"))
     .toBe(true);
   assert.equal(
-    (await guest("window.moderaPlugin.snapshot()")).view.title,
+    (await guest("window.palPlugin.snapshot()")).view.title,
     boardTitle,
   );
 }
@@ -1020,10 +1020,10 @@ try {
             .map((view) => view.webContents)) {
             try {
               const state = await view.executeJavaScript(
-                "window.moderaPlugin?.snapshot()",
+                "window.palPlugin?.snapshot()",
               );
               if (
-                state?.slot === "workbench" &&
+                state?.slot === "pal.ui.workbench" &&
                 state.view.title === "工作流" &&
                 state.view.data?.active
               )
@@ -1050,18 +1050,18 @@ try {
       .map((view) => view.webContents)) {
       try {
         const state = await view.executeJavaScript(
-          "window.moderaPlugin?.snapshot()",
+          "window.palPlugin?.snapshot()",
         );
         if (
-          state?.slot !== "workbench" ||
+          state?.slot !== "pal.ui.workbench" ||
           state.view.title !== "工作流" ||
           !state.view.data?.active
         )
           continue;
         return view.executeJavaScript(`(async () => {
-          const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+          const flow = (await window.palPlugin.snapshot()).view.data.active;
           const before = flow.steps[1].dependsOn.includes(flow.steps[0].id);
-          const updated = await window.moderaPlugin.action("toggleDependency", JSON.stringify({ flowId: flow.id, stepId: flow.steps[1].id, prerequisiteId: flow.steps[0].id }));
+          const updated = await window.palPlugin.action("toggleDependency", JSON.stringify({ flowId: flow.id, stepId: flow.steps[1].id, prerequisiteId: flow.steps[0].id }));
           return { before, after: updated.view.data.active.steps[1].dependsOn.includes(flow.steps[0].id) };
         })()`);
       } catch {
@@ -1083,10 +1083,10 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
           if (
-            state?.slot !== "workbench" ||
+            state?.slot !== "pal.ui.workbench" ||
             state.view.title !== "工作流" ||
             !state.view.data?.active
           )
@@ -1097,7 +1097,7 @@ try {
           form.querySelector('textarea').value = '桌面端已保存的验证要求';
           form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
           for (let attempt = 0; attempt < 30; attempt++) {
-            const state = await window.moderaPlugin.snapshot();
+            const state = await window.palPlugin.snapshot();
             if (state.view.data.active.steps.some(step => step.instruction === '桌面端已保存的验证要求')) return true;
             await new Promise(resolve => setTimeout(resolve, 100));
           }
@@ -1126,10 +1126,10 @@ try {
       .map((view) => view.webContents)) {
       try {
         const state = await view.executeJavaScript(
-          "window.moderaPlugin?.snapshot()",
+          "window.palPlugin?.snapshot()",
         );
         if (
-          state?.slot === "workbench" &&
+          state?.slot === "pal.ui.workbench" &&
           state.view.title === "工作流" &&
           state.view.data?.active
         )
@@ -1156,10 +1156,10 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
           if (
-            state?.slot !== "workbench" ||
+            state?.slot !== "pal.ui.workbench" ||
             state.view.title !== "工作流" ||
             !state.view.data?.active
           )
@@ -1173,11 +1173,11 @@ try {
           if (!warning.includes('1 个直接后续步骤')) throw new Error('Deletion impact was not shown');
           document.querySelector('.inspector [data-action="cancelDeleteStep"]').click();
           await waitFor('.inspector [data-action="requestDeleteStep"]');
-          if ((await window.moderaPlugin.snapshot()).view.data.active.steps.length !== 3) throw new Error('Cancel deleted a step');
+          if ((await window.palPlugin.snapshot()).view.data.active.steps.length !== 3) throw new Error('Cancel deleted a step');
           document.querySelector('.inspector [data-action="requestDeleteStep"]').click();
           (await waitFor('.inspector [data-action="deleteStep"]')).click();
           for (let attempt = 0; attempt < 30; attempt++) {
-            const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+            const flow = (await window.palPlugin.snapshot()).view.data.active;
             if (flow.steps.length === 2) return { warning, dependencies: flow.steps[1].dependsOn };
             await new Promise(resolve => setTimeout(resolve, 100));
           }
@@ -1223,9 +1223,12 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
-          if (state?.slot !== "workbench" || state.view.title !== "工作流")
+          if (
+            state?.slot !== "pal.ui.workbench" ||
+            state.view.title !== "工作流"
+          )
             continue;
           return view.executeJavaScript(`(async () => {
           for (let attempt = 0; attempt < 30 && !document.querySelector('[data-action="showPage"][data-value="1"]'); attempt++) await new Promise(resolve => setTimeout(resolve, 100));
@@ -1267,9 +1270,12 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
-          if (state?.slot !== "workbench" || state.view.title !== "工作流")
+          if (
+            state?.slot !== "pal.ui.workbench" ||
+            state.view.title !== "工作流"
+          )
             continue;
           return view.executeJavaScript(`(async () => {
           const form = document.querySelector('form[data-create]');
@@ -1278,7 +1284,7 @@ try {
           form.elements.steps.value = '安全检查；产品检查';
           form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
           for (let attempt = 0; attempt < 40; attempt++) {
-            const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+            const flow = (await window.palPlugin.snapshot()).view.data.active;
             if (flow?.title === '发布检查') return flow.steps.map(step => step.title).join('；') === '安全检查；产品检查';
             await new Promise(resolve => setTimeout(resolve, 100));
           }
@@ -1362,14 +1368,17 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
-          if (state?.slot !== "workbench" || state.view.title !== "工作流")
+          if (
+            state?.slot !== "pal.ui.workbench" ||
+            state.view.title !== "工作流"
+          )
             continue;
           return view.executeJavaScript(`(async () => {
           const flow = ${JSON.stringify(flow)};
           for (let attempt = 0; attempt < 40; attempt++) {
-            if ((await window.moderaPlugin.snapshot()).view.data.active?.id === flow.id && document.querySelector('[data-select-step="' + flow.second + '"]')) break;
+            if ((await window.palPlugin.snapshot()).view.data.active?.id === flow.id && document.querySelector('[data-select-step="' + flow.second + '"]')) break;
             await new Promise(resolve => setTimeout(resolve, 100));
           }
           document.querySelector('[data-select-step="' + flow.second + '"]')?.click();
@@ -1377,7 +1386,7 @@ try {
           if (!secondButton || !secondButton.textContent.includes('产品检查')) throw new Error('Second approval button is not bound to its step');
           secondButton.click();
           for (let attempt = 0; attempt < 40; attempt++) {
-            const current = (await window.moderaPlugin.snapshot()).view.data.active;
+            const current = (await window.palPlugin.snapshot()).view.data.active;
             if (current?.steps.find(step => step.id === flow.second)?.state === 'completed') {
               if (current.state !== 'paused' || current.steps.find(step => step.id === flow.first)?.state !== 'awaitingApproval') throw new Error('First approval changed when second was confirmed');
               return true;
@@ -1410,10 +1419,10 @@ try {
       .map((view) => view.webContents)) {
       try {
         const state = await view.executeJavaScript(
-          "window.moderaPlugin?.snapshot()",
+          "window.palPlugin?.snapshot()",
         );
         if (
-          state?.slot === "workbench" &&
+          state?.slot === "pal.ui.workbench" &&
           state.view.title === "工作流" &&
           state.view.data?.active?.id
         )
@@ -1440,9 +1449,12 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
-          if (state?.slot !== "workbench" || state.view.title !== "工作流")
+          if (
+            state?.slot !== "pal.ui.workbench" ||
+            state.view.title !== "工作流"
+          )
             continue;
           return view.executeJavaScript(`(async () => {
           const flow = ${JSON.stringify(flow)};
@@ -1451,7 +1463,7 @@ try {
           if (!firstButton || !firstButton.textContent.includes('安全检查')) throw new Error('First approval button is not bound to its step');
           firstButton.click();
           for (let attempt = 0; attempt < 40; attempt++) {
-            if ((await window.moderaPlugin.snapshot()).view.data.active?.state === 'completed') return true;
+            if ((await window.palPlugin.snapshot()).view.data.active?.state === 'completed') return true;
             await new Promise(resolve => setTimeout(resolve, 100));
           }
           return false;
@@ -1573,10 +1585,10 @@ try {
         .map((view) => view.webContents)) {
         try {
           const state = await view.executeJavaScript(
-            "window.moderaPlugin?.snapshot()",
+            "window.palPlugin?.snapshot()",
           );
           if (
-            state?.slot === "workbench" &&
+            state?.slot === "pal.ui.workbench" &&
             state.view.title === "工作流" &&
             state.view.data?.active?.state === "completed"
           )
@@ -1889,7 +1901,7 @@ try {
     );
     conversations.push(conversation);
     await guest(
-      `window.moderaPlugin.openConversation(${JSON.stringify(run.target.sessionId)})`,
+      `window.palPlugin.openConversation(${JSON.stringify(run.target.sessionId)})`,
     );
     nativeSessionId = run.target.sessionId;
     await expectNativeChat();
@@ -2019,7 +2031,7 @@ try {
     blocked: 1,
   });
   await guest(
-    `window.moderaPlugin.openConversation(${JSON.stringify(blockedTask.runs[0].target.sessionId)})`,
+    `window.palPlugin.openConversation(${JSON.stringify(blockedTask.runs[0].target.sessionId)})`,
   );
   nativeSessionId = blockedTask.runs[0].target.sessionId;
   await expectNativeChat();
@@ -2099,7 +2111,7 @@ try {
   const unreportedConversation = await conversationOf(recoveryRun);
   assert.equal(unreportedConversation.run.status, "completed");
   await guest(
-    `window.moderaPlugin.openConversation(${JSON.stringify(recoveryRun.target.sessionId)})`,
+    `window.palPlugin.openConversation(${JSON.stringify(recoveryRun.target.sessionId)})`,
   );
   nativeSessionId = recoveryRun.target.sessionId;
   await expectNativeChat();
@@ -2274,7 +2286,7 @@ try {
     .toContain(reviewReport.summary);
   await capture("restarted");
   await guest(
-    `window.moderaPlugin.openConversation(${JSON.stringify(waitingRun.target.sessionId)})`,
+    `window.palPlugin.openConversation(${JSON.stringify(waitingRun.target.sessionId)})`,
   );
   nativeSessionId = waitingRun.target.sessionId;
   await expectNativeChat();

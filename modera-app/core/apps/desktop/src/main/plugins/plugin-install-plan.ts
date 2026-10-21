@@ -2,6 +2,7 @@ import type {
   PluginManifest,
   PluginMarketEntry,
   PluginInstallPlanItem,
+  ServiceBindings,
 } from "@modera/contracts";
 import { hostCompatibilityIssues } from "@modera/contracts";
 
@@ -19,6 +20,7 @@ export function resolveInstallPlan(
   entries: readonly PluginMarketEntry[],
   installed: readonly InstalledCandidate[],
   compatible: (entry: PluginMarketEntry) => boolean,
+  bindings: readonly ServiceBindings[] = [],
 ): PluginInstallPlanItem[] {
   const selected = new Map<string, PluginInstallPlanItem>();
   const visiting = new Set<string>();
@@ -114,21 +116,30 @@ export function resolveInstallPlan(
           `Update would break ${manifest.id}: ${dependency.id}@${dependency.version} required`,
         );
     }
-    for (const [name, requirement] of Object.entries(manifest.consumes ?? {})) {
-      if (requirement.optional || requirement.contract) continue;
-      const owner = [...final.keys()]
-        .filter((id) => name.startsWith(id + "."))
-        .sort((a, b) => b.length - a.length)[0];
-      if (!owner || (!selected.has(owner) && !selected.has(manifest.id)))
-        continue;
-      if (
-        final.get(owner)?.provides?.[name]?.apiVersion !==
-        requirement.apiVersion
-      )
-        throw new Error(
-          `Service interface incompatible: ${manifest.id} needs ${name} v${requirement.apiVersion}`,
-        );
-    }
+    for (const scope of bindings)
+      for (const [alias, requirement] of Object.entries(
+        manifest.consumes ?? {},
+      )) {
+        if (requirement.optional) continue;
+        const binding = scope[manifest.id]?.[alias];
+        if (
+          !binding ||
+          (!selected.has(binding.provider) && !selected.has(manifest.id))
+        )
+          continue;
+        const service = final.get(binding.provider)?.provides?.[
+          binding.service
+        ];
+        if (
+          !service ||
+          service.contract !== requirement.contract ||
+          service.apiVersion !== requirement.apiVersion ||
+          (service.transport ?? "clone") !== (requirement.transport ?? "clone")
+        )
+          throw new Error(
+            `Service interface incompatible: ${manifest.id}.${alias}`,
+          );
+      }
   }
   return order;
 }

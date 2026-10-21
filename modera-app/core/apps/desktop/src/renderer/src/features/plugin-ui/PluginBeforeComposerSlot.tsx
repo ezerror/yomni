@@ -13,7 +13,7 @@ export function PluginBeforeComposerSlot() {
   return (
     <div className="plugin-before-composer">
       {descriptors
-        .filter((item) => item.slot === "conversation.before-composer")
+        .filter((item) => item.slot === "pal.conversation.before-composer")
         .map((item) => (
           <InlineItem key={`${sessionId}:${item.id}`} item={item} />
         ))}

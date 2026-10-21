@@ -179,8 +179,8 @@ export class ComposerRegistry {
       if (
         item.handlesSubmit &&
         (!item.submit ||
-          !item.requiredPermissions.includes("runs.schedule") ||
-          !item.requiredPermissions.includes("runs.delegate"))
+          !item.requiredPermissions.includes("pal.runs.schedule") ||
+          !item.requiredPermissions.includes("pal.runs.delegate"))
       )
         throw new Error(
           "Submission routing requires scheduling and delegation permissions",
@@ -188,7 +188,7 @@ export class ComposerRegistry {
       if (
         item.audioInput &&
         (item.kind !== "action" ||
-          !item.requiredPermissions.includes("audio.record"))
+          !item.requiredPermissions.includes("pal.audio.record"))
       )
         throw new Error(
           "Audio input requires an action and audio.record permission",

@@ -1,4 +1,4 @@
-import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
+import { configureImageArtifacts } from "../apps/desktop/src/main/infrastructure/image-artifacts";
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { ConnectionStore } from "../apps/desktop/src/main/connections/connection-store";
 import { ConnectionService } from "../apps/desktop/src/main/connections/connection-service";
 import { CodexAdapter } from "../apps/desktop/src/main/connections/adapters/codex-adapter";
-import { localData } from "../apps/desktop/src/main/plugins/local-data";
 import type {
   AgentRpc,
   RpcMessage,
@@ -89,21 +88,9 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     threadId: "existing-chat",
     lastMessageId: "prior",
   });
-  const host = localData(
-    "pal.imagegen",
-    () => true,
-    () => false,
-    () => true,
-    undefined,
-    {
-      connections: () => service.imageConnections(),
-      generate: (input, context) => service.generateImage(input, context),
-    },
-  ).imagegen!;
-  expect(await host.status()).toMatchObject({
-    configured: false,
-    connections: [{ id: connection.id }],
-  });
+  expect(await service.taskConnections()).toMatchObject([
+    { id: connection.id, capabilities: ["pal.connection.image-generation"] },
+  ]);
   const context = {
     sessionId: "chat",
     runId: "run",
@@ -111,16 +98,19 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     workspacePath: state.directory,
     signal: new AbortController().signal,
   };
-  const result = (await host.generate(
+  const taskResult = await service.runTask(
     {
-      provider: "codex-cli",
+      capability: "pal.connection.image-generation",
       connectionId: connection.id,
-      cliModel: "cli-model",
-      model: "gpt-image-1.5",
-      prompt: "dog",
+      model: "cli-model",
+      content: "dog",
     },
     context,
-  )) as { path: string; images: { data: string }[] };
+  );
+  const result = {
+    ...JSON.parse(taskResult.output),
+    images: taskResult.images!,
+  };
   expect(connect).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ id: connection.id }),
     join(store.root, "cli-homes", connection.id),
@@ -133,9 +123,9 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     sandbox: "read-only",
     approvalPolicy: "never",
   });
-  const jobs = await readdir(join(store.root, "image-jobs"));
+  const jobs = await readdir(join(store.root, "connection-jobs"));
   const trace = await readFile(
-    join(store.root, "image-jobs", jobs[0]!),
+    join(store.root, "connection-jobs", jobs[0]!),
     "utf8",
   );
   expect(JSON.parse(trace)).toMatchObject({
@@ -160,13 +150,12 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
   });
   expect(close).toHaveBeenCalledTimes(1);
   await expect(
-    host.generate(
+    service.runTask(
       {
-        provider: "codex-cli",
+        capability: "pal.connection.image-generation",
         connectionId: connection.id,
-        cliModel: "disabled-model",
-        model: "ignored",
-        prompt: "dog",
+        model: "disabled-model",
+        content: "dog",
       },
       context,
     ),

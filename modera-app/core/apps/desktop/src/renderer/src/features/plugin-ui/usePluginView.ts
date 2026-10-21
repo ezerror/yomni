@@ -131,5 +131,36 @@ export function usePluginView(
       setBusy(false);
     }
   }
-  return { view, error, busy, act, retry };
+  async function executeCommand(
+    command: string,
+    input: unknown,
+  ): Promise<boolean> {
+    if (busyRef.current) return false;
+    const current = generation.current;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await window.modera.plugins.uiCommand(
+        {
+          id,
+          sessionId,
+          ...(projectComposer ? { projectId } : {}),
+          locale: i18n.language,
+          ...(resource ? { resource } : {}),
+        },
+        command,
+        input,
+      );
+      if (generation.current === current) retry();
+      return true;
+    } catch (cause) {
+      if (generation.current === current) setError(String(cause));
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  return { view, error, busy, act, retry, executeCommand };
 }

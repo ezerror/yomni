@@ -62,7 +62,7 @@ try {
     )
     .toBe("");
   const streamIdentity = await guestEval(`(async()=>{
-    const api=window.moderaPlugin;
+    const api=window.palPlugin;
     const attached=await api.terminal.attach();
     const snapshot=await api.snapshot();
     window.streamEvents=[];
@@ -75,7 +75,7 @@ try {
     "UI and AI must share the same PTY",
   );
   const timings = await guestEval(`(async()=>{
-    const api=window.moderaPlugin,info=await api.terminal.attach();
+    const api=window.palPlugin,info=await api.terminal.attach();
     const busy=Promise.all(Array.from({length:24},()=>api.action('refresh')));
     const times=[];
     for(let i=0;i<35;i++){const start=performance.now();await api.terminal.write(info.id,'');times.push(performance.now()-start);}
@@ -131,19 +131,19 @@ try {
     JSON.stringify(timings.times.map(Math.round)),
   );
   await guestEval(
-    `window.moderaPlugin.action('write',JSON.stringify({data:'echo MODERA_FAST_ECHO\\r',cursor:0}))`,
+    `window.palPlugin.action('write',JSON.stringify({data:'echo MODERA_FAST_ECHO\\r',cursor:0}))`,
   );
   await expect
     .poll(() =>
       guestEval(
-        `window.moderaPlugin.action('refresh',JSON.stringify({cursor:0})).then(x=>x.view.data.terminal.raw)`,
+        `window.palPlugin.action('refresh',JSON.stringify({cursor:0})).then(x=>x.view.data.terminal.raw)`,
       ),
     )
     .toContain("MODERA_FAST_ECHO");
   const delta = await guestEval(`(async()=>{
-    const full=await window.moderaPlugin.action('refresh',JSON.stringify({cursor:0}));
+    const full=await window.palPlugin.action('refresh',JSON.stringify({cursor:0}));
     const cursor=full.view.data.terminal.nextCursor;
-    const next=await window.moderaPlugin.action('refresh',JSON.stringify({cursor}));
+    const next=await window.palPlugin.action('refresh',JSON.stringify({cursor}));
     return {cursor,actual:next.view.data.terminal.cursor,bytes:next.view.data.terminal.raw.length};
   })()`);
   assert.equal(delta.actual, delta.cursor);

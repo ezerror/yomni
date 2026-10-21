@@ -21,15 +21,15 @@ const command = (
   id,
   title: id,
   inputSchema: { type: "object", additionalProperties: false },
-  requiredPermissions: ["workspace.read"],
+  requiredPermissions: ["pal.fs.read"],
   readOnly: true,
   run,
   ...extra,
 });
 function fixture(
   grants: (owner: string) => readonly PluginPermission[] = () => [
-    "workspace.read",
-    "workspace.write",
+    "pal.fs.read",
+    "pal.fs.write",
   ],
 ) {
   const enabled = new Set(["a", "b"]);
@@ -98,7 +98,7 @@ describe("unified command dispatch", () => {
       command("b.write", () => "written", {
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["workspace.write"],
+        requiredPermissions: ["pal.fs.write"],
       }),
     ]);
     await expect(run()).rejects.toThrow("exceeds caller permissions");
@@ -108,7 +108,7 @@ describe("unified command dispatch", () => {
     "checks actual grants for %s, independently from the budget",
     async (denied) => {
       const { add, run } = fixture((owner) =>
-        owner === denied ? [] : ["workspace.read"],
+        owner === denied ? [] : ["pal.fs.read"],
       );
       add("a", [
         command("a.inspect", (_, e) => e.commands.execute("b.read", {})),
@@ -122,14 +122,14 @@ describe("unified command dispatch", () => {
     const { add, run } = fixture();
     add("a", [
       command("a.inspect", (_, e) => e.commands.execute("b.write", {}), {
-        requiredPermissions: ["workspace.write"],
+        requiredPermissions: ["pal.fs.write"],
       }),
     ]);
     add("b", [
       command("b.write", () => "written", {
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["workspace.write"],
+        requiredPermissions: ["pal.fs.write"],
       }),
     ]);
     await expect(run()).rejects.toThrow("Read-only command");

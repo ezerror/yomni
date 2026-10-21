@@ -44,12 +44,12 @@ try {
       apiKey: "test-only",
     });
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
       ticket.value.token,
@@ -100,7 +100,7 @@ try {
   assert.deepEqual(
     await run(
       remote.id,
-      "[typeof require, typeof window.modera, typeof window.moderaPlugin]",
+      "[typeof require, typeof window.modera, typeof window.palPlugin]",
     ),
     ["undefined", "undefined", "undefined"],
   );
@@ -115,17 +115,14 @@ try {
     remote.id,
   );
   await expect.poll(() => run(remote.id, "document.title")).toBe("Second");
-  await run(guest.id, "window.moderaPlugin.webPreview.command({type:'back'})");
+  await run(guest.id, "window.palPlugin.webPreview.command({type:'back'})");
   await expect.poll(() => run(remote.id, "document.title")).toBe("First");
-  await run(
-    guest.id,
-    "window.moderaPlugin.webPreview.command({type:'forward'})",
-  );
+  await run(guest.id, "window.palPlugin.webPreview.command({type:'forward'})");
   await expect.poll(() => run(remote.id, "document.title")).toBe("Second");
   assert.equal(
     await run(
       guest.id,
-      "window.moderaPlugin.webPreview.command({type:'navigate',url:'file:///C:/Windows/win.ini'}).then(()=>false,()=>true)",
+      "window.palPlugin.webPreview.command({type:'navigate',url:'file:///C:/Windows/win.ini'}).then(()=>false,()=>true)",
     ),
     true,
   );
@@ -135,7 +132,7 @@ try {
     .toContain("已阻止");
   await run(
     guest.id,
-    "window.moderaPlugin.webPreview.layout({x:0,y:0,width:8000,height:8000,visible:true})",
+    "window.palPlugin.webPreview.layout({x:0,y:0,width:8000,height:8000,visible:true})",
   );
   const visible = await app.evaluate(
     ({ BrowserWindow }, id) =>
@@ -149,7 +146,7 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("主体仍然可以输入");
   await page.evaluate(() =>
-    window.modera.plugins.setEnabled("modera.browser", null, false),
+    window.modera.plugins.setEnabled("pal.browser", null, false),
   );
   await expect
     .poll(async () =>

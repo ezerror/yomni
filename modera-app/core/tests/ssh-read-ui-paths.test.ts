@@ -159,7 +159,7 @@ it("validates readonly action declarations and preserves mutation/unknown invali
   const actions = ["list"];
   const contribution = {
     id: "example.panel",
-    slot: "panel" as const,
+    slot: "pal.ui.panel" as const,
     actions: ["list", "save"],
     readOnlyActions: actions,
     requiredPermissions: [],

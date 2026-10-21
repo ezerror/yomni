@@ -66,7 +66,7 @@ it("only declared enabled stages supply draft documents and asset reads revoke o
             {
               id: "stage",
               owner: "owner",
-              slot: "conversation.stage",
+              slot: "pal.conversation.stage",
               stage: { embedded: true },
               frontend: "main",
             },

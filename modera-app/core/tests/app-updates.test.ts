@@ -27,7 +27,7 @@ async function fixture() {
     version: "0.1.1",
     publishedAt: "2026-10-13T00:00:00.000Z",
     notes: { zhCN: "## 修复\n- 下载进度" },
-    capabilities: { "plugin.api": 1 },
+    capabilities: { "pal.plugin.api": 1 },
     bundledPlugins: [],
     assets: [
       {

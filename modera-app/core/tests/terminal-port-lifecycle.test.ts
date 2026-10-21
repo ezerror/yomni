@@ -9,7 +9,7 @@ import { TerminalService } from "../apps/desktop/src/main/terminal/terminal-serv
 function fixture() {
   let closed: (surface: any) => void = () => {};
   const surface = {
-    slot: "panel",
+    slot: "pal.ui.panel",
     owner: "pal.terminal",
     projectId: "a",
     workspacePath: "root-a",
@@ -66,7 +66,7 @@ function legacyFixture(path: () => Promise<string>) {
   let destroyed = false;
   const sender = { isDestroyed: () => destroyed, send: vi.fn() };
   const surface = {
-    slot: "panel",
+    slot: "pal.ui.panel",
     owner: "legacy.terminal",
     projectId: "a",
     workspacePath: "ssh://test/a",

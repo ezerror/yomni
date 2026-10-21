@@ -17,7 +17,7 @@ export function useBottomPanelToggle() {
     panels.layout.expandedRegion !== "right" &&
     (!expandedPane || regionForPane(panels.layout, expandedPane) === "bottom");
   const terminal = descriptors.find(
-    (item) => item.id === "pal.terminal.panel" && item.slot === "panel",
+    (item) => item.id === "pal.terminal.panel" && item.slot === "pal.ui.panel",
   );
   const hasTabs = paneIds(panels.layout.regions.bottom).some(
     (pane) => panels.layout.paneTabs[pane]?.length,
@@ -46,9 +46,9 @@ export function useBottomPanelToggle() {
     }
   });
   useEffect(() => {
-    window.addEventListener("modera:toggle-bottom-panel", toggle);
+    window.addEventListener("pal.toggle-bottom-panel", toggle);
     return () => {
-      window.removeEventListener("modera:toggle-bottom-panel", toggle);
+      window.removeEventListener("pal.toggle-bottom-panel", toggle);
     };
   }, [toggle]);
 }

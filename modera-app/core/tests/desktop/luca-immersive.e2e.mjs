@@ -71,12 +71,12 @@ try {
   });
   await page.evaluate(async (baseUrl) => {
     const browserTicket = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
       browserTicket.value.token,
@@ -163,7 +163,7 @@ try {
       blocked,
       require: typeof window.require,
       host: typeof window.modera,
-      native: typeof window.moderaPlugin,
+      native: typeof window.palPlugin,
       origin: origin,
     };
   });

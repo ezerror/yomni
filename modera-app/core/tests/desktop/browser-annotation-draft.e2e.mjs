@@ -131,12 +131,12 @@ try {
     .fill("Existing draft.");
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
       ticket.value.token,
@@ -148,7 +148,7 @@ try {
     ipcMain.removeHandler("plugins:host-panel-open");
     ipcMain.handle("plugins:host-panel-open", async (...args) => {
       const panel = await original(...args);
-      if (args[1]?.id === "modera.browser.preview")
+      if (args[1]?.id === "pal.browser.preview")
         globalThis.browserPanel = panel;
       return panel;
     });

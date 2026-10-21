@@ -129,25 +129,25 @@ test("standalone frame bootstrap only accepts its parent token and correlates re
     clearTimeout,
   });
   expect(parent.postMessage).toHaveBeenCalledWith(
-    { type: "modera:workbench-ready" },
+    { type: "pal.workbench-ready" },
     "*",
   );
   listener({
     source: parent,
-    data: { type: "modera:workbench-init", token: "scoped" },
+    data: { type: "pal.workbench-init", token: "scoped" },
   });
-  const promise = window.moderaPlugin.snapshot();
+  const promise = window.palPlugin.snapshot();
   await vi.waitFor(() => expect(parent.postMessage).toHaveBeenCalledTimes(2));
   const call = parent.postMessage.mock.calls.at(-1)![0];
   expect(call).toMatchObject({
-    type: "modera:workbench-call",
+    type: "pal.workbench-call",
     token: "scoped",
     call: { kind: "snapshot" },
   });
   listener({
     source: {},
     data: {
-      type: "modera:workbench-reply",
+      type: "pal.workbench-reply",
       token: "scoped",
       id: call.id,
       value: "forged",
@@ -156,7 +156,7 @@ test("standalone frame bootstrap only accepts its parent token and correlates re
   listener({
     source: parent,
     data: {
-      type: "modera:workbench-reply",
+      type: "pal.workbench-reply",
       token: "scoped",
       id: call.id,
       value: "verified",
@@ -164,7 +164,7 @@ test("standalone frame bootstrap only accepts its parent token and correlates re
   });
   expect(await promise).toBe("verified");
   expect(window).not.toHaveProperty("modera");
-  await expect(window.moderaPlugin.openFile("anything")).rejects.toThrow(
+  await expect(window.palPlugin.openFile("anything")).rejects.toThrow(
     "not available",
   );
 });

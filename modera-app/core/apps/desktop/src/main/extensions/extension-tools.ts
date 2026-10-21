@@ -53,7 +53,7 @@ export class ExtensionTools {
         title: "读取技能资源",
         description:
           "Read a scripts/references/assets text file relative to an enabled skill root. Use skillId from skill_execute and a relative path. Bounded UTF-8 output; use nextOffset to continue. Scripts are read, not executed.",
-        requiredPermissions: ["storage.read"],
+        requiredPermissions: ["pal.storage.read"],
         inputSchema: {
           type: "object",
           additionalProperties: false,
@@ -114,7 +114,7 @@ export class ExtensionTools {
         title: "读取对话附件",
         description:
           "Read a user attachment by ID from the current conversation. Extracts text, PDF and DOCX; returns bounded text, source revision and a managed local path. Offsets are UTF-16 text units; use nextOffset to continue. Images require visual recognition and unsupported binary formats are rejected.",
-        requiredPermissions: ["storage.read"],
+        requiredPermissions: ["pal.storage.read"],
         inputSchema: {
           type: "object",
           additionalProperties: false,
@@ -141,7 +141,7 @@ export class ExtensionTools {
         title: "安装与管理扩展",
         description:
           "Resolve Skill owner/repo@skill CLI search results, directory/Markdown/ZIP/GitHub/webpage sources or MCP endpoint/JSON into reviewable plans, install one selected plan, list installed skills/MCP only when the user asks to inspect or manage installed extensions (not as a prerequisite for skill execution), enable/disable an installed Skill with action=enable and skillId/enabled, or connect an existing MCP server. For requests to run/use/test an available skill, invoke skill_execute directly using its supplied catalog; do not call action=list to rediscover it. Installation activates the capability immediately; continue with skill_execute or discovered MCP tools to verify the user's task. Do not install on analysis-only requests. Use source OR attachmentId. Resolving a webpage returns candidate links, not an automatic install. HTTP MCP only in this version.",
-        requiredPermissions: ["storage.write", "network.fetch"],
+        requiredPermissions: ["pal.storage.write", "pal.network.fetch"],
         inputSchema: {
           type: "object",
           additionalProperties: false,

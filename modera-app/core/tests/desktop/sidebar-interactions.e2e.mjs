@@ -459,7 +459,7 @@ try {
   await page.mouse.up();
   await expect(page.locator(".shell")).toHaveClass(/sidebar-collapsed/);
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("modera:toggle-sidebar")),
+    window.dispatchEvent(new Event("pal.toggle-sidebar")),
   );
   await expect(sidebar).toBeVisible();
   await expect

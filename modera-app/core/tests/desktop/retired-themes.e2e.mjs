@@ -35,7 +35,7 @@ try {
           lightThemeId: `plugin:${id}`,
         }),
       );
-      window.dispatchEvent(new Event("modera:theme-change"));
+      window.dispatchEvent(new Event("pal.theme-change"));
     }, id);
     await expect(
       page.getByRole("textbox", { name: "消息", exact: true }),

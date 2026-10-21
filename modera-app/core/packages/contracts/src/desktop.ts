@@ -181,7 +181,7 @@ export interface DesktopApi {
             id: "pal.files.open";
             input: import("./file-navigation").OpenFileInput;
           }
-        | { id: "pal.browser.open"; input: { url: string } }
+        | { id: "pal.host.browser.open"; input: { url: string } }
       ) & {
         locale?: string;
         projectId: string;
@@ -275,6 +275,11 @@ export interface DesktopApi {
       }) => void,
     ): () => void;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
+    uiCommand(
+      request: import("./plugin-ui").PluginUiRequest,
+      id: string,
+      input: unknown,
+    ): Promise<unknown>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;

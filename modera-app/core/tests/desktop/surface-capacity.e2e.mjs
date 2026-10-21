@@ -45,11 +45,11 @@ try {
   });
   await page.evaluate(async (url) => {
     const api = window.modera.plugins;
-    const ticket = await api.prepareEnable("modera.browser", null, true);
-    await api.setEnabled("modera.browser", null, true, ticket.value.token);
-    const config = await api.config("modera.browser", null);
+    const ticket = await api.prepareEnable("pal.browser", null, true);
+    await api.setEnabled("pal.browser", null, true, ticket.value.token);
+    const config = await api.config("pal.browser", null);
     await api.saveConfig({
-      id: "modera.browser",
+      id: "pal.browser",
       projectId: null,
       revision: config.revision,
       overrides: { ...config.overrides, startPage: url },

@@ -52,7 +52,12 @@ export function PluginAudioInput({
   disabled: boolean;
 } & AudioComposerCallbacks) {
   const { projectId, sessionId } = usePluginUi();
-  const { view, act, busy, error: backendError } = usePluginView(descriptor.id);
+  const {
+    view,
+    executeCommand,
+    busy,
+    error: backendError,
+  } = usePluginView(descriptor.id);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const [state, setState] = useState<"idle" | AudioPreview["phase"]>("idle");
@@ -372,8 +377,8 @@ export function PluginAudioInput({
     setError("");
     setDismissedError("");
     if (ready) void start();
-    else if (descriptor.audioInput?.prepareAction)
-      void act(descriptor.audioInput.prepareAction);
+    else if (descriptor.audioInput?.prepareCommand)
+      void executeCommand(descriptor.audioInput.prepareCommand, {});
   };
   return (
     <div
@@ -424,7 +429,7 @@ export function PluginAudioInput({
             disabled ||
             !!pending ||
             (!view && !backendError) ||
-            (!ready && !descriptor.audioInput?.prepareAction)
+            (!ready && !descriptor.audioInput?.prepareCommand)
           }
           onClick={() => (state === "recording" ? stop.current() : retry())}
         >

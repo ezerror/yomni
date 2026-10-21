@@ -13,7 +13,7 @@ import { usePanels } from "../features/panels/PanelProvider";
 import { collectCommands, type HostCommand } from "./command-catalog";
 import { conversationApi } from "./conversation-api";
 
-const RECENT_KEY = "modera:recent-commands";
+const RECENT_KEY = "pal.recent-commands";
 
 function readRecent(): string[] {
   try {
@@ -81,10 +81,10 @@ export function CommandPalette({
     };
     const show = () => setOpen(true);
     window.addEventListener("keydown", key, true);
-    window.addEventListener("modera:open-command-palette", show);
+    window.addEventListener("pal.open-command-palette", show);
     return () => {
       window.removeEventListener("keydown", key, true);
-      window.removeEventListener("modera:open-command-palette", show);
+      window.removeEventListener("pal.open-command-palette", show);
     };
   }, []);
   useEffect(() => {

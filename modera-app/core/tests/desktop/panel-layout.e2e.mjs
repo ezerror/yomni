@@ -26,7 +26,7 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    for (const id of ["modera.browser", "modera.websearch"]) {
+    for (const id of ["pal.browser", "modera.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,
@@ -64,7 +64,7 @@ try {
           w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.moderaPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
+      `window.palPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
     );
   }, url);
   const visible = () =>

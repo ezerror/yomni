@@ -13,9 +13,7 @@ export class PermissionRegistry {
     const values = structuredClone(definitions);
     for (const d of values) {
       if (
-        !(owner === "fs"
-          ? d.id.startsWith("fs.")
-          : d.id.startsWith(owner + ".")) ||
+        !d.id.startsWith(owner + ".") ||
         this.definitions.has(d.id) ||
         !d.title ||
         !d.description

@@ -71,7 +71,7 @@ export class FileCommandService {
       (path, execution) => this.policy.authorize(path, false, execution),
       this.importChatFile,
     );
-    runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
+    runtime.permissions.define("pal.fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(
       "pal.files",
       [
@@ -80,7 +80,7 @@ export class FileCommandService {
           title: "Save file as",
           visibility: "public",
           readOnly: false,
-          requiredPermissions: ["fs.read", "fs.write"],
+          requiredPermissions: ["pal.fs.read", "pal.fs.write"],
           inputSchema: {
             type: "object",
             additionalProperties: false,
@@ -122,7 +122,7 @@ export class FileCommandService {
         ...definition,
         run: (input, execution) =>
           this.execute(
-            definition.id === "pal.fs.write" ? "fs.write" : "fs.read",
+            definition.id === "pal.fs.write" ? "pal.fs.write" : "pal.fs.read",
             input as Record<string, unknown>,
             execution,
           ),
@@ -132,7 +132,7 @@ export class FileCommandService {
     );
   }
   private async execute(
-    permission: "fs.read" | "fs.write",
+    permission: "pal.fs.read" | "pal.fs.write",
     input: Record<string, unknown>,
     execution: PluginCommandExecution,
   ): Promise<unknown> {
@@ -142,7 +142,7 @@ export class FileCommandService {
     ]);
     const check = () => signal.throwIfAborted();
     check();
-    const write = permission === "fs.write";
+    const write = permission === "pal.fs.write";
     if (write && input.operation === "commit")
       return this.transactions.commit(input, signal, (path, write, cleanup) =>
         this.policy.authorize(

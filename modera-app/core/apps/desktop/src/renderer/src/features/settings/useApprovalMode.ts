@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ApprovalMode } from "@modera/contracts";
 import { approvalModeState } from "./approval-mode-state";
 
-const eventName = "modera:approval-mode-changed";
+const eventName = "pal.approval-mode-changed";
 
 export function useApprovalMode() {
   const mode = useSyncExternalStore(

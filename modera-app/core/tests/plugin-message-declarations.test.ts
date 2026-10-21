@@ -9,10 +9,10 @@ const base = {
   name: "Cards",
   version: "1.0.0",
   main: "index.cjs",
-  extensions: ["panel"],
+  extensions: ["pal.ui.panel"],
   hostRenderers: { card: { root: "ui", entry: "card.js" } },
 };
-const entry = { id: "example.cards.panel", slot: "ui.panel" };
+const entry = { id: "example.cards.panel", slot: "pal.ui.panel" };
 const command = {
   id: "example.cards.read",
   title: "Read",
@@ -74,7 +74,7 @@ it.each([
           ui: [
             {
               ...entry,
-              slot: "panel",
+              slot: "pal.ui.panel",
               hostRenderer: "card",
               messagePresentation: true,
               requiredPermissions: [],
@@ -94,7 +94,7 @@ it.each([
       expect(runtime.list()[0]?.error).toContain(
         declarations
           ? "Undeclared message presentation"
-          : "Plugin migration required",
+          : "Plugin declarations required",
       );
       expect(adapter).not.toHaveBeenCalled();
       expect(runtime.ui.list("p")).toEqual([]);
@@ -118,7 +118,7 @@ it.each([
   },
 );
 
-it.each(["panel", "ui.panel"])(
+it.each(["pal.ui.panel"])(
   "accepts declared message rendering with %s and revokes it on disable",
   async (slot) => {
     const manifest = parsePluginManifest({
@@ -139,7 +139,7 @@ it.each(["panel", "ui.panel"])(
           ui: [
             {
               ...entry,
-              slot: "panel",
+              slot: "pal.ui.panel",
               hostRenderer: "card",
               messagePresentation: true,
               requiredPermissions: [],
@@ -189,7 +189,7 @@ it.each(["panel", "ui.panel"])(
 it("validates message declaration types and rejects non-panel declarations", () => {
   for (const invalid of [
     { ...entry, messagePresentation: "true" },
-    { ...entry, slot: "conversation.header", messagePresentation: true },
+    { ...entry, slot: "pal.conversation.header", messagePresentation: true },
   ]) {
     expect(() =>
       parsePluginManifest({
@@ -206,11 +206,11 @@ it("rejects an ordinary legacy panel without declarations", () => {
       ui: [
         {
           ...entry,
-          slot: "panel",
+          slot: "pal.ui.panel",
           requiredPermissions: [],
           render: async () => ({ title: "Panel", children: [] }),
         },
       ],
     }),
-  ).toThrow("Plugin migration required");
+  ).toThrow("Plugin declarations required");
 });

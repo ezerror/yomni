@@ -460,9 +460,9 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
         resourcePath: localJoin(pluginRoot, "plugin-filesystem"),
         signal: controller.signal,
         grantedPermissions: new Set([
-          "workspace.read",
-          "workspace.write",
-          "process.spawn",
+          "pal.fs.read",
+          "pal.fs.write",
+          "pal.process.spawn",
         ]),
         config: { read: async () => ({ values: {} }) },
         runBackground: (

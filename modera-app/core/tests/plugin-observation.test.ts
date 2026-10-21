@@ -12,14 +12,17 @@ const event = {
 };
 it("cancels deleted-source work without cancelling another session, and rejects already cancelled sources", async () => {
   const signals = new Map<string, AbortSignal>();
-  const runtime = await setup(["runs.observe"], async (observed, services) => {
-    signals.set(observed.sessionId, services.signal);
-    await new Promise<void>((resolve) =>
-      services.signal.addEventListener("abort", () => resolve(), {
-        once: true,
-      }),
-    );
-  });
+  const runtime = await setup(
+    ["pal.runs.observe"],
+    async (observed, services) => {
+      signals.set(observed.sessionId, services.signal);
+      await new Promise<void>((resolve) =>
+        services.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        }),
+      );
+    },
+  );
   const deleted = new AbortController();
   const other = new AbortController();
   const first = runtime.observeRun(event, async () => "", deleted.signal);
@@ -79,7 +82,7 @@ it("requires observation permission and isolates project evidence", async () => 
   await denied.observeRun(event, async () => "");
   expect(observer).not.toHaveBeenCalled();
   await denied.close();
-  const allowed = await setup(["runs.observe"], observer);
+  const allowed = await setup(["pal.runs.observe"], observer);
   await allowed.observeRun({ ...event, projectId: "b" }, async () => "");
   expect(observer).not.toHaveBeenCalled();
   await allowed.observeRun(event, async () => "");
@@ -89,14 +92,14 @@ it("requires observation permission and isolates project evidence", async () => 
 
 it("requires model permission and allows at most one generation per observation", async () => {
   const generate = vi.fn(async () => "result");
-  const denied = await setup(["runs.observe"], async (_event, services) => {
+  const denied = await setup(["pal.runs.observe"], async (_event, services) => {
     await expect(services.generate("extract")).rejects.toThrow("unavailable");
   });
   await denied.observeRun(event, generate);
   expect(generate).not.toHaveBeenCalled();
   await denied.close();
   const allowed = await setup(
-    ["runs.observe", "models.generate"],
+    ["pal.runs.observe", "pal.models.generate"],
     async (_event, services) => {
       expect(await services.generate("extract")).toBe("result");
       await expect(services.generate("again")).rejects.toThrow("budget");
@@ -110,14 +113,17 @@ it("requires model permission and allows at most one generation per observation"
 
 it("tracks background work and cancels it when the plugin is disabled", async () => {
   let signal!: AbortSignal;
-  const runtime = await setup(["runs.observe"], async (_event, services) => {
-    signal = services.signal;
-    await new Promise<void>((resolve) =>
-      services.signal.addEventListener("abort", () => resolve(), {
-        once: true,
-      }),
-    );
-  });
+  const runtime = await setup(
+    ["pal.runs.observe"],
+    async (_event, services) => {
+      signal = services.signal;
+      await new Promise<void>((resolve) =>
+        services.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        }),
+      );
+    },
+  );
   const pending = runtime.observeRun(event, async () => "");
   expect(runtime.backgroundTasks()).toHaveLength(1);
   await runtime.reconcile(new Set());
@@ -144,7 +150,7 @@ it("routes explicit observations only to the requesting owner", async () => {
         apiVersion: 1,
         main: "index.cjs",
         contributions: ["runCompleted"],
-        permissions: ["runs.observe"],
+        permissions: ["pal.runs.observe"],
       },
       load: async () => ({
         activate: async () => ({

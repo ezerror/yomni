@@ -17,14 +17,14 @@ function fixture(overrides: Record<string, unknown> = {}) {
     effectiveEnabled: true,
     manifest: {
       id: owner,
-      permissions: ["host.inject"],
+      permissions: ["pal.host.inject"],
       hostInjection: { frontend: "assets", script: "host.js" },
     },
     ...overrides,
   };
   const plugins = {
     uiList: () => [
-      { id: owner + ".connection", owner, slot: "window.overlay" },
+      { id: owner + ".connection", owner, slot: "pal.window.overlay" },
     ],
     list: () => ({ plugins: [status] }),
     uiRequest,
@@ -71,7 +71,10 @@ describe("project-scoped privileged host overlay initialization", () => {
     { granted: false },
     { effectiveEnabled: false },
     {
-      manifest: { id: "modera.wallpaper-engine", permissions: ["host.inject"] },
+      manifest: {
+        id: "modera.wallpaper-engine",
+        permissions: ["pal.host.inject"],
+      },
     },
     {
       manifest: {
@@ -83,7 +86,7 @@ describe("project-scoped privileged host overlay initialization", () => {
     {
       manifest: {
         id: "modera.other",
-        permissions: ["host.inject"],
+        permissions: ["pal.host.inject"],
         hostInjection: { frontend: "assets" },
       },
     },

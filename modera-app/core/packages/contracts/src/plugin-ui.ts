@@ -205,7 +205,7 @@ export interface PluginUiDescriptor {
   /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
-  audioInput?: { contributionId: string; prepareAction?: string };
+  audioInput?: { contributionId: string; prepareCommand?: string };
   /** Full application workbench; its frontend owns optional sidebar and main content. */
   workbench?: {
     title: string;
@@ -285,16 +285,16 @@ export interface PluginUiDescriptor {
   id: string;
   owner: string;
   slot:
-    | "window.overlay"
-    | "conversation.composer"
-    | "composer.environment"
-    | "conversation.before-composer"
-    | "conversation.header"
-    | "conversation.stage"
-    | "tool.result"
-    | "tool.approval"
-    | "panel"
-    | "workbench";
+    | "pal.window.overlay"
+    | "pal.conversation.composer"
+    | "pal.composer.environment"
+    | "pal.conversation.before-composer"
+    | "pal.conversation.header"
+    | "pal.conversation.stage"
+    | "pal.tool.result"
+    | "pal.tool.approval"
+    | "pal.ui.panel"
+    | "pal.ui.workbench";
   /** Capability routing, not a dependency on a particular plugin ID. */
   accepts?: "web" | "file";
   /** Persist page cookies in an owner-specific browser session. */

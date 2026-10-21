@@ -110,7 +110,7 @@ export function registerDocumentProtocol(
       .find(
         (item) =>
           item.id === request.id &&
-          item.slot === "conversation.stage" &&
+          item.slot === "pal.conversation.stage" &&
           item.stage?.embedded,
       );
     if (!descriptor?.frontend) throw new Error("Embedded stage unavailable");

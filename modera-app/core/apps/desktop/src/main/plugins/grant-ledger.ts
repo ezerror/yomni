@@ -62,14 +62,6 @@ export class GrantLedger {
     });
   }
 
-  /** Carries existing enablement over without demanding a new confirmation. */
-  adopt(entries: Readonly<Record<string, string>>): Promise<void> {
-    return this.write((next) => {
-      for (const [id, fingerprint] of Object.entries(entries))
-        next.granted[id] ??= fingerprint;
-    });
-  }
-
   private write(mutate: (next: LedgerData) => void): Promise<void> {
     const result = this.queue.then(async () => {
       const next = structuredClone(this.data);

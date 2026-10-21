@@ -14,7 +14,7 @@ export function PluginHeaderSlot(): React.JSX.Element | null {
   return (
     <div className="plugin-header-slot">
       {descriptors
-        .filter((item) => item.slot === "conversation.header")
+        .filter((item) => item.slot === "pal.conversation.header")
         .map((item) => (
           <HeaderItem key={`${sessionId}:${item.id}`} item={item} />
         ))}

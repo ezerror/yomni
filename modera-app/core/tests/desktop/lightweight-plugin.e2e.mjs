@@ -268,7 +268,7 @@ try {
         if (!item.getURL().startsWith("df-plugin-ui://")) continue;
         try {
           const active = await item.executeJavaScript(
-            "document.getElementById('count') && window.moderaPlugin.workspace.current().then(() => true)",
+            "document.getElementById('count') && window.palPlugin.workspace.current().then(() => true)",
           );
           if (active) return item.id;
         } catch {}
@@ -311,17 +311,17 @@ try {
   assert.equal(await guest("typeof window.modera"), "undefined");
   assert.equal(
     await guest(
-      "window.moderaPlugin.workspace.readDirectory('../').then(() => false, () => true)",
+      "window.palPlugin.workspace.readDirectory('../').then(() => false, () => true)",
     ),
     true,
   );
-  await guest("window.moderaPlugin.setTheme('light')");
+  await guest("window.palPlugin.setTheme('light')");
   await expect
     .poll(() => guest("getComputedStyle(document.body).colorScheme"))
     .toBe("light");
   const light = await guest("getComputedStyle(document.body).backgroundColor");
   await screenshot("empty-files-light");
-  await guest("window.moderaPlugin.setTheme('dark')");
+  await guest("window.palPlugin.setTheme('dark')");
   await expect
     .poll(() => guest("getComputedStyle(document.body).colorScheme"))
     .toBe("dark");
@@ -363,7 +363,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.moderaPlugin.workspace.current().then(() => false, () => true)",
+        "window.palPlugin.workspace.current().then(() => false, () => true)",
       ),
     )
     .toBe(true);
@@ -440,7 +440,7 @@ try {
     if (!descriptor || descriptor.scope !== "project")
       throw new Error("New file manager must opt into workspace following");
     window.dispatchEvent(
-      new CustomEvent("modera:notification-panel", {
+      new CustomEvent("pal.notification-panel", {
         detail: {
           id: descriptor.id,
           sessionId,
@@ -456,7 +456,7 @@ try {
         try {
           if (
             await item.executeJavaScript(
-              "document.querySelector('.tree-panel') && window.moderaPlugin.snapshot().then(() => true)",
+              "document.querySelector('.tree-panel') && window.palPlugin.snapshot().then(() => true)",
             )
           )
             return item.id;
@@ -476,7 +476,7 @@ try {
   await expect
     .poll(() =>
       fileGuest(
-        "window.moderaPlugin.snapshot().then(s => s.view.data.rootEntries.map(e => e.name).sort())",
+        "window.palPlugin.snapshot().then(s => s.view.data.rootEntries.map(e => e.name).sort())",
       ),
     )
     .toEqual(["full.txt", "nested", "zero.txt"]);
@@ -484,7 +484,7 @@ try {
     "globalThis.__fileMarker = 'retained-file-A'; localStorage.setItem('file-project-test', 'A')",
   );
   await fileGuest(
-    "globalThis.__bindingEvents = []; window.moderaPlugin.workspace.onChanged(e => globalThis.__bindingEvents.push(e)); true",
+    "globalThis.__bindingEvents = []; window.palPlugin.workspace.onChanged(e => globalThis.__bindingEvents.push(e)); true",
   );
   await watchPresentation([fileA]);
   await page
@@ -498,7 +498,7 @@ try {
       if (!next) return undefined;
       fileId = next;
       return fileGuest(
-        "window.moderaPlugin.snapshot().then(s => s.view.data.rootEntries.map(e => e.name).sort())",
+        "window.palPlugin.snapshot().then(s => s.view.data.rootEntries.map(e => e.name).sort())",
       );
     })
     .toEqual(["full.txt", "nested", "zero.txt"]);

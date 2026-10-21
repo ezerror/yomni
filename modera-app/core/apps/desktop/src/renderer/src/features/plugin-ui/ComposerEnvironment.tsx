@@ -30,7 +30,7 @@ export function ComposerEnvironment({
     const load = async () => {
       try {
         const contributions = descriptors.filter(
-          (item) => item.slot === "composer.environment" && !sessionId,
+          (item) => item.slot === "pal.composer.environment" && !sessionId,
         );
         const pairs = await Promise.all(
           contributions.map(
@@ -61,10 +61,10 @@ export function ComposerEnvironment({
       if (items.some((item) => item.id === id)) setOpen(true);
       void load();
     };
-    window.addEventListener("modera:composer-configure", configure);
+    window.addEventListener("pal.composer-configure", configure);
     return () => {
       ++generation.current;
-      window.removeEventListener("modera:composer-configure", configure);
+      window.removeEventListener("pal.composer-configure", configure);
     };
   }, [
     projectId,
@@ -148,7 +148,7 @@ export function ComposerEnvironment({
                         },
                       });
                       setViews((current) => ({ ...current, [item.id]: view }));
-                      window.dispatchEvent(new Event("modera:composer-state"));
+                      window.dispatchEvent(new Event("pal.composer-state"));
                       return true;
                     } catch (cause) {
                       setError(String(cause));

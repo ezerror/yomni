@@ -15,7 +15,7 @@ const context = {
   signal: new AbortController().signal,
 };
 function fixture(
-  permissions: PluginPermission[] = ["history.read", "storage.read"],
+  permissions: PluginPermission[] = ["pal.history.read", "pal.storage.read"],
 ) {
   let available = true;
   const entry: PluginRuntimeEntry = {
@@ -80,12 +80,12 @@ test("material history binds owner in the runtime, not in plugin context or argu
 });
 
 test("material history requires both permissions and withholds results after revocation or cancellation", async () => {
-  const missing = fixture(["history.read"]);
+  const missing = fixture(["pal.history.read"]);
   await expect(missing.api!.execute(command, context)).rejects.toThrow(
     "Material history capability unavailable",
   );
   expect(missing.executeOwned).not.toHaveBeenCalled();
-  expect(fixture(["storage.read"]).api).toBeUndefined();
+  expect(fixture(["pal.storage.read"]).api).toBeUndefined();
   const revoked = fixture();
   revoked.executeOwned.mockImplementationOnce(async () => {
     revoked.revoke();

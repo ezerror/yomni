@@ -8,7 +8,7 @@ function fixture() {
   const source = new AbortController();
   const commands = new CommandRegistry(
     () => enabled,
-    () => ["fs.read", "fs.write"],
+    () => ["pal.fs.read", "pal.fs.write"],
   );
   const render = vi.fn(async () => ({ title: "Panel", children: [] }));
   const accepted = vi.fn();
@@ -35,7 +35,7 @@ function fixture() {
         id: "example.read",
         title: "Read",
         readOnly: true,
-        requiredPermissions: ["fs.read"],
+        requiredPermissions: ["pal.fs.read"],
         inputSchema: { type: "object" },
         run: async (input, execution) => {
           execution.onResult?.(accepted);
@@ -45,7 +45,7 @@ function fixture() {
       {
         id: "example.write",
         title: "Write",
-        requiredPermissions: ["fs.write"],
+        requiredPermissions: ["pal.fs.write"],
         inputSchema: { type: "object" },
         run: async () => ({ changed: true }),
       },
@@ -61,7 +61,7 @@ function fixture() {
         title: "Echo",
         visibility: "public",
         readOnly: true,
-        requiredPermissions: ["fs.read"],
+        requiredPermissions: ["pal.fs.read"],
         inputSchema: { type: "object" },
         run: async (input, execution) => {
           execution.onResult?.(accepted);
@@ -77,10 +77,10 @@ function fixture() {
     "example",
     {
       id: "example.panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       frontend: "main",
       commands: declared,
-      requiredPermissions: ["fs.read"],
+      requiredPermissions: ["pal.fs.read"],
       render,
       commandLimits: { maxInputChars: 100, maxResultChars: 20 },
     },
@@ -159,10 +159,10 @@ it("checks the surface permission budget even if a plugin admits a broader comma
     "example",
     {
       id: "example.restricted",
-      slot: "panel",
+      slot: "pal.ui.panel",
       frontend: "main",
       commands: ["example.write"],
-      requiredPermissions: ["fs.read"],
+      requiredPermissions: ["pal.fs.read"],
       render: f.render,
     },
     f.activation.signal,
@@ -200,7 +200,7 @@ it("revokes pending calls when a source closes, including a handler that ignores
     "example",
     {
       id: "example.wait-panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       frontend: "main",
       commands: ["example.wait"],
       requiredPermissions: [],

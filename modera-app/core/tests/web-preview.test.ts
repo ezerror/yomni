@@ -11,10 +11,10 @@ it("host-rendered web panels retain the native permission requirement", () => {
   const registry = new UiRegistry(() => true);
   const contribution: PluginUiContribution = {
     id: "example.browser.panel",
-    slot: "panel",
+    slot: "pal.ui.panel",
     hostRenderer: "browser",
     nativeCapabilities: ["web-preview"],
-    requiredPermissions: ["network.fetch"],
+    requiredPermissions: ["pal.network.fetch"],
     render: async () => ({ title: "Browser", children: [] }),
   };
   expect(() =>
@@ -76,14 +76,14 @@ it("native previews require a custom panel and declared network permission", () 
   const registry = new UiRegistry(() => true);
   const contribution: PluginUiContribution = {
     id: "example.preview.panel",
-    slot: "panel",
+    slot: "pal.ui.panel",
     frontend: "web",
     nativeCapabilities: ["web-preview"],
-    requiredPermissions: ["network.fetch"],
+    requiredPermissions: ["pal.network.fetch"],
     render: async () => ({ title: "Preview", children: [] }),
   };
   for (const override of [
-    { slot: "tool.approval" },
+    { slot: "pal.tool.approval" },
     { frontend: undefined },
     { requiredPermissions: [] },
     { nativeCapabilities: ["shell"] },

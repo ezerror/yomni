@@ -74,7 +74,7 @@ try {
   await expect(page.locator(".extension-row").first()).toBeVisible();
   await page.screenshot({ path: join(artifacts, "plugins-dark.png") });
   await page.evaluate(async () => {
-    for (const id of ["modera.browser", "modera.websearch", "modera.memory"]) {
+    for (const id of ["pal.browser", "modera.websearch", "modera.memory"]) {
       const plan = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(id, null, true, plan.value.token);
     }

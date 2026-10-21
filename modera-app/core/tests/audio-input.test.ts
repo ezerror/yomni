@@ -62,12 +62,12 @@ it("routes bounded audio only to registered execute handlers", async () => {
         id: "example.audio",
         title: "Audio",
         kind: "action",
-        requiredPermissions: ["audio.record"],
+        requiredPermissions: ["pal.audio.record"],
         audioInput: { maxDurationSeconds: 120 },
         execute,
       },
     ],
-    ["audio.record"],
+    ["pal.audio.record"],
     context.signal,
   );
   const request = {
@@ -109,8 +109,8 @@ it("keeps microphone UI routes owner-bound and limited to composer slots", () =>
   const registry = new UiRegistry(() => true);
   const descriptor = {
     id: "example.mic",
-    slot: "conversation.composer" as const,
-    requiredPermissions: ["audio.record" as const],
+    slot: "pal.conversation.composer" as const,
+    requiredPermissions: ["pal.audio.record" as const],
     audioInput: { contributionId: "other.transcribe" },
     render: async () => ({ title: "Mic", children: [] }),
   };
@@ -134,8 +134,8 @@ it("preserves valid preparation progress and rejects invalid totals", async () =
     "example",
     {
       id: "example.progress",
-      slot: "conversation.composer",
-      requiredPermissions: ["audio.record"],
+      slot: "pal.conversation.composer",
+      requiredPermissions: ["pal.audio.record"],
       audioInput: { contributionId: "example.transcribe" },
       render: async () => ({
         title: "Audio",
@@ -226,7 +226,7 @@ it("limits incremental requests to audio actions and requires chunk ordering met
         id: "example.audio",
         title: "Audio",
         kind: "action",
-        requiredPermissions: ["audio.record"],
+        requiredPermissions: ["pal.audio.record"],
         audioInput: { maxDurationSeconds: 120 },
         execute,
       },
@@ -238,7 +238,7 @@ it("limits incremental requests to audio actions and requires chunk ordering met
         execute,
       },
     ],
-    ["audio.record"],
+    ["pal.audio.record"],
     context.signal,
   );
   const request = {

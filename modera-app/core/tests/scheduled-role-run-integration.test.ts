@@ -110,15 +110,15 @@ async function harness(
       title: "Report",
       description: "Report",
       inputSchema: { type: "object" },
-      requiredPermissions: ["storage.write"],
+      requiredPermissions: ["pal.storage.write"],
     },
     execute: report,
   });
   for (const [id, permissions, execute] of [
-    ["read_fixture", ["workspace.read"], read],
-    ["write_fixture", ["workspace.write"], write],
-    ["spawn_fixture", ["runs.delegate"], write],
-    ["schedule_fixture", ["runs.schedule"], write],
+    ["read_fixture", ["pal.fs.read"], read],
+    ["write_fixture", ["pal.fs.write"], write],
+    ["spawn_fixture", ["pal.runs.delegate"], write],
+    ["schedule_fixture", ["pal.runs.schedule"], write],
   ] as const)
     registry.register("workspace", {
       definition: {
@@ -147,11 +147,11 @@ async function harness(
     registry,
     approvals,
     new Set([
-      "workspace.read",
-      "workspace.write",
-      "storage.write",
-      "runs.delegate",
-      "runs.schedule",
+      "pal.fs.read",
+      "pal.fs.write",
+      "pal.storage.write",
+      "pal.runs.delegate",
+      "pal.runs.schedule",
     ]),
   );
   const adapter: ModelAdapter = {
@@ -342,7 +342,11 @@ async function harness(
     source: {
       manifest: {
         id: owner,
-        permissions: ["runs.schedule", "runs.delegate", "runs.observe"],
+        permissions: [
+          "pal.runs.schedule",
+          "pal.runs.delegate",
+          "pal.runs.observe",
+        ],
       },
     },
     controller: lifetime,
@@ -1321,7 +1325,7 @@ test("default read-only task roles receive explicit workflow tools without inher
         title: "Foreign",
         description: "Foreign",
         inputSchema: { type: "object" },
-        requiredPermissions: ["storage.write"],
+        requiredPermissions: ["pal.storage.write"],
       },
       execute: h.write,
     });

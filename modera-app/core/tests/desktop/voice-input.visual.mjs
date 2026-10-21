@@ -20,7 +20,7 @@ const bundle = await build({
     import { PluginAudioDraft } from './core/apps/desktop/src/renderer/src/features/plugin-ui/PluginAudioDraft.tsx';
     import i18n from 'i18next'; import { initReactI18next } from 'react-i18next';
     i18n.use(initReactI18next).init({ lng: 'zh-CN', resources: { 'zh-CN': { core: {} } }, initImmediate: false });
-    const descriptor = {id:'example.mic', owner:'example', slot:'conversation.composer', audioInput:{contributionId:'example.transcribe'}};
+    const descriptor = {id:'example.mic', owner:'example', slot:'pal.conversation.composer', audioInput:{contributionId:'example.transcribe'}};
     const pending = new Map();
     window.fixture = {realtime:true, optimize:true, chunks:0, stopped:0, cancelled:0, liveFailure:false, honorCancel:true};
     let changed;

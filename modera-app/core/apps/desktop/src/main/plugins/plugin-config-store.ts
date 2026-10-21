@@ -8,7 +8,6 @@ import type {
   PluginManifest,
 } from "@modera/contracts";
 import { validateConfig, type CompositionLayer } from "@modera/plugin-host";
-import { readJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import {
   editCompositionLayer,
@@ -20,7 +19,6 @@ interface Options {
   profile?: string;
   defaultPath?: string;
   overlayPath?: string;
-  legacyFile?: string;
   scopeRequested?: (projectId: string, sessionId?: string) => void;
   projects?: () => readonly { id: string; path: string }[];
   scopeCommitted?: (
@@ -72,57 +70,6 @@ export class PluginConfigStore {
   }
   async initialize() {
     await this.refresh(null);
-    if (
-      !this.options.legacyFile ||
-      this.layers(null).some(
-        (layer) => layer.error || layer.document?.migrations?.pluginParameters,
-      )
-    )
-      return;
-    const legacy = await readJson<
-      Record<
-        string,
-        {
-          global?: PluginConfigValues;
-          projects?: Record<string, PluginConfigValues>;
-        }
-      >
-    >(this.options.legacyFile, {});
-    for (const [id, record] of Object.entries(legacy)) {
-      await this.migrateValues(this.file, id, record.global ?? {});
-      for (const [projectId, values] of Object.entries(record.projects ?? {})) {
-        if (projectId === "independent") continue;
-        const project = this.options
-          .projects?.()
-          .find((item) => item.id === projectId);
-        if (project)
-          await this.migrateValues(
-            userScopeConfigurationPath(this.file, project.id),
-            id,
-            values,
-          );
-      }
-    }
-    if (Object.keys(legacy).length) {
-      await editCompositionLayer(this.file, (document) => {
-        document.setIn(["migrations", "pluginParameters"], true);
-      });
-      await this.refresh(null);
-    }
-    // Retain legacy JSON as a backup. It is never written or used after migration.
-  }
-  private async migrateValues(
-    path: string,
-    id: string,
-    values: PluginConfigValues,
-  ) {
-    if (!Object.keys(values).length) return;
-    await editCompositionLayer(path, (document) => {
-      for (const [key, value] of Object.entries(values)) {
-        const keys = ["profiles", this.profile, "plugins", id, "config", key];
-        if (!document.hasIn(keys)) document.setIn(keys, value);
-      }
-    });
   }
   async target(projectId: string | null, sessionId?: string): Promise<string> {
     if (projectId === null) return this.file;
@@ -363,7 +310,6 @@ export class PluginConfigStore {
     enabled: boolean | null,
     projectId: string | null,
     sessionId?: string,
-    legacyOwner?: string,
   ) {
     await setScopedEnabled(
       await this.target(projectId, sessionId),
@@ -371,7 +317,6 @@ export class PluginConfigStore {
       section,
       id,
       enabled,
-      legacyOwner,
     );
     await this.refresh(projectId, sessionId);
     await this.options.scopeCommitted?.(projectId, sessionId);

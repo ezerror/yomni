@@ -14,7 +14,7 @@ it("discovers independent environment plugins without composer commands and disp
       owner,
       {
         id: `${owner}.config`,
-        slot: "composer.environment",
+        slot: "pal.composer.environment",
         requiredPermissions: [],
         actions: ["configure"],
         act: actions[index]!,
@@ -35,7 +35,9 @@ it("discovers independent environment plugins without composer commands and disp
     );
   }
   expect(
-    registry.list("p").filter((item) => item.slot === "composer.environment"),
+    registry
+      .list("p")
+      .filter((item) => item.slot === "pal.composer.environment"),
   ).toHaveLength(2);
   await registry.request(
     {
@@ -76,7 +78,7 @@ it("validates a portable select control and keeps its action plugin-owned", asyn
     "example.workflow",
     {
       id: "example.workflow.card",
-      slot: "workbench",
+      slot: "pal.ui.workbench",
       workbench: { title: "Workflow" },
       requiredPermissions: [],
       actions: ["choose"],
@@ -113,10 +115,14 @@ it.each(["draftStageAction", "draftReferencesAction"] as const)(
     const act = vi.fn(async () => {});
     const contribution: PluginUiContribution = {
       id: "example.canvas.workbench",
-      slot: "workbench",
+      slot: "pal.ui.workbench",
       frontend: "graph",
       workbench: { title: "Canvas" },
-      requiredPermissions: ["history.read", "models.generate", "storage.write"],
+      requiredPermissions: [
+        "pal.history.read",
+        "pal.models.generate",
+        "pal.storage.write",
+      ],
       conversationView: {
         title: "Canvas",
         placement: "workbench",
@@ -140,8 +146,8 @@ it.each(["draftStageAction", "draftReferencesAction"] as const)(
       {
         ...contribution,
         requiredPermissions: [
-          "history.read",
-          "models.generate",
+          "pal.history.read",
+          "pal.models.generate",
         ] as PluginUiContribution["requiredPermissions"],
       },
       {
@@ -181,10 +187,14 @@ it("follow-up staging is explicit and requires native reference synchronization"
   const signal = new AbortController().signal;
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     frontend: "graph",
     workbench: { title: "Canvas" },
-    requiredPermissions: ["history.read", "models.generate", "storage.write"],
+    requiredPermissions: [
+      "pal.history.read",
+      "pal.models.generate",
+      "pal.storage.write",
+    ],
     conversationView: {
       title: "Canvas",
       placement: "workbench",
@@ -217,8 +227,8 @@ it("follow-up staging is explicit and requires native reference synchronization"
     {
       ...contribution,
       requiredPermissions: [
-        "history.read",
-        "models.generate",
+        "pal.history.read",
+        "pal.models.generate",
       ] as PluginUiContribution["requiredPermissions"],
     },
   ])
@@ -249,7 +259,7 @@ it("workbench metadata is validated and unavailable contributions cannot render"
   };
   const contribution = {
     id: "example.tasks.home",
-    slot: "workbench" as const,
+    slot: "pal.ui.workbench" as const,
     workbench: { title: "Tasks", icon: "clock" as const, order: 10 },
     requiredPermissions: [],
     render: async () => ({ title: "Tasks", children: [] }),
@@ -266,7 +276,7 @@ it("workbench metadata is validated and unavailable contributions cannot render"
   expect(() =>
     new UiRegistry(() => true).register(
       "example.tasks",
-      { ...contribution, slot: "panel" },
+      { ...contribution, slot: "pal.ui.panel" },
       context.signal,
     ),
   ).toThrow();
@@ -297,10 +307,14 @@ it("consumed graph references require the declared sync action, unique pinned id
   let consumed = [reference];
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     frontend: "graph",
     workbench: { title: "Canvas" },
-    requiredPermissions: ["history.read", "models.generate", "storage.write"],
+    requiredPermissions: [
+      "pal.history.read",
+      "pal.models.generate",
+      "pal.storage.write",
+    ],
     conversationView: {
       title: "Canvas",
       placement: "workbench",

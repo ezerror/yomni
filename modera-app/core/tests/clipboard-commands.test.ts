@@ -18,8 +18,8 @@ it("registers write-only clipboard permission and derives installation permissio
       },
     },
   });
-  expect(manifest.permissions).toContain("clipboard.write");
-  expect(HOST_CAPABILITIES["permission.clipboard.write"]).toBe(1);
+  expect(manifest.permissions).toContain("pal.clipboard.write");
+  expect(HOST_CAPABILITIES["pal.permission.clipboard.write"]).toBe(1);
 });
 it("dispatches authorized copies and rejects revoked, aborted, undeclared and invalid calls", async () => {
   let granted = true;
@@ -27,14 +27,14 @@ it("dispatches authorized copies and rejects revoked, aborted, undeclared and in
   const permissions = { define: vi.fn() };
   const commands = new CommandRegistry(
     () => true,
-    () => (granted ? ["clipboard.write"] : []),
+    () => (granted ? ["pal.clipboard.write"] : []),
   );
   registerClipboardCommands(
     { commands, permissions } as unknown as PluginRuntime,
     write,
   );
-  expect(permissions.define).toHaveBeenCalledWith("clipboard", [
-    expect.objectContaining({ id: "clipboard.write", scope: "global" }),
+  expect(permissions.define).toHaveBeenCalledWith("pal.clipboard", [
+    expect.objectContaining({ id: "pal.clipboard.write", scope: "global" }),
   ]);
   const controller = new AbortController();
   const context = { sessionId: "s", runId: "r", signal: controller.signal };

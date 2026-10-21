@@ -394,7 +394,7 @@ export class UiRegistry {
     if (
       contribution.messagePresentation !== undefined &&
       (typeof contribution.messagePresentation !== "boolean" ||
-        contribution.slot !== "panel" ||
+        contribution.slot !== "pal.ui.panel" ||
         !contribution.hostRenderer ||
         !!contribution.nativeCapabilities?.length)
     )
@@ -434,13 +434,15 @@ export class UiRegistry {
       if (
         !(
           contribution.frontend &&
-          ["workbench", "panel"].includes(contribution.slot)
+          ["pal.ui.workbench", "pal.ui.panel"].includes(contribution.slot)
         ) &&
         !(
           contribution.hostRenderer &&
-          ["tool.result", "conversation.before-composer", "panel"].includes(
-            contribution.slot,
-          )
+          [
+            "pal.tool.result",
+            "pal.conversation.before-composer",
+            "pal.ui.panel",
+          ].includes(contribution.slot)
         )
       )
         throw new Error(
@@ -472,13 +474,15 @@ export class UiRegistry {
       if (
         !(
           contribution.frontend &&
-          ["workbench", "panel"].includes(contribution.slot)
+          ["pal.ui.workbench", "pal.ui.panel"].includes(contribution.slot)
         ) &&
         !(
           contribution.hostRenderer &&
-          ["tool.result", "conversation.before-composer", "panel"].includes(
-            contribution.slot,
-          )
+          [
+            "pal.tool.result",
+            "pal.conversation.before-composer",
+            "pal.ui.panel",
+          ].includes(contribution.slot)
         )
       )
         throw new Error(
@@ -505,7 +509,7 @@ export class UiRegistry {
     if (
       contribution.bindTerminal &&
       (typeof contribution.bindTerminal !== "function" ||
-        contribution.slot !== "panel" ||
+        contribution.slot !== "pal.ui.panel" ||
         !contribution.nativeCapabilities?.includes("terminal"))
     )
       throw new Error("Terminal binding requires a native terminal panel");
@@ -516,16 +520,16 @@ export class UiRegistry {
       throw new Error("Invalid or duplicate UI contribution ID");
     if (
       ![
-        "conversation.before-composer",
-        "conversation.header",
-        "conversation.composer",
-        "composer.environment",
-        "conversation.stage",
-        "window.overlay",
-        "tool.result",
-        "tool.approval",
-        "panel",
-        "workbench",
+        "pal.conversation.before-composer",
+        "pal.conversation.header",
+        "pal.conversation.composer",
+        "pal.composer.environment",
+        "pal.conversation.stage",
+        "pal.window.overlay",
+        "pal.tool.result",
+        "pal.tool.approval",
+        "pal.ui.panel",
+        "pal.ui.workbench",
       ].includes(contribution.slot) ||
       typeof contribution.render !== "function"
     )
@@ -533,10 +537,10 @@ export class UiRegistry {
     if (
       contribution.scope !== undefined &&
       (!["project", "conversation"].includes(contribution.scope) ||
-        contribution.slot !== "panel")
+        contribution.slot !== "pal.ui.panel")
     )
       throw new Error("Project scope requires a panel contribution");
-    if (contribution.slot === "workbench") {
+    if (contribution.slot === "pal.ui.workbench") {
       z.object({
         title: z.string().min(1).max(200),
         icon: z
@@ -560,10 +564,10 @@ export class UiRegistry {
     } else if (contribution.workbench)
       throw new Error("Workbench metadata requires workbench slot");
     if (contribution.conversationView) {
-      if (contribution.slot !== "workbench" || !contribution.frontend)
+      if (contribution.slot !== "pal.ui.workbench" || !contribution.frontend)
         throw new Error("Conversation view requires a workbench frontend");
-      if (!contribution.requiredPermissions.includes("history.read"))
-        throw new Error("Conversation view requires history.read");
+      if (!contribution.requiredPermissions.includes("pal.history.read"))
+        throw new Error("Conversation view requires pal.history.read");
       const metadata = z
         .object({
           title: z.string().min(1).max(200),
@@ -590,7 +594,7 @@ export class UiRegistry {
       if (
         metadata.nativeRequests &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("models.generate"))
+          !contribution.requiredPermissions.includes("pal.models.generate"))
       )
         throw new Error(
           "Native requests require a conversation workbench and models.generate",
@@ -607,7 +611,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftCommitAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("storage.write"))
+          !contribution.requiredPermissions.includes("pal.storage.write"))
       )
         throw new Error(
           "Draft commit requires a declared native-composer storage action",
@@ -617,7 +621,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftStageAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("storage.write"))
+          !contribution.requiredPermissions.includes("pal.storage.write"))
       )
         throw new Error(
           "Draft staging requires a declared native-composer storage action",
@@ -627,7 +631,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftReferencesAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("storage.write"))
+          !contribution.requiredPermissions.includes("pal.storage.write"))
       )
         throw new Error(
           "Draft references require a declared native-composer storage action",
@@ -638,7 +642,7 @@ export class UiRegistry {
           !metadata.draftReferencesAction ||
           !contribution.actions?.includes(metadata.followupStageAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("storage.write"))
+          !contribution.requiredPermissions.includes("pal.storage.write"))
       )
         throw new Error(
           "Follow-up staging requires a declared native-composer reference storage action",
@@ -646,7 +650,7 @@ export class UiRegistry {
       if (
         metadata.materials &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("storage.write"))
+          !contribution.requiredPermissions.includes("pal.storage.write"))
       )
         throw new Error(
           "Independent materials require a conversation workbench and storage.write",
@@ -661,7 +665,7 @@ export class UiRegistry {
       if (
         metadata.sessionMountAction &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("storage.write") ||
+          !contribution.requiredPermissions.includes("pal.storage.write") ||
           !contribution.actions?.includes(metadata.sessionMountAction) ||
           !contribution.act)
       )
@@ -721,15 +725,15 @@ export class UiRegistry {
         !contribution.conversationView?.roleTasks ||
         contribution.conversationView.placement !== "workbench" ||
         !contribution.frontend ||
-        contribution.slot !== "workbench" ||
+        contribution.slot !== "pal.ui.workbench" ||
         !contribution.roleTasks ||
         typeof contribution.roleTasks.catalog !== "function" ||
         typeof contribution.roleTasks.start !== "function" ||
         ![
-          "runs.schedule",
-          "runs.delegate",
-          "storage.read",
-          "storage.write",
+          "pal.runs.schedule",
+          "pal.runs.delegate",
+          "pal.storage.read",
+          "pal.storage.write",
         ].every((permission) =>
           contribution.requiredPermissions.includes(
             permission as import("@modera/contracts").PluginPermission,
@@ -743,13 +747,13 @@ export class UiRegistry {
     }
     if (
       contribution.stageId &&
-      (contribution.slot !== "panel" ||
+      (contribution.slot !== "pal.ui.panel" ||
         !contribution.stageId.startsWith(`${owner}.`) ||
         contribution.stageId.length > 200)
     )
       throw new Error("Stage panel must reference its own plugin stage");
     if (contribution.stage) {
-      if (contribution.slot !== "conversation.stage")
+      if (contribution.slot !== "pal.conversation.stage")
         throw new Error("Stage metadata requires conversation.stage slot");
       if (!contribution.frontend)
         throw new Error("Conversation stage requires a plugin frontend");
@@ -787,30 +791,30 @@ export class UiRegistry {
       })
         .strict()
         .parse(contribution.stage);
-    } else if (contribution.slot === "conversation.stage")
+    } else if (contribution.slot === "pal.conversation.stage")
       throw new Error("Conversation stage requires stage metadata");
     if (
       contribution.accepts &&
-      (contribution.slot !== "panel" ||
+      (contribution.slot !== "pal.ui.panel" ||
         !["web", "file"].includes(contribution.accepts))
     )
       throw new Error("Invalid panel capability");
     if (contribution.audioInput) {
       z.object({
         contributionId: z.string().min(1).max(200),
-        prepareAction: z.string().min(1).max(120).optional(),
+        prepareCommand: z.string().min(1).max(120).optional(),
       })
         .strict()
         .parse(contribution.audioInput);
       if (
-        contribution.audioInput.prepareAction &&
-        !contribution.actions?.includes(contribution.audioInput.prepareAction)
+        contribution.audioInput.prepareCommand &&
+        !contribution.commands?.includes(contribution.audioInput.prepareCommand)
       )
-        throw new Error("Audio preparation action must be declared");
+        throw new Error("Audio preparation command must be declared");
       if (
-        contribution.slot !== "conversation.composer" ||
+        contribution.slot !== "pal.conversation.composer" ||
         !contribution.audioInput.contributionId.startsWith(owner + ".") ||
-        !contribution.requiredPermissions.includes("audio.record")
+        !contribution.requiredPermissions.includes("pal.audio.record")
       )
         throw new Error("Invalid audio input capability");
     }
@@ -821,7 +825,7 @@ export class UiRegistry {
         contribution.nativeCapabilities.some(
           (value) => !["web-preview", "terminal"].includes(value),
         ) ||
-        contribution.slot !== "panel" ||
+        contribution.slot !== "pal.ui.panel" ||
         (!contribution.frontend &&
           !(
             contribution.hostRenderer &&
@@ -832,19 +836,19 @@ export class UiRegistry {
         contribution.nativeCapabilities.some(
           (value) =>
             !contribution.requiredPermissions.includes(
-              value === "terminal" ? "process.spawn" : "network.fetch",
+              value === "terminal" ? "pal.process.spawn" : "pal.network.fetch",
             ),
         ))
     )
       throw new Error("Invalid native UI capability");
     if (
       contribution.persistentSession &&
-      (!contribution.requiredPermissions.includes("browser.control") ||
-        contribution.slot !== "panel")
+      (!contribution.requiredPermissions.includes("pal.browser.control") ||
+        contribution.slot !== "pal.ui.panel")
     )
       throw new Error("Persistent session requires browser control permission");
     if (contribution.launcher) {
-      if (contribution.slot !== "panel")
+      if (contribution.slot !== "pal.ui.panel")
         throw new Error("Launcher requires panel slot");
       z.object({
         multiple: z.boolean().optional(),
@@ -914,7 +918,7 @@ export class UiRegistry {
           ...(capabilities
             ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
             : {}),
-          ...(slot === "panel"
+          ...(slot === "pal.ui.panel"
             ? {
                 scope: scope ?? ("conversation" as const),
               }
@@ -1334,9 +1338,9 @@ export class UiRegistry {
       )
         throw new Error("UI action exceeds declared input limit");
       if (
-        entry.contribution.slot === "tool.approval" ||
-        entry.contribution.slot === "window.overlay" ||
-        (entry.contribution.slot === "tool.result" &&
+        entry.contribution.slot === "pal.tool.approval" ||
+        entry.contribution.slot === "pal.window.overlay" ||
+        (entry.contribution.slot === "pal.tool.result" &&
           (!request.toolCallId || !request.tool)) ||
         !entry.contribution.actions?.includes(request.action.id) ||
         !entry.contribution.act
@@ -1415,7 +1419,7 @@ export class UiRegistry {
     }
     if (
       parsed.surface &&
-      !["conversation.composer", "window.overlay"].includes(
+      !["pal.conversation.composer", "pal.window.overlay"].includes(
         entry.contribution.slot,
       )
     )

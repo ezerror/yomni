@@ -11,7 +11,7 @@ const artifact =
   "generated-images/00000000-0000-0000-0000-000000000000/image.png";
 const bundle = await build({
   stdin: {
-    contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { GeneratedImage } from './core/apps/desktop/src/renderer/src/features/chat/GeneratedImage'; document.addEventListener('modera:image-edit', event => { window.editReference = event.detail.path; }); createRoot(document.getElementById('root')).render(React.createElement(GeneratedImage, { image: { mimeType: 'image/png', data: '${png}' }, path: '${artifact}', zh: true }));`,
+    contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { GeneratedImage } from './core/apps/desktop/src/renderer/src/features/chat/GeneratedImage'; document.addEventListener('pal.image-edit', event => { window.editReference = event.detail.path; }); createRoot(document.getElementById('root')).render(React.createElement(GeneratedImage, { image: { mimeType: 'image/png', data: '${png}' }, path: '${artifact}', zh: true }));`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },

@@ -22,7 +22,7 @@
     "test:desktop": "npm run build:product && node core/tests/desktop/chat.e2e.mjs",
     "test:git-panel": "node core/tests/desktop/git-panel-mount.e2e.mjs",
     "test:git-panel-host": "node core/tests/desktop/git-panel-host.e2e.mjs",
-    "check": "npm run boundary && npm run typecheck && npm run test && npm run build",
+    "check": "npm run boundary && npm run typecheck && npm run check:extensions && npm run test && npm run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview:tools": "node core/tools/tool-gallery/start.mjs",
@@ -46,7 +46,8 @@
     "test:public-toast": "node core/tests/desktop/public-toast.e2e.mjs",
     "test:turn-changes": "node core/tests/desktop/turn-changes.e2e.mjs",
     "test:file-manager-tree": "node core/tests/desktop/file-manager-tree-mount.e2e.mjs",
-    "postinstall": "patch-package --error-on-fail"
+    "postinstall": "patch-package --error-on-fail",
+    "check:extensions": "vitest run core/tests/pal-extension-contracts.test.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "^1.1.0",

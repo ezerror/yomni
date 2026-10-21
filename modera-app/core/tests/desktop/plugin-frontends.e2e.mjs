@@ -134,7 +134,7 @@ try {
     .toBe("你好插件");
   const isolation = await evaluateGuest(
     first,
-    "({node: typeof require, app: typeof window.modera, parentIsSelf: parent === window, sdk: Object.keys(window.moderaPlugin)})",
+    "({node: typeof require, app: typeof window.modera, parentIsSelf: parent === window, sdk: Object.keys(window.palPlugin)})",
   );
   assert.equal(isolation.node, "undefined");
   assert.equal(isolation.app, "undefined");
@@ -162,7 +162,7 @@ try {
   assert.equal(
     await evaluateGuest(
       first,
-      "window.moderaPlugin.action('approve').then(()=> 'allowed',()=> 'blocked')",
+      "window.palPlugin.action('approve').then(()=> 'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
@@ -290,7 +290,7 @@ try {
         try {
           if (
             await item.executeJavaScript(
-              `window.moderaPlugin.snapshot().then(s => s.slot === ${JSON.stringify(wanted)})`,
+              `window.palPlugin.snapshot().then(s => s.slot === ${JSON.stringify(wanted)})`,
             )
           )
             return item.id;
@@ -298,19 +298,19 @@ try {
       }
       return null;
     }, slot);
-  await expect.poll(() => guestFor("tool.approval")).not.toBeNull();
-  const approval = await guestFor("tool.approval");
+  await expect.poll(() => guestFor("pal.tool.approval")).not.toBeNull();
+  const approval = await guestFor("pal.tool.approval");
   assert.equal(
     await evaluateGuest(
       approval,
-      "window.moderaPlugin.action('save', '伪造').then(()=>'allowed',()=> 'blocked')",
+      "window.palPlugin.action('save', '伪造').then(()=>'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
   assert.equal(
     await evaluateGuest(
       approval,
-      "window.moderaPlugin.openPanel('example.hello.sidebar').then(()=>'allowed',()=> 'blocked')",
+      "window.palPlugin.openPanel('example.hello.sidebar').then(()=>'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
@@ -324,7 +324,7 @@ try {
     .locator(".plugin-tool-result .plugin-frontend-surface")
     .scrollIntoViewIfNeeded();
   try {
-    await expect.poll(() => guestFor("tool.result")).not.toBeNull();
+    await expect.poll(() => guestFor("pal.tool.result")).not.toBeNull();
   } catch (cause) {
     console.log(await page.locator(".plugin-tool-result").innerText());
     console.log(
@@ -334,11 +334,11 @@ try {
     );
     throw cause;
   }
-  const resultId = await guestFor("tool.result");
+  const resultId = await guestFor("pal.tool.result");
   assert.equal(
     await evaluateGuest(
       resultId,
-      "window.moderaPlugin.snapshot().then(s => s.view.data.message)",
+      "window.palPlugin.snapshot().then(s => s.view.data.message)",
     ),
     "工具真实结果",
   );

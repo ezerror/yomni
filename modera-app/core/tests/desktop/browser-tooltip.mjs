@@ -34,7 +34,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.calls = [];
-    window.moderaPlugin = {
+    window.palPlugin = {
       snapshot: async () => ({
         locale: "zh-CN",
         view: { data: { bookmarks: [] } },

@@ -20,14 +20,21 @@ function setup(service: PluginService, consumerSignal?: AbortSignal) {
   const dispose = registry.register("provider", { "provider.text": service });
   const handle = registry.handles(
     "consumer",
-    { "provider.text": { apiVersion: 1 } },
+    {
+      text: {
+        contract: service.contract,
+        apiVersion: 1,
+        ...(service.transport ? { transport: service.transport } : {}),
+      },
+    },
     undefined,
-    {},
+    { text: { provider: "provider", service: "provider.text" } },
     consumerSignal,
-  )["provider.text"]!;
+  ).text!;
   return { registry, handle, dispose, operations };
 }
 const base = (): PluginService => ({
+  contract: "example.text",
   apiVersion: 1,
   methods: { run: { call: async (value) => value } },
 });
@@ -65,17 +72,23 @@ describe("service channels", () => {
     ).toThrow(/binding/);
     registry.register("private", {
       "private.text": {
+        contract: "example.text",
         apiVersion: 1,
         methods: {
           run: {
-            requiredPermissions: ["process.spawn"],
+            requiredPermissions: ["pal.process.spawn"],
             call: async () => true,
           },
         },
       },
     });
     expect(() =>
-      registry.check("consumer", "private.text", { apiVersion: 1 }),
+      registry.check(
+        "consumer",
+        "text",
+        { contract: "example.text", apiVersion: 1 },
+        { provider: "private", service: "private.text" },
+      ),
     ).toThrow(/permission/);
   });
   it("passes references only when both contract endpoints explicitly agree", async () => {
@@ -123,6 +136,7 @@ describe("service channels", () => {
     vi.useFakeTimers();
     try {
       const f = setup({
+        contract: "example.text",
         apiVersion: 1,
         methods: {
           run: {
@@ -155,6 +169,7 @@ describe("service channels", () => {
     let produced = 0;
     let finalized = 0;
     const f = setup({
+      contract: "example.text",
       apiVersion: 1,
       methods: {
         run: {
@@ -192,6 +207,7 @@ describe("service channels", () => {
     let context: ServiceCallContext | undefined;
     const f = setup(
       {
+        contract: "example.text",
         apiVersion: 1,
         methods: {
           run: {
@@ -229,6 +245,7 @@ describe("service channels", () => {
       value: undefined,
     }));
     const f = setup({
+      contract: "example.text",
       apiVersion: 1,
       methods: {
         run: {

@@ -10,7 +10,7 @@ const manifest: PluginSource["manifest"] = {
           id: "example.files.read",
           title: "Read",
           readOnly: true,
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           inputSchema: {
             type: "object",
             properties: { path: { type: "string" } },
@@ -19,7 +19,7 @@ const manifest: PluginSource["manifest"] = {
           },
         },
       ],
-      ui: [{ id: "example.files.panel", slot: "ui.panel" }],
+      ui: [{ id: "example.files.panel", slot: "pal.ui.panel" }],
     },
   },
   apiVersion: 1,
@@ -27,8 +27,8 @@ const manifest: PluginSource["manifest"] = {
   name: "Files",
   version: "1.0.0",
   main: "index.cjs",
-  permissions: ["workspace.read"],
-  extensions: ["ui.panel"],
+  permissions: ["pal.fs.read"],
+  extensions: ["pal.ui.panel"],
   contributions: ["commands"],
   frontends: { main: { root: "ui", entry: "index.html" } },
 };
@@ -46,7 +46,7 @@ function source() {
           id: "example.files.read",
           title: "Read",
           readOnly: true,
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           inputSchema: {
             type: "object",
             properties: { path: { type: "string" } },
@@ -61,11 +61,11 @@ function source() {
         });
         modera.ui.register({
           id: "example.files.panel",
-          slot: "ui.panel",
+          slot: "pal.ui.panel",
           frontend: "main",
           scope: "project",
           commands: ["example.files.read"],
-          requiredPermissions: ["workspace.read"],
+          requiredPermissions: ["pal.fs.read"],
           render: async () => ({ title: "Files", children: [] }),
         });
       }),
@@ -83,9 +83,11 @@ describe("registration SDK and bound command host routing", () => {
       ...source(),
       manifest: {
         ...manifest,
-        permissions: ["workspace.read", "workspace.write"],
+        permissions: ["pal.fs.read", "pal.fs.write"],
         declarations: {
-          provides: { ui: [{ id: "example.files.panel", slot: "ui.panel" }] },
+          provides: {
+            ui: [{ id: "example.files.panel", slot: "pal.ui.panel" }],
+          },
           consumes: {
             commands: [
               {
@@ -101,10 +103,10 @@ describe("registration SDK and bound command host routing", () => {
         definePlugin((pal) =>
           pal.ui.register({
             id: "example.files.panel",
-            slot: "ui.panel",
+            slot: "pal.ui.panel",
             frontend: "main",
             commands: ["pal.fs.optional"],
-            requiredPermissions: ["workspace.read"],
+            requiredPermissions: ["pal.fs.read"],
             render: async () => ({ title: "Files", children: [] }),
           }),
         ),
@@ -133,7 +135,7 @@ describe("registration SDK and bound command host routing", () => {
             id: "pal.fs.optional",
             title: "Write",
             visibility: "public",
-            requiredPermissions: ["workspace.write"],
+            requiredPermissions: ["pal.fs.write"],
             inputSchema: { type: "object" },
             run: async () => "forbidden",
           },
@@ -165,7 +167,7 @@ describe("registration SDK and bound command host routing", () => {
         "example.files.read",
       );
       expect(Object.hasOwn(registered, "surfaceOnly")).toBe(false);
-      expect(registered.execute).toBeUndefined();
+      expect(Object.hasOwn(registered, "execute")).toBe(false);
       expect(runtime.ui.list("a")[0]?.commands).toEqual(["example.files.read"]);
       const context = {
         sessionId: "s",
@@ -220,7 +222,7 @@ describe("registration SDK and bound command host routing", () => {
                 id: "example.files.read",
                 title: "Read",
                 readOnly: true,
-                requiredPermissions: ["workspace.read"],
+                requiredPermissions: ["pal.fs.read"],
                 inputSchema: {
                   type: "object",
                   properties: { path: { type: "string" } },
@@ -262,7 +264,7 @@ describe("registration SDK and bound command host routing", () => {
                 id: "example.review.inspect",
                 title: "Inspect",
                 readOnly: true,
-                requiredPermissions: ["workspace.read"],
+                requiredPermissions: ["pal.fs.read"],
                 inputSchema: { type: "object" },
               },
             ],
@@ -282,7 +284,7 @@ describe("registration SDK and bound command host routing", () => {
             id: "example.review.inspect",
             title: "Inspect",
             readOnly: true,
-            requiredPermissions: ["workspace.read"],
+            requiredPermissions: ["pal.fs.read"],
             inputSchema: { type: "object" },
             run: (input, execution) =>
               execution.commands.execute("example.files.read", input),
@@ -340,7 +342,7 @@ describe("registration SDK and bound command host routing", () => {
                     title: "Read",
                     visibility: "public",
                     readOnly: true,
-                    requiredPermissions: ["workspace.read"],
+                    requiredPermissions: ["pal.fs.read"],
                     inputSchema: { type: "object" },
                   },
                 ],
@@ -361,7 +363,7 @@ describe("registration SDK and bound command host routing", () => {
                 title: "Read",
                 visibility: "public",
                 readOnly: true,
-                requiredPermissions: ["workspace.read"],
+                requiredPermissions: ["pal.fs.read"],
                 inputSchema: { type: "object" },
                 run: (_, execution) => {
                   if (id === "a")
@@ -424,7 +426,7 @@ describe("registration SDK and bound command host routing", () => {
         definePlugin((modera) =>
           modera.ui.register({
             id: "example.files.panel",
-            slot: "ui.panel",
+            slot: "pal.ui.panel",
             frontend: "main",
             commands: ["other.read"],
             requiredPermissions: [],

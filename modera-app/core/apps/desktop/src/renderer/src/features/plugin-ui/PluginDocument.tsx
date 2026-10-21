@@ -46,7 +46,7 @@ export function PluginDocument({
     const { surface: _surface, ...snapshot } = view;
     frame.current?.contentWindow?.postMessage(
       {
-        type: "plugin:snapshot",
+        type: "pal.plugin.snapshot",
         view: snapshot,
         busy,
         error,
@@ -64,9 +64,9 @@ export function PluginDocument({
     let lastAction = 0;
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === "plugin:ready") send();
+      if (event.data?.type === "pal.plugin.ready") send();
       if (
-        event.data?.type !== "plugin:action" ||
+        event.data?.type !== "pal.plugin.action" ||
         overlay ||
         latest.current.disabled
       )

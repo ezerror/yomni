@@ -13,8 +13,8 @@ const manifest: PluginManifest = {
   id: "example.review",
   name: "Review",
   version: "1.0.0",
-  permissions: ["clipboard.write"],
-  extensions: ["panel", "ui.panel"],
+  permissions: ["pal.clipboard.write"],
+  extensions: ["pal.ui.panel", "pal.ui.panel"],
   declarations: {
     provides: {
       capabilities: [
@@ -28,7 +28,7 @@ const manifest: PluginManifest = {
       providers: [
         {
           id: "example.review.viewer",
-          capability: "files.open",
+          capability: "pal.files.open",
           version: 1,
           title: "审查查看器",
           command: "example.review.patch",
@@ -38,7 +38,7 @@ const manifest: PluginManifest = {
         {
           id: "example.review.patch",
           title: "生成补丁",
-          requiredPermissions: ["fs.read"],
+          requiredPermissions: ["pal.fs.read"],
           inputSchema: { type: "object" },
         },
       ],
@@ -62,7 +62,7 @@ it("shows provided and consumed declarations separately from required permission
     "审查查看器",
     "example.review.patch",
     "消费：Command",
-    "clipboard.write",
+    "pal.clipboard.write",
     "复制补丁",
     "权限要求",
     "不代表已经授权",
@@ -80,7 +80,7 @@ it.each([undefined, false, true])(
           ui: [
             {
               id: "example.review.panel",
-              slot: "ui.panel",
+              slot: "pal.ui.panel",
               ...(messagePresentation !== undefined
                 ? { messagePresentation }
                 : {}),

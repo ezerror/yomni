@@ -59,7 +59,7 @@ function fixture() {
       {
         id: "files.menu",
         version: 1,
-        kind: { id: "ui.file.menu", version: 1 },
+        kind: { id: "pal.ui.file.menu", version: 1 },
       },
     ],
     [],
@@ -187,7 +187,7 @@ describe("kind contracts", () => {
       ]),
     ).toThrow("modes");
     expect(() =>
-      kinds.register("other", [{ id: "ui.menu", version: 1 }]),
+      kinds.register("other", [{ id: "pal.ui.menu", version: 1 }]),
     ).toThrow("namespace");
   });
 });
@@ -201,7 +201,7 @@ describe("unified slots", () => {
         contribution(
           mode === "slot"
             ? { slot: "files.menu", version: 1 }
-            : { kind: "ui.menu", version: 1 },
+            : { kind: "pal.ui.menu", version: 1 },
         ),
       );
       const mounted = await f.mount(),
@@ -379,7 +379,7 @@ describe("unified slots", () => {
         {
           id: "files.later",
           version: 1,
-          kind: { id: "ui.file.menu", version: 1 },
+          kind: { id: "pal.ui.file.menu", version: 1 },
         },
       ],
       [],
@@ -406,7 +406,7 @@ describe("unified slots", () => {
         {
           id: "files.widgets",
           version: 1,
-          kind: { id: "ui.floating-widget", version: 1 },
+          kind: { id: "pal.ui.floating-widget", version: 1 },
         },
       ],
       [],

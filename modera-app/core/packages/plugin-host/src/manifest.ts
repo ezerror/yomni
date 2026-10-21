@@ -4,37 +4,38 @@ import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
 import {
   CLIPBOARD_COMMAND_DEFINITIONS,
+  RESOURCE_COMMAND_DEFINITIONS,
+  CONNECTION_TASK_COMMAND_DEFINITIONS,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
 } from "@modera/contracts";
 import { configSchema } from "./config";
-import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
-  "clipboard.write",
-  "fs.read",
-  "fs.write",
-  "desktop.windows",
-  "host.inject",
-  "prompts.read",
-  "prompts.write",
-  "plugins.manage",
-  "history.read",
-  "runs.observe",
-  "tools.intercept",
-  "notifications.show",
-  "runs.schedule",
-  "runs.delegate",
-  "models.generate",
-  "audio.record",
-  "workspace.read",
-  "workspace.write",
-  "process.spawn",
-  "network.fetch",
-  "browser.control",
-  "storage.read",
-  "storage.write",
+  "pal.clipboard.write",
+  "pal.fs.read",
+  "pal.fs.write",
+  "pal.desktop.windows",
+  "pal.host.inject",
+  "pal.prompts.read",
+  "pal.prompts.write",
+  "pal.plugins.manage",
+  "pal.history.read",
+  "pal.runs.observe",
+  "pal.tools.intercept",
+  "pal.notifications.show",
+  "pal.runs.schedule",
+  "pal.runs.delegate",
+  "pal.models.generate",
+  "pal.audio.record",
+  "pal.fs.read",
+  "pal.fs.write",
+  "pal.process.spawn",
+  "pal.network.fetch",
+  "pal.browser.control",
+  "pal.storage.read",
+  "pal.storage.write",
 ]);
 
 const locales = z.record(
@@ -125,25 +126,22 @@ const manifestSchema = z.object({
   extensions: z
     .array(
       z.enum([
-        "ui.panel",
-        "panel",
-        "workbench",
-        "conversation.before-composer",
-        "conversation.header",
-        "conversation.composer",
-        "composer.environment",
-        "conversation.stage",
-        "window.overlay",
-        "tool.result",
-        "tool.approval",
-        "settings",
+        "pal.ui.panel",
+        "pal.ui.workbench",
+        "pal.conversation.before-composer",
+        "pal.conversation.header",
+        "pal.conversation.composer",
+        "pal.composer.environment",
+        "pal.conversation.stage",
+        "pal.window.overlay",
+        "pal.tool.result",
+        "pal.tool.approval",
+        "pal.ui.settings",
       ]),
     )
     .max(11)
     .refine(
-      (values) =>
-        new Set(values.map((value) => (value === "ui.panel" ? "panel" : value)))
-          .size === values.length,
+      (values) => new Set(values).size === values.length,
       "Duplicate extension declaration",
     )
     .optional(),
@@ -346,6 +344,7 @@ const manifestSchema = z.object({
         approvalGroup: z.string().min(1).max(100).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
         concurrency: z.literal("independent-read").optional(),
+        workspaceEffects: z.enum(["none", "input"]).optional(),
       }),
     )
     .max(100)
@@ -387,10 +386,7 @@ const manifestSchema = z.object({
         .object({
           apiVersion: z.number().int().positive(),
           optional: z.boolean().optional(),
-          contract: z
-            .string()
-            .regex(/^[a-z][a-z0-9.-]{0,119}$/)
-            .optional(),
+          contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
           transport: z.enum(["clone", "reference"]).optional(),
         })
         .strict(),
@@ -479,6 +475,8 @@ export function parsePluginManifest(input: unknown): PluginManifest {
           ...FILE_COMMAND_DEFINITIONS,
           ...PROCESS_COMMAND_DEFINITIONS,
           ...CLIPBOARD_COMMAND_DEFINITIONS,
+          ...RESOURCE_COMMAND_DEFINITIONS,
+          ...CONNECTION_TASK_COMMAND_DEFINITIONS,
         ].find((d) => d.id === c.id)?.requiredPermissions ?? [],
     );
     const categories: NonNullable<PluginManifest["contributions"]>[number][] =
@@ -520,17 +518,17 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.consumes ||
       parsed.settings ||
       parsed.theme ||
-      parsed.extensions?.some((slot) => slot !== "panel" && slot !== "ui.panel")
+      parsed.extensions?.some((slot) => slot !== "pal.ui.panel")
     )
       throw new Error(
         "Lightweight panels cannot declare backend contributions",
       );
-    return { ...parsed, extensions: ["panel"] };
+    return { ...parsed, extensions: ["pal.ui.panel"] };
   }
   if (!parsed.main) throw new Error("Plugin entry required");
   if (parsed.hostInjection) {
-    if (!parsed.permissions.includes("host.inject"))
-      throw new Error("Host injection requires host.inject permission");
+    if (!parsed.permissions.includes("pal.host.inject"))
+      throw new Error("Host injection requires pal.host.inject permission");
     if (!Object.hasOwn(parsed.frontends ?? {}, parsed.hostInjection.frontend))
       throw new Error("Host injection frontend must be declared");
   }
@@ -546,32 +544,9 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     !Object.hasOwn(parsed.frontends ?? {}, parsed.theme.chatBackground.frontend)
   )
     throw new Error("Theme background frontend must be declared");
-  // Service names are `<owner>.<name>`, and a plugin id may itself contain dots,
-  // so the owner is resolved with the same longest-match rule the registry uses
-  // at call time — never the text before the first dot.
-  for (const [name, requirement] of Object.entries(parsed.consumes ?? {})) {
-    if (requirement.contract) {
-      if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(name))
-        throw new Error("Invalid service alias: " + name);
-      continue;
-    }
-    if (!name.includes(".") || name.length > 200)
-      throw new Error(`Consumed service must be named <owner>.<name>: ${name}`);
-    if (name.startsWith(parsed.id + "."))
-      throw new Error(`A plugin cannot consume its own service: ${name}`);
-    if (requirement.optional) continue;
-    const owner = serviceOwner(
-      name,
-      (parsed.dependencies ?? []).map((dependency) => dependency.id),
-    );
-    if (!owner)
-      throw new Error(
-        `A required service must name its provider in dependencies: ${name}`,
-      );
-    if ((parsed.dependencies ?? []).find((dep) => dep.id === owner)!.optional)
-      throw new Error(
-        `A required service needs a non-optional dependency: ${name}`,
-      );
+  for (const name of Object.keys(parsed.consumes ?? {})) {
+    if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(name))
+      throw new Error("Invalid service alias: " + name);
   }
   for (const name of Object.keys(parsed.provides ?? {}))
     if (

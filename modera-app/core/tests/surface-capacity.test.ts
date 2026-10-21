@@ -8,16 +8,22 @@ vi.mock("electron", () => ({
 import { SurfaceService } from "../apps/desktop/src/main/plugin-surfaces/surface-service";
 
 function fixture() {
-  const parent = { id: 1, getContentSize: () => [800, 600] };
+  const parent = {
+    id: 1,
+    getContentSize: () => [800, 600],
+    isDestroyed: () => true,
+  };
   // Exercise the actual admission path without spawning native windows.
   const service = Object.create(SurfaceService.prototype);
   service.entries = new Map();
   service.pending = new Map();
+  service.attachments = [];
+  service.nativePanels = new Map();
   service.conversations = { get: async () => ({ projectId: "p" }) };
   service.plugins = {
     uiList: () => [
-      { id: "panel", slot: "panel" },
-      { id: "tool", slot: "tool.result" },
+      { id: "panel", slot: "pal.ui.panel" },
+      { id: "tool", slot: "pal.tool.result" },
     ],
   };
   let next = 0;
@@ -39,10 +45,10 @@ function fixture() {
       },
       slot:
         "kind" in request
-          ? "settings"
+          ? "pal.ui.settings"
           : request.id === "panel"
-            ? "panel"
-            : "tool.result",
+            ? "pal.ui.panel"
+            : "pal.tool.result",
     });
     return id;
   });

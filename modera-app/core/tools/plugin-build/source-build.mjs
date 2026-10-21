@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, dirname, basename } from "node:path";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { buildPlugin } from "../../packages/plugin-build/dist/build.mjs";
@@ -12,7 +12,11 @@ export async function buildSourcePlugin(directory) {
   if (!pkg.scripts?.build || pkg.scripts.build === "modera-plugin-build .") {
     return buildPlugin(directory);
   }
-  const npm = process.env.npm_execpath;
+  const configured = process.env.npm_execpath;
+  const npm =
+    configured && basename(configured) !== "npx-cli.js"
+      ? configured
+      : join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
   if (!npm || !existsSync(npm)) {
     throw new Error(
       "Custom plugin builds require npm run test:integration or npm run build:plugins",

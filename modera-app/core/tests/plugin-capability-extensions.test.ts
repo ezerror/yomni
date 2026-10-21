@@ -23,7 +23,7 @@ test("notifications are permission-gated and recheck project enablement and canc
     }),
   );
   expect(extension.context!(entry([]))).toEqual({});
-  const instance = entry(["notifications.show"]);
+  const instance = entry(["pal.notifications.show"]);
   const api = extension.context!(instance).notifications!;
   await expect(api.show({ title: "", body: "bad" })).rejects.toThrow();
   await api.show({ title: "Done", body: "Ready" }, { projectId: "p" });
@@ -48,7 +48,7 @@ test("scheduling is permission-gated and revokes retained handles", async () => 
     () => backend,
   );
   expect(extension.context!(entry([]))).toEqual({});
-  const api = extension.context!(entry(["runs.schedule"])).scheduling!;
+  const api = extension.context!(entry(["pal.runs.schedule"])).scheduling!;
   expect(api.startRole).toBeUndefined();
   expect(api.stop).toBeUndefined();
   expect(api.result).toBeUndefined();
@@ -83,7 +83,7 @@ test("notification action callbacks recheck enablement and release on scope canc
       return release;
     }),
   };
-  const instance = entry(["notifications.show"]);
+  const instance = entry(["pal.notifications.show"]);
   const scope = { projectId: "p", signal: new AbortController().signal };
   const controller = new AbortController();
   scope.signal = controller.signal;

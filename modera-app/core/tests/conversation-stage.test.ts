@@ -58,17 +58,17 @@ it("only the owning host may update its own stage and other slots reject updates
     send = vi.fn();
   const entry = {
     parent,
-    slot: "conversation.stage",
+    slot: "pal.conversation.stage",
     view: { webContents: { isDestroyed: () => false, send } },
   };
   service.entries = new Map([["s", entry]]);
   const state = stageState(emptyStream, false, "", "light");
   service.updateStage(parent, "s", state);
-  expect(send).toHaveBeenCalledWith("frontend:changed");
+  expect(send).toHaveBeenCalledWith("pal.frontend.changed");
   expect(() => service.updateStage({ id: 2 }, "s", state)).toThrow(
     "Surface unavailable",
   );
-  entry.slot = "panel";
+  entry.slot = "pal.ui.panel";
   expect(() => service.updateStage(parent, "s", state)).toThrow(
     "Stage surface required",
   );

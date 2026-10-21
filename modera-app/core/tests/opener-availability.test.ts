@@ -20,7 +20,7 @@ const builtin: PluginSource = {
     name: "Opener",
     version: "1.0.0",
     main: "index.cjs",
-    permissions: ["process.spawn"],
+    permissions: ["pal.process.spawn"],
     contributions: ["openers"],
   },
   load: async () => ({

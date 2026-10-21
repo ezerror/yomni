@@ -109,9 +109,9 @@ await writeFile(
     name: "Review fixture",
     version: "1.0.0",
     main: "index.cjs",
-    permissions: ["workspace.read"],
+    permissions: ["pal.fs.read"],
     contributions: ["commands", "slotContributions"],
-    requiresHost: { "plugin.slots": 1 },
+    requiresHost: { "pal.plugin.slots": 1 },
     hostRenderers: {
       floating: { root: "ui", entry: "floating.js" },
       bad: { root: "ui", entry: "bad.js" },
@@ -121,7 +121,7 @@ await writeFile(
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["workspace.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
+  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["pal.fs.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
   slotContributions: [
     {id:"example.review-fixture.isolated-item",target:{slot:"example.slot-demo.menu",version:1},commands:["example.review-fixture.inspect"],content:{title:"检查隔离页面文件",command:"example.review-fixture.inspect",input:{relativePath:{from:"context",path:"file.relativePath"}}}},
     ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "pal.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
@@ -133,7 +133,7 @@ await writeFile(
 await mkdir(join(data, "plugins/review/ui"), { recursive: true });
 await writeFile(
   join(data, "plugins/review/ui/floating.js"),
-  `const React=globalThis.__moderaTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.commands.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
+  `const React=globalThis.__palTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.commands.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
 );
 await writeFile(
   join(data, "plugins/review/ui/bad.js"),
@@ -148,17 +148,17 @@ await writeFile(
     name: "Slot demo",
     version: "1.0.0",
     main: "index.cjs",
-    permissions: ["workspace.read"],
+    permissions: ["pal.fs.read"],
     contributions: ["slots"],
-    extensions: ["ui.panel"],
-    requiresHost: { "plugin.slots": 1, "plugin.hostPanel": 1 },
+    extensions: ["pal.ui.panel"],
+    requiresHost: { "pal.plugin.slots": 1, "pal.plugin.hostPanel": 1 },
     frontends: { isolated: { root: "isolated", entry: "index.html" } },
     hostRenderers: { main: { root: "ui", entry: "main.js" } },
   }),
 );
 await writeFile(
   join(data, "plugins/slot-demo/index.cjs"),
-  `exports.activate=async()=>({slots:[{id:"example.slot-demo.widgets",version:1,kind:{id:"ui.floating-widget",version:1}},{id:"example.slot-demo.menu",version:1,kind:{id:"ui.file.menu",version:1}}],ui:[{id:"example.slot-demo.isolated",slot:"panel",scope:"project",frontend:"isolated",requiredPermissions:["workspace.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"panel",scope:"project",hostRenderer:"main",requiredPermissions:["workspace.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
+  `exports.activate=async()=>({slots:[{id:"example.slot-demo.widgets",version:1,kind:{id:"pal.ui.floating-widget",version:1}},{id:"example.slot-demo.menu",version:1,kind:{id:"pal.ui.file.menu",version:1}}],ui:[{id:"example.slot-demo.isolated",slot:"panel",scope:"project",frontend:"isolated",requiredPermissions:["pal.fs.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"panel",scope:"project",hostRenderer:"main",requiredPermissions:["pal.fs.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
 );
 await mkdir(join(data, "plugins/slot-demo/isolated"), { recursive: true });
 await writeFile(
@@ -168,7 +168,7 @@ await writeFile(
 await writeFile(
   join(data, "plugins/slot-demo/isolated/main.js"),
   `
-(async()=>{try{const api=window.moderaPlugin;await api.ready();const mount=await api.slots.mount({slot:"example.slot-demo.menu",context:{file:{relativePath:"same.txt"}}});let item;mount.subscribe(snapshot=>{item=snapshot.contributions[0];document.querySelector('#status').textContent=item?'ready':'empty';},error=>document.querySelector('#status').textContent=String(error));document.querySelector('#inspect').onclick=async()=>{try{const result=await mount.invoke(item,{command:'example.review-fixture.inspect',input:{relativePath:'same.txt'}});document.querySelector('#status').textContent='isolated:'+result.content;}catch(error){document.querySelector('#status').textContent=String(error);}};}catch(error){document.querySelector('#status').textContent=String(error);}})();
+(async()=>{try{const api=window.palPlugin;await api.ready();const mount=await api.slots.mount({slot:"example.slot-demo.menu",context:{file:{relativePath:"same.txt"}}});let item;mount.subscribe(snapshot=>{item=snapshot.contributions[0];document.querySelector('#status').textContent=item?'ready':'empty';},error=>document.querySelector('#status').textContent=String(error));document.querySelector('#inspect').onclick=async()=>{try{const result=await mount.invoke(item,{command:'example.review-fixture.inspect',input:{relativePath:'same.txt'}});document.querySelector('#status').textContent='isolated:'+result.content;}catch(error){document.querySelector('#status').textContent=String(error);}};}catch(error){document.querySelector('#status').textContent=String(error);}})();
 `,
 );
 const require = createRequire(import.meta.url);
@@ -182,9 +182,11 @@ await writeFile(
     version: "1.0.0",
     lightweight: { frontend: "main" },
     frontends: { main: { root: "ui", entry: "index.html" } },
-    extensions: ["ui.panel"],
+    extensions: ["pal.ui.panel"],
     declarations: {
-      provides: { ui: [{ id: "example.fs-preview.panel", slot: "ui.panel" }] },
+      provides: {
+        ui: [{ id: "example.fs-preview.panel", slot: "pal.ui.panel" }],
+      },
       consumes: {
         commands: [
           { id: "pal.fs.read", reason: "预览授权文件" },
@@ -226,7 +228,7 @@ await build({
           namespace: "shared",
         }));
         build.onLoad({ filter: /.*/, namespace: "shared" }, () => ({
-          contents: `const R=globalThis.__moderaTrustedRenderer.react;export default R;${reactExports.map((key) => `export const ${key}=R.${key};`).join("")}`,
+          contents: `const R=globalThis.__palTrustedRenderer.react;export default R;${reactExports.map((key) => `export const ${key}=R.${key};`).join("")}`,
           loader: "js",
         }));
       },

@@ -56,7 +56,7 @@ test("surface commands transport large escaped documents with explicit budgets w
   let response = "";
   const contribution = {
     id: "example.editor",
-    slot: "panel" as const,
+    slot: "pal.ui.panel" as const,
     frontend: "editor",
     requiredPermissions: [],
     commands: ["example.save"],
@@ -85,7 +85,7 @@ test("surface commands transport large escaped documents with explicit budgets w
     id: "surface",
     owner: "example",
     projectId: "project",
-    slot: "panel",
+    slot: "pal.ui.panel",
     request: { id: "example.large", sessionId: "", locale: "en" },
     view: { webContents: sender },
   };

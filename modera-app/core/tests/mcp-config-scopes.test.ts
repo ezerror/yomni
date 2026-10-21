@@ -54,7 +54,7 @@ it("uses one MCP transport while isolating tool availability across independent 
   const config = new PluginConfigStore(join(root, "config.yml"), () => {
     throw new Error("No plugin parameters");
   });
-  const mcp = new McpService(join(root, "mcp.json"), registry, config);
+  const mcp = new McpService(registry, config);
   try {
     await config.initialize();
     await config.refresh("independent", "a");
@@ -120,7 +120,7 @@ it("uses one MCP transport while isolating tool availability across independent 
   }
 });
 
-it("migrates global MCP metadata once and does not overwrite malformed configuration", async () => {
+it("ignores retired MCP JSON and does not overwrite malformed configuration", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-mcp-config-"));
   const file = join(root, "config.yml"),
     legacy = join(root, "mcp.json");
@@ -130,12 +130,12 @@ it("migrates global MCP metadata once and does not overwrite malformed configura
   const config = new PluginConfigStore(file, () => {
     throw new Error("No parameters");
   });
-  const mcp = new McpService(legacy, new ToolRegistry(), config);
+  const mcp = new McpService(new ToolRegistry(), config);
   try {
     await writeFile(legacy, original);
     await config.initialize();
     await mcp.initialize();
-    expect((await mcp.list())[0]).toMatchObject({ id: "docs", enabled: false });
+    expect(await mcp.list()).toEqual([]);
     expect(await readFile(legacy, "utf8")).toBe(original);
     await mcp.save({
       id: "docs",

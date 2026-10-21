@@ -48,10 +48,10 @@ export function useComposerCommands(
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const changed = () => setRevision((value) => value + 1);
-    window.addEventListener("modera:composer-state", changed);
+    window.addEventListener("pal.composer-state", changed);
     const unsubscribe = window.modera.plugins.onUiChanged(changed);
     return () => {
-      window.removeEventListener("modera:composer-state", changed);
+      window.removeEventListener("pal.composer-state", changed);
       unsubscribe();
     };
   }, []);

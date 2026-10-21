@@ -1,4 +1,4 @@
-import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
+import { configureImageArtifacts } from "../apps/desktop/src/main/infrastructure/image-artifacts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mkdtemp,
@@ -11,11 +11,65 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { imagePath } from "../apps/desktop/src/main/infrastructure/image-artifacts";
 import {
-  generateImage,
-  imagePath,
+  generateImage as pluginGenerateImage,
   validateImageRequest,
-} from "../apps/desktop/src/main/plugins/image-generation";
+} from "../../../../plugins/pal-imagegen/src/image-generation";
+import {
+  imageReferencePath,
+  imageType,
+  saveImageArtifact,
+  prepareImageOutput,
+} from "../apps/desktop/src/main/infrastructure/image-artifacts";
+import { open } from "@modera/plugin-sdk/workspace-fs";
+async function generateImage(
+  input: Parameters<typeof pluginGenerateImage>[0],
+  context: ToolContext,
+  key: string,
+  fetcher: typeof fetch,
+  decode?: (bytes: Buffer) => Promise<boolean>,
+  attachment?: (id: string, context: ToolContext) => Promise<Buffer>,
+) {
+  return pluginGenerateImage(input, context, key, fetcher, {
+    prepare: async (bound) => {
+      await prepareImageOutput(bound.workspacePath!, bound.sessionId);
+    },
+    async read(path, bound) {
+      let bytes: Buffer;
+      if (path.startsWith("attachment:")) {
+        if (!attachment) throw new Error("IMAGE_ATTACHMENT_UNAVAILABLE");
+        bytes = await attachment(path.slice(11), bound);
+      } else {
+        const handle = await open(
+          await imageReferencePath(bound.workspacePath!, path),
+          "r",
+        );
+        try {
+          bytes = await handle.readFile();
+        } finally {
+          await handle.close();
+        }
+      }
+      const mimeType = imageType(bytes);
+      if (decode && !(await decode(bytes)))
+        throw new Error("IMAGE_REFERENCE_INVALID");
+      return { mimeType, data: bytes.toString("base64") };
+    },
+    async save(data, metadata, bound) {
+      const bytes = Buffer.from(data, "base64");
+      if (decode && !(await decode(bytes)))
+        throw new Error("IMAGE_RESPONSE_INVALID");
+      return saveImageArtifact(
+        bytes,
+        bound.workspacePath!,
+        metadata,
+        bound.signal,
+        bound.sessionId,
+      );
+    },
+  });
+}
 import type { ToolContext } from "@modera/contracts";
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=",
@@ -140,7 +194,7 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
           async () => new Response('{"data":[{"b64_json":"ZmFrZQ=="}]}'),
         ) as typeof fetch,
       ),
-    ).rejects.toThrow("IMAGE_BYTES_INVALID");
+    ).rejects.toThrow("IMAGE_RESPONSE_INVALID");
     await expect(
       generateImage(request, context, "secret", provider(), async () => false),
     ).rejects.toThrow("IMAGE_RESPONSE_INVALID");

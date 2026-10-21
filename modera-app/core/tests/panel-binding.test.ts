@@ -41,7 +41,7 @@ function fixture() {
       {
         id: "example.panel",
         owner: "example",
-        slot: "panel",
+        slot: "pal.ui.panel",
         frontend: "main",
         scope: "project",
       },
@@ -68,7 +68,7 @@ function fixture() {
       request,
       owner: "example",
       projectId: request.projectId,
-      slot: "panel",
+      slot: "pal.ui.panel",
       panelGroup: id,
       panelBinding: new PanelBinding(),
       workspacePath: await service.plugins.configurationDirectory(

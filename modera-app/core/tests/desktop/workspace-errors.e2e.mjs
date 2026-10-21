@@ -132,7 +132,7 @@ try {
   await expect(terminal.locator(".xterm")).toBeVisible();
   await expect(terminal.locator(".terminal-retry")).toBeVisible();
   const startupError = await terminal.evaluate(
-    async () => (await window.moderaPlugin.snapshot()).view.data.startupError,
+    async () => (await window.palPlugin.snapshot()).view.data.startupError,
   );
   assert.match(startupError, /ENOENT|not.*directory|不存在/i);
   await expect
@@ -149,11 +149,11 @@ try {
     const result = await window.modera.projects.relocate("fixture");
     if (result.ok && result.value) {
       window.dispatchEvent(
-        new CustomEvent("modera:project-directory-change", {
+        new CustomEvent("pal.project-directory-change", {
           detail: "fixture",
         }),
       );
-      window.dispatchEvent(new Event("modera:project-change"));
+      window.dispatchEvent(new Event("pal.project-change"));
     }
     return result;
   });

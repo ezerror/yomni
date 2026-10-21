@@ -9,7 +9,7 @@ export function notificationExtension(
 ): PluginRuntimeExtension {
   return {
     context(entry) {
-      if (!entry.source.manifest.permissions.includes("notifications.show"))
+      if (!entry.source.manifest.permissions.includes("pal.notifications.show"))
         return {};
       const owner = entry.source.manifest.id;
       const authorize = (scope?: {

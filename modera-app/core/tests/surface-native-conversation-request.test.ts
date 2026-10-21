@@ -22,7 +22,7 @@ function fixture() {
     owner: "plugin",
     projectId: "project",
     visible: true,
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     request: {
       id: "plugin.canvas",
       projectId: "project",

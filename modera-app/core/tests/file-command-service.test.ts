@@ -38,7 +38,7 @@ async function fixture() {
   const commandScope = new AbortController();
   const commands = new CommandRegistry(
     (owner) => enabled.has(owner),
-    () => ["fs.read", "fs.write"],
+    () => ["pal.fs.read", "pal.fs.write"],
   );
   let fingerprint = "v1";
   const service = new FileCommandService(
@@ -492,7 +492,7 @@ it("cannot borrow a provider's wider file grant through a cross-plugin command",
         id: "example.b.read",
         title: "read",
         visibility: "public",
-        requiredPermissions: ["fs.read"],
+        requiredPermissions: ["pal.fs.read"],
         inputSchema: { type: "object" },
         run: (input, execution) =>
           execution.commands.execute("pal.fs.read", input),

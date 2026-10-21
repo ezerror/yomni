@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { preferenceKey, readPreference } from "./preference-storage";
 
 export type SettingsPresentation = "page" | "modal";
-export const SETTINGS_PRESENTATION_EVENT = "modera:settings-presentation";
+export const SETTINGS_PRESENTATION_EVENT = "pal.settings-presentation";
 
 export function readSettingsPresentation(): SettingsPresentation {
   return readPreference("settingsPresentation") === "modal" ? "modal" : "page";

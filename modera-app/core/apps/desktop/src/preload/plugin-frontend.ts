@@ -9,51 +9,54 @@ let bindingEpoch = 0;
 const workspaceListeners = new Set<
   (binding: { active: boolean; projectId: string; sessionId: string }) => void
 >();
-ipcRenderer.on("frontend:workspace-changed", (_event, binding) => {
+ipcRenderer.on("pal.frontend.workspace-changed", (_event, binding) => {
   bindingEpoch = binding.epoch;
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
   ...createPublicCapabilities(
     (operation, input) =>
-      ipcRenderer.invoke("frontend:public", {
+      ipcRenderer.invoke("pal.frontend.public", {
         operation,
         input,
         epoch: bindingEpoch,
       }),
     (listener) => {
       const handler = () => listener();
-      ipcRenderer.on("frontend:changed", handler);
+      ipcRenderer.on("pal.frontend.changed", handler);
       workspaceListeners.add(handler);
       return () => {
-        ipcRenderer.removeListener("frontend:changed", handler);
+        ipcRenderer.removeListener("pal.frontend.changed", handler);
         workspaceListeners.delete(handler);
       };
     },
   ),
   slots: createSlotsApi(
     (request) =>
-      ipcRenderer.invoke("frontend:slots", { request, epoch: bindingEpoch }),
+      ipcRenderer.invoke("pal.frontend.slots", {
+        request,
+        epoch: bindingEpoch,
+      }),
     (listener) => {
       const changed = () => listener();
-      ipcRenderer.on("frontend:changed", changed);
+      ipcRenderer.on("pal.frontend.changed", changed);
       workspaceListeners.add(changed);
       return () => {
-        ipcRenderer.removeListener("frontend:changed", changed);
+        ipcRenderer.removeListener("pal.frontend.changed", changed);
         workspaceListeners.delete(changed);
       };
     },
   ),
   providers: {
     isAvailable: (id, version = 1) =>
-      ipcRenderer.invoke("frontend:providers", {
+      ipcRenderer.invoke("pal.frontend.providers", {
         operation: "available",
         id,
         version,
         epoch: bindingEpoch,
       }),
     execute: (id, input, version = 1) =>
-      ipcRenderer.invoke("frontend:providers", {
+      ipcRenderer.invoke("pal.frontend.providers", {
         operation: "execute",
         id,
         version,
@@ -62,10 +65,10 @@ const api: PluginFrontendApi = {
       }),
     onChanged(listener) {
       const handler = () => listener();
-      ipcRenderer.on("frontend:changed", handler);
+      ipcRenderer.on("pal.frontend.changed", handler);
       workspaceListeners.add(handler);
       return () => {
-        ipcRenderer.removeListener("frontend:changed", handler);
+        ipcRenderer.removeListener("pal.frontend.changed", handler);
         workspaceListeners.delete(handler);
       };
     },
@@ -73,10 +76,10 @@ const api: PluginFrontendApi = {
   commands: {
     onChanged(listener) {
       const handler = () => listener();
-      ipcRenderer.on("frontend:changed", handler);
+      ipcRenderer.on("pal.frontend.changed", handler);
       workspaceListeners.add(handler);
       return () => {
-        ipcRenderer.removeListener("frontend:changed", handler);
+        ipcRenderer.removeListener("pal.frontend.changed", handler);
         workspaceListeners.delete(handler);
       };
     },
@@ -93,9 +96,9 @@ const api: PluginFrontendApi = {
       }),
   },
   context: {
-    get: () => ipcRenderer.invoke("frontend:context", bindingEpoch),
+    get: () => ipcRenderer.invoke("pal.frontend.context", bindingEpoch),
     retain: (retained) =>
-      ipcRenderer.invoke("frontend:context-retain", retained),
+      ipcRenderer.invoke("pal.frontend.context-retain", retained),
     subscribe(listener) {
       let alive = true,
         sequence = 0;
@@ -141,52 +144,54 @@ const api: PluginFrontendApi = {
       };
     },
     current: () =>
-      ipcRenderer.invoke("frontend:workspace-current", bindingEpoch),
+      ipcRenderer.invoke("pal.frontend.workspace-current", bindingEpoch),
     readDirectory: (path = "", offset = 0) =>
-      ipcRenderer.invoke("frontend:workspace-directory", {
+      ipcRenderer.invoke("pal.frontend.workspace-directory", {
         path,
         offset,
         epoch: bindingEpoch,
       }),
   },
-  listModels: () => ipcRenderer.invoke("frontend:list-models"),
+  listModels: () => ipcRenderer.invoke("pal.frontend.list-models"),
   pickWorkspaceDirectory: () =>
-    ipcRenderer.invoke("frontend:pick-workspace-directory"),
+    ipcRenderer.invoke("pal.frontend.pick-workspace-directory"),
   requestConversation: (input) =>
-    ipcRenderer.invoke("frontend:request-conversation", input),
+    ipcRenderer.invoke("pal.frontend.request-conversation", input),
   focusComposerDraft: (input) =>
-    ipcRenderer.invoke("frontend:focus-composer-draft", input),
+    ipcRenderer.invoke("pal.frontend.focus-composer-draft", input),
   layoutComposerDraft: async () => {
     throw new Error("Native composer slots require an opaque workbench frame");
   },
   materials: {
-    upload: (files) => ipcRenderer.invoke("frontend:materials-upload", files),
-    resolve: (ids) => ipcRenderer.invoke("frontend:materials-resolve", ids),
-    extract: (id) => ipcRenderer.invoke("frontend:materials-extract", id),
+    upload: (files) =>
+      ipcRenderer.invoke("pal.frontend.materials-upload", files),
+    resolve: (ids) => ipcRenderer.invoke("pal.frontend.materials-resolve", ids),
+    extract: (id) => ipcRenderer.invoke("pal.frontend.materials-extract", id),
   },
   notifications: {
     publish: (input) =>
-      ipcRenderer.invoke("frontend:notification", "publish", input),
+      ipcRenderer.invoke("pal.frontend.notification", "publish", input),
     update: (id, patch) =>
-      ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
+      ipcRenderer.invoke("pal.frontend.notification", "update", { id, patch }),
   },
-  openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
+  openSettings: (page) =>
+    ipcRenderer.invoke("pal.frontend.open-settings", page),
   openConversation: (sessionId) =>
-    ipcRenderer.invoke("frontend:open-conversation", sessionId),
+    ipcRenderer.invoke("pal.frontend.open-conversation", sessionId),
   focusConversationMessage: (messageId, sessionId, mode) =>
     ipcRenderer.invoke(
-      "frontend:focus-conversation-message",
+      "pal.frontend.focus-conversation-message",
       messageId,
       sessionId,
       mode,
     ),
   extractConversationAttachment: (sessionId, messageId, attachmentId) =>
-    ipcRenderer.invoke("frontend:extract-conversation-attachment", {
+    ipcRenderer.invoke("pal.frontend.extract-conversation-attachment", {
       sessionId,
       messageId,
       attachmentId,
     }),
-  ready: () => ipcRenderer.invoke("frontend:ready"),
+  ready: () => ipcRenderer.invoke("pal.frontend.ready"),
   settings: {
     commands: {
       execute: (id, input) =>
@@ -195,72 +200,74 @@ const api: PluginFrontendApi = {
           input,
         }),
     },
-    read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),
+    read: (scope) =>
+      ipcRenderer.invoke("pal.frontend.settings", "read", { scope }),
     save: (revision, overrides, scope) =>
-      ipcRenderer.invoke("frontend:settings", "save", {
+      ipcRenderer.invoke("pal.frontend.settings", "save", {
         revision,
         overrides,
         scope,
       }),
     action: (id, value) =>
-      ipcRenderer.invoke("frontend:settings", "action", {
+      ipcRenderer.invoke("pal.frontend.settings", "action", {
         id,
         ...(value === undefined ? {} : { value }),
       }),
-    pickFile: () => ipcRenderer.invoke("frontend:settings", "pickFile"),
+    pickFile: () => ipcRenderer.invoke("pal.frontend.settings", "pickFile"),
   },
   openPanel: (id, resource) =>
-    ipcRenderer.invoke("frontend:open-panel", id, resource),
-  openFile: (path) => ipcRenderer.invoke("frontend:open-file", path),
-  copyText: (text) => ipcRenderer.invoke("frontend:copy-text", text),
+    ipcRenderer.invoke("pal.frontend.open-panel", id, resource),
+  openFile: (path) => ipcRenderer.invoke("pal.frontend.open-file", path),
+  copyText: (text) => ipcRenderer.invoke("pal.frontend.copy-text", text),
   webPreview: {
-    capture: () => ipcRenderer.invoke("frontend:web-capture"),
-    command: (command) => ipcRenderer.invoke("frontend:web-command", command),
-    layout: (bounds) => ipcRenderer.invoke("frontend:web-layout", bounds),
+    capture: () => ipcRenderer.invoke("pal.frontend.web-capture"),
+    command: (command) =>
+      ipcRenderer.invoke("pal.frontend.web-command", command),
+    layout: (bounds) => ipcRenderer.invoke("pal.frontend.web-layout", bounds),
     onChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
         state: import("@modera/contracts").WebPreviewState,
       ) => listener(state);
-      ipcRenderer.on("frontend:web-changed", handler);
+      ipcRenderer.on("pal.frontend.web-changed", handler);
       return () => {
-        ipcRenderer.removeListener("frontend:web-changed", handler);
+        ipcRenderer.removeListener("pal.frontend.web-changed", handler);
       };
     },
   },
   terminal: {
-    attach: () => ipcRenderer.invoke("frontend:terminal-attach"),
+    attach: () => ipcRenderer.invoke("pal.frontend.terminal-attach"),
     create: (options) =>
-      ipcRenderer.invoke("frontend:terminal-create", options),
+      ipcRenderer.invoke("pal.frontend.terminal-create", options),
     write: (id, data) =>
-      ipcRenderer.invoke("frontend:terminal-write", { id, data }),
+      ipcRenderer.invoke("pal.frontend.terminal-write", { id, data }),
     resize: (id, cols, rows) =>
-      ipcRenderer.invoke("frontend:terminal-resize", { id, cols, rows }),
-    close: (id) => ipcRenderer.invoke("frontend:terminal-close", { id }),
+      ipcRenderer.invoke("pal.frontend.terminal-resize", { id, cols, rows }),
+    close: (id) => ipcRenderer.invoke("pal.frontend.terminal-close", { id }),
     onOutput: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
         value: import("@modera/contracts").TerminalOutputEvent,
       ) => listener(value);
-      ipcRenderer.on("frontend:terminal-output", handler);
+      ipcRenderer.on("pal.frontend.terminal-output", handler);
       return () =>
-        ipcRenderer.removeListener("frontend:terminal-output", handler);
+        ipcRenderer.removeListener("pal.frontend.terminal-output", handler);
     },
     onExit: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
         value: import("@modera/contracts").TerminalExitEvent,
       ) => listener(value);
-      ipcRenderer.on("frontend:terminal-exit", handler);
+      ipcRenderer.on("pal.frontend.terminal-exit", handler);
       return () =>
-        ipcRenderer.removeListener("frontend:terminal-exit", handler);
+        ipcRenderer.removeListener("pal.frontend.terminal-exit", handler);
     },
   },
   onChanged: (listener) => {
     const handler = () => listener();
-    ipcRenderer.on("frontend:changed", handler);
+    ipcRenderer.on("pal.frontend.changed", handler);
     return () => {
-      ipcRenderer.removeListener("frontend:changed", handler);
+      ipcRenderer.removeListener("pal.frontend.changed", handler);
     };
   },
   onThemeChanged: (listener) => {
@@ -268,21 +275,23 @@ const api: PluginFrontendApi = {
       _event: Electron.IpcRendererEvent,
       theme: import("@modera/contracts").PluginSurfaceTheme,
     ) => listener(theme);
-    ipcRenderer.on("frontend:theme-changed", handler);
-    return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
+    ipcRenderer.on("pal.frontend.theme-changed", handler);
+    return () =>
+      ipcRenderer.removeListener("pal.frontend.theme-changed", handler);
   },
-  setTheme: (mode) => ipcRenderer.invoke("frontend:set-theme", mode),
-  snapshot: () => ipcRenderer.invoke("frontend:snapshot", bindingEpoch),
+  setTheme: (mode) => ipcRenderer.invoke("pal.frontend.set-theme", mode),
+  snapshot: () => ipcRenderer.invoke("pal.frontend.snapshot", bindingEpoch),
   action: (id, value) =>
-    ipcRenderer.invoke("frontend:action", {
+    ipcRenderer.invoke("pal.frontend.action", {
       id,
       epoch: bindingEpoch,
       ...(value === undefined ? {} : { value }),
     }),
 };
-contextBridge.exposeInMainWorld("moderaPlugin", api);
 contextBridge.exposeInMainWorld("palPlugin", api);
-ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));
+ipcRenderer.on("pal.frontend.ping", () =>
+  ipcRenderer.send("pal.frontend.pong"),
+);
 window.addEventListener(
   "pointerdown",
   () => ipcRenderer.send("notifications:outside"),
@@ -293,7 +302,7 @@ window.addEventListener("DOMContentLoaded", () => {
   // The host mounts an inert local bootstrap before assigning the surface binding.
   if (location.pathname.startsWith("/__modera_guest__/")) return;
   const call = (operation: string, input: unknown) =>
-    ipcRenderer.invoke("frontend:public", {
+    ipcRenderer.invoke("pal.frontend.public", {
       operation,
       input,
       epoch: bindingEpoch,

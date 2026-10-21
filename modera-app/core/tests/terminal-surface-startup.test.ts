@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { WebContentsView } from "electron";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},
@@ -33,7 +34,10 @@ function fixture() {
     once: vi.fn(),
     loadURL: vi.fn(async () => {}),
   };
-  const view = { webContents: contents, setVisible: vi.fn() };
+  const view = Object.assign(new WebContentsView(), {
+    webContents: contents,
+    setVisible: vi.fn(),
+  });
   vi.mocked(createFrontendView)
     .mockReset()
     .mockResolvedValue({ view, url: "about:blank" } as never);
@@ -41,11 +45,12 @@ function fixture() {
   const descriptor = {
     id: "pal.terminal.panel",
     owner: "pal.terminal",
-    slot: "panel",
+    slot: "pal.ui.panel",
     frontend: "terminal",
     nativeCapabilities: ["terminal"],
   };
   const plugins = {
+    list: () => ({ plugins: [] }),
     uiList: vi.fn(() => [descriptor]),
     configurationDirectory: vi.fn(async () => "root-a"),
     frontend: vi.fn(() => ({})),

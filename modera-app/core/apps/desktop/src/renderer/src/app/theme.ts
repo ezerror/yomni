@@ -38,8 +38,8 @@ export interface ThemePreferences {
 }
 
 export const THEME_STORAGE_KEY = preferenceKey("theme");
-export const THEME_CHANGE_EVENT = "modera:theme-change";
-export const THEME_PACK_CHANGE_EVENT = "modera:theme-pack-change";
+export const THEME_CHANGE_EVENT = "pal.theme-change";
+export const THEME_PACK_CHANGE_EVENT = "pal.theme-pack-change";
 export const builtinThemeIds: readonly AppearancePreset[] = [
   "modera",
   "warm-ink",

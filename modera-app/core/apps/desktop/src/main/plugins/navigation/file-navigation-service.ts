@@ -5,7 +5,13 @@ import type { PluginRuntime } from "@modera/plugin-host";
 /** File-specific path normalization; provider selection belongs entirely to the runtime. */
 export function registerFileNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
-  runtime.providers.register("files", [FILE_OPEN_CAPABILITY], [], signal, true);
+  runtime.providers.register(
+    "pal.files",
+    [FILE_OPEN_CAPABILITY],
+    [],
+    signal,
+    true,
+  );
   runtime.commands.register(
     "pal.files",
     [
@@ -31,13 +37,13 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
           }
           return (
             (await runtime.providers.execute(
-              "files",
-              "files.open",
+              "pal.files",
+              "pal.files.open",
               1,
               { ...(input as import("@modera/contracts").OpenFileInput), path },
               execution.context,
               execution.request,
-              [{ id: "files.open", version: 1 }],
+              [{ id: "pal.files.open", version: 1 }],
             )) ?? { opened: false }
           );
         },
@@ -47,12 +53,12 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
     true,
     (context) =>
       runtime.providers.isAvailable(
-        "files",
-        "files.open",
+        "pal.files",
+        "pal.files.open",
         1,
         context,
         { id: "files.navigation", sessionId: context.sessionId, locale: "en" },
-        [{ id: "files.open", version: 1 }],
+        [{ id: "pal.files.open", version: 1 }],
       ),
   );
 }

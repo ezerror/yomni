@@ -118,14 +118,15 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
-      {scope === "project" && item.manifest.permissions.includes("fs.read") && (
-        <PluginFileAccess
-          key={`${item.manifest.id}:${projectId}`}
-          owner={item.manifest.id}
-          projectId={projectId}
-          canWrite={item.manifest.permissions.includes("fs.write")}
-        />
-      )}
+      {scope === "project" &&
+        item.manifest.permissions.includes("pal.fs.read") && (
+          <PluginFileAccess
+            key={`${item.manifest.id}:${projectId}`}
+            owner={item.manifest.id}
+            projectId={projectId}
+            canWrite={item.manifest.permissions.includes("pal.fs.write")}
+          />
+        )}
       {!skill && (
         <ToolOverrides
           owner={item.manifest.id}

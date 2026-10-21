@@ -261,14 +261,14 @@ it("inherits the permission budget across a cross-plugin message action", async 
         title: "Write",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["fs.write"],
+        requiredPermissions: ["pal.fs.write"],
         run: write,
       },
     ],
     authority.signal,
   );
   const id = await service.call(
-    { ...source, commandAuthority: { permissionBudget: ["fs.read"] } },
+    { ...source, commandAuthority: { permissionBudget: ["pal.fs.read"] } },
     "message.show",
     {
       text: "Review",
@@ -304,7 +304,7 @@ it("preserves the original caller chain and resource for an admitted host action
         title: "Write",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["fs.write"],
+        requiredPermissions: ["pal.fs.write"],
         run,
       },
     ],
@@ -316,7 +316,7 @@ it("preserves the original caller chain and resource for an admitted host action
     {
       ...source,
       commandAuthority: {
-        permissionBudget: ["fs.write"],
+        permissionBudget: ["pal.fs.write"],
         callers: ["test.origin"],
         originRequest,
       },

@@ -294,7 +294,7 @@ function ProjectApp({
     if (projectId !== targetProject && !(await onScopeChange(targetProject)))
       return;
     conversations.newDraft(targetProject);
-    window.dispatchEvent(new Event("modera:conversation-created-draft"));
+    window.dispatchEvent(new Event("pal.conversation-created-draft"));
   }
   useEffect(() => {
     conversations.setArchived(false);
@@ -340,7 +340,7 @@ function ProjectApp({
           const available = items
             .filter(
               (item) =>
-                item.slot === "workbench" &&
+                item.slot === "pal.ui.workbench" &&
                 (!item.conversationView ||
                   (item.conversationView.placement === "workbench" &&
                     item.scopeProjectId === projectId)),
@@ -440,7 +440,7 @@ function ProjectApp({
         );
       else {
         conversations.newDraft();
-        window.dispatchEvent(new Event("modera:conversation-created-draft"));
+        window.dispatchEvent(new Event("pal.conversation-created-draft"));
       }
       setWorkbench(target.workbench);
       setWorkbenchResource(target.resource);
@@ -462,7 +462,7 @@ function ProjectApp({
       state.index = state.entries.length - 1;
     }
     window.dispatchEvent(
-      new CustomEvent("modera:navigation-state", {
+      new CustomEvent("pal.navigation-state", {
         detail: {
           back: state.index > 0,
           forward: state.index < state.entries.length - 1,
@@ -494,7 +494,7 @@ function ProjectApp({
           await conversations.select(source.id);
         } else {
           conversations.newDraft();
-          window.dispatchEvent(new Event("modera:conversation-created-draft"));
+          window.dispatchEvent(new Event("pal.conversation-created-draft"));
         }
         setWorkbench(target.workbench);
         setWorkbenchResource(target.resource);
@@ -507,11 +507,11 @@ function ProjectApp({
     };
     const back = () => move(-1),
       forward = () => move(1);
-    window.addEventListener("modera:navigate-back", back);
-    window.addEventListener("modera:navigate-forward", forward);
+    window.addEventListener("pal.navigate-back", back);
+    window.addEventListener("pal.navigate-forward", forward);
     return () => {
-      window.removeEventListener("modera:navigate-back", back);
-      window.removeEventListener("modera:navigate-forward", forward);
+      window.removeEventListener("pal.navigate-back", back);
+      window.removeEventListener("pal.navigate-forward", forward);
     };
   }, [
     projectId,
@@ -627,7 +627,7 @@ function ProjectApp({
     );
     if (target.type === "panel")
       window.dispatchEvent(
-        new CustomEvent("modera:notification-panel", { detail: target }),
+        new CustomEvent("pal.notification-panel", { detail: target }),
       );
   }, [navigation, projectId]);
   useEffect(() => {
@@ -643,14 +643,14 @@ function ProjectApp({
         ?.pluginId;
       setSettings(pluginId ? `plugin:${pluginId}` : "general");
     };
-    window.addEventListener("modera:toggle-sidebar", toggleSidebar);
-    window.addEventListener("modera:new-conversation", newConversation);
-    window.dispatchEvent(new Event("modera:shell-ready"));
-    window.addEventListener("modera:open-settings", openSettings);
+    window.addEventListener("pal.toggle-sidebar", toggleSidebar);
+    window.addEventListener("pal.new-conversation", newConversation);
+    window.dispatchEvent(new Event("pal.shell-ready"));
+    window.addEventListener("pal.open-settings", openSettings);
     return () => {
-      window.removeEventListener("modera:toggle-sidebar", toggleSidebar);
-      window.removeEventListener("modera:new-conversation", newConversation);
-      window.removeEventListener("modera:open-settings", openSettings);
+      window.removeEventListener("pal.toggle-sidebar", toggleSidebar);
+      window.removeEventListener("pal.new-conversation", newConversation);
+      window.removeEventListener("pal.open-settings", openSettings);
     };
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   const sidebarVisible =
@@ -825,7 +825,7 @@ function ProjectApp({
               setSettings(null);
             }}
             onSearch={() =>
-              window.dispatchEvent(new Event("modera:open-command-palette"))
+              window.dispatchEvent(new Event("pal.open-command-palette"))
             }
             onSelect={(id) => {
               setSourceTarget(undefined);
@@ -928,7 +928,7 @@ function ProjectApp({
                 return false;
               if (source.delegationSource) {
                 window.dispatchEvent(
-                  new CustomEvent("modera:open-child", {
+                  new CustomEvent("pal.open-child", {
                     detail: { sessionId: source.id },
                   }),
                 );

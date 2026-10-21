@@ -5,19 +5,19 @@ import {
 import type { PluginRuntime } from "@modera/plugin-host";
 export function registerBrowserNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
-  const allowed = [{ id: "browser.open", version: 1 }];
+  const allowed = [{ id: "pal.host.browser.open", version: 1 }];
   runtime.providers.register(
-    "browser",
+    "pal.host.browser",
     [BROWSER_OPEN_CAPABILITY],
     [],
     signal,
     true,
   );
   runtime.commands.register(
-    "pal.browser",
+    "pal.host.browser",
     [
       {
-        id: "pal.browser.open",
+        id: "pal.host.browser.open",
         title: "Open web page",
         visibility: "public",
         readOnly: false,
@@ -27,8 +27,8 @@ export function registerBrowserNavigation(runtime: PluginRuntime): void {
           const url = normalizeBrowserUrl((input as { url: string }).url);
           return (
             (await runtime.providers.execute(
-              "browser",
-              "browser.open",
+              "pal.host.browser",
+              "pal.host.browser.open",
               1,
               { url },
               execution.context,
@@ -43,8 +43,8 @@ export function registerBrowserNavigation(runtime: PluginRuntime): void {
     true,
     (context) =>
       runtime.providers.isAvailable(
-        "browser",
-        "browser.open",
+        "pal.host.browser",
+        "pal.host.browser.open",
         1,
         context,
         {

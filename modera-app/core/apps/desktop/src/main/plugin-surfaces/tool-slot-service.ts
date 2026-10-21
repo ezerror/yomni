@@ -118,7 +118,7 @@ export class ToolSlotService {
       this.bindings.delete(token);
       throw new Error("Tool presentation scope changed");
     }
-    const slot = `host.ui.tool.${entry.binding.phase}`;
+    const slot = `pal.host.ui.tool.${entry.binding.phase}`;
     const slotContext = {
       tool: {
         name: request.tool!.name,
@@ -223,7 +223,7 @@ export class ToolSlotService {
             )));
     signal.throwIfAborted();
     const request: PluginUiRequest = {
-      id: `host.ui.tool.${binding.phase}`,
+      id: `pal.host.ui.tool.${binding.phase}`,
       sessionId: conversation.id,
       locale: binding.locale,
       toolCallId: call.id,

@@ -44,7 +44,7 @@ export interface PluginRegistration {
   readonly ui: {
     register(
       contribution: Omit<PluginUiContribution, "slot"> & {
-        slot: "ui.panel" | PluginUiContribution["slot"];
+        slot: PluginUiContribution["slot"];
       },
     ): void;
   };
@@ -115,13 +115,7 @@ export function definePlugin(
           ui: {
             register(contribution) {
               check();
-              ui.push({
-                ...contribution,
-                slot:
-                  contribution.slot === "ui.panel"
-                    ? "panel"
-                    : contribution.slot,
-              });
+              ui.push(contribution);
             },
           },
         });

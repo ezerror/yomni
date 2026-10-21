@@ -54,7 +54,7 @@ try {
       title: "A long conversation title ".repeat(4),
     });
     if (!updated.ok) throw Error(updated.error.message);
-    window.dispatchEvent(new Event("modera:conversations-changed"));
+    window.dispatchEvent(new Event("pal.conversations-changed"));
   }, projectId);
 
   const sidebarBox = await page.locator(".app-sidebar").boundingBox();

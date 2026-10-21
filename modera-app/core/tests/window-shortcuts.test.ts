@@ -13,12 +13,12 @@ const key = {
 
 describe("window menu shortcuts", () => {
   it.each([
-    ["n", "modera:new-conversation"],
-    [",", "modera:open-settings"],
-    ["b", "modera:toggle-sidebar"],
+    ["n", "pal.new-conversation"],
+    [",", "pal.open-settings"],
+    ["b", "pal.toggle-sidebar"],
     ["r", "reload"],
     ["y", "redo"],
-    ["`", "modera:toggle-bottom-panel"],
+    ["`", "pal.toggle-bottom-panel"],
   ])("routes Ctrl+%s to its menu action", (value, action) => {
     expect(windowShortcut({ ...key, key: value })).toBe(action);
     expect(
@@ -28,11 +28,9 @@ describe("window menu shortcuts", () => {
 
   it("accepts uppercase keys but leaves native editing and palette keys alone", () => {
     expect(windowShortcut({ ...key, key: "Process", code: "Backquote" })).toBe(
-      "modera:toggle-bottom-panel",
+      "pal.toggle-bottom-panel",
     );
-    expect(windowShortcut({ ...key, key: "N" })).toBe(
-      "modera:new-conversation",
-    );
+    expect(windowShortcut({ ...key, key: "N" })).toBe("pal.new-conversation");
     for (const value of ["a", "z", "k", "p"])
       expect(windowShortcut({ ...key, key: value })).toBeUndefined();
   });

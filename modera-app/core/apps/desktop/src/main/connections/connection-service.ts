@@ -11,8 +11,8 @@ import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { discoverClis } from "./discovery";
 import { createAdapters } from "./adapters/registry";
-import { codexImageTask } from "../plugins/codex-image-task";
-import type { ImageRequest } from "../plugins/image-generation";
+import { runConnectionTask } from "./connection-task-runner";
+import type { ConnectionTaskInput } from "@modera/contracts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeJson } from "../infrastructure/atomic-json";
@@ -178,22 +178,30 @@ export class ConnectionService {
   close() {
     for (const adapter of this.registry.values()) adapter.close?.();
   }
-  async imageConnections() {
+  async taskConnections() {
     return (await this.store.list())
       .filter((c) => c.enabled && c.adapterId === "codex")
-      .map((c) => ({ id: c.id, name: c.name, models: c.models }));
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        models: c.models,
+        capabilities: ["pal.connection.image-generation"],
+      }));
   }
-  async generateImage(
-    input: ImageRequest,
+  async runTask(
+    input: ConnectionTaskInput,
     context: ToolContext,
     attachment?: (id: string, context: ToolContext) => Promise<Buffer>,
+    owner?: string,
   ) {
+    if (input.capability !== "pal.connection.image-generation")
+      throw new Error("Connection capability unavailable");
     if (!input.connectionId)
       throw new Error(
         "CODEX_IMAGE_NOT_CONFIGURED: choose a Codex connection in Image generation settings / 请在生图设置中选择 Codex 连接",
       );
     const connection = await this.store.get(input.connectionId);
-    const model = input.cliModel || connection.models[0];
+    const model = input.model || connection.models[0];
     if (
       !connection.enabled ||
       connection.adapterId !== "codex" ||
@@ -201,7 +209,11 @@ export class ConnectionService {
       !connection.models.includes(model)
     )
       throw new Error("CODEX_IMAGE_CONNECTION_DISABLED");
-    const jobPath = join(this.store.root, "image-jobs", `${randomUUID()}.json`);
+    const jobPath = join(
+      this.store.root,
+      "connection-jobs",
+      `${randomUUID()}.json`,
+    );
     let trace = {
       connectionId: connection.id,
       model,
@@ -231,7 +243,7 @@ export class ConnectionService {
     };
     await progress("preparing", "", "");
     try {
-      const result = await codexImageTask(
+      const result = await runConnectionTask(
         input,
         context,
         async (references) =>
@@ -241,7 +253,7 @@ export class ConnectionService {
               projectId: context.projectId ?? "",
               sessionId:
                 context.sessionId as import("@modera/contracts").SessionId,
-              content: input.prompt,
+              content: input.content,
               selection: {
                 profileId: connection.id,
                 model,
@@ -257,6 +269,7 @@ export class ConnectionService {
             },
           ),
         attachment,
+        owner,
       );
       await progress("completed", trace.threadId, trace.turnId);
       return result;

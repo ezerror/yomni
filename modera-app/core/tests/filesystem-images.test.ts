@@ -41,7 +41,7 @@ it("passes a real filesystem image through the installed plugin, executor and pr
   try {
     await writeFile(join(root, "pixel.png"), pixelPng());
     const plugin = await builtPlugin("filesystem");
-    const grants = new Set<"fs.read">(["fs.read"]);
+    const grants = new Set<"pal.fs.read">(["pal.fs.read"]);
     const contributions = await plugin.module.activate({
       pluginId: "pal.filesystem",
       storagePath: root,

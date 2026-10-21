@@ -79,7 +79,7 @@ await cp(
 const core = await corePluginDirectories(
   join(root, "core/config/default.yml"),
   pluginsRoot,
-  ["modera.find-skills"],
+  ["pal.find-skills"],
 );
 const bundled = { core, optional: [] };
 await writeFile(
@@ -103,7 +103,7 @@ const bundledIds = new Set(
     ),
   ),
 );
-bundledIds.add("modera.find-skills");
+bundledIds.add("pal.find-skills");
 for (const profile of Object.values(composition.profiles))
   for (const id of Object.keys(profile.plugins ?? {}))
     if (!bundledIds.has(id)) delete profile.plugins[id];

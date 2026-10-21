@@ -65,7 +65,7 @@ export function schedulingExtension(
 ): PluginRuntimeExtension {
   return {
     context(entry) {
-      if (!entry.source.manifest.permissions.includes("runs.schedule"))
+      if (!entry.source.manifest.permissions.includes("pal.runs.schedule"))
         return {};
       function check(projectId?: string) {
         entry.controller?.signal.throwIfAborted();
@@ -255,7 +255,7 @@ export function schedulingExtension(
                 },
               }
             : {}),
-          ...(entry.source.manifest.permissions.includes("runs.observe") &&
+          ...(entry.source.manifest.permissions.includes("pal.runs.observe") &&
           (!capabilities || capabilities.snapshot)
             ? {
                 snapshot: (

@@ -203,7 +203,7 @@ try {
         }
       return null;
     }, script);
-  const snapshot = () => inspect("window.moderaPlugin.snapshot()");
+  const snapshot = () => inspect("window.palPlugin.snapshot()");
   const record = (id) =>
     page.evaluate((value) => window.modera.conversations.get(value), id);
   const finishRun = async (id) => {
@@ -549,7 +549,7 @@ try {
   );
   const selectDraftNode = async (messageId) => {
     await inspect(
-      `window.moderaPlugin.focusConversationMessage(${JSON.stringify(messageId)}, ${JSON.stringify(sourceId)}, 'select')`,
+      `window.palPlugin.focusConversationMessage(${JSON.stringify(messageId)}, ${JSON.stringify(sourceId)}, 'select')`,
     );
     await expect(page.locator(".native-follow-source")).toContainText(
       sourceUsers.find((message) => message.id === messageId).content,
@@ -715,7 +715,7 @@ try {
         )
           continue;
         const state = await view.webContents
-          .executeJavaScript("window.moderaPlugin?.snapshot()")
+          .executeJavaScript("window.palPlugin?.snapshot()")
           .catch(() => null);
         if (state?.view.data?.nativeConversation)
           return (await view.webContents.capturePage())
@@ -1181,7 +1181,7 @@ try {
   );
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await inspect(
-    `window.moderaPlugin.action("canvas.select", JSON.stringify({canvasId:${JSON.stringify(originalCanvas)}}))`,
+    `window.palPlugin.action("canvas.select", JSON.stringify({canvasId:${JSON.stringify(originalCanvas)}}))`,
   );
   await expect.poll(nodes, { timeout: 20000 }).toBe(5);
   await expect.poll(() => nodeModel(sourceId, rootUser.id)).toBe("test");
@@ -1964,7 +1964,7 @@ try {
   assert.ok((await record(sourceId)).value.messages.length > 0);
   stage = "selection-linked-context";
   await inspect(
-    `window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(endpoints[0])},target:${JSON.stringify(endpoints[1])},depth:'node',excluded:false}]}))`,
+    `window.palPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(endpoints[0])},target:${JSON.stringify(endpoints[1])},depth:'node',excluded:false}]}))`,
   );
   await inspect(
     `document.querySelector('[data-id="${endpoints[1]}"] button[aria-label="查看完整会话"]').click()`,
@@ -2121,7 +2121,7 @@ try {
     .at(-1);
   const materialTargetKey = `${historical.id}:${materialTarget.id}`;
   await inspect(
-    `window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(droppedKey)},target:${JSON.stringify(materialTargetKey)},depth:'node',excluded:false}]}))`,
+    `window.palPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(droppedKey)},target:${JSON.stringify(materialTargetKey)},depth:'node',excluded:false}]}))`,
   );
   await inspect(
     `document.querySelector('[data-id="${materialTargetKey}"] button[aria-label="查看完整会话"]').click()`,
@@ -2227,7 +2227,7 @@ try {
     position.id === droppedKey ? movedPosition : position,
   );
   await inspect(
-    `window.moderaPlugin.action('positions.scoped',JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},value:${JSON.stringify(movedPositions)}}))`,
+    `window.palPlugin.action('positions.scoped',JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},value:${JSON.stringify(movedPositions)}}))`,
   );
   const displayedPositionMatches = (position) =>
     inspect(
@@ -2300,11 +2300,11 @@ try {
     },
   ];
   const standalone = await inspect(
-    `window.moderaPlugin.materials.upload([${standaloneFiles.map((file) => `{name:${JSON.stringify(file.name)},bytes:new Uint8Array(${JSON.stringify([...file.bytes])})}`).join(",")}])`,
+    `window.palPlugin.materials.upload([${standaloneFiles.map((file) => `{name:${JSON.stringify(file.name)},bytes:new Uint8Array(${JSON.stringify([...file.bytes])})}`).join(",")}])`,
   );
   assert.equal(standalone.length, 3);
   const resolvedStandalone = await inspect(
-    `window.moderaPlugin.materials.resolve(${JSON.stringify(standalone.map((file) => file.id))})`,
+    `window.palPlugin.materials.resolve(${JSON.stringify(standalone.map((file) => file.id))})`,
   );
   assert.deepEqual(resolvedStandalone, standalone);
   for (const [index, expected] of [
@@ -2313,18 +2313,18 @@ try {
     "Independent DOCX material",
   ].entries()) {
     const result = await inspect(
-      `window.moderaPlugin.materials.extract(${JSON.stringify(standalone[index].id)})`,
+      `window.palPlugin.materials.extract(${JSON.stringify(standalone[index].id)})`,
     );
     assert.ok(result.text.includes(expected));
     assert.match(result.revision, /^[a-f0-9]{64}$/);
     assert.equal(Object.hasOwn(result.attachment, "path"), false);
   }
   const foreignMaterialError = await inspect(
-    `window.moderaPlugin.materials.extract(${JSON.stringify(droppedUser.attachments[0].id)}).then(()=>null,error=>String(error))`,
+    `window.palPlugin.materials.extract(${JSON.stringify(droppedUser.attachments[0].id)}).then(()=>null,error=>String(error))`,
   );
   assert.ok(foreignMaterialError.includes("scope"));
   const forgedScopeError = await inspect(
-    `window.moderaPlugin.materials.upload([{name:'forged.txt',bytes:new Uint8Array([65]),projectId:'foreign'}]).then(()=>null,error=>String(error))`,
+    `window.palPlugin.materials.upload([{name:'forged.txt',bytes:new Uint8Array([65]),projectId:'foreign'}]).then(()=>null,error=>String(error))`,
   );
   assert.ok(forgedScopeError.includes("Unrecognized"));
   assert.equal(requests.length, requestsBeforeChangedSource);
@@ -2555,7 +2555,7 @@ try {
   );
   await expect.poll(nodes).toBe(2);
   const preservedSource = await inspect(
-    `window.moderaPlugin.materials.extract(${JSON.stringify(removedMaterialId)})`,
+    `window.palPlugin.materials.extract(${JSON.stringify(removedMaterialId)})`,
   );
   assert.equal(preservedSource.text, "Empty canvas material evidence.");
   assert.equal(requests.length, requestsBeforeChangedSource);
@@ -2757,7 +2757,7 @@ try {
   ).toBeVisible();
   const beforeBusyRequest = requests.length;
   const busyRequestError = await inspect(
-    `window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Do not overlap',references:[]}).then(()=>null,error=>String(error))`,
+    `window.palPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Do not overlap',references:[]}).then(()=>null,error=>String(error))`,
   );
   assert.ok(busyRequestError.includes("等待当前会话"));
   assert.equal(requests.length, beforeBusyRequest);
@@ -2773,7 +2773,7 @@ try {
     )
     .toContain("已停止");
   const wrongWorkspaceError = await inspect(
-    `window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(originalCanvas)},content:'Do not change canvas',references:[]}).then(()=>null,error=>String(error))`,
+    `window.palPlugin.requestConversation({workspaceKey:${JSON.stringify(originalCanvas)},content:'Do not change canvas',references:[]}).then(()=>null,error=>String(error))`,
   );
   assert.ok(wrongWorkspaceError.includes("workspace changed"));
   assert.equal(requests.length, beforeBusyRequest);
@@ -2976,7 +2976,7 @@ try {
   stage = "native-startup-receipt";
   await expect(composer).toBeEnabled();
   const receipt = await inspect(
-    `window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Verify native startup identity',references:[]})`,
+    `window.palPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Verify native startup identity',references:[]})`,
   );
   const received = (await record(receipt.sessionId)).value;
   assert.equal(received.run.runId, receipt.runId);
@@ -3004,13 +3004,13 @@ try {
     .toBe("cancelled");
   stage = "material-source-canvas-restore";
   await inspect(
-    `window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Source links isolation'}))`,
+    `window.palPlugin.action('canvas.create',JSON.stringify({title:'Source links isolation'}))`,
   );
   await expect
     .poll(async () => (await snapshot())?.view.data.materialSources?.length)
     .toBe(0);
   await inspect(
-    `window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`,
+    `window.palPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`,
   );
   await expect
     .poll(async () => (await snapshot())?.view.data.canvasId)
@@ -3203,11 +3203,11 @@ try {
     .toBe(2);
   stage = "automatic-material-summary-restoration";
   await inspect(
-    `window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`,
+    `window.palPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`,
   );
   await expect.poll(nodes).toBe(6);
   await inspect(
-    `window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(automaticCanvas.data.canvasId)}}))`,
+    `window.palPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(automaticCanvas.data.canvasId)}}))`,
   );
   await expect.poll(nodes).toBe(4);
   await expect
@@ -3360,10 +3360,10 @@ try {
     .toBe("claimed");
   assert.equal(requests.length, requestsBeforeRecovery);
   const recoveryMaterial = await inspect(
-    `window.moderaPlugin.materials.extract(${JSON.stringify(recoveryAttachmentId)})`,
+    `window.palPlugin.materials.extract(${JSON.stringify(recoveryAttachmentId)})`,
   );
   const recoveryReceipt = await inspect(
-    `window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(recoveryCanvas.data.canvasId)},content:'Recover material linkage',sourceMaterial:{id:${JSON.stringify(recoveryAttachmentId)},revision:${JSON.stringify(recoveryMaterial.revision)}},references:[{providerId:'modera.canvas.materials',resourceId:${JSON.stringify(JSON.stringify({ canvasId: recoveryCanvas.data.canvasId, attachmentId: recoveryAttachmentId }))},title:'Recovery material'}]})`,
+    `window.palPlugin.requestConversation({workspaceKey:${JSON.stringify(recoveryCanvas.data.canvasId)},content:'Recover material linkage',sourceMaterial:{id:${JSON.stringify(recoveryAttachmentId)},revision:${JSON.stringify(recoveryMaterial.revision)}},references:[{providerId:'modera.canvas.materials',resourceId:${JSON.stringify(JSON.stringify({ canvasId: recoveryCanvas.data.canvasId, attachmentId: recoveryAttachmentId }))},title:'Recovery material'}]})`,
   );
   await expect(
     page.getByRole("region", {
@@ -3378,11 +3378,11 @@ try {
     revision: recoveryMaterial.revision,
   };
   const badLink = await inspect(
-    `window.moderaPlugin.action('materials.link',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},...${JSON.stringify(recoverySource)},messageId:'unknown-turn'})).then(()=>null,error=>String(error))`,
+    `window.palPlugin.action('materials.link',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},...${JSON.stringify(recoverySource)},messageId:'unknown-turn'})).then(()=>null,error=>String(error))`,
   );
   assert.ok(badLink.includes("question unavailable"));
   await inspect(
-    `window.moderaPlugin.action('materials.attention',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},attachmentId:${JSON.stringify(recoveryAttachmentId)},error:'Source link failed after native startup',source:${JSON.stringify(recoverySource)}}))`,
+    `window.palPlugin.action('materials.attention',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},attachmentId:${JSON.stringify(recoveryAttachmentId)},error:'Source link failed after native startup',source:${JSON.stringify(recoverySource)}}))`,
   );
   await expect
     .poll(
@@ -3460,13 +3460,13 @@ try {
     )
     .toBe("cancelled");
   await inspect(
-    `window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(automaticCanvas.data.canvasId)}}))`,
+    `window.palPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(automaticCanvas.data.canvasId)}}))`,
   );
   await expect
     .poll(async () => (await snapshot())?.view.data.canvasId)
     .toBe(automaticCanvas.data.canvasId);
   await inspect(
-    `window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)}}))`,
+    `window.palPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)}}))`,
   );
   await expect
     .poll(async () => (await snapshot())?.view.data.canvasId)
@@ -3487,7 +3487,7 @@ try {
   );
   assert.ok(nativeSource);
   await inspect(
-    "window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Existing conversation mount'}))",
+    "window.palPlugin.action('canvas.create',JSON.stringify({title:'Existing conversation mount'}))",
   );
   await expect(page.locator(".native-conversation-empty")).toBeVisible();
   await page.getByRole("button", { name: "添加已有会话", exact: true }).click();
@@ -3521,7 +3521,7 @@ try {
   assert.equal(requests.length, requestsBeforeMount);
   stage = "canvas-role-settings";
   await inspect(
-    "window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Native role execution'}))",
+    "window.palPlugin.action('canvas.create',JSON.stringify({title:'Native role execution'}))",
   );
   await expect(page.locator(".native-conversation-empty")).toBeVisible();
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -3538,10 +3538,10 @@ try {
       return wc.executeJavaScript(code);
     }, code);
   await expect
-    .poll(() => settingsGuest("!!window.moderaPlugin?.settings"))
+    .poll(() => settingsGuest("!!window.palPlugin?.settings"))
     .toBe(true);
   await settingsGuest(
-    `(async () => { const catalog=await window.moderaPlugin.settings.action('catalog'); return window.moderaPlugin.settings.action('saveRole',JSON.stringify({revision:catalog.revision,role:{id:'canvas_reviewer',name:'画布审阅者',description:'验证材料与来源',prompt:'CANVAS_ROLE_POLICY',enabled:true,tools:['attachment_read'],selection:{profileId:${JSON.stringify(fixtureProfile.id)},model:'canvas-model',reasoningEffort:'medium'}}})); })()`,
+    `(async () => { const catalog=await window.palPlugin.settings.action('catalog'); return window.palPlugin.settings.action('saveRole',JSON.stringify({revision:catalog.revision,role:{id:'canvas_reviewer',name:'画布审阅者',description:'验证材料与来源',prompt:'CANVAS_ROLE_POLICY',enabled:true,tools:['attachment_read'],selection:{profileId:${JSON.stringify(fixtureProfile.id)},model:'canvas-model',reasoningEffort:'medium'}}})); })()`,
   );
   await nav.getByRole("button", { name: "思维画布", exact: true }).click();
   await expect(page.locator(".native-conversation-empty")).toBeVisible();
@@ -3692,7 +3692,7 @@ try {
   stage = "graph-history-exclusion";
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await inspect(
-    "window.moderaPlugin.action('canvas.create', JSON.stringify({title:'Graph history boundary'}))",
+    "window.palPlugin.action('canvas.create', JSON.stringify({title:'Graph history boundary'}))",
   );
   await expect(page.locator(".native-conversation-empty")).toBeVisible();
   await composer.fill("EXCLUDED_GRAPH_HISTORY");
@@ -3716,7 +3716,7 @@ try {
   );
   const graphCanvas = (await snapshot()).view.data.canvasId;
   await inspect(
-    `window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(graphCanvas)},references:[{source:${JSON.stringify(`${graphSession}:${graphUsers[0].id}`)},target:${JSON.stringify(`${graphSession}:${graphUsers[1].id}`)},depth:'full',excluded:true}]}))`,
+    `window.palPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(graphCanvas)},references:[{source:${JSON.stringify(`${graphSession}:${graphUsers[0].id}`)},target:${JSON.stringify(`${graphSession}:${graphUsers[1].id}`)},depth:'full',excluded:true}]}))`,
   );
   await expect
     .poll(async () =>
@@ -3797,7 +3797,7 @@ try {
               visible: view.getVisible(),
               bounds: view.getBounds(),
               snapshot: await view.webContents
-                .executeJavaScript("window.moderaPlugin?.snapshot()")
+                .executeJavaScript("window.palPlugin?.snapshot()")
                 .catch((cause) => String(cause)),
               nodes: await view.webContents
                 .executeJavaScript(

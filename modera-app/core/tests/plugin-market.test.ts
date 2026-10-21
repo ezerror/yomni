@@ -58,7 +58,7 @@ it.each([
   [{ apiVersion: 99 }, "apiVersion"],
   [{ extensions: ["future.surface"] }, "future.surface"],
   [{ requiresHost: { "context.future": 1 } }, "context.future"],
-  [{ requiresHost: { "plugin.api": 99 } }, "plugin.api@99"],
+  [{ requiresHost: { "pal.plugin.api": 99 } }, "plugin.api@99"],
 ])(
   "explains unsupported plugin contracts before installation: %j",
   (patch, detail) => {
@@ -69,7 +69,6 @@ it.each([
       ).toString("base64"),
     }).bytes;
     expect(() => decodePackage(bytes)).toThrow("插件与当前 Modera 不兼容");
-    expect(() => decodePackage(bytes)).toThrow("重新启动");
     expect(() => decodePackage(bytes)).toThrow(detail);
     expect(() => decodePackage(bytes)).not.toThrow("invalid_enum_value");
   },
@@ -555,7 +554,7 @@ it("rejects retired signed-source configuration without changing the GitHub sour
   ).rejects.toThrow();
   expect((await market.snapshot()).source).toEqual(source);
 });
-it("migrates retired signed settings without requesting the catalog or parsing its key", async () => {
+it("rejects retired signed settings without rewriting them or requesting their catalog", async () => {
   const { root, service } = await setup();
   const folder = join(root, "legacy");
   await mkdir(folder);
@@ -589,11 +588,10 @@ it("migrates retired signed settings without requesting the catalog or parsing i
   await market.initialize();
   expect((await market.snapshot()).source).toEqual({
     mode: "github",
-    repositories: ["modera-ai/plugin-kanban"],
-    autoUpdate: false,
+    repositories: [],
   });
   expect(request).not.toHaveBeenCalled();
-  expect(await readFile(join(folder, "source.json"), "utf8")).not.toContain(
+  expect(await readFile(join(folder, "source.json"), "utf8")).toContain(
     "publicKey",
   );
 });
@@ -612,37 +610,6 @@ it("rejects changed configuration shapes without losing the installed version", 
   await expect(fixture.install()).rejects.toThrow("migration");
   expect(fixture.service.list("p").plugins[0]!.manifest.version).toBe("1.0.0");
 });
-it("adopts retained legacy optional plugins once, preserving an uninstall across restart", async () => {
-  const { root } = await setup();
-  const legacy = join(root, "legacy", "optional");
-  await mkdir(join(legacy, "dist"), { recursive: true });
-  const value = decodePackage(pack().bytes);
-  for (const [name, bytes] of Object.entries(value.files))
-    await writeFile(join(legacy, name), bytes);
-  const preferences = join(root, "migration", "plugins.json");
-  const create = () =>
-    new PluginService(
-      preferences,
-      join(root, "migration/storage"),
-      new ToolRegistry(),
-      [],
-      {
-        pluginDirectories: [join(root, "legacy")],
-        optionalDirectories: ["optional"],
-      },
-    );
-  const service = create();
-  await service.initialize();
-  expect(service.list("p").plugins[0]!.origin).toBe("installed");
-  expect(service.list("p").plugins[0]!.package!.source).toBe("legacy-bundled");
-  await service.uninstall("example.market");
-  await service.close();
-  const reopened = create();
-  await reopened.initialize();
-  expect(reopened.list("p").plugins).toHaveLength(0);
-  await reopened.close();
-});
-
 it("coalesces short-interval refreshes and exposes GitHub rate-limit reset", async () => {
   const { root, service } = await setup();
   let requests = 0;

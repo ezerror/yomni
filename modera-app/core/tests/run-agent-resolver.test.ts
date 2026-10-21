@@ -22,22 +22,22 @@ describe("RunAgentResolver", () => {
       {
         id: "read",
         concurrency: "independent-read",
-        requiredPermissions: ["workspace.read"],
+        requiredPermissions: ["pal.fs.read"],
       },
       {
         id: "write",
         concurrency: "independent-read",
-        requiredPermissions: ["workspace.write"],
+        requiredPermissions: ["pal.fs.write"],
       },
       {
         id: "command",
         concurrency: "independent-read",
-        requiredPermissions: ["process.spawn"],
+        requiredPermissions: ["pal.process.spawn"],
       },
       { id: "question", executionKind: "interaction", requiredPermissions: [] },
       { id: "delegate", requiredPermissions: [] },
-      { id: "web_search", requiredPermissions: ["network.fetch"] },
-      { id: "notify", requiredPermissions: ["notifications.publish"] },
+      { id: "web_search", requiredPermissions: ["pal.network.fetch"] },
+      { id: "notify", requiredPermissions: ["pal.notifications.show"] },
     ];
     const resolver = new RunAgentResolver(
       undefined,
@@ -46,7 +46,10 @@ describe("RunAgentResolver", () => {
       undefined,
       undefined,
       undefined,
-      { definitions: () => definitions, ownsTool: () => false } as never,
+      {
+        definitions: () => definitions,
+        hasWorkspaceEffects: () => undefined,
+      } as never,
     );
     const context = {
       sessionId: "s",

@@ -318,7 +318,7 @@ describe("tool hook plugin declarations and permissions", () => {
   }
   it("registers declared guards with tools.intercept and removes them on close", async () => {
     const { runtime, registry } = await activated(
-      ["tools.intercept"],
+      ["pal.tools.intercept"],
       [{ id: "guard", guard: async () => true }],
     );
     expect(registry.hooks.list("fixture_tool", context())).toHaveLength(1);
@@ -327,7 +327,7 @@ describe("tool hook plugin declarations and permissions", () => {
   });
   it("rejects guards with only observer permission", async () => {
     const { runtime, registry } = await activated(
-      ["runs.observe"],
+      ["pal.runs.observe"],
       [{ id: "guard", guard: async () => true }],
     );
     expect(runtime.list()[0]).toMatchObject({ state: "error" });
@@ -336,7 +336,7 @@ describe("tool hook plugin declarations and permissions", () => {
   });
   it("accepts final result observation with runs.observe", async () => {
     const { runtime, registry } = await activated(
-      ["runs.observe"],
+      ["pal.runs.observe"],
       [{ id: "result", result: async () => {} }],
     );
     expect(registry.hooks.list("fixture_tool", context())).toHaveLength(1);
@@ -346,13 +346,16 @@ describe("tool hook plugin declarations and permissions", () => {
     const hooks = [
       { id: "mixed", guard: async () => true, result: async () => {} },
     ];
-    const missing = await activated(["tools.intercept"], hooks);
+    const missing = await activated(["pal.tools.intercept"], hooks);
     expect(missing.runtime.list()[0]).toMatchObject({ state: "error" });
     expect(missing.registry.hooks.list("fixture_tool", context())).toHaveLength(
       0,
     );
     await missing.runtime.close();
-    const allowed = await activated(["tools.intercept", "runs.observe"], hooks);
+    const allowed = await activated(
+      ["pal.tools.intercept", "pal.runs.observe"],
+      hooks,
+    );
     expect(allowed.registry.hooks.list("fixture_tool", context())).toHaveLength(
       1,
     );
@@ -361,7 +364,7 @@ describe("tool hook plugin declarations and permissions", () => {
   it("rejects observers without runs.observe and undeclared toolHooks", async () => {
     for (const [permissions, declared] of [
       [[], true],
-      [["tools.intercept"], false],
+      [["pal.tools.intercept"], false],
     ] as const) {
       const { runtime, registry } = await activated(
         [...permissions],

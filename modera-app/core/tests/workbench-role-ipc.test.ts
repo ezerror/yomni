@@ -57,7 +57,7 @@ function setup() {
   );
   const descriptor = {
     id: request.id,
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     frontend: "home",
     conversationView: { placement: "workbench", roleTasks: true },
   };

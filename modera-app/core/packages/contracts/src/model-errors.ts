@@ -1,7 +1,7 @@
 import type { TokenUsage } from "./session";
 
 export class ModelLimitError extends Error {
-  readonly protocol = "modera.model-error.v1";
+  readonly protocol = "pal.model-error.v1";
   static [Symbol.hasInstance](value: unknown): boolean {
     return isModelError(value, "ModelLimitError");
   }
@@ -26,7 +26,7 @@ export type ModelInterruptionState =
   | "tool-calls-complete";
 
 export class ModelRequestFailedError extends Error {
-  readonly protocol = "modera.model-error.v1";
+  readonly protocol = "pal.model-error.v1";
   static [Symbol.hasInstance](value: unknown): boolean {
     return isModelError(value, "ModelRequestFailedError");
   }
@@ -45,7 +45,7 @@ export class ModelRequestFailedError extends Error {
 
 /** Adapter-reported stream facts. The kernel alone decides whether to recover. */
 export class ModelStreamInterruptedError extends Error {
-  readonly protocol = "modera.model-error.v1";
+  readonly protocol = "pal.model-error.v1";
   static [Symbol.hasInstance](value: unknown): boolean {
     return isModelError(value, "ModelStreamInterruptedError");
   }
@@ -74,7 +74,7 @@ function isModelError(value: unknown, name: string): boolean {
   if (!value || typeof value !== "object") return false;
   const error = value as Record<string, unknown>;
   if (
-    error.protocol !== "modera.model-error.v1" ||
+    error.protocol !== "pal.model-error.v1" ||
     error.name !== name ||
     typeof error.message !== "string"
   )

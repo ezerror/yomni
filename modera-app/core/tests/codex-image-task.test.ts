@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile, rm, access } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentEvent, AgentRuntime, ToolContext } from "@modera/contracts";
-import { codexImageTask } from "../apps/desktop/src/main/plugins/codex-image-task";
+import { runConnectionTask } from "../apps/desktop/src/main/connections/connection-task-runner";
 vi.mock("electron", () => ({
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },
 }));
@@ -39,9 +39,7 @@ function runtime(events: AgentEvent[]): AgentRuntime {
   return {
     async *run(request) {
       expect(request.messages).toHaveLength(1);
-      expect(request.messages[0]?.content).toContain(
-        "Generate exactly one image",
-      );
+      expect(request.messages[0]?.content).toContain("dog");
       for (const event of events) yield event;
     },
   };
@@ -55,10 +53,11 @@ it("snapshots authorized project and attachment references and cleans them after
     for (const path of paths) expect(await readFile(path)).toEqual(png);
     return runtime([result]);
   });
-  const actual = await codexImageTask(
+  const actual = await runConnectionTask(
     {
-      prompt: "Edit a dog",
-      model: "irrelevant-api-model",
+      content: "Edit a dog",
+      connectionId: "test",
+      capability: "pal.connection.image-generation",
       references: [
         "reference.png",
         "attachment:00000000-0000-0000-0000-000000000000",
@@ -68,11 +67,7 @@ it("snapshots authorized project and attachment references and cleans them after
     create,
     attachment,
   );
-  expect(actual).toMatchObject({
-    kind: "generated-image",
-    provider: "codex-cli",
-    images: result.images,
-  });
+  expect(actual).toEqual({ output: result.output, images: result.images });
   expect(create).toHaveBeenCalledTimes(1);
   expect(attachment).toHaveBeenCalledExactlyOnceWith(
     "00000000-0000-0000-0000-000000000000",
@@ -83,7 +78,16 @@ it("snapshots authorized project and attachment references and cleans them after
 it("missing results and quota failures do not retry", async () => {
   const create = vi.fn(async () => runtime([]));
   await expect(
-    codexImageTask({ prompt: "dog", model: "ignored" }, context, create),
+    runConnectionTask(
+      {
+        content: "dog",
+        connectionId: "test",
+        capability: "pal.connection.image-generation",
+        model: "ignored",
+      },
+      context,
+      create,
+    ),
   ).rejects.toThrow("RESULT_MISSING");
   expect(create).toHaveBeenCalledTimes(1);
   const failed = vi.fn(async () =>
@@ -92,30 +96,56 @@ it("missing results and quota failures do not retry", async () => {
     ]),
   );
   await expect(
-    codexImageTask({ prompt: "dog", model: "ignored" }, context, failed),
+    runConnectionTask(
+      {
+        content: "dog",
+        connectionId: "test",
+        capability: "pal.connection.image-generation",
+        model: "ignored",
+      },
+      context,
+      failed,
+    ),
   ).rejects.toThrow("USAGE_LIMIT");
   expect(failed).toHaveBeenCalledTimes(1);
 });
 it("invalid or outside references and cancellation never dispatch a CLI task", async () => {
   const create = vi.fn(async () => runtime([result]));
   await expect(
-    codexImageTask(
-      { prompt: "dog", model: "ignored", references: ["../outside.png"] },
+    runConnectionTask(
+      {
+        content: "dog",
+        connectionId: "test",
+        capability: "pal.connection.image-generation",
+        model: "ignored",
+        references: ["../outside.png"],
+      },
       context,
       create,
     ),
   ).rejects.toThrow("PATH");
   await writeFile(join(context.workspacePath!, "fake.png"), "not a picture");
   await expect(
-    codexImageTask(
-      { prompt: "dog", model: "ignored", references: ["fake.png"] },
+    runConnectionTask(
+      {
+        content: "dog",
+        connectionId: "test",
+        capability: "pal.connection.image-generation",
+        model: "ignored",
+        references: ["fake.png"],
+      },
       context,
       create,
     ),
   ).rejects.toThrow("BYTES");
   await expect(
-    codexImageTask(
-      { prompt: "dog", model: "ignored" },
+    runConnectionTask(
+      {
+        content: "dog",
+        connectionId: "test",
+        capability: "pal.connection.image-generation",
+        model: "ignored",
+      },
       { ...context, signal: AbortSignal.abort() },
       create,
     ),

@@ -24,7 +24,7 @@ const manifest = (version) => ({
   version,
   apiVersion: 1,
   main: "dist/index.cjs",
-  permissions: ["storage.write"],
+  permissions: ["pal.storage.write"],
   config: { greeting: { type: "string", title: "Greeting", default: "hello" } },
 });
 const code = (version) =>

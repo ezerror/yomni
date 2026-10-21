@@ -10,7 +10,7 @@ export function processCommandFixture(
 ) {
   const registry = new CommandRegistry(
     () => !signal.aborted,
-    () => ["process.spawn"],
+    () => ["pal.process.spawn"],
     () => signal,
   );
   const runtime = {

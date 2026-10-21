@@ -8,15 +8,15 @@ export function useSidebarLayout() {
       setLayout(
         localStorage.getItem("modera.sidebar.project-layout") ?? "projects",
       );
-    window.addEventListener("modera:sidebar-layout", sync);
-    return () => window.removeEventListener("modera:sidebar-layout", sync);
+    window.addEventListener("pal.sidebar-layout", sync);
+    return () => window.removeEventListener("pal.sidebar-layout", sync);
   }, []);
   return [
     layout,
     (next: string) => {
       localStorage.setItem("modera.sidebar.project-layout", next);
       setLayout(next);
-      window.dispatchEvent(new Event("modera:sidebar-layout"));
+      window.dispatchEvent(new Event("pal.sidebar-layout"));
     },
   ] as const;
 }

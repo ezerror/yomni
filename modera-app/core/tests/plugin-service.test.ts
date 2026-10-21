@@ -849,7 +849,7 @@ describe("local plugin service", () => {
         name: "Core",
         version: "1.0.0",
         main: "index.cjs",
-        permissions: ["workspace.read"],
+        permissions: ["pal.fs.read"],
       }),
     );
     await writeFile(

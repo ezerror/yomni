@@ -10,7 +10,7 @@ export interface OpenFileResult {
   opened: boolean;
 }
 export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
-  id: "files.open",
+  id: "pal.files.open",
   version: 1,
   title: "Open files",
   approval: {

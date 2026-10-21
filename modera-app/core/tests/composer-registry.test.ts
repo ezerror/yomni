@@ -22,7 +22,7 @@ const request = { locale: "en", query: "" };
 
 it("routes only fresh, explicitly selected submissions through permissioned handlers", async () => {
   const registry = new ComposerRegistry(() => true);
-  const permissions = ["runs.schedule", "runs.delegate"] as const;
+  const permissions = ["pal.runs.schedule", "pal.runs.delegate"] as const;
   const receipt = {
     sessionId: "11111111-1111-4111-8111-111111111111",
     runId: "22222222-2222-4222-8222-222222222222",
@@ -179,7 +179,7 @@ it("rejects ownership, undeclared permissions, and duplicate registrations atomi
   expect(() =>
     registry.register(
       "demo",
-      [command({ requiredPermissions: ["workspace.read"] })],
+      [command({ requiredPermissions: ["pal.fs.read"] })],
       [],
       signal,
     ),

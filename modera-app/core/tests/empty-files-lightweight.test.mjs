@@ -96,20 +96,20 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
   expect(raw.main).toBeUndefined();
   const manifest = parsePluginManifest(raw);
   expect(manifest.id).toBe("pal.empty-files");
-  expect(manifest.permissions).toEqual(["fs.read"]);
+  expect(manifest.permissions).toEqual(["pal.fs.read"]);
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
       ...HOST_CAPABILITIES,
-      "plugin.files.commands": 1,
+      "pal.plugin.files.commands": 1,
     }).join(" "),
-  ).toContain("plugin.files.commands");
+  ).toContain("pal.plugin.files.commands");
   const result = await lightweightModule(manifest).activate({});
   expect(result.ui[0]).toMatchObject({
     id: "pal.empty-files.panel",
     scope: "project",
     commands: ["pal.fs.read"],
-    requiredPermissions: ["fs.read"],
+    requiredPermissions: ["pal.fs.read"],
   });
 });
 it("uses command metadata pages, resolves nested names once and skips links and ignored directories", async () => {

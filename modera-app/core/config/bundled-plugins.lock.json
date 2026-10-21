@@ -101,12 +101,12 @@
       "private": false
     },
     {
-      "id": "modera.browser",
+      "id": "pal.browser",
       "directory": "browser",
       "version": "0.1.2",
       "repository": "modera-ai/plugin-browser",
       "tag": "v0.1.2",
-      "asset": "modera.browser-0.1.2-792d6fc96281.moderax",
+      "asset": "pal.browser-0.1.2-792d6fc96281.moderax",
       "sha256": "792d6fc962812aad90b3c37146767bad1cec940f0df538644429dbe74394284f",
       "bytes": 1665795,
       "private": false

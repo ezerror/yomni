@@ -8,6 +8,7 @@ import type {
   ToolContext,
 } from "@modera/contracts";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
+import { ProcessCommandService } from "../apps/desktop/src/main/processes/process-command-service";
 import { PermissionRegistry } from "../packages/plugin-host/src/permission-registry";
 import { FileCommandService } from "../apps/desktop/src/main/plugins/files/file-command-service";
 const disposers: (() => Promise<void>)[] = [];
@@ -30,12 +31,20 @@ export async function activateCommandPlugin(
     () => "fixture",
   );
   await files.initialize();
-  files.register({
+  const runtime = {
     commands,
     permissions: new PermissionRegistry(),
     scopeSignal: () => context.signal,
-  } as any);
+  };
+  files.register(runtime as never);
+  const account = new AbortController();
+  const processes = new ProcessCommandService(
+    runtime as never,
+    () => account.signal,
+  );
+  processes.register();
   disposers.push(async () => {
+    account.abort();
     files.dispose();
     await rm(root, { recursive: true, force: true });
   });

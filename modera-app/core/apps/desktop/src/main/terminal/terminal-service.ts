@@ -60,7 +60,7 @@ export class TerminalService {
         this.detach(surface);
         if (binding) binding.port.close?.();
         else if (
-          surface.slot === "panel" &&
+          surface.slot === "pal.ui.panel" &&
           !("kind" in surface.request) &&
           surface.workspacePath
         ) {
@@ -92,7 +92,7 @@ export class TerminalService {
   }
   async attach(sender: WebContents) {
     const surface = this.surfaces.nativeGuest(sender, "terminal");
-    if ("kind" in surface.request || surface.slot !== "panel")
+    if ("kind" in surface.request || surface.slot !== "pal.ui.panel")
       throw new Error("Terminal panel required");
     const existing = this.bindings.get(surface);
     if (existing) return existing.port.snapshot();
@@ -116,10 +116,11 @@ export class TerminalService {
     const stop = port.subscribe(
       (event) => {
         if (!sender.isDestroyed())
-          sender.send("frontend:terminal-output", event);
+          sender.send("pal.frontend.terminal-output", event);
       },
       (event) => {
-        if (!sender.isDestroyed()) sender.send("frontend:terminal-exit", event);
+        if (!sender.isDestroyed())
+          sender.send("pal.frontend.terminal-exit", event);
       },
     );
     this.bindings.set(surface, {
@@ -239,12 +240,12 @@ export class TerminalService {
       this.sessions.set(id, session);
       processHandle.onData((data) => {
         if (!webContents.isDestroyed())
-          webContents.send("frontend:terminal-output", { id, data });
+          webContents.send("pal.frontend.terminal-output", { id, data });
       });
       processHandle.onExit(({ exitCode, signal }) => {
         this.sessions.delete(id);
         if (!webContents.isDestroyed())
-          webContents.send("frontend:terminal-exit", {
+          webContents.send("pal.frontend.terminal-exit", {
             id,
             exitCode,
             signal,

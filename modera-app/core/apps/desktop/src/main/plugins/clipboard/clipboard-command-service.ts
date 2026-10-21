@@ -9,7 +9,7 @@ export function registerClipboardCommands(
   runtime: PluginRuntime,
   writeText: (text: string) => void,
 ): void {
-  runtime.permissions.define("clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
+  runtime.permissions.define("pal.clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
   runtime.commands.register(
     "pal.clipboard",
     CLIPBOARD_COMMAND_DEFINITIONS.map((definition) => ({

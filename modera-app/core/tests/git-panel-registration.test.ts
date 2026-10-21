@@ -174,7 +174,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     expect(
       runtime.providers
         .catalog(context)
-        .find((item) => item.id === "files.open")?.providers,
+        .find((item) => item.id === "pal.files.open")?.providers,
     ).toEqual([{ id: "pal.file-manager.panel", title: "File Manager" }]);
     expect(
       await runtime.commands.executeHost(

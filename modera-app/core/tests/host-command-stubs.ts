@@ -17,7 +17,7 @@ export function registerHostCommandStubs(
     ...CLIPBOARD_COMMAND_DEFINITIONS,
     ...[
       "pal.files.open",
-      "pal.browser.open",
+      "pal.host.browser.open",
       "pal.files.add-to-chat",
       "pal.files.save-as",
     ].map((id) => ({

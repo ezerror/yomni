@@ -46,14 +46,14 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
     (_tool, context) => context?.projectId === "p",
   );
   for (const [owner, names, permission] of [
-    ["pal.filesystem", ["filesystem_read"], "workspace.read"],
+    ["example.files", ["filesystem_read"], "pal.fs.read"],
     [
-      "pal.search",
+      "example.search",
       ["grep_search", "glob_files", "research_project"],
-      "process.spawn",
+      "pal.process.spawn",
     ],
     [
-      "pal.terminal",
+      "example.shell",
       [
         "terminal_execute",
         "terminal_read",
@@ -63,7 +63,7 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
         "terminal_session",
         "terminal_send",
       ],
-      "process.spawn",
+      "pal.process.spawn",
     ],
   ] as const)
     for (const id of names)
@@ -74,10 +74,26 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
           description: id,
           inputSchema: {},
           requiredPermissions: [permission],
-          ...(owner !== "pal.terminal"
+          ...(owner === "example.shell"
+            ? { workspaceEffects: "input" as const }
+            : {}),
+          ...(owner === "example.search"
+            ? { workspaceEffects: "none" as const }
+            : {}),
+          ...(owner !== "example.shell"
             ? { concurrency: "independent-read" as const }
             : {}),
         },
+        ...(owner === "example.shell"
+          ? {
+              hasWorkspaceEffects: (input: unknown) =>
+                !readCases.some(
+                  ([name, expected]) =>
+                    name.replace(/-/g, "_") === id &&
+                    JSON.stringify(input) === JSON.stringify(expected),
+                ),
+            }
+          : {}),
         execute: async () => ({}),
       });
   for (const id of ["web_search", "notify", "delegate"])
@@ -94,7 +110,7 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
   const executor = new ToolExecutor(
     registry,
     async () => true,
-    new Set(["workspace.read", "process.spawn"]),
+    new Set(["pal.fs.read", "pal.process.spawn"]),
   );
   const resolver = new RunAgentResolver(
     undefined,
@@ -235,7 +251,7 @@ it("captures before a later remote write when SSH recovers within the same reply
   await running;
   expect(order).toEqual(["offline-error", "online-write"]);
 });
-it.each([
+const readCases = [
   ["terminal_execute", { command: "ls -la" }],
   ["terminal-execute", { command: "find . -maxdepth 2 -type d | head -20" }],
   ["terminal_execute", { command: "cd /tmp && sed -n '1,200p' file" }],
@@ -251,7 +267,8 @@ it.each([
   ["grep_search", {}],
   ["glob_files", {}],
   ["research_project", {}],
-])(
+] as const;
+it.each(readCases)(
   "real resolver lets %s complete without starting a stalled SSH snapshot",
   async (name, input) => {
     const executed = vi.fn();

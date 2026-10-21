@@ -50,7 +50,7 @@ it("generates runtime-validated metadata and rejects partial installers", async 
     });
     expect(result.repository).toBe(api.APP_REPOSITORY);
     expect(result.assets[0].sha256).toHaveLength(64);
-    expect(result.capabilities["plugin.api"]).toBe(1);
+    expect(result.capabilities["pal.plugin.api"]).toBe(1);
     await writeFile(installer, "interrupted");
     await expect(
       createReleaseMetadata({

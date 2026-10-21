@@ -18,7 +18,7 @@ it("routes installed plugin details and rejects unknown destinations and unbound
         view: { webContents: sender },
         owner: "pal.prompt-manager",
         projectId: "one",
-        slot: "settings",
+        slot: "pal.ui.settings",
         request: { id: "pal.prompt-manager", projectId: "one" },
         parent: { webContents: { send } },
       },

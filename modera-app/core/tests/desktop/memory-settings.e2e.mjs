@@ -69,7 +69,7 @@ try {
     ),
   ).toBe("管理长期记忆、自动学习与召回方式");
   await guest(
-    `window.moderaPlugin.settings.action('manage',JSON.stringify({action:'add',scope:'global',text:'桌面设置测试记忆'}))`,
+    `window.palPlugin.settings.action('manage',JSON.stringify({action:'add',scope:'global',text:'桌面设置测试记忆'}))`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -81,7 +81,7 @@ try {
   ).toBe("embeddinggemma");
   expect(
     await guest(
-      "window.moderaPlugin.settings.read('global').then(c=>c.values.semanticRecall)",
+      "window.palPlugin.settings.read('global').then(c=>c.values.semanticRecall)",
     ),
   ).toBe(false);
   const choose = (label, value) =>
@@ -98,7 +98,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.moderaPlugin.settings.read('global').then(c=>c.values.useGlobal)",
+        "window.palPlugin.settings.read('global').then(c=>c.values.useGlobal)",
       ),
     )
     .toBe(false);
@@ -120,13 +120,13 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.moderaPlugin.settings.read('project').then(c=>c.values.useGlobal)",
+        "window.palPlugin.settings.read('project').then(c=>c.values.useGlobal)",
       ),
     )
     .toBe(true);
   expect(
     await guest(
-      "window.moderaPlugin.settings.read('global').then(c=>c.values.useGlobal)",
+      "window.palPlugin.settings.read('global').then(c=>c.values.useGlobal)",
     ),
   ).toBe(false);
   await click("重新加载");
@@ -143,7 +143,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.moderaPlugin.settings.read('project').then(c=>c.values.useGlobal)",
+        "window.palPlugin.settings.read('project').then(c=>c.values.useGlobal)",
       ),
     )
     .toBe(false);

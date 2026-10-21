@@ -80,7 +80,7 @@ export function registerPluginUiIpc(
       .uiList(project.id)
       .find((item) => item.id === request.id);
     if (
-      descriptor?.slot !== "workbench" ||
+      descriptor?.slot !== "pal.ui.workbench" ||
       !descriptor.frontend ||
       descriptor.conversationView?.placement !== "workbench" ||
       !descriptor.conversationView.roleTasks
@@ -396,7 +396,7 @@ export function registerPluginUiIpc(
         scopeProjectId,
         scopeProjectId === scope ? value.sessionId : undefined,
       )) {
-        if (item.slot === "workbench" && !result.has(item.id))
+        if (item.slot === "pal.ui.workbench" && !result.has(item.id))
           result.set(item.id, { ...item, scopeProjectId });
       }
     return [...result.values()];
@@ -421,10 +421,10 @@ export function registerPluginUiIpc(
     if (
       !descriptor ||
       ![
-        "panel",
-        "tool.result",
-        "tool.approval",
-        "conversation.before-composer",
+        "pal.ui.panel",
+        "pal.tool.result",
+        "pal.tool.approval",
+        "pal.conversation.before-composer",
       ].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
@@ -435,7 +435,11 @@ export function registerPluginUiIpc(
       descriptor.hostRenderer,
     );
   });
-  const requestUi = async (input: unknown, signal?: AbortSignal) => {
+  const bindUiRequest = async (
+    input: unknown,
+    signal?: AbortSignal,
+    timeoutMs = 5000,
+  ) => {
     assertUiRequestTransport(input);
     const request = requestSchema.parse(input);
     if (request.projectId !== undefined) {
@@ -443,11 +447,12 @@ export function registerPluginUiIpc(
       const contribution = plugins
         .uiList(project.id)
         .find((item) => item.id === request.id);
-      const configuration = contribution?.slot === "composer.environment";
+      const configuration = contribution?.slot === "pal.composer.environment";
       const projectPanel =
-        contribution?.slot === "panel" && contribution.scope === "project";
+        contribution?.slot === "pal.ui.panel" &&
+        contribution.scope === "project";
       const hostOverlay =
-        contribution?.slot === "window.overlay" &&
+        contribution?.slot === "pal.window.overlay" &&
         plugins
           .list(project.id)
           .plugins.some(
@@ -456,13 +461,13 @@ export function registerPluginUiIpc(
               item.granted &&
               item.effectiveEnabled &&
               !!item.manifest.hostInjection &&
-              item.manifest.permissions.includes("host.inject"),
+              item.manifest.permissions.includes("pal.host.inject"),
           );
       const projectComposer =
-        contribution?.slot === "conversation.composer" &&
+        contribution?.slot === "pal.conversation.composer" &&
         !!contribution.audioInput;
       const conversationView =
-        contribution?.slot === "workbench" &&
+        contribution?.slot === "pal.ui.workbench" &&
         !!contribution.conversationView &&
         !!contribution.frontend;
       if (
@@ -470,7 +475,7 @@ export function registerPluginUiIpc(
           !projectPanel &&
           !hostOverlay &&
           !projectComposer &&
-          contribution?.slot !== "workbench") ||
+          contribution?.slot !== "pal.ui.workbench") ||
         (request.sessionId && !conversationView && !projectPanel) ||
         request.tool ||
         request.toolCallId ||
@@ -491,19 +496,19 @@ export function registerPluginUiIpc(
       const workspacePath = projectPanel
         ? await plugins.configurationDirectory(project.id, request.sessionId)
         : projects.workspacePath(project.id);
-      return plugins.uiRequest(
-        request as import("@modera/contracts").PluginUiRequest,
-        {
+      return {
+        request: request as import("@modera/contracts").PluginUiRequest,
+        context: {
           sessionId: request.sessionId,
           projectId: project.id,
           ...(workspacePath ? { workspacePath } : {}),
           runId: "user-interface",
           signal: AbortSignal.any([
-            AbortSignal.timeout(5000),
+            AbortSignal.timeout(timeoutMs),
             ...(signal ? [signal] : []),
           ]),
         },
-      );
+      };
     }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
@@ -514,7 +519,10 @@ export function registerPluginUiIpc(
     const contribution = plugins
       .uiList(project.id)
       .find((item) => item.id === request.id);
-    if (contribution?.slot === "workbench" && contribution.conversationView) {
+    if (
+      contribution?.slot === "pal.ui.workbench" &&
+      contribution.conversationView
+    ) {
       if (
         !contribution.frontend ||
         request.tool ||
@@ -522,7 +530,7 @@ export function registerPluginUiIpc(
         request.approvalId
       )
         throw new Error("Invalid conversation view request");
-    } else if (contribution?.slot === "workbench") {
+    } else if (contribution?.slot === "pal.ui.workbench") {
       const source = conversation.scheduledSource;
       if (
         !conversation.delegateExecution ||
@@ -540,13 +548,13 @@ export function registerPluginUiIpc(
     if (
       request.toolCallId ||
       request.approvalId ||
-      contribution?.slot === "tool.result" ||
-      contribution?.slot === "tool.approval"
+      contribution?.slot === "pal.tool.result" ||
+      contribution?.slot === "pal.tool.approval"
     )
       throw new Error("Tool presentation requires unified slots");
-    return plugins.uiRequest(
-      request as import("@modera/contracts").PluginUiRequest,
-      {
+    return {
+      request: request as import("@modera/contracts").PluginUiRequest,
+      context: {
         sessionId: conversation.id,
         projectId: project.id,
         ...(!conversation.scheduledSource?.workspace?.released
@@ -566,11 +574,15 @@ export function registerPluginUiIpc(
           : {}),
         runId: "user-interface",
         signal: AbortSignal.any([
-          AbortSignal.timeout(5000),
+          AbortSignal.timeout(timeoutMs),
           ...(signal ? [signal] : []),
         ]),
       },
-    );
+    };
+  };
+  const requestUi = async (input: unknown, signal?: AbortSignal) => {
+    const bound = await bindUiRequest(input, signal);
+    return plugins.uiRequest(bound.request, bound.context);
   };
   const hostPanels = new Map<
     string,
@@ -700,7 +712,7 @@ export function registerPluginUiIpc(
     const descriptor = plugins
       .uiList(projectId, request.sessionId)
       .find((item) => item.id === request.id);
-    if (descriptor?.slot !== "panel" || !descriptor.hostRenderer)
+    if (descriptor?.slot !== "pal.ui.panel" || !descriptor.hostRenderer)
       throw new Error("Host panel unavailable");
     if (request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
@@ -1077,6 +1089,29 @@ export function registerPluginUiIpc(
   ipcMain.handle("public:task-dismiss", (event, id: unknown) => {
     hostOnly(event);
     plugins.dismissTask(z.string().max(200).parse(id));
+  });
+  ipcMain.handle("pal.ui.commands.execute", async (event, raw: unknown) => {
+    hostOnly(event);
+    const value = z
+      .object({
+        request: requestSchema.omit({ action: true }).strict(),
+        id: z.string().min(1).max(120),
+        input: z.unknown(),
+      })
+      .strict()
+      .parse(raw);
+    const window = BrowserWindow.fromWebContents(event.sender)!;
+    const signal = AbortSignal.any([
+      plugins.publicCapabilities.accountSignal,
+      plugins.publicCapabilities.windowSignal(window),
+    ]);
+    const bound = await bindUiRequest(value.request, signal, 150000);
+    return plugins.uiCommand(
+      bound.request,
+      bound.context,
+      value.id,
+      value.input,
+    );
   });
   ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
     requestUi(input),

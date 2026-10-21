@@ -6,7 +6,7 @@ export interface OpenBrowserResult {
   opened: boolean;
 }
 export const BROWSER_OPEN_CAPABILITY: PluginCapabilityDefinition = {
-  id: "browser.open",
+  id: "pal.host.browser.open",
   version: 1,
   title: "Open web pages",
   approval: { fields: [{ key: "url", label: "URL", format: "text" }] },

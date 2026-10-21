@@ -2,7 +2,7 @@
   "format": 1,
   "plugins": [
     {
-      "id": "modera.browser",
+      "id": "pal.browser",
       "directory": "browser",
       "repository": "modera-ai/plugin-browser"
     },

@@ -22,7 +22,7 @@ beforeEach(() => {
   descriptor = {
     id: "map",
     owner: "plugin",
-    slot: "workbench",
+    slot: "pal.ui.workbench",
     frontend: "map",
     conversationView: { title: "Map" },
   };

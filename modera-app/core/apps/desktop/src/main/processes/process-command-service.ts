@@ -59,7 +59,10 @@ export class ProcessCommandService {
     ) => Promise<boolean> = async () => true,
   ) {}
   register(): void {
-    this.runtime.permissions.define("process", PROCESS_PERMISSION_DEFINITIONS);
+    this.runtime.permissions.define(
+      "pal.process",
+      PROCESS_PERMISSION_DEFINITIONS,
+    );
     this.runtime.commands.register(
       "pal.process",
       PROCESS_COMMAND_DEFINITIONS.map((definition) => ({
@@ -418,7 +421,7 @@ export class ProcessCommandService {
       if (
         authority?.readOnly ||
         (authority?.permissionBudget &&
-          !authority.permissionBudget.includes("process.spawn"))
+          !authority.permissionBudget.includes("pal.process.spawn"))
       )
         throw new Error("Native process write exceeds command authority");
     };

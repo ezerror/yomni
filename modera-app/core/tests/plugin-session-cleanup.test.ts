@@ -22,7 +22,7 @@ it("retains disabled plugin cleanup, delivers the host-bound choice, and retries
       apiVersion: 1,
       main: "index.cjs",
       contributions: ["sessionDeleted"],
-      permissions: ["runs.observe"],
+      permissions: ["pal.runs.observe"],
     },
     load: async () => ({ activate: async () => ({ sessionDeleted: cleanup }) }),
   });

@@ -16,6 +16,7 @@ const service = (
     call?: (input: unknown, context: ServiceCallContext) => Promise<unknown>;
   } = {},
 ): PluginService => ({
+  contract: "example.test",
   apiVersion: options.apiVersion ?? 1,
   methods: {
     run: {
@@ -37,7 +38,18 @@ const handleFor = (
   name: string,
   apiVersion = 1,
   consumer = "consumer",
-) => registry.handles(consumer, { [name]: { apiVersion } })[name];
+) =>
+  registry.handles(
+    consumer,
+    { service: { contract: "example.test", apiVersion } },
+    undefined,
+    {
+      service: {
+        provider: name.slice(0, name.lastIndexOf(".")),
+        service: name,
+      },
+    },
+  ).service;
 
 describe("plugin services", () => {
   it("keeps the namespace to its owner and refuses duplicates", () => {
@@ -65,15 +77,18 @@ describe("plugin services", () => {
   });
 
   it("does not amplify permissions: the caller must hold the same ones", async () => {
-    const registry = new ServiceRegistry(() => true, holds(["workspace.read"]));
+    const registry = new ServiceRegistry(() => true, holds(["pal.fs.read"]));
     registry.register("provider", {
-      "provider.spawn": service({ permissions: ["process.spawn"] }),
+      "provider.spawn": service({ permissions: ["pal.process.spawn"] }),
     });
     expect(handleFor(registry, "provider.spawn")).toBeUndefined();
 
-    const allowed = new ServiceRegistry(() => true, holds(["process.spawn"]));
+    const allowed = new ServiceRegistry(
+      () => true,
+      holds(["pal.process.spawn"]),
+    );
     allowed.register("provider", {
-      "provider.spawn": service({ permissions: ["process.spawn"] }),
+      "provider.spawn": service({ permissions: ["pal.process.spawn"] }),
     });
     expect(handleFor(allowed, "provider.spawn")).toBeDefined();
   });
@@ -114,13 +129,12 @@ describe("plugin services", () => {
   it("bounds mutual recursion by call depth", async () => {
     const registry = new ServiceRegistry(() => true);
     const bounce = (own: string, other: string): PluginService => ({
+      contract: "example.test",
       apiVersion: 1,
       methods: {
         run: {
           call: async (input, context) => {
-            const next = registry.handles(own, { [other]: { apiVersion: 1 } })[
-              other
-            ];
+            const next = handleFor(registry, other, 1, own);
             return next!.call(
               "run",
               input,

@@ -26,16 +26,16 @@ interface Child {
 }
 const terminal = new Set(["completed", "cancelled", "failed", "interrupted"]);
 const forbiddenPermissions = new Set([
-  "runs.delegate",
-  "runs.schedule",
-  "plugins.manage",
-  "host.inject",
+  "pal.runs.delegate",
+  "pal.runs.schedule",
+  "pal.plugins.manage",
+  "pal.host.inject",
 ]);
 const readPermissions = new Set([
-  "workspace.read",
-  "storage.read",
-  "history.read",
-  "network.fetch",
+  "pal.fs.read",
+  "pal.storage.read",
+  "pal.history.read",
+  "pal.network.fetch",
 ]);
 
 /** Host owns identity, execution and result delivery. Plugins never instantiate an Agent loop. */

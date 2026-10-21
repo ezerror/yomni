@@ -17,10 +17,7 @@ export function WindowTitlebar(): React.JSX.Element {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const action = windowShortcut(event);
-      if (
-        !action ||
-        (action === "modera:toggle-sidebar" && !navigation.sidebar)
-      )
+      if (!action || (action === "pal.toggle-sidebar" && !navigation.sidebar))
         return;
       event.preventDefault();
       event.stopPropagation();
@@ -35,8 +32,8 @@ export function WindowTitlebar(): React.JSX.Element {
   useEffect(() => {
     const update = (event: Event) =>
       setNavigation((event as CustomEvent<typeof navigation>).detail);
-    window.addEventListener("modera:navigation-state", update);
-    return () => window.removeEventListener("modera:navigation-state", update);
+    window.addEventListener("pal.navigation-state", update);
+    return () => window.removeEventListener("pal.navigation-state", update);
   }, []);
   useEffect(() => {
     const close = () => setMenu("");
@@ -58,12 +55,12 @@ export function WindowTitlebar(): React.JSX.Element {
         {
           label: t("titlebar.newConversation"),
           shortcut: "Ctrl+N",
-          action: () => emit("modera:new-conversation"),
+          action: () => emit("pal.new-conversation"),
         },
         {
           label: t("titlebar.settings"),
           shortcut: "Ctrl+,",
-          action: () => emit("modera:open-settings"),
+          action: () => emit("pal.open-settings"),
         },
       ],
     },
@@ -93,14 +90,14 @@ export function WindowTitlebar(): React.JSX.Element {
         {
           label: t("titlebar.commandPalette"),
           shortcut: "Ctrl+Shift+P",
-          action: () => emit("modera:open-command-palette"),
+          action: () => emit("pal.open-command-palette"),
         },
         ...(navigation.sidebar
           ? [
               {
                 label: t("titlebar.toggleSidebar"),
                 shortcut: "Ctrl+B",
-                action: () => emit("modera:toggle-sidebar"),
+                action: () => emit("pal.toggle-sidebar"),
               },
             ]
           : []),
@@ -116,7 +113,7 @@ export function WindowTitlebar(): React.JSX.Element {
       items: [
         {
           label: t("titlebar.about"),
-          action: () => emit("modera:open-settings"),
+          action: () => emit("pal.open-settings"),
         },
       ],
     },
@@ -128,7 +125,7 @@ export function WindowTitlebar(): React.JSX.Element {
           <IconButton
             type="button"
             aria-label={t("titlebar.toggleSidebar")}
-            onClick={() => emit("modera:toggle-sidebar")}
+            onClick={() => emit("pal.toggle-sidebar")}
           >
             <PanelLeft size={16} />
           </IconButton>
@@ -137,7 +134,7 @@ export function WindowTitlebar(): React.JSX.Element {
           type="button"
           aria-label={t("titlebar.back")}
           disabled={!navigation.back}
-          onClick={() => emit("modera:navigate-back")}
+          onClick={() => emit("pal.navigate-back")}
         >
           <ArrowLeft size={16} />
         </IconButton>
@@ -145,7 +142,7 @@ export function WindowTitlebar(): React.JSX.Element {
           type="button"
           aria-label={t("titlebar.forward")}
           disabled={!navigation.forward}
-          onClick={() => emit("modera:navigate-forward")}
+          onClick={() => emit("pal.navigate-forward")}
         >
           <ArrowRight size={16} />
         </IconButton>

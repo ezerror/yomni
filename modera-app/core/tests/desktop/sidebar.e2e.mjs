@@ -460,7 +460,9 @@ try {
     .fill("展开不丢失草稿");
   await projectButton.click();
   await expect(projectButton).toHaveAttribute("aria-expanded", "true");
-  await expect(projectButton.locator("[data-icon='folder-open']")).toHaveCount(1);
+  await expect(projectButton.locator("[data-icon='folder-open']")).toHaveCount(
+    1,
+  );
 
   for (const row of [
     tree.locator(".project-row"),
@@ -928,11 +930,11 @@ try {
     sidebar.locator(".sidebar-group-toggle").filter({ hasText: /^置顶$/ }),
   ).toHaveCount(0);
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("modera:toggle-sidebar")),
+    window.dispatchEvent(new Event("pal.toggle-sidebar")),
   );
   await expect(sidebar).not.toBeVisible();
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("modera:toggle-sidebar")),
+    window.dispatchEvent(new Event("pal.toggle-sidebar")),
   );
   await expect(sidebar).toBeVisible();
 

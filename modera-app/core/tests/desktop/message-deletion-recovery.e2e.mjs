@@ -133,7 +133,7 @@ try {
       preview.value.revision,
     );
     if (!result.ok) throw new Error(result.error.message);
-    window.dispatchEvent(new Event("modera:conversations-changed"));
+    window.dispatchEvent(new Event("pal.conversations-changed"));
   }, id);
   await expect(old).toHaveCount(0);
   const saved = await page.evaluate(
@@ -164,7 +164,7 @@ try {
       preview.value.revision,
     );
     if (!result.ok) throw new Error(result.error.message);
-    window.dispatchEvent(new Event("modera:conversations-changed"));
+    window.dispatchEvent(new Event("pal.conversations-changed"));
   }, id);
   await expect(page.locator(".message-row")).toHaveCount(0);
   expect(

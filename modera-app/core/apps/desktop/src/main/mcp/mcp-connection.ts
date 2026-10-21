@@ -64,7 +64,7 @@ export class McpConnection {
                   (tool.description ?? "")
                 ).slice(0, 2000),
                 inputSchema: tool.inputSchema,
-                requiredPermissions: ["network.fetch"],
+                requiredPermissions: ["pal.network.fetch"],
               },
               execute: async (input, context) => {
                 if (this.disposed) throw new Error("MCP disconnected");

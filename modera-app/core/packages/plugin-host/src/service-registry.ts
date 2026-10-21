@@ -23,21 +23,6 @@ export const SERVICE_MAX_DEPTH = 8;
 const HOST = "\0host"; // Not a valid manifest ID; never injected into plugin context.
 const callDepth = new AsyncLocalStorage<number>();
 
-/** Legacy names use the longest matching provider ID. */
-export function serviceOwner(
-  name: string,
-  candidates: Iterable<string>,
-): string | undefined {
-  let owner: string | undefined;
-  for (const candidate of candidates)
-    if (
-      name.startsWith(candidate + ".") &&
-      name.length > candidate.length + 1 &&
-      (owner === undefined || candidate.length > owner.length)
-    )
-      owner = candidate;
-  return owner;
-}
 interface Registered {
   owner: string;
   service: PluginService;
@@ -126,8 +111,7 @@ export class ServiceRegistry {
           !["clone", "reference"].includes(service.transport)
         )
           throw new Error("Invalid service transport");
-        if (service.transport === "reference" && !service.contract)
-          throw new Error("Reference service needs a contract");
+        if (!service.contract) throw new Error("Service needs a contract");
         const methods = Object.entries(service.methods);
         const events = Object.entries(service.events ?? {});
         if (
@@ -198,16 +182,16 @@ export class ServiceRegistry {
     requirement: PluginServiceRequirement,
     binding?: ServiceBinding,
   ): string {
-    if (requirement.contract && !binding)
+    if (!requirement.contract || !binding)
       throw new ServiceError(
         "MISSING_BINDING",
         `Missing service binding: ${consumer}.${alias} (${requirement.contract})`,
       );
-    const name = requirement.contract ? binding!.service : alias;
+    const name = binding.service;
     const entry = this.entries.get(name);
-    if (!entry || (requirement.contract && entry.owner !== binding!.provider))
+    if (!entry || entry.owner !== binding.provider)
       throw new ServiceError("MISSING_SERVICE", "Missing service: " + name);
-    if (requirement.contract && entry.service.contract !== requirement.contract)
+    if (entry.service.contract !== requirement.contract)
       throw new ServiceError(
         "CONTRACT_MISMATCH",
         "Service contract mismatch: " + alias,

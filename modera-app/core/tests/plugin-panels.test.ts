@@ -13,7 +13,7 @@ it("panels are owner-scoped, capability routed and revoked on disable", async ()
     "example",
     {
       id: "example.preview",
-      slot: "panel",
+      slot: "pal.ui.panel",
       accepts: "web",
       requiredPermissions: [],
       render: async (request) => ({
@@ -52,7 +52,7 @@ it("exposes file-capable panels for renderer routing", () => {
     "example.files",
     {
       id: "example.files.panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       accepts: "file",
       requiredPermissions: [],
       render: async () => ({ title: "File", children: [] }),
@@ -70,7 +70,7 @@ it("a broken panel cannot unregister or poison other contributions", async () =>
     "bad",
     {
       id: "bad.panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       requiredPermissions: [],
       render: async () => {
         throw new Error("broken");
@@ -82,7 +82,7 @@ it("a broken panel cannot unregister or poison other contributions", async () =>
     "good",
     {
       id: "good.panel",
-      slot: "panel",
+      slot: "pal.ui.panel",
       requiredPermissions: [],
       render: async () => ({ title: "OK", children: [] }),
     },

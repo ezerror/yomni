@@ -20,7 +20,9 @@ export function PluginComposerSlot({
   const accessories = useRef<HTMLDivElement>(null);
   const items = descriptors.filter(
     (item) =>
-      item.slot === "conversation.composer" && sessionId && !item.audioInput,
+      item.slot === "pal.conversation.composer" &&
+      sessionId &&
+      !item.audioInput,
   );
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
@@ -63,7 +65,7 @@ export function PluginComposerActionsSlot({
 }: { disabled: boolean } & AudioComposerCallbacks) {
   const { descriptors, sessionId } = usePluginUi();
   const items = descriptors.filter(
-    (item) => item.slot === "conversation.composer" && item.audioInput,
+    (item) => item.slot === "pal.conversation.composer" && item.audioInput,
   );
   if (!items.length) return null;
   return (
@@ -86,7 +88,7 @@ export function PluginOverlaySlot() {
   return createPortal(
     <>
       {descriptors
-        .filter((item) => item.slot === "window.overlay")
+        .filter((item) => item.slot === "pal.window.overlay")
         .map((item) => (
           <div
             className="plugin-overlay-surface"

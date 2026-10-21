@@ -31,7 +31,7 @@ function bootstrap() {
       }, 45000);
       pending.set(id, { resolve, reject, timer });
       parent.postMessage(
-        { type: "modera:workbench-call", token, id, call: input },
+        { type: "pal.workbench-call", token, id, call: input },
         "*",
       );
     });
@@ -40,7 +40,7 @@ function bootstrap() {
     if (event.source !== parent) return;
     const data = event.data;
     if (
-      data?.type === "modera:workbench-init" &&
+      data?.type === "pal.workbench-init" &&
       !token &&
       typeof data.token === "string"
     ) {
@@ -48,10 +48,10 @@ function bootstrap() {
       initialized();
     }
     if (!token || data?.token !== token) return;
-    if (data.type === "modera:workbench-changed") {
+    if (data.type === "pal.workbench-changed") {
       for (const listener of changed) listener();
     }
-    if (data.type === "modera:workbench-reply") {
+    if (data.type === "pal.workbench-reply") {
       const request = pending.get(data.id);
       if (!request) return;
       pending.delete(data.id);
@@ -73,7 +73,7 @@ function bootstrap() {
     focusComposerDraft: (input: unknown) => call({ kind: "focusDraft", input }),
     layoutComposerDraft: async (slot: unknown) => {
       await ready;
-      parent.postMessage({ type: "modera:composer-slot", token, slot }, "*");
+      parent.postMessage({ type: "pal.composer-slot", token, slot }, "*");
     },
     focusConversationMessage: (
       messageId: string,
@@ -132,11 +132,11 @@ function bootstrap() {
       onChanged: () => () => {},
     }),
   });
-  Object.defineProperty(window, "moderaPlugin", {
+  Object.defineProperty(window, "palPlugin", {
     value: api,
     writable: false,
     configurable: false,
   });
-  parent.postMessage({ type: "modera:workbench-ready" }, "*");
+  parent.postMessage({ type: "pal.workbench-ready" }, "*");
 }
 export const composerWorkbenchBootstrap = `(${bootstrap.toString()})();`;

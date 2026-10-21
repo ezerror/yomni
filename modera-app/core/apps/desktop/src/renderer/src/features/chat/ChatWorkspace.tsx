@@ -482,7 +482,7 @@ export function ChatWorkspace({
     (item) =>
       item.conversationView &&
       item.conversationView.placement !== "workbench" &&
-      item.slot === "workbench" &&
+      item.slot === "pal.ui.workbench" &&
       item.frontend,
   );
   const activeConversationView =
@@ -528,7 +528,7 @@ export function ChatWorkspace({
           (item) =>
             item.id === conversation.scheduledSource!.workbenchId &&
             item.owner === conversation.scheduledSource!.owner &&
-            item.slot === "conversation.header",
+            item.slot === "pal.conversation.header",
         );
         if (header) openPluginUi(header.id);
         else onOpenScheduledTask(conversation.scheduledSource!);
@@ -550,13 +550,13 @@ export function ChatWorkspace({
       (item) =>
         item.id === taskSource.workbenchId &&
         item.owner === taskSource.owner &&
-        item.slot === "workbench" &&
+        item.slot === "pal.ui.workbench" &&
         item.frontend,
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
   const stageDescriptor = descriptors.find(
-    (item) => item.slot === "conversation.stage" && item.stage,
+    (item) => item.slot === "pal.conversation.stage" && item.stage,
   );
   const [stageMode, setStageMode] = useState(
     () => localStorage.getItem("modera.conversation-stage") === "on",
@@ -565,7 +565,7 @@ export function ChatWorkspace({
     (item) =>
       item.stageId === stageDescriptor?.id &&
       item.owner === stageDescriptor?.owner &&
-      item.slot === "panel",
+      item.slot === "pal.ui.panel",
   );
   const stageTab = panels.tabs.find(
     (tab) => tab.stageId === stageDescriptor?.id,
@@ -2752,9 +2752,9 @@ export function ChatWorkspace({
                     `${input}${input ? "\n" : ""}${i18n.language.startsWith("zh") ? "请编辑这张图片" : "Please edit this image"}: ${path}\n`,
                   );
                 };
-                element.addEventListener("modera:image-edit", edit);
+                element.addEventListener("pal.image-edit", edit);
                 return () =>
-                  element.removeEventListener("modera:image-edit", edit);
+                  element.removeEventListener("pal.image-edit", edit);
               }}
             >
               <ChatMessageList className="standard-conversation">

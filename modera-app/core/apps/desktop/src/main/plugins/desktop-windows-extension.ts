@@ -7,7 +7,7 @@ export function desktopWindowsExtension(
 ): PluginRuntimeExtension {
   return {
     context(entry) {
-      if (!entry.source.manifest.permissions.includes("desktop.windows"))
+      if (!entry.source.manifest.permissions.includes("pal.desktop.windows"))
         return {};
       const owner = entry.source.manifest.id;
       const authorize = () => {
@@ -25,7 +25,7 @@ export function desktopWindowsExtension(
               owner,
               options,
               entry.controller!.signal,
-              entry.source.manifest.permissions.includes("runs.observe"),
+              entry.source.manifest.permissions.includes("pal.runs.observe"),
             );
             try {
               authorize();

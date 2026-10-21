@@ -62,7 +62,7 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    for (const id of ["modera.browser", "modera.websearch"]) {
+    for (const id of ["pal.browser", "modera.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,
@@ -154,7 +154,7 @@ try {
           ),
       );
     await wc.executeJavaScript(
-      `window.moderaPlugin.settings.action('importPasswordCsv',${JSON.stringify(JSON.stringify({ path }))})`,
+      `window.palPlugin.settings.action('importPasswordCsv',${JSON.stringify(JSON.stringify({ path }))})`,
     );
   }, csv);
   // Select cookies as well as bookmarks; the fixture never contains real browser data.
@@ -167,7 +167,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.moderaPlugin.settings.action('dataSummary').then(x=>JSON.stringify(x))",
+        "window.palPlugin.settings.action('dataSummary').then(x=>JSON.stringify(x))",
       ),
     )
     .toContain("Example bookmark");
@@ -195,7 +195,7 @@ try {
   await screenshot("browser-settings.png");
   const project = await page.evaluate(async () => {
     const p = (await window.modera.projects.list()).activeId;
-    await window.modera.plugins.setEnabled("modera.browser", p, false);
+    await window.modera.plugins.setEnabled("pal.browser", p, false);
     return p;
   });
   await expect(
@@ -205,12 +205,12 @@ try {
   ).toHaveCount(0);
   await page.evaluate(async (p) => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       p,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       p,
       true,
       ticket.value.token,
@@ -240,12 +240,12 @@ try {
     .toBe(1);
   await screenshot("search-settings.png");
   await guest(
-    "(async()=>{const s=await window.moderaPlugin.settings.read('global');await window.moderaPlugin.settings.save(s.revision,{...s.values,searchEngine:'duckduckgo'},'global')})()",
+    "(async()=>{const s=await window.palPlugin.settings.read('global');await window.palPlugin.settings.save(s.revision,{...s.values,searchEngine:'duckduckgo'},'global')})()",
   );
   await expect
     .poll(() =>
       guest(
-        "(async()=> (await window.moderaPlugin.settings.read('project')).values.searchEngine)()",
+        "(async()=> (await window.palPlugin.settings.read('project')).values.searchEngine)()",
       ),
     )
     .toBe("duckduckgo");

@@ -126,9 +126,7 @@ export const declarationsSchema = z
               .strict()
               .refine(
                 (entry) =>
-                  !entry.messagePresentation ||
-                  entry.slot === "panel" ||
-                  entry.slot === "ui.panel",
+                  !entry.messagePresentation || entry.slot === "pal.ui.panel",
                 "Message presentation requires a panel UI declaration",
               ),
           )

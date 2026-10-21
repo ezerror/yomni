@@ -1,4 +1,4 @@
-import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
+import { configureImageArtifacts } from "../apps/desktop/src/main/infrastructure/image-artifacts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,

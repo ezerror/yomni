@@ -16,7 +16,12 @@ it("allows project panels without a conversation and rejects cross-project sessi
   const request = registerPluginUiIpc(
     {
       uiList: () => [
-        { id: "small.panel", slot: "panel", scope: "project", owner: "small" },
+        {
+          id: "small.panel",
+          slot: "pal.ui.panel",
+          scope: "project",
+          owner: "small",
+        },
       ],
       uiRequest: render,
       configurationDirectory: async () => "D:/project",
@@ -56,7 +61,7 @@ it("allows project environment slots without allocating a conversation or requir
       uiList: () => [
         {
           id: "environment.config",
-          slot: "composer.environment",
+          slot: "pal.composer.environment",
           owner: "environment",
         },
       ],
@@ -103,7 +108,7 @@ it("task conversation workbenches use the persisted owner, project and task iden
     {
       composerList: () => [],
       uiList: () => [
-        { id: "plugin.board", slot: "workbench", owner: "plugin" },
+        { id: "plugin.board", slot: "pal.ui.workbench", owner: "plugin" },
       ],
       uiRequest: render,
       onUiChanged: () => {},
@@ -153,128 +158,41 @@ it("task conversation workbenches use the persisted owner, project and task iden
   }
   expect(render).toHaveBeenCalledTimes(1);
 });
-it("handles streamed/persisting/failed results without trusting renderer data or invoking a success renderer", async () => {
-  const sessionId = "11111111-1111-4111-8111-111111111111";
-  const call: ToolCall = {
-    id: "call",
-    name: "web_search",
-    input: { query: "actual" },
-  };
-  let active: ToolCall | undefined;
-  let taskWorkspacePath: string | undefined;
-  const messages: ChatMessage[] = [];
-  const render = vi.fn(async () => ({ title: "success", children: [] }));
-  const plugins = {
-    uiList: () => [
-      { id: "plugin.result", slot: "tool.result", toolNames: ["web_search"] },
-    ],
-    uiRequest: render,
-    onUiChanged: () => {},
-  } as unknown as PluginService;
+it("rejects direct tool-result requests in favor of source-bound unified slots", async () => {
+  const render = vi.fn();
   const request = registerPluginUiIpc(
-    plugins,
     {
-      get: () => ({ id: "p", path: "D:/fixture" }),
-      ensureWorkspace: async () => "D:/fixture",
-      workspacePath: () => "D:/fixture",
-    } as unknown as ProjectService,
+      uiList: () => [
+        {
+          id: "example.result",
+          slot: "pal.tool.result",
+          toolNames: ["web_search"],
+        },
+      ],
+      uiRequest: render,
+      onUiChanged() {},
+    } as never,
+    { get: () => ({ id: "p" }), workspacePath: () => "workspace" } as never,
     {
       get: async () => ({
-        id: sessionId,
+        id: "11111111-1111-4111-8111-111111111111",
         projectId: "p",
-        messages,
-        ...(taskWorkspacePath
-          ? {
-              scheduledSource: {
-                owner: "plugin",
-                taskId: "task",
-                workbenchId: "plugin.board",
-                projectId: "p",
-                workspace: { kind: "git-worktree", path: taskWorkspacePath },
-              },
-            }
-          : {}),
       }),
-      workspaceSession: async (id: SessionId) => id,
-    } as unknown as ConversationService,
-    { list: () => [] } as unknown as ApprovalService,
-    {
-      activeCall: () => active,
-      completedCall: () => undefined,
-    } as unknown as ToolExecutor,
+    } as never,
+    {} as never,
+    {} as never,
   );
-  const input = {
-    id: "plugin.result",
-    toolCallId: "call",
-    sessionId,
-    locale: "en",
-    tool: {
-      name: "web_search",
-      input: { query: "forged" },
-      result: '{"results":[]}',
-    },
-  };
-  expect(await request(input)).toMatchObject({
-    title: "Waiting for tool result",
-    live: true,
-    children: [{ type: "progress" }],
-  });
-  expect(render).not.toHaveBeenCalled();
-  await expect(request({ ...input, action: { id: "write" } })).rejects.toThrow(
-    "before execution",
-  );
-  active = call;
-  taskWorkspacePath = "D:/task-worktree";
-  await request(input);
-  expect(render).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      tool: { name: "web_search", input: { query: "actual" } },
+  await expect(
+    request({
+      id: "example.result",
+      sessionId: "11111111-1111-4111-8111-111111111111",
+      locale: "en",
+      toolCallId: "call",
+      tool: { name: "web_search", input: {}, result: "forged" },
     }),
-    expect.objectContaining({ workspacePath: "D:/task-worktree" }),
-  );
-  active = undefined;
-  expect(await request(input)).toMatchObject({
-    title: "Waiting for tool result",
-    live: true,
-    children: [{ type: "progress" }],
-  });
-  messages.push({
-    id: "assistant",
-    role: "assistant",
-    content: "",
-    toolCalls: [call],
-    createdAt: "now",
-  });
-  await request(input);
-  expect(render).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      tool: { name: "web_search", input: { query: "actual" } },
-    }),
-    expect.anything(),
-  );
-  await expect(request({ ...input, action: { id: "write" } })).rejects.toThrow(
-    "before execution",
-  );
-  messages.push({
-    id: "result",
-    role: "tool",
-    toolCallId: "call",
-    content: '{"error":"connect ETIMEDOUT"}',
-    createdAt: "now",
-  });
-  render.mockClear();
-  expect(await request(input)).toMatchObject({
-    title: "Tool failed",
-    children: [{ text: "connect ETIMEDOUT" }],
-  });
+  ).rejects.toThrow("unified slots");
   expect(render).not.toHaveBeenCalled();
-  await expect(request({ ...input, action: { id: "write" } })).rejects.toThrow(
-    "after failure",
-  );
-  active = { ...call, name: "another_tool" };
-  await expect(request(input)).rejects.toThrow("does not own");
 });
-
 it("host panels bind commands and slot requests to their instance and revoke pending work", async () => {
   let lastSignal: AbortSignal | undefined;
   const uiRequest = vi.fn(async (request, context) => {
@@ -296,7 +214,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
         {
           id: "files.panel",
           owner: "files",
-          slot: "panel",
+          slot: "pal.ui.panel",
           hostRenderer: "main",
           commands: ["files.read"],
           actionLimits: { maxValueChars: 5000 },

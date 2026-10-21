@@ -1,9 +1,10 @@
+import { registerConnectionTaskCommands } from "../connections/connection-task-commands";
+import { registerResourceCommands } from "./commands/resource-commands";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
 import { HOST_RENDERER_ASSET_MAX_BYTES } from "./frontend-assets";
 import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
 import { DefaultProviderStore } from "./providers/default-provider-store";
 import { registerFileNavigation } from "./navigation/file-navigation-service";
-import { migratePluginStorage } from "./plugin-storage-migration";
 import {
   PublicCapabilityService,
   type PublicSource,
@@ -82,20 +83,13 @@ interface ImportRecord {
   revision?: { id: string; digest: string };
 }
 
-/**
- * Import registry. Enablement used to live here as two boolean maps; it now
- * belongs to the composition layers, so only the registry is still owned here.
- * The legacy maps are read once to migrate an existing installation.
- */
+/** Installed package registry; enablement belongs exclusively to composition layers. */
 interface Preferences {
   removedBundled?: string[];
-  legacyAdopted?: string[];
   pendingConfigCleanup?: string[];
   pendingGrantRevocation?: string[];
   pendingCompositionDisable?: string[];
   installed: ImportRecord[];
-  global?: Record<string, boolean>;
-  projects?: Record<string, Record<string, boolean>>;
 }
 
 export interface PluginServiceOptions {
@@ -112,8 +106,6 @@ export interface PluginServiceOptions {
   ) => Promise<void>;
   readonly development?: boolean;
   readonly removableDirectories?: readonly string[];
-  /** Previous releases shipped these optional directory names; adopt retained files into user storage. */
-  readonly optionalDirectories?: readonly string[];
   /** Directory scan roots for plugins shipped with the application. */
   readonly pluginDirectories?: readonly string[];
   /** Shipped default composition. The product always supplies one. */
@@ -140,6 +132,7 @@ export interface PluginServiceOptions {
 
 export class PluginService {
   private fileCommands?: FileCommandService;
+  private readonly hostCommandDisposers: (() => void)[] = [];
   private providerDelegations?: ProviderDelegationService;
   providerApprovals(projectId: string) {
     return this.providerDelegations?.list(projectId) ?? [];
@@ -163,7 +156,9 @@ export class PluginService {
     if (
       !source ||
       !this.isGranted(owner, source) ||
-      !source.manifest.permissions.includes(write ? "fs.write" : "fs.read")
+      !source.manifest.permissions.includes(
+        write ? "pal.fs.write" : "pal.fs.read",
+      )
     )
       throw new Error("Plugin file permission unavailable");
     await this.fileCommands!.add(owner, projectId, path, write);
@@ -198,13 +193,13 @@ export class PluginService {
     selection: import("@modera/contracts").ModelSelection,
   ) => Promise<void>;
   history: import("@modera/contracts").PluginHistoryHost | undefined;
-  imageAttachment:
+  attachmentBytes:
     | ((
         id: string,
         context: import("@modera/contracts").ToolContext,
       ) => Promise<Buffer>)
     | undefined;
-  imageCli: Parameters<typeof localData>[5];
+  connectionTasks?: import("../connections/connection-task-commands").ConnectionTaskPort;
   setCleanupPending(owners: readonly string[]) {
     this.runtime.setCleanupPending(owners);
   }
@@ -310,7 +305,7 @@ export class PluginService {
     if (!request.workspacePath?.startsWith("ssh://")) return sections;
     return [
       {
-        owner: "host",
+        owner: "pal.host",
         id: "ssh-workspace",
         source: "SSH workspace",
         text: `The selected project is an SSH remote workspace. Project file tools and terminal commands operate on the server, while chat history and plugin storage stay on this desktop. terminal_execute uses POSIX /bin/sh -lc; use POSIX commands or invoke bash explicitly when needed. Do not use Windows drive paths or infer the server OS from the desktop OS. Use project-relative paths. Workspace handle: ${JSON.stringify(request.workspacePath.slice(0, 2048))}${isWorkspaceDisconnected(request.workspacePath) ? "\nThe SSH workspace is currently offline. Normal conversation and tools that do not access the server remain available. Optional remote project material was skipped. Report connection errors only for operations that need the server; do not require reconnection for unrelated requests or substitute a local workspace." : ""}`,
@@ -417,7 +412,7 @@ export class PluginService {
       !injection ||
       !this.isGranted(owner, source) ||
       !this.runtime.available(owner, projectId) ||
-      !source.manifest.permissions.includes("host.inject")
+      !source.manifest.permissions.includes("pal.host.inject")
     )
       throw new Error("Host injection unavailable");
     const read = async (path: string, mime: string) => {
@@ -519,7 +514,7 @@ export class PluginService {
         projectId,
         config: this.config.read(id, projectId, sessionId),
         fields: source.manifest.config ?? {},
-        ...(source.manifest.permissions.includes("prompts.read")
+        ...(source.manifest.permissions.includes("pal.prompts.read")
           ? {
               pluginNames: Object.fromEntries(
                 this.runtime
@@ -666,7 +661,7 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("runs.schedule") &&
+        ?.manifest.permissions.includes("pal.runs.schedule") &&
       this.runtime.available(owner, projectId)
     );
   }
@@ -674,7 +669,7 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("history.read") &&
+        ?.manifest.permissions.includes("pal.history.read") &&
       this.runtime.available(owner, projectId)
     );
   }
@@ -683,7 +678,7 @@ export class PluginService {
       !!this.sources
         .get(owner)
         ?.manifest.permissions.some(
-          (p) => p === "workspace.read" || p === "fs.read",
+          (p) => p === "pal.fs.read" || p === "pal.fs.read",
         ) && this.runtime.available(owner, projectId)
     );
   }
@@ -691,7 +686,7 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("runs.delegate") &&
+        ?.manifest.permissions.includes("pal.runs.delegate") &&
       this.runtime.available(owner, projectId)
     );
   }
@@ -776,7 +771,7 @@ export class PluginService {
       this.runtime.slotInstances.call(
         {
           key: sourceKey,
-          owner: "host",
+          owner: "pal.host",
           context,
           request,
           readOnly,
@@ -892,10 +887,7 @@ export class PluginService {
       admits: (id) =>
         !!status?.manifest.declarations?.consumes?.host?.some(
           (c) => c.id === id,
-        ) ||
-        id === "pal.interaction" ||
-        (id === "pal.notification" &&
-          !!status?.manifest.permissions.includes("notifications.show")),
+        ),
     };
   }
   publicCall(source: PublicSource, operation: string, input: unknown) {
@@ -1006,7 +998,6 @@ export class PluginService {
         ...(this.overlayCompositionPath
           ? { overlayPath: this.overlayCompositionPath }
           : {}),
-        legacyFile: file + ".config.json",
         ...(options.projects ? { projects: options.projects } : {}),
         scopeRequested: (projectId, sessionId) => {
           if (projectId === "independent" && sessionId)
@@ -1021,7 +1012,6 @@ export class PluginService {
       this.toolRegistry,
       (id, project) => this.enabled(id, project),
       async (id) => {
-        await migratePluginStorage(storageRoot, id);
         const path = join(storageRoot, id);
         await mkdir(path, { recursive: true });
         return path;
@@ -1044,15 +1034,13 @@ export class PluginService {
             !this.runtime.available(id, context.projectId) ||
             !this.sources
               .get(id)
-              ?.manifest.permissions.includes("browser.control")
+              ?.manifest.permissions.includes("pal.browser.control")
           )
             throw new Error("Browser capability unavailable");
           if (
             command.type === "cdp" &&
             command.method === "DOM.setFileInputFiles" &&
-            !this.sources
-              .get(id)
-              ?.manifest.permissions.includes("workspace.read")
+            !this.sources.get(id)?.manifest.permissions.includes("pal.fs.read")
           )
             throw new Error("Workspace read permission required");
           context.signal.throwIfAborted();
@@ -1060,43 +1048,19 @@ export class PluginService {
           return this.webPages(id, command, context);
         },
       }),
-      (id, signal) =>
-        localData(
+      (id, signal) => {
+        const account = this.publicCapabilities.accountSignal;
+        return localData(
           id,
-          () => !signal.aborted,
+          () => !signal.aborted && !account.aborted,
           () =>
             !!this.sources
               .get(id)
-              ?.manifest.permissions.includes("browser.control"),
-          () =>
-            !signal.aborted &&
-            ["network.fetch", "fs.read", "fs.write"].every((permission) => {
-              const permissions =
-                this.sources.get(id)?.manifest.permissions ?? [];
-              return (
-                permissions.includes(
-                  permission as import("@modera/contracts").PluginPermission,
-                ) ||
-                (permission === "fs.read" &&
-                  permissions.includes("workspace.read")) ||
-                (permission === "fs.write" &&
-                  permissions.includes("workspace.write"))
-              );
-            }),
-          (attachmentId, context) => {
-            if (!this.imageAttachment)
-              throw new Error("Image attachment host unavailable");
-            return this.imageAttachment(attachmentId, context);
-          },
-          {
-            connections: () =>
-              this.imageCli?.connections() ?? Promise.resolve([]),
-            generate: (input, context) => {
-              if (!this.imageCli) throw new Error("CODEX_IMAGE_UNAVAILABLE");
-              return this.imageCli.generate(input, context);
-            },
-          },
-        ),
+              ?.manifest.permissions.includes("pal.browser.control"),
+          (permission) =>
+            !!this.sources.get(id)?.manifest.permissions.includes(permission),
+        );
+      },
       {
         execute: (command, context) => {
           if (!this.history) throw new Error("History host unavailable");
@@ -1203,7 +1167,7 @@ export class PluginService {
           !this.runtime.available(owner, projectId) ||
           !this.list(projectId ?? "")
             .plugins.find((p) => p.manifest.id === owner)
-            ?.manifest.permissions.includes("notifications.show")
+            ?.manifest.permissions.includes("pal.notifications.show")
         )
           return;
         return this.notifications?.publish(owner, label, input, projectId);
@@ -1304,6 +1268,14 @@ export class PluginService {
       },
       changed: () => this.notify(),
     });
+    this.hostCommandDisposers.push(
+      registerConnectionTaskCommands(this.runtime, () => this.connectionTasks),
+      registerResourceCommands(this.runtime, async (id, context) => {
+        if (!this.attachmentBytes)
+          throw new Error("Attachment resources unavailable");
+        return this.attachmentBytes(id, context);
+      }),
+    );
     registerFileNavigation(this.runtime);
     registerBrowserNavigation(this.runtime);
     registerClipboardCommands(this.runtime, (text) =>
@@ -1383,83 +1355,6 @@ export class PluginService {
       this.discoveryErrors.set(error.id, error.message);
     for (const source of scanned.sources) {
       if (this.prefs.removedBundled?.includes(source.manifest.id)) continue;
-      if (
-        source.resourcePath &&
-        this.options.optionalDirectories?.includes(
-          basename(source.resourcePath),
-        )
-      ) {
-        if (
-          !this.prefs.legacyAdopted?.includes(source.manifest.id) &&
-          !this.prefs.installed.some((item) => item.id === source.manifest.id)
-        ) {
-          try {
-            const files = await readPackageTree(source.resourcePath);
-            const hash = treeDigest(files);
-            const target = join(
-              dirname(this.file),
-              "plugin-market",
-              "packages",
-              source.manifest.id,
-              hash,
-            );
-            const staging = `${target}.${randomUUID()}.tmp`;
-            try {
-              await mkdir(staging, { recursive: true });
-              for (const [path, content] of Object.entries(files)) {
-                await mkdir(dirname(join(staging, path)), { recursive: true });
-                await writeFile(join(staging, path), content, { flag: "wx" });
-              }
-              try {
-                await rename(staging, target);
-              } catch (error) {
-                const existing = await lstat(target).catch(() => undefined);
-                if (
-                  !["EEXIST", "ENOTEMPTY", "EPERM"].includes(
-                    (error as NodeJS.ErrnoException).code ?? "",
-                  ) ||
-                  !existing?.isDirectory() ||
-                  existing.isSymbolicLink()
-                )
-                  throw error;
-              }
-              const next = {
-                ...this.prefs,
-                legacyAdopted: [
-                  ...(this.prefs.legacyAdopted ?? []),
-                  source.manifest.id,
-                ],
-                installed: [
-                  ...this.prefs.installed,
-                  {
-                    id: source.manifest.id,
-                    directory: target,
-                    manifest: JSON.stringify(source.manifest),
-                    kind: "plugin" as const,
-                    package: {
-                      digest: hash,
-                      treeDigest: hash,
-                      version: source.manifest.version,
-                      source: "legacy-bundled",
-                      installedAt: new Date().toISOString(),
-                    },
-                  },
-                ],
-              };
-              await writeJson(this.file, next);
-              this.prefs = next;
-            } finally {
-              await rm(staging, { recursive: true, force: true });
-            }
-          } catch (cause) {
-            this.discoveryErrors.set(
-              source.manifest.id,
-              `Optional plugin migration failed: ${String(cause)}`,
-            );
-          }
-        }
-        continue;
-      }
       if (this.sources.has(source.manifest.id)) {
         this.discoveryErrors.set(
           source.manifest.id,
@@ -1537,7 +1432,6 @@ export class PluginService {
       if (source && source.resourcePath === expected)
         this.trustedBundled.add(id);
     }
-    await this.migrateLegacyEnablement();
     await this.refresh();
     await beforeActivate?.();
     await this.reconcile();
@@ -1738,46 +1632,6 @@ export class PluginService {
     )
       await this.savePreferences({ ...this.prefs, installed });
     return changed;
-  }
-  /**
-   * Carries enablement from the pre-composition format into the layers, once.
-   * Confirmed plugins are recorded as granted so an upgrade does not demand
-   * that every user re-approve what they already turned on.
-   */
-  private async migrateLegacyEnablement(): Promise<void> {
-    const legacyGlobal = this.prefs.global;
-    const legacyProjects = this.prefs.projects;
-    if (!legacyGlobal && !legacyProjects) return;
-    const adopted: Record<string, string> = {};
-    for (const [id, enabled] of Object.entries(legacyGlobal ?? {}))
-      if (enabled) await this.writeLayer(this.globalCompositionPath, id, true);
-    for (const [projectId, scope] of Object.entries(legacyProjects ?? {})) {
-      const project = this.projectPath(projectId);
-      if (!project) continue;
-      for (const [id, enabled] of Object.entries(scope)) {
-        if (!enabled) continue;
-        await this.writeLayer(await this.config.target(projectId), id, true);
-      }
-    }
-    for (const [id, enabled] of Object.entries(legacyGlobal ?? {})) {
-      const source = this.sources.get(id);
-      if (enabled && source) adopted[id] = manifestFingerprint(source.manifest);
-    }
-    for (const scope of Object.values(legacyProjects ?? {}))
-      for (const [id, enabled] of Object.entries(scope)) {
-        const source = this.sources.get(id);
-        if (enabled && source)
-          adopted[id] = manifestFingerprint(source.manifest);
-      }
-    await this.grants.adopt(adopted);
-    const next: Preferences = {
-      ...this.prefs,
-      installed: this.prefs.installed,
-    };
-    delete next.global;
-    delete next.projects;
-    await writeJson(this.file, next);
-    this.prefs = next;
   }
   private register(
     source: PluginSource,
@@ -2168,6 +2022,12 @@ export class PluginService {
         : projectId;
     return (
       (key ? this.snapshot.get(key) : undefined) ?? this.snapshot.get(null)
+    );
+  }
+  /** Installation preflight checks explicit service bindings in every loaded scope. */
+  installationBindings(): readonly import("@modera/contracts").ServiceBindings[] {
+    return [...this.snapshot.values()].map(
+      (scope) => scope.serviceBindings ?? {},
     );
   }
   readonly createAgent: import("@modera/contracts").AgentRuntimeFactory = (
@@ -3123,7 +2983,6 @@ export class PluginService {
         enabled,
         projectId,
         sessionId,
-        id,
       );
     else {
       await setLayerEnabled(
@@ -3364,6 +3223,7 @@ export class PluginService {
   }
   close(): Promise<void> {
     return this.serialize(async () => {
+      for (const dispose of this.hostCommandDisposers.splice(0)) dispose();
       this.fileCommands?.dispose();
       await this.runtime.close();
     });
@@ -3467,7 +3327,7 @@ export class PluginService {
       workspace?.startsWith("ssh://") &&
       manifest &&
       manifest.permissions.some((permission) =>
-        ["workspace.read", "workspace.write", "process.spawn"].includes(
+        ["pal.fs.read", "pal.fs.write", "pal.process.spawn"].includes(
           permission,
         ),
       ) &&

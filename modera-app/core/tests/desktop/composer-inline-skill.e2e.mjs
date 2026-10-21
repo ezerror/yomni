@@ -14,7 +14,7 @@ try {
   await expect(plain).toBeVisible();
   const builtin = await page.evaluate(async () =>
     (await window.modera.plugins.list("default")).plugins.find(
-      (item) => item.manifest.id === "modera.find-skills",
+      (item) => item.manifest.id === "pal.find-skills",
     ),
   );
   expect(builtin?.manifest.kind).toBe("skill");
@@ -32,7 +32,7 @@ try {
       JSON.stringify({
         input: "before \uFFFC after",
         attachments: [],
-        skill: { id: "modera.find-skills", name: "find-skills" },
+        skill: { id: "pal.find-skills", name: "find-skills" },
       }),
     );
   });

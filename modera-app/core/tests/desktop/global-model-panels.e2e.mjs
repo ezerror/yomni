@@ -62,12 +62,12 @@ try {
   await expect(trigger).toContainText("model-b");
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.browser",
+      "pal.browser",
       null,
       true,
       ticket.value.token,

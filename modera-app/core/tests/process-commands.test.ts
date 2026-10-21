@@ -23,7 +23,7 @@ async function fixture(
   const account = new AbortController();
   const commands = new CommandRegistry(
     () => enabled,
-    () => ["process.spawn"],
+    () => ["pal.process.spawn"],
     () => scope.signal,
   );
   const runtime = {
@@ -107,8 +107,10 @@ it("registers reserved commands and derives process permission from consumed dec
       },
     },
   });
-  expect(manifest.permissions).toContain("process.spawn");
-  expect(requiredHostCapabilities(manifest)["plugin.process.commands"]).toBe(1);
+  expect(manifest.permissions).toContain("pal.process.spawn");
+  expect(
+    requiredHostCapabilities(manifest)["pal.plugin.process.commands"],
+  ).toBe(1);
 });
 it("a directory mapping changed during startup rolls back the late process", async () => {
   let valid = true,

@@ -1,4 +1,4 @@
-import { isHostCommandNamespace } from "./host-namespace";
+import { isHostNamespace } from "./host-namespace";
 import type {
   PluginCommandContribution,
   PluginCommandDescriptor,
@@ -22,7 +22,9 @@ function snapshotCommand(
 ): PluginCommandContribution {
   if (!command || typeof command !== "object")
     throw new Error("Invalid plugin command");
-  const { run, execute, ...metadata } = command;
+  if ("execute" in command)
+    throw new Error("Command execute is not supported; register run");
+  const { run, ...metadata } = command;
   const copy = structuredClone(metadata);
   const visited = new WeakSet<object>();
   const freeze = (value: unknown): void => {
@@ -34,8 +36,7 @@ function snapshotCommand(
   freeze(copy);
   return Object.freeze({
     ...copy,
-    ...(run ? { run } : {}),
-    ...(execute ? { execute } : {}),
+    run,
   });
 }
 
@@ -88,7 +89,7 @@ export class CommandRegistry {
     host = false,
     usable?: (context: ToolContext) => boolean,
   ): () => void {
-    if (host !== isHostCommandNamespace(owner))
+    if (host !== isHostNamespace(owner))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const definitions = commands.map(snapshotCommand);
@@ -128,22 +129,13 @@ export class CommandRegistry {
         ) ||
         (command.visibility !== undefined &&
           !["private", "public"].includes(command.visibility)) ||
-        (typeof command.run !== "function" &&
-          typeof command.execute !== "function")
+        typeof command.run !== "function"
       )
         throw new Error("Invalid plugin command");
       ids.add(command.id);
-      if (command.run) {
-        if (
-          typeof command.run !== "function" ||
-          !command.inputSchema ||
-          !Array.isArray(command.requiredPermissions)
-        )
-          throw new Error(
-            "Callable commands require run, schema and permissions",
-          );
-        schemas.set(command, this.validator.compile(command.inputSchema));
-      }
+      if (!command.inputSchema || !Array.isArray(command.requiredPermissions))
+        throw new Error("Commands require schema and permissions");
+      schemas.set(command, this.validator.compile(command.inputSchema));
     }
     const lifetime = new AbortController();
     const registrationSignal = AbortSignal.any([signal, lifetime.signal]);
@@ -164,12 +156,12 @@ export class CommandRegistry {
     };
   }
 
-  /** Existing UI adapter: callable commands require explicit account-menu placement. */
+  /** Menu placement is explicit; every entry uses the same dispatcher. */
   list(projectId: string): PluginCommandDescriptor[] {
     return [...this.entries.values()]
       .filter(
         (entry) =>
-          (!entry.command.run || !!entry.command.accountMenu) &&
+          !!entry.command.accountMenu &&
           !entry.signal.aborted &&
           this.available(entry.owner, projectId),
       )
@@ -186,7 +178,7 @@ export class CommandRegistry {
       }));
   }
 
-  /** Existing UI entry point; callable account menu commands use the dispatcher. */
+  /** Host menu entry point; authority still comes from the live registration. */
   async execute(
     id: string,
     projectId: string,
@@ -195,32 +187,24 @@ export class CommandRegistry {
     const entry = this.entries.get(id);
     if (
       !entry ||
-      (entry.command.run && !entry.command.accountMenu) ||
+      !entry.command.accountMenu ||
       entry.signal.aborted ||
       !this.available(entry.owner, projectId)
     )
       throw new Error("Command unavailable");
-    if (entry.command.run) {
-      await this.executeBound(
-        entry.owner,
-        id,
-        {},
-        {
-          projectId,
-          sessionId,
-          runId: "user-interface",
-          signal: entry.signal,
-        },
-        { id: "account-menu", projectId, sessionId, locale: "zh-CN" },
-        [id],
-      );
-      return;
-    }
-    await entry.command.execute!({
-      projectId,
-      sessionId,
-      signal: entry.signal,
-    });
+    await this.executeBound(
+      entry.owner,
+      id,
+      {},
+      {
+        projectId,
+        sessionId,
+        runId: "user-interface",
+        signal: entry.signal,
+      },
+      { id: "account-menu", projectId, sessionId, locale: "zh-CN" },
+      [id],
+    );
   }
 
   /** Trust comes from a live host registration, never a caller-supplied prefix. */

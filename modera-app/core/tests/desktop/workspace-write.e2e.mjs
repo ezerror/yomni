@@ -89,7 +89,7 @@ try {
     const projects = await window.modera.projects.list();
     const renderer = (
       await window.modera.plugins.uiList(projects.activeId)
-    ).find((item) => item.slot === "tool.approval");
+    ).find((item) => item.slot === "pal.tool.approval");
     const view = await window.modera.plugins.uiRequest({
       id: renderer.id,
       sessionId: pending.sessionId,

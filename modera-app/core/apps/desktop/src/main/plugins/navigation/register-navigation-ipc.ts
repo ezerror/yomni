@@ -43,7 +43,7 @@ export function registerNavigationIpc(
         z
           .object({
             ...scopeFields,
-            id: z.literal("pal.browser.open"),
+            id: z.literal("pal.host.browser.open"),
             input: z.object({ url: z.string().min(1).max(4000) }).strict(),
           })
           .strict(),
@@ -81,12 +81,12 @@ export function registerNavigationIpc(
     } catch (error) {
       if (!context.signal.aborted)
         await recordNavigationFailure(value.id, error);
-      if (value.id !== "pal.browser.open") throw error;
+      if (value.id !== "pal.host.browser.open") throw error;
       if (!context.signal.aborted)
         await plugins.publicCapabilities.call(
           {
             id: "host.navigation",
-            owner: "host",
+            owner: "pal.host",
             label: "Browser",
             projectId: scope.projectId,
             signal: context.signal,

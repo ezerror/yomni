@@ -31,7 +31,7 @@ describe("command catalog", () => {
         {
           id: "demo.board",
           owner: "demo",
-          slot: "workbench",
+          slot: "pal.ui.workbench",
           scopeProjectId: "project",
           workbench: {
             title: "Board",
@@ -43,13 +43,13 @@ describe("command catalog", () => {
         {
           id: "demo.files",
           owner: "demo",
-          slot: "panel",
+          slot: "pal.ui.panel",
           launcher: { title: "Files", locales: { "zh-CN": { title: "文件" } } },
         } as PluginUiDescriptor,
         {
           id: "demo.internal",
           owner: "demo",
-          slot: "panel",
+          slot: "pal.ui.panel",
         } as PluginUiDescriptor,
       ],
       language: "zh-CN",

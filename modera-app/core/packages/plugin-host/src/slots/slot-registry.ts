@@ -39,13 +39,13 @@ export class SlotRegistry {
   ) {
     registerBuiltinKinds(this.kinds);
     for (const phase of ["approval", "result"]) {
-      const id = `host.ui.tool.${phase}`;
+      const id = `pal.host.ui.tool.${phase}`;
       this.definitions.set(id, {
-        owner: "host",
+        owner: "pal.host",
         definition: {
           id,
           version: 1,
-          kind: { id: "ui.tool.presentation", version: 1 },
+          kind: { id: "pal.ui.tool.presentation", version: 1 },
         },
       });
     }
@@ -56,7 +56,7 @@ export class SlotRegistry {
     slots: readonly PluginSlotDefinition[],
     contributions: readonly PluginSlotContribution[],
   ): () => void {
-    if (owner === "host" || owner.startsWith("host."))
+    if (owner === "pal.host" || owner.startsWith("pal.host."))
       throw new Error("Host namespace is reserved");
     if (slots.length > 32 || contributions.length > 100)
       throw new Error("Too many slot declarations");
@@ -151,14 +151,14 @@ export class SlotRegistry {
     if (
       !entry ||
       entry.owner !== owner ||
-      (owner !== "host" && !this.available(owner, projectId))
+      (owner !== "pal.host" && !this.available(owner, projectId))
     )
       throw new Error("Slot unavailable");
     const kind = this.kinds.resolve(entry.definition.kind);
     if (
       !kind?.mode ||
       [...kind.owners].some(
-        (owner) => owner !== "host" && !this.available(owner, projectId),
+        (owner) => owner !== "pal.host" && !this.available(owner, projectId),
       )
     )
       return {

@@ -506,6 +506,8 @@ const api: DesktopApi = {
         ipcRenderer.removeListener("plugins:host-panel-terminal", receive);
     },
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
+    uiCommand: (request, id, input) =>
+      ipcRenderer.invoke("pal.ui.commands.execute", { request, id, input }),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) =>
       ipcRenderer.invoke("plugins:role-task-catalog", request),
@@ -796,14 +798,14 @@ let pendingNewChat = false;
 ipcRenderer.on("user-accounts:changed", (_event, state) => {
   if (!state.user) shellReady = false;
 });
-window.addEventListener("modera:shell-ready", () => {
+window.addEventListener("pal.shell-ready", () => {
   shellReady = true;
   if (pendingNewChat) {
     pendingNewChat = false;
-    window.dispatchEvent(new Event("modera:new-conversation"));
+    window.dispatchEvent(new Event("pal.new-conversation"));
   }
 });
 ipcRenderer.on("desktop-shell:new-chat", () => {
-  if (shellReady) window.dispatchEvent(new Event("modera:new-conversation"));
+  if (shellReady) window.dispatchEvent(new Event("pal.new-conversation"));
   else pendingNewChat = true;
 });

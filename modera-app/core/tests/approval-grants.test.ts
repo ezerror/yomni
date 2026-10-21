@@ -23,7 +23,7 @@ async function fixture() {
       title: "Search",
       description: "Search the web",
       inputSchema: { type: "object" },
-      requiredPermissions: ["network.fetch"],
+      requiredPermissions: ["pal.network.fetch"],
     },
     execute: async () => ({}),
   };

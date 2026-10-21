@@ -127,7 +127,7 @@ describe("plugin revision candidates", () => {
         ...(await build(sources)),
         "plugin.json": JSON.stringify({
           ...manifest,
-          permissions: ["process.spawn"],
+          permissions: ["pal.process.spawn"],
         }),
       }),
     );

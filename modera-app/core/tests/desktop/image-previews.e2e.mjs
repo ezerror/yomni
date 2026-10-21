@@ -103,7 +103,7 @@ try {
         beforeImage: source,
         afterImage: source,
       };
-      window.moderaPlugin = {
+      window.palPlugin = {
         snapshot: async () => ({
           locale: "zh-CN",
           theme: { mode: "dark" },

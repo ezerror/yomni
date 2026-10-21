@@ -37,7 +37,7 @@ const source = (
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    extensions: ["conversation.header"],
+    extensions: ["pal.conversation.header"],
     contributions: ["services", "translations"],
     tools,
   },
@@ -260,7 +260,7 @@ it("does not let UI context adapters replace host fields or one another", async 
           ui: [
             {
               id: "example.ui-context.card",
-              slot: "conversation.header",
+              slot: "pal.conversation.header",
               requiredPermissions: [],
               render,
             },
@@ -270,7 +270,9 @@ it("does not let UI context adapters replace host fields or one another", async 
       [],
       {
         provides: {
-          ui: [{ id: "example.ui-context.card", slot: "conversation.header" }],
+          ui: [
+            { id: "example.ui-context.card", slot: "pal.conversation.header" },
+          ],
         },
       },
     ),
@@ -301,7 +303,7 @@ it("does not let UI context adapters replace host fields or one another", async 
           ui: [
             {
               id: "example.ui-overlap.card",
-              slot: "conversation.header",
+              slot: "pal.conversation.header",
               requiredPermissions: [],
               render,
             },
@@ -311,7 +313,9 @@ it("does not let UI context adapters replace host fields or one another", async 
       [],
       {
         provides: {
-          ui: [{ id: "example.ui-overlap.card", slot: "conversation.header" }],
+          ui: [
+            { id: "example.ui-overlap.card", slot: "pal.conversation.header" },
+          ],
         },
       },
     ),
@@ -367,7 +371,23 @@ const plugin = (
   manifest: Partial<PluginManifest> = {},
 ): PluginSource => {
   const base = source(id, module);
-  return { ...base, manifest: { ...base.manifest, ...manifest } };
+  return {
+    ...base,
+    manifest: {
+      ...base.manifest,
+      ...(id === "example.provider"
+        ? {
+            provides: {
+              "example.provider.recall": {
+                contract: "example.recall",
+                apiVersion: 1,
+              },
+            },
+          }
+        : {}),
+      ...manifest,
+    },
+  };
 };
 const service = (
   apiVersion: number,
@@ -377,6 +397,7 @@ const service = (
     context: ServiceCallContext,
   ) => Promise<unknown> = async (input) => input,
 ) => ({
+  contract: "example.recall",
   apiVersion,
   methods: {
     run: {
@@ -482,7 +503,7 @@ describe("PluginRuntime", () => {
               ...tool,
               definition: {
                 ...tool.definition,
-                requiredPermissions: ["process.spawn"],
+                requiredPermissions: ["pal.process.spawn"],
               },
             },
           ],
@@ -595,15 +616,23 @@ describe("PluginRuntime", () => {
         },
         {
           dependencies: [{ id: "example.provider", version: "1.0.0" }],
-          consumes: { "example.provider.recall": { apiVersion: 1 } },
+          consumes: { recall: { contract: "example.recall", apiVersion: 1 } },
         },
       ),
     );
-    await runtime.reconcile(new Set(["example.provider", "example.consumer"]));
+    await runtime.reconcile(new Set(["example.provider", "example.consumer"]), {
+      "example.consumer": {
+        recall: {
+          provider: "example.provider",
+          service: "example.provider.recall",
+        },
+      },
+    });
     expect(runtime.list().every((item) => item.state === "active")).toBe(true);
-    await expect(
-      handles!["example.provider.recall"]!.call("run", { q: 1 }),
-    ).resolves.toEqual({ echoed: { q: 1 }, depth: 1 });
+    await expect(handles!.recall!.call("run", { q: 1 })).resolves.toEqual({
+      echoed: { q: 1 },
+      depth: 1,
+    });
     expect(callers).toEqual(["example.consumer"]);
     await runtime.close();
   });
@@ -624,12 +653,22 @@ describe("PluginRuntime", () => {
           { activate: async () => {} },
           {
             dependencies: [{ id: "example.provider", version: "1.0.0" }],
-            consumes: { "example.provider.recall": { apiVersion: 1 } },
+            consumes: { recall: { contract: "example.recall", apiVersion: 1 } },
             ...consumerManifest,
           },
         ),
       );
-      await scoped.reconcile(new Set(["example.provider", "example.consumer"]));
+      await scoped.reconcile(
+        new Set(["example.provider", "example.consumer"]),
+        {
+          "example.consumer": {
+            recall: {
+              provider: "example.provider",
+              service: "example.provider.recall",
+            },
+          },
+        },
+      );
       const item = scoped
         .list()
         .find((entry) => entry.manifest.id === "example.consumer");
@@ -637,7 +676,7 @@ describe("PluginRuntime", () => {
       return item?.error;
     };
     expect(await error({}, { activate: async () => ({}) })).toContain(
-      "Missing service",
+      "Missing advertised service",
     );
     expect(
       await error(
@@ -648,14 +687,14 @@ describe("PluginRuntime", () => {
           }),
         },
       ),
-    ).toContain("requires apiVersion 1, provider offers 2");
+    ).toContain("Service contribution differs from manifest");
     expect(
       await error(
-        { permissions: ["process.spawn"] },
+        { permissions: ["pal.process.spawn"] },
         {
           activate: async () => ({
             services: {
-              "example.provider.recall": service(1, ["process.spawn"]),
+              "example.provider.recall": service(1, ["pal.process.spawn"]),
             },
           }),
         },
@@ -685,7 +724,13 @@ describe("PluginRuntime", () => {
           },
         },
         {
-          consumes: { "example.absent.svc": { apiVersion: 1, optional: true } },
+          consumes: {
+            absent: {
+              contract: "example.absent",
+              apiVersion: 1,
+              optional: true,
+            },
+          },
         },
       ),
     );
@@ -718,25 +763,36 @@ describe("PluginRuntime", () => {
         },
         {
           consumes: {
-            "example.provider.recall": { apiVersion: 1, optional: true },
+            recall: {
+              contract: "example.recall",
+              apiVersion: 1,
+              optional: true,
+            },
           },
         },
       ),
     );
-    await runtime.reconcile(new Set(["example.provider", "example.consumer"]));
+    await runtime.reconcile(new Set(["example.provider", "example.consumer"]), {
+      "example.consumer": {
+        recall: {
+          provider: "example.provider",
+          service: "example.provider.recall",
+        },
+      },
+    });
     // "example.consumer" sorts before "example.provider", and an optional
     // service carries no dependency edge, so this also covers the soft
     // ordering rule: the provider is started first on the strength of
     // `consumes` alone.
-    expect(handles!["example.provider.recall"]).toBeDefined();
+    expect(handles!.recall).toBeDefined();
     await runtime.reconcile(new Set(["example.consumer"]));
     expect(
       runtime.list().find((item) => item.manifest.id === "example.consumer")
         ?.state,
     ).toBe("active");
-    await expect(
-      handles!["example.provider.recall"]!.call("run", {}),
-    ).rejects.toThrow("Service unavailable");
+    await expect(handles!.recall!.call("run", {})).rejects.toThrow(
+      "Service unavailable",
+    );
     await runtime.close();
   });
   it("rolls back a service registration that exceeds the provider's own permissions", async () => {
@@ -746,13 +802,24 @@ describe("PluginRuntime", () => {
       async () => "storage",
     );
     runtime.add(
-      plugin("example.provider", {
-        activate: async () => ({
-          services: {
-            "example.provider.spawn": service(1, ["process.spawn"]),
+      plugin(
+        "example.provider",
+        {
+          activate: async () => ({
+            services: {
+              "example.provider.spawn": service(1, ["pal.process.spawn"]),
+            },
+          }),
+        },
+        {
+          provides: {
+            "example.provider.spawn": {
+              contract: "example.recall",
+              apiVersion: 1,
+            },
           },
-        }),
-      }),
+        },
+      ),
     );
     await runtime.reconcile(new Set(["example.provider"]));
     expect(runtime.list()[0]?.state).toBe("error");

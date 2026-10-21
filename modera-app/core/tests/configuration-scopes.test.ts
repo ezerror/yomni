@@ -48,8 +48,16 @@ async function fixture(
     manifest: {
       declarations: {
         provides: {
-          ui: [{ id: "test.settings.header", slot: "conversation.header" }],
-          commands: [{ id: "test.settings.echo", title: "Echo settings" }],
+          ui: [{ id: "test.settings.header", slot: "pal.conversation.header" }],
+          commands: [
+            {
+              id: "test.settings.echo",
+              title: "Echo settings",
+              requiredPermissions: [],
+              inputSchema: { type: "object" },
+              accountMenu: { title: "Settings" },
+            },
+          ],
         },
       },
       apiVersion: 1,
@@ -59,7 +67,7 @@ async function fixture(
       main: "index.cjs",
       permissions: [],
       tools: [definition],
-      extensions: ["conversation.header"],
+      extensions: ["pal.conversation.header"],
       contributions: ["commands"],
       config: { count: { type: "number", title: "Count", default: 1 } },
     },
@@ -68,7 +76,7 @@ async function fixture(
         ui: [
           {
             id: "test.settings.header",
-            slot: "conversation.header",
+            slot: "pal.conversation.header",
             requiredPermissions: [],
             render: async (_request, context) => ({
               title: String(
@@ -82,7 +90,10 @@ async function fixture(
           {
             id: "test.settings.echo",
             title: "Echo settings",
-            execute: () => {},
+            run: () => {},
+            requiredPermissions: [],
+            inputSchema: { type: "object" },
+            accountMenu: { title: "Settings" },
           },
         ],
         tools: [
@@ -340,20 +351,6 @@ it("keeps new independent settings readable before a conversation is saved and p
     ),
   ).toContain("count: 9");
 });
-it("clears legacy skill-owner enablement when canonical skill overrides inherit", async () => {
-  const h = await fixture();
-  const path = await h.service.config.target("p");
-  await setLayerEnabled(path, "default", "skill.old-hash", false);
-  await h.service.config.setEnabled(
-    "skills",
-    "review",
-    null,
-    "p",
-    undefined,
-    "skill.old-hash",
-  );
-  expect(await readFile(path, "utf8")).not.toContain("enabled:");
-});
 it("warns about project endpoint definitions while retaining scoped MCP enablement", async () => {
   const h = await fixture();
   await mkdir(join(h.root, "configuration", "projects", "scope-p"), {
@@ -399,44 +396,10 @@ it("detects inherited external edits and retains enablement when parameters rese
   });
   expect(h.service.list("p").plugins[0]!.projectOverride).toBe(false);
 });
-it("migrates legacy parameters once without overwriting YAML or changing the backup", async () => {
-  const h = await fixture();
-  const file = join(h.root, "migrate.yml"),
-    legacyFile = join(h.root, "old.json");
-  const original = JSON.stringify({
-    "test.settings": {
-      revision: 5,
-      global: { count: 2 },
-      projects: { p: { count: 3 }, independent: { count: 99 } },
-    },
-  });
-  await writeFile(legacyFile, original);
-  const store = new PluginConfigStore(file, () => h.source.manifest, {
-    legacyFile,
-    projects: () => [{ id: "p", path: h.project }],
-  });
-  await store.initialize();
-  expect((await store.fresh("test.settings", "p")).values.count).toBe(3);
-  expect(store.read("test.settings", null).values.count).toBe(2);
-  expect(await readFile(legacyFile, "utf8")).toBe(original);
-  const snapshot = await store.fresh("test.settings", null);
-  await store.update({
-    id: "test.settings",
-    projectId: null,
-    revision: snapshot.revision,
-    overrides: { count: 7 },
-  });
-  await store.initialize();
-  expect(store.read("test.settings", null).values.count).toBe(7);
-});
 it("shares tool preferences with the same layers and supports conversation inheritance", async () => {
   const h = await fixture();
   await h.service.setEnabled("test.settings", null, true);
-  const settings = new ToolSettingsService(
-    join(h.root, "tools.json"),
-    h.registry,
-  );
-  settings.useConfiguration(h.service.config);
+  const settings = new ToolSettingsService(h.registry, h.service.config);
   await settings.initialize();
   await settings.setEnabled(["configuration_echo"], false, false);
   expect(h.executor.definitions(h.context("a"))).toEqual([]);

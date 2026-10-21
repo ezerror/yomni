@@ -25,7 +25,7 @@ const official = JSON.parse(
   await readFile(join(root, "core/config/official-plugins.json"), "utf8"),
 );
 for (const id of Object.keys(config.profiles.default.plugins)) {
-  if (id === "modera.find-skills") continue;
+  if (id === "pal.find-skills") continue;
   const metadata = JSON.parse(
     await readFile(
       join(

@@ -46,9 +46,9 @@ async function harness() {
   let enabled = true;
   let ownsCall = true;
   const catalog = [
-    { id: "read", requiredPermissions: ["workspace.read"] },
-    { id: "write", requiredPermissions: ["workspace.write"] },
-    { id: "spawn", requiredPermissions: ["runs.delegate"] },
+    { id: "read", requiredPermissions: ["pal.fs.read"] },
+    { id: "write", requiredPermissions: ["pal.fs.write"] },
+    { id: "spawn", requiredPermissions: ["pal.runs.delegate"] },
     { id: "ask", requiredPermissions: [], executionKind: "interaction" },
   ];
   const execute = vi.fn(async () => "ok");
@@ -330,18 +330,18 @@ describe("host delegation", () => {
       [
         {
           id: "web_search",
-          requiredPermissions: ["network.fetch", "process.spawn"],
+          requiredPermissions: ["pal.network.fetch", "pal.process.spawn"],
           concurrency: "independent-read",
         },
         {
           id: "web_fetch",
-          requiredPermissions: ["network.fetch", "process.spawn"],
+          requiredPermissions: ["pal.network.fetch", "pal.process.spawn"],
           concurrency: "independent-read",
         },
-        { id: "shell", requiredPermissions: ["process.spawn"] },
+        { id: "shell", requiredPermissions: ["pal.process.spawn"] },
         {
           id: "spawn",
-          requiredPermissions: ["runs.delegate"],
+          requiredPermissions: ["pal.runs.delegate"],
           concurrency: "independent-read",
         },
       ] as never;
@@ -473,7 +473,9 @@ describe("host delegation", () => {
     } as never;
     expect(extension.context!(entry)).toEqual({});
     const permitted = {
-      source: { manifest: { id: "plugin", permissions: ["runs.delegate"] } },
+      source: {
+        manifest: { id: "plugin", permissions: ["pal.runs.delegate"] },
+      },
       controller: h.lifetime,
     } as never;
     const api = extension.context!(permitted).delegation!;

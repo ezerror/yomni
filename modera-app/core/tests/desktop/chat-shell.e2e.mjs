@@ -190,7 +190,7 @@ try {
     await window.modera.conversations.update(branch.id, {
       title: "单独的分支",
     });
-    window.dispatchEvent(new Event("modera:conversations-changed"));
+    window.dispatchEvent(new Event("pal.conversations-changed"));
   }, id);
   await expect(
     page

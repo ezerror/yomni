@@ -176,7 +176,8 @@ async function setup(bundled = false) {
 it("uses capability contracts rather than plugin release versions", () => {
   expect(
     hostCompatibilityIssues(
-      fixture("50.0.0", { requiresHost: { "extension.panel": 1 } }).manifest,
+      fixture("50.0.0", { requiresHost: { "pal.extension.ui.panel": 1 } })
+        .manifest,
     ),
   ).toEqual([]);
   expect(
@@ -186,13 +187,14 @@ it("uses capability contracts rather than plugin release versions", () => {
   ).toHaveLength(1);
   expect(
     hostCompatibilityIssues(
-      fixture("1.0.0", { requiresHost: { "extension.panel": 2 } }).manifest,
+      fixture("1.0.0", { requiresHost: { "pal.extension.ui.panel": 2 } })
+        .manifest,
     ),
   ).toHaveLength(1);
   expect(
     samePluginApproval(
       fixture().manifest,
-      fixture("2.0.0", { permissions: ["process.spawn"] }).manifest,
+      fixture("2.0.0", { permissions: ["pal.process.spawn"] }).manifest,
     ),
   ).toBe(false);
 });
@@ -259,7 +261,7 @@ it("updates active bundled plugins on restart, preserves settings and restores t
 });
 it("skips permission increases and unsupported capabilities, and retains the old version on corrupt downloads", async () => {
   const f = await setup(true);
-  f.set(fixture("2.0.0", { permissions: ["process.spawn"] }));
+  f.set(fixture("2.0.0", { permissions: ["pal.process.spawn"] }));
   await f.market.checkUpdates();
   expect((await f.market.snapshot()).pendingUpdates).toEqual([]);
   f.set(fixture("2.0.0", { requiresHost: { "extension.future": 1 } }));
