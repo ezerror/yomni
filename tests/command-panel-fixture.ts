@@ -19,7 +19,7 @@ export async function panel(workspacePath: string) {
   const lifetime = new AbortController();
   const registry = new CommandRegistry(
     () => true,
-    () => ["fs.read", "fs.write", "process.spawn"],
+    () => ["pal.fs.read", "pal.fs.write", "pal.process.spawn"],
   );
   const files = new FileCommandService(
     join(storage, "grants.json"),

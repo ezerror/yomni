@@ -988,17 +988,22 @@ const plugin = definePlugin((pal) => {
   }
   pal.ui.register({
     id: "pal.file-manager.panel",
-    slot: "ui.panel",
+    slot: "pal.ui.panel",
     scope: "project",
     commands: [
       ...ids
         .filter((name) => name !== "reveal")
         .map((name) => `pal.file-manager.${name}`),
       "pal.files.open",
-      "pal.browser.open",
+      "pal.host.browser.open",
       "pal.terminal.open",
     ],
-    commandLimits: { maxInputChars: 24 * 1024 * 1024, maxResultChars: 24 * 1024 * 1024, maxResultValues: 30000, timeoutMs: 150000 },
+    commandLimits: {
+      maxInputChars: 24 * 1024 * 1024,
+      maxResultChars: 24 * 1024 * 1024,
+      maxResultValues: 30000,
+      timeoutMs: 150000,
+    },
     viewLimits: { maxChars: 24 * 1024 * 1024, maxValues: 30000 },
     accepts: "file",
     hostRenderer: "manager",
@@ -1008,7 +1013,7 @@ const plugin = definePlugin((pal) => {
       icon: "file",
       locales: { "zh-CN": { title: "文件管理器" } },
     },
-    requiredPermissions: ["fs.read", "fs.write", "process.spawn"],
+    requiredPermissions: ["pal.fs.read", "pal.fs.write", "pal.process.spawn"],
     async render(request, context, execution) {
       return withFileCommands(execution, async () => {
         let root = context.workspacePath ?? "";

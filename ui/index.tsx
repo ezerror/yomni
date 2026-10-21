@@ -298,15 +298,18 @@ export default function App({
       const sequence = ++readSequence.current;
       try {
         if (/^(?:https?:|\/\/)/i.test(href)) {
-          if (!(await api.commands.isAvailable("pal.browser.open")))
+          if (!(await api.commands.isAvailable("pal.host.browser.open")))
             throw new Error(
               zh ? "没有可用的浏览器提供者" : "No browser provider available",
             );
           if (!activeBinding.current || revision !== bindingRevision.current)
             return;
-          await api.commands.execute<{ opened: boolean }>("pal.browser.open", {
-            url: href,
-          });
+          await api.commands.execute<{ opened: boolean }>(
+            "pal.host.browser.open",
+            {
+              url: href,
+            },
+          );
           // A rejected/dismissed delegation is a normal cancellation.
           return;
         }

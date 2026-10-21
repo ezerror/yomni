@@ -12,7 +12,7 @@ test("file manager contributes file-reference guidance through prompt sections",
   assert.equal(contributions.promptSections, undefined);
   const sections = manifest.promptSections;
   assert.equal(sections[0].mode, "static");
-  assert.equal(sections[0].id, "file-references");
+  assert.equal(sections[0].id, "pal.file-manager.file-references");
   assert.match(sections[0].text, /D:\/project\/AGENTS.md:150/);
   assert.match(sections[0].text, /分支名、命令、变量/);
   assert.match(sections[0].text, /不要编造路径或行号/);

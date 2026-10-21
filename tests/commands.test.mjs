@@ -27,7 +27,7 @@ test("provides and consumes are the single source of command metadata", () =>
         "pal.process.read",
         "pal.process.release",
         "pal.files.open",
-        "pal.browser.open",
+        "pal.host.browser.open",
         "pal.terminal.open",
         "pal.files.add-to-chat",
         "pal.files.save-as",
@@ -278,7 +278,7 @@ test("registers owner-bound commands and one following panel without legacy act"
       {
         id: "pal.file-manager.ui.file.menu",
         version: 1,
-        kind: { id: "ui.file.menu", version: 1 },
+        kind: { id: "pal.ui.file.menu", version: 1 },
       },
     ]);
     assert.ok(
@@ -289,7 +289,7 @@ test("registers owner-bound commands and one following panel without legacy act"
       ),
     );
     const panel = contributions.ui[0];
-    assert.equal(panel.slot, "panel");
+    assert.equal(panel.slot, "pal.ui.panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
     assert.equal(panel.commands.length, contributions.commands.length - 1 + 3);
@@ -410,7 +410,7 @@ test("registers the file capability provider and reveals the exact resource in i
     assert.deepEqual(contributions.providers, [
       {
         id: "pal.file-manager.panel",
-        capability: "files.open",
+        capability: "pal.files.open",
         version: 1,
         title: "File Manager",
         command: "pal.file-manager.reveal",
