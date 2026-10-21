@@ -9,7 +9,14 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src", "ui"]
+  "include": [
+    "src/index.ts",
+    "src/**/*.worker.ts"
+  ]
 }

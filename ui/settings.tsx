@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { frontend, mountPlugin, useSettings } from "@pal/plugin-sdk/react";
+import { mountPlugin, useSettings } from "@pal/plugin-sdk/react";
+import { pal } from "@pal/plugin-sdk";
 import "@pal/ui/styles.css";
 import { Button, Input, Select, UiProvider, DialogNotice } from "@pal/ui";
 import {
@@ -25,7 +26,7 @@ function Settings() {
     setBusy(true);
     setError("");
     try {
-      const state = await frontend().command.execute<{
+      const state = await pal.command.execute<{
         configured: boolean;
         connections?: typeof connections;
       }>(id === "saveCredential" ? "pal.imagegen.credentials.save" : id === "clearCredential" ? "pal.imagegen.credentials.clear" : "pal.imagegen.status", id === "saveCredential" ? { key: value } : {});
