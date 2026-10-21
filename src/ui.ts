@@ -16,10 +16,10 @@ export function registerReviewPanel(
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),
-      "clipboard.write",
-      "files.open",
+      "pal.clipboard.write",
+      "pal.files.open",
     ],
-    actionLimits: { maxValueChars: 8000, timeoutMs: 30000 },
+    commandLimits: { maxInputChars: 8000, maxResultChars: 10000000, maxResultValues: 120000, timeoutMs: 150000 },
     viewLimits: { maxChars: 10000000, maxValues: 120000 },
     launcher: {
       title: reviewTranslator("en")("review.title"),

@@ -176,7 +176,7 @@ export default function App({
       await Promise.resolve();
       if (!alive || current !== sequence) return;
       try {
-        const value = await pal.commands.isAvailable("files.open");
+        const value = await pal.commands.isAvailable("pal.files.open");
         if (alive && current === sequence) setCanOpenFile(value);
       } catch {
         if (alive && current === sequence) setCanOpenFile(false);
@@ -658,7 +658,7 @@ export default function App({
       if (!patch) throw Error("No patch available");
       let marker = "PAL_PATCH";
       while (patch.includes(marker)) marker += "_";
-      await pal.commands.execute("clipboard.write", {
+      await pal.commands.execute("pal.clipboard.write", {
         text: `git apply <<'${marker}'\n${patch}\n${marker}`,
       });
       notify(t("review.copy.success"), "success");
@@ -953,7 +953,7 @@ export default function App({
                           title={t("review.file.open")}
                           onClick={() => {
                             void pal.commands
-                              .execute("files.open", { path: file.path })
+                              .execute("pal.files.open", { path: file.path })
                               .catch((cause) =>
                                 reportError(cause, "review.error.open"),
                               );
@@ -1006,7 +1006,7 @@ export default function App({
                             t={t}
                             copyCode={(source) =>
                               pal.commands
-                                .execute("clipboard.write", { text: source })
+                                .execute("pal.clipboard.write", { text: source })
                                 .then(() => {})
                             }
                           />

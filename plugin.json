@@ -30,9 +30,9 @@
     }
   },
   "requiresHost": {
-    "plugin.commands.callable": 1,
-    "plugin.commands.dispatch": 1,
-    "frontend.commands.execute": 1,
+    "pal.commands.callable": 1,
+    "pal.commands.dispatch": 1,
+    "pal.commands.execute": 1,
     "plugin.hostPanel": 1,
     "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
@@ -194,27 +194,27 @@
     "consumes": {
       "commands": [
         {
-          "id": "fs.read",
+          "id": "pal.fs.read",
           "reason": "读取授权范围内的工作区文件与目录元数据"
         },
         {
-          "id": "process.start",
+          "id": "pal.process.start",
           "reason": "运行有界的 Git 查询"
         },
         {
-          "id": "process.read",
+          "id": "pal.process.read",
           "reason": "读取 Git 输出，包括图片原始字节"
         },
         {
-          "id": "process.release",
+          "id": "pal.process.release",
           "reason": "查询完成或失败后释放 Git 进程与输出缓存"
         },
         {
-          "id": "clipboard.write",
+          "id": "pal.clipboard.write",
           "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
         },
         {
-          "id": "files.open",
+          "id": "pal.files.open",
           "reason": "通过宿主默认文件查看器打开审查文件，不绑定文件管理器插件"
         }
       ],

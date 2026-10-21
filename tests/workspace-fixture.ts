@@ -5,7 +5,7 @@ const processes = new Map<string, Promise<Buffer>>();
 export const workspaceFixture = {
   ...fs,
   async execute(id: string, input: any) {
-    if (id === "process.start") {
+    if (id === "pal.process.start") {
       const processId = randomUUID();
       const pending = new Promise<Buffer>((resolve, reject) => {
         execFile(
@@ -25,7 +25,7 @@ export const workspaceFixture = {
       processes.set(processId, pending);
       return { processId };
     }
-    if (id === "process.read") {
+    if (id === "pal.process.read") {
       const bytes = await processes.get(input.processId)!;
       return {
         nextCursor: bytes.length,
@@ -36,7 +36,7 @@ export const workspaceFixture = {
         chunks: [{ stream: "stdout", data: bytes.toString("base64") + "\n" }],
       };
     }
-    if (id === "process.release") {
+    if (id === "pal.process.release") {
       processes.delete(input.processId);
       return {};
     }

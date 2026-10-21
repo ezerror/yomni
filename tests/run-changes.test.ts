@@ -344,7 +344,7 @@ it("reports Git discovery failures without discarding a captured turn", async ()
   const command = vi
     .spyOn(hostCommands, "execute")
     .mockImplementation((id, input) =>
-      id === "process.start"
+      id === "pal.process.start"
         ? Promise.reject(new Error("Git command unavailable"))
         : original(id, input),
     );
