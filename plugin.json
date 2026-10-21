@@ -9,9 +9,7 @@
   "category": "tasks",
   "icon": "tasks",
   "main": "dist/index.cjs",
-  "extensions": [
-    "conversation.before-composer"
-  ],
+  "extensions": ["pal.conversation.before-composer"],
   "hostRenderers": {
     "todo-result": {
       "entry": "todo-result.js",
@@ -42,12 +40,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "get",
-              "add",
-              "update",
-              "delete"
-            ]
+            "enum": ["get", "add", "update", "delete"]
           },
           "content": {
             "oneOf": [
@@ -69,12 +62,7 @@
             ]
           },
           "status": {
-            "enum": [
-              "pending",
-              "inProgress",
-              "completed",
-              "cancelled"
-            ]
+            "enum": ["pending", "inProgress", "completed", "cancelled"]
           },
           "todoId": {
             "oneOf": [
@@ -94,9 +82,7 @@
             ]
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "presentation": {
@@ -110,15 +96,10 @@
             "path": "todos"
           }
         ],
-        "targets": [
-          "action"
-        ],
+        "targets": ["action"],
         "tone": "teal"
       },
-      "requiredPermissions": [
-        "storage.read",
-        "storage.write"
-      ],
+      "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
       "title": "管理任务清单"
     }
   ],
@@ -133,9 +114,9 @@
   "requiresHost": {
     "pal.commands.callable": 1,
     "pal.commands.dispatch": 1,
-    "context.commands": 1,
-    "plugin.slots": 1,
-    "plugin.declarations": 1
+    "pal.context.commands": 1,
+    "pal.plugin.slots": 1,
+    "pal.plugin.declarations": 1
   },
   "declarations": {
     "provides": {
@@ -145,20 +126,12 @@
           "title": "管理任务清单",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "storage.read",
-            "storage.write"
-          ],
+          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "action": {
-                "enum": [
-                  "get",
-                  "add",
-                  "update",
-                  "delete"
-                ]
+                "enum": ["get", "add", "update", "delete"]
               },
               "content": {
                 "oneOf": [
@@ -180,12 +153,7 @@
                 ]
               },
               "status": {
-                "enum": [
-                  "pending",
-                  "inProgress",
-                  "completed",
-                  "cancelled"
-                ]
+                "enum": ["pending", "inProgress", "completed", "cancelled"]
               },
               "todoId": {
                 "oneOf": [
@@ -205,9 +173,7 @@
                 ]
               }
             },
-            "required": [
-              "action"
-            ],
+            "required": ["action"],
             "type": "object"
           }
         }
@@ -215,7 +181,7 @@
       "ui": [
         {
           "id": "pal.todo.panel",
-          "slot": "conversation.before-composer",
+          "slot": "pal.conversation.before-composer",
           "description": "当前会话待办摘要"
         }
       ]
@@ -225,13 +191,11 @@
         {
           "id": "pal.todo.result",
           "target": {
-            "slot": "host.ui.tool.result",
+            "slot": "pal.host.ui.tool.result",
             "version": 1
           },
           "content": {
-            "toolNames": [
-              "todo_manage"
-            ],
+            "toolNames": ["todo_manage"],
             "component": {
               "module": "todo-presentation",
               "export": "default"
@@ -245,14 +209,12 @@
   },
   "promptSections": [
     {
-      "id": "tool-guidance",
+      "id": "pal.todo.tool-guidance",
       "description": "TODO tool usage guidance",
       "mode": "static",
       "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
       "when": {
-        "anyToolAvailable": [
-          "todo_manage"
-        ]
+        "anyToolAvailable": ["todo_manage"]
       }
     }
   ]

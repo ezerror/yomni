@@ -1,7 +1,7 @@
 import type { PluginUiContribution, ToolContribution } from "@pal/plugin-sdk";
 
 type Todo = { id: string; content: string; status: string };
-const permissions = ["storage.read", "storage.write"] as const;
+const permissions = ["pal.storage.read", "pal.storage.write"] as const;
 const words = (locale: string) =>
   locale.startsWith("zh")
     ? {
@@ -47,7 +47,7 @@ export function todoUi(
   return [
     {
       id: "pal.todo.panel",
-      slot: "conversation.before-composer",
+      slot: "pal.conversation.before-composer",
       hostRenderer: "todo-panel",
       viewLimits: { maxChars: 5000000, maxValues: 30000 },
       icon: "checklist",

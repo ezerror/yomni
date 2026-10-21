@@ -20,9 +20,9 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       }),
       pluginId: "pal.todo",
       storagePath: root,
-      grantedPermissions: new Set<"storage.read" | "storage.write">([
-        "storage.read",
-        "storage.write",
+      grantedPermissions: new Set<"pal.storage.read" | "pal.storage.write">([
+        "pal.storage.read",
+        "pal.storage.write",
       ]),
       signal: new AbortController().signal,
       invalidateUi: vi.fn(),
@@ -31,7 +31,7 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
     expect(
       contributions!.ui!.find((item) => item.id === "pal.todo.panel"),
     ).toMatchObject({
-      slot: "conversation.before-composer",
+      slot: "pal.conversation.before-composer",
       hostRenderer: "todo-panel",
     });
     const execute = contributions!.tools![0]!.execute;
