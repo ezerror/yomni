@@ -140,7 +140,7 @@ export const activate: PluginModule["activate"] = async (
   );
   const registered = await definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands) {
-      pal.commands.register({
+      pal.command.register({
         ...(definition as PluginCommandDeclaration),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,

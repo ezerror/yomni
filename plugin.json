@@ -17,7 +17,9 @@
     "pal.network.fetch",
     "pal.runs.observe"
   ],
-  "extensions": ["pal.ui.settings"],
+  "extensions": [
+    "pal.ui.settings"
+  ],
   "settings": {
     "title": "Desktop pets",
     "frontend": "pets",
@@ -72,7 +74,9 @@
           "title": "读取宠物列表",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["pal.storage.read"],
+          "requiredPermissions": [
+            "pal.storage.read"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -84,7 +88,10 @@
           "title": "导入宠物",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -95,7 +102,9 @@
                 "maxLength": 4096
               }
             },
-            "required": ["source"]
+            "required": [
+              "source"
+            ]
           }
         },
         {
@@ -118,7 +127,9 @@
                 "maxLength": 100
               }
             },
-            "required": ["id"]
+            "required": [
+              "id"
+            ]
           }
         },
         {
@@ -157,26 +168,52 @@
                 "maxLength": 100
               }
             },
-            "required": ["id"]
+            "required": [
+              "id"
+            ]
           }
         }
       ]
     },
     "consumes": {
-      "host": [
+      "commands": [
         {
-          "id": "pal.toast",
+          "id": "pal.toast.show",
           "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.close",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.list",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.respond",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.action",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "pal.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
         }
       ]
     }
   },
   "requiresHost": {
     "pal.plugin.declarations": 1,
-    "pal.commands.callable": 1,
-    "pal.commands.dispatch": 1,
-    "pal.settings.commands": 1,
-    "pal.commands.accountMenu": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.command.settings": 1,
+    "pal.command.accountMenu": 1,
     "pal.context.desktopWindows": 1,
     "pal.frontend.toast": 1
   }

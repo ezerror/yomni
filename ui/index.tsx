@@ -39,7 +39,7 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      const result = await frontend().settings.commands!.execute<PetSnapshot>(
+      const result = await frontend().command.execute<PetSnapshot>(
         `pal.pets.${action}`,
         action === "import"
           ? { source: value }
