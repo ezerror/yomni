@@ -3,23 +3,29 @@
   "version": "0.1.2",
   "type": "module",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "dev": "node tools/pal-dev.mjs"
   },
   "devDependencies": {
     "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
     "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
     "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
-    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz"
-  },
-  "dependencies": {
+    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
-  }
+  },
+  "pal": {
+    "id": "pal.imagegen",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Generate and edit images independently of the chat model using OpenAI API or Codex CLI."
 }
