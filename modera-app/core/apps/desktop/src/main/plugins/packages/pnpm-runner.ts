@@ -1,0 +1,149 @@
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { readFile } from "node:fs/promises";
+
+export const PLUGIN_PNPM_VERSION = "11.28.5";
+const require = createRequire(
+  typeof __filename === "string" ? __filename : import.meta.url,
+);
+
+/** Installer-owned process. No plugin code or arbitrary package-manager argv. */
+export async function runPluginPnpm(options: {
+  directory: string;
+  store: string;
+  configDirectory: string;
+  mode: "resolve" | "install";
+  signal: AbortSignal;
+  offline?: boolean;
+  onOutput?: (text: string) => void;
+}): Promise<void> {
+  options.signal.throwIfAborted();
+  const metadataPath = require.resolve("pnpm");
+  const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
+  if (metadata.version !== PLUGIN_PNPM_VERSION)
+    throw new Error("Unexpected plugin pnpm version");
+  const args = [
+    join(dirname(metadataPath), "bin/pnpm.mjs"),
+    "install",
+    "--ignore-workspace",
+    "--ignore-scripts",
+    "--ignore-pnpmfile",
+    "--prod",
+    "--no-runtime",
+    "--reporter=append-only",
+    "--store-dir",
+    options.store,
+    ...(options.mode === "resolve"
+      ? ["--lockfile-only", "--no-frozen-lockfile"]
+      : ["--frozen-lockfile"]),
+    ...(options.offline ? ["--offline"] : []),
+  ];
+  const env: Record<string, string> = {};
+  // Do not inherit NODE_OPTIONS, package-manager configuration, auth or API keys.
+  for (const key of [
+    "SystemRoot",
+    "WINDIR",
+    "PATH",
+    "Path",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "COMSPEC",
+  ])
+    if (process.env[key]) env[key] = process.env[key]!;
+  Object.assign(env, {
+    HOME: options.configDirectory,
+    USERPROFILE: options.configDirectory,
+    XDG_CONFIG_HOME: options.configDirectory,
+    XDG_CACHE_HOME: options.configDirectory,
+    LOCALAPPDATA: options.configDirectory,
+    APPDATA: options.configDirectory,
+    CI: "true",
+    ELECTRON_RUN_AS_NODE: "1",
+    npm_config_userconfig: join(options.directory, ".npmrc"),
+    npm_config_globalconfig: join(options.configDirectory, "empty.npmrc"),
+    PNPM_HOME: options.configDirectory,
+  });
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(process.execPath, args, {
+      cwd: options.directory,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      detached: process.platform !== "win32",
+    });
+    let failure: Error | undefined;
+    let bytes = 0;
+    let tail = "";
+    const stop = (reason: Error) => {
+      if (failure) return;
+      failure = reason;
+      if (!child.pid) return;
+      if (process.platform === "win32") {
+        const killer = spawn(
+          join(
+            process.env.SystemRoot ?? "C:\\Windows",
+            "System32/taskkill.exe",
+          ),
+          ["/PID", String(child.pid), "/T", "/F"],
+          { windowsHide: true, stdio: "ignore" },
+        );
+        killer.on("error", () => child.kill());
+        const timer = setTimeout(() => {
+          killer.kill();
+          child.kill();
+        }, 3000);
+        timer.unref();
+        killer.on("close", () => clearTimeout(timer));
+      } else {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          child.kill("SIGKILL");
+        }
+      }
+    };
+    const abort = () =>
+      stop(
+        new Error("Plugin installation cancelled", {
+          cause: options.signal.reason,
+        }),
+      );
+    const timeout = setTimeout(
+      () => stop(new Error("Plugin dependency preparation timed out")),
+      180_000,
+    );
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (data: Buffer) => {
+        bytes += data.length;
+        if (bytes > 4 * 1024 * 1024)
+          return stop(new Error("Plugin installer output limit exceeded"));
+        const text = data.toString("utf8");
+        tail = (tail + text).slice(-4000);
+        try {
+          options.onOutput?.(text);
+        } catch {
+          stop(new Error("Plugin installer output handler failed"));
+        }
+      });
+    const cleanup = () => {
+      clearTimeout(timeout);
+      options.signal.removeEventListener("abort", abort);
+    };
+    child.once("error", (error) => {
+      cleanup();
+      reject(error);
+    });
+    child.once("close", (code) => {
+      cleanup();
+      if (failure) reject(failure);
+      else if (code !== 0)
+        reject(new Error(`Plugin pnpm failed (${code}): ${tail}`));
+      else resolve();
+    });
+    options.signal.addEventListener("abort", abort, { once: true });
+    if (options.signal.aborted) abort();
+  });
+  options.signal.throwIfAborted();
+}
