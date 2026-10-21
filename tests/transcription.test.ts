@@ -15,7 +15,7 @@ async function plugin(values: Record<string, unknown> = {}) {
     storagePath: "unused",
     signal,
     config: { read: async () => ({ values }) },
-    commands: (boundContext: typeof context) => ({
+    command: (boundContext: typeof context) => ({
       execute: async (id: string, input: unknown) => {
         const command = contributions!.commands!.find(
           (command) => command.id === id,

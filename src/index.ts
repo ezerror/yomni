@@ -59,7 +59,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.signal.addEventListener("abort", () => backend.close(), { once: true });
 
   const commands = (context: ToolContext) => {
-    const client = host.commands?.(context);
+    const client = host.command?.(context);
     if (!client) throw new Error("Host command client unavailable");
     return client;
   };
@@ -251,7 +251,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   };
   const registered = await definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands)
-      pal.commands.register({
+      pal.command.register({
         ...(definition as PluginCommandDeclaration),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
@@ -275,7 +275,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
       commands: ["pal.voice-input.install"],
       render: (request, context, execution) =>
-        (execution?.commands ?? commands(context)).execute(
+        (execution?.command ?? commands(context)).execute(
           "pal.voice-input.status",
           {},
         ) as Promise<PluginUiView>,

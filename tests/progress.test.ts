@@ -25,7 +25,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
     signal,
     invalidateUi,
     config: { read: async () => ({ values: {} }) },
-    commands: (context: any) => ({
+    command: (context: any) => ({
       execute: (id: string, input: unknown) =>
         contributions!.commands!.find((command) => command.id === id)!.run!(
           input,
