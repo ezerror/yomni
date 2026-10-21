@@ -12,7 +12,7 @@ import {
   MAX_EDIT_BYTES,
   TEXT_PAGE_BYTES,
 } from "./preview-formats";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { operationErrorDetail } from "@pal/contracts";
 import { spawn } from "@pal/plugin-sdk/workspace-process";
 import { remoteTransport, withFileCommands, fileCommand } from "./files";

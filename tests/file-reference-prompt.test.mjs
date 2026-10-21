@@ -7,7 +7,7 @@ const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
 test("file manager contributes file-reference guidance through prompt sections", async () => {
   const contributions = await activate({});
   const manifest = JSON.parse(
-    readFileSync(new URL("../plugin.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../pal-manifest.json", import.meta.url), "utf8"),
   );
   assert.equal(contributions.promptSections, undefined);
   const sections = manifest.promptSections;

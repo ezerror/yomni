@@ -13,7 +13,7 @@ const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
 test("provides and consumes are the single source of command metadata", () =>
   fixture(async ({ contributions }) => {
     const manifest = JSON.parse(
-      readFileSync(new URL("../plugin.json", import.meta.url), "utf8"),
+      readFileSync(new URL("../pal-manifest.json", import.meta.url), "utf8"),
     );
     assert.equal(manifest.permissions, undefined);
     assert.equal(manifest.promptSections[0].mode, "static");
