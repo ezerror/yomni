@@ -298,13 +298,13 @@ export default function App({
       const sequence = ++readSequence.current;
       try {
         if (/^(?:https?:|\/\/)/i.test(href)) {
-          if (!(await api.commands.isAvailable("browser.open")))
+          if (!(await api.commands.isAvailable("pal.browser.open")))
             throw new Error(
               zh ? "没有可用的浏览器提供者" : "No browser provider available",
             );
           if (!activeBinding.current || revision !== bindingRevision.current)
             return;
-          await api.commands.execute<{ opened: boolean }>("browser.open", {
+          await api.commands.execute<{ opened: boolean }>("pal.browser.open", {
             url: href,
           });
           // A rejected/dismissed delegation is a normal cancellation.
@@ -312,7 +312,7 @@ export default function App({
         }
         if (/^[a-z][a-z0-9+.-]*:/i.test(href))
           throw new Error(zh ? "不支持此链接类型" : "Unsupported link type");
-        if (!(await api.commands.isAvailable("files.open")))
+        if (!(await api.commands.isAvailable("pal.files.open")))
           throw new Error(
             zh ? "没有可用的文件打开方式" : "No file opener available",
           );

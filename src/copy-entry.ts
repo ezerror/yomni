@@ -19,7 +19,7 @@ export async function copyEntry(
         signal,
       );
   } else if (info.isFile()) {
-    await fileCommand("fs.write", {
+    await fileCommand("pal.fs.write", {
       operation: "copyFile",
       path: source,
       target,

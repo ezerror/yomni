@@ -21,9 +21,9 @@
   },
   "requiresHost": {
     "plugin.providers.approval": 1,
-    "plugin.commands.callable": 1,
-    "plugin.commands.dispatch": 1,
-    "frontend.commands.execute": 1,
+    "pal.commands.callable": 1,
+    "pal.commands.dispatch": 1,
+    "pal.commands.execute": 1,
     "extension.ui.panel": 1,
     "plugin.slots": 1,
     "plugin.hostPanel": 1,
@@ -545,31 +545,31 @@
       ],
       "commands": [
         {
-          "id": "fs.read",
+          "id": "pal.fs.read",
           "reason": "读取授权范围内的目录、文件和内容版本，监听文件变化"
         },
         {
-          "id": "fs.write",
+          "id": "pal.fs.write",
           "reason": "创建、保存、重命名和删除授权范围内的文件"
         },
         {
-          "id": "process.start",
+          "id": "pal.process.start",
           "reason": "按需查询 Git 文件状态，进程随请求回收"
         },
         {
-          "id": "process.read",
+          "id": "pal.process.read",
           "reason": "按需查询 Git 文件状态，进程随请求回收"
         },
         {
-          "id": "process.release",
+          "id": "pal.process.release",
           "reason": "按需查询 Git 文件状态，进程随请求回收"
         },
         {
-          "id": "files.open",
+          "id": "pal.files.open",
           "reason": "Markdown 本地链接交给默认文件打开提供者"
         },
         {
-          "id": "browser.open",
+          "id": "pal.browser.open",
           "reason": "Markdown 网页链接交给默认浏览器提供者",
           "optional": true
         },
@@ -579,11 +579,11 @@
           "reason": "在选中文件所在目录打开集成终端"
         },
         {
-          "id": "files.add-to-chat",
+          "id": "pal.files.add-to-chat",
           "reason": "将选中的文件引用添加到当前聊天草稿"
         },
         {
-          "id": "files.save-as",
+          "id": "pal.files.save-as",
           "reason": "Save a file to a destination selected in the system save dialog"
         }
       ]

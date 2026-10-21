@@ -21,16 +21,16 @@ test("provides and consumes are the single source of command metadata", () =>
     assert.deepEqual(
       manifest.declarations.consumes.commands.map((c) => c.id),
       [
-        "fs.read",
-        "fs.write",
-        "process.start",
-        "process.read",
-        "process.release",
-        "files.open",
-        "browser.open",
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.start",
+        "pal.process.read",
+        "pal.process.release",
+        "pal.files.open",
+        "pal.browser.open",
         "pal.terminal.open",
-        "files.add-to-chat",
-        "files.save-as",
+        "pal.files.add-to-chat",
+        "pal.files.save-as",
       ],
     );
     assert.deepEqual(
@@ -110,7 +110,7 @@ async function fixture(operation) {
   const processes = new Map();
   let releases = 0;
   const hostFile = async (id, input) => {
-    if (id === "process.start") {
+    if (id === "pal.process.start") {
       const key = String(processes.size + releases);
       const pending = promisify(execFile)(input.executable, input.args, {
         cwd: input.cwd,
@@ -127,7 +127,7 @@ async function fixture(operation) {
       processes.set(key, pending);
       return { processId: key };
     }
-    if (id === "process.read") {
+    if (id === "pal.process.read") {
       const result = await processes.get(input.processId);
       return {
         status: "exited",
@@ -140,16 +140,16 @@ async function fixture(operation) {
         ],
       };
     }
-    if (id === "process.release") {
+    if (id === "pal.process.release") {
       processes.delete(input.processId);
       releases++;
       return;
     }
 
-    if (id !== "fs.read" && id !== "fs.write")
+    if (id !== "pal.fs.read" && id !== "pal.fs.write")
       throw new Error("Unexpected command: " + id);
     const { path, operation } = input;
-    if (id === "fs.read") {
+    if (id === "pal.fs.read") {
       if (operation === "realpath") return nodeFs.realpath(path);
       if (operation === "stat" || operation === "lstat") {
         const i = await nodeFs[operation](path);

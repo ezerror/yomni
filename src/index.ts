@@ -390,7 +390,7 @@ async function readTarget(
   };
   const kind = previewKind(displayPath);
   if (kind) {
-    const media = await fileCommand("fs.read", {
+    const media = await fileCommand("pal.fs.read", {
       operation: "preview",
       path: target,
     });
@@ -413,7 +413,7 @@ async function readTarget(
       position < 0
     )
       throw new Error("无效的文本页位置");
-    const page = await fileCommand("fs.read", {
+    const page = await fileCommand("pal.fs.read", {
       operation: "readChunk",
       path: target,
       offset: position,
@@ -645,7 +645,7 @@ async function executeFileCommand(
       const linked = await existing(root, relative(root, candidate));
       if (!(await stat(linked.target)).isFile())
         throw new Error("链接目标不是文件");
-      const outcome = (await execution.commands.execute("files.open", {
+      const outcome = (await execution.commands.execute("pal.files.open", {
         path: linked.target,
       })) as { opened?: boolean; fileManagerTarget?: string } | undefined;
       context.signal.throwIfAborted();
@@ -662,7 +662,7 @@ async function executeFileCommand(
       return { root };
     }
     if (id === "watch") {
-      const changes = await fileCommand("fs.read", {
+      const changes = await fileCommand("pal.fs.read", {
         operation: "watch",
         path: opened?.external && !directory ? opened.path : root,
         ...(typeof input.cursor === "string" ? { cursor: input.cursor } : {}),
@@ -717,7 +717,7 @@ async function executeFileCommand(
         opened?.external && !directory
           ? opened.path
           : (await existing(root, input.path)).target;
-      const saveAs = (await execution.commands.execute("files.save-as", {
+      const saveAs = (await execution.commands.execute("pal.files.save-as", {
         path: source,
         expectedVersion: text(input.version, "version"),
         ...(typeof input.content === "string"
@@ -776,7 +776,7 @@ async function executeFileCommand(
         return { root };
       }
       if (action === "chat") {
-        await execution.commands.execute("files.add-to-chat", {
+        await execution.commands.execute("pal.files.add-to-chat", {
           path: source.target,
         });
         return { root };
@@ -887,7 +887,7 @@ async function executeFileCommand(
         const info = await stat(target);
         if (`${info.mtimeMs}:${info.size}` !== text(input.version, "version"))
           throw new Error("文件已被其他程序修改，请重新打开后再保存");
-        await fileCommand("fs.write", {
+        await fileCommand("pal.fs.write", {
           path: target,
           content,
           expectedVersion: text(input.version, "version"),
@@ -994,11 +994,11 @@ const plugin = definePlugin((pal) => {
       ...ids
         .filter((name) => name !== "reveal")
         .map((name) => `pal.file-manager.${name}`),
-      "files.open",
-      "browser.open",
+      "pal.files.open",
+      "pal.browser.open",
       "pal.terminal.open",
     ],
-    actionLimits: { maxValueChars: 24 * 1024 * 1024, timeoutMs: 60000 },
+    commandLimits: { maxInputChars: 24 * 1024 * 1024, maxResultChars: 24 * 1024 * 1024, maxResultValues: 30000, timeoutMs: 150000 },
     viewLimits: { maxChars: 24 * 1024 * 1024, maxValues: 30000 },
     accepts: "file",
     hostRenderer: "manager",

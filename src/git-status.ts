@@ -40,7 +40,7 @@ async function git(
   args: string[],
   signal: AbortSignal,
 ): Promise<string> {
-  const resource = await fileCommand("process.start", {
+  const resource = await fileCommand("pal.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable: "git",
@@ -70,7 +70,7 @@ async function git(
   try {
     for (;;) {
       signal.throwIfAborted();
-      const result = await fileCommand("process.read", {
+      const result = await fileCommand("pal.process.read", {
         processId: resource.processId,
         cursor,
         maxChars: 65536,
@@ -90,7 +90,7 @@ async function git(
       return output;
     }
   } finally {
-    await fileCommand("process.release", {
+    await fileCommand("pal.process.release", {
       processId: resource.processId,
     }).catch(() => {});
   }
