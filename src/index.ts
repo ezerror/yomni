@@ -1,5 +1,5 @@
 import type { PluginCommandDeclaration } from "@pal/contracts";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import {
   declaredTool,
   definePlugin,

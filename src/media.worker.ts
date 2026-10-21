@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Jimp } from "jimp";
 import { imageSize } from "image-size";
-import webpDecode, { init as initWebp } from "@jsquash/webp/decode.js";
 
 parentPort!.once(
   "message",
@@ -19,6 +18,7 @@ parentPort!.once(
           throw new Error("Image exceeds 40 megapixel budget");
         let image;
         if (extension === "webp") {
+          const { default: webpDecode, init: initWebp } = await import("@jsquash/webp/decode.js");
           // The decoder's browser-shaped return value needs only this data container in a Node worker.
           (globalThis as any).ImageData ??= class {
             constructor(

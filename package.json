@@ -2,9 +2,9 @@
   "name": "@pal-plugin/filesystem",
   "version": "0.4.2",
   "type": "module",
-  "description": "Read local files, preview and apply creation, text replacement and line copy/cut operations.",
+  "description": "读取本地文件，预览并应用文件创建、文本替换及按行复制或剪切。",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -13,7 +13,7 @@
     "test:integration": "node tools/test.mjs --integration",
     "build": "node tools/build.mjs",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "prepack": "node tools/build.mjs",
     "prerelease": "node tools/build.mjs",
     "dev": "node tools/pal-dev.mjs"
@@ -27,7 +27,8 @@
     "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
     "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
     "@types/react": "^19.2.17",
-    "react": "^19.1.1"
+    "react": "^19.1.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",
@@ -43,8 +44,14 @@
     "pdfjs-dist": "4.10.38",
     "prettier": "3.6.2",
     "supports-color": "8.1.1",
-    "word-extractor": "1.0.4",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "word-extractor": "1.0.4"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "pal": {
+    "id": "pal.filesystem",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs"
 }
