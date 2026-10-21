@@ -160,7 +160,6 @@ try {
     join(run, "runtime-patches.txt"),
     patched.stdout + patched.stderr,
   );
-  await npmRun(["rebuild", "@vscode/ripgrep"], "ripgrep-install");
   const installedPackage = JSON.parse(
     await readFile(join(appDir, "package.json"), "utf8"),
   );
@@ -177,8 +176,9 @@ try {
 const db = new Database(":memory:");
 if (db.prepare("select 42 as value").get().value !== 42) throw new Error("SQLite probe failed");
 db.close();
-const rg = require("node:child_process").execFileSync(require("@vscode/ripgrep").rgPath, ["--version"], {encoding:"utf8"});
-console.log(JSON.stringify({electron:process.versions.electron,node:process.versions.node,modules:process.versions.modules,napi:process.versions.napi,ripgrep:rg.split("\\n")[0]}));`,
+const pnpm = require("pnpm").version;
+if (pnpm !== "11.28.5") throw new Error("Installer pnpm version mismatch");
+console.log(JSON.stringify({electron:process.versions.electron,node:process.versions.node,modules:process.versions.modules,napi:process.versions.napi,pnpm}));`,
   );
   const electronPath = join(root, "node_modules/electron/dist/electron.exe");
   const checkNative = () =>
@@ -222,7 +222,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     electronVersion,
     runtime: JSON.parse(checked.stdout.trim()),
     modules: Object.fromEntries(
-      ["better-sqlite3", "@vscode/ripgrep"].map((name) => [
+      ["better-sqlite3", "node-pty", "pnpm"].map((name) => [
         name,
         dependencies[name],
       ]),

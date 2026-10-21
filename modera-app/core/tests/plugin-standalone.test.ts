@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath, pluginSourcePath } from "../tools/workspace-paths.mjs";
 import { build } from "esbuild";
@@ -20,18 +21,15 @@ it("passes package resources through the runtime to an independently loaded work
     async () => join(root, "storage"),
   );
   try {
-    await writeFile(
-      join(root, "plugin.json"),
-      JSON.stringify({
-        apiVersion: 1,
-        id: "example.worker",
-        name: "Worker",
-        version: "1.0.0",
-        main: "index.cjs",
-        permissions: [],
-        declarations: {},
-      }),
-    );
+    await writePluginPackage(root, {
+      apiVersion: 1,
+      id: "example.worker",
+      name: "Worker",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: [],
+      declarations: {},
+    });
     await writeFile(
       join(root, "backend.cjs"),
       'require("node:worker_threads").parentPort.postMessage("resource loaded")',
@@ -69,7 +67,7 @@ it("builds filesystem as an independent CJS plugin and loads it through the loca
       format: "cjs",
       outfile: join(root, "dist", "index.cjs"),
     });
-    await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(root, manifest);
     const source = await localPluginSource(root);
     expect(source.resourcePath).toBe(await realpath(root));
     const module = await source.load();

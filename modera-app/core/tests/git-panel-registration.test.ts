@@ -1,3 +1,4 @@
+import { readPluginManifest } from "./fixtures/plugin-package";
 import { registerHostCommandStubs } from "./host-command-stubs";
 import { registerFileNavigation } from "../apps/desktop/src/main/plugins/navigation/file-navigation-service";
 import { expect, it } from "vitest";
@@ -30,9 +31,7 @@ it("activates the shipped review panel with every callable command permission an
     ["pal.git"],
   );
   const directory = join(unpacked, "git");
-  const manifest = parsePluginManifest(
-    JSON.parse(await readFile(join(directory, "plugin.json"), "utf8")),
-  );
+  const manifest = parsePluginManifest(readPluginManifest(directory));
   const plugin = createRequire(import.meta.url)(
     join(directory, manifest.main!),
   ) as PluginModule;
@@ -111,9 +110,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     ["pal.file-manager"],
   );
   const directory = join(unpacked, "file-manager");
-  const manifest = parsePluginManifest(
-    JSON.parse(await readFile(join(directory, "plugin.json"), "utf8")),
-  );
+  const manifest = parsePluginManifest(readPluginManifest(directory));
   const plugin = createRequire(import.meta.url)(
     join(directory, manifest.main!),
   ) as PluginModule;

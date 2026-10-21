@@ -1,3 +1,4 @@
+import { readPluginManifest } from "./fixtures/plugin-package";
 import { pluginSourcesRoot } from "../tools/workspace-paths.mjs";
 import { unpackBundledPlugins } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
 import { readFile, readdir, stat, mkdtemp, rm } from "node:fs/promises";
@@ -12,9 +13,7 @@ const packageRoot = resolve("core/plugin-packages");
 async function pluginDirectories(): Promise<string[]> {
   const entries = await readdir(pluginsRoot, { withFileTypes: true });
   return entries
-    .filter(
-      (entry) => entry.isDirectory() && /^(?:plugin|pal)-/.test(entry.name),
-    )
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith("pal-"))
     .map((entry) => entry.name)
     .sort();
 }
@@ -41,7 +40,7 @@ it("ships exactly the immutable plugin artifacts selected by the lockfile", asyn
   try {
     const bundled = await unpackBundledPlugins(packageRoot, cache, "0.1.0");
     const directories = (await readdir(bundled, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
       .map((entry) => entry.name)
       .sort();
     expect(directories).toEqual(
@@ -51,9 +50,7 @@ it("ships exactly the immutable plugin artifacts selected by the lockfile", asyn
     );
     for (const plugin of lock.plugins) {
       const root = join(bundled, plugin.directory);
-      const manifest = parsePluginManifest(
-        JSON.parse(await readFile(join(root, "plugin.json"), "utf8")),
-      );
+      const manifest = parsePluginManifest(readPluginManifest(root));
       expect(manifest.id).toBe(plugin.id);
       expect(manifest.version).toBe(plugin.version);
       await expect(stat(join(root, manifest.main))).resolves.toBeTruthy();
@@ -70,27 +67,25 @@ it("keeps independent plugin sources and their vendored build dependencies outsi
 
   for (const name of directories) {
     const root = join(pluginsRoot, name);
-    const manifest = parsePluginManifest(
-      JSON.parse(await readFile(join(root, "plugin.json"), "utf8")),
-    );
+    const manifest = parsePluginManifest(readPluginManifest(root));
     // The directory name is the short id; the manifest carries the namespaced one.
-    expect(manifest.id).toBe(`modera.${name.slice(7)}`);
+    expect(manifest.id).toBe(`pal.${name.slice(4)}`);
     // Identity, entry and build script: the same three files any plugin needs.
-    expect(manifest.main).toBe("dist/index.cjs");
+    expect(manifest.main).toBe("./dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    expect(pkg.name).toBe(`@modera-plugin/${name.slice(7)}`);
+    expect(pkg.name).toBe(`@pal-plugin/${name.slice(4)}`);
     if (pkg.scripts.build === "node tools/build.mjs") {
       expect(
         await readFile(join(root, "tools/build.mjs"), "utf8"),
         name,
-      ).toContain('from "@modera/plugin-build"');
+      ).toContain('from "@pal/plugin-build"');
     } else {
       expect(pkg.scripts.build, name).toMatch(
-        /(?:^|&&\s*)modera-plugin-build \.$/,
+        /(?:^|&&\s*)pal-plugin-build \.$/,
       );
     }
-    expect(pkg.devDependencies["@modera/plugin-build"]).toMatch(
-      /^file:vendor\/modera-plugin-build-.*\.tgz$/,
+    expect(pkg.devDependencies["@pal/plugin-build"]).toMatch(
+      /^file:vendor\/pal-plugin-build-.*\.tgz$/,
     );
   }
 });
@@ -99,9 +94,7 @@ it("declares every tool once, and only under the plugin that implements it", asy
   const owners = new Map<string, string>();
   for (const name of await pluginDirectories()) {
     const manifest = parsePluginManifest(
-      JSON.parse(
-        await readFile(join(pluginsRoot, name, "plugin.json"), "utf8"),
-      ),
+      readPluginManifest(join(pluginsRoot, name)),
     );
     const ids = (manifest.tools ?? []).map((tool) => tool.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -126,7 +119,7 @@ it("keeps the manifest as the only source of tool metadata", async () => {
     for (const relative of await filesUnder(join(root, "src"))) {
       if (!/\.tsx?$/.test(relative)) continue;
       const text = await readFile(join(root, "src", relative), "utf8");
-      // `plugin.json` declares tools; code supplies behaviour. A second
+      // The independent declaration owns tool metadata; code supplies behaviour.
       // declaration in code would silently drift from what the host lists.
       expect(text, `${name}/src/${relative}`).not.toMatch(
         /export const manifest\b/,
@@ -141,9 +134,7 @@ it("keeps the manifest as the only source of tool metadata", async () => {
 it("points every declared frontend at an entry produced by the independent build", async () => {
   for (const name of await pluginDirectories()) {
     const root = join(pluginsRoot, name);
-    const manifest = parsePluginManifest(
-      JSON.parse(await readFile(join(root, "plugin.json"), "utf8")),
-    );
+    const manifest = parsePluginManifest(readPluginManifest(root));
     for (const [frontend, definition] of Object.entries(
       manifest.frontends ?? {},
     )) {

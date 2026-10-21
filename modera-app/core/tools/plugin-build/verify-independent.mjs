@@ -15,9 +15,8 @@ import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-import { pluginPath, examplePath } from "../workspace-paths.mjs";
+import { pluginSourcesRoot, examplePath } from "../workspace-paths.mjs";
 // Validate explicit fixture roots before creating a consumer.
-pluginPath();
 examplePath();
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -82,12 +81,22 @@ try {
       integrity: info.integrity,
     });
   }
-  const targets = (await readdir(pluginPath())).map((id) => ({
-    id,
-    source: pluginPath(id),
-  }));
+  const targets = [];
+  for (const entry of await readdir(pluginSourcesRoot, {
+    withFileTypes: true,
+  })) {
+    if (!entry.isDirectory()) continue;
+    const source = join(pluginSourcesRoot, entry.name);
+    const metadata = await readFile(join(source, "package.json"), "utf8")
+      .then(JSON.parse)
+      .catch((error) => {
+        if (error.code === "ENOENT") return {};
+        throw error;
+      });
+    if (metadata.pal) targets.push({ id: metadata.pal.id, source });
+  }
   targets.push({
-    id: "pass-through-agent-example",
+    id: "example.pass-through-agent",
     source: examplePath("pass-through-agent"),
   });
   for (const { id, source } of targets) {
@@ -99,18 +108,17 @@ try {
     }
     const target = join(consumer, id);
     await mkdir(target);
-    for (const file of [
-      "src",
-      "ui",
-      "plugin.json",
-      "package.json",
-      "tsconfig.json",
-    ])
-      await cp(join(source, file), join(target, file), {
-        recursive: true,
-      }).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-      });
+    await cp(source, target, {
+      recursive: true,
+      filter: (path) =>
+        !relative(source, path)
+          .split(/[\\/]/)
+          .some((part) =>
+            [".git", "node_modules", "dist", "release", ".test-cache"].includes(
+              part,
+            ),
+          ),
+    });
     // Each plugin gets its own install, not a shared workspace or NODE_PATH.
     await npmRun(
       ["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs],
@@ -118,7 +126,8 @@ try {
       `install-${id}`,
     );
     const from = createRequire(join(target, "package.json"));
-    for (const name of ["@modera/plugin-sdk", "@modera/plugin-build"]) {
+    const scope = pkg.devDependencies?.["@pal/plugin-sdk"] ? "@pal" : "@modera";
+    for (const name of [`${scope}/plugin-sdk`, `${scope}/plugin-build`]) {
       const resolved = from.resolve(name);
       const inside = relative(target, resolved);
       if (inside.startsWith("..") || isAbsolute(inside))
@@ -165,9 +174,9 @@ try {
   }
   results.passed =
     results.plugins.length === targets.length &&
-    results.plugins.some((plugin) => plugin.id === "default-agent") &&
+    results.plugins.some((plugin) => plugin.id === "pal.default-agent") &&
     results.plugins.some(
-      (plugin) => plugin.id === "pass-through-agent-example",
+      (plugin) => plugin.id === "example.pass-through-agent",
     );
   if (!results.passed)
     throw new Error("Expected every first-party plugin and the Agent example");

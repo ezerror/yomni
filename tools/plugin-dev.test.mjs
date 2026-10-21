@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./test-plugin-package.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -54,7 +55,7 @@ test("plugin tasks run concurrently with a fixed limit", async () => {
   await work;
 });
 
-test("Pi development selects the runtime without changing the original binding", () => {
+test("development enablement preserves explicit service bindings for every plugin", () => {
   const config = {
     profiles: {
       default: {
@@ -71,10 +72,10 @@ test("Pi development selects the runtime without changing the original binding",
       },
     },
   };
-  const result = developmentComposition(config, "modera.pi-agent");
+  const result = developmentComposition(config, "example.agent");
   assert.deepEqual(result.profiles.default.services.host.agent, {
-    provider: "modera.pi-agent",
-    service: "modera.pi-agent.runtime",
+    provider: "pal.default-agent",
+    service: "pal.default-agent.runtime",
   });
   assert.deepEqual(
     result.profiles.default.services.host.other,
@@ -84,7 +85,7 @@ test("Pi development selects the runtime without changing the original binding",
     config.profiles.default.services.host.agent.provider,
     "pal.default-agent",
   );
-  assert.deepEqual(result.profiles.default.plugins["modera.pi-agent"], {
+  assert.deepEqual(result.profiles.default.plugins["example.agent"], {
     enabled: true,
   });
 });
@@ -95,10 +96,7 @@ test("independent plugin names, ids and paths resolve to the same repository", a
     const host = join(root, "modera"),
       plugin = join(root, "plugins/pal-fixture-board");
     await mkdir(plugin, { recursive: true });
-    await writeFile(
-      join(plugin, "plugin.json"),
-      JSON.stringify({ id: "pal.fixture-board" }),
-    );
+    await writePluginPackage(plugin, { id: "pal.fixture-board" });
     for (const value of [
       "fixture-board",
       "pal-fixture-board",
@@ -112,7 +110,10 @@ test("independent plugin names, ids and paths resolve to the same repository", a
         id: "pal.fixture-board",
       });
     }
-    assert.throws(() => resolvePlugin("missing", host), /Plugin not found/);
+    assert.throws(
+      () => resolvePlugin("missing", host),
+      /Plugin source not found/,
+    );
     for (const userDir of ["default", "new", join(root, "custom data")]) {
       const result = await startPluginDev("fixture-board", host, {
         args: ["--user-dir", userDir],
@@ -177,10 +178,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     for (const name of ["pets", "pi-agent", "filesystem"]) {
       const directory = join(root, "plugins", `plugin-${name}`);
       await mkdir(directory, { recursive: true });
-      await writeFile(
-        join(directory, "plugin.json"),
-        JSON.stringify({ id: `modera.${name}` }),
-      );
+      await writePluginPackage(directory, { id: `modera.${name}` });
     }
     await mkdir(join(root, "plugins", "plugin-empty"));
     await mkdir(join(root, "plugins", ".abandoned"));
@@ -235,10 +233,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     const duplicate = join(root, "plugins", "plugin-duplicate");
     await mkdir(duplicate);
-    await writeFile(
-      join(duplicate, "plugin.json"),
-      JSON.stringify({ id: "modera.pets" }),
-    );
+    await writePluginPackage(duplicate, { id: "modera.pets" });
     await assert.rejects(
       resolveAllDevelopmentPlugins(host),
       /duplicate plugin ID/,
@@ -258,7 +253,7 @@ test("plugin screenshots and generated caches do not restart development", () =>
   ])
     assert.equal(isPluginSourceChange(name), false, name);
   for (const name of [
-    "plugin.json",
+    "pal-manifest.json",
     "src/index.ts",
     "ui/host.css",
     "vendor/sdk.tgz",
@@ -272,10 +267,7 @@ test("PAL file-manager identity resolves to its independent repository", async (
     const host = join(root, "modera");
     const plugin = join(root, "plugins/plugin-file-manager");
     await mkdir(plugin, { recursive: true });
-    await writeFile(
-      join(plugin, "plugin.json"),
-      JSON.stringify({ id: "pal.file-manager" }),
-    );
+    await writePluginPackage(plugin, { id: "pal.file-manager" });
     assert.deepEqual(
       await startPluginDev("pal.file-manager", host, { dryRun: true }),
       {

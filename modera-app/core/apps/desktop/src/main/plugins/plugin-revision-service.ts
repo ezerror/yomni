@@ -17,6 +17,13 @@ export class PluginRevisionService {
       PluginService,
       "importDirectory" | "replaceRevision" | "setEnabled" | "list"
     >,
+    private readonly preparation: {
+      prepare(
+        directory: string,
+        digest: string,
+        signal?: AbortSignal,
+      ): Promise<string>;
+    },
     private readonly previewOptions?: {
       runner: RevisionPreviewRunner;
       confirm: (
@@ -113,8 +120,13 @@ export class PluginRevisionService {
     }
   }
   async install(id: string, signal?: AbortSignal): Promise<void> {
-    const directory = await this.store.verifiedArtifact(id);
+    const artifact = await this.store.verifiedArtifact(id);
     const record = await this.store.get(id);
+    const directory = await this.preparation.prepare(
+      artifact,
+      record.artifactDigest!,
+      signal,
+    );
     await this.plugins.importDirectory(
       directory,
       "plugin",
@@ -126,8 +138,13 @@ export class PluginRevisionService {
     );
   }
   async replace(id: string, signal?: AbortSignal): Promise<void> {
-    const directory = await this.store.verifiedArtifact(id);
+    const artifact = await this.store.verifiedArtifact(id);
     const record = await this.store.get(id);
+    const directory = await this.preparation.prepare(
+      artifact,
+      record.artifactDigest!,
+      signal,
+    );
     await this.plugins.replaceRevision(
       record.pluginId,
       directory,

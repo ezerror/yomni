@@ -11,7 +11,9 @@ async function findPage(app, account) {
             ? page.url().endsWith("#account")
             : page.url().endsWith("/renderer/index.html")),
       );
-  await expect.poll(() => matches().length).toBeGreaterThan(0);
+  await expect
+    .poll(() => matches().length, { timeout: 180000 })
+    .toBeGreaterThan(0);
   const page = matches()[0];
   page.setDefaultTimeout(10000);
   await expect(

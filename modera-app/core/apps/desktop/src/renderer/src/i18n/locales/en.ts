@@ -348,7 +348,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.errorDetails": "Technical details",
   "plugins.title": "Plugins",
   "plugins.description":
-    "Import local plugins with plugin.json and a compiled .cjs entry. Disabled by default; project overrides take precedence.",
+    "Import npm plugin packages with a package.json PAL entry and independent declaration. Disabled after installation; project overrides take precedence.",
   "plugins.warning":
     "Plugins run in-process without a security sandbox or crash isolation. Only enable trusted code. Cancellation is cooperative and cannot stop malicious code.",
   "plugins.global": "Global default",

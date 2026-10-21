@@ -125,6 +125,7 @@ import { NotificationService } from "./notifications/notification-service";
 import { NotificationHost } from "./notifications/notification-host";
 import { NetworkProxyService } from "./network/network-proxy-service";
 import { registerNetworkIpc } from "./ipc/register-network-ipc";
+import { inspectPluginPackage } from "./plugins/packages/inspect-package";
 
 async function trustedShippedPlugins(root: string, configFile: string) {
   const config = parse(await readFile(configFile, "utf8"));
@@ -139,12 +140,9 @@ async function trustedShippedPlugins(root: string, configFile: string) {
     },
   );
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     const directory = join(root, entry.name);
-    const manifest = await readJson<{ id: string }>(
-      join(directory, "plugin.json"),
-      { id: "" },
-    );
+    const { manifest } = await inspectPluginPackage(directory);
     if (selected.has(manifest.id)) paths[manifest.id] = directory;
   }
   return paths;
@@ -544,11 +542,12 @@ app.whenReady().then(async () => {
     join(dataPath, "plugin-market"),
     plugins,
     app.isPackaged ? app.getVersion() : product.version,
-    !app.isPackaged && !!process.env.MODERA_TEST_DATA,
-    app.isPackaged
-      ? join(process.resourcesPath, "market-source.json")
-      : resolve(__dirname, "../../core/market-source.json"),
-    marketFetch,
+    {
+      defaults: app.isPackaged
+        ? join(process.resourcesPath, "market-source.json")
+        : resolve(__dirname, "../../core/market-source.json"),
+      request: marketFetch,
+    },
   );
   await market.initialize();
   await plugins.initialize(() => market.applyPending());
@@ -637,6 +636,8 @@ app.whenReady().then(async () => {
   const previewRunner = new RevisionPreviewRunner(
     revisionStore,
     join(__dirname, "revision-preview.worker.cjs"),
+    (directory, digest, signal) =>
+      market.prepareRevision(directory, digest, signal),
   );
   const revisions = new PluginRevisionService(
     revisionStore,
@@ -644,6 +645,10 @@ app.whenReady().then(async () => {
       revisionCompilerPath(app.isPackaged, process.resourcesPath, __dirname),
     ),
     plugins,
+    {
+      prepare: (directory, digest, signal) =>
+        market.prepareRevision(directory, digest, signal),
+    },
     {
       runner: previewRunner,
       confirm: async (record, purpose) => {

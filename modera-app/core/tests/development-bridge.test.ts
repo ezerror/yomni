@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +36,7 @@ it("requires the local token, rejects browser origins, confirms permission chang
       main: "index.cjs",
       permissions: [] as string[],
     };
-    await writeFile(join(plugin, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(plugin, manifest);
     await writeFile(
       join(plugin, "index.cjs"),
       "exports.activate = () => ({});",
@@ -59,7 +60,7 @@ it("requires the local token, rejects browser origins, confirms permission chang
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(1);
     manifest.permissions = ["pal.storage.read"];
-    await writeFile(join(plugin, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(plugin, manifest);
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(reload).toHaveBeenCalledWith(["example.dev"]);

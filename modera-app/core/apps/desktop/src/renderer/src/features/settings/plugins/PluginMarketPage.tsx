@@ -184,7 +184,6 @@ export function PluginMarketPage({
     !!catalog &&
     !entry.compatibilityIssues?.length &&
     version(catalog.hostVersion, entry.minHostVersion) >= 0 &&
-    version(catalog.hostVersion, entry.maxHostVersion) < 0 &&
     (entry.platforms.includes("any") ||
       entry.platforms.includes(catalog.platform));
   const find = (id: string) =>
@@ -425,7 +424,7 @@ export function PluginMarketPage({
           {(failure || error ? operationErrorDetail(failure || error) : "") ||
             (zh
               ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
-              : "Some plugin repositories are unavailable. Refresh to retry. Installed plugins remain available.")}
+              : "Some npm packages are unavailable. Refresh to retry. Installed plugins remain available.")}
           {!failure && !error && catalog?.error && (
             <details>
               <summary>{zh ? "技术详情" : "Technical details"}</summary>
@@ -457,8 +456,8 @@ export function PluginMarketPage({
         title={zh ? "从其他来源安装" : "Install from another source"}
         description={
           zh
-            ? "添加 GitHub 仓库后，在目录中选择插件安装；也可以导入本地插件包。"
-            : "Add a GitHub repository to browse its plugins, or import a local package."
+            ? "添加 npm 包后，在目录中选择插件安装；也可以导入本地插件包。"
+            : "Add a npm package to browse its plugins, or import a local package."
         }
         footer={
           <Button
@@ -481,22 +480,20 @@ export function PluginMarketPage({
         }
       >
         <Form>
-          <FormItem
-            label={zh ? "添加 GitHub 插件仓库" : "Add GitHub plugin repository"}
-          >
+          <FormItem label={zh ? "添加 npm 插件包" : "Add npm plugin package"}>
             <div className="market-repository-row">
               <Input
-                label={zh ? "GitHub 仓库" : "GitHub repository"}
+                label={zh ? "npm 包" : "npm package"}
                 hideLabel
                 value={repository}
                 onChange={setRepository}
-                placeholder="OWNER/REPO"
+                placeholder="@publisher/plugin 或 package@1.0.0"
               />
               <Button
                 disabled={busy || loading || !repository.trim()}
                 onClick={() =>
                   void perform(async () => {
-                    await pluginMarketApi.addRepository(repository);
+                    await pluginMarketApi.addPackage(repository);
                     setRepository("");
                     await refresh(false);
                     setAddingRepository(false);
@@ -645,8 +642,7 @@ export function PluginMarketPage({
           </p>
           <p>
             {zh ? "支持主程序版本" : "Host versions"}：{selected.minHostVersion}{" "}
-            ≤ v &lt; {selected.maxHostVersion} ·{" "}
-            {(selected.bytes / 1024 / 1024).toFixed(1)} MB
+            ≤ v · {(selected.bytes / 1024 / 1024).toFixed(1)} MB
           </p>
           <h3>{zh ? "请求的权限" : "Requested permissions"}</h3>
           <p>

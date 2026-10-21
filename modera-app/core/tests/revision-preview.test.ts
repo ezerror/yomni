@@ -1,3 +1,4 @@
+import { pluginPackageFiles } from "./fixtures/plugin-package";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { build } from "esbuild";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
@@ -7,10 +8,19 @@ import { PluginRevisionStore } from "../apps/desktop/src/main/plugins/plugin-rev
 import { RevisionPreviewRunner } from "../apps/desktop/src/main/plugins/revision-preview";
 import { PluginRevisionService } from "../apps/desktop/src/main/plugins/plugin-revision-service";
 import { revisionCompiler } from "../apps/desktop/src/main/plugins/revision-compiler";
+import { prepareRevisionPackage } from "../apps/desktop/src/main/plugins/packages/revision-package";
 
 let root: string;
 let store: PluginRevisionStore;
 let runner: RevisionPreviewRunner;
+const prepare = (directory: string, digest: string, signal?: AbortSignal) =>
+  prepareRevisionPackage({
+    directory,
+    digest,
+    signal: signal ?? new AbortController().signal,
+    root: join(root, "installations"),
+    registry: "https://registry.npmjs.org/",
+  });
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "modera-preview-"));
   store = new PluginRevisionStore(join(root, "revisions"));
@@ -25,7 +35,7 @@ beforeAll(async () => {
     format: "cjs",
     tsconfig: resolve("tsconfig.json"),
   });
-  runner = new RevisionPreviewRunner(store, worker, 1000);
+  runner = new RevisionPreviewRunner(store, worker, prepare, 1000);
 });
 afterAll(async () => {
   await runner.close();
@@ -38,12 +48,12 @@ async function candidate(code: string) {
   const record = await store.prepare(
     {
       sources: {
-        "plugin.json": JSON.stringify({
+        ...pluginPackageFiles({
           declarations: {},
           apiVersion: 1,
           id: "test.preview",
           name: "Preview",
-          version: "1",
+          version: "1.0.0",
           main: "dist/index.cjs",
           permissions: [],
         }),
@@ -62,7 +72,7 @@ describe("trusted child-process preview", () => {
       const record = await candidate(
         'import { writeFile } from "node:fs/promises"; export async function activate(host) { if (process.env.MODERA_PREVIEW_TEST_SECRET || process.env.NODE_OPTIONS) throw new Error("Inherited environment"); await writeFile(host.storagePath + "/value.txt", "isolated"); return {}; }',
       );
-      const result = await runner.run(record.id);
+      const result = await runner.run(record.id, record.artifactDigest!);
       expect(result.status).toBe("passed");
       expect(
         await readFile(
@@ -97,7 +107,7 @@ describe("trusted child-process preview", () => {
     "preserves failed execution without crashing the host",
     async (code, detail) => {
       const record = await candidate(code);
-      const result = await runner.run(record.id);
+      const result = await runner.run(record.id, record.artifactDigest!);
       expect(result.status).toBe("failed");
       expect(result.detail).toContain(detail);
       expect(
@@ -123,6 +133,7 @@ describe("trusted child-process preview", () => {
         setEnabled: async () => {},
         list: () => ({ plugins: [], errors: [], configurationDiagnostics: [] }),
       },
+      { prepare },
       { runner, confirm: async () => false },
     );
     expect(await service.preview(record.id)).toBeNull();
@@ -146,7 +157,9 @@ describe("trusted child-process preview", () => {
       record.artifactDigest!,
       controller.signal,
     );
-    await expect(runner.run(record.id)).rejects.toThrow("busy");
+    await expect(runner.run(record.id, record.artifactDigest!)).rejects.toThrow(
+      "busy",
+    );
     setTimeout(() => controller.abort(), 100);
     const result = await pending;
     expect(result.status).toBe("failed");

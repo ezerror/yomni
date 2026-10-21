@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readPluginDescription } from "./package-description.mjs";
 import { pluginSourceDirectory } from "./plugin-source-directory.mjs";
 import {
   cp,
@@ -30,7 +31,15 @@ export async function startPluginDev(directory, host) {
   let abandoned = [];
   try {
     const record = JSON.parse(await readFile(lock, "utf8"));
-    if (!Array.isArray(record)) {
+    if (
+      !record ||
+      Array.isArray(record) ||
+      !Number.isSafeInteger(record.pid) ||
+      record.pid < 1 ||
+      !Array.isArray(record.links)
+    )
+      throw new Error("Invalid SDK recovery record");
+    {
       let active = false;
       try {
         process.kill(record.pid, 0);
@@ -43,7 +52,7 @@ export async function startPluginDev(directory, host) {
           "This plugin already has an active development session",
         );
       abandoned = record.links;
-    } else abandoned = record;
+    }
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
   }
@@ -156,9 +165,7 @@ export async function startPluginDev(directory, host) {
         visited = new Set(),
         visiting = new Set();
       async function collect(source) {
-        const manifest = JSON.parse(
-          await readFile(join(source, "plugin.json"), "utf8"),
-        );
+        const { manifest } = await readPluginDescription(source);
         if (visiting.has(manifest.id))
           throw new Error(`Circular plugin dependency: ${manifest.id}`);
         if (visited.has(manifest.id)) return;
@@ -176,9 +183,7 @@ export async function startPluginDev(directory, host) {
             resolve(directory, ".."),
             dep.id,
           );
-          const declared = JSON.parse(
-            await readFile(join(sibling, "plugin.json"), "utf8"),
-          );
+          const { manifest: declared } = await readPluginDescription(sibling);
           if (declared.id !== dep.id || declared.version !== dep.version)
             throw new Error(`Dependency identity mismatch: ${dep.id}`);
           if (!dependencyWatchers.has(dep.id))
@@ -284,16 +289,24 @@ export async function startPluginDev(directory, host) {
             code === 0 ? ok() : fail(new Error("Plugin build failed")),
           );
         });
-        const manifest = JSON.parse(
-          await readFile(join(buildRoot, "plugin.json"), "utf8"),
-        );
+        const { manifest, package: pkg } =
+          await readPluginDescription(buildRoot);
         await mkdir(deployRoot, { recursive: true });
         await cp(
-          join(buildRoot, "plugin.json"),
-          join(deployRoot, "plugin.json"),
+          join(buildRoot, pkg.pal.manifest),
+          join(deployRoot, pkg.pal.manifest),
+        );
+        await cp(
+          join(buildRoot, "package.json"),
+          join(deployRoot, "package.json"),
+        );
+        await symlink(
+          join(source, "node_modules"),
+          join(deployRoot, "node_modules"),
+          linkType,
         );
         const roots = new Set([
-          manifest.main.split("/")[0],
+          manifest.main.replace(/^\.\//, "").split("/")[0],
           ...Object.values(manifest.frontends ?? {}).map(
             (f) => f.root.split("/")[0],
           ),

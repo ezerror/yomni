@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -15,7 +16,7 @@ async function writePlugin(
 ) {
   const directory = join(root, name);
   await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));
+  await writePluginPackage(directory, manifest);
   await writeFile(
     join(directory, "index.cjs"),
     "exports.activate = async () => ({});\n",
@@ -63,7 +64,7 @@ describe("plugin directory scanning", () => {
     await roots(async (root) => {
       await writePlugin(root, "good", manifest("test.good"));
       const broken = await writePlugin(root, "broken", manifest("test.broken"));
-      await writeFile(join(broken, "plugin.json"), "{ not json");
+      await writeFile(join(broken, "pal-manifest.json"), "{ not json");
 
       const scan = await scanPluginDirectories([root]);
       expect(scan.sources.map((source) => source.manifest.id)).toEqual([

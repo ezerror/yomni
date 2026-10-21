@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./test-plugin-package.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -219,6 +220,7 @@ test("plugin development uses the selected data directory across source rebuilds
       join(host, "modera-app", "node_modules", "yaml", "dist"),
       join(host, "modera-app", "core", "tools", "distribution"),
       join(host, "modera-app", "core", "packages", "plugin-build", "src"),
+      join(host, "modera-app", "core", "packages", "plugin-build", "dist"),
       join(host, "modera-app", "core", "config"),
       join(root, "bundled"),
       join(plugin, "node_modules"),
@@ -232,6 +234,14 @@ test("plugin development uses the selected data directory across source rebuilds
       "plugin-build-cache.mjs",
     ])
       await cp(new URL(name, import.meta.url), join(host, "tools", name));
+    for (const name of ["package-description.mjs", "package-parser.cjs"])
+      await cp(
+        new URL(
+          `../modera-app/core/packages/plugin-build/dist/${name}`,
+          import.meta.url,
+        ),
+        join(host, "modera-app/core/packages/plugin-build/dist", name),
+      );
     await cp(
       new URL(
         "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs",
@@ -274,10 +284,10 @@ test("plugin development uses the selected data directory across source rebuilds
       join(host, "modera-app", "core", "config", "default.yml"),
       JSON.stringify({ profiles: { default: { plugins: {} } } }),
     );
-    await writeFile(
-      join(plugin, "plugin.json"),
-      '{"id":"pal.fixture-board","main":"dist/index.js"}',
-    );
+    await writePluginPackage(plugin, {
+      id: "pal.fixture-board",
+      main: "dist/index.js",
+    });
     await writeFile(join(plugin, "dist", "index.js"), "export default {};\n");
     const source = join(plugin, "src", "index.ts");
     await writeFile(source, "initial source");

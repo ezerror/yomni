@@ -2,160 +2,198 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  writeFile,
   rename,
   lstat,
   rm,
   readdir,
+  realpath,
+  symlink,
 } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { join, resolve, relative, isAbsolute } from "node:path";
 import { z } from "zod";
+import { hostCompatibilityIssues, minimumHostVersion } from "@modera/contracts";
 import {
-  decodePackage,
-  digest,
-  readPackageTree,
-  safePackagePath,
-  treeDigest,
-} from "./plugin-package";
-
+  importOfflineInstallation,
+  verifyPluginInstallation,
+  currentInstallationRuntime,
+  type PluginInstallationRuntime,
+} from "./packages/offline-installation";
+import { packageDigest } from "./packages/installation-tree";
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const lockSchema = z
   .object({
-    format: z.literal(1),
+    format: z.literal(2),
     plugins: z
       .array(
         z
           .object({
-            id: z.string().min(1),
-            version: z.string().regex(/^\d+\.\d+\.\d+$/),
+            id: z.string().min(1).max(120),
+            version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].+)?$/),
             directory: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
-            package: z.string().regex(/^[a-zA-Z0-9_.-]+\.moderax$/),
-            sha256: z.string().regex(/^[a-f0-9]{64}$/),
+            package: z.string().regex(/^[a-zA-Z0-9_.-]+\.pal\.tgz$/),
+            packageName: z
+              .string()
+              .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),
+            sha256: hash,
+            generation: hash,
+            platform: z.string().min(1),
+            arch: z.string().min(1),
+            modules: z.string().min(1),
             source: z
               .object({
                 repository: z.string(),
                 commit: z.string(),
                 dirty: z.boolean(),
               })
-              .optional(),
+              .strict(),
           })
           .strict(),
       )
       .max(1000),
   })
   .strict();
-
 export async function readBundledPluginLock(root: string) {
-  const lock = lockSchema.parse(
-    JSON.parse(await readFile(join(root, "lock.json"), "utf8")),
-  );
-  for (const key of ["id", "directory", "package"] as const) {
+  const file = join(root, "lock.json");
+  if ((await lstat(file)).size > 2 * 1024 * 1024)
+    throw new Error("Bundled lock too large");
+  const lock = lockSchema.parse(JSON.parse(await readFile(file, "utf8")));
+  for (const key of ["id", "directory", "package"] as const)
     if (
-      new Set(lock.plugins.map((item) => item[key].toLowerCase())).size !==
+      new Set(lock.plugins.map((x) => x[key].toLowerCase())).size !==
       lock.plugins.length
     )
       throw new Error(`Duplicate bundled plugin ${key}`);
-  }
   return lock;
 }
-
-function compare(a: string, b: string) {
-  const left = a.split(".").map(Number),
-    right = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++)
-    if (left[i] !== right[i]) return left[i]! - right[i]!;
-  return 0;
-}
-
-/** Decode the same .moderax format used by the market; never evaluate plugin code. */
+/** Same offline receipt/tree verification at startup and during product assembly.
+ * Only build tools pass a target runtime explicitly; desktop startup uses its actual runtime.
+ */
+const cacheOperations = new Map<string, Promise<unknown>>();
 export async function unpackBundledPlugins(
   packageRoot: string,
-  cache: string,
+  cacheInput: string,
   hostVersion: string,
   ids?: readonly string[],
+  runtime: PluginInstallationRuntime = currentInstallationRuntime(),
+) {
+  const key = resolve(cacheInput);
+  const operation = (cacheOperations.get(key) ?? Promise.resolve())
+    .catch(() => {})
+    .then(() => unpack(packageRoot, cacheInput, hostVersion, ids, runtime));
+  cacheOperations.set(key, operation);
+  try {
+    return await operation;
+  } finally {
+    if (cacheOperations.get(key) === operation) cacheOperations.delete(key);
+  }
+}
+async function unpack(
+  packageRoot: string,
+  cacheInput: string,
+  hostVersion: string,
+  ids: readonly string[] | undefined,
+  runtime: PluginInstallationRuntime,
 ) {
   const lock = await readBundledPluginLock(packageRoot);
   const selected = ids
-    ? lock.plugins.filter((item) => ids.includes(item.id))
+    ? lock.plugins.filter((x) => ids.includes(x.id))
     : lock.plugins;
   for (const id of ids ?? [])
-    if (!selected.some((item) => item.id === id))
+    if (!selected.some((x) => x.id === id))
       throw new Error(`Bundled plugin is missing: ${id}`);
-  const decoded: {
-    item: (typeof selected)[number];
-    value: ReturnType<typeof decodePackage>;
-  }[] = [];
+  await mkdir(cacheInput, { recursive: true });
+  const cache = await realpath(cacheInput);
+  const installations = join(cache, "installations");
+  await mkdir(installations, { recursive: true });
+  if ((await realpath(installations)) !== resolve(installations))
+    throw new Error("Invalid bundled installation cache");
+  const roots = new Map<string, string>();
   for (const item of selected) {
-    const file = join(packageRoot, safePackagePath(item.package));
-    const stat = await lstat(file);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024 * 1024)
-      throw new Error("Invalid bundled package file");
-    const bytes = await readFile(file);
-    if (digest(bytes) !== item.sha256)
+    if (
+      item.platform !== runtime.platform ||
+      item.arch !== runtime.arch ||
+      item.modules !== runtime.modules
+    )
+      throw new Error(`Bundled plugin runtime mismatch: ${item.id}`);
+    const archive = join(packageRoot, item.package),
+      metadata = await lstat(archive);
+    if (
+      !metadata.isFile() ||
+      metadata.isSymbolicLink() ||
+      metadata.size > 512 * 1024 * 1024 ||
+      packageDigest(await readFile(archive)) !== item.sha256
+    )
       throw new Error(`Bundled package digest mismatch: ${item.id}`);
-    const value = decodePackage(bytes);
+    const directory = join(installations, item.generation);
+    const existing = await lstat(directory).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    });
+    if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
+      throw new Error("Invalid bundled installation directory");
+    const value = existing
+      ? await verifyPluginInstallation(directory, item.generation, runtime)
+      : await importOfflineInstallation(archive, item, installations, runtime);
     if (
-      value.manifest.id !== item.id ||
-      value.manifest.version !== item.version
+      !value.ready ||
+      value.receipt.id !== item.id ||
+      value.receipt.version !== item.version ||
+      value.receipt.packageName !== item.packageName
     )
-      throw new Error(`Bundled package identity mismatch: ${item.id}`);
-    const compatibility = value.compatibility;
-    if (
-      compare(hostVersion, compatibility.minHostVersion) < 0 ||
-      compare(hostVersion, compatibility.maxHostVersion) >= 0 ||
-      !compatibility.platforms.some(
-        (platform) => platform === "any" || platform === process.platform,
-      )
-    )
+      throw new Error(
+        `Bundled package identity/preparation mismatch: ${item.id}`,
+      );
+    const issues = hostCompatibilityIssues(value.manifest);
+    if (issues.length) throw new Error(issues.join("; "));
+    const minimum = minimumHostVersion(value.manifest.requiresHost ?? {})
+        .split(".")
+        .map(Number),
+      actual = hostVersion.split(".").map(Number);
+    const difference =
+      actual.map((n, i) => n - minimum[i]!).find((n) => n !== 0) ?? 0;
+    if (difference < 0)
       throw new Error(`Incompatible bundled plugin: ${item.id}`);
-    for (const renderer of Object.values(value.manifest.hostRenderers ?? {})) {
-      if (!value.files[safePackagePath(`${renderer.root}/${renderer.entry}`)])
-        throw new Error(`Missing bundled renderer: ${item.id}`);
-    }
-    decoded.push({ item, value });
+    roots.set(
+      item.directory,
+      await realpath(join(directory, "node_modules", item.packageName)),
+    );
   }
-  const key = digest(
-    JSON.stringify(selected.map((item) => [item.id, item.sha256])),
-  );
-  const target = join(cache, key);
+  const key = packageDigest(
+      JSON.stringify(selected.map((x) => [x.id, x.sha256])),
+    ),
+    target = join(cache, key);
   const verify = async () => {
-    const rootStat = await lstat(target);
-    if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
+    const stat = await lstat(target);
+    if (!stat.isDirectory() || stat.isSymbolicLink())
       throw new Error("Invalid bundled cache directory");
     if (
       JSON.stringify((await readdir(target)).sort()) !==
-      JSON.stringify(selected.map((item) => item.directory).sort())
+      JSON.stringify([...roots.keys()].sort())
     )
       throw new Error("Unexpected bundled cache entries");
-    for (const { item, value } of decoded) {
-      const root = join(target, item.directory);
-      const stat = await lstat(root);
-      if (
-        !stat.isDirectory() ||
-        stat.isSymbolicLink() ||
-        treeDigest(await readPackageTree(root)) !== value.treeDigest
-      )
-        throw new Error(`Bundled cache content changed: ${item.id}`);
-    }
+    for (const [name, root] of roots)
+      if ((await realpath(join(target, name))) !== root)
+        throw new Error("Bundled package binding changed");
   };
-  const existing = await lstat(target).catch((error) => {
-    if (error.code !== "ENOENT") throw error;
+  const existing = await lstat(target).catch((e) => {
+    if (e.code !== "ENOENT") throw e;
   });
   if (!existing) {
-    await mkdir(cache, { recursive: true });
     const staging = await mkdtemp(join(cache, "staging-"));
     try {
-      for (const { item, value } of decoded) {
-        for (const [path, bytes] of Object.entries(value.files)) {
-          const file = join(staging, item.directory, path);
-          await mkdir(dirname(file), { recursive: true });
-          await writeFile(file, bytes, { flag: "wx" });
-        }
-      }
-      await rename(staging, target).catch(async (error) => {
-        if (!["EEXIST", "ENOTEMPTY", "EPERM"].includes(error.code)) throw error;
+      for (const [name, root] of roots)
+        await symlink(
+          root,
+          join(staging, name),
+          process.platform === "win32" ? "junction" : "dir",
+        );
+      await rename(staging, target).catch(async (e) => {
+        if (!["EEXIST", "ENOTEMPTY", "EPERM"].includes(e.code)) throw e;
         await verify();
       });
     } finally {
+      const checked = relative(cache, staging);
+      if (!checked || checked.startsWith("..") || isAbsolute(checked))
+        throw new Error("Unsafe bundled staging cleanup");
       await rm(staging, { recursive: true, force: true });
     }
   }

@@ -1,3 +1,4 @@
+import { readPluginManifest } from "./fixtures/plugin-package";
 import { it, expect, vi } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,9 +14,7 @@ import { createRequire } from "node:module";
 import type { PluginModule } from "@modera/contracts";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 const interactionRoot = pluginPath("interaction");
-const interactionManifest = JSON.parse(
-  await readFile(join(interactionRoot, "plugin.json"), "utf8"),
-);
+const interactionManifest = readPluginManifest(interactionRoot);
 const { activate: interaction } = createRequire(import.meta.url)(
   join(interactionRoot, interactionManifest.main),
 ) as PluginModule;

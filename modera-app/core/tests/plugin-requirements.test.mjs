@@ -1,3 +1,5 @@
+import { writePluginPackage } from "./fixtures/plugin-package.ts";
+import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -5,7 +7,8 @@ import { tmpdir } from "node:os";
 import { inferHostRequirements } from "../packages/plugin-build/dist/requirements.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { gunzipSync } from "node:zlib";
+import { x } from "tar";
+import { parsePluginPackage } from "@modera/plugin-host";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_RELEASES,
@@ -163,7 +166,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
         },
       },
     };
-    await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(root, manifest);
     await writeFile(
       join(root, "tsconfig.json"),
       JSON.stringify({
@@ -199,6 +202,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       }
     `,
     );
+    await buildPlugin(root);
     const output = join(root, "output");
     await exec(process.execPath, [
       resolve("core/packages/plugin-build/dist/package.mjs"),
@@ -207,16 +211,23 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       "--out",
       output,
     ]);
-    const metadata = JSON.parse(
-      await readFile(join(output, "plugin-release.json"), "utf8"),
+    const { readdir } = await import("node:fs/promises");
+    const archive = (await readdir(output)).find((file) =>
+      file.endsWith(".tgz"),
     );
-    const entry = metadata.entries[0];
-    const bytes = await readFile(join(output, entry.url));
-    const archive = JSON.parse(gunzipSync(bytes).toString("utf8"));
-    const packed = JSON.parse(
-      Buffer.from(archive.files["plugin.json"], "base64").toString("utf8"),
+    const extracted = join(root, "extracted");
+    await mkdir(extracted);
+    await x({ file: join(output, archive), cwd: extracted });
+    const declaration = JSON.parse(
+      await readFile(join(extracted, "package/pal-manifest.json"), "utf8"),
     );
-    expect(archive.files["dist/index.cjs"]).toBeTruthy();
+    const pkg = JSON.parse(
+      await readFile(join(extracted, "package/package.json"), "utf8"),
+    );
+    const packed = parsePluginPackage(pkg, declaration).manifest;
+    expect(
+      await readFile(join(extracted, "package/dist/index.cjs"), "utf8"),
+    ).toContain("activate");
     expect(packed.requiresHost).toMatchObject({
       "pal.context.public": 1,
       "pal.toast.show": 1,
@@ -234,10 +245,6 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       "pal.tasks.cancel": 1,
       "pal.tasks.result": 1,
     });
-    expect(entry.manifest.requiresHost).toEqual(packed.requiresHost);
-    expect(archive.compatibility.minHostVersion).toBe(
-      minimumHostVersion(packed.requiresHost),
-    );
     expect(hostCompatibilityIssues(packed)).toEqual([]);
     const oldHost = Object.fromEntries(
       Object.entries(HOST_CAPABILITIES).filter(

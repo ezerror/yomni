@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { PluginSource } from "@modera/plugin-host";
 import { localPluginSource } from "./local-plugin-source";
@@ -10,7 +10,7 @@ export interface PluginDirectoryScan {
 
 /**
  * Discovers plugins by scanning each root for immediate subdirectories that
- * carry a plugin.json. Discovery reads manifests only and never evaluates
+ * carry package.json with an explicit PAL entry. Discovery never evaluates
  * plugin code, so a broken plugin degrades to one error entry instead of
  * taking the scan down.
  */
@@ -31,13 +31,20 @@ export async function scanPluginDirectories(
     for (const entry of [...entries].sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const directory = join(root, entry.name);
       try {
         // A plugins root also holds docs, node_modules and caches. Only a
         // directory that claims to be a plugin can fail as one.
-        await readFile(join(directory, "plugin.json"), "utf8");
-      } catch {
+        const file = join(directory, "package.json");
+        const info = await lstat(file);
+        if (!info.isFile() || info.isSymbolicLink() || info.size > 256 * 1024)
+          throw new Error("Invalid plugin package metadata");
+        const metadata = JSON.parse(await readFile(file, "utf8"));
+        if (!metadata.pal) continue;
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== "ENOENT")
+          errors.push({ id: entry.name, message: String(cause) });
         continue;
       }
       try {

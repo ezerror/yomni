@@ -65,12 +65,6 @@ it("ships only PAL declarations and activates every declared default", async () 
       true,
     );
   try {
-    // Supply host external dependencies to both CommonJS and dynamic imports in this isolated fixture.
-    await symlink(
-      resolve("node_modules"),
-      join(root, "node_modules"),
-      "junction",
-    );
     const packageRoot = resolve("core/plugin-packages");
     const lock = JSON.parse(
       await readFile(join(packageRoot, "lock.json"), "utf8"),
@@ -110,7 +104,7 @@ it("ships only PAL declarations and activates every declared default", async () 
     for (const id of excluded) {
       expect(
         packageFiles.some(
-          (name) => name.startsWith(id + "-") && name.endsWith(".moderax"),
+          (name) => name.startsWith(id + "-") && name.endsWith(".pal.tgz"),
         ),
         id,
       ).toBe(false);
@@ -118,8 +112,8 @@ it("ships only PAL declarations and activates every declared default", async () 
         official.plugins.some((plugin: { id: string }) => plugin.id === id),
         id,
       ).toBe(false);
-      expect(market.repositories).not.toContain(
-        "modera-ai/plugin-" + id.slice("modera.".length),
+      expect(market.packages).not.toContain(
+        "@pal-plugin/" + id.slice("modera.".length),
       );
     }
     for (const plugin of lock.plugins) {

@@ -1,8 +1,8 @@
+import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import {
   lstat,
   readdir,
-  readFile,
   realpath,
   symlink,
   unlink,
@@ -49,12 +49,15 @@ export async function restoreInstallationLinks(
 /** Includes content and internal link destinations, never traverses dependency cycles. */
 export async function installationTree(
   directory: string,
+  signal?: AbortSignal,
 ): Promise<InstallationFile[]> {
   const root = await realpath(directory);
   const files: InstallationFile[] = [];
   let bytes = 0,
     count = 0;
+  const pending = [""];
   async function visit(path: string) {
+    signal?.throwIfAborted();
     if (++count > 100_000)
       throw new Error("Plugin installation file limit exceeded");
     const target = join(root, path);
@@ -73,22 +76,64 @@ export async function installationTree(
     } else if (info.isDirectory()) {
       for (const name of (await readdir(target)).sort()) {
         if (!path && ["receipt.json", ".npmrc"].includes(name)) continue;
-        await visit(path ? path + "/" + name : name);
+        pending.push(path ? path + "/" + name : name);
+        if (pending.length + count > 100_000)
+          throw new Error("Plugin installation file limit exceeded");
       }
     } else if (info.isFile()) {
       bytes += info.size;
       if (info.size > 128 * 1024 * 1024 || bytes > 1024 * 1024 * 1024)
         throw new Error("Plugin installation size limit exceeded");
-      const content = await readFile(target);
-      if (content.length !== info.size)
+      const digest = createHash("sha256");
+      let read = 0;
+      for await (const chunk of createReadStream(target, { signal })) {
+        signal?.throwIfAborted();
+        read += chunk.length;
+        if (read > info.size)
+          throw new Error("Plugin installation changed during validation");
+        digest.update(chunk);
+      }
+      if (read !== info.size)
         throw new Error("Plugin installation changed during validation");
       files.push({
         path,
-        sha256: packageDigest(content),
+        sha256: digest.digest("hex"),
         executable: !!(info.mode & 0o111),
       });
     } else throw new Error("Unsupported plugin installation file");
   }
-  await visit("");
-  return files;
+  await new Promise<void>((resolve, reject) => {
+    let active = 0;
+    let failed = false;
+    let failure: unknown;
+    const pump = () => {
+      if (failed) pending.length = 0;
+      while (!failed && active < 4 && pending.length) {
+        const path = pending.shift()!;
+        active++;
+        void visit(path)
+          .catch((error) => {
+            if (!failed) failure = error;
+            failed = true;
+            pending.length = 0;
+          })
+          .finally(() => {
+            active--;
+            pump();
+          });
+      }
+      if (!active && !pending.length) {
+        if (failed) reject(failure);
+        else resolve();
+      }
+    };
+    pump();
+  });
+  return files.sort((a, b) => {
+    const left = a.path.split("/"),
+      right = b.path.split("/");
+    for (let i = 0; i < Math.min(left.length, right.length); i++)
+      if (left[i] !== right[i]) return left[i]! < right[i]! ? -1 : 1;
+    return left.length - right.length;
+  });
 }

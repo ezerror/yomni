@@ -21,6 +21,7 @@ import { BrowserWindow, clipboard, dialog } from "electron";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
+import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
 import { notificationExtension } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
@@ -41,7 +42,7 @@ import {
   resolve,
 } from "@modera/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
-import { readPackageTree, treeDigest } from "./plugin-package";
+import { installationBoundary } from "./packages/installation-boundary";
 import {
   samePluginApproval,
   localizeMetadata,
@@ -80,9 +81,7 @@ import {
 
 interface ImportRecord {
   skillScope?: { projectId: string; workspacePath?: string };
-  package?: import("@modera/contracts").PluginPackageRecord & {
-    treeDigest: string;
-  };
+  package?: import("@modera/contracts").PluginPackageRecord;
   id: string;
   directory: string;
   manifest: string;
@@ -1434,21 +1433,7 @@ export class PluginService {
       this.register(source, "bundled");
       this.bundledSources.set(source.manifest.id, source);
     }
-    // A market plugin can become app-shipped in a later release. Prefer the
-    // shipped copy while retaining its settings and plugin-owned data.
-    const installed = this.prefs.installed.filter((record) => {
-      const bundled = this.bundledSources.get(record.id);
-      if (!bundled) return this.origins.get(record.id) !== "bundled";
-      const version = (value: string) => value.split(".").map(Number);
-      const a = version(record.package?.version ?? "0.0.0"),
-        b = version(bundled.manifest.version);
-      const difference = a.map((n, i) => n - b[i]!).find((n) => n !== 0) ?? 0;
-      return !!record.package && difference > 0;
-    });
-    if (installed.length !== this.prefs.installed.length) {
-      this.prefs = { ...this.prefs, installed };
-      await writeJson(this.file, this.prefs);
-    }
+    // Explicit installed selections stay pinned until a reviewed switch or removal.
     for (const record of this.prefs.installed) {
       if (record.kind === "skill" && isWorkspaceDisconnected(record.directory))
         continue;
@@ -1459,22 +1444,12 @@ export class PluginService {
               undefined,
               JSON.parse(record.manifest).skills?.[0]?.invocationId,
             )
-          : localPluginSource(
-              record.directory,
-              record.revision?.digest,
-              record.package?.treeDigest,
-            ));
+          : localPluginSource(record.directory, {
+              revision: record.revision?.digest,
+            }));
         if (source.manifest.id !== record.id)
           throw new Error("Plugin ID changed; re-import required");
         const previousManifest = JSON.parse(record.manifest);
-        // Older standalone skills had no rootPath metadata. Preserve their import identity.
-        if (
-          record.kind === "skill" &&
-          previousManifest.skills?.[0] &&
-          !previousManifest.skills[0].rootPath
-        )
-          previousManifest.skills[0].rootPath =
-            source.manifest.skills?.[0]?.rootPath;
         if (
           JSON.stringify(source.manifest) !== JSON.stringify(previousManifest)
         )
@@ -1783,12 +1758,7 @@ export class PluginService {
       !(
         (this.trustedBundled.has(owner) &&
           this.origins.get(owner) === "bundled") ||
-        (!!source?.manifest.hostRenderers && this.isGranted(owner, source)) ||
-        (owner.startsWith("modera.") &&
-          this.prefs.installed.find((item) => item.id === owner)?.package
-            ?.repository === `modera-ai/plugin-${owner.slice(7)}` &&
-          !!source &&
-          this.isGranted(owner, source))
+        (!!source?.manifest.hostRenderers && this.isGranted(owner, source))
       ) ||
       !this.runtime.available(owner, projectId) ||
       !definition ||
@@ -2421,7 +2391,7 @@ export class PluginService {
       const root = await realpath(directory);
       const source = await (kind === "skill"
         ? localSkillSource(root, undefined, skillDirectoryId)
-        : localPluginSource(root, revision?.digest));
+        : localPluginSource(root, { revision: revision?.digest }));
       const id = source.manifest.id;
       const adopted =
         kind === "skill" ? this.discoveredSkills.get(id) : undefined;
@@ -2522,9 +2492,15 @@ export class PluginService {
           .find((item) => item.manifest.id === source.manifest.id)?.state ===
         "active",
       bundled: this.origins.get(source.manifest.id) === "bundled",
-      repository: this.prefs.installed.find(
+      packageName: this.prefs.installed.find(
         (item) => item.id === source.manifest.id,
-      )?.package?.repository,
+      )?.package?.packageName,
+      registry: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.registry,
+      archiveSha256: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.archiveSha256,
     }));
   }
   dependents(id: string) {
@@ -2552,14 +2528,14 @@ export class PluginService {
   installPackages(
     packages: {
       folder: string;
-      record: import("@modera/contracts").PluginPackageRecord & {
-        treeDigest: string;
-      };
+      record: import("@modera/contracts").PluginPackageRecord;
     }[],
     approvals: import("@modera/contracts").PluginManifest[] = [],
     expected?: string,
+    signal?: AbortSignal,
   ): Promise<void> {
     return this.serialize(async () => {
+      signal?.throwIfAborted();
       if (expected && expected !== JSON.stringify(this.packageCandidates()))
         throw new Error("Installed plugins changed; review a new plan");
       const before = structuredClone(this.prefs);
@@ -2603,11 +2579,8 @@ export class PluginService {
         ]),
       );
       for (const item of packages) {
-        const source = await localPluginSource(
-          item.folder,
-          undefined,
-          item.record.treeDigest,
-        );
+        signal?.throwIfAborted();
+        const source = await localPluginSource(item.folder, undefined);
         future.set(source.manifest.id, source.manifest);
         affected.add(source.manifest.id);
       }
@@ -2640,11 +2613,7 @@ export class PluginService {
         }
       // Preflight every target before removing any runtime entry.
       for (const item of packages) {
-        const source = await localPluginSource(
-          item.folder,
-          undefined,
-          item.record.treeDigest,
-        );
+        const source = await localPluginSource(item.folder, undefined);
         if (
           this.packageCandidates().find(
             (current) => current.manifest.id === source.manifest.id,
@@ -2655,20 +2624,15 @@ export class PluginService {
       const changed = new Set<string>();
       try {
         for (const item of packages) {
-          const source = await localPluginSource(
-            item.folder,
-            undefined,
-            item.record.treeDigest,
-          );
+          signal?.throwIfAborted();
+          const source = await localPluginSource(item.folder, undefined);
           changed.add(source.manifest.id);
-          await this.installPackageNow(item.folder, item.record, true);
+          await this.installPackageNow(item.folder, item.record, signal);
         }
         for (const manifest of approvals) {
+          signal?.throwIfAborted();
           const source = this.sources.get(manifest.id);
-          if (
-            !source ||
-            JSON.stringify(source.manifest) !== JSON.stringify(manifest)
-          )
+          if (!source || !isDeepStrictEqual(source.manifest, manifest))
             throw new Error(`Approval manifest changed: ${manifest.id}`);
           changed.add(manifest.id);
           await this.grants.grant(manifest.id, manifest);
@@ -2689,7 +2653,9 @@ export class PluginService {
           }
         }
         await this.refresh();
+        signal?.throwIfAborted();
         await writeJson(this.file, this.prefs);
+        signal?.throwIfAborted();
         this.notify();
       } catch (cause) {
         for (const id of changed) {
@@ -2717,21 +2683,34 @@ export class PluginService {
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
   installPackage(
     directory: string,
-    record: import("@modera/contracts").PluginPackageRecord & {
-      treeDigest: string;
-    },
+    record: import("@modera/contracts").PluginPackageRecord,
+    signal?: AbortSignal,
   ): Promise<void> {
-    return this.serialize(() => this.installPackageNow(directory, record));
+    return this.installPackages(
+      [{ folder: directory, record }],
+      [],
+      undefined,
+      signal,
+    );
   }
   private async installPackageNow(
     directory: string,
-    record: import("@modera/contracts").PluginPackageRecord & {
-      treeDigest: string;
-    },
-    batch = false,
+    record: import("@modera/contracts").PluginPackageRecord,
+    signal?: AbortSignal,
   ): Promise<void> {
+    signal?.throwIfAborted();
     const root = await realpath(directory);
-    const source = await localPluginSource(root, undefined, record.treeDigest);
+    const boundary = await installationBoundary(root);
+    if (!boundary || boundary.generation !== record.digest)
+      throw new Error("Verified installation required");
+    const prepared = await boundary.verify();
+    if (
+      prepared.receipt.packageName !== record.packageName ||
+      prepared.receipt.version !== record.version ||
+      prepared.receipt.npmSha256 !== record.archiveSha256
+    )
+      throw new Error("Plugin installation record mismatch");
+    const source = await localPluginSource(root);
     if (record.version !== source.manifest.version)
       throw new Error("Package record version mismatch");
     const id = source.manifest.id;
@@ -2758,26 +2737,21 @@ export class PluginService {
     await this.settleConfigCleanup(id);
     const previous = this.prefs.installed.find((item) => item.id === id);
     const previousSource = this.sources.get(id);
-    const previousGranted = previousSource
-      ? this.grants.isGranted(id, previousSource.manifest)
-      : false;
     const previousOrigin = this.origins.get(id) ?? "installed";
     const approved =
       !!previousSource &&
       this.isGranted(id, previousSource) &&
       samePluginApproval(previousSource.manifest, source.manifest) &&
-      (previous?.package
-        ? !!record.repository &&
-          previous.package.repository === record.repository
-        : previousOrigin === "bundled" &&
-          record.repository ===
-            `modera-ai/plugin-${id.replace(/^(?:modera|pal)\./, "")}`);
+      !!previous?.package &&
+      previous.package.packageName === record.packageName &&
+      previous.package.registry === record.registry;
     if (
-      previous?.package?.repository &&
+      previous?.package &&
       record.source !== "local" &&
-      previous.package.repository !== record.repository
+      (previous.package.packageName !== record.packageName ||
+        previous.package.registry !== record.registry)
     )
-      throw new Error("Plugin update repository changed");
+      throw new Error("Plugin update publisher changed");
     if (previousSource && !previous?.package && previousOrigin !== "bundled")
       throw new Error(
         "This plugin is bundled or a directory import; it cannot be replaced by a market package",
@@ -2811,33 +2785,20 @@ export class PluginService {
         },
       ],
     };
-    try {
-      await this.runtime.remove(id);
-      this.sources.delete(id);
-      await this.grants.revoke(id);
-      if (!previousSource)
-        await this.writeLayer(this.globalCompositionPath, id, false);
-      this.register(source, "installed");
-      if (approved) await this.grants.grant(id, source.manifest);
-      if (!batch) await this.refresh();
-      if (!batch) await writeJson(this.file, next);
-      this.prefs = next;
-    } catch (error) {
-      if (this.sources.get(id) !== previousSource) {
-        await this.runtime.remove(id);
-        this.sources.delete(id);
-      }
-      if (previousSource) {
-        if (!this.runtime.list().some((item) => item.manifest.id === id))
-          this.register(previousSource, previousOrigin);
-        if (previousGranted)
-          await this.grants.grant(id, previousSource.manifest);
-      }
-      if (!batch) await this.refresh();
-      throw error;
-    }
+    signal?.throwIfAborted();
+    await this.runtime.remove(id);
+    signal?.throwIfAborted();
+    this.sources.delete(id);
+    await this.grants.revoke(id);
+    signal?.throwIfAborted();
+    if (!previousSource)
+      await this.writeLayer(this.globalCompositionPath, id, false);
+    signal?.throwIfAborted();
+    this.register(source, "installed");
+    if (approved) await this.grants.grant(id, source.manifest);
+    signal?.throwIfAborted();
+    this.prefs = next;
     this.discoveryErrors.delete(id);
-    if (!batch) this.notify();
   }
   /** Replace only a stopped, revision-managed plugin. No uninstall/config deletion. */
   replaceRevision(
@@ -2861,7 +2822,9 @@ export class PluginService {
           "Disable this plugin in all scopes before switching revisions",
         );
       const root = await realpath(directory);
-      const source = await localPluginSource(root, revision.digest);
+      const source = await localPluginSource(root, {
+        revision: revision.digest,
+      });
       if (source.manifest.id !== id)
         throw new Error("Revision plugin identity mismatch");
       const previousSource = this.sources.get(id);

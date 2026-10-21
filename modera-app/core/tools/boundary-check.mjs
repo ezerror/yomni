@@ -2,7 +2,7 @@
 /**
  * Enforces the boundary between the substrate and the plugins.
  *
- * A plugin is a package: it ships `plugin.json` + `dist/` and no
+ * A plugin is an npm package with package.json.pal, an independent declaration and no
  * source tree at all. Two rules follow from that, and both are checked here.
  *
  *   1. Nothing in the substrate — `core/apps/`, `core/packages/`, `core/tools/`, `core/tests/` —

@@ -1,0 +1,34 @@
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Delivered dependency graphs are prepared for Electron's Node ABI. Test them
+// with that runtime instead of relaxing the production runtime check.
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const require = createRequire(import.meta.url);
+const args = process.argv.slice(2);
+const watch = args.includes("--watch");
+const child = spawn(
+  require("electron"),
+  [
+    resolve(root, "node_modules/vitest/vitest.mjs"),
+    ...(watch ? [] : ["run"]),
+    ...args,
+  ],
+  {
+    cwd: root,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    stdio: "inherit",
+    windowsHide: true,
+  },
+);
+child.once("error", (error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+child.once("close", (code) => {
+  process.exitCode = code ?? 1;
+});
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => child.kill(signal));

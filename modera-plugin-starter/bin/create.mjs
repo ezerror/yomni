@@ -25,12 +25,7 @@ if (
   throw new Error("Use OWNER/REPO for --repository.");
 const owner = repository.split("/")[0].toLowerCase();
 const slug = name.replace(/^plugin-/, "");
-const id = option(
-  "--id",
-  repository
-    ? `${owner === "modera-ai" ? "modera" : owner}.${slug}`
-    : `example.${name}`,
-);
+const id = option("--id", repository ? `${owner}.${slug}` : `example.${name}`);
 if (!/^[a-z][a-z0-9.-]{0,120}$/.test(id)) throw new Error("Invalid plugin id.");
 try {
   await lstat(target);
@@ -77,30 +72,28 @@ if (devkit) {
 const pkg = {
   name,
   version: "0.1.0",
-  private: true,
   type: "module",
+  exports: "./dist/index.cjs",
+  description: "An independent PAL plugin.",
+  pal: { id, apiVersion: 1, runtime: "node", manifest: "./pal-manifest.json" },
+  files: ["dist", "pal-manifest.json"],
   scripts: {
     dev: "node tools/modera-dev.mjs",
     build: "modera-plugin-build .",
     check: "tsc --noEmit",
     pack: "modera-plugin pack .",
-    release: "modera-plugin release . --publish",
+    release: "npm publish",
   },
   devDependencies: dependencies,
 };
 const manifest = {
-  apiVersion: 1,
-  id,
-  name,
-  description: "An independent Modera plugin.",
-  version: "0.1.0",
-  main: "dist/index.cjs",
+  title: name,
   permissions: [],
   extensions: ["pal.ui.panel"],
   frontends: { main: { root: "dist/ui", entry: "index.html" } },
   tools: [
     {
-      id: id.replace(/[.-]/g, "_") + "_hello",
+      id: id + ".hello",
       title: "Say hello",
       description: "Return a greeting when requested.",
       inputSchema: {
@@ -119,7 +112,7 @@ await writeFile(
 );
 manifest.activationScope = "scoped";
 await writeFile(
-  join(target, "plugin.json"),
+  join(target, "pal-manifest.json"),
   JSON.stringify(manifest, null, 2) + "\n",
 );
 await writeFile(
@@ -127,5 +120,5 @@ await writeFile(
   "node_modules/\ndist/\nrelease/\n*.pem\n.env*\n",
 );
 console.log(
-  `Created ${target}\ncd ${args[0]}\nnpm install\nnpm run check\nnpm run build\nnpm run pack\nImport this directory in Modera Settings > Plugins.\nPublish: commit your changes, set a GitHub origin, log in with gh auth login, then npm run release.\nRepository and version are detected automatically; no signing key is required. No publishing has occurred.`,
+  `Created ${target}\ncd ${args[0]}\nnpm install\nnpm run check\nnpm run build\nnpm run pack\nImport the npm tarball in Settings > Plugins.\nPublish the npm package with npm run release after reviewing its contents. No publishing has occurred.`,
 );

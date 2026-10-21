@@ -1,3 +1,4 @@
+import { parsePluginPackage } from "@modera/plugin-host";
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
@@ -90,11 +91,14 @@ async function page(execute) {
 }
 it("declares one panel and consumes fs.read without duplicated permissions or a backend", async () => {
   const raw = JSON.parse(
-    await readFile(new URL("plugin.json", example), "utf8"),
+    await readFile(new URL("pal-manifest.json", example), "utf8"),
   );
   expect(raw.permissions).toBeUndefined();
   expect(raw.main).toBeUndefined();
-  const manifest = parsePluginManifest(raw);
+  const pkg = JSON.parse(
+    await readFile(new URL("package.json", example), "utf8"),
+  );
+  const manifest = parsePluginPackage(pkg, raw).manifest;
   expect(manifest.id).toBe("pal.empty-files");
   expect(manifest.permissions).toEqual(["pal.fs.read", "pal.clipboard.write"]);
   expect(hostCompatibilityIssues(manifest)).toEqual([]);

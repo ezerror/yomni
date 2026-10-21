@@ -1,195 +1,275 @@
 {
-  "format": 1,
+  "format": 2,
   "plugins": [
     {
+      "sha256": "e0d0fc24da47a64b3f68bad206a7f3f4a9db7102568f6d0ded1d8a2515f8a30c",
+      "generation": "ee0bf0f28d60f3f8804335fcbe47644989a1846a4c1ab104f50677c06f0a2a47",
       "id": "pal.browser",
       "version": "0.1.2",
+      "package": "pal.browser-0.1.2-win32-x64-136-ee0bf0f28d60.pal.tgz",
+      "packageName": "@pal-plugin/browser",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "browser",
-      "package": "pal.browser-0.1.2-bc56f42adbc7.moderax",
-      "sha256": "bc56f42adbc7851d90b929fcfd5d4ec8336ad0ae77c5a448b8653b4bf1edae23",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
-        "commit": "001c70a8b8fccb4c504597fa8a6b6d1facb4968d",
+        "commit": "d2bc973c290e5a5bcc5ad46e55bc5715d472ae8a",
         "dirty": false
       }
     },
     {
+      "sha256": "a57503d37105fd48e304afedd875ded1c564bc3703ba174155dfc2f4feca69f3",
+      "generation": "6c2d14a5ddedd8fb7a1d2500816ad399ad3f8740d496d2a7021f152de8e2c50f",
       "id": "pal.default-agent",
       "version": "0.1.1",
+      "package": "pal.default-agent-0.1.1-win32-x64-136-6c2d14a5dded.pal.tgz",
+      "packageName": "@pal-plugin/default-agent",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.1-0817296b1e68.moderax",
-      "sha256": "0817296b1e684892742f2f1dcc1fcecd2a0b008dec7cbeda792f8904e261e550",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-default-agent.git",
-        "commit": "e6b9961bf3fb2d9b739cc414f2e6b4701998fb50",
+        "commit": "9910b26ef7d8e4729ce4537c9daff8acfe297338",
         "dirty": false
       }
     },
     {
+      "sha256": "4dcb164786da893e574bd945a1faaf6dda23a2696c9bd401a829952a7d988812",
+      "generation": "7ff17fa41f602b3d0e9cb06f5946334a783307d7bc816c83087769c37e99d0a2",
       "id": "pal.file-manager",
       "version": "0.3.3",
+      "package": "pal.file-manager-0.3.3-win32-x64-136-7ff17fa41f60.pal.tgz",
+      "packageName": "@pal-plugin/file-manager",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-e1bffc2c0938.moderax",
-      "sha256": "e1bffc2c09386ee273d3ac2f971df646b8025c5004c5219d6d002036d0f02d6f",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "606ade05e06cf6d5f797db9f440b35dcdad28284",
+        "commit": "4ffdf55be763e36c4b1f444e9eed08da75456f05",
         "dirty": false
       }
     },
     {
+      "sha256": "4b44c0a09d927e0f6a63d555bdf241116c8154bd39b6ad37c6e8fe9ef2e215b0",
+      "generation": "91cf68aaef4800cfc2b7673cba5e5b2cb4774ae3b4bcee560e6952cb4fcbafdc",
       "id": "pal.filesystem",
       "version": "0.4.2",
+      "package": "pal.filesystem-0.4.2-win32-x64-136-91cf68aaef48.pal.tgz",
+      "packageName": "@pal-plugin/filesystem",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "filesystem",
-      "package": "pal.filesystem-0.4.2-88030b8a5266.moderax",
-      "sha256": "88030b8a52667328c2458c8716555fab259b66c3c3bf892d3a0700a0b9d94259",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "1a752075f76a81f450bd954f46dc818f86d074bb",
+        "commit": "664e9101fe83800c08d2e89bf3b4738c61214ff9",
         "dirty": false
       }
     },
     {
+      "sha256": "00dbc37932d199705410ee5a75ce67cf0ca247dd0c8996ceca40a4cb0a780a95",
+      "generation": "3785c3c8197a203817ebbe44c5f02cfe699b433016e994427d70ec14a53645f7",
       "id": "pal.git",
       "version": "0.1.1",
+      "package": "pal.git-0.1.1-win32-x64-136-3785c3c8197a.pal.tgz",
+      "packageName": "@pal-plugin/git",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "git",
-      "package": "pal.git-0.1.1-ef39391d1d6b.moderax",
-      "sha256": "ef39391d1d6b54c5b9379042418bf4ade8493d57752c8fd1d69bf1d47b1a1519",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "5a7d79d3ba93b6ac29e7de7654de575a2624d78f",
+        "commit": "9af6f59be3b25d5127573bac35be3b090f89ae85",
         "dirty": false
       }
     },
     {
+      "sha256": "f76cb06ba96eb6a0032ecfa5375689bf53ee9b3f1644821602ce94197d74f350",
+      "generation": "1cc6b1c1700f2c333077cb615d9501a4f811bae240cc0972e2bbbc02b7e0a7dd",
       "id": "pal.imagegen",
       "version": "0.1.2",
+      "package": "pal.imagegen-0.1.2-win32-x64-136-1cc6b1c1700f.pal.tgz",
+      "packageName": "@pal-plugin/imagegen",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "imagegen",
-      "package": "pal.imagegen-0.1.2-70f098004128.moderax",
-      "sha256": "70f098004128b0be28bf61c313dfb07f8d9407d52a2f59fc46c2689ea61b61d4",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-imagegen.git",
-        "commit": "373f487fc59ff8f724d10811812fcbfc9db309c5",
+        "commit": "0181fb4b99ffe593a14f4419dc7e65cc3451a838",
         "dirty": false
       }
     },
     {
+      "sha256": "182d07a2ed8f226bb9f37861bced2be8ecab00c1e67b423491324871b3ccf2d4",
+      "generation": "9fcbe7c9201d7a3fade777ce55fff77f392152dbb945d5306074ba85707a1afc",
       "id": "pal.interaction",
       "version": "0.1.1",
+      "package": "pal.interaction-0.1.1-win32-x64-136-9fcbe7c9201d.pal.tgz",
+      "packageName": "@pal-plugin/interaction",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "interaction",
-      "package": "pal.interaction-0.1.1-5c2d60d56294.moderax",
-      "sha256": "5c2d60d56294d59cf391301accf980666b7726baa9d0106d852b9a3c54c9dcca",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-interaction.git",
-        "commit": "346eef575a2af3c2d385243e8536c984a826efbd",
+        "commit": "5af6a51cb31e71e892bb2850d201a0e6e0f38358",
         "dirty": false
       }
     },
     {
+      "sha256": "11c90f73d145d44fee29a49eb0d92281ceb69287e1d06880c510b32138ab6e2e",
+      "generation": "8e6400c6fefe5f17da51de3e1ba7b3229e0bc804fe89d713bd494ecdb1b6f4e3",
       "id": "pal.notifications",
       "version": "0.1.1",
+      "package": "pal.notifications-0.1.1-win32-x64-136-8e6400c6fefe.pal.tgz",
+      "packageName": "@pal-plugin/notifications",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "notifications",
-      "package": "pal.notifications-0.1.1-48b87089a00f.moderax",
-      "sha256": "48b87089a00f4271e76830c1d2d09ff48370c11b7d953444595d321f5d4fa8ba",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-notifications.git",
-        "commit": "ec51b58d74f799811362284d8847111be6612ad3",
+        "commit": "759559bb44f7c9c92bbe7e86c4afff6756963726",
         "dirty": false
       }
     },
     {
+      "sha256": "6c00f3ab0f8aea2341c6d4cae8c3e0458217051b357c2f8727d24327c5e14a50",
+      "generation": "9c413eddb05ac131b33ef5e133b091993454b65b1a5ada4452d9d43843cb1baf",
       "id": "pal.pets",
       "version": "0.1.1",
+      "package": "pal.pets-0.1.1-win32-x64-136-9c413eddb05a.pal.tgz",
+      "packageName": "@pal-plugin/pets",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "pets",
-      "package": "pal.pets-0.1.1-83cfe7ad5537.moderax",
-      "sha256": "83cfe7ad55378b2f2ec3b11423a246bef2f9d5a9a8e966f96db65d8bcc73e8e9",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-pets.git",
-        "commit": "53e99c2147d855410dd543eefefe363d3188ec7e",
+        "commit": "e96f590479e1e965a89ddf881b491ba8e07120f7",
         "dirty": false
       }
     },
     {
+      "sha256": "9b98281a5468c36e6986e523c4497dd73690a6c76a9f9f1de74d1b073d0322f6",
+      "generation": "493a6c6af5b5fc50882d8cd04311596ad5ddd25bf78ac1db31cc51479afbd3bb",
       "id": "pal.prompt-manager",
       "version": "0.1.2",
+      "package": "pal.prompt-manager-0.1.2-win32-x64-136-493a6c6af5b5.pal.tgz",
+      "packageName": "@pal-plugin/prompt-manager",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "prompt-manager",
-      "package": "pal.prompt-manager-0.1.2-fba33e16a7b8.moderax",
-      "sha256": "fba33e16a7b855b660a896590dfc2b38c52311805eb1da7611cb0e391882fa93",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-prompt-manager.git",
-        "commit": "87a4b1c63376bee3c709a7481128ec8b2d1ef502",
+        "commit": "c447cba2891999a91e6bf8b9fb9ee62a409083db",
         "dirty": false
       }
     },
     {
+      "sha256": "13d9c1346b49575732060b039f327cbbcdcb24e960747fb1cb55cabeadc6b01b",
+      "generation": "15c434a5fd25387d60bd48dbb67f03fc75d531e81c1b03d2df0074dc7d11cb57",
       "id": "pal.search",
       "version": "0.2.1",
+      "package": "pal.search-0.2.1-win32-x64-136-15c434a5fd25.pal.tgz",
+      "packageName": "@pal-plugin/search",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "search",
-      "package": "pal.search-0.2.1-425763ced9c7.moderax",
-      "sha256": "425763ced9c795503bc85b999bf06cf7cdc52a3571f0c5ebacbf4bb5f66b9311",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-search.git",
-        "commit": "48ed6fa29219ae3b4b6ff1eb2e54b358fefb0cbf",
+        "commit": "56ff1726c3afc45c583c86c78215039c393d65f6",
         "dirty": false
       }
     },
     {
+      "sha256": "977065d2e18bcfb256b9e696f0e21885b182bebb0ddb59a633bda1e5cb81e3c4",
+      "generation": "15eac6f46626f6e8aa74ac7d6a6ef7cf9af4ca1d461c6d0f17867e371fba2535",
       "id": "pal.terminal",
       "version": "0.8.3",
+      "package": "pal.terminal-0.8.3-win32-x64-136-15eac6f46626.pal.tgz",
+      "packageName": "@pal-plugin/terminal",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "terminal",
-      "package": "pal.terminal-0.8.3-f4385b2b9efc.moderax",
-      "sha256": "f4385b2b9efc7db17a4e092d2e46eea44a9214e87e3fb4644cc4fc44fd878b1b",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
-        "commit": "2773b9156a192484b8bb4b31821a04aeeb399599",
+        "commit": "7ea417529334a121cbd0aef6cb75ac70207e2056",
         "dirty": false
       }
     },
     {
+      "sha256": "13611f712007139fa8d05bc7e8053954f6651b6ce4e4e2d4cf9b9df53f57b5bf",
+      "generation": "435417268f347a49d32523f559a9a7b57e1f1c98d6d877ee2f59da17db466818",
       "id": "pal.todo",
       "version": "0.1.1",
+      "package": "pal.todo-0.1.1-win32-x64-136-435417268f34.pal.tgz",
+      "packageName": "@pal-plugin/todo",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "todo",
-      "package": "pal.todo-0.1.1-86709ac87063.moderax",
-      "sha256": "86709ac870638b88915d96319af5bc9415206d6e56b6491a71e4f0b3a8e2e7d6",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-todo.git",
-        "commit": "1a8818ec70710a766e212319b6cead21dfeeb11b",
+        "commit": "430333fbcd93a9e86ea64a21aaa8a2f95602af6a",
         "dirty": false
       }
     },
     {
+      "sha256": "86c1b3a12a94a3aae1334c229b75906b3b3b0d131f89b18ff6a56fcdb3cf87ad",
+      "generation": "cd87839d02690ef8e00e79333476696ddbe5bc3bfda8478800e6f7eafcc48a0f",
       "id": "pal.usage",
       "version": "0.2.2",
+      "package": "pal.usage-0.2.2-win32-x64-136-cd87839d0269.pal.tgz",
+      "packageName": "@pal-plugin/usage",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "usage",
-      "package": "pal.usage-0.2.2-9f50ae69810c.moderax",
-      "sha256": "9f50ae69810cb509d5411de5825492b86e8b2a0e326b95f3072bf0ee5e978472",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-usage.git",
-        "commit": "930f3a22e9e27dc111e4e5b4630c024242ac2f27",
+        "commit": "125b3141021a982b1e8721b2dabdb10674f170bc",
         "dirty": false
       }
     },
     {
+      "sha256": "224fae86799ffc0c08d1651180701edbc49a44d94ac32b93d439769a7eca6f82",
+      "generation": "78b5d7fbef0179dc41ba8c61f14e4e8e9baf7679574edbee714110b1cf6c9768",
       "id": "pal.voice-input",
       "version": "0.1.1",
+      "package": "pal.voice-input-0.1.1-win32-x64-136-78b5d7fbef01.pal.tgz",
+      "packageName": "@pal-plugin/voice-input",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "voice-input",
-      "package": "pal.voice-input-0.1.1-c88061d88e8d.moderax",
-      "sha256": "c88061d88e8dd09bc10e5790d28d111bb90a9f71251817a83a229d14b3e0d76f",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-voice-input.git",
-        "commit": "d3f1d0f3d2dc9fd7fa62861225ed9feb486eab69",
+        "commit": "5893ec515e03123523efab7556eb968d76c78521",
         "dirty": false
       }
     },
     {
+      "sha256": "aa20f4cd2c1ea6e4d10e127651432f3402ed32ca3f5ccd1a8e1e163e00d3b695",
+      "generation": "ec3f0b1d6a61fd550d7a5398e94db0bef5090a6b696ef61c03ae8b835abe9a8c",
       "id": "pal.websearch",
       "version": "0.1.2",
+      "package": "pal.websearch-0.1.2-win32-x64-136-ec3f0b1d6a61.pal.tgz",
+      "packageName": "@pal-plugin/websearch",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
       "directory": "websearch",
-      "package": "pal.websearch-0.1.2-0aefd75d06fd.moderax",
-      "sha256": "0aefd75d06fdb7999d28e57512aab693f6ac77f11ebecbdcb7bc05909958a92c",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
-        "commit": "3cf93c1dd10e3f9c62f66883cab8668ca095c66f",
+        "commit": "fc79681d72da6df475d18084a581a0c9ae9a6167",
         "dirty": false
       }
     }

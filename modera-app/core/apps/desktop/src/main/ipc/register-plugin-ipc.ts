@@ -40,9 +40,9 @@ export function registerPluginIpc(
       marketService().configure(marketSourceSchema.parse(value)),
     ),
   );
-  ipcMain.handle("plugins:market:add-repository", (_event, input: unknown) =>
+  ipcMain.handle("plugins:market:add-package", (_event, input: unknown) =>
     hostIpcResult(() =>
-      marketService().addRepository(z.string().max(300).parse(input)),
+      marketService().addPackage(z.string().max(340).parse(input)),
     ),
   );
   ipcMain.handle("plugins:market:cancel-pending", () =>
@@ -64,12 +64,6 @@ export function registerPluginIpc(
     hostIpcResult(() =>
       marketService().confirmInstall(z.string().uuid().parse(input)),
     ),
-  );
-  ipcMain.handle("plugins:market:install", (_event, input: unknown) =>
-    hostIpcResult(() => {
-      const value = selection.parse(input);
-      return marketService().install(value.id, value.digest);
-    }),
   );
   ipcMain.handle("plugins:market:rollback", (_event, input: unknown) =>
     hostIpcResult(() => {
@@ -94,7 +88,7 @@ export function registerPluginIpc(
     hostIpcResult(async () => {
       const result = await dialog.showOpenDialog({
         properties: ["openFile"],
-        filters: [{ name: "Modera plugin", extensions: ["moderax"] }],
+        filters: [{ name: "PAL npm / offline plugin", extensions: ["tgz"] }],
       });
       if (!result.canceled && result.filePaths[0])
         await marketService().importFile(result.filePaths[0]);

@@ -1,8 +1,17 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { resolve, join, relative, isAbsolute } from "node:path";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  writeFile,
+  rm,
+  appendFile,
+} from "node:fs/promises";
+import { resolve, join, relative, isAbsolute, delimiter } from "node:path";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { gzipSync } from "node:zlib";
+import { c } from "tar";
 import { verifyBundledProduct } from "./bundled-product.mjs";
 
 if (!process.argv[2])
@@ -22,6 +31,7 @@ const unwrap = (value) => {
   return value?.ok === true ? value.value : value;
 };
 async function launch() {
+  const started = Date.now();
   const env = {
     ...process.env,
     MODERA_DATA_DIR: join(testRoot, "profile"),
@@ -36,12 +46,25 @@ async function launch() {
     "MODERA_TRUSTED_CORE_PLUGINS_DIR",
   ])
     delete env[key];
+  for (const key of Object.keys(env).filter(
+    (key) => key.toLowerCase() === "path",
+  ))
+    env[key] = env[key]
+      .split(delimiter)
+      .filter(
+        (directory) =>
+          !["node.exe", "node", "npm.cmd", "pnpm.cmd"].some((name) =>
+            existsSync(join(directory, name)),
+          ),
+      )
+      .join(delimiter);
   app = await electron.launch({
     executablePath: join(product, "Modera.exe"),
     cwd: testRoot,
     env,
   });
   app.process().stderr?.on("data", (data) => {
+    void appendFile(join(evidence, "runtime-stderr.log"), data).catch(() => {});
     if (
       /ReferenceError|ERR_MODULE_NOT_FOUND|UnhandledPromiseRejection/.test(
         String(data),
@@ -49,7 +72,8 @@ async function launch() {
     )
       errors.push(String(data));
   });
-  page = await app.firstWindow();
+  page = await app.firstWindow({ timeout: 180000 });
+  result.steps.push(`First window after ${Date.now() - started} ms`);
   await page.waitForFunction(() => !!window.modera?.userAccounts);
   await page.evaluate(async () => {
     const session = await window.modera.userAccounts.session();
@@ -142,24 +166,38 @@ try {
     permissions: [],
     declarations: {},
   };
-  const bytes = gzipSync(
+  const fixtureRoot = join(testRoot, "npm-fixture");
+  await mkdir(join(fixtureRoot, "package/dist"), { recursive: true });
+  await writeFile(
+    join(fixtureRoot, "package/package.json"),
     JSON.stringify({
-      format: 1,
-      compatibility: {
-        minHostVersion: "0.1.0",
-        maxHostVersion: "1.0.0",
-        platforms: ["any"],
-      },
-      files: {
-        "plugin.json": Buffer.from(JSON.stringify(manifest)).toString("base64"),
-        "dist/index.cjs": Buffer.from("exports.activate=()=>({});").toString(
-          "base64",
-        ),
+      name: "pal-delivery-fixture",
+      version: "1.0.0",
+      type: "commonjs",
+      exports: "./dist/index.cjs",
+      pal: {
+        id,
+        apiVersion: 1,
+        runtime: "node",
+        manifest: "./pal-manifest.json",
       },
     }),
   );
-  const fixture = join(testRoot, "delivery.moderax");
-  await writeFile(fixture, bytes);
+  await writeFile(
+    join(fixtureRoot, "package/pal-manifest.json"),
+    JSON.stringify({
+      title: manifest.name,
+      permissions: [],
+      declarations: {},
+      activationScope: "global",
+    }),
+  );
+  await writeFile(
+    join(fixtureRoot, "package/dist/index.cjs"),
+    "exports.activate=()=>({});",
+  );
+  const fixture = join(testRoot, "delivery.tgz");
+  await c({ file: fixture, gzip: true, cwd: fixtureRoot }, ["package"]);
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,

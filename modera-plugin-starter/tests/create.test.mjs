@@ -17,9 +17,12 @@ test("creates an independent package and never overwrites an existing target", a
       await readFile(join(target, "package.json"), "utf8"),
     );
     const manifest = JSON.parse(
-      await readFile(join(target, "plugin.json"), "utf8"),
+      await readFile(join(target, "pal-manifest.json"), "utf8"),
     );
-    assert.equal(manifest.id, "author.example");
+    assert.equal(pkg.pal.id, "author.example");
+    assert.equal(pkg.exports, "./dist/index.cjs");
+    assert.equal(manifest.id, undefined);
+    assert.equal(pkg.scripts.release, "npm publish");
     assert.equal(manifest.activationScope, "scoped");
     assert.equal(pkg.scripts.pack, "modera-plugin pack .");
     assert.equal(pkg.scripts.dev, "node tools/modera-dev.mjs");
@@ -62,7 +65,7 @@ test("derives publisher namespace from the chosen GitHub repository", async () =
   const root = await mkdtemp(join(tmpdir(), "modera-owner-"));
   try {
     for (const [name, repository, id] of [
-      ["plugin-search", "modera-ai/plugin-search", "modera.search"],
+      ["plugin-search", "modera-ai/plugin-search", "modera-ai.search"],
       ["plugin-chat", "SomeAuthor/plugin-chat", "someauthor.chat"],
     ]) {
       const target = join(root, name);
@@ -72,7 +75,7 @@ test("derives publisher namespace from the chosen GitHub repository", async () =
         { stdio: "pipe" },
       );
       assert.equal(
-        JSON.parse(await readFile(join(target, "plugin.json"), "utf8")).id,
+        JSON.parse(await readFile(join(target, "package.json"), "utf8")).pal.id,
         id,
       );
     }

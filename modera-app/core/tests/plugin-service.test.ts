@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import {
   mkdtemp,
   mkdir,
@@ -46,7 +47,7 @@ async function setup(
     ],
     ...(activationScope ? { activationScope } : {}),
   };
-  await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));
+  await writePluginPackage(directory, manifest);
   await writeFile(
     join(directory, "index.cjs"),
     "exports.activate = async () => ({tools: [{definition: {id:'local_echo',title:'Echo',description:'Echo',inputSchema:{type:'object'},requiredPermissions:[]}, execute:async x=>x}]});",
@@ -212,10 +213,7 @@ describe("local plugin service", () => {
     const { root, directory, manifest, service, projects } = await setup();
     await service.importDirectory(directory);
     await service.close();
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({ ...manifest, id: "example.renamed" }),
-    );
+    await writePluginPackage(directory, { ...manifest, id: "example.renamed" });
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
@@ -234,7 +232,7 @@ describe("local plugin service", () => {
         await readFile(join(root, "prefs.json"), "utf8"),
       );
       expect(prefs.installed).toEqual([]);
-      expect(await stat(join(directory, "plugin.json"))).toBeDefined();
+      expect(await stat(join(directory, "package.json"))).toBeDefined();
     } finally {
       await reopened.close();
     }
@@ -244,10 +242,7 @@ describe("local plugin service", () => {
     await service.importDirectory(directory);
     await service.setEnabled("example.local", null, true);
     await service.close();
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({ ...manifest, id: "example.renamed" }),
-    );
+    await writePluginPackage(directory, { ...manifest, id: "example.renamed" });
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
@@ -286,7 +281,7 @@ describe("local plugin service", () => {
     const plugins = join(root, "catalog");
     const broken = join(plugins, "broken-plugin");
     await mkdir(broken, { recursive: true });
-    await writeFile(join(broken, "plugin.json"), "{broken");
+    await writeFile(join(broken, "package.json"), "{broken");
     const service = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
@@ -758,15 +753,12 @@ describe("local plugin service", () => {
   });
   it("retries deferred config cleanup and blocks reinstall until it finishes", async () => {
     const { root, directory, manifest, service, projects } = await setup();
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({
-        ...manifest,
-        config: {
-          greeting: { type: "string", title: "Greeting", default: "hello" },
-        },
-      }),
-    );
+    await writePluginPackage(directory, {
+      ...manifest,
+      config: {
+        greeting: { type: "string", title: "Greeting", default: "hello" },
+      },
+    });
     await service.importDirectory(directory);
     await service.updateConfig({
       id: "example.local",
@@ -840,18 +832,15 @@ describe("local plugin service", () => {
     const other = join(root, "other");
     await mkdir(core, { recursive: true });
     await mkdir(other);
-    await writeFile(
-      join(core, "plugin.json"),
-      JSON.stringify({
-        declarations: {},
-        apiVersion: 1,
-        id: "example.core",
-        name: "Core",
-        version: "1.0.0",
-        main: "index.cjs",
-        permissions: ["pal.fs.read"],
-      }),
-    );
+    await writePluginPackage(core, {
+      declarations: {},
+      apiVersion: 1,
+      id: "example.core",
+      name: "Core",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: ["pal.fs.read"],
+    });
     await writeFile(
       join(core, "index.cjs"),
       "exports.activate = async () => ({});",
@@ -898,7 +887,10 @@ describe("local plugin service", () => {
       expect(
         JSON.parse(await readFile(join(root, "trusted.json"), "utf8"))
           .installed,
-      ).toEqual([]);
+      ).toHaveLength(1);
+      expect(trusted.list("project").errors).toEqual([
+        expect.objectContaining({ id: "example.core" }),
+      ]);
       expect(unmatched.list("project").plugins[0]).toMatchObject({
         granted: false,
         pendingGrant: true,
@@ -976,20 +968,19 @@ describe("local plugin service", () => {
       "already installed",
     );
     const source = await localPluginSource(directory);
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({ ...manifest, name: "Changed" }),
-    );
-    await expect(source.load()).rejects.toThrow("Manifest changed");
+    await writePluginPackage(directory, { ...manifest, name: "Changed" });
+    await expect(source.load()).rejects.toThrow("Plugin declaration changed");
     await writeFile(
       join(root, "outside.cjs"),
       "exports.activate = async()=>{}",
     );
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({ ...manifest, main: "../outside.cjs" }),
+    await writePluginPackage(directory, {
+      ...manifest,
+      main: "../outside.cjs",
+    });
+    await expect(localPluginSource(directory)).rejects.toThrow(
+      "package resource path",
     );
-    await expect(localPluginSource(directory)).rejects.toThrow("inside");
   });
 });
 
@@ -1092,10 +1083,7 @@ describe("development plugin overrides", () => {
     async function candidate(name: string, broken = false) {
       const folder = join(root, name);
       await mkdir(folder);
-      await writeFile(
-        join(folder, "plugin.json"),
-        JSON.stringify({ ...manifest, name, tools: [] }),
-      );
+      await writePluginPackage(folder, { ...manifest, name, tools: [] });
       await writeFile(
         join(folder, "index.cjs"),
         broken

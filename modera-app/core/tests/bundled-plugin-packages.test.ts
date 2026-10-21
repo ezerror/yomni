@@ -2,9 +2,10 @@ import { it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { offlineFixture } from "./fixtures/offline-package.mjs";
+import { readPluginManifest } from "./fixtures/plugin-package";
+import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
 import { fileURLToPath } from "node:url";
-import { digest } from "../apps/desktop/src/main/plugins/plugin-package";
 import { unpackBundledPlugins } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
 
 it("ships the browser package and enables it in the default profile", async () => {
@@ -25,14 +26,13 @@ it("ships the browser package and enables it in the default profile", async () =
     join(packages, "../../artifacts/bundled-plugins"),
     "0.1.0",
     ["pal.browser"],
+    inventoryRuntime(lock),
   );
-  const manifest = JSON.parse(
-    await readFile(join(root, "browser/plugin.json"), "utf8"),
-  );
+  const manifest = readPluginManifest(join(root, "browser"));
   expect(manifest.id).toBe("pal.browser");
   expect(manifest.version).toBe("0.1.2");
   expect(
-    manifest.tools.some(
+    manifest.tools?.some(
       (tool: { id: string }) => tool.id === "browser_navigate",
     ),
   ).toBe(true);
@@ -48,50 +48,23 @@ async function fixture(
   const packages = join(root, "packages"),
     cache = join(root, "cache");
   await mkdir(packages);
-  const manifest = {
-    apiVersion: 1,
-    id: "modera.test",
-    name: "Test",
-    version: "1.0.0",
-    main: "dist/index.cjs",
-    permissions: [],
-    frontends: { panel: { root: "dist/ui", entry: "index.html" } },
-  };
-  const files = Object.fromEntries(
-    Object.entries({
-      "plugin.json": JSON.stringify(manifest),
-      "dist/index.cjs":
-        "throw new Error('must never execute during extraction');",
+  const { bytes, entry } = await offlineFixture(
+    {
+      id: "example.test",
+      version: "1.0.0",
+      frontends: { panel: { root: "dist/ui", entry: "index.html" } },
+    },
+    {
       "dist/ui/index.html": "<main>test</main>",
       "dist/binary.wasm": Buffer.from([0, 255, 128, 1]),
-    }).map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]),
+    },
   );
-  const bytes = gzipSync(
-    JSON.stringify({
-      format: 1,
-      compatibility: {
-        minHostVersion: "0.1.0",
-        maxHostVersion: "0.2.0",
-        platforms: ["any"],
-      },
-      files,
-    }),
-  );
-  await writeFile(join(packages, "test.moderax"), bytes);
+  entry.directory = "test";
+  entry.package = "test.pal.tgz";
+  await writeFile(join(packages, entry.package), bytes);
   await writeFile(
     join(packages, "lock.json"),
-    JSON.stringify({
-      format: 1,
-      plugins: [
-        {
-          id: "modera.test",
-          version: "1.0.0",
-          directory: "test",
-          package: "test.moderax",
-          sha256: digest(bytes),
-        },
-      ],
-    }),
+    JSON.stringify({ format: 2, plugins: [entry] }),
   );
   try {
     await run(root, packages, cache);
@@ -111,7 +84,7 @@ it("extracts binary assets without evaluating code and safely reuses the immutab
 
 it("rejects modified package bytes before extraction", () =>
   fixture(async (_root, packages, cache) => {
-    await writeFile(join(packages, "test.moderax"), "tampered");
+    await writeFile(join(packages, "test.pal.tgz"), "tampered");
     await expect(
       unpackBundledPlugins(packages, cache, "0.1.0"),
     ).rejects.toThrow("digest mismatch");
@@ -120,10 +93,10 @@ it("rejects modified package bytes before extraction", () =>
 it("rejects unknown selections, mismatched identities and incompatible hosts", () =>
   fixture(async (_root, packages, cache) => {
     await expect(
-      unpackBundledPlugins(packages, cache, "0.1.0", ["modera.missing"]),
+      unpackBundledPlugins(packages, cache, "0.1.0", ["example.missing"]),
     ).rejects.toThrow("is missing");
     await expect(
-      unpackBundledPlugins(packages, cache, "0.2.0"),
+      unpackBundledPlugins(packages, cache, "0.0.1"),
     ).rejects.toThrow("Incompatible");
     const lock = JSON.parse(
       await readFile(join(packages, "lock.json"), "utf8"),
@@ -132,7 +105,7 @@ it("rejects unknown selections, mismatched identities and incompatible hosts", (
     await writeFile(join(packages, "lock.json"), JSON.stringify(lock));
     await expect(
       unpackBundledPlugins(packages, cache, "0.1.0"),
-    ).rejects.toThrow("identity mismatch");
+    ).rejects.toThrow("identity/preparation mismatch");
   }));
 
 it("rejects unsafe inventory paths and duplicate plugin IDs", () =>
@@ -149,7 +122,7 @@ it("rejects unsafe inventory paths and duplicate plugin IDs", () =>
     lock.plugins.push({
       ...lock.plugins[0],
       directory: "other",
-      package: "other.moderax",
+      package: "other.pal.tgz",
     });
     await writeFile(join(packages, "lock.json"), JSON.stringify(lock));
     await expect(

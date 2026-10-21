@@ -46,6 +46,7 @@ export function planPluginInstallWorkspace(
     ignoreScripts: true,
     autoInstallPeers: false,
     strictPeerDependencies: true,
+    engineStrict: true,
     nodeLinker: "isolated",
     hoist: false,
     packageImportMethod: "copy",

@@ -17,8 +17,8 @@
     "build": "node core/tools/host-command.mjs build",
     "typecheck": "tsc --noEmit",
     "boundary": "node core/tools/boundary-check.mjs",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node core/tools/test-host.mjs",
+    "test:watch": "node core/tools/test-host.mjs --watch",
     "test:desktop": "npm run build:product && node core/tests/desktop/chat.e2e.mjs",
     "test:git-panel": "node core/tests/desktop/git-panel-mount.e2e.mjs",
     "test:git-panel-host": "node core/tests/desktop/git-panel-host.e2e.mjs",
@@ -56,7 +56,6 @@
     "@lobehub/icons-static-svg": "^1.95.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@modera/ui": "file:../modera-ui",
-    "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.0.3",
     "dompurify": "^3.4.16",
@@ -72,7 +71,6 @@
     "node-pty": "^1.1.0",
     "pdfjs-dist": "6.4.299",
     "pnpm": "11.28.5",
-    "puppeteer-core": "25.10.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-i18next": "^17.0.13",
@@ -105,7 +103,8 @@
     "prettier": "^3.9.6",
     "typescript": "^5.9.2",
     "vite": "^7.1.4",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "puppeteer-core": "25.10.0"
   },
   "productName": "Modera",
   "license": "GPL-3.0-only"

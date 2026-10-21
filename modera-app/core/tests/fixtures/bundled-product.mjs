@@ -1,5 +1,4 @@
-import { gzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { offlineFixture } from "./offline-package.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -18,46 +17,8 @@ export async function productFixture(
     join(resources, "config"),
   ])
     await mkdir(path, { recursive: true });
-  const bytes = gzipSync(
-    JSON.stringify({
-      format: 1,
-      compatibility: {
-        minHostVersion: "0.1.0",
-        maxHostVersion: "1.0.0",
-        platforms: ["any"],
-      },
-      files: {
-        "plugin.json": Buffer.from(
-          JSON.stringify({
-            apiVersion: 1,
-            id: "pal.fixture",
-            name: "Fixture",
-            version: "0.1.0",
-            main: "dist/index.cjs",
-            permissions: [],
-            declarations: {},
-          }),
-        ).toString("base64"),
-        "dist/index.cjs": Buffer.from("exports.activate=()=>({});").toString(
-          "base64",
-        ),
-      },
-    }),
-  );
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const entry = {
-    id: "pal.fixture",
-    directory: "fixture",
-    version: "0.1.0",
-    package: `pal.fixture-0.1.0-${sha256.slice(0, 12)}.moderax`,
-    sha256,
-    source: {
-      repository: "example/plugin-fixture",
-      commit: "a".repeat(40),
-      dirty: false,
-    },
-  };
-  const lock = { format: 1, plugins: [entry] };
+  const { bytes, entry } = await offlineFixture();
+  const lock = { format: 2, plugins: [entry] };
   const config = {
     version: 1,
     profiles: {

@@ -9,7 +9,9 @@ process.once(
     let runtime: PluginRuntime | undefined;
     let failure: string | undefined;
     try {
-      const source = await localPluginSource(input.artifact, input.digest);
+      const source = await localPluginSource(input.artifact, {
+        revision: input.digest,
+      });
       const id = source.manifest.id;
       runtime = new PluginRuntime(
         new ToolRegistry(),

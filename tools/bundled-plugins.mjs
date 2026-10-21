@@ -1,29 +1,18 @@
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  mkdir,
-  readFile,
-  writeFile,
-  readdir,
-  lstat,
-  rename,
-  rm,
-} from "node:fs/promises";
-import { gzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(workspace, "modera-app");
 export const packageRoot = join(app, "core/plugin-packages");
-const hostRequire = createRequire(join(app, "package.json"));
+const require = createRequire(join(app, "package.json"));
 let api;
 export async function packageApi() {
   if (!api) {
     const output = join(app, `artifacts/package-tools/api-${process.pid}.cjs`);
     await mkdir(dirname(output), { recursive: true });
-    await hostRequire("esbuild").build({
+    await require("esbuild").build({
       entryPoints: [
         join(
           app,
@@ -35,150 +24,115 @@ export async function packageApi() {
       platform: "node",
       format: "cjs",
       packages: "external",
+      tsconfig: join(app, "tsconfig.json"),
       logLevel: "silent",
     });
-    api = hostRequire(output);
+    api = require(output);
   }
   return api;
 }
-
+export function inventoryRuntime(lock, ids) {
+  const selected = ids
+    ? lock.plugins.filter((x) => ids.includes(x.id))
+    : lock.plugins;
+  if (!selected.length) throw new Error("Empty plugin inventory");
+  const { platform, arch, modules } = selected[0];
+  if (
+    selected.some(
+      (x) =>
+        x.platform !== platform || x.arch !== arch || x.modules !== modules,
+    )
+  )
+    throw new Error("Mixed target runtime inventory");
+  return { platform, arch, modules };
+}
+/** Tooling verifies the recorded target without claiming to execute it on this Node runtime. */
 export async function prepareBundledPlugins(
   ids,
   cache = join(app, "artifacts/bundled-plugins"),
 ) {
-  const { unpackBundledPlugins } = await packageApi();
-  const host = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
-  return unpackBundledPlugins(packageRoot, cache, host.version, ids);
+  const { readBundledPluginLock, unpackBundledPlugins } = await packageApi(),
+    lock = await readBundledPluginLock(packageRoot),
+    host = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
+  return unpackBundledPlugins(
+    packageRoot,
+    cache,
+    host.version,
+    ids,
+    inventoryRuntime(lock, ids),
+  );
 }
-
-/** Package already-built resources. Source directories and package scripts are never included. */
+/** Standard npm pack -> target Electron pnpm preparation -> complete offline tree. */
 export async function syncBundledPlugin(directory, source) {
-  const manifest = JSON.parse(
-    await readFile(join(directory, "plugin.json"), "utf8"),
+  const pkg = JSON.parse(
+    await readFile(join(directory, "package.json"), "utf8"),
   );
-  const name = manifest.id.replace(/^(?:modera|pal)\./, "");
-  if (
-    !/^[a-z0-9][a-z0-9-]*$/.test(name) ||
-    !/^(?:modera|pal)\./.test(manifest.id)
-  )
-    throw new Error("Invalid bundled plugin identity");
-  const roots = new Set([
-    "plugin.json",
-    "dist",
-    "LICENSE",
-    "NOTICE",
-    ...Object.values(manifest.frontends ?? {}).map((item) => item.root),
-    ...Object.values(manifest.hostRenderers ?? {}).map((item) => item.root),
-  ]);
-  const files = Object.create(null);
-  for (const path of roots) {
-    if (
-      typeof path !== "string" ||
-      path
-        .split("/")
-        .some(
-          (part) =>
-            !/^[a-zA-Z0-9_.-]+$/.test(part) ||
-            [".", "..", "src", "tests", "vendor", "node_modules"].includes(
-              part,
-            ),
-        )
-    )
-      throw new Error(`Invalid bundled runtime resource root: ${path}`);
-  }
-  async function collect(path) {
-    const stat = await lstat(join(directory, path)).catch((error) => {
-      if (error.code !== "ENOENT" || !["LICENSE", "NOTICE"].includes(path))
-        throw error;
-    });
-    if (!stat) return;
-    if (stat.isSymbolicLink())
-      throw new Error(`Package links are forbidden: ${path}`);
-    if (stat.isDirectory())
-      for (const name of (await readdir(join(directory, path))).sort())
-        await collect(`${path}/${name}`);
-    else if (stat.isFile())
-      files[path] = (await readFile(join(directory, path))).toString("base64");
-    else throw new Error(`Invalid resource: ${path}`);
-  }
-  for (const path of roots)
-    if (
-      ![...roots].some(
-        (parent) => path !== parent && path.startsWith(parent + "/"),
-      )
-    )
-      await collect(path);
-  const bytes = gzipSync(
-    JSON.stringify({
-      format: 1,
-      compatibility: {
-        minHostVersion: "0.1.0",
-        maxHostVersion: "0.2.0",
-        platforms: ["any"],
-      },
-      files,
-    }),
-    { level: 9 },
+  const tools = join(app, "core/packages/plugin-build/dist");
+  const out = join(app, "release/plugin-npm");
+  await mkdir(out, { recursive: true });
+  execFileSync(
+    process.execPath,
+    [join(tools, "package.mjs"), "pack", directory, "--out", out],
+    { cwd: app, stdio: "inherit", windowsHide: true },
   );
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const packageName = `${manifest.id}-${manifest.version}-${sha256.slice(0, 12)}.moderax`;
-  await mkdir(packageRoot, { recursive: true });
-  const lockfile = join(packageRoot, "lock.json");
-  const lock = await readFile(lockfile, "utf8")
-    .then(JSON.parse)
-    .catch((error) => {
-      if (error.code !== "ENOENT") throw error;
-      return { format: 1, plugins: [] };
-    });
-  // The locked directory identifies the bundled position across an explicit ID rename.
-  const replaces = (item) => item.id === manifest.id || item.directory === name;
-  const old = lock.plugins.find(replaces);
-  const entry = {
-    id: manifest.id,
-    version: manifest.version,
-    directory: name,
-    package: packageName,
-    sha256,
-    source,
-  };
-  const next = {
-    format: 1,
-    plugins: [...lock.plugins.filter((item) => !replaces(item)), entry].sort(
-      (a, b) => a.id.localeCompare(b.id),
-    ),
-  };
-  // Validate using the host decoder before updating the tracked inventory.
-  const { decodePackage } = await importPackageDecoder();
-  decodePackage(bytes);
-  await writeFile(join(packageRoot, packageName), bytes);
-  await writeFile(lockfile + ".tmp", JSON.stringify(next, null, 2) + "\n");
-  await rename(lockfile + ".tmp", lockfile);
-  if (old && old.package !== packageName)
-    await rm(join(packageRoot, old.package));
-  return entry;
-}
-
-async function importPackageDecoder() {
-  const output = join(
-    app,
-    `artifacts/package-tools/decoder-${process.pid}.cjs`,
-  );
-  await mkdir(dirname(output), { recursive: true });
-  await hostRequire("esbuild").build({
-    entryPoints: [
-      join(app, "core/apps/desktop/src/main/plugins/plugin-package.ts"),
-    ],
-    outfile: output,
+  const compiler = join(app, "artifacts/package-tools/prepare.cjs");
+  await mkdir(dirname(compiler), { recursive: true });
+  await require("esbuild").build({
+    entryPoints: [join(app, "core/tools/plugin-build/prepare-offline.ts")],
+    outfile: compiler,
     bundle: true,
     platform: "node",
     format: "cjs",
     packages: "external",
-    logLevel: "silent",
+    tsconfig: join(app, "tsconfig.json"),
+    logLevel: "error",
   });
-  delete hostRequire.cache?.[output];
-  return hostRequire(output);
+  const resultFile = join(
+    app,
+    `artifacts/package-tools/result-${process.pid}.json`,
+  );
+  const archive = join(
+    out,
+    `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`,
+  );
+  execFileSync(
+    require("electron"),
+    [
+      compiler,
+      archive,
+      join(app, "artifacts/plugin-installations"),
+      packageRoot,
+      resultFile,
+    ],
+    {
+      cwd: app,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: "inherit",
+      windowsHide: true,
+      timeout: 360000,
+    },
+  );
+  const prepared = JSON.parse(await readFile(resultFile, "utf8"));
+  const name = pkg.pal.id.replace(/^pal\./, "");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name))
+    throw new Error("Invalid first-party source identity");
+  const entry = { ...prepared, directory: name, source };
+  const { readBundledPluginLock } = await packageApi(),
+    lock = await readBundledPluginLock(packageRoot),
+    old = lock.plugins.find((x) => x.id === entry.id);
+  const next = {
+    format: 2,
+    plugins: [...lock.plugins.filter((x) => x.id !== entry.id), entry].sort(
+      (a, b) => a.id.localeCompare(b.id),
+    ),
+  };
+  const pending = join(packageRoot, `lock-${process.pid}.pending`);
+  await writeFile(pending, JSON.stringify(next, null, 2) + "\n");
+  await rename(pending, join(packageRoot, "lock.json"));
+  if (old && old.package !== entry.package)
+    await rm(join(packageRoot, old.package));
+  return entry;
 }
-
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
@@ -187,37 +141,20 @@ if (
   if (command === "verify") console.log(await prepareBundledPlugins());
   else if (command === "sync") {
     if (!names.length)
-      throw new Error(
-        "Usage: npm run sync:plugins -- <plugin-name> [...names]",
-      );
+      throw new Error("Usage: npm run sync:plugins -- <name> [...names]");
     const { resolvePlugin } = await import("./plugin-dev.mjs");
     for (const name of names) {
-      const directory = resolvePlugin(name, workspace);
-      const npm = process.env.npm_execpath;
-      if (!npm) throw new Error("Run through npm run sync:plugins");
-      execFileSync(process.execPath, [npm, "run", "build"], {
-        cwd: directory,
-        stdio: "inherit",
-        windowsHide: true,
-      });
-      const commit = execFileSync(
-        "git",
-        ["-C", directory, "rev-parse", "HEAD"],
-        { encoding: "utf8" },
-      ).trim();
-      const dirty = !!execFileSync(
-        "git",
-        ["-C", directory, "status", "--porcelain"],
-        { encoding: "utf8" },
-      ).trim();
-      const repository = execFileSync(
-        "git",
-        ["-C", directory, "remote", "get-url", "origin"],
-        { encoding: "utf8" },
-      ).trim();
-      console.log(
-        await syncBundledPlugin(directory, { repository, commit, dirty }),
-      );
+      const directory = resolvePlugin(name, workspace),
+        git = (args) =>
+          execFileSync("git", ["-C", directory, ...args], {
+            encoding: "utf8",
+          }).trim();
+      const source = {
+        repository: git(["remote", "get-url", "origin"]),
+        commit: git(["rev-parse", "HEAD"]),
+        dirty: !!git(["status", "--porcelain"]),
+      };
+      console.log(await syncBundledPlugin(directory, source));
     }
     console.log(await prepareBundledPlugins());
   } else throw new Error("Expected verify or sync");

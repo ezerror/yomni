@@ -35,8 +35,8 @@ export const pluginMarketApi = {
     unwrap(window.modera.plugins.market.planInstall(...args)),
   confirmInstall: (...args: Parameters<Market["confirmInstall"]>) =>
     unwrap(window.modera.plugins.market.confirmInstall(...args)),
-  addRepository: (...args: Parameters<Market["addRepository"]>) =>
-    unwrap(window.modera.plugins.market.addRepository(...args)),
+  addPackage: (...args: Parameters<Market["addPackage"]>) =>
+    unwrap(window.modera.plugins.market.addPackage(...args)),
   checkUpdates: () => unwrap(window.modera.plugins.market.checkUpdates()),
   cancelPending: () => unwrap(window.modera.plugins.market.cancelPending()),
   importPackage: () => unwrap(window.modera.plugins.market.importPackage()),
@@ -44,8 +44,6 @@ export const pluginMarketApi = {
     unwrap(window.modera.plugins.market.versions(...args)),
   configure: (...args: Parameters<Market["configure"]>) =>
     unwrap(window.modera.plugins.market.configure(...args)),
-  install: (...args: Parameters<Market["install"]>) =>
-    unwrap(window.modera.plugins.market.install(...args)),
   rollback: (...args: Parameters<Market["rollback"]>) =>
     unwrap(window.modera.plugins.market.rollback(...args)),
 };

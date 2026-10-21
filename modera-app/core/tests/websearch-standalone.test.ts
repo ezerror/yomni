@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";
 import { build } from "esbuild";
@@ -23,7 +24,7 @@ it("loads independently without Puppeteer installed and renders historical searc
       path.includes("apps/desktop"),
     ),
   ).toBe(false);
-  await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+  await writePluginPackage(root, manifest);
   const source = await localPluginSource(root);
   const module = await source.load();
   try {

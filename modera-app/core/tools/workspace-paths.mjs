@@ -1,19 +1,13 @@
 import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
 import { resolve, join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-const workspace = fileURLToPath(new URL("../../../", import.meta.url));
+import { examplesRoot, pluginSourcesRoot } from "./workspace-roots.mjs";
+export { examplesRoot, pluginSourcesRoot };
 export const pluginsRoot = process.env.MODERA_PLUGINS_DIR
   ? resolve(process.env.MODERA_PLUGINS_DIR)
   : await (
       await import("../../../tools/bundled-plugins.mjs")
     ).prepareBundledPlugins();
-export const examplesRoot = process.env.MODERA_EXAMPLES_DIR
-  ? resolve(process.env.MODERA_EXAMPLES_DIR)
-  : join(workspace, "modera-plugin-starter/examples");
-export const pluginSourcesRoot = process.env.MODERA_PLUGIN_SOURCES_DIR
-  ? resolve(process.env.MODERA_PLUGIN_SOURCES_DIR)
-  : resolve(workspace, "../plugins");
 export function pluginSourcePath(name, ...parts) {
   return join(pluginSourceDirectory(pluginSourcesRoot, name), ...parts);
 }

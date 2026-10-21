@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { parsePluginManifest } from "../packages/plugin-host/src/manifest";
 import { lightweightModule } from "../packages/plugin-host/src/lightweight";
 import { readDirectoryMetadata as readWorkspaceDirectory } from "../apps/desktop/src/main/plugins/files/directory-metadata";
-import { gzipSync } from "node:zlib";
-import { decodePackage } from "../apps/desktop/src/main/plugins/plugin-package";
+import { writePluginPackage } from "./fixtures/plugin-package";
+import { inspectPluginPackage } from "../apps/desktop/src/main/plugins/packages/inspect-package";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 
 const declaration = {
@@ -36,29 +36,20 @@ it("registers a frontend-only panel without evaluating backend code", async () =
     parsePluginManifest({ ...declaration, lightweight: undefined }),
   ).toThrow();
 });
-it("validates frontend-only installed packages and their required assets", () => {
-  const files = {
-    "plugin.json": Buffer.from(JSON.stringify(declaration)).toString("base64"),
-    "ui/index.html": Buffer.from("<main>Panel</main>").toString("base64"),
-  };
-  const pack = (value: Record<string, string>) =>
-    gzipSync(
-      JSON.stringify({
-        format: 1,
-        compatibility: {
-          minHostVersion: "0.1.0",
-          maxHostVersion: "999999.0.0",
-          platforms: ["any"],
-        },
-        files: value,
-      }),
-    );
-  expect(decodePackage(pack(files)).manifest.lightweight?.frontend).toBe(
-    "main",
-  );
-  expect(() =>
-    decodePackage(pack({ "plugin.json": files["plugin.json"] })),
-  ).toThrow("Missing frontend entry");
+it("validates frontend-only npm packages and their required assets", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-frontend-package-"));
+  try {
+    await writePluginPackage(root, { ...declaration, version: "1.0.0" });
+    await mkdir(join(root, "ui"));
+    await writeFile(join(root, "ui/index.html"), "<main>Panel</main>");
+    expect(
+      (await inspectPluginPackage(root)).manifest.lightweight?.frontend,
+    ).toBe("main");
+    await rm(join(root, "ui/index.html"));
+    await expect(inspectPluginPackage(root)).rejects.toThrow();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 it("preserves project binding in panel descriptors and rejects it on other slots", async () => {
   const contribution = (await lightweightModule(

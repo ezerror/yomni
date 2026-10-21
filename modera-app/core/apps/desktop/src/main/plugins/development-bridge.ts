@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { samePluginApproval, type PluginManifest } from "@modera/contracts";
 import { localPluginSource } from "./local-plugin-source";
-import { readPackageTree, treeDigest } from "./plugin-package";
+import { developmentPackageDigest } from "./packages/development-package";
 import type { PluginService } from "./plugin-service";
 
 /** Loopback-only development transport. Production must never create this listener. */
@@ -94,11 +94,9 @@ export async function startDevelopmentBridge(options: {
           throw new Error("Invalid deployment");
         const sources = await Promise.all(
           input.directories.map(async (directory) =>
-            localPluginSource(
-              directory,
-              undefined,
-              treeDigest(await readPackageTree(directory)),
-            ),
+            localPluginSource(directory, {
+              development: await developmentPackageDigest(directory),
+            }),
           ),
         );
         const changed = sources.filter((source) => {

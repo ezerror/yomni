@@ -140,6 +140,9 @@ it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () =
   const process = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: globalThis.process.execPath,
+    env: globalThis.process.versions.electron
+      ? { ELECTRON_RUN_AS_NODE: "1" }
+      : {},
     args: ["-e", "process.stdout.write('中文');process.stderr.write('err')"],
     cwd: f.root,
   })) as ProcessSnapshot;
@@ -258,6 +261,9 @@ it("operation cancellation reclaims a real pipe and re-enable cannot recover it"
   const resource = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: process.execPath,
+    env: globalThis.process.versions.electron
+      ? { ELECTRON_RUN_AS_NODE: "1" }
+      : {},
     args: ["-e", "setInterval(()=>{},1000)"],
     cwd: f.root,
   })) as ProcessSnapshot;
@@ -296,12 +302,18 @@ it("rejects an outside directory and preserves high-volume incremental pipe outp
     f.call("pal.process.start", {
       mode: "pipe",
       executable: process.execPath,
+      env: globalThis.process.versions.electron
+        ? { ELECTRON_RUN_AS_NODE: "1" }
+        : {},
       cwd: tmpdir(),
     }),
   ).rejects.toThrow("not authorized");
   const resource = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: process.execPath,
+    env: globalThis.process.versions.electron
+      ? { ELECTRON_RUN_AS_NODE: "1" }
+      : {},
     args: [
       "-e",
       "process.stdout.write('x'.repeat(4300000));process.stdout.write('TAIL')",

@@ -14,11 +14,13 @@ export async function corePluginDirectories(
   const entries = await readdir(pluginsRoot, { withFileTypes: true });
   const byId = new Map();
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     try {
-      const manifest = JSON.parse(
-        await readFile(join(pluginsRoot, entry.name, "plugin.json"), "utf8"),
+      const metadata = JSON.parse(
+        await readFile(join(pluginsRoot, entry.name, "package.json"), "utf8"),
       );
+      if (!metadata.pal) continue;
+      const manifest = { id: metadata.pal.id };
       if (byId.has(manifest.id))
         throw new Error(`Duplicate plugin id: ${manifest.id}`);
       byId.set(manifest.id, entry.name);

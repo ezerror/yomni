@@ -1,45 +1,61 @@
-import { readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import {
-  parsePluginManifest,
-  lightweightModule,
-  type PluginSource,
-} from "@modera/plugin-host";
-import { hostCompatibilityIssues, type PluginModule } from "@modera/contracts";
+import { lightweightModule, type PluginSource } from "@modera/plugin-host";
+import { hostCompatibilityIssues } from "@modera/contracts";
 import { frontendAssets } from "./frontend-assets";
-import { loadPluginModule } from "./host-modules";
+import { loadNodePlugin } from "./packages/node-module";
+import { inspectPluginPackage } from "./packages/inspect-package";
+import { installationBoundary } from "./packages/installation-boundary";
 import { readRevisionFiles, revisionDigest } from "./plugin-revisions";
-import { readPackageTree, treeDigest } from "./plugin-package";
+import { developmentPackageDigest } from "./packages/development-package";
 
 /** Manifest discovery never evaluates plugin code. Local code loads only after explicit enable. */
 export async function localPluginSource(
   directory: string,
-  expectedDigest?: string,
-  packageDigest?: string,
+  verification: {
+    revision?: string | undefined;
+    development?: string | undefined;
+  } = {},
 ): Promise<PluginSource> {
   const root = await realpath(directory);
+  const installation = await installationBoundary(root);
   const verify = async () => {
-    if (packageDigest) {
-      const files = await readPackageTree(root);
-      if (treeDigest(files) !== packageDigest)
-        throw new Error("Installed package content changed");
-      return Object.fromEntries(
-        Object.entries(files).map(([path, bytes]) => [
-          path,
-          bytes.toString("utf8"),
-        ]),
-      );
-    }
-    if (!expectedDigest) return undefined;
+    if (installation) await installation.verify();
+    if (
+      verification.development &&
+      (await developmentPackageDigest(root)) !== verification.development
+    )
+      throw new Error("Development deployment changed");
+    if (!verification.revision) return undefined;
     const files = await readRevisionFiles(root);
-    if (revisionDigest(files) !== expectedDigest)
+    if (revisionDigest(files) !== verification.revision)
       throw new Error("Installed revision content changed");
     return files;
   };
   await verify();
-  const content = await readFile(join(root, "plugin.json"), "utf8");
-  if (content.length > 256_000) throw new Error("Plugin manifest too large");
-  const manifest = parsePluginManifest(JSON.parse(content));
+  const inspected = await inspectPluginPackage(root);
+  const { manifest } = inspected;
+  const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
+    name,
+    path,
+  ) => {
+    if (!installation) await verify();
+    const result = await frontendAssets(root, manifest)(name, path);
+    if (installation) {
+      const definition =
+        manifest.frontends?.[name] ?? manifest.hostRenderers?.[name];
+      if (!definition) throw new Error("Unknown plugin frontend");
+      await installation.file(join(definition.root, path), result.body);
+    }
+    return result;
+  };
+  const unchanged = async () => {
+    if (
+      JSON.stringify(await inspectPluginPackage(root)) !==
+      JSON.stringify(inspected)
+    )
+      throw new Error("Plugin declaration changed; import the package again");
+  };
   const issues = hostCompatibilityIssues(manifest);
   if (issues.length) throw new Error(issues.join("; "));
   if (manifest.kind === "skill")
@@ -50,21 +66,13 @@ export async function localPluginSource(
     return {
       manifest,
       resourcePath: root,
-      readFrontend: async (...args) => {
-        await verify();
-        return frontendAssets(root, manifest)(...args);
-      },
+      readFrontend,
       load: async () => {
-        if ((await readFile(join(root, "plugin.json"), "utf8")) !== content)
-          throw new Error(
-            "Manifest changed; remove and import the plugin again",
-          );
+        await unchanged();
         await verify();
         return lightweightModule(manifest);
       },
     };
-  if (!manifest.main.endsWith(".cjs"))
-    throw new Error("Local plugins must use a compiled .cjs entry point");
   const main = await realpath(join(root, manifest.main));
   const inside = relative(root, main);
   if (inside.startsWith("..") || isAbsolute(inside))
@@ -72,23 +80,13 @@ export async function localPluginSource(
   return {
     manifest,
     resourcePath: root,
-    readFrontend: async (...args) => {
-      await verify();
-      return frontendAssets(root, manifest)(...args);
-    },
+    readFrontend,
     async load() {
-      if ((await readFile(join(root, "plugin.json"), "utf8")) !== content)
-        throw new Error("Manifest changed; remove and import the plugin again");
+      await unchanged();
       if ((await realpath(join(root, manifest.main))) !== main)
         throw new Error("Plugin entry path changed");
-      // Loaded with the host's module paths appended so a plugin installed
-      // anywhere can require the modules the host provides.
-      const files = await verify();
-      return loadPluginModule(
-        main,
-        undefined,
-        files?.[manifest.main],
-      ) as PluginModule;
+      await verify();
+      return loadNodePlugin(main, inspected.package.type);
     },
   };
 }

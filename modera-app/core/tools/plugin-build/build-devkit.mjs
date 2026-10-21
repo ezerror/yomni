@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, cp } from "node:fs/promises";
+import { mkdir, readFile, writeFile, cp, rm } from "node:fs/promises";
 import { dirname, join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -96,7 +96,27 @@ for (const name of names) {
 }
 const tool = join(packages, "plugin-build");
 await mkdir(join(tool, "dist"), { recursive: true });
+for (const obsolete of [
+  "manifest.cjs",
+  "package-codec.cjs",
+  "host-modules.json",
+])
+  await rm(join(tool, "dist", obsolete), { force: true });
 await cp(join(tool, "src/build.mjs"), join(tool, "dist/build.mjs"));
+await cp(
+  join(tool, "src/package-description.mjs"),
+  join(tool, "dist/package-description.mjs"),
+);
+await build({
+  entryPoints: [join(packages, "plugin-host/src/plugin-package.ts")],
+  outfile: join(tool, "dist/package-parser.cjs"),
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
+  logLevel: "silent",
+});
 await cp(
   join(tool, "src/frontend-raw.mjs"),
   join(tool, "dist/frontend-raw.mjs"),
@@ -105,21 +125,6 @@ await cp(
   join(tool, "src/frontend-aliases.mjs"),
   join(tool, "dist/frontend-aliases.mjs"),
 );
-await cp(
-  join(root, "core/tools/plugin-build/host-modules.json"),
-  join(tool, "dist/host-modules.json"),
-);
-// Compile the exact production manifest parser, not a second schema or desktop loader.
-await build({
-  entryPoints: [join(packages, "plugin-host/src/manifest.ts")],
-  outfile: join(tool, "dist/manifest.cjs"),
-  bundle: true,
-  platform: "node",
-  format: "cjs",
-  target: "node22",
-  tsconfig: join(root, "tsconfig.json"),
-  logLevel: "silent",
-});
 const declarations = (
   await readFile(join(root, "core/tools/plugin-build/build.d.mts"), "utf8")
 )
@@ -143,19 +148,6 @@ await cp(
   join(tool, "src/requirements.mjs"),
   join(tool, "dist/requirements.mjs"),
 );
-// Distribution tools use the exact runtime package decoder and its limits.
-await build({
-  entryPoints: [
-    join(root, "core/apps/desktop/src/main/plugins/plugin-package.ts"),
-  ],
-  outfile: join(tool, "dist/package-codec.cjs"),
-  bundle: true,
-  platform: "node",
-  format: "cjs",
-  target: "node22",
-  tsconfig: join(root, "tsconfig.json"),
-  logLevel: "silent",
-});
 
 for (const file of [
   "dev.mjs",

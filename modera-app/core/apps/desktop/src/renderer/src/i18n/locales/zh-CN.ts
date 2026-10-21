@@ -321,7 +321,7 @@ export const zhCN = {
   "plugins.errorDetails": "技术详情",
   "plugins.title": "插件",
   "plugins.description":
-    "导入包含 plugin.json 和编译后 .cjs 入口的本地插件。默认禁用；项目设置覆盖全局设置。",
+    "导入包含 package.json PAL 入口和独立声明的 npm 插件包。安装后默认禁用；项目设置覆盖全局设置。",
   "plugins.warning":
     "首版插件在主进程运行，没有安全沙箱或崩溃隔离。只启用可信代码；禁用只能要求插件协作取消，无法强制终止恶意代码。",
   "plugins.global": "全局默认",

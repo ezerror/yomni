@@ -1,3 +1,8 @@
+import {
+  writePluginPackage,
+  writePluginMetadata,
+  readPluginManifest,
+} from "./fixtures/plugin-package.ts";
 import { fork } from "node:child_process";
 import { createServer } from "node:http";
 import {
@@ -39,44 +44,35 @@ it("watches source, preserves the last successful deployment and restores SDK pa
   const dependency = join(root, "plugin-dependency");
   await mkdir(join(dependency, "src"), { recursive: true });
   await mkdir(join(dependency, "node_modules"));
-  await writeFile(
-    join(dependency, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "modera.dependency",
-      name: "Dependency",
-      version: "1.0.0",
-      main: "dist/index.cjs",
-      permissions: [],
-    }),
-  );
-  await writeFile(
-    join(dependency, "package.json"),
-    JSON.stringify({ name: "dependency-fixture", type: "module" }),
-  );
+  await writePluginPackage(dependency, {
+    apiVersion: 1,
+    id: "modera.dependency",
+    name: "Dependency",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    permissions: [],
+  });
+  await writePluginMetadata(dependency, {
+    name: "dependency-fixture",
+    type: "module",
+  });
   await writeFile(
     join(dependency, "src/index.ts"),
     "export const activate = () => ({});",
   );
-  await writeFile(
-    join(plugin, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "example.development",
-      name: "Development",
-      version: "1.0.0",
-      main: "dist/index.cjs",
-      permissions: [],
-      dependencies: [
-        { id: "modera.dependency", version: "1.0.0" },
-        { id: "modera.optional", version: "1.0.0", optional: true },
-      ],
-    }),
-  );
-  await writeFile(
-    join(plugin, "package.json"),
-    JSON.stringify({ name: "fixture", type: "module" }),
-  );
+  await writePluginPackage(plugin, {
+    apiVersion: 1,
+    id: "example.development",
+    name: "Development",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    permissions: [],
+    dependencies: [
+      { id: "modera.dependency", version: "1.0.0" },
+      { id: "modera.optional", version: "1.0.0", optional: true },
+    ],
+  });
+  await writePluginMetadata(plugin, { name: "fixture", type: "module" });
   const source = join(plugin, "src/index.ts");
   await writeFile(
     source,
@@ -122,10 +118,7 @@ it("watches source, preserves the last successful deployment and restores SDK pa
   try {
     await until(() => deployments.length === 1);
     expect(deployments[0]).toHaveLength(2);
-    expect(
-      JSON.parse(await readFile(join(deployments[0][0], "plugin.json"), "utf8"))
-        .id,
-    ).toBe("modera.dependency");
+    expect(readPluginManifest(deployments[0][0]).id).toBe("modera.dependency");
     expect(
       await readFile(join(deployments[0][1], "dist/index.cjs"), "utf8"),
     ).toContain("first-marker");

@@ -2,6 +2,7 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { c } from "tar";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { extractRegularArchive, installationPath } from "./npm-tarball";
 import {
   installationTree,
@@ -11,6 +12,16 @@ import {
 import { inspectPluginPackage } from "./inspect-package";
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+export interface PluginInstallationRuntime {
+  platform: string;
+  arch: string;
+  modules: string;
+}
+export const currentInstallationRuntime = (): PluginInstallationRuntime => ({
+  platform: process.platform,
+  arch: process.arch,
+  modules: process.versions.modules,
+});
 const path = z.string().refine((value) => {
   try {
     installationPath(value);
@@ -46,15 +57,20 @@ const receiptSchema = z
 export async function verifyPluginInstallation(
   directory: string,
   generation: string,
+  runtime = currentInstallationRuntime(),
 ) {
-  const text = await readFile(join(directory, "receipt.json"));
+  const receiptFile = join(directory, "receipt.json"),
+    info = await lstat(receiptFile);
+  if (!info.isFile() || info.isSymbolicLink() || info.size > 24 * 1024 * 1024)
+    throw new Error("Invalid plugin installation receipt");
+  const text = await readFile(receiptFile);
   if (text.length > 24 * 1024 * 1024 || packageDigest(text) !== generation)
     throw new Error("Plugin installation receipt integrity mismatch");
   const receipt = receiptSchema.parse(JSON.parse(text.toString("utf8")));
   if (
-    receipt.platform !== process.platform ||
-    receipt.arch !== process.arch ||
-    receipt.modules !== process.versions.modules
+    receipt.platform !== runtime.platform ||
+    receipt.arch !== runtime.arch ||
+    receipt.modules !== runtime.modules
   )
     throw new Error("Plugin installation runtime mismatch");
   const seen = new Set<string>();
@@ -107,34 +123,47 @@ export async function packOfflineInstallation(
   output: string,
 ) {
   const { receipt } = await verifyPluginInstallation(directory, generation);
-  await c(
-    {
-      file: output,
-      cwd: directory,
-      gzip: true,
-      portable: true,
-      noMtime: true,
-      noDirRecurse: true,
-    },
-    [
-      "receipt.json",
-      ...receipt.files
-        .filter((file) => "sha256" in file)
-        .map((file) => file.path),
-    ],
-  );
-  return {
-    sha256: packageDigest(await readFile(output)),
-    generation,
-    id: receipt.id,
-    version: receipt.version,
-  };
+  const pending = `${output}.pending-${randomUUID()}`;
+  try {
+    await c(
+      {
+        file: pending,
+        cwd: directory,
+        gzip: true,
+        portable: true,
+        noMtime: true,
+        noDirRecurse: true,
+        // Concurrent long-path entries can stall tar's gzip writer on Windows.
+        // Offline preparation is bounded build work; serialize entry reads.
+        jobs: 1,
+      },
+      [
+        "receipt.json",
+        ...receipt.files
+          .filter((file) => "sha256" in file)
+          .map((file) => file.path),
+      ],
+    );
+    if ((await lstat(pending)).size > 512 * 1024 * 1024)
+      throw new Error("Offline plugin archive exceeds size limit");
+    const sha256 = packageDigest(await readFile(pending));
+    await rename(pending, output);
+    return {
+      sha256,
+      generation,
+      id: receipt.id,
+      version: receipt.version,
+    };
+  } finally {
+    await rm(pending, { force: true });
+  }
 }
 
 export async function importOfflineInstallation(
   file: string,
   expected: { sha256: string; generation: string },
   rootInput: string,
+  runtime = currentInstallationRuntime(),
 ) {
   if (
     (await lstat(file)).size > 512 * 1024 * 1024 ||
@@ -175,6 +204,7 @@ export async function importOfflineInstallation(
     const verified = await verifyPluginInstallation(
       destination,
       expected.generation,
+      runtime,
     );
     complete = true;
     return verified;

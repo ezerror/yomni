@@ -1,7 +1,7 @@
-import type { PluginModule, PluginManifest } from "@modera/plugin-sdk";
+import type { PluginModule } from "@modera/plugin-sdk";
 import { declaredTool } from "@modera/plugin-sdk";
-import rawManifest from "../plugin.json";
-const manifest = rawManifest as PluginManifest;
+import manifest from "../pal-manifest.json";
+import pkg from "../package.json";
 export const activate: PluginModule["activate"] = async () => ({
   tools: [
     {
@@ -21,14 +21,14 @@ export const activate: PluginModule["activate"] = async () => ({
   ],
   ui: [
     {
-      id: manifest.id + ".panel",
+      id: pkg.pal.id + ".panel",
       slot: "pal.ui.panel",
       frontend: "main",
-      launcher: { title: manifest.name, icon: "box" },
+      launcher: { title: manifest.title, icon: "box" },
       requiredPermissions: [],
       async render() {
         return {
-          title: manifest.name,
+          title: manifest.title,
           data: { message: "Make it your own." },
           children: [],
         };

@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";
 import { build } from "esbuild";
@@ -25,7 +26,7 @@ it("browser packages independently with its own frontend assets and no host impo
         path.includes("apps/desktop"),
       ),
     ).toBe(false);
-    await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(root, manifest);
     // Frontend sources live in ui/; the host serves them from the declared
     // root under dist/, exactly as the build tool arranges it.
     await cp(pluginPath("browser/ui"), join(root, "dist", "ui"), {

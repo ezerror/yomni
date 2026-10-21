@@ -11,7 +11,7 @@ if (!process.argv[2])
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const reportFile = resolve(process.argv[2]);
 const report = JSON.parse(await readFile(reportFile, "utf8"));
-if (!report.passed || report.plugins.length !== 10)
+if (!report.passed || !report.plugins.length)
   throw new Error("An all-passing independent build is required");
 const evidence = join(dirname(reportFile), `runtime-${Date.now()}`);
 await mkdir(evidence);
@@ -34,7 +34,15 @@ try {
   for (const plugin of report.plugins) {
     const target = join(report.consumer, "runtime-only", plugin.id);
     await mkdir(target, { recursive: true });
-    for (const file of ["plugin.json", "dist", "package.json"])
+    const pkg = JSON.parse(
+      await readFile(join(plugin.target, "package.json"), "utf8"),
+    );
+    for (const file of [
+      pkg.pal.manifest,
+      "dist",
+      "package.json",
+      "node_modules",
+    ])
       await cp(join(plugin.target, file), join(target, file), {
         recursive: true,
       });

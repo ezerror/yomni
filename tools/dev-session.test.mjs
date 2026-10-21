@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./test-plugin-package.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -35,10 +36,7 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
       ),
       join(app, "core/packages/plugin-build/src/plugin-source-directory.mjs"),
     );
-    await writeFile(
-      join(plugin, "plugin.json"),
-      JSON.stringify({ id: "pal.fixture" }),
-    );
+    await writePluginPackage(plugin, { id: "pal.fixture" });
     await writeFile(
       join(host, "tools/bundled-plugins.mjs"),
       `export async function prepareBundledPlugins(ids, cache) { console.log(JSON.stringify({kind:'bundle',ids,cache})); return cache; }`,

@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -22,17 +23,14 @@ async function fixture(build: string) {
     join(root, "package.json"),
     JSON.stringify({ scripts: { build } }),
   );
-  await writeFile(
-    join(root, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "example.build",
-      name: "Build",
-      version: "1.0.0",
-      main: "dist/index.cjs",
-      permissions: [],
-    }),
-  );
+  await writePluginPackage(root, {
+    apiVersion: 1,
+    id: "example.build",
+    name: "Build",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    permissions: [],
+  });
   return root;
 }
 it("builds ordinary plugin sources with the distributed compiler", async () => {

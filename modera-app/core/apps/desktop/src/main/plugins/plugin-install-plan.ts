@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type {
   PluginManifest,
   PluginMarketEntry,
@@ -8,7 +9,9 @@ import { hostCompatibilityIssues } from "@modera/contracts";
 
 export interface InstalledCandidate {
   manifest: PluginManifest;
-  repository?: string | undefined;
+  packageName?: string | undefined;
+  registry?: string | undefined;
+  archiveSha256?: string | undefined;
   digest?: string | undefined;
   active: boolean;
   granted: boolean;
@@ -49,11 +52,13 @@ export function resolveInstallPlan(
           item.manifest.version === requiredVersion &&
           compatible(item) &&
           !hostCompatibilityIssues(item.manifest).length &&
-          (!current?.repository || item.repository === current.repository),
+          (!current?.digest ||
+            (item.packageName === current.packageName &&
+              item.registry === current.registry)),
       );
       if (matches.length !== 1)
         throw new Error(
-          `Dependency unavailable or ambiguous: ${id}@${requiredVersion}; add its publisher repository or install the required version`,
+          `Dependency unavailable or ambiguous: ${id}@${requiredVersion}; add its npm package or install the required version`,
         );
       entry = matches[0]!;
     }
@@ -66,21 +71,24 @@ export function resolveInstallPlan(
       (entry && !compatible(entry))
     )
       throw new Error(`Incompatible dependency: ${id}`);
-    if (entry && current?.repository && current.repository !== entry.repository)
-      throw new Error(`Dependency repository changed: ${id}`);
+    if (
+      entry &&
+      current?.digest &&
+      (current.packageName !== entry.packageName ||
+        current.registry !== entry.registry)
+    )
+      throw new Error(`Dependency publisher changed: ${id}`);
     if (entry && current && !current.bundled && !current.digest)
       throw new Error(
         `Directory import cannot be replaced by a market package: ${id}`,
       );
     const reuse =
       !!current &&
-      JSON.stringify(current.manifest) === JSON.stringify(manifest) &&
+      isDeepStrictEqual(current.manifest, manifest) &&
       (!entry ||
-        current.digest === entry.sha256 ||
-        (current.bundled &&
-          current.granted &&
-          entry.repository ===
-            `modera-ai/plugin-${id.replace(/^(?:modera|pal)\./, "")}`));
+        (current.archiveSha256 === entry.sha256 &&
+          current.packageName === entry.packageName &&
+          current.registry === entry.registry));
     const item: PluginInstallPlanItem = {
       manifest,
       action: reuse ? "reuse" : current ? "update" : "install",

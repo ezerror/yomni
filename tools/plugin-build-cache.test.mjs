@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./test-plugin-package.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -17,14 +18,11 @@ test("plugin cache follows source changes and missing build outputs", async () =
   try {
     execFileSync("git", ["init", "-q", directory]);
     await writeFile(join(directory, ".gitignore"), "dist/\n");
-    await writeFile(
-      join(directory, "plugin.json"),
-      JSON.stringify({
-        id: "modera.fixture",
-        main: "dist/index.cjs",
-        frontends: { panel: { root: "dist/ui", entry: "index.html" } },
-      }),
-    );
+    await writePluginPackage(directory, {
+      id: "modera.fixture",
+      main: "dist/index.cjs",
+      frontends: { panel: { root: "dist/ui", entry: "index.html" } },
+    });
     await mkdir(join(directory, "src"));
     await writeFile(
       join(directory, "src/index.ts"),

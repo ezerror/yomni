@@ -1,3 +1,4 @@
+import { readPluginDescription } from "../modera-app/core/packages/plugin-build/dist/package-description.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -53,11 +54,9 @@ export async function pluginBuildFingerprint(directory) {
 }
 
 export async function pluginBuildOutputs(directory) {
-  const manifest = JSON.parse(
-    await readFile(join(directory, "plugin.json"), "utf8"),
-  );
+  const { manifest } = await readPluginDescription(directory);
   const required = [
-    manifest.main,
+    ...(manifest.main ? [manifest.main] : []),
     ...Object.values(manifest.frontends ?? {}).map(({ root, entry }) =>
       join(root, entry),
     ),

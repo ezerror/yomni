@@ -52,6 +52,15 @@ export function PluginInstallDialog({
           ? "必需依赖已包含在清单中，可选依赖不会自动安装。确认后统一授权；启用主插件时会启用已授权的必需依赖。"
           : "Required dependencies are included; optional dependencies are skipped. Confirmation approves this complete set. Enabling the plugin also enables its approved required dependencies."}
       </p>
+      {plan.items.some(
+        (item) => item.reviewRequired && !item.manifest.lightweight,
+      ) && (
+        <DialogNotice tone="warning">
+          {zh
+            ? "Node 插件可直接操作本机文件、网络和进程；PAL 权限只限制其调用宿主能力，本轮不提供系统隔离。"
+            : "Node plugins can access local files, network and processes. PAL permissions govern host API calls; no system isolation is provided."}
+        </DialogNotice>
+      )}
       {plan.items.map((item) => {
         const manifest = localizeMetadata(item.manifest, i18n.language);
         return (
@@ -60,8 +69,7 @@ export function PluginInstallDialog({
             title={`${manifest.name} · ${manifest.version} · ${actions[item.action]}`}
           >
             <p>
-              <code>{manifest.id}</code>
-              {item.entry?.repository ? ` · ${item.entry.repository}` : ""}
+              <code>{item.entry?.packageName ?? manifest.name}</code>
             </p>
             <ExtensionPoints manifest={manifest} />
             <ul className="plugin-trust-permissions">

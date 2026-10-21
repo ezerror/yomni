@@ -93,15 +93,14 @@ it("pins a running provider and supports a second loop by changing only the bind
   try {
     const example = join(root, "example");
     await mkdir(example);
-    for (const path of ["plugin.json", "package.json", "src"]) {
+    for (const path of ["pal-manifest.json", "package.json", "src"]) {
       await cp(
         join(examplePath("pass-through-agent"), path),
         join(example, path),
         { recursive: true },
       );
     }
-    // This service test admits the legacy example explicitly; it does not migrate its source.
-    const manifestPath = join(example, "plugin.json");
+    const manifestPath = join(example, "pal-manifest.json");
     const exampleManifest = JSON.parse(await readFile(manifestPath, "utf8"));
     await writeFile(
       manifestPath,

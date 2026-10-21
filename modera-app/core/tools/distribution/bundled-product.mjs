@@ -1,7 +1,10 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { packageApi } from "../../../../tools/bundled-plugins.mjs";
+import {
+  packageApi,
+  inventoryRuntime,
+} from "../../../../tools/bundled-plugins.mjs";
 
 const require = createRequire(import.meta.url);
 const { parse } = require("yaml");
@@ -17,7 +20,7 @@ const canonical = (value) =>
 /** Composition selects membership; the existing package lock owns identity and bytes. */
 export function selectBundledPlugins(lock, config) {
   const plugins = config?.profiles?.default?.plugins;
-  if (lock?.format !== 1 || !Array.isArray(lock.plugins) || !plugins)
+  if (lock?.format !== 2 || !Array.isArray(lock.plugins) || !plugins)
     throw new Error("Invalid bundled product inventory");
   const wanted = Object.keys(plugins).filter((id) => id !== "pal.find-skills");
   const selected = wanted.map((id) => {
@@ -26,7 +29,7 @@ export function selectBundledPlugins(lock, config) {
       throw new Error(`Default bundled plugin missing or duplicated: ${id}`);
     return matches[0];
   });
-  return { format: 1, plugins: selected };
+  return { format: 2, plugins: selected };
 }
 
 export function assertBundledSubset(actual, expected) {
@@ -62,6 +65,7 @@ export async function stageBundledPlugins(
     cache,
     hostVersion,
     selected.plugins.map((item) => item.id),
+    inventoryRuntime(selected),
   );
   await mkdir(destination, { recursive: true });
   for (const item of selected.plugins)
@@ -88,7 +92,13 @@ export async function verifyBundledProduct(product, cache, expected) {
   assertBundledSubset(lock, selected);
   if (expected) assertBundledSubset(lock, expected);
   const { unpackBundledPlugins } = await packageApi();
-  await unpackBundledPlugins(packages, cache, app.version);
+  await unpackBundledPlugins(
+    packages,
+    cache,
+    app.version,
+    undefined,
+    inventoryRuntime(lock),
+  );
   const files = await readdir(packages);
   const allowed = new Set([
     "lock.json",

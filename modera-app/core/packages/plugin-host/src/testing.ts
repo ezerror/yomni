@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginManifest } from "@modera/contracts";
-import { parsePluginManifest } from "./manifest";
+import { parsePluginPackage, parsePluginNpmPackage } from "./plugin-package";
 
 /**
- * Reads `<directory>/plugin.json` and validates it with the host's own parser,
+ * Reads package.json and its PAL declaration with the host's own parser,
  * so a test sees exactly what the application loads at startup — including a
- * failure when `plugin.json` and the plugin disagree.
+ * failure when package identity and declarations disagree.
  *
  * This is deliberately the *only* way a test should reach a plugin it does not
  * own: a plugin's internals are not part of any contract, and a plugin
@@ -15,9 +15,13 @@ import { parsePluginManifest } from "./manifest";
  * suite may import its own `src` directly, exactly like any other package.
  */
 export function readPluginManifest(directory: string | URL): PluginManifest {
-  const file =
-    typeof directory === "string"
-      ? join(directory, "plugin.json")
-      : fileURLToPath(new URL("plugin.json", directory));
-  return parsePluginManifest(JSON.parse(readFileSync(file, "utf8")));
+  const root =
+    typeof directory === "string" ? directory : fileURLToPath(directory);
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  // Parse metadata before following the explicit declaration path.
+  const metadata = parsePluginNpmPackage(pkg);
+  return parsePluginPackage(
+    pkg,
+    JSON.parse(readFileSync(join(root, metadata.pal.manifest), "utf8")),
+  ).manifest;
 }

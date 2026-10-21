@@ -1,3 +1,4 @@
+import { pluginPackageFiles } from "./fixtures/plugin-package";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +7,7 @@ import { ToolRegistry } from "@modera/agent-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import { PluginRevisionStore } from "../apps/desktop/src/main/plugins/plugin-revisions";
 import { PluginRevisionService } from "../apps/desktop/src/main/plugins/plugin-revision-service";
+import { prepareRevisionPackage } from "../apps/desktop/src/main/plugins/packages/revision-package";
 import {
   revisionCompiler,
   revisionCompilerPath,
@@ -34,8 +36,8 @@ const manifest = {
     },
   ],
 };
-const sources = {
-  "plugin.json": JSON.stringify(manifest),
+const sources: Record<string, string> = {
+  ...pluginPackageFiles(manifest),
   "src/index.ts":
     'import { value } from "./value"; export const activate = () => ({tools: [{definition: {id:"candidate_echo",title:"Echo",description:"Echo",inputSchema:{type:"object"},requiredPermissions:[]},execute:async()=>value}]});',
   "src/value.ts": 'export const value = "candidate-v1";',
@@ -56,6 +58,16 @@ beforeEach(async () => {
     new PluginRevisionStore(join(root, "revisions")),
     compiler,
     plugins,
+    {
+      prepare: (directory, digest, signal) =>
+        prepareRevisionPackage({
+          directory,
+          digest,
+          signal: signal ?? new AbortController().signal,
+          root: join(root, "installations"),
+          registry: "https://registry.npmjs.org/",
+        }),
+    },
   );
 });
 afterEach(async () => {
@@ -82,7 +94,7 @@ describe("production revision API", () => {
     const next = await revisions.prepare({
       sources: {
         ...sources,
-        "plugin.json": JSON.stringify({ ...manifest, version: "2.0.0" }),
+        ...pluginPackageFiles({ ...manifest, version: "2.0.0" }),
       },
       parent: first.id,
     });
@@ -119,7 +131,7 @@ describe("production revision API", () => {
     };
     const initial = {
       ...sources,
-      "plugin.json": JSON.stringify({ ...manifest, config }),
+      ...pluginPackageFiles({ ...manifest, config }),
     };
     const first = await revisions.prepare({ sources: initial });
     await revisions.install(first.id);
@@ -135,7 +147,7 @@ describe("production revision API", () => {
     const next = await revisions.prepare({
       sources: {
         ...initial,
-        "plugin.json": JSON.stringify({
+        ...pluginPackageFiles({
           ...manifest,
           config,
           version: "2.0.0",
@@ -171,7 +183,7 @@ describe("production revision API", () => {
     const next = await revisions.prepare({
       sources: {
         ...sources,
-        "plugin.json": JSON.stringify({
+        ...pluginPackageFiles({
           ...manifest,
           config: { count: { type: "number", title: "Count", default: 0 } },
         }),
@@ -207,13 +219,14 @@ describe("production revision API", () => {
   it("detects edits made between installation and enable, and again on restart", async () => {
     const record = await revisions.prepare({ sources });
     await revisions.install(record.id);
+    const prefs = JSON.parse(await readFile(join(root, "prefs.json"), "utf8"));
     await writeFile(
-      join(root, "revisions", record.id, "artifact/dist/index.cjs"),
+      join(prefs.installed[0].directory, "dist/index.cjs"),
       'throw new Error("UNVERIFIED_CODE_RAN")',
     );
     await plugins.setEnabled(id, null, true);
     expect(plugins.list("").plugins[0]?.error).toContain(
-      "revision content changed",
+      "installation content changed",
     );
     expect(plugins.list("").plugins[0]?.error).not.toContain(
       "UNVERIFIED_CODE_RAN",
@@ -227,7 +240,7 @@ describe("production revision API", () => {
     );
     await plugins.initialize();
     expect(plugins.list("").errors[0]?.message).toContain(
-      "revision content changed",
+      "installation content changed",
     );
   });
 
@@ -238,7 +251,7 @@ describe("production revision API", () => {
     const next = await revisions.prepare({
       sources: {
         ...sources,
-        "plugin.json": JSON.stringify({ ...manifest, version: "2.0.0" }),
+        ...pluginPackageFiles({ ...manifest, version: "2.0.0" }),
       },
       parent: first.id,
     });
@@ -272,7 +285,10 @@ describe("production revision API", () => {
         ...sources,
         "src/index.ts":
           'throw new Error("NO_EXECUTION"); export const activate = () => ({});',
-        "package.json": '{"scripts":{"prepare":"exit 1"}}',
+        "package.json": JSON.stringify({
+          ...JSON.parse(sources["package.json"]!),
+          scripts: { prepare: "exit 1" },
+        }),
       },
     });
     expect(record.status).toBe("validated");

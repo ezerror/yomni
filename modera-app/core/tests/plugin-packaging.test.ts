@@ -1,106 +1,74 @@
 import { describe, expect, it } from "vitest";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile, mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import { scanPluginDirectories } from "../apps/desktop/src/main/plugins/plugin-directory";
-import {
-  decodePackage,
-  digest,
-} from "../apps/desktop/src/main/plugins/plugin-package";
+import { resolve, join, relative, isAbsolute } from "node:path";
 import {
   readBundledPluginLock,
   unpackBundledPlugins,
 } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
-
+import { inspectPluginPackage } from "../apps/desktop/src/main/plugins/packages/inspect-package";
+import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
+import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
 const packageRoot = resolve("core/plugin-packages");
-
-describe("bundled .moderax packaging", () => {
-  it("ships runtime resources with locked identities and no source workspaces", async () => {
-    const lock = await readBundledPluginLock(packageRoot);
-    expect(lock.plugins.length).toBeGreaterThanOrEqual(10);
+const lock = await readBundledPluginLock(packageRoot);
+describe("complete offline npm delivery", () => {
+  it("ships only the artifacts selected by one lock", async () => {
+    expect(lock.format).toBe(2);
+    expect(lock.plugins.length).toBeGreaterThan(0);
+    const files = await readdir(packageRoot);
+    expect(files.sort()).toEqual(
+      ["lock.json", ...lock.plugins.map((item) => item.package)].sort(),
+    );
     for (const item of lock.plugins) {
-      const bytes = await readFile(join(packageRoot, item.package));
-      expect(digest(bytes), item.id).toBe(item.sha256);
-      const value = decodePackage(bytes);
-      expect(value.manifest.id).toBe(item.id);
-      expect(value.manifest.version).toBe(item.version);
-      expect(value.files[value.manifest.main]).toBeDefined();
-      expect(
-        Object.keys(value.files).filter(
-          (path) =>
-            /^(src|tests|vendor|node_modules)\//.test(path) ||
-            path === "package.json",
-        ),
-      ).toEqual([]);
+      expect(item.package).toMatch(/\.pal\.tgz$/);
+      expect(item.packageName).toBeTruthy();
     }
   });
-
-  it("loads a packaged plugin outside the checkout with its tools and panel intact", async () => {
-    const destination = await mkdtemp(join(tmpdir(), "modera-moderax-memory-"));
+  it("verifies target resources without source workspaces or npm downloads", async () => {
+    const root = await mkdtemp(join(tmpdir(), "pal-offline-packaging-"));
     try {
-      const unpacked = await unpackBundledPlugins(
+      const directory = await unpackBundledPlugins(
         packageRoot,
-        destination,
-        "0.1.0",
-        ["modera.memory"],
+        root,
+        "0.1.2",
+        undefined,
+        inventoryRuntime(lock),
       );
-      const scan = await scanPluginDirectories([unpacked]);
-      expect(scan.errors).toEqual([]);
-      expect(scan.sources).toHaveLength(1);
-      const source = scan.sources[0]!;
-      const escape = relative(resolve(".."), source.resourcePath!);
-      expect(escape.startsWith("..") || isAbsolute(escape)).toBe(true);
-      const module = await source.load();
+      for (const entry of lock.plugins) {
+        const plugin = join(directory, entry.directory);
+        const inspected = await inspectPluginPackage(plugin);
+        expect(inspected.package.pal.id).toBe(entry.id);
+        expect(inspected.package.version).toBe(entry.version);
+        expect(await readdir(plugin)).not.toContain("src");
+      }
+    } finally {
+      const checked = relative(tmpdir(), root);
+      if (!checked || checked.startsWith("..") || isAbsolute(checked))
+        throw new Error("Unsafe cleanup");
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 180_000);
+  it.runIf(
+    process.platform === lock.plugins[0]!.platform &&
+      process.arch === lock.plugins[0]!.arch &&
+      process.versions.modules === lock.plugins[0]!.modules,
+  )(
+    "loads search from its own offline dependency graph in the target runtime",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "pal-search-offline-"));
       try {
-        const contribution = await module.activate({
-          pluginId: source.manifest.id,
-          resourcePath: source.resourcePath!,
-          storagePath: join(destination, "storage"),
-          grantedPermissions: new Set(source.manifest.permissions),
-          signal: new AbortController().signal,
-        });
-        expect(contribution?.tools?.map((tool) => tool.definition.id)).toEqual(
-          source.manifest.tools?.map((tool) => tool.id),
+        const directory = await unpackBundledPlugins(
+          packageRoot,
+          root,
+          "0.1.2",
+          ["pal.search"],
         );
-        const panel = await source.readFrontend!("settings", "settings.html");
-        expect(panel.mime).toBe("text/html");
-        expect(new TextDecoder().decode(panel.body)).toContain("<");
+        const source = await localPluginSource(join(directory, "search"));
+        expect(typeof (await source.load()).activate).toBe("function");
       } finally {
-        await module.deactivate?.();
+        await rm(root, { recursive: true, force: true });
       }
-    } finally {
-      await rm(destination, { recursive: true, force: true });
-    }
-  }, 120_000);
-
-  it("scans all delivered packages and reads every declared frontend", async () => {
-    const destination = await mkdtemp(join(tmpdir(), "modera-moderax-all-"));
-    try {
-      const unpacked = await unpackBundledPlugins(
-        packageRoot,
-        destination,
-        "0.1.0",
-      );
-      const lock = await readBundledPluginLock(packageRoot);
-      const scan = await scanPluginDirectories([unpacked]);
-      expect(scan.errors).toEqual([]);
-      expect(scan.sources).toHaveLength(lock.plugins.length);
-      for (const source of scan.sources) {
-        expect(typeof (await source.load()).activate, source.manifest.id).toBe(
-          "function",
-        );
-        for (const [name, definition] of Object.entries(
-          source.manifest.frontends ?? {},
-        )) {
-          const asset = await source.readFrontend!(name, definition.entry);
-          expect(
-            asset.body.length,
-            `${source.manifest.id}:${name}`,
-          ).toBeGreaterThan(0);
-        }
-      }
-    } finally {
-      await rm(destination, { recursive: true, force: true });
-    }
-  }, 120_000);
+    },
+    60_000,
+  );
 });

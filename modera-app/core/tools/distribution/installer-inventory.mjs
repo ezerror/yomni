@@ -43,8 +43,8 @@ export async function inspectInstaller(bytes, expected) {
         throw new Error(`Installer member missing or duplicated: ${path}`);
       const rows = details.filter((line) => line.endsWith(" " + matches[0]));
       const fields = rows[0]?.trim().split(/\s+/);
-      const maximum = path.endsWith(".moderax")
-        ? 64 * 1024 * 1024
+      const maximum = path.endsWith(".pal.tgz")
+        ? 512 * 1024 * 1024
         : 2 * 1024 * 1024;
       if (
         rows.length !== 1 ||
@@ -63,7 +63,7 @@ export async function inspectInstaller(bytes, expected) {
       (await run(["-xOf", archive, member(lockPath)])).stdout.toString("utf8"),
     );
     if (
-      lock?.format !== 1 ||
+      lock?.format !== 2 ||
       !Array.isArray(lock.plugins) ||
       lock.plugins.length > 128
     )
@@ -77,7 +77,7 @@ export async function inspectInstaller(bytes, expected) {
     for (const item of lock.plugins) {
       if (
         typeof item.package !== "string" ||
-        !/^[a-zA-Z0-9_.-]+\.moderax$/.test(item.package)
+        !/^[a-zA-Z0-9_.-]+\.pal\.tgz$/.test(item.package)
       )
         throw new Error("Invalid installer package path");
       paths.push("resources/plugin-packages/" + item.package);

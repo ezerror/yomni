@@ -1,25 +1,28 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-
-/** Resolve mixed migrated/legacy source repositories without plugin-specific maps. */
+/** Finds actual package declarations; directory spelling never supplies identity. */
 export function pluginSourceDirectory(root, name) {
-  const shortName = name
-    .replace(/^(?:modera|pal)\./, "")
-    .replace(/^(?:plugin|pal)-/, "");
-  const candidates = [
-    join(root, `pal-${shortName}`),
-    join(root, `plugin-${shortName}`),
-  ];
-  const found = candidates.filter((directory) =>
-    existsSync(join(directory, "plugin.json")),
-  );
-  if (found.length > 1)
-    throw new Error(`Ambiguous plugin source: ${found.join(", ")}`);
-  return (
-    found[0] ??
-    join(
-      root,
-      `${name.startsWith("pal.") || name.startsWith("pal-") ? "pal" : "plugin"}-${shortName}`,
+  const matches = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    const directory = join(root, entry.name),
+      file = join(directory, "package.json");
+    if (!existsSync(file)) continue;
+    const pkg = JSON.parse(readFileSync(file, "utf8"));
+    if (!pkg.pal?.id) continue;
+    if (
+      pkg.pal.id === name ||
+      pkg.name === name ||
+      entry.name === name ||
+      pkg.pal.id === `pal.${name}`
     )
-  );
+      matches.push(directory);
+  }
+  if (matches.length !== 1)
+    throw new Error(
+      matches.length
+        ? `Ambiguous plugin source: ${name}`
+        : `Plugin source not found: ${name}`,
+    );
+  return matches[0];
 }

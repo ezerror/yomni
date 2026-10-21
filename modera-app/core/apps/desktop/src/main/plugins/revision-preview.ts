@@ -8,27 +8,38 @@ export class RevisionPreviewRunner {
   private busy = false;
   private child: ChildProcess | undefined;
   private closed = false;
+  private readonly lifetime = new AbortController();
   private done: Promise<void> = Promise.resolve();
   private finishDone: (() => void) | undefined;
   constructor(
     private readonly store: PluginRevisionStore,
     private readonly worker: string,
+    private readonly prepare: (
+      directory: string,
+      digest: string,
+      signal?: AbortSignal,
+    ) => Promise<string>,
     private readonly timeoutMs = 10_000,
   ) {}
   close(): Promise<void> {
     this.closed = true;
+    this.lifetime.abort(new Error("Preview cancelled by shutdown"));
     this.child?.kill();
     return this.done;
   }
 
   async run(
     id: string,
-    expectedDigest?: string,
+    expectedDigest: string,
     signal?: AbortSignal,
   ): Promise<RevisionPreview> {
     if (this.closed || this.busy)
       throw new Error("Preview runner unavailable or busy");
     this.busy = true;
+    const invocation = AbortSignal.any([
+      this.lifetime.signal,
+      ...(signal ? [signal] : []),
+    ]);
     this.done = new Promise((resolve) => {
       this.finishDone = resolve;
     });
@@ -36,18 +47,24 @@ export class RevisionPreviewRunner {
       const { preview, directory, artifact } =
         await this.store.createPreview(id);
       try {
-        if (expectedDigest && preview.artifactDigest !== expectedDigest)
+        if (preview.artifactDigest !== expectedDigest)
           throw new Error("Candidate changed after confirmation");
         if (this.closed) throw new Error("Preview runner closed");
-        signal?.throwIfAborted();
+        invocation.throwIfAborted();
+        const prepared = await this.prepare(
+          artifact,
+          preview.artifactDigest,
+          invocation,
+        );
+        invocation.throwIfAborted();
         const result = await this.execute(
           {
-            artifact,
+            artifact: prepared,
             digest: preview.artifactDigest,
             storage: join(directory, "storage"),
           },
           directory,
-          signal,
+          invocation,
         );
         Object.assign(preview, result);
       } catch (error) {

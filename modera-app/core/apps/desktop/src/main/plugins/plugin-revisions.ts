@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, lstat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Script } from "node:vm";
-import { parsePluginManifest } from "@modera/plugin-host";
+import { parsePluginNpmPackage, parsePluginPackage } from "@modera/plugin-host";
+import { transform } from "esbuild";
 import { writeJson } from "../infrastructure/atomic-json";
 
 import type { PluginRevision, RevisionFiles } from "@modera/contracts";
@@ -24,6 +25,15 @@ export class RevisionError extends Error {
 export type RevisionBuilder = (
   sources: RevisionFiles,
 ) => Promise<RevisionFiles>;
+
+export function revisionPackage(files: RevisionFiles) {
+  const raw = JSON.parse(files["package.json"] ?? "null");
+  const pkg = parsePluginNpmPackage(raw);
+  return parsePluginPackage(
+    raw,
+    JSON.parse(files[pkg.pal.manifest.slice(2)] ?? "null"),
+  );
+}
 
 const maxFiles = 512;
 const maxBytes = 8 * 1024 * 1024;
@@ -245,9 +255,8 @@ export class PluginRevisionStore {
     build: RevisionBuilder,
   ): Promise<PluginRevision> {
     const sources = checkedFiles(input.sources);
-    const manifest = parsePluginManifest(
-      JSON.parse(sources["plugin.json"] ?? "null"),
-    );
+    const description = revisionPackage(sources);
+    const { manifest } = description;
     if (manifest.kind === "skill")
       throw new Error("Executable plugin candidate required");
     if (input.parent && (await this.get(input.parent)).pluginId !== manifest.id)
@@ -279,21 +288,34 @@ export class PluginRevisionStore {
       await saveFiles(join(directory, "artifact"), artifacts);
       record.artifactDigest = revisionDigest(artifacts);
       record.checks.push({ name: "build", passed: true });
-      const built = parsePluginManifest(
-        JSON.parse(artifacts["plugin.json"] ?? "null"),
-      );
-      if (JSON.stringify(built) !== JSON.stringify(manifest))
+      const builtPackage = revisionPackage(artifacts);
+      const built = builtPackage.manifest;
+      if (
+        JSON.stringify(built) !== JSON.stringify(manifest) ||
+        artifacts["package.json"] !== sources["package.json"]
+      )
         throw new Error("Build changed the manifest");
-      if (!built.main.endsWith(".cjs") || artifacts[built.main] === undefined)
-        throw new Error("Compiled CJS entry required");
+      const main = built.main.replace(/^\.\//, "");
+      if (!/\.(?:js|mjs|cjs)$/.test(main) || artifacts[main] === undefined)
+        throw new Error("Compiled JavaScript entry required");
       // Parse as a CommonJS wrapper, without evaluating any candidate code.
-      const entry = artifacts[built.main]!.replace(/^\uFEFF/, "").replace(
+      const entry = artifacts[main]!.replace(/^\uFEFF/, "").replace(
         /^#![^\r\n]*/,
         "",
       );
-      new Script(
-        `(function(exports,require,module,__filename,__dirname){\n${entry}\n})`,
-      );
+      if (
+        main.endsWith(".cjs") ||
+        (main.endsWith(".js") && builtPackage.package.type === "commonjs")
+      )
+        new Script(
+          `(function(exports,require,module,__filename,__dirname){\n${entry}\n})`,
+        );
+      else
+        await transform(entry, {
+          loader: "js",
+          format: "esm",
+          target: "node22",
+        });
       record.manifest = built;
       record.checks.push({ name: "manifest-and-entry-syntax", passed: true });
       record.status = "validated";

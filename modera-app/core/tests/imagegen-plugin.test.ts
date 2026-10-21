@@ -1,10 +1,12 @@
 import { expect, it, vi } from "vitest";
 import type { PluginContext, PluginCommandExecution } from "@modera/contracts";
 import { activate } from "../../../../plugins/pal-imagegen/src/index";
-import manifest from "../../../../plugins/pal-imagegen/plugin.json";
+import declaration from "../../../../plugins/pal-imagegen/pal-manifest.json";
+import packageJson from "../../../../plugins/pal-imagegen/package.json";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
-import { parsePluginManifest } from "@modera/plugin-host";
+import { parsePluginManifest, parsePluginPackage } from "@modera/plugin-host";
 import { registerConnectionTaskCommands } from "../apps/desktop/src/main/connections/connection-task-commands";
+const manifest = parsePluginPackage(packageJson, declaration).manifest;
 
 const context = {
   workspacePath: "project",

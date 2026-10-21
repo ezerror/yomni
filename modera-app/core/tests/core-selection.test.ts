@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { expect, it } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,10 +15,7 @@ it("ships exactly the plugins named in the default composition", async () => {
       ["market", "modera.market"],
     ] as const) {
       await mkdir(join(plugins, directory));
-      await writeFile(
-        join(plugins, directory, "plugin.json"),
-        JSON.stringify({ id }),
-      );
+      await writePluginPackage(join(plugins, directory), { id });
     }
     const config = join(root, "default.yml");
     await writeFile(

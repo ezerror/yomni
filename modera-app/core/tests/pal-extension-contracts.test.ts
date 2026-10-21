@@ -1,3 +1,4 @@
+import { readPluginManifest } from "./fixtures/plugin-package";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
 import { expect, it } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
@@ -14,10 +15,8 @@ import {
   FRONTEND_COMMAND_DEFINITIONS,
 } from "@modera/contracts";
 import { parsePluginManifest } from "@modera/plugin-host";
-import {
-  decodePackage,
-  digest,
-} from "../apps/desktop/src/main/plugins/plugin-package";
+import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
+import { scanPluginDirectories } from "../apps/desktop/src/main/plugins/plugin-directory";
 
 it("keeps every current first-party extension declaration in PAL with resolvable command references", async () => {
   const root = resolve("../../plugins");
@@ -30,29 +29,12 @@ it("keeps every current first-party extension declaration in PAL with resolvable
         directories
           .filter((name) => name.startsWith("pal-"))
           .map(async (name) =>
-            parsePluginManifest(
-              JSON.parse(
-                await readFile(join(root, name, "plugin.json"), "utf8"),
-              ),
-            ),
+            parsePluginManifest(readPluginManifest(join(root, name))),
           ),
       )
-    : await (async () => {
-        const lock = JSON.parse(
-          await readFile("core/plugin-packages/lock.json", "utf8"),
-        ) as { plugins: { id: string; package: string; sha256: string }[] };
-        return Promise.all(
-          lock.plugins
-            .filter((item) => item.id.startsWith("pal."))
-            .map(async (item) => {
-              const bytes = await readFile(
-                join("core/plugin-packages", item.package),
-              );
-              expect(digest(bytes)).toBe(item.sha256);
-              return decodePackage(bytes).manifest;
-            }),
-        );
-      })();
+    : (
+        await scanPluginDirectories([await prepareBundledPlugins()])
+      ).sources.map((source) => source.manifest);
   expect(manifests.length).toBeGreaterThan(0);
   const commands = new Set(
     [

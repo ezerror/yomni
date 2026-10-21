@@ -12,7 +12,7 @@ if (build.error) throw build.error;
 if (build.status !== 0) process.exit(build.status ?? 1);
 const result = spawnSync(
   process.execPath,
-  [resolve("node_modules/vitest/vitest.mjs"), "run", ...process.argv.slice(2)],
+  [resolve("core/tools/test-host.mjs"), ...process.argv.slice(2)],
   {
     stdio: "inherit",
     windowsHide: true,

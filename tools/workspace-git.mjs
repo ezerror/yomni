@@ -26,8 +26,7 @@ export async function discoverRepositories(workspace) {
     for (const entry of await readdir(plugins, { withFileTypes: true })) {
       if (
         entry.isDirectory() &&
-        /^(?:plugin|pal)-/.test(entry.name) &&
-        existsSync(join(plugins, entry.name, "plugin.json"))
+        existsSync(join(plugins, entry.name, ".git"))
       ) {
         candidates.push(join(plugins, entry.name));
       }

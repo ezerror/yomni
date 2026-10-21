@@ -31,6 +31,15 @@ export async function runPluginPnpm(options: {
     "--ignore-pnpmfile",
     "--prod",
     "--no-runtime",
+    // --ignore-workspace also skips workspace settings on some pnpm versions.
+    // Pin installer policy on argv so it cannot fall back to global defaults.
+    "--config.manage-package-manager-versions=false",
+    "--config.package-import-method=copy",
+    "--config.node-linker=isolated",
+    "--config.hoist=false",
+    "--config.auto-install-peers=false",
+    "--config.strict-peer-dependencies=true",
+    "--config.engine-strict=true",
     "--reporter=append-only",
     "--store-dir",
     options.store,

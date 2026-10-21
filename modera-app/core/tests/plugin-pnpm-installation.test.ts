@@ -4,6 +4,7 @@ import {
   mkdir,
   readFile,
   readdir,
+  stat,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -11,7 +12,6 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { c } from "tar";
-import { PluginInstallationCatalog } from "../apps/desktop/src/main/plugins/packages/installation-catalog";
 import {
   importOfflineInstallation,
   packOfflineInstallation,
@@ -42,14 +42,16 @@ async function fixture(version = "1.0.0", script = true) {
       type: "module",
       exports: "./dist/index.js",
       dependencies: { "is-number": "7.0.0" },
-      ...(script
-        ? {
-            scripts: {
+      scripts: {
+        prepare:
+          "node -e \"require('fs').writeFileSync('UNEXPECTED_PREPARE','executed')\"",
+        ...(script
+          ? {
               postinstall:
                 "node -e \"require('fs').writeFileSync('UNEXPECTED_SCRIPT','executed')\"",
-            },
-          }
-        : {}),
+            }
+          : {}),
+      },
       pal: {
         id: "example.install",
         apiVersion: 1,
@@ -99,21 +101,14 @@ describe("pnpm-backed plugin preparation", () => {
         (text) => process.stdout.write(text),
       );
       expect(result.ready).toBe(false);
+      for (const file of result.receipt.files.filter(
+        (file) => "sha256" in file,
+      ))
+        expect((await stat(join(result.directory, file.path))).nlink).toBe(1);
       expect(result.receipt.blockedScripts).toEqual([
         "@example/pal-install-fixture@1.0.0",
       ]);
       expect(result.receipt.pnpm).toBe("11.28.5");
-      const catalog = new PluginInstallationCatalog(
-        join(root, "installations"),
-      );
-      await expect(
-        catalog.select(
-          result.receipt.id,
-          result.generation,
-          new AbortController().signal,
-        ),
-      ).rejects.toThrow("scripts require");
-      expect(await catalog.list()).toEqual({});
       const packageDirectory = join(
         result.directory,
         "node_modules/@example/pal-install-fixture",
@@ -175,14 +170,7 @@ describe("pnpm-backed plugin preparation", () => {
         next.sha256,
         new AbortController().signal,
       );
-      await catalog.select(
-        ready.receipt.id,
-        ready.generation,
-        new AbortController().signal,
-      );
-      expect((await catalog.current(ready.receipt.id))?.receipt.version).toBe(
-        "1.0.1",
-      );
+
       await expect(
         service.installTarball(
           archive,
@@ -190,20 +178,31 @@ describe("pnpm-backed plugin preparation", () => {
           new AbortController().signal,
         ),
       ).rejects.toThrow("integrity");
-      expect((await catalog.current(ready.receipt.id))?.generation).toBe(
-        ready.generation,
+
+      await expect(
+        readFile(
+          join(
+            ready.directory,
+            "node_modules/@example/pal-install-fixture/UNEXPECTED_PREPARE",
+          ),
+        ),
+      ).rejects.toThrow();
+      const repeated = await service.installTarball(
+        next.archive,
+        next.sha256,
+        new AbortController().signal,
       );
+      expect(repeated.generation).toBe(ready.generation);
+      await expect(
+        verifyPluginInstallation(ready.directory, ready.generation),
+      ).resolves.toMatchObject({ ready: true });
       const cancelled = new AbortController();
       await expect(
         service.installTarball(archive, sha256, cancelled.signal, () =>
           cancelled.abort(),
         ),
       ).rejects.toThrow("cancelled");
-      expect((await catalog.current(ready.receipt.id))?.generation).toBe(
-        ready.generation,
-      );
-      await catalog.remove(ready.receipt.id, new AbortController().signal);
-      expect(await catalog.current(ready.receipt.id)).toBeUndefined();
+
       expect(await readdir(join(root, "installations"))).not.toEqual(
         expect.arrayContaining([expect.stringMatching(/^\.prepare-/)]),
       );

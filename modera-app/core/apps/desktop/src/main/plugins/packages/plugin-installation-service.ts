@@ -173,7 +173,25 @@ export class PluginInstallationService {
         installed.package.name !== inspected.package.name
       )
         throw new Error("Installed plugin identity mismatch");
-      const files = await installationTree(workspace);
+      // These describe the mutable preparation workspace (absolute staging/store
+      // paths and timestamps), not Node resolution. Sealed generations are never
+      // incrementally reinstalled; the root lock is the sole dependency lock.
+      for (const metadata of [
+        "node_modules/.modules.yaml",
+        "node_modules/.pnpm-workspace-state-v1.json",
+        "node_modules/.pnpm/lock.yaml",
+      ]) {
+        const file = join(workspace, metadata);
+        const info = await lstat(file).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        });
+        if (info) {
+          if (!info.isFile() || info.isSymbolicLink())
+            throw new Error("Invalid pnpm preparation metadata");
+          await rm(file);
+        }
+      }
+      const files = await installationTree(workspace, signal);
       const blockedScripts: string[] = [];
       for (const entry of files)
         if (
@@ -185,7 +203,9 @@ export class PluginInstallationService {
             await readFile(join(workspace, entry.path), "utf8"),
           );
           if (
-            ["preinstall", "install", "postinstall", "prepare"].some(
+            // Registry/npm tarballs already contain prepare output. prepare is
+            // a source/pack hook, not a dependency-install hook for these sources.
+            ["preinstall", "install", "postinstall"].some(
               (name) => metadata.scripts?.[name],
             )
           )
@@ -213,12 +233,33 @@ export class PluginInstallationService {
       signal.throwIfAborted();
       const generation = packageDigest(receiptText);
       const destination = join(root, generation);
+      const existing = await lstat(destination).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (existing) {
+        if (
+          !existing.isDirectory() ||
+          existing.isSymbolicLink() ||
+          (await readFile(join(destination, "receipt.json"), "utf8")) !==
+            receiptText ||
+          JSON.stringify(await installationTree(destination, signal)) !==
+            JSON.stringify(files)
+        )
+          throw new Error("Existing plugin installation content changed");
+        complete = true;
+        return {
+          directory: destination,
+          generation,
+          receipt,
+          ready: !receipt.blockedScripts.length,
+        };
+      }
       await removeInstallationLinks(workspace, files);
       await rename(workspace, destination);
       createdDestination = destination;
       await restoreInstallationLinks(destination, files);
       if (
-        JSON.stringify(await installationTree(destination)) !==
+        JSON.stringify(await installationTree(destination, signal)) !==
         JSON.stringify(files)
       )
         throw new Error("Plugin installation changed while committing");

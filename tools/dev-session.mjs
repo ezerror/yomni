@@ -66,7 +66,7 @@ const desktop = run(
   env,
 );
 for (const name of selected) {
-  const directory = existsSync(resolve(name, "plugin.json"))
+  const directory = existsSync(resolve(name, "package.json"))
     ? resolve(name)
     : pluginSourceDirectory(
         process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||

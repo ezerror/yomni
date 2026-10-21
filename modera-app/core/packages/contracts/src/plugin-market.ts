@@ -2,21 +2,20 @@ import type { PluginManifest, PluginPermission } from "./plugins";
 import type { HostResult } from "./host-result";
 
 export interface PluginMarketSource {
-  mode?: "github" | undefined;
-  repositories?: string[] | undefined;
+  registry: string;
+  packages: string[];
   autoUpdate?: boolean | undefined;
 }
 export interface PluginMarketEntry {
-  repository?: string;
-  tag?: string;
-  assetApiUrl?: string;
-  compatibilityIssues?: string[];
+  packageName: string;
+  registry: string;
+  integrity: string;
+  compatibilityIssues?: string[] | undefined;
   manifest: PluginManifest;
   url: string;
   sha256: string;
   bytes: number;
   minHostVersion: string;
-  maxHostVersion: string;
   platforms: string[];
   notes: string;
 }
@@ -47,10 +46,12 @@ export interface PluginMarketSnapshot {
 }
 export interface PluginPackageRecord {
   digest: string;
+  archiveSha256: string;
   version: string;
   installedAt: string;
-  source: string;
-  repository?: string;
+  source: "npm" | "local";
+  packageName: string;
+  registry?: string | undefined;
 }
 export interface PluginInstallPlanItem {
   manifest: PluginManifest;
@@ -74,11 +75,10 @@ export interface PluginMarketApi {
   ): Promise<HostResult<PluginInstallPlan>>;
   confirmInstall(token: string): Promise<HostResult<void>>;
   snapshot(refresh?: boolean): Promise<PluginMarketSnapshot>;
-  addRepository(repository: string): Promise<HostResult<void>>;
+  addPackage(selector: string): Promise<HostResult<void>>;
   checkUpdates(): Promise<HostResult<void>>;
   cancelPending(): Promise<HostResult<void>>;
   configure(source: PluginMarketSource): Promise<HostResult<void>>;
-  install(id: string, digest: string): Promise<HostResult<void>>;
   importPackage(): Promise<HostResult<void>>;
   rollback(id: string, digest: string): Promise<HostResult<void>>;
   versions(id: string): Promise<HostResult<PluginPackageRecord[]>>;

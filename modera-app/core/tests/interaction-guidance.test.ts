@@ -1,6 +1,6 @@
 import { PromptSectionRegistry } from "../packages/agent-host/src/prompt-section-registry";
 import { expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readPluginManifest } from "@modera/plugin-host/testing";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
 import type { RunId, SessionId } from "@modera/contracts";
@@ -11,7 +11,7 @@ it.each([true, false])(
   "injects interaction guidance only when the plugin is enabled: %s",
   async (enabled) => {
     const manifest = parsePluginManifest(
-      JSON.parse(readFileSync(pluginPath("interaction/plugin.json"), "utf8")),
+      readPluginManifest(pluginPath("interaction")),
     );
     const registry = new ToolRegistry();
     const sections = new PromptSectionRegistry(

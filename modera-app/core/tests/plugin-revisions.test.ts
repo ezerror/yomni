@@ -1,3 +1,4 @@
+import { pluginPackageFiles } from "./fixtures/plugin-package";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   mkdir,
@@ -22,18 +23,19 @@ const manifest = {
   id: "test.evolution",
   name: "Evolution",
   version: "1.0.0",
-  main: "index.cjs",
+  main: "dist/index.cjs",
   permissions: [],
 };
 const source = (extra: Record<string, string> = {}): RevisionFiles => ({
-  "plugin.json": JSON.stringify(manifest),
+  ...pluginPackageFiles(manifest),
   "src/index.ts": "export function activate() {}",
   "package-lock.json": '{"lockfileVersion":3}',
   ...extra,
 });
 const build = async (sources: RevisionFiles): Promise<RevisionFiles> => ({
-  "plugin.json": sources["plugin.json"]!,
-  "index.cjs":
+  "package.json": sources["package.json"]!,
+  "pal-manifest.json": sources["pal-manifest.json"]!,
+  "dist/index.cjs":
     "throw new Error('must never execute during validation'); exports.activate = () => {};",
 });
 beforeEach(async () => {
@@ -69,7 +71,7 @@ describe("plugin revision candidates", () => {
       { sources: source({ "notes.txt": "\uFEFFnotes" }) },
       async (sources) => ({
         ...(await build(sources)),
-        "index.cjs": "#!/usr/bin/env node\nexports.activate = () => {};",
+        "dist/index.cjs": "#!/usr/bin/env node\nexports.activate = () => {};",
       }),
     );
     expect(record.status).toBe("validated");
@@ -111,7 +113,7 @@ describe("plugin revision candidates", () => {
       { sources: source(), parent: first.id },
       async (sources) => ({
         ...(await build(sources)),
-        "index.cjs": "exports.activate = (",
+        "dist/index.cjs": "exports.activate = (",
       }),
     );
     expect(syntax.status).toBe("failed");
@@ -125,7 +127,7 @@ describe("plugin revision candidates", () => {
       { sources: source() },
       async (sources) => ({
         ...(await build(sources)),
-        "plugin.json": JSON.stringify({
+        ...pluginPackageFiles({
           ...manifest,
           permissions: ["pal.process.spawn"],
         }),
@@ -164,7 +166,7 @@ describe("plugin revision candidates", () => {
     ).rejects.toThrow("limit");
   });
 
-  it.each(["source/src/index.ts", "artifact/index.cjs"])(
+  it.each(["source/src/index.ts", "artifact/dist/index.cjs"])(
     "detects tampering in %s",
     async (path) => {
       const record = await store.prepare({ sources: source() }, build);
@@ -192,7 +194,7 @@ describe("plugin revision candidates", () => {
         {
           parent: first.id,
           sources: source({
-            "plugin.json": JSON.stringify({ ...manifest, id: "test.other" }),
+            ...pluginPackageFiles({ ...manifest, id: "test.other" }),
           }),
         },
         build,
@@ -207,7 +209,7 @@ describe("plugin revision candidates", () => {
     const record = await store.prepare(
       {
         sources: source({
-          "plugin.json": JSON.stringify({
+          ...pluginPackageFiles({
             ...manifest,
             main: "dist/index.cjs",
           }),
@@ -223,8 +225,9 @@ describe("plugin revision candidates", () => {
         }
         const result = await buildPlugin(workspace);
         return {
-          "plugin.json": sources["plugin.json"]!,
-          "dist/index.cjs": await readFile(result.output, "utf8"),
+          "package.json": sources["package.json"]!,
+          "pal-manifest.json": sources["pal-manifest.json"]!,
+          "dist/index.cjs": await readFile(result.output!, "utf8"),
         };
       },
     );

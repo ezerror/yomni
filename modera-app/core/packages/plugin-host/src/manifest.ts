@@ -461,7 +461,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     }
     throw new Error(
       `插件清单格式无效，请联系插件作者修复：${result.error.issues
-        .map((issue) => issue.path.join(".") || "plugin.json")
+        .map((issue) => issue.path.join(".") || "pal-manifest.json")
         .join("、")}。`,
     );
   }

@@ -1,7 +1,5 @@
 {
-  "apiVersion": 1,
-  "id": "example.hello",
-  "name": "你好插件",
+  "title": "你好插件",
   "locales": {
     "en": {
       "name": "Hello plugin",
@@ -12,10 +10,7 @@
       "description": "一个工具、一张结果卡片、一个会话标题栏面板。"
     }
   },
-  "version": "0.1.0",
-  "description": "一个工具、一张结果卡片、一个会话标题栏面板。",
   "author": "Modera 示例",
-  "main": "index.cjs",
   "frontends": {
     "greeting": {
       "root": "ui",

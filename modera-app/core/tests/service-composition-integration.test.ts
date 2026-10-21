@@ -1,3 +1,4 @@
+import { writePluginPackage } from "./fixtures/plugin-package";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
@@ -23,32 +24,29 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
       await mkdir(directory);
       const consumer = id === "example.consumer";
       const descriptor = { contract: "example.text", apiVersion: 1 };
-      await writeFile(
-        join(directory, "plugin.json"),
-        JSON.stringify({
-          declarations: {},
-          id,
-          apiVersion: 1,
-          version: "1.0.0",
-          name: id,
-          main: "index.cjs",
-          permissions: [],
-          ...(consumer
-            ? {
-                consumes: { text: descriptor },
-                tools: [
-                  {
-                    id: "binding_echo",
-                    title: "Echo",
-                    description: "Echo",
-                    inputSchema: { type: "string" },
-                    requiredPermissions: [],
-                  },
-                ],
-              }
-            : { provides: { [id + ".text"]: descriptor } }),
-        }),
-      );
+      await writePluginPackage(directory, {
+        declarations: {},
+        id,
+        apiVersion: 1,
+        version: "1.0.0",
+        name: id,
+        main: "index.cjs",
+        permissions: [],
+        ...(consumer
+          ? {
+              consumes: { text: descriptor },
+              tools: [
+                {
+                  id: "binding_echo",
+                  title: "Echo",
+                  description: "Echo",
+                  inputSchema: { type: "string" },
+                  requiredPermissions: [],
+                },
+              ],
+            }
+          : { provides: { [id + ".text"]: descriptor } }),
+      });
       await writeFile(
         join(directory, "index.cjs"),
         consumer

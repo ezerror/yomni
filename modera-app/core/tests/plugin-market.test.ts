@@ -1,650 +1,260 @@
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  mkdtemp,
-  mkdir,
-  readFile,
-  writeFile,
-  rm,
-  readdir,
-} from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
+import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { gzipSync } from "node:zlib";
 import { ToolRegistry } from "@modera/agent-host";
+import { parsePluginManifest } from "@modera/plugin-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
-import { PluginMarket } from "../apps/desktop/src/main/plugins/plugin-market";
+import { GrantLedger } from "../apps/desktop/src/main/plugins/grant-ledger";
 import {
-  decodePackage,
-  digest,
-  safePackagePath,
-} from "../apps/desktop/src/main/plugins/plugin-package";
-import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
+  PluginMarket,
+  compareVersions,
+  marketSourceSchema,
+} from "../apps/desktop/src/main/plugins/plugin-market";
+import { NpmPluginCatalog } from "../apps/desktop/src/main/plugins/packages/npm-catalog";
+import { fixtureRegistry, npmFixture } from "./fixtures/npm-market";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const fn of cleanup.splice(0).reverse()) await fn();
+  delete (globalThis as any).__palFixtureActivated;
 });
-const compatibility = {
-  minHostVersion: "0.1.0",
-  maxHostVersion: "0.2.0",
-  platforms: ["any"],
-};
-function pack(version = "1.0.0", extra: Record<string, string> = {}) {
-  const manifest = {
-    declarations: {},
-    apiVersion: 1,
-    id: "example.market",
-    name: "Market fixture",
-    version,
-    main: "dist/index.cjs",
-    permissions: [],
-    config: {
-      greeting: { type: "string", default: "hello", title: "Greeting" },
-    },
-  };
-  const files = {
-    "plugin.json": Buffer.from(JSON.stringify(manifest)).toString("base64"),
-    "dist/index.cjs": Buffer.from("exports.activate=async()=>({});").toString(
-      "base64",
-    ),
-    "dist/icon.png": Buffer.from([0, 255, 130, 3]).toString("base64"),
-    ...extra,
-  };
-  const bytes = gzipSync(JSON.stringify({ format: 1, compatibility, files }));
-  return { bytes, manifest, files };
-}
-it.each([
-  [{ permissions: ["desktop.future"] }, "desktop.future"],
-  [{ apiVersion: 99 }, "apiVersion"],
-  [{ extensions: ["future.surface"] }, "future.surface"],
-  [{ requiresHost: { "context.future": 1 } }, "context.future"],
-  [{ requiresHost: { "pal.plugin.api": 99 } }, "plugin.api@99"],
-])(
-  "explains unsupported plugin contracts before installation: %j",
-  (patch, detail) => {
-    const { manifest } = pack();
-    const bytes = pack("1.0.0", {
-      "plugin.json": Buffer.from(
-        JSON.stringify({ ...manifest, ...patch }),
-      ).toString("base64"),
-    }).bytes;
-    expect(() => decodePackage(bytes)).toThrow("插件与当前 Modera 不兼容");
-    expect(() => decodePackage(bytes)).toThrow(detail);
-    expect(() => decodePackage(bytes)).not.toThrow("invalid_enum_value");
-  },
-);
-
-it("reports malformed manifests separately from unsupported host contracts", () => {
-  const { manifest } = pack();
-  const bytes = pack("1.0.0", {
-    "plugin.json": Buffer.from(
-      JSON.stringify({ ...manifest, permissions: 42 }),
-    ).toString("base64"),
-  }).bytes;
-  expect(() => decodePackage(bytes)).toThrow("插件清单格式无效");
-  expect(() => decodePackage(bytes)).not.toThrow("升级");
-});
-async function setup(onRequest?: (url: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), "modera-market-"));
-  cleanup.push(() => rm(root, { recursive: true, force: true }));
-  const project = join(root, "project");
-  await mkdir(project);
-  const registry = new ToolRegistry();
-  const service = new PluginService(
-    join(root, "plugins.json"),
-    join(root, "storage"),
-    registry,
-    [],
-    { projects: () => [{ id: "p", path: project }] },
-  );
-  await service.initialize();
-  cleanup.push(() => service.close());
-  let current = pack();
-  let badHash = false;
-  let badIdentity = false;
-  let failing = false;
-  const repo = "example/plugin-market";
-  const publicUrl = () =>
-    `https://github.com/${repo}/releases/download/v${current.manifest.version}/fixture.moderax`;
-  const api = `https://api.github.com/repos/${repo}/releases/assets/`;
-  const request = (async (input: string | URL | Request) => {
-    const url = String(input);
-    await onRequest?.(url);
-    if (failing) return new Response("offline", { status: 503 });
-    if (url.includes("search/repositories"))
-      return Response.json({ items: [] });
-    if (
-      url.startsWith("https://api.github.com/") &&
-      (url.includes("/releases/latest") || url.includes("/releases/tags/"))
-    )
-      return Response.json({
-        tag_name: `v${current.manifest.version}`,
-        draft: false,
-        prerelease: false,
-        assets: [
-          {
-            name: "plugin-release.json",
-            size: 1000,
-            url: api + "1",
-            browser_download_url: `https://github.com/${repo}/releases/download/v${current.manifest.version}/plugin-release.json`,
-          },
-          {
-            name: "fixture.moderax",
-            size: current.bytes.length,
-            url: api + "2",
-            browser_download_url: publicUrl(),
-          },
-        ],
-      });
-    if (url.endsWith("plugin-release.json") || url === api + "1")
-      return Response.json({
-        format: 1,
-        repository: badIdentity ? "impostor/plugin-market" : repo,
-        tag: `v${current.manifest.version}`,
-        entries: [
-          {
-            manifest: current.manifest,
-            url: publicUrl(),
-            sha256: badHash ? "0".repeat(64) : digest(current.bytes),
-            bytes: current.bytes.length,
-            ...compatibility,
-            notes: "fixture release",
-          },
-        ],
-      });
-    if (url === publicUrl() || url === api + "2")
-      return new Response(current.bytes);
-    return new Response("missing", { status: 404 });
-  }) as typeof fetch;
-  const market = new PluginMarket(
-    join(root, "market"),
-    service,
-    "0.1.0",
-    false,
-    undefined,
-    request,
-    0,
-  );
-  await market.initialize();
-  const source = {
-    mode: "github" as const,
-    repositories: [repo],
-    autoUpdate: false,
-  };
-  await market.configure(source);
-  const install = async () => {
-    const snap = await market.snapshot(true);
-    await market.install("example.market", snap.entries[0]!.sha256);
-  };
-  return {
-    root,
-    project,
-    registry,
-    service,
-    market,
-    source,
-    install,
-    update: (value: ReturnType<typeof pack>) => {
-      current = value;
-    },
-    badHash: () => {
-      badHash = true;
-    },
-    badIdentity: () => {
-      badIdentity = true;
-    },
-    offline: () => {
-      failing = true;
-    },
-  };
-}
-it("removes retired experiments from saved sources and authenticated discovery", async () => {
-  const requested: string[] = [];
-  const { root, service } = await setup();
-  const folder = join(root, "retired-market");
-  await mkdir(folder);
-  const retired = [
-    "modera-ai/plugin-database",
-    "modera-ai/plugin-evolution",
-    "modera-ai/plugin-instructions",
-    "modera-ai/plugin-glass-theme",
-    "modera-ai/plugin-lsp",
-    "modera-ai/plugin-openers",
-    "modera-ai/plugin-genshin-theme",
-    "modera-ai/plugin-starlight-theme",
-  ];
-  await writeFile(
-    join(folder, "source.json"),
-    JSON.stringify({
-      mode: "github",
-      repositories: [...retired, "example/plugin-market"],
-      autoUpdate: false,
-    }),
-  );
-  const request = vi.fn(async (input: string | URL | Request) => {
-    const url = String(input);
-    requested.push(url);
-    if (url.includes("search/repositories"))
-      return Response.json({
-        items: retired.map((full_name) => ({ full_name })),
-      });
-    return new Response("missing", { status: 404 });
-  }) as typeof fetch;
-  const market = new PluginMarket(
-    folder,
-    service,
-    "0.1.0",
-    false,
-    undefined,
-    request,
-  );
-  await market.initialize();
-  const saved = JSON.parse(await readFile(join(folder, "source.json"), "utf8"));
-  expect(saved.repositories).toEqual(["example/plugin-market"]);
-  expect(saved.autoUpdate).toBe(false);
-  await market.snapshot(true);
-  expect(requested.some((url) => url.includes("example/plugin-market"))).toBe(
-    true,
-  );
-  for (const repository of retired)
-    expect(requested.some((url) => url.includes(`/repos/${repository}/`))).toBe(
-      false,
-    );
-});
-it.each([
-  ["modera-ai/plugin-missing", 404, false],
-  ["modera-ai/plugin-missing", 410, false],
-  ["modera-ai/plugin-missing", 403, true],
-  ["modera-ai/plugin-missing", 500, true],
-  ["example/plugin-missing", 404, true],
-])(
-  "handles unavailable catalog source %s with HTTP %s",
-  async (repository, status, reportsError) => {
-    const { root, service } = await setup();
-    const request = (async (input: string | URL | Request) =>
-      String(input).includes("search/repositories")
-        ? Response.json({ items: [] })
-        : new Response("unavailable", { status })) as typeof fetch;
-    const market = new PluginMarket(
-      join(root, `missing-${status}-${repository.split("/")[0]}`),
-      service,
-      "0.1.0",
-      false,
-      undefined,
-      request,
-      0,
-    );
-    await market.initialize();
-    await market.configure({ mode: "github", repositories: [repository] });
-    const snapshot = await market.snapshot(true);
-    expect(snapshot.entries).toEqual([]);
-    if (reportsError) expect(snapshot.error).toContain(repository);
-    else expect(snapshot.error).toBeUndefined();
-  },
-);
-it("downloads GitHub binary packages, never executes on install, and detects asset tampering before activation", async () => {
-  const { root, market, service, install, update } = await setup();
-  update(
-    pack("1.0.0", {
-      "dist/index.cjs": Buffer.from("throw new Error('EXECUTED');").toString(
-        "base64",
-      ),
-    }),
-  );
-  await install();
-  const item = service.list("p").plugins[0]!;
-  expect(item.state).toBe("inactive");
-  expect(item.granted).toBe(false);
-  expect(item.package).toBeDefined();
-  const folder = join(
-    root,
-    "market/packages/example.market",
-    item.package!.digest,
-  );
-  expect(await readFile(join(folder, "dist/icon.png"))).toEqual(
-    Buffer.from([0, 255, 130, 3]),
-  );
-  await writeFile(join(folder, "dist/icon.png"), "tampered");
-  await expect(
-    localPluginSource(
-      folder,
-      undefined,
-      decodePackage(
-        pack("1.0.0", {
-          "dist/index.cjs": Buffer.from(
-            "throw new Error('EXECUTED');",
-          ).toString("base64"),
-        }).bytes,
-      ).treeDigest,
-    ),
-  ).rejects.toThrow("content changed");
-  expect(await market.versions("example.market")).toHaveLength(1);
-});
-it("classifies stale market selections and missing rollback versions", async () => {
-  const { market } = await setup();
-  await expect(
-    market.install("example.market", "a".repeat(64)),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    source: "plugin-market",
-    retryable: true,
+async function setup(initial = [npmFixture()]) {
+  const root = await mkdtemp(join(tmpdir(), "pal-npm-market-"));
+  cleanup.push(async () => {
+    const checked = relative(tmpdir(), root);
+    if (!checked || checked.startsWith("..") || isAbsolute(checked))
+      throw new Error("Unsafe cleanup");
+    await rm(root, { recursive: true, force: true });
   });
-  await expect(
-    market.rollback("example.market", "a".repeat(64)),
-  ).rejects.toMatchObject({
-    code: "NOT_FOUND",
-    source: "plugin-market",
-    retryable: false,
-  });
-});
-it("preserves settings on update, rollback and uninstall, and stages replacement while active", async () => {
-  const { service, market, install, update } = await setup();
-  await install();
-  const config = await service.config.read("example.market", null);
-  await service.updateConfig({
-    id: "example.market",
-    projectId: null,
-    revision: config.revision,
-    overrides: { greeting: "retained" },
-  });
-  const first = service.list("p").plugins[0]!.package!.digest;
-  await service.setEnabled("example.market", null, true);
-  update(pack("1.1.0"));
-  await install();
-  expect((await market.snapshot()).pendingUpdates).toHaveLength(1);
-  await market.cancelPending();
-  expect(service.list("p").plugins[0]!.manifest.version).toBe("1.0.0");
-  await service.setEnabled("example.market", null, false);
-  await install();
-  expect(service.list("p").plugins[0]!.granted).toBe(true);
-  expect(service.list("p").plugins[0]!.manifest.version).toBe("1.1.0");
-  await market.rollback("example.market", first);
-  expect(service.list("p").plugins[0]!.manifest.version).toBe("1.0.0");
-  await service.uninstall("example.market");
-  await market.rollback("example.market", first);
-  expect(
-    (await service.config.read("example.market", null)).overrides.greeting,
-  ).toBe("retained");
-  expect(service.list("p").plugins[0]!.state).toBe("inactive");
-});
-it("imports a selected local package over a GitHub package without inheriting its repository or grant", async () => {
-  const { root, service, market, install } = await setup();
-  await install();
-  await service.setEnabled("example.market", null, true);
-  await service.setEnabled("example.market", null, false);
-  const config = await service.config.read("example.market", null);
-  await service.updateConfig({
-    id: "example.market",
-    projectId: null,
-    revision: config.revision,
-    overrides: { greeting: "retained" },
-  });
-  const path = join(root, "local-update.moderax");
-  await writeFile(path, pack("1.1.0").bytes);
-  await market.importFile(path);
-  expect(service.list("p").plugins[0]).toMatchObject({
-    granted: false,
-    manifest: { version: "1.1.0" },
-    package: { source: "local" },
-  });
-  expect(service.list("p").plugins[0]!.package!.repository).toBeUndefined();
-  expect(
-    (await service.config.read("example.market", null)).overrides.greeting,
-  ).toBe("retained");
-});
-it("queues a local import while a GitHub catalog refresh is running", async () => {
-  const discoveryStarted = Promise.withResolvers<void>();
-  const continueDiscovery = Promise.withResolvers<void>();
-  const { root, market, service } = await setup(async (url) => {
-    if (url.includes("search/repositories")) {
-      discoveryStarted.resolve();
-      await continueDiscovery.promise;
-    }
-  });
-  const path = join(root, "queued-local.moderax");
-  await writeFile(path, pack().bytes);
-  const refreshing = market.snapshot(true);
-  await discoveryStarted.promise;
-  const importing = market.importFile(path);
-  continueDiscovery.resolve();
-  await Promise.all([refreshing, importing]);
-  expect(service.list("p").plugins[0]).toMatchObject({
-    manifest: { id: "example.market" },
-    package: { source: "local" },
-  });
-});
-it("still rejects a GitHub repository switch for an installed package", async () => {
-  const { root, service, install } = await setup();
-  await install();
-  const item = service.list("p").plugins[0]!;
-  const packed = pack();
-  await expect(
-    service.installPackage(
-      join(root, "market/packages/example.market", item.package!.digest),
-      {
-        ...item.package!,
-        source: "github:other/plugin-market",
-        repository: "other/plugin-market",
-        treeDigest: decodePackage(packed.bytes).treeDigest,
-      },
-    ),
-  ).rejects.toThrow("Plugin update repository changed");
-  expect(service.list("p").plugins[0]!.package!.repository).toBe(
-    "example/plugin-market",
-  );
-});
-it("restores the previous exact-manifest grant when a package update fails", async () => {
-  const { root, project, service, install, update } = await setup();
-  await install();
-  await service.setEnabled("example.market", null, true);
-  await service.setEnabled("example.market", null, false);
-  expect(service.list("p").plugins[0]).toMatchObject({
-    granted: true,
-    manifest: { version: "1.0.0" },
-  });
-  update(pack("1.1.0"));
-  vi.spyOn(service, "refresh").mockRejectedValueOnce(
-    new Error("composition unavailable"),
-  );
-  await expect(install()).rejects.toThrow("composition unavailable");
-  expect(service.list("p").plugins[0]).toMatchObject({
-    granted: true,
-    manifest: { version: "1.0.0" },
-  });
-  const reopened = new PluginService(
-    join(root, "plugins.json"),
+  const registry = fixtureRegistry(initial);
+  const plugins = new PluginService(
+    join(root, "prefs.json"),
     join(root, "storage"),
     new ToolRegistry(),
-    [],
-    { projects: () => [{ id: "p", path: project }] },
   );
-  try {
-    await reopened.initialize();
-    expect(reopened.list("p").plugins[0]).toMatchObject({
-      granted: true,
-      manifest: { version: "1.0.0" },
-    });
-  } finally {
-    await reopened.close();
-  }
-});
-it("rejects forged release identity and corrupted downloads, and drops unavailable selections", async () => {
-  const fixture = await setup();
-  await fixture.market.snapshot(true);
-  fixture.badIdentity();
-  expect((await fixture.market.snapshot(true)).error).toContain(
-    "repository or tag mismatch",
-  );
-  fixture.offline();
-  const offline = await fixture.market.snapshot(true);
-  expect(offline.entries).toHaveLength(0);
-  expect(offline.error).toContain("503");
-  const other = await setup();
-  other.badHash();
-  await expect(other.install()).rejects.toThrow("checksum");
-  expect(other.service.list("p").plugins).toHaveLength(0);
-});
-it("rejects unsafe archive names, collisions, invalid base64 and missing entrypoints", () => {
-  for (const path of [
-    "../escape",
-    "C:/escape",
-    "\\escape",
-    "dist/CON.txt",
-    "dist/a.",
-    "dist//a",
-    "dist/a:b",
-    "/absolute",
-  ])
-    expect(() => safePackagePath(path)).toThrow();
-  expect(() =>
-    decodePackage(pack("1.0.0", { "dist/Icon.png": "AA==" }).bytes),
-  ).toThrow("collision");
-  expect(() => decodePackage(pack("1.0.0", { dist: "AA==" }).bytes)).toThrow(
-    "collision",
-  );
-  expect(() => decodePackage(pack("1.0.0", { x: "%%%" }).bytes)).toThrow(
-    "encoding",
-  );
-  const { files } = pack();
-  delete (files as Record<string, string>)["dist/index.cjs"];
-  expect(() =>
-    decodePackage(
-      gzipSync(JSON.stringify({ format: 1, compatibility, files })),
-    ),
-  ).toThrow("entry");
-});
-it("enforces local package compatibility and bounded file counts", async () => {
-  const { root, market } = await setup();
-  const { files } = pack();
-  const path = join(root, "incompatible.moderax");
-  await writeFile(
-    path,
-    gzipSync(
-      JSON.stringify({
-        format: 1,
-        compatibility: {
-          ...compatibility,
-          minHostVersion: "9.0.0",
-          maxHostVersion: "10.0.0",
-        },
-        files,
-      }),
-    ),
-  );
-  await expect(market.importFile(path)).rejects.toMatchObject({
-    code: "INVALID_STATE",
-    source: "plugin-market",
-    retryable: false,
+  await plugins.initialize();
+  cleanup.push(() => plugins.close());
+  const market = new PluginMarket(join(root, "market"), plugins, "0.1.2", {
+    request: registry.request,
+    refreshCooldownMs: 0,
   });
-  for (let i = 0; i < 4096; i++)
-    (files as Record<string, string>)[`files/${i}`] = "";
+  cleanup.push(async () => market.stop());
+  await market.initialize();
+  await market.configure({
+    registry: "https://registry.example/",
+    packages: initial.map((item) => item.pkg.name),
+    autoUpdate: false,
+  });
+  const select = async (id = initial[0]!.manifest.id) => {
+    const entry = (await market.snapshot(true)).entries.find(
+      (value) => value.manifest.id === id,
+    )!;
+    return market.planInstall(id, entry.sha256);
+  };
+  return { root, plugins, market, registry, select };
+}
+
+it("rejects retired source configuration and npm selector aliases", () => {
+  const manifest = npmFixture().manifest;
+  expect(parsePluginManifest(manifest)).toEqual(manifest);
   expect(() =>
-    decodePackage(
-      gzipSync(JSON.stringify({ format: 1, compatibility, files })),
-    ),
-  ).toThrow("Too many");
+    marketSourceSchema.parse({ mode: "github", repositories: [] }),
+  ).toThrow();
+  expect(() =>
+    marketSourceSchema.parse({
+      registry: "https://token@registry.example/",
+      packages: [],
+    }),
+  ).toThrow();
+  expect(() =>
+    marketSourceSchema.parse({
+      registry: "https://registry.example/",
+      packages: ["example@^1.0.0"],
+    }),
+  ).toThrow();
 });
-it("rejects retired signed-source configuration without changing the GitHub source", async () => {
-  const { market, source } = await setup();
+it.each([
+  ["1.0.0-beta.2", "1.0.0-beta.10", -1],
+  ["1.0.0-beta", "1.0.0", -1],
+  ["1.0.0+one", "1.0.0+two", 0],
+  ["2.0.0", "1.9.9", 1],
+] as const)("orders release %s and %s", (a, b, sign) =>
+  expect(Math.sign(compareVersions(a, b))).toBe(sign),
+);
+it("discovers standard npm tarballs without activation and rejects a substituted cached archive", async () => {
+  const f = await setup();
+  const snapshot = await f.market.snapshot(true);
+  expect(snapshot.entries).toHaveLength(1);
+  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  const entry = snapshot.entries[0]!;
+  const catalog = new NpmPluginCatalog(
+    join(f.root, "market"),
+    f.registry.request,
+  );
+  await writeFile(await catalog.archive(entry.sha256), "changed");
+  await expect(catalog.archive(entry.sha256)).rejects.toThrow("integrity");
+});
+it("installs reviewed npm bytes inertly through real pnpm, then explicitly enables", async () => {
+  const f = await setup();
+  const plan = await f.select();
+  await f.market.confirmInstall(plan.token);
+  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  expect(f.plugins.list("").plugins[0]).toMatchObject({
+    granted: true,
+    state: "inactive",
+    package: { source: "npm" },
+  });
+  await f.plugins.setEnabled("example.market", null, true);
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+  await expect(f.market.confirmInstall(plan.token)).rejects.toThrow("expired");
+}, 60_000);
+it("rejects authority changes after review", async () => {
+  const f = await setup();
+  const first = await f.select();
+  await f.market.configure({
+    registry: "https://other.example/",
+    packages: [],
+  });
+  await expect(f.market.confirmInstall(first.token)).rejects.toThrow("expired");
+  expect(f.plugins.list("").plugins).toEqual([]);
+});
+it("keeps the selected installation after a failed update and rolls back a stopped update", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  const original = f.plugins.packageCandidates()[0]!;
+  const next = npmFixture("example.market", { version: "2.0.0" });
+  f.registry.published.set(next.pkg.name, next);
+  await f.market.confirmInstall((await f.select()).token);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("2.0.0");
+  await f.market.rollback("example.market", original.digest!);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  const before = await readFile(join(f.root, "prefs.json"), "utf8");
+  const blocked = npmFixture(
+    "example.market",
+    { version: "3.0.0" },
+    { postinstall: 'node -e "process.exit(99)"' },
+  );
+  f.registry.published.set(blocked.pkg.name, blocked);
   await expect(
-    market.configure({
-      url: "https://example.com/catalog.json",
-      publicKey: "invalid",
-    } as never),
+    f.market.confirmInstall((await f.select()).token),
   ).rejects.toThrow();
-  expect((await market.snapshot()).source).toEqual(source);
-});
-it("rejects retired signed settings without rewriting them or requesting their catalog", async () => {
-  const { root, service } = await setup();
-  const folder = join(root, "legacy");
-  await mkdir(folder);
-  await writeFile(
-    join(folder, "source.json"),
-    JSON.stringify({
-      mode: "signed",
-      url: "https://old.invalid/catalog.json",
-      publicKey: "broken PEM",
-      autoUpdate: false,
-    }),
-  );
-  const defaults = join(root, "default-market.json");
-  await writeFile(
-    defaults,
-    JSON.stringify({
-      mode: "github",
-      repositories: ["example/plugin-fixture"],
-      autoUpdate: true,
-    }),
-  );
-  const request = vi.fn();
-  const market = new PluginMarket(
-    folder,
-    service,
-    "0.1.0",
-    false,
-    defaults,
-    request,
-  );
-  await market.initialize();
-  expect((await market.snapshot()).source).toEqual({
-    mode: "github",
-    repositories: [],
+  expect(await readFile(join(f.root, "prefs.json"), "utf8")).toBe(before);
+}, 120_000);
+it("stages an active update and applies the verified dependency tree with the registry offline", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.plugins.setEnabled("example.market", null, true);
+  const next = npmFixture("example.market", { version: "2.0.0" });
+  f.registry.published.set(next.pkg.name, next);
+  const plan = await f.select();
+  expect(plan.restartRequired).toBe(true);
+  await f.market.confirmInstall(plan.token);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  expect((await f.market.snapshot()).pendingUpdates).toEqual([
+    { id: "example.market", version: "2.0.0" },
+  ]);
+  await f.plugins.setEnabled("example.market", null, false);
+  f.registry.setOffline(true);
+  const requests = f.registry.requests.length;
+  await f.market.applyPending();
+  expect(await f.market.snapshot()).toMatchObject({ pendingUpdates: [] });
+  expect(f.registry.requests.length).toBe(requests);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("2.0.0");
+}, 90_000);
+it("reviews a dependency group once and rejects partial installation when a member needs blocked scripts", async () => {
+  const dep = npmFixture("example.dep");
+  const root = npmFixture("example.root", {
+    dependencies: [{ id: dep.manifest.id, version: "1.0.0" }],
   });
-  expect(request).not.toHaveBeenCalled();
-  expect(await readFile(join(folder, "source.json"), "utf8")).toContain(
-    "publicKey",
+  const f = await setup([root, dep]);
+  const plan = await f.select();
+  expect(plan.items.map((item) => item.manifest.id)).toEqual([
+    "example.dep",
+    "example.root",
+  ]);
+  await f.market.confirmInstall(plan.token);
+  expect(
+    f.plugins
+      .list("")
+      .plugins.every((item) => item.granted && item.state === "inactive"),
+  ).toBe(true);
+  await expect(f.plugins.uninstall(dep.manifest.id)).rejects.toThrow(
+    "required by",
   );
-});
-it("rejects changed configuration shapes without losing the installed version", async () => {
-  const fixture = await setup();
-  await fixture.install();
-  const changed = pack("2.0.0");
-  changed.manifest.config.greeting.default = "changed schema default";
-  changed.files["plugin.json"] = Buffer.from(
-    JSON.stringify(changed.manifest),
-  ).toString("base64");
-  changed.bytes = gzipSync(
-    JSON.stringify({ format: 1, compatibility, files: changed.files }),
+  const broken = npmFixture(
+    "example.broken",
+    {},
+    { install: 'node -e "process.exit(99)"' },
   );
-  fixture.update(changed);
-  await expect(fixture.install()).rejects.toThrow("migration");
-  expect(fixture.service.list("p").plugins[0]!.manifest.version).toBe("1.0.0");
-});
-it("coalesces short-interval refreshes and exposes GitHub rate-limit reset", async () => {
-  const { root, service } = await setup();
-  let requests = 0;
-  const request = (async () => {
-    requests++;
-    return Response.json({ items: [] });
-  }) as typeof fetch;
-  const market = new PluginMarket(
-    join(root, "cooldown"),
-    service,
-    "0.1.0",
-    false,
-    undefined,
-    request,
-  );
-  await market.initialize();
-  await market.snapshot(true);
-  const first = requests;
-  await market.snapshot(true);
-  expect(requests).toBe(first);
-  const { download } =
-    await import("../apps/desktop/src/main/plugins/plugin-market");
+  const group = npmFixture("example.group", {
+    dependencies: [
+      { id: broken.manifest.id, version: "1.0.0" },
+      { id: "example.new", version: "1.0.0" },
+    ],
+  });
+  const second = await setup([group, npmFixture("example.new"), broken]);
   await expect(
-    download(
-      "https://api.github.com/repos/example/fixture",
-      1000,
-      false,
-      (async () =>
-        new Response("quota", {
-          status: 403,
-          headers: {
-            "x-ratelimit-remaining": "0",
-            "x-ratelimit-reset": "1800000000",
-          },
-        })) as typeof fetch,
-    ),
-  ).rejects.toThrow("rate limit exceeded");
-});
+    second.market.confirmInstall((await second.select()).token),
+  ).rejects.toThrow();
+  expect(second.plugins.list("").plugins).toEqual([]);
+}, 120_000);
+it("rolls back an earlier batch member and its grant when persistence fails", async () => {
+  const dep = npmFixture("example.dep");
+  const root = npmFixture("example.root", {
+    dependencies: [{ id: dep.manifest.id, version: "1.0.0" }],
+  });
+  const f = await setup([root, dep]);
+  const plan = await f.select();
+  const original = GrantLedger.prototype.grant;
+  vi.spyOn(GrantLedger.prototype, "grant").mockImplementation(async function (
+    this: GrantLedger,
+    id,
+    manifest,
+  ) {
+    if (id === root.manifest.id) throw new Error("fixture grant failure");
+    return original.call(this, id, manifest);
+  });
+  await expect(f.market.confirmInstall(plan.token)).rejects.toThrow();
+  expect(f.plugins.list("").plugins).toEqual([]);
+  const ledger = new GrantLedger(join(f.root, "prefs.json.grants.json"));
+  await ledger.initialize();
+  expect(ledger.isGranted(dep.manifest.id, dep.manifest)).toBe(false);
+}, 90_000);
+it("rejects tampered queued files while retaining the running version", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.plugins.setEnabled("example.market", null, true);
+  const next = npmFixture("example.market", { version: "2.0.0" });
+  f.registry.published.set(next.pkg.name, next);
+  await f.market.confirmInstall((await f.select()).token);
+  const pending = JSON.parse(
+    await readFile(join(f.root, "market/pending.json"), "utf8"),
+  );
+  await writeFile(
+    join(pending.batches[0].prepared[0].folder, "dist/index.cjs"),
+    "tampered",
+  );
+  await f.plugins.setEnabled("example.market", null, false);
+  await f.market.applyPending();
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  expect((await f.market.snapshot()).pendingUpdates).toHaveLength(1);
+}, 90_000);
+it("does not automatically grant a permission increase", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.market.configure({
+    registry: "https://registry.example/",
+    packages: [npmFixture().pkg.name],
+    autoUpdate: true,
+  });
+  const next = npmFixture("example.market", {
+    version: "2.0.0",
+    permissions: ["pal.storage.read"],
+  });
+  f.registry.published.set(next.pkg.name, next);
+  await f.market.checkUpdates();
+  expect((await f.market.snapshot()).pendingUpdates).toEqual([]);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+}, 60_000);

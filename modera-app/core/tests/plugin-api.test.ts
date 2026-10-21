@@ -176,7 +176,7 @@ it("restores a stale market selection error in the renderer realm", async () => 
     modera: {
       plugins: {
         market: {
-          install: async () => ({
+          confirmInstall: async () => ({
             ok: false,
             error: {
               code: "CONFLICT",
@@ -190,7 +190,7 @@ it("restores a stale market selection error in the renderer realm", async () => 
     },
   });
   const error = await pluginMarketApi
-    .install("example.market", "a".repeat(64))
+    .confirmInstall("review-token")
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({

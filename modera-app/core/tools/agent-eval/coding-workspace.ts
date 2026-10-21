@@ -19,7 +19,7 @@ import { ToolRegistry } from "@modera/agent-host";
 import { frontendAssets } from "../../apps/desktop/src/main/plugins/frontend-assets";
 
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
-import { parsePluginManifest } from "../../packages/plugin-host/src/manifest";
+import { readPluginManifest } from "../../packages/plugin-host/src/testing";
 import { createRequire } from "node:module";
 import type { PluginModule } from "@modera/contracts";
 const loadPlugin = (id: string): PluginModule =>
@@ -30,9 +30,7 @@ import type { CodingFixture } from "./coding-fixtures";
 
 /** Manifests are read from the plugin directories, the way the host reads them. */
 function manifestOf(id: string) {
-  return parsePluginManifest(
-    JSON.parse(readFileSync(pluginPath(`${id}/plugin.json`), "utf8")),
-  );
+  return readPluginManifest(pluginPath(id));
 }
 const workspaceManifest = manifestOf("filesystem");
 const searchManifest = manifestOf("search");

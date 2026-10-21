@@ -1,3 +1,8 @@
+import {
+  writePluginPackage,
+  readPluginManifest,
+  writePluginMetadata,
+} from "./fixtures/plugin-package.ts";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
@@ -7,17 +12,14 @@ let root;
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "modera-static-build-"));
   await mkdir(join(root, "src"));
-  await writeFile(
-    join(root, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "test.static",
-      name: "Static",
-      version: "0.1.0",
-      main: "dist/index.cjs",
-      permissions: [],
-    }),
-  );
+  await writePluginPackage(root, {
+    apiVersion: 1,
+    id: "test.static",
+    name: "Static",
+    version: "0.1.0",
+    main: "dist/index.cjs",
+    permissions: [],
+  });
 });
 afterEach(async () => {
   const inside = relative(resolve(tmpdir()), resolve(root));
@@ -41,11 +43,9 @@ it("rejects a missing activate export without loading the module", async () => {
   await expect(buildPlugin(root)).rejects.toThrow("export activate");
 });
 it("rejects output traversal before writing outside dist", async () => {
-  const manifest = JSON.parse(
-    await readFile(join(root, "plugin.json"), "utf8"),
-  );
+  const manifest = readPluginManifest(root);
   manifest.main = "dist/../escaped.cjs";
-  await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+  await writePluginPackage(root, manifest);
   await writeFile(
     join(root, "src/index.ts"),
     "export const activate = () => ({});",
@@ -57,7 +57,6 @@ it("rejects output traversal before writing outside dist", async () => {
   );
 });
 it("rejects dependencies absent from package.json even if installed", async () => {
-  await writeFile(join(root, "package.json"), '{"name":"test"}');
   await writeFile(
     join(root, "src/index.ts"),
     'import value from "hidden"; export const activate = () => value;',
@@ -71,7 +70,10 @@ it("rejects dependencies absent from package.json even if installed", async () =
     'Undeclared dependency "hidden"',
   );
 });
-it("bundles worker dependencies instead of leaving them for the host", async () => {
+it("bundles worker development dependencies from its own checkout", async () => {
+  await writePluginMetadata(root, {
+    devDependencies: { "worker-dep": "1.0.0" },
+  });
   await writeFile(
     join(root, "src/index.ts"),
     "export const activate = () => ({});",
@@ -95,11 +97,9 @@ it("bundles worker dependencies instead of leaving them for the host", async () 
   expect(output).not.toContain('require("worker-dep")');
 });
 it("emits frontend fonts beside bundled CSS for self-only surfaces", async () => {
-  const manifest = JSON.parse(
-    await readFile(join(root, "plugin.json"), "utf8"),
-  );
+  const manifest = readPluginManifest(root);
   manifest.frontends = { main: { root: "dist/ui", entry: "index.html" } };
-  await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+  await writePluginPackage(root, manifest);
   await writeFile(
     join(root, "src/index.ts"),
     "export const activate = () => ({});",

@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,57 +13,54 @@ await mkdir(artifacts, { recursive: true });
 const directory = join(data, "fixture"),
   id = "test.public-capabilities";
 await mkdir(join(directory, "ui"), { recursive: true });
-await writeFile(
-  join(directory, "plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id,
-    name: "公共层验收夹具",
-    version: "1.0.0",
-    permissions: ["pal.notifications.show"],
-    lightweight: { frontend: "main" },
-    frontends: { main: { root: "ui", entry: "index.html" } },
-    declarations: {
-      provides: { ui: [{ id: id + ".panel", slot: "pal.ui.panel" }] },
-      consumes: {
-        commands: [
-          { id: "pal.fs.read", reason: "Test command task" },
-          { id: "pal.toast.show", reason: "Public interaction test" },
-          {
-            id: "pal.host.interaction.close",
-            reason: "Public interaction test",
-          },
-          {
-            id: "pal.host.interaction.list",
-            reason: "Public interaction test",
-          },
-          {
-            id: "pal.host.interaction.respond",
-            reason: "Public interaction test",
-          },
-          {
-            id: "pal.host.interaction.action",
-            reason: "Public interaction test",
-          },
-          { id: "pal.message.show", reason: "Public interaction test" },
-          { id: "pal.message.update", reason: "Public interaction test" },
-          { id: "pal.notification.publish", reason: "Public interaction test" },
-          { id: "pal.notification.update", reason: "Public interaction test" },
-          { id: "pal.dialog.alert", reason: "Public interaction test" },
-          { id: "pal.dialog.confirm", reason: "Public interaction test" },
-          { id: "pal.dialog.prompt", reason: "Public interaction test" },
-          { id: "pal.picker.directory", reason: "Public interaction test" },
-          { id: "pal.picker.files", reason: "Public interaction test" },
-          { id: "pal.tasks.submit", reason: "Public interaction test" },
-          { id: "pal.tasks.list", reason: "Public interaction test" },
-          { id: "pal.tasks.snapshot", reason: "Public interaction test" },
-          { id: "pal.tasks.cancel", reason: "Public interaction test" },
-          { id: "pal.tasks.result", reason: "Public interaction test" },
-        ],
-      },
+await writePluginPackage(directory, {
+  apiVersion: 1,
+  id,
+  name: "公共层验收夹具",
+  version: "1.0.0",
+  permissions: ["pal.notifications.show"],
+  lightweight: { frontend: "main" },
+  frontends: { main: { root: "ui", entry: "index.html" } },
+  declarations: {
+    provides: { ui: [{ id: id + ".panel", slot: "pal.ui.panel" }] },
+    consumes: {
+      commands: [
+        { id: "pal.fs.read", reason: "Test command task" },
+        { id: "pal.toast.show", reason: "Public interaction test" },
+        {
+          id: "pal.host.interaction.close",
+          reason: "Public interaction test",
+        },
+        {
+          id: "pal.host.interaction.list",
+          reason: "Public interaction test",
+        },
+        {
+          id: "pal.host.interaction.respond",
+          reason: "Public interaction test",
+        },
+        {
+          id: "pal.host.interaction.action",
+          reason: "Public interaction test",
+        },
+        { id: "pal.message.show", reason: "Public interaction test" },
+        { id: "pal.message.update", reason: "Public interaction test" },
+        { id: "pal.notification.publish", reason: "Public interaction test" },
+        { id: "pal.notification.update", reason: "Public interaction test" },
+        { id: "pal.dialog.alert", reason: "Public interaction test" },
+        { id: "pal.dialog.confirm", reason: "Public interaction test" },
+        { id: "pal.dialog.prompt", reason: "Public interaction test" },
+        { id: "pal.picker.directory", reason: "Public interaction test" },
+        { id: "pal.picker.files", reason: "Public interaction test" },
+        { id: "pal.tasks.submit", reason: "Public interaction test" },
+        { id: "pal.tasks.list", reason: "Public interaction test" },
+        { id: "pal.tasks.snapshot", reason: "Public interaction test" },
+        { id: "pal.tasks.cancel", reason: "Public interaction test" },
+        { id: "pal.tasks.result", reason: "Public interaction test" },
+      ],
     },
-  }),
-);
+  },
+});
 await writeFile(
   join(directory, "ui/index.html"),
   '<html><body><h1>公共层验收</h1><script src="index.js"></script></body></html>',
@@ -254,7 +252,9 @@ try {
     surface,
   );
   await expect.poll(() => execute("window.cancelledAnswer")).toBe("cancelled");
-  await expect.poll(() => execute('document.querySelectorAll("dialog[open]").length')).toBe(0);
+  await expect
+    .poll(() => execute('document.querySelectorAll("dialog[open]").length'))
+    .toBe(0);
   expect(errors).toEqual([]);
   await page.screenshot({ path: join(artifacts, "public-layer.png") });
   await writeFile(

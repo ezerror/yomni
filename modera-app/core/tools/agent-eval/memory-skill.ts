@@ -12,14 +12,12 @@ import { localSkillSource } from "../../apps/desktop/src/main/plugins/local-skil
 import { OpenAiChatAdapter } from "../../apps/desktop/src/main/model/openai-chat-adapter";
 import { MemoryRepository } from "@modera-fixtures/memory/src/repository";
 import * as memory from "@modera-fixtures/memory/src";
-import { parsePluginManifest } from "../../packages/plugin-host/src/manifest";
+import { readPluginManifest } from "../../packages/plugin-host/src/testing";
 import { readFileSync } from "node:fs";
 import type { RunId, SessionId } from "../../packages/contracts/src/session";
 
 /** The plugin's declared manifest, validated the way the host validates it. */
-const memoryManifest = parsePluginManifest(
-  JSON.parse(readFileSync(pluginPath("memory/plugin.json"), "utf8")),
-);
+const memoryManifest = readPluginManifest(pluginPath("memory"));
 
 const cases = [
   {

@@ -1,3 +1,4 @@
+import { readPluginDescription } from "../modera-app/core/packages/plugin-build/dist/package-description.mjs";
 import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
@@ -9,6 +10,7 @@ import {
   readFile,
   readdir,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -25,37 +27,24 @@ import {
 } from "./dev-user-directory.mjs";
 
 export function resolvePlugin(plugin, host) {
-  const directory = existsSync(join(resolve(plugin), "plugin.json"))
+  const directory = existsSync(join(resolve(plugin), "package.json"))
     ? resolve(plugin)
     : pluginSourceDirectory(
         process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
           join(dirname(host), "plugins"),
         plugin,
       );
-  if (!existsSync(join(directory, "plugin.json")))
+  if (!existsSync(join(directory, "package.json")))
     throw new Error(`Plugin not found: ${plugin}. Expected ${directory}`);
   return directory;
 }
 
-export function developmentComposition(
-  config,
-  id,
-  { selectAgent = true } = {},
-) {
+export function developmentComposition(config, id) {
   const result = structuredClone(config);
   result.profiles.default.plugins[id] = {
     ...result.profiles.default.plugins[id],
     enabled: true,
   };
-  if (selectAgent && id === "modera.pi-agent") {
-    const profile = result.profiles.default;
-    profile.services ??= {};
-    profile.services.host ??= {};
-    profile.services.host.agent = {
-      provider: id,
-      service: "modera.pi-agent.runtime",
-    };
-  }
   return result;
 }
 
@@ -67,12 +56,14 @@ export async function resolveAllDevelopmentPlugins(host) {
   const plugins = [];
   const ids = new Set();
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isDirectory() || !/^(?:plugin|pal)-/.test(entry.name)) continue;
+    if (!entry.isDirectory()) continue;
     const directory = join(root, entry.name);
-    if (!existsSync(join(directory, "plugin.json"))) continue;
-    const manifest = JSON.parse(
-      await readFile(join(directory, "plugin.json"), "utf8"),
+    if (!existsSync(join(directory, "package.json"))) continue;
+    const metadata = JSON.parse(
+      await readFile(join(directory, "package.json"), "utf8"),
     );
+    if (!metadata.pal) continue;
+    const { manifest } = await readPluginDescription(directory);
     if (!manifest.id || ids.has(manifest.id))
       throw new Error(`Missing or duplicate plugin ID in ${directory}`);
     ids.add(manifest.id);
@@ -164,8 +155,8 @@ export async function startPluginDev(
     : [{ directory: resolvePlugin(plugin, host) }];
   if (!all)
     selected[0].id = JSON.parse(
-      await readFile(join(selected[0].directory, "plugin.json"), "utf8"),
-    ).id;
+      await readFile(join(selected[0].directory, "package.json"), "utf8"),
+    ).pal.id;
   if (
     args.includes("--plugins-dir") ||
     args.some((arg) => arg.startsWith("--plugins-dir="))
@@ -363,9 +354,9 @@ export async function startPluginDev(
   for (const name of names) {
     const source = join(internal, name);
     const bundled = JSON.parse(
-      await readFile(join(source, "plugin.json"), "utf8"),
+      await readFile(join(source, "package.json"), "utf8"),
     );
-    if (!replacing.has(bundled.id)) core.push(source);
+    if (!replacing.has(bundled.pal.id)) core.push(source);
   }
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
@@ -390,7 +381,12 @@ export async function startPluginDev(
     });
   await runPluginTasks(
     core,
-    (source) => copy(source, join(plugins, basename(source))),
+    (source) =>
+      symlink(
+        source,
+        join(plugins, basename(source)),
+        process.platform === "win32" ? "junction" : "dir",
+      ),
     concurrency,
   );
   const configFile = join(session, "default.yml");
@@ -482,6 +478,12 @@ export async function startPluginDev(
             throw new Error("Invalid development target");
           await rm(item.target, { recursive: true, force: true });
           await copy(item.directory, item.target);
+          if (existsSync(join(item.directory, "node_modules")))
+            await symlink(
+              join(item.directory, "node_modules"),
+              join(item.target, "node_modules"),
+              process.platform === "win32" ? "junction" : "dir",
+            );
           if (dirty.get(item) === revision) dirty.delete(item);
         },
         concurrency,

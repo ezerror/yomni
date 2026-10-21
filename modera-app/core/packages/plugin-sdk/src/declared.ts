@@ -1,7 +1,7 @@
 import type { ToolDefinition } from "@modera/contracts";
 
 /**
- * Reads the tool metadata a plugin declared in its own `plugin.json`.
+ * Reads tool metadata from the package's independent PAL declaration.
  *
  * The host parses and validates that manifest before the plugin is ever
  * loaded, so the declaration is already trustworthy at this point. Reading it
@@ -9,7 +9,7 @@ import type { ToolDefinition } from "@modera/contracts";
  * declared once, in the manifest, and the plugin code only supplies behaviour.
  *
  * ```ts
- * import manifest from "../plugin.json";
+ * import manifest from "../pal-manifest.json";
  * import { declaredTool } from "@modera/plugin-sdk";
  *
  * const definition = declaredTool(manifest, "todo_manage");

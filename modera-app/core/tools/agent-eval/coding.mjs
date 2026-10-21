@@ -14,7 +14,6 @@ try {
     entryPoints: ["core/tools/agent-eval/coding.ts"],
     outfile,
     bundle: true,
-    external: ["@vscode/ripgrep"],
     platform: "node",
     format: "cjs",
     logLevel: "warning",
