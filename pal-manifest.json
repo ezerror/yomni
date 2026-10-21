@@ -1,14 +1,9 @@
 {
-  "apiVersion": 1,
+  "title": "TODO",
   "activationScope": "scoped",
-  "id": "pal.todo",
-  "name": "TODO",
-  "version": "0.1.1",
-  "description": "按会话维护任务清单与完成进度。",
   "author": "Modera",
   "category": "tasks",
   "icon": "tasks",
-  "main": "dist/index.cjs",
   "extensions": [
     "pal.conversation.before-composer"
   ],

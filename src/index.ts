@@ -1,4 +1,4 @@
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { definePlugin, declaredTool } from "@pal/plugin-sdk";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile, rename } from "node:fs/promises";

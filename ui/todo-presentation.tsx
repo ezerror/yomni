@@ -1,6 +1,6 @@
 import React from "react";
 import Result from "./todo-result";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { localizeMetadata, type ToolDefinition } from "@pal/contracts";
 interface Props {
   context: {
