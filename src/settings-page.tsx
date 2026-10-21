@@ -4,13 +4,14 @@ import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
 import { ScanIcon as ScanSearch } from "@phosphor-icons/react/dist/csr/Scan";
 import { Button, DialogNotice, Input, Select, Switch, Textarea, UiProvider } from "@pal/ui";
 import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@pal/ui/settings";
-import { frontend, useSettings } from "@pal/plugin-sdk/react";
+import { useSettings } from "@pal/plugin-sdk/react";
+import { pal } from "@pal/plugin-sdk";
 import { ChromeLogo, ChromiumLogo, EdgeLogo } from "./browser-logos";
 
 export function SearchSettings() {
   const s = useSettings({ autoSave: true });
   const [browsers, setBrowsers] = useState<{ name: string; path: string }[]>([]);
-  useEffect(() => { void frontend().ready().catch(() => {}); }, []);
+  useEffect(() => { void pal.ready().catch(() => {}); }, []);
   const t = (zh: string, en: string) => s.zh ? zh : en;
   const change = (key: string, value: string | number | boolean) => s.setValues((current) => ({ ...current, [key]: value }));
   return <UiProvider theme={s.snapshot?.theme?.mode ?? "system"} locale={s.zh ? "zh-CN" : "en"} className="search-settings-ui mu-settings-codex">
@@ -26,8 +27,8 @@ export function SearchSettings() {
             </Form>
           </SettingsPanel>
           <SettingsPanel title={t("浏览器执行环境", "Browser runtime")}>
-            <Form><FormItem variant="inline" className="settings-path-row" label={t("浏览器路径", "Browser path")} description={t("留空自动检测 Chrome、Edge 或 Chromium。", "Leave empty to detect Chrome, Edge or Chromium.")}><FieldRow><Input label={t("浏览器可执行文件路径", "Browser executable path")} hideLabel placeholder={t("留空自动检测 Chrome / Edge / Chromium", "Leave empty to detect Chrome / Edge / Chromium")} value={String(s.values.browserPath ?? "")} onChange={(value) => change("browserPath", value)} /><Button variant="outline" disabled={s.busy} onClick={() => void s.run(async () => { const path = await frontend().settings.pickFile(); if (path) change("browserPath", path); })}><FolderOpen size={14} />{t("浏览", "Browse")}</Button></FieldRow></FormItem></Form>
-            <Form><FormItem variant="inline" label={t("可用浏览器", "Available browsers")} description={t("检测本机已安装的浏览器。", "Find browsers installed on this computer.")}>            <Button variant="outline" disabled={s.busy} onClick={() => void s.run(async () => setBrowsers(await frontend().command.execute<{name:string;path:string}[]>("pal.websearch.browsers", {})))}><ScanSearch size={14} />{t("检测可用浏览器", "Detect browsers")}</Button></FormItem></Form>
+            <Form><FormItem variant="inline" className="settings-path-row" label={t("浏览器路径", "Browser path")} description={t("留空自动检测 Chrome、Edge 或 Chromium。", "Leave empty to detect Chrome, Edge or Chromium.")}><FieldRow><Input label={t("浏览器可执行文件路径", "Browser executable path")} hideLabel placeholder={t("留空自动检测 Chrome / Edge / Chromium", "Leave empty to detect Chrome / Edge / Chromium")} value={String(s.values.browserPath ?? "")} onChange={(value) => change("browserPath", value)} /><Button variant="outline" disabled={s.busy} onClick={() => void s.run(async () => { const path = await pal.settings.pickFile(); if (path) change("browserPath", path); })}><FolderOpen size={14} />{t("浏览", "Browse")}</Button></FieldRow></FormItem></Form>
+            <Form><FormItem variant="inline" label={t("可用浏览器", "Available browsers")} description={t("检测本机已安装的浏览器。", "Find browsers installed on this computer.")}>            <Button variant="outline" disabled={s.busy} onClick={() => void s.run(async () => setBrowsers(await pal.command.execute<{name:string;path:string}[]>("pal.websearch.browsers", {})))}><ScanSearch size={14} />{t("检测可用浏览器", "Detect browsers")}</Button></FormItem></Form>
             {browsers.length > 0 && <div className="search-browser-list">{browsers.map((browser) => <div className="search-browser" key={browser.path}>
               {browser.name === "Microsoft Edge" ? <EdgeLogo size={24} /> : browser.name === "Google Chrome" ? <ChromeLogo size={24} /> : browser.name === "Chromium" ? <ChromiumLogo size={24} /> : <Globe size={24} />}
               <span><strong>{browser.name}</strong><small>{browser.path}</small></span>
