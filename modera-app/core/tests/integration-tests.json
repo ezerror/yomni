@@ -4,7 +4,6 @@
   "core/tests/subagent-run-integration.test.ts",
   "core/tests/queue-scheduling-integration.test.ts",
   "core/tests/core-plugins-integration.test.ts",
-  "core/tests/scheduler-run-integration.test.ts",
   "core/tests/agent-provider.test.ts",
   "core/tests/browser-plugin.test.ts",
   "core/tests/coding-fixtures.test.ts",

@@ -572,7 +572,7 @@ it("rejects retired signed settings without rewriting them or requesting their c
     defaults,
     JSON.stringify({
       mode: "github",
-      repositories: ["modera-ai/plugin-kanban"],
+      repositories: ["example/plugin-fixture"],
       autoUpdate: true,
     }),
   );

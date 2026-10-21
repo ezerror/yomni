@@ -1,3 +1,5 @@
+import { backendCommandClient } from "../apps/desktop/src/main/plugins/commands/backend-command-client";
+import type { PluginUiRequest, ToolContext } from "@modera/contracts";
 import { expect, test, vi } from "vitest";
 import { mkdir, mkdtemp, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,7 +29,7 @@ import {
 import { RunService } from "./fixtures/default-agent";
 import { builtPlugin } from "./built-plugin";
 
-const owner = "modera.kanban";
+const owner = "example.workflow";
 const selection = {
   profileId: "profile",
   model: "test",
@@ -75,7 +77,29 @@ async function harness(
     () => true,
     async () => directory,
   );
-  runtime.add(native.source);
+  runtime.add({
+    ...native.source,
+    load: async () => {
+      const module = await native.source.load();
+      return {
+        ...module,
+        activate: (host) =>
+          module.activate({
+            ...host,
+            commands: backendCommandClient({
+              owner: native.source.manifest.id,
+              activation: host.signal,
+              registry: runtime.commands,
+              current: () => registry.currentContext(),
+              scope: (project) =>
+                runtime.scopeSignal(native.source.manifest.id, project),
+              account: () => lifetime.signal,
+              bindOperation() {},
+            }),
+          }),
+      };
+    },
+  });
   await runtime.reconcile(new Set([native.source.manifest.id]));
   const read = vi.fn(async () => "exact tool evidence");
   const write = vi.fn(async () => "changed");
@@ -106,7 +130,7 @@ async function harness(
   });
   const unregisterReport = registry.register(owner, {
     definition: {
-      id: "kanban_report",
+      id: "workflow_report",
       title: "Report",
       description: "Report",
       inputSchema: { type: "object" },
@@ -185,7 +209,7 @@ async function harness(
             mode === "question"
               ? "ask_user_question"
               : mode === "report"
-                ? "kanban_report"
+                ? "workflow_report"
                 : mode === "denied"
                   ? "write_fixture"
                   : "read_fixture",
@@ -370,7 +394,7 @@ async function harness(
     true,
     {
       taskId: "task",
-      workbenchId: "modera.kanban.workbench",
+      workbenchId: "example.workflow.workbench",
       owner: "forged",
       ...(nativeMode ? { conversationMode: "native" as const } : {}),
       ...(isolated ? { workspace: "git-worktree" } : {}),
@@ -393,6 +417,23 @@ async function harness(
     write,
     report,
     runtime,
+    presentation: (
+      name: "read" | "respond",
+      input: unknown,
+      context: ToolContext,
+      request: PluginUiRequest,
+    ) =>
+      runtime.commands.executeBound(
+        native.source.manifest.id,
+        "pal.interaction.presentation." + name,
+        input,
+        context,
+        request,
+        [
+          "pal.interaction.presentation.read",
+          "pal.interaction.presentation.respond",
+        ],
+      ),
     executor,
     registry,
     unregisterReport,
@@ -896,7 +937,7 @@ test("workflow tools expose native questions and owner reporting without changin
   const h = await harness("question");
   try {
     const saved = structuredClone(role);
-    const options = { workflowTools: ["ask_user_question", "kanban_report"] };
+    const options = { workflowTools: ["ask_user_question", "workflow_report"] };
     const launch = h.api.startRole(
       h.target,
       saved,
@@ -913,7 +954,7 @@ test("workflow tools expose native questions and owner reporting without changin
       signal: h.lifetime.signal,
     };
     const request = {
-      id: "modera.interaction.question",
+      id: "pal.interaction.result",
       sessionId: h.target.sessionId,
       toolCallId: "fixture-call",
       locale: "en",
@@ -931,8 +972,8 @@ test("workflow tools expose native questions and owner reporting without changin
       },
     };
     await vi.waitFor(async () =>
-      expect(await h.runtime.ui.request(request, context)).toMatchObject({
-        live: true,
+      expect(await h.presentation("read", {}, context, request)).toMatchObject({
+        question: { questions: [{ id: "direction" }] },
       }),
     );
     expect(await h.api.inspect(h.target)).toEqual({
@@ -956,8 +997,8 @@ test("workflow tools expose native questions and owner reporting without changin
     expect(h.requests).toHaveLength(1);
     expect(h.requests[0]?.tools.map((tool) => tool.id).sort()).toEqual([
       "ask_user_question",
-      "kanban_report",
       "read_fixture",
+      "workflow_report",
     ]);
     expect(JSON.stringify(h.requests[0]?.messages)).not.toContain(
       "cannot delegate further or ask the user questions",
@@ -973,39 +1014,37 @@ test("workflow tools expose native questions and owner reporting without changin
     expect(h.requests).toHaveLength(1);
     expect((await h.api.inspect(h.target)).waitingForInput).toBe(true);
     await expect(
-      h.runtime.ui.request(
+      h.presentation(
+        "respond",
         {
-          ...request,
-          action: {
-            id: "answer",
-            value: JSON.stringify({
-              answers: {
-                direction: { questionId: "direction", selectedIds: ["o-0"] },
-              },
-            }),
-          },
-        },
-        { ...context, sessionId: "other-session" },
-      ),
-    ).rejects.toThrow();
-    expect(h.requests).toHaveLength(1);
-    await h.runtime.ui.request(
-      {
-        ...request,
-        action: {
-          id: "answer",
+          action: "answer",
           value: JSON.stringify({
             answers: {
-              direction: {
-                questionId: "direction",
-                selectedIds: ["o-1"],
-                otherText: "Keep scope small",
-              },
+              direction: { questionId: "direction", selectedIds: ["o-0"] },
             },
           }),
         },
+        { ...context, sessionId: "other-session" },
+        request,
+      ),
+    ).rejects.toThrow();
+    expect(h.requests).toHaveLength(1);
+    await h.presentation(
+      "respond",
+      {
+        action: "answer",
+        value: JSON.stringify({
+          answers: {
+            direction: {
+              questionId: "direction",
+              selectedIds: ["o-1"],
+              otherText: "Keep scope small",
+            },
+          },
+        }),
       },
       context,
+      request,
     );
     expect(await h.settle(started.runId)).toEqual({
       outcome: "completed",
@@ -1028,7 +1067,7 @@ test("workflow tools expose native questions and owner reporting without changin
     expect(conversation.delegateExecution?.toolIds).toEqual([
       "read_fixture",
       "ask_user_question",
-      "kanban_report",
+      "workflow_report",
     ]);
     expect(
       h.events
@@ -1134,7 +1173,7 @@ test("native task recovery starts a fresh run with its immutable role and marks 
       role,
       "Task",
       h.lifetime.signal,
-      { workflowTools: ["ask_user_question", "kanban_report"] },
+      { workflowTools: ["ask_user_question", "workflow_report"] },
     );
     await vi.waitFor(async () =>
       expect((await h.api.inspect(h.target)).waitingForInput).toBe(true),
@@ -1208,8 +1247,8 @@ test("native task recovery starts a fresh run with its immutable role and marks 
     expect(h.requests[1]?.runId).toBe(recovery.runId);
     expect(h.requests[1]?.tools.map((tool) => tool.id).sort()).toEqual([
       "ask_user_question",
-      "kanban_report",
       "read_fixture",
+      "workflow_report",
     ]);
   } finally {
     restored?.cancelAll();
@@ -1240,7 +1279,7 @@ test("workflow tool additions reject foreign writes and forbidden capabilities",
       ).rejects.toThrow("Workflow tool");
     await expect(
       h.api.startRole(h.target, role, "Task", h.lifetime.signal, {
-        workflowTools: ["kanban_report", "kanban_report"],
+        workflowTools: ["workflow_report", "workflow_report"],
       }),
     ).rejects.toThrow("Invalid workflow");
     expect(h.requests).toHaveLength(0);
@@ -1249,7 +1288,7 @@ test("workflow tool additions reject foreign writes and forbidden capabilities",
       role,
       "Task",
       h.lifetime.signal,
-      { workflowTools: ["kanban_report"] },
+      { workflowTools: ["workflow_report"] },
     );
     await h.settle(started.runId);
     expect(h.report).toHaveBeenCalledOnce();
@@ -1261,7 +1300,7 @@ test("workflow tool additions reject foreign writes and forbidden capabilities",
       }),
     );
     expect(h.approvals).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "kanban_report" }),
+      expect.objectContaining({ name: "workflow_report" }),
       expect.objectContaining({
         sessionId: h.target.sessionId,
         runId: started.runId,
@@ -1282,7 +1321,7 @@ test("default read-only task roles receive explicit workflow tools without inher
       defaultRole,
       "Task",
       h.lifetime.signal,
-      { workflowTools: ["ask_user_question", "kanban_report"] },
+      { workflowTools: ["ask_user_question", "workflow_report"] },
     );
     expect((await h.settle(started.runId)).outcome).toBe("completed");
     const ids = (await h.conversations.get(h.target.sessionId as SessionId))!
@@ -1291,7 +1330,7 @@ test("default read-only task roles receive explicit workflow tools without inher
       expect.arrayContaining([
         "read_fixture",
         "ask_user_question",
-        "kanban_report",
+        "workflow_report",
       ]),
     );
     expect(ids).not.toContain("write_fixture");
@@ -1321,7 +1360,7 @@ test("default read-only task roles receive explicit workflow tools without inher
     h.unregisterReport();
     h.registry.register("foreign", {
       definition: {
-        id: "kanban_report",
+        id: "workflow_report",
         title: "Foreign",
         description: "Foreign",
         inputSchema: { type: "object" },
@@ -1353,7 +1392,7 @@ test("implementation and review use the same persisted task workspace across fre
     await h.settle(implementation.runId);
     const reviewTarget = await h.api.prepare!(h.target, "Review", true, {
       taskId: "task",
-      workbenchId: "modera.kanban.workbench",
+      workbenchId: "example.workflow.workbench",
       workspace: "git-worktree",
     });
     expect(reviewTarget.sessionId).not.toBe(h.target.sessionId);
@@ -1390,7 +1429,7 @@ test("implementation and review use the same persisted task workspace across fre
       await restored.resolve("project", {
         owner,
         taskId: "task",
-        workbenchId: "modera.kanban.workbench",
+        workbenchId: "example.workflow.workbench",
       }),
     ).toEqual({ kind: "git-worktree", path: workspace });
   } finally {
@@ -1410,7 +1449,7 @@ test("owner-bound prepare upgrades an idle legacy task to native chat without re
     await vi.waitFor(() => expect(h.requests).toHaveLength(1));
     const source = {
       taskId: "task",
-      workbenchId: "modera.kanban.workbench",
+      workbenchId: "example.workflow.workbench",
       conversationMode: "native" as const,
     };
     await expect(
@@ -1499,7 +1538,7 @@ test("native presentation migration cannot race a role start reservation", async
       await expect(
         h.api.prepare!(h.target, "Task", false, {
           taskId: "task",
-          workbenchId: "modera.kanban.workbench",
+          workbenchId: "example.workflow.workbench",
           conversationMode: "native",
         }),
       ).rejects.toThrow("already starting");

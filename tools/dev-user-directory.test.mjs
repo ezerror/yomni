@@ -213,7 +213,7 @@ test("plugin development uses the selected data directory across source rebuilds
   let child;
   try {
     const host = join(root, "modera");
-    const plugin = join(root, "plugins", "plugin-kanban");
+    const plugin = join(root, "plugins", "pal-fixture-board");
     for (const path of [
       join(host, "tools"),
       join(host, "modera-app", "node_modules", "yaml", "dist"),
@@ -276,7 +276,7 @@ test("plugin development uses the selected data directory across source rebuilds
     );
     await writeFile(
       join(plugin, "plugin.json"),
-      '{"id":"modera.kanban","main":"dist/index.js"}',
+      '{"id":"pal.fixture-board","main":"dist/index.js"}',
     );
     await writeFile(join(plugin, "dist", "index.js"), "export default {};\n");
     const source = join(plugin, "src", "index.ts");
@@ -293,7 +293,7 @@ test("plugin development uses the selected data directory across source rebuilds
       launcher,
       `import { startPluginDev } from "./plugin-dev.mjs";
       process.on("message", () => process.emit("SIGINT"));
-      await startPluginDev("kanban", ${JSON.stringify(host)}, { args: process.argv.slice(2) });
+      await startPluginDev("fixture-board", ${JSON.stringify(host)}, { args: process.argv.slice(2) });
       process.disconnect();`,
     );
     let output = "";

@@ -6,7 +6,6 @@ import Database from "better-sqlite3";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { builtPlugin } from "./built-plugin";
 import { notificationExtension } from "../apps/desktop/src/main/plugins/notification-extension";
-import { schedulingExtension } from "../apps/desktop/src/main/plugins/scheduling-extension";
 
 test("built plugins activate via the host and their management panels pass host validation", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-core-plugins-"));
@@ -36,23 +35,10 @@ test("built plugins activate via the host and their management panels pass host 
           onAction: () => () => {},
         }),
       ),
-      schedulingExtension(
-        () => true,
-        () => ({
-          options: async () => ({ conversations: [], models: [] }),
-          capture: async () => {
-            throw new Error("No live run");
-          },
-          inspect: async () => ({ busy: false, outcome: "unknown" }),
-          start: async () => {
-            throw new Error("No live run");
-          },
-        }),
-      ),
     ],
   );
   try {
-    const names = ["notifications", "database", "scheduler", "lsp"];
+    const names = ["notifications", "database", "lsp"];
     const sources = await Promise.all(
       names.map(async (name) => (await builtPlugin(name)).source),
     );
@@ -87,16 +73,6 @@ test("built plugins activate via the host and their management panels pass host 
       );
       expect(view.title).toBeTruthy();
     }
-    const schedulerView = await runtime.ui.request(
-      {
-        id: "modera.scheduler.workbench",
-        sessionId: "s",
-        projectId: "p",
-        locale: "zh-CN",
-      },
-      context,
-    );
-    expect(schedulerView.title).toBeTruthy();
     const db = new Database(join(root, "example.sqlite"));
     db.exec(
       "CREATE TABLE items(name TEXT); INSERT INTO items VALUES ('hello')",

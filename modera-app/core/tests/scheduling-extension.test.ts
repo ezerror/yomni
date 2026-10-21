@@ -117,7 +117,7 @@ test("plugins activated before the run host is initialized retain lazy role capa
     capture: vi.fn(),
     inspect: vi.fn(),
   } as PluginSchedulingHostApi;
-  const options = { workflowTools: ["ask_user_question", "kanban_report"] };
+  const options = { workflowTools: ["ask_user_question", "workflow_report"] };
   expect(
     await api.startRole!(target, role, "Task", controller.signal, options),
   ).toEqual({ runId: "run" });
@@ -167,7 +167,7 @@ test("project-only scheduling can authorize independent execution but cannot ent
   );
   const entry = {
     source: {
-      manifest: { id: "scheduler", permissions: ["pal.runs.schedule"] },
+      manifest: { id: "example.schedule", permissions: ["pal.runs.schedule"] },
     },
     controller: new AbortController(),
   };
@@ -188,7 +188,7 @@ test("project-only scheduling can authorize independent execution but cannot ent
   expect(backend.prepare).toHaveBeenCalledWith(target, "Task", true, {
     taskId: "task",
     workbenchId: "workbench",
-    owner: "scheduler",
+    owner: "example.schedule",
     conversationMode: "native",
   });
   expect(() =>
@@ -217,18 +217,30 @@ test("project-only scheduling can authorize independent execution but cannot ent
     string,
     AbortSignal,
   ];
-  expect(call.slice(0, 4)).toEqual(["scheduler", target, role, "Task"]);
+  expect(call.slice(0, 4)).toEqual(["example.schedule", target, role, "Task"]);
   controller.abort();
   expect(call[4].aborted).toBe(true);
   await api.inspect(target, "role-run");
-  expect(backend.inspect).toHaveBeenCalledWith(target, "role-run", "scheduler");
+  expect(backend.inspect).toHaveBeenCalledWith(
+    target,
+    "role-run",
+    "example.schedule",
+  );
   await api.stop!(target, "role-run");
-  expect(backend.stop).toHaveBeenCalledWith("scheduler", target, "role-run");
+  expect(backend.stop).toHaveBeenCalledWith(
+    "example.schedule",
+    target,
+    "role-run",
+  );
   expect(await api.result!(target, "role-run")).toEqual({
     outcome: "completed",
     text: "final",
   });
-  expect(backend.result).toHaveBeenCalledWith("scheduler", target, "role-run");
+  expect(backend.result).toHaveBeenCalledWith(
+    "example.schedule",
+    target,
+    "role-run",
+  );
   expect(() => api.target!("other-project", "", selection, "default")).toThrow(
     "尚未启用",
   );

@@ -84,7 +84,7 @@ describe("conversation draft lifecycle", () => {
     });
     const conversation = await service.create("independent");
     const source = {
-      owner: "scheduler",
+      owner: "example.schedule",
       taskId: "task",
       workbenchId: "workbench",
       projectId: "default",

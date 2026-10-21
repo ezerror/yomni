@@ -26,18 +26,18 @@ it("routes installed plugin details and rejects unknown destinations and unbound
   ]);
   service.plugins = {
     settingsList: () => [{ id: "pal.prompt-manager" }],
-    list: () => ({ plugins: [{ manifest: { id: "modera.kanban" } }] }),
+    list: () => ({ plugins: [{ manifest: { id: "example.details" } }] }),
   };
-  service.openSettings(sender, "plugin-details:modera.kanban");
+  service.openSettings(sender, "plugin-details:example.details");
   expect(send).toHaveBeenCalledWith("surfaces:open-settings", {
     id: "pal.prompt-manager",
-    page: "plugin-details:modera.kanban",
+    page: "plugin-details:example.details",
   });
   expect(() => service.openSettings(sender, "plugin-details:missing")).toThrow(
     "Plugin unavailable",
   );
   expect(() =>
-    service.openSettings({}, "plugin-details:modera.kanban"),
+    service.openSettings({}, "plugin-details:example.details"),
   ).toThrow("Settings unavailable");
   expect(send).toHaveBeenCalledTimes(1);
 });

@@ -93,34 +93,42 @@ test("independent plugin names, ids and paths resolve to the same repository", a
   const root = await mkdtemp(join(tmpdir(), "modera-dev-test-"));
   try {
     const host = join(root, "modera"),
-      plugin = join(root, "plugins/plugin-kanban");
+      plugin = join(root, "plugins/pal-fixture-board");
     await mkdir(plugin, { recursive: true });
     await writeFile(
       join(plugin, "plugin.json"),
-      JSON.stringify({ id: "modera.kanban" }),
+      JSON.stringify({ id: "pal.fixture-board" }),
     );
-    for (const value of ["kanban", "plugin-kanban", "modera.kanban", plugin]) {
+    for (const value of [
+      "fixture-board",
+      "pal-fixture-board",
+      "pal.fixture-board",
+      plugin,
+    ]) {
       assert.equal(resolvePlugin(value, host), plugin);
       assert.deepEqual(await startPluginDev(value, host, { dryRun: true }), {
         host,
         directory: plugin,
-        id: "modera.kanban",
+        id: "pal.fixture-board",
       });
     }
     assert.throws(() => resolvePlugin("missing", host), /Plugin not found/);
     for (const userDir of ["default", "new", join(root, "custom data")]) {
-      const result = await startPluginDev("kanban", host, {
+      const result = await startPluginDev("fixture-board", host, {
         args: ["--user-dir", userDir],
         dryRun: true,
       });
       assert.equal(result.userDir, userDir);
     }
     await assert.rejects(
-      startPluginDev("kanban", host, { args: ["--user-dir"], dryRun: true }),
+      startPluginDev("fixture-board", host, {
+        args: ["--user-dir"],
+        dryRun: true,
+      }),
       /requires default, new/,
     );
     await assert.rejects(
-      startPluginDev("kanban", host, {
+      startPluginDev("fixture-board", host, {
         args: ["--plugins-dir", root],
         dryRun: true,
       }),
@@ -131,33 +139,35 @@ test("independent plugin names, ids and paths resolve to the same repository", a
   }
 });
 
-test("filesystem replaces legacy workspace without changing the source composition", () => {
+test("development enables the exact plugin without rewriting other IDs or the source composition", () => {
   const config = {
     profiles: {
       default: {
         plugins: {
-          "modera.workspace": { enabled: true },
-          "modera.kanban": { enabled: false, config: { keep: true } },
+          "example.unrelated": { enabled: true },
+          "pal.fixture-board": { enabled: false, config: { keep: true } },
         },
       },
       minimal: { plugins: {} },
     },
   };
   const result = developmentComposition(config, "pal.filesystem");
-  assert.equal(result.profiles.default.plugins["modera.workspace"], undefined);
+  assert.deepEqual(result.profiles.default.plugins["example.unrelated"], {
+    enabled: true,
+  });
   assert.deepEqual(result.profiles.default.plugins["pal.filesystem"], {
     enabled: true,
   });
   assert.equal(
-    config.profiles.default.plugins["modera.workspace"].enabled,
+    config.profiles.default.plugins["example.unrelated"].enabled,
     true,
   );
-  const kanban = developmentComposition(config, "modera.kanban");
-  assert.deepEqual(kanban.profiles.default.plugins["modera.kanban"], {
+  const fixtureBoard = developmentComposition(config, "pal.fixture-board");
+  assert.deepEqual(fixtureBoard.profiles.default.plugins["pal.fixture-board"], {
     enabled: true,
     config: { keep: true },
   });
-  assert.deepEqual(kanban.profiles.minimal, config.profiles.minimal);
+  assert.deepEqual(fixtureBoard.profiles.minimal, config.profiles.minimal);
 });
 
 test("all plugins include optional local repositories, skip non-plugin directories and preserve the default agent", async () => {
@@ -191,7 +201,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     const config = {
       profiles: {
         default: {
-          plugins: { "modera.workspace": { enabled: true } },
+          plugins: { "example.unrelated": { enabled: true } },
           services: {
             host: {
               agent: {
@@ -212,13 +222,15 @@ test("all plugins include optional local repositories, skip non-plugin directori
       composed.profiles.default.services.host.agent.provider,
       "pal.default-agent",
     );
-    assert.equal(composed.profiles.default.plugins["modera.pets"].enabled, true);
     assert.equal(
-      composed.profiles.default.plugins["modera.workspace"],
-      undefined,
+      composed.profiles.default.plugins["modera.pets"].enabled,
+      true,
     );
+    assert.deepEqual(composed.profiles.default.plugins["example.unrelated"], {
+      enabled: true,
+    });
     assert.equal(
-      config.profiles.default.plugins["modera.workspace"].enabled,
+      config.profiles.default.plugins["example.unrelated"].enabled,
       true,
     );
     const duplicate = join(root, "plugins", "plugin-duplicate");

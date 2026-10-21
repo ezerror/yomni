@@ -125,8 +125,6 @@ for (const { directory: name, id, repository } of registry.plugins) {
         ["add", "package.json", "package-lock.json", ".gitignore", "vendor"],
         { cwd: target },
       );
-      if (name === "thoughtdag")
-        await exec("git", ["add", "upstream"], { cwd: target });
       const diff = await exec("git", ["diff", "--cached", "--stat"], {
         cwd: target,
       });

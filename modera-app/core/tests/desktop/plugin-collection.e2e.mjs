@@ -32,7 +32,6 @@ const entries = await Promise.all(
     "filesystem",
     "terminal",
     "imagegen",
-    "kanban",
     "voice-input",
     "lsp",
     "luca-stage",

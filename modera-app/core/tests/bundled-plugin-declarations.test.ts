@@ -6,7 +6,14 @@ import { registerFileNavigation } from "../apps/desktop/src/main/plugins/navigat
 import { registerClipboardCommands } from "../apps/desktop/src/main/plugins/clipboard/clipboard-command-service";
 import { expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import { mkdtemp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
@@ -93,6 +100,28 @@ it("ships only PAL declarations and activates every declared default", async () 
     );
     for (const id of excluded)
       expect(lock.plugins.some((plugin) => plugin.id === id)).toBe(false);
+    const packageFiles = await readdir(packageRoot);
+    const official = JSON.parse(
+      await readFile("core/config/official-plugins.json", "utf8"),
+    );
+    const market = JSON.parse(
+      await readFile("core/market-source.json", "utf8"),
+    );
+    for (const id of excluded) {
+      expect(
+        packageFiles.some(
+          (name) => name.startsWith(id + "-") && name.endsWith(".moderax"),
+        ),
+        id,
+      ).toBe(false);
+      expect(
+        official.plugins.some((plugin: { id: string }) => plugin.id === id),
+        id,
+      ).toBe(false);
+      expect(market.repositories).not.toContain(
+        "modera-ai/plugin-" + id.slice("modera.".length),
+      );
+    }
     for (const plugin of lock.plugins) {
       const source = await localPluginSource(join(unpacked, plugin.directory));
       expect(source.manifest.declarations, plugin.id).toBeDefined();

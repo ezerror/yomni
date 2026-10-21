@@ -52,11 +52,6 @@
       "repository": "modera-ai/plugin-interaction"
     },
     {
-      "id": "modera.kanban",
-      "directory": "kanban",
-      "repository": "modera-ai/plugin-kanban"
-    },
-    {
       "id": "modera.lsp",
       "directory": "lsp",
       "repository": "modera-ai/plugin-lsp"
@@ -87,11 +82,6 @@
       "repository": "modera-ai/plugin-prompt-manager"
     },
     {
-      "id": "modera.scheduler",
-      "directory": "scheduler",
-      "repository": "modera-ai/plugin-scheduler"
-    },
-    {
       "id": "pal.search",
       "directory": "search",
       "repository": "modera-ai/plugin-search"
@@ -105,11 +95,6 @@
       "id": "pal.terminal",
       "directory": "terminal",
       "repository": "modera-ai/plugin-terminal"
-    },
-    {
-      "id": "modera.thoughtdag",
-      "directory": "thoughtdag",
-      "repository": "modera-ai/plugin-thoughtdag"
     },
     {
       "id": "pal.todo",
@@ -145,11 +130,6 @@
       "id": "modera.worktree",
       "directory": "worktree",
       "repository": "modera-ai/plugin-worktree"
-    },
-    {
-      "id": "modera.boot-animation",
-      "directory": "boot-animation",
-      "repository": "modera-ai/plugin-boot-animation"
     },
     {
       "id": "pal.pets",

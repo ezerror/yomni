@@ -1,7 +1,3 @@
-import {
-  PLUGIN_ID_MIGRATIONS,
-  currentPluginId,
-} from "../modera-app/core/packages/contracts/dist/index.js";
 import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
@@ -47,9 +43,6 @@ export function developmentComposition(
   { selectAgent = true } = {},
 ) {
   const result = structuredClone(config);
-  for (const migration of PLUGIN_ID_MIGRATIONS)
-    if (migration.to === currentPluginId(id))
-      delete result.profiles.default.plugins[migration.from];
   result.profiles.default.plugins[id] = {
     ...result.profiles.default.plugins[id],
     enabled: true,
@@ -363,16 +356,9 @@ export async function startPluginDev(
   const names = await corePluginDirectories(
     join(app, "core/config/default.yml"),
     internal,
-    ["modera.find-skills"],
+    ["pal.find-skills"],
   );
-  const replacing = new Set(
-    selected.flatMap((item) => [
-      item.id,
-      ...PLUGIN_ID_MIGRATIONS.filter(
-        (migration) => migration.to === currentPluginId(item.id),
-      ).map((migration) => migration.from),
-    ]),
-  );
+  const replacing = new Set(selected.map((item) => item.id));
   const core = [];
   for (const name of names) {
     const source = join(internal, name);

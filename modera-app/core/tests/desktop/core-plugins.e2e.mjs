@@ -62,29 +62,6 @@ await writeFile(
     ],
   }),
 );
-await mkdir(join(data, "plugin-storage/modera.scheduler"), { recursive: true });
-await writeFile(
-  join(data, "plugin-storage/modera.scheduler/schedules.json"),
-  JSON.stringify([
-    {
-      id: "schedule",
-      title: "每日项目检查",
-      prompt: "查看构建和测试结果，并总结变化。",
-      target: {
-        projectId: "default",
-        sessionId: "00000000-0000-0000-0000-000000000001",
-        selection: {
-          profileId: "fixture",
-          model: "fixture",
-          reasoningEffort: "medium",
-        },
-      },
-      nextAt: Date.parse("2099-01-01T00:00:00Z"),
-      status: "paused",
-      history: [],
-    },
-  ]),
-);
 let application;
 try {
   application = await electron.launch({
@@ -113,13 +90,7 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const name of [
-      "git",
-      "database",
-      "notifications",
-      "scheduler",
-      "lsp",
-    ]) {
+    for (const name of ["git", "database", "notifications", "lsp"]) {
       const id = `modera.${name}`;
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
@@ -133,7 +104,7 @@ try {
   const plugins = await page.evaluate(() =>
     window.modera.plugins.list("default"),
   );
-  for (const name of ["git", "database", "notifications", "scheduler", "lsp"])
+  for (const name of ["git", "database", "notifications", "lsp"])
     expect(
       plugins.plugins.find((plugin) => plugin.manifest.id === `modera.${name}`)
         .state,
@@ -185,34 +156,9 @@ try {
   ).toHaveCount(0);
   await page.screenshot({ path: join(artifacts, "notifications.png") });
   await notices.getByRole("button", { name: "关闭", exact: true }).click();
-  await openPanel(/定时任务/);
-  await expect(page.locator(".panel-content:visible")).toContainText(
-    "每日项目检查",
-  );
-  await page.getByRole("button", { name: "恢复", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "暂停后续执行", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "暂停后续执行", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "恢复", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({ path: join(artifacts, "scheduler.png") });
-  await page.getByRole("button", { name: "移除计划", exact: true }).click();
-  await expect(page.locator(".panel-content:visible")).toContainText(
-    "暂无定时任务",
-  );
-  expect(
-    JSON.parse(
-      await readFile(
-        join(data, "plugin-storage/modera.scheduler/schedules.json"),
-        "utf8",
-      ),
-    ),
-  ).toEqual([]);
   expect(errors).toEqual([]);
   console.log(
-    "PASS: all five plugins activated; Git, SQLite query, inbox read and scheduler pause/resume/remove verified in desktop UI.",
+    "PASS: all four plugins activated; Git, SQLite query and inbox read verified in desktop UI.",
   );
   console.log("Screenshots: " + artifacts);
 } finally {

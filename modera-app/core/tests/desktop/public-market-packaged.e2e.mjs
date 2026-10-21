@@ -2,6 +2,12 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
+const targetPlugin = process.env.PAL_MARKET_TEST_PLUGIN;
+const dependencyPlugin = process.env.PAL_MARKET_TEST_DEPENDENCY;
+if (!targetPlugin || !dependencyPlugin || targetPlugin === dependencyPlugin)
+  throw new Error(
+    "Set PAL_MARKET_TEST_PLUGIN and PAL_MARKET_TEST_DEPENDENCY to a published dependency fixture pair",
+  );
 const evidence = await mkdtemp(resolve("artifacts/public-market-"));
 const profile = join(evidence, "profile");
 await mkdir(join(profile, "plugin-market"), { recursive: true });
@@ -96,17 +102,20 @@ try {
     window.modera.plugins.market.snapshot(true),
   );
   result.count = catalog.entries.length;
+  assert.ok(catalog.entries.length > 0, "Published fixture catalog required");
   result.error = catalog.error;
   assert.ok(!catalog.error, catalog.error);
   assert.equal(
     catalog.entries.filter((e) => e.repository.startsWith("modera-ai/")).length,
-    29,
+    catalog.entries.length,
   );
   await page.getByRole("tab", { name: "发现", exact: true }).click();
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setSize(1920, 1080),
   );
-  await expect(page.locator(".market-card")).toHaveCount(29);
+  await expect(page.locator(".market-card")).toHaveCount(
+    catalog.entries.length,
+  );
   assert.equal(
     await page
       .locator(".market-grid")
@@ -116,9 +125,9 @@ try {
     4,
   );
   await page.screenshot({ path: join(evidence, "four-column-market.png") });
-  await page.getByRole("textbox", { name: /搜索/ }).fill("modera.kanban");
+  await page.getByRole("textbox", { name: /搜索/ }).fill(targetPlugin);
   await page.getByRole("button", { name: "下载安装", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("modera.subagents", {
+  await expect(page.getByRole("dialog")).toContainText(dependencyPlugin, {
     timeout: 120000,
   });
   await page.screenshot({ path: join(evidence, "anonymous-plan.png") });
@@ -142,9 +151,9 @@ try {
     .getByRole("button", { name: "确认安装与权限", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 3000 });
-  await page.getByRole("textbox", { name: /搜索/ }).fill("modera.subagents");
+  await page.getByRole("textbox", { name: /搜索/ }).fill(dependencyPlugin);
   await expect(page.getByRole("textbox", { name: /搜索/ })).toHaveValue(
-    "modera.subagents",
+    dependencyPlugin,
   );
   await expect(page.locator(".market-install-progress")).toBeVisible({
     timeout: 10000,
@@ -163,7 +172,7 @@ try {
     .getByRole("button", { name: /插件/ })
     .click();
   await page.getByRole("tab", { name: "发现", exact: true }).click();
-  await page.getByRole("textbox", { name: /搜索/ }).fill("modera.kanban");
+  await page.getByRole("textbox", { name: /搜索/ }).fill(targetPlugin);
   await expect(page.locator(".market-install-progress")).toContainText(
     "安装完成",
     { timeout: 120000 },

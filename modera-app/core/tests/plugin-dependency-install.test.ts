@@ -58,7 +58,7 @@ const role = pack("subagents", {
   },
 });
 const interaction = pack("interaction");
-const board = pack("kanban", {
+const board = pack("dependency-root", {
   dependencies: [
     { id: role.manifest.id, version: "1.0.0" },
     { id: interaction.manifest.id, version: "1.0.0" },
@@ -396,7 +396,7 @@ it("does not install any plugin when a later package download fails validation",
   ).toBe("absent");
 });
 it("rolls back earlier packages and approvals on application failure, preserving original settings and grant", async () => {
-  const original = pack("kanban", {
+  const original = pack("dependency-root", {
     config: {
       greeting: { type: "string", title: "Greeting", default: "hello" },
     },
@@ -410,7 +410,7 @@ it("rolls back earlier packages and approvals on application failure, preserving
     overrides: { greeting: "kept" },
   });
   const before = await readFile(join(f.root, "plugins.json"), "utf8");
-  const changed = pack("kanban", {
+  const changed = pack("dependency-root", {
     version: "2.0.0",
     config: { greeting: { type: "boolean", title: "Greeting", default: true } },
     dependencies: board.manifest.dependencies!,
@@ -452,11 +452,11 @@ it("rejects a provider update that would break an installed consumer", async () 
   await expect(f.select(role.manifest.id)).rejects.toThrow("would break");
 });
 it("stages the entire group when an update is active and applies it with permissions at startup", async () => {
-  const old = pack("kanban");
+  const old = pack("dependency-root");
   const f = await setup([old, role, interaction]);
   await f.market.confirmInstall((await f.select()).token);
   await f.service.setEnabled(old.manifest.id, null, true);
-  const next = pack("kanban", {
+  const next = pack("dependency-root", {
     version: "2.0.0",
     dependencies: board.manifest.dependencies!,
     consumes: board.manifest.consumes!,
@@ -511,11 +511,11 @@ it("stages the entire group when an update is active and applies it with permiss
 it.each(["tamper", "withdraw"])(
   "retains the complete pending group and original running version after %s at startup",
   async (failure) => {
-    const old = pack("kanban");
+    const old = pack("dependency-root");
     const f = await setup([old, role, interaction]);
     await f.market.confirmInstall((await f.select()).token);
     await f.service.setEnabled(old.manifest.id, null, true);
-    const next = pack("kanban", {
+    const next = pack("dependency-root", {
       version: "2.0.0",
       dependencies: board.manifest.dependencies!,
       consumes: board.manifest.consumes!,
