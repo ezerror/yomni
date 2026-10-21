@@ -86,7 +86,7 @@ export async function searchProject(
     args.push("--regexp", input.pattern!);
   }
   args.push("--", target);
-  const resource = (await commands.execute("process.start", {
+  const resource = (await commands.execute("pal.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable: isRemotePath(root) ? "rg" : rgPath,
@@ -149,7 +149,7 @@ export async function searchProject(
   try {
     for (;;) {
       context.signal.throwIfAborted();
-      const result = (await commands.execute("process.read", {
+      const result = (await commands.execute("pal.process.read", {
         processId: resource.processId,
         cursor,
         maxChars: 65536,
@@ -180,7 +180,7 @@ export async function searchProject(
         if (pending.length > 128000) stop();
       }
       if (stopped) {
-        await commands.execute("process.stop", {
+        await commands.execute("pal.process.stop", {
           processId: resource.processId,
         });
         break;
@@ -207,7 +207,7 @@ export async function searchProject(
     };
   } finally {
     await commands
-      .execute("process.release", { processId: resource.processId })
+      .execute("pal.process.release", { processId: resource.processId })
       .catch(() => {});
   }
 }

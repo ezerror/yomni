@@ -250,8 +250,8 @@
     }
   },
   "requiresHost": {
-    "plugin.commands.callable": 1,
-    "plugin.commands.dispatch": 1,
+    "pal.commands.callable": 1,
+    "pal.commands.dispatch": 1,
     "context.commands": 1,
     "plugin.declarations": 1,
     "plugin.files.commands": 3,
@@ -411,23 +411,23 @@
     "consumes": {
       "commands": [
         {
-          "id": "fs.read",
+          "id": "pal.fs.read",
           "reason": "解析真实目录与链接元数据，校验检索路径"
         },
         {
-          "id": "process.start",
+          "id": "pal.process.start",
           "reason": "运行有界 ripgrep 搜索"
         },
         {
-          "id": "process.read",
+          "id": "pal.process.read",
           "reason": "增量读取搜索输出"
         },
         {
-          "id": "process.stop",
+          "id": "pal.process.stop",
           "reason": "找到所需结果后停止搜索"
         },
         {
-          "id": "process.release",
+          "id": "pal.process.release",
           "reason": "释放检索进程与输出缓存"
         }
       ]
