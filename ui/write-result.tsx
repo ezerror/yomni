@@ -23,7 +23,7 @@ interface Props {
   };
   api: {
     signal: AbortSignal;
-    commands: { execute<T>(id: string, input: unknown): Promise<T> };
+    command: { execute<T>(id: string, input: unknown): Promise<T> };
     onInvalidate(listener: () => void): () => void;
   };
 }
@@ -40,7 +40,7 @@ export default function WriteResult({ context, presentation, api }: Props) {
     const refresh = async () => {
       const selected = ++revision;
       try {
-        const value = await api.commands.execute<{
+        const value = await api.command.execute<{
           title: string;
           data: AgentFileChangeData;
         }>("pal.filesystem.presentation.read", {});

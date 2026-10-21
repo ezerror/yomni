@@ -22,7 +22,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   });
   host.signal.addEventListener("abort", () => writer.clear(), { once: true });
   const client = (context: ToolContext) => {
-    const commands = host.commands?.(context);
+    const commands = host.command?.(context);
     if (!commands) throw new Error("Host command client unavailable");
     return commands;
   };
@@ -30,12 +30,12 @@ export const activate: PluginModule["activate"] = async (host) => {
     for (const definition of manifest.declarations.provides.commands.filter(
       (c) => !c.id.includes(".presentation."),
     )) {
-      pal.commands.register({
+      pal.command.register({
         ...(definition as PluginCommandDeclaration),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
         run: (input, execution) =>
-          withFileCommands(execution.commands, async () => {
+          withFileCommands(execution.command, async () => {
             const action = definition.id.slice("pal.filesystem.".length);
             if (action === "read")
               return readWorkspace(input, execution.context, host.resourcePath);

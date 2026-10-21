@@ -56,7 +56,7 @@ export async function activateForTest(
     pluginId: owner,
     ...options,
     grantedPermissions: new Set(["pal.fs.read", "pal.fs.write"]),
-    commands: commandClient,
+    command: commandClient,
   } as PluginContext);
   registry.register(owner, contributions!.commands ?? [], options.signal);
   return contributions;

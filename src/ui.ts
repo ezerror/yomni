@@ -7,7 +7,7 @@ export function registerPresentation(pal: PluginRegistration) {
   const definition = manifest.declarations.provides.commands.find(
     (c) => c.id === "pal.filesystem.presentation.read",
   )!;
-  pal.commands.register({
+  pal.command.register({
     ...(definition as PluginCommandDeclaration),
     requiredPermissions: definition.requiredPermissions,
     inputSchema: definition.inputSchema,

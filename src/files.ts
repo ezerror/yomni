@@ -2,9 +2,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { PluginCommandExecution } from "@pal/contracts";
 import { relative, isAbsolute, resolve } from "@pal/plugin-sdk/workspace-path";
 
-const binding = new AsyncLocalStorage<PluginCommandExecution["commands"]>();
+const binding = new AsyncLocalStorage<PluginCommandExecution["command"]>();
 export function withFileCommands<T>(
-  commands: PluginCommandExecution["commands"],
+  commands: PluginCommandExecution["command"],
   run: () => Promise<T>,
 ): Promise<T> {
   return binding.run(commands, run);
