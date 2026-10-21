@@ -187,8 +187,8 @@ await writeFile(
       provides: { ui: [{ id: "example.fs-preview.panel", slot: "ui.panel" }] },
       consumes: {
         commands: [
-          { id: "fs.read", reason: "预览授权文件" },
-          { id: "fs.write", reason: "保存授权文件" },
+          { id: "pal.fs.read", reason: "预览授权文件" },
+          { id: "pal.fs.write", reason: "保存授权文件" },
         ],
       },
     },
@@ -200,7 +200,7 @@ await writeFile(
 );
 await writeFile(
   join(data, "plugins/fs-preview/ui/panel.js"),
-  'window.readFs=(input)=>window.palPlugin.commands.execute("fs.read",input);window.writeFs=(input)=>window.palPlugin.commands.execute("fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
+  'window.readFs=(input)=>window.palPlugin.commands.execute("pal.fs.read",input);window.writeFs=(input)=>window.palPlugin.commands.execute("pal.fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
 );
 const reactExports = Object.keys(require("react")).filter(
   (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",

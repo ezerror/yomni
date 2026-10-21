@@ -186,14 +186,21 @@ export interface PluginUiDescriptor {
   /** Same-owner callable commands available through the isolated frontend bridge. */
   capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];
+  /** Independent command payload and execution bounds. */
+  commandLimits?: {
+    readonly maxInputChars?: number | undefined;
+    readonly maxResultChars?: number | undefined;
+    readonly maxResultValues?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+  };
   /** Opt-in project binding. Omitted scope preserves the opening conversation. */
   scope?: "project" | "conversation";
   /** Opt-in to lazy workspace restoration. Unsupported panels require manual reopening. */
   restoreVersion?: number;
-  /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
+  /** Input/time bounds for actual UI actions; defaults are 4000 chars/5s. */
   actionLimits?: {
     readonly maxValueChars: number;
-    readonly timeoutMs?: number;
+    readonly timeoutMs?: number | undefined;
   };
   /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };

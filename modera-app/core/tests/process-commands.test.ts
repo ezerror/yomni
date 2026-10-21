@@ -88,10 +88,10 @@ async function fixture(
 }
 it("registers reserved commands and derives process permission from consumed declarations", async () => {
   const f = await fixture();
-  expect(() => f.commands.register("process", [], f.account.signal)).toThrow(
-    "reserved",
-  );
-  expect(await f.call("process.list", {})).toEqual([]);
+  expect(() =>
+    f.commands.register("pal.process", [], f.account.signal),
+  ).toThrow("reserved");
+  expect(await f.call("pal.process.list", {})).toEqual([]);
   const manifest = parsePluginManifest({
     apiVersion: 1,
     id: "example.consumer",
@@ -101,7 +101,9 @@ it("registers reserved commands and derives process permission from consumed dec
     permissions: [],
     declarations: {
       consumes: {
-        commands: [{ id: "process.start", reason: "Run approved programs" }],
+        commands: [
+          { id: "pal.process.start", reason: "Run approved programs" },
+        ],
       },
     },
   });
@@ -119,7 +121,7 @@ it("a directory mapping changed during startup rolls back the late process", asy
       }),
     async () => valid,
   );
-  const pending = f.call("process.start", {
+  const pending = f.call("pal.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -133,7 +135,7 @@ it("a directory mapping changed during startup rolls back the late process", asy
 });
 it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () => {
   const f = await fixture();
-  const process = (await f.call("process.start", {
+  const process = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: globalThis.process.execPath,
     args: ["-e", "process.stdout.write('中文');process.stderr.write('err')"],
@@ -143,7 +145,7 @@ it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () =
     text = "",
     result: ProcessReadResult;
   do {
-    result = (await f.call("process.read", {
+    result = (await f.call("pal.process.read", {
       processId: process.processId,
       cursor,
       waitMs: 1000,
@@ -163,7 +165,7 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
     write() {},
     resize() {},
   }));
-  const resource = (await f.call("process.start", {
+  const resource = (await f.call("pal.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -173,11 +175,11 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
     { ...f.context, projectId: "other" },
   ])
     await expect(
-      f.call("process.read", { processId: resource.processId }, context),
+      f.call("pal.process.read", { processId: resource.processId }, context),
     ).rejects.toThrow("unavailable");
   await expect(
     f.call(
-      "process.read",
+      "pal.process.read",
       { processId: resource.processId },
       f.context,
       "example.other",
@@ -187,7 +189,7 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
   f.enable();
   expect(stop).toHaveBeenCalledOnce();
   await expect(
-    f.call("process.read", { processId: resource.processId }),
+    f.call("pal.process.read", { processId: resource.processId }),
   ).rejects.toThrow("unavailable");
 });
 it("rolls back an asynchronous start that resolves after revocation", async () => {
@@ -199,7 +201,7 @@ it("rolls back an asynchronous start that resolves after revocation", async () =
         resolve = r;
       }),
   );
-  const pending = f.call("process.start", {
+  const pending = f.call("pal.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -211,7 +213,7 @@ it("rolls back an asynchronous start that resolves after revocation", async () =
   resolve({ stop, write() {}, resize() {} });
   await rejected;
   await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
-  expect(await f.call("process.list", {})).toEqual([]);
+  expect(await f.call("pal.process.list", {})).toEqual([]);
 });
 it("actual port close reclaims once; request cancellation after commit does not kill a session PTY", async () => {
   const stop = vi.fn();
@@ -219,7 +221,7 @@ it("actual port close reclaims once; request cancellation after commit does not 
   const request = new AbortController();
   const context = { ...f.context, signal: request.signal };
   const result = (await f.call(
-    "process.start",
+    "pal.process.start",
     { mode: "pty", executable: "fake", cwd: f.root },
     context,
   )) as ProcessSnapshot;
@@ -234,12 +236,12 @@ it("actual port close reclaims once; request cancellation after commit does not 
 });
 it("revocation cancels pending reads before any old result can be returned", async () => {
   const f = await fixture(async () => ({ stop() {}, write() {}, resize() {} }));
-  const result = (await f.call("process.start", {
+  const result = (await f.call("pal.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
   })) as ProcessSnapshot;
-  const pending = f.call("process.read", {
+  const pending = f.call("pal.process.read", {
     processId: result.processId,
     cursor: 0,
     waitMs: 1000,
@@ -251,7 +253,7 @@ it("revocation cancels pending reads before any old result can be returned", asy
 it("operation cancellation reclaims a real pipe and re-enable cannot recover it", async () => {
   const f = await fixture();
   const operation = new AbortController();
-  const resource = (await f.call("process.start", {
+  const resource = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: process.execPath,
     args: ["-e", "setInterval(()=>{},1000)"],
@@ -263,20 +265,20 @@ it("operation cancellation reclaims a real pipe and re-enable cannot recover it"
     expect(() => process.kill(resource.pid!, 0)).toThrow();
   });
   await expect(
-    f.call("process.read", { processId: resource.processId }),
+    f.call("pal.process.read", { processId: resource.processId }),
   ).rejects.toThrow("unavailable");
 });
 it("cancelling one read leaves the committed process alive and rejects the old read", async () => {
   const stop = vi.fn();
   const f = await fixture(async () => ({ stop, write() {}, resize() {} }));
-  const resource = (await f.call("process.start", {
+  const resource = (await f.call("pal.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
   })) as ProcessSnapshot;
   const request = new AbortController();
   const pending = f.call(
-    "process.read",
+    "pal.process.read",
     { processId: resource.processId, waitMs: 1000 },
     { ...f.context, signal: request.signal },
   );
@@ -284,18 +286,18 @@ it("cancelling one read leaves the committed process alive and rejects the old r
   request.abort();
   await rejected;
   expect(stop).not.toHaveBeenCalled();
-  expect(await f.call("process.list", {})).toHaveLength(1);
+  expect(await f.call("pal.process.list", {})).toHaveLength(1);
 });
 it("rejects an outside directory and preserves high-volume incremental pipe output", async () => {
   const f = await fixture();
   await expect(
-    f.call("process.start", {
+    f.call("pal.process.start", {
       mode: "pipe",
       executable: process.execPath,
       cwd: tmpdir(),
     }),
   ).rejects.toThrow("not authorized");
-  const resource = (await f.call("process.start", {
+  const resource = (await f.call("pal.process.start", {
     mode: "pipe",
     executable: process.execPath,
     args: [
@@ -308,7 +310,7 @@ it("rejects an outside directory and preserves high-volume incremental pipe outp
     size = 0,
     result: ProcessReadResult;
   do {
-    result = (await f.call("process.read", {
+    result = (await f.call("pal.process.read", {
       processId: resource.processId,
       cursor,
       waitMs: 1000,

@@ -108,13 +108,13 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
   expect(result.ui[0]).toMatchObject({
     id: "pal.empty-files.panel",
     scope: "project",
-    commands: ["fs.read"],
+    commands: ["pal.fs.read"],
     requiredPermissions: ["fs.read"],
   });
 });
 it("uses command metadata pages, resolves nested names once and skips links and ignored directories", async () => {
   const p = await page(async (id, input) => {
-    expect(id).toBe("fs.read");
+    expect(id).toBe("pal.fs.read");
     if (input.path === "." && input.offset === 0)
       return {
         entries: [

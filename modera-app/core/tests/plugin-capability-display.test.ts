@@ -43,7 +43,7 @@ const manifest: PluginManifest = {
         },
       ],
     },
-    consumes: { commands: [{ id: "clipboard.write", reason: "复制补丁" }] },
+    consumes: { commands: [{ id: "pal.clipboard.write", reason: "复制补丁" }] },
   },
 };
 it("normalizes old and new panel names before deduplicating badges", () => {

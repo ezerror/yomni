@@ -594,7 +594,7 @@ export function PanelProvider({
       openWeb: (url, _title) => {
         void window.modera.plugins
           .hostCommandExecute({
-            id: "browser.open",
+            id: "pal.browser.open",
             input: { url },
             projectId,
             sessionId,
@@ -612,7 +612,7 @@ export function PanelProvider({
       openFile: (path, _title, location) => {
         void window.modera.plugins
           .hostCommandExecute({
-            id: "files.open",
+            id: "pal.files.open",
             input: { ...location, path },
             projectId,
             sessionId,

@@ -28,6 +28,7 @@ export interface CommandCall {
   readonly task?: import("@modera/contracts").TaskContext | undefined;
   readonly awaitSettlement?: boolean | undefined;
   readonly hostCaller?: boolean;
+  readonly acceptResult?: (result: unknown) => void;
   readonly caller: string;
   readonly id: string;
   readonly input: unknown;
@@ -43,7 +44,7 @@ export interface CommandCall {
 
 export type CommandAuthority = Pick<
   CommandCall,
-  "permissionBudget" | "readOnly" | "callers" | "originRequest"
+  "permissionBudget" | "readOnly" | "callers" | "originRequest" | "acceptResult"
 > & { readonly request?: PluginUiRequest };
 /** One execution policy for surface roots and same/cross-plugin composition. */
 export class CommandDispatcher {
@@ -251,6 +252,8 @@ export class CommandDispatcher {
         throw new Error("Command disabled");
       if (call.provider) this.admit(call, false);
       const cloned = structuredClone(result ?? null);
+      call.acceptResult?.(cloned);
+      signal.throwIfAborted();
       settled = true;
       return cloned;
     } finally {

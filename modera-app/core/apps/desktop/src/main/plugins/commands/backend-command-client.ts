@@ -58,7 +58,7 @@ export function backendCommandClient(options: {
         // A backend tool's pipe belongs to its real operation. PTY/session starts
         // deliberately outlive short UI requests and use the resource lifetime.
         if (
-          id === "process.start" &&
+          id === "pal.process.start" &&
           bound.toolCallId &&
           (input as { mode?: string })?.mode === "pipe"
         ) {

@@ -10,6 +10,7 @@ import {
   actionSchema,
   assertUiRequestTransport,
 } from "../apps/desktop/src/main/plugin-surfaces/policy";
+import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 import type { PluginUiRequest } from "../packages/contracts/src/plugin-ui";
 
@@ -20,22 +21,49 @@ test("surface commands transport large escaped documents with explicit budgets w
     runId: "ui",
     signal: new AbortController().signal,
   };
-  const registry = new UiRegistry(() => true);
+  const commands = new CommandRegistry(() => true);
+  commands.register(
+    "example",
+    [
+      {
+        id: "example.save",
+        title: "Save",
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+        run: async (input) => {
+          response = (input as { content: string }).content;
+          return { content: response };
+        },
+      },
+    ],
+    context.signal,
+  );
+  const registry = new UiRegistry(
+    () => true,
+    (owner, id, input, current, request, authority) =>
+      commands.executeBound(
+        owner,
+        id,
+        input,
+        current,
+        request,
+        [id],
+        0,
+        [],
+        authority,
+      ),
+  );
   let response = "";
   const contribution = {
     id: "example.editor",
     slot: "panel" as const,
     frontend: "editor",
     requiredPermissions: [],
-    commands: ["save"],
-    actions: ["save"],
-    act: async (action: { id: string; value?: string }) => {
-      response = JSON.parse(action.value!).content;
-    },
+    commands: ["example.save"],
     render: async () => ({
       title: "Editor",
       children: [],
-      data: { commandResult: { content: response } },
+      data: { content: response },
     }),
   };
   registry.register("example", contribution, context.signal);
@@ -44,7 +72,10 @@ test("surface commands transport large escaped documents with explicit budgets w
     {
       ...contribution,
       id: "example.large",
-      actionLimits: { maxValueChars: 24 * 1024 * 1024 },
+      commandLimits: {
+        maxInputChars: 24 * 1024 * 1024,
+        maxResultChars: 24 * 1024 * 1024,
+      },
       viewLimits: { maxChars: 24 * 1024 * 1024, maxValues: 30000 },
     },
     context.signal,
@@ -64,7 +95,15 @@ test("surface commands transport large escaped documents with explicit budgets w
     workspaceGuest: () => entry,
     currentWorkspace: async () => ({ path: "project" }),
     beginRequest: async () => () => {},
-    plugins: { uiList: () => registry.list("project") },
+    plugins: {
+      uiList: () => registry.list("project"),
+      uiCommand: (
+        request: PluginUiRequest,
+        current: typeof context,
+        id: string,
+        input: unknown,
+      ) => registry.command(request, current, id, input),
+    },
     requestUi: async (request: PluginUiRequest) => {
       // These are the same outer envelope/action gates used by requestUi IPC.
       assertUiRequestTransport(request);
@@ -72,21 +111,20 @@ test("surface commands transport large escaped documents with explicit budgets w
       return registry.request(request, context);
     },
   });
-  // 10 MiB of newlines expands to 20 MiB in action.value and ~40 MiB in
-  // the enclosing JSON request; the old 2.1 MiB envelope blocked this path.
+  // Escaped document data travels without an action or view envelope.
   const content = "\n".repeat(10 * 1024 * 1024);
   await expect(
-    service.executeCommand(sender as any, "save", { content }, 0),
+    service.executeCommand(sender as any, "example.save", { content }, 0),
   ).resolves.toEqual({ content });
   entry.request.id = "example.editor";
   await expect(
     service.executeCommand(
       sender as any,
-      "save",
+      "example.save",
       { content: "x".repeat(2_000_001) },
       0,
     ),
-  ).rejects.toThrow("declared input limit");
+  ).rejects.toThrow("declared limit");
   response = "x".repeat(5_000_001);
   await expect(service.invoke(sender as any, undefined, 0)).rejects.toThrow(
     "large",

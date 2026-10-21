@@ -36,7 +36,7 @@ it("derives permissions from provided and consumed commands without a second man
     ...base,
     declarations: {
       provides: { permissions: [permission], commands: [command] },
-      consumes: { commands: [{ id: "fs.read", reason: "Import a file" }] },
+      consumes: { commands: [{ id: "pal.fs.read", reason: "Import a file" }] },
     },
   });
   expect(manifest.permissions).toEqual(["example.notes.read", "fs.read"]);
@@ -138,7 +138,7 @@ it("a lightweight panel can consume host file commands without duplicate permiss
     frontends: { main: { root: "ui", entry: "index.html" } },
     declarations: {
       provides: { ui: [{ id: "example.preview.panel", slot: "ui.panel" }] },
-      consumes: { commands: [{ id: "fs.read", reason: "Preview" }] },
+      consumes: { commands: [{ id: "pal.fs.read", reason: "Preview" }] },
     },
   });
   expect(manifest.permissions).toEqual(["fs.read"]);
@@ -148,7 +148,7 @@ it("a lightweight panel can consume host file commands without duplicate permiss
     async () => "unused",
   );
   runtime.commands.register(
-    "fs",
+    "pal.fs",
     FILE_COMMAND_DEFINITIONS.map((d) => ({
       ...d,
       run: () => ({ content: "file" }),
@@ -165,7 +165,7 @@ it("a lightweight panel can consume host file commands without duplicate permiss
   expect(runtime.ui.list("project")).toContainEqual(
     expect.objectContaining({
       id: "example.preview.panel",
-      commands: ["fs.read"],
+      commands: ["pal.fs.read"],
     }),
   );
   await runtime.close();

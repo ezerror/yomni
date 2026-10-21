@@ -58,10 +58,10 @@ const harness = await build({
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           commands:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
             window.commandCalls.push({id,input});
-            if(id === "files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
+            if(id === "pal.files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
             if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
-            if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
+            if(id === "pal.clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
             if(id === "pal.git.review.load" && window.scopeFixtures) {
               if(window.delayScope) await new Promise(resolve=>setTimeout(resolve,window.delayScope));
               return structuredClone(window.scopeFixtures[input.scope.kind]);
@@ -827,7 +827,7 @@ try {
     ),
   ]);
   await page.evaluate(() => {
-    window.failCommand = "clipboard.write";
+    window.failCommand = "pal.clipboard.write";
   });
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
   await page
@@ -854,7 +854,7 @@ try {
     .poll(() => page.evaluate(() => window.toasts))
     .toEqual([{ text: "无法打开文件，请检查文件查看器", level: "error" }]);
   assert.deepEqual(await page.evaluate(() => window.commandCalls.at(-1)), {
-    id: "files.open",
+    id: "pal.files.open",
     input: { path: "example.js" },
   });
   await page.evaluate(

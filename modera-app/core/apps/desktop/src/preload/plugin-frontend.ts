@@ -81,12 +81,12 @@ const api: PluginFrontendApi = {
       };
     },
     isAvailable: (id) =>
-      ipcRenderer.invoke("frontend:command-available", {
+      ipcRenderer.invoke("pal.commands.isAvailable", {
         id,
         epoch: bindingEpoch,
       }),
     execute: (id, input) =>
-      ipcRenderer.invoke("frontend:command", {
+      ipcRenderer.invoke("pal.commands.execute", {
         id,
         input,
         epoch: bindingEpoch,
@@ -190,9 +190,9 @@ const api: PluginFrontendApi = {
   settings: {
     commands: {
       execute: (id, input) =>
-        ipcRenderer.invoke("frontend:settings", "action", {
+        ipcRenderer.invoke("pal.settings.commands.execute", {
           id,
-          value: JSON.stringify(input),
+          input,
         }),
     },
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),

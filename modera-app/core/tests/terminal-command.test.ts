@@ -82,7 +82,7 @@ it("dispatches registered public terminal commands across plugins with scoped ow
   }
 });
 
-it("panel action transport accepts schema-sized escaped input while commands reject oversized data", async () => {
+it("panel commands transport schema-sized escaped input directly and reject oversized data", async () => {
   const { UiRegistry } =
     await import("../packages/plugin-host/src/ui-registry");
   const lifetime = new AbortController();
@@ -158,32 +158,31 @@ it("panel action transport accepts schema-sized escaped input while commands rej
       request,
       ["pal.terminal.open"],
     )) as { tabId: string };
-    // Exercise the currently retained action adapter's limit with the actual
-    // terminal declaration, then invoke the authoritative command validator.
-    const ui = new UiRegistry(() => true);
+    const ui = new UiRegistry(
+      () => true,
+      (owner, id, input, current, source, authority) =>
+        commands.executeBound(
+          owner,
+          id,
+          input,
+          current,
+          source,
+          panel.commands!,
+          0,
+          authority?.permissionBudget,
+          authority,
+        ),
+    );
     ui.register(
       "pal.terminal",
-      {
-        ...panel,
-        actions: panel.commands!,
-        render: async () => ({ title: "Terminal", children: [] }),
-        async act(action) {
-          await execute(action.id, JSON.parse(action.value!));
-        },
-      },
+      { ...panel, render: async () => ({ title: "Terminal", children: [] }) },
       lifetime.signal,
     );
     for (const data of ["x".repeat(5000), "\u0000".repeat(65536)]) {
-      await ui.request(
-        {
-          ...request,
-          action: {
-            id: "pal.terminal.input",
-            value: JSON.stringify({ tabId: tab.tabId, data }),
-          },
-        },
-        context,
-      );
+      await ui.command(request, context, "pal.terminal.input", {
+        tabId: tab.tabId,
+        data,
+      });
       expect(write).toHaveBeenLastCalledWith(data);
     }
     await expect(

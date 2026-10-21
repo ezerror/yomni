@@ -359,7 +359,7 @@ describe("generic capability providers", () => {
     );
     expect(
       await f.commands.executeHost(
-        "files.open",
+        "pal.files.open",
         { path: "src/file.ts" },
         context(),
         request,

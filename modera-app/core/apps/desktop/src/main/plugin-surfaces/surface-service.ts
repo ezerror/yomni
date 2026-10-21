@@ -2234,7 +2234,9 @@ export class SurfaceService {
         sessionId: entry.request.sessionId,
         runId: "user-interface",
         ...(workspace ? { workspacePath: workspace.path } : {}),
-        signal: lease?.signal ?? entry.publicController.signal,
+        signal:
+          lease?.signal ??
+          (entry.publicController ??= new AbortController()).signal,
       },
       entry.request,
       descriptor?.commands ?? [],
@@ -2254,12 +2256,36 @@ export class SurfaceService {
       );
     if (!descriptor?.commands?.includes(id))
       throw new Error("Command not admitted by this surface");
-    await this.currentWorkspace(sender, epoch, false);
-    const value = JSON.stringify(input);
-    if (value === undefined) throw new Error("Command input must be JSON data");
-    const snapshot = await this.invoke(sender, { id, value }, epoch);
-    return (snapshot.view.data as { commandResult: unknown }).commandResult;
+    const lease = entry.panelBinding?.capture(epoch);
+    const request = { ...entry.request };
+    if ("kind" in request) throw new Error("Use settings commands");
+    const release = await this.beginRequest(entry);
+    try {
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      const workspace = await this.currentWorkspace(sender, epoch, false);
+      const result = await this.plugins.uiCommand(
+        request,
+        {
+          projectId: entry.projectId,
+          sessionId: request.sessionId,
+          runId: "user-interface",
+          ...(workspace ? { workspacePath: workspace.path } : {}),
+          signal:
+            lease?.signal ??
+            (entry.publicController ??= new AbortController()).signal,
+        },
+        id,
+        input,
+      );
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      if (this.entries.get(entry.id) !== entry)
+        throw new Error("Frontend closed");
+      return result;
+    } finally {
+      release();
+    }
   }
+
   async slotCall(
     sender: WebContents,
     input: import("@modera/contracts").PluginSlotRequest,
@@ -2811,6 +2837,42 @@ export class SurfaceService {
     if (this.notifyTimer) clearTimeout(this.notifyTimer);
     for (const entry of [...this.entries.values()]) this.dispose(entry);
     this.resizeGuide.dispose();
+  }
+  async settingsCommand(
+    sender: WebContents,
+    id: string,
+    input: unknown,
+  ): Promise<unknown> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || !("kind" in entry.request))
+      throw new Error("Settings surface required");
+    const request = entry.request;
+    if (request.projectId !== null) this.validateProject(request.projectId);
+    const encoded = JSON.stringify(input);
+    if (encoded === undefined || encoded.length > 4000)
+      throw new Error("Settings command input too large");
+    const signal = (entry.publicController ??= new AbortController()).signal;
+    const release = await this.beginRequest(entry);
+    try {
+      signal.throwIfAborted();
+      const result = await this.plugins.settingsCommand(
+        entry.owner,
+        request.projectId,
+        id,
+        input,
+        { signal, locale: request.locale },
+      );
+      signal.throwIfAborted();
+      if (this.entries.get(entry.id) !== entry)
+        throw new Error("Settings surface closed");
+      if (JSON.stringify(result ?? null).length > 100000)
+        throw new Error("Settings response too large");
+      return result;
+    } finally {
+      release();
+    }
   }
   async settings(
     sender: WebContents,

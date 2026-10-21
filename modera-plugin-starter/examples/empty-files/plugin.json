@@ -19,7 +19,7 @@
     "plugin.declarations": 1,
     "plugin.files.commands": 2,
     "frontend.context": 1,
-    "frontend.commands.execute": 1
+    "pal.commands.execute": 1
   },
   "declarations": {
     "provides": {
@@ -34,7 +34,7 @@
     "consumes": {
       "commands": [
         {
-          "id": "fs.read",
+          "id": "pal.fs.read",
           "reason": "分页读取当前项目目录项和文件大小，统计零字节文件；不读取正文。"
         }
       ]

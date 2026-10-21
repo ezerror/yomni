@@ -14,7 +14,7 @@ it("registers write-only clipboard permission and derives installation permissio
     main: "index.js",
     declarations: {
       consumes: {
-        commands: [{ id: "clipboard.write", reason: "Copy selected text" }],
+        commands: [{ id: "pal.clipboard.write", reason: "Copy selected text" }],
       },
     },
   });
@@ -39,10 +39,10 @@ it("dispatches authorized copies and rejects revoked, aborted, undeclared and in
   const controller = new AbortController();
   const context = { sessionId: "s", runId: "r", signal: controller.signal };
   const request = { id: "example.clip.panel", sessionId: "s", locale: "en" };
-  const run = (input: unknown, allowed = ["clipboard.write"]) =>
+  const run = (input: unknown, allowed = ["pal.clipboard.write"]) =>
     commands.executeBound(
       "example.clip",
-      "clipboard.write",
+      "pal.clipboard.write",
       input,
       context,
       request,

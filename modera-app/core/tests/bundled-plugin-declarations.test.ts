@@ -28,8 +28,8 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
   registerFileNavigation(runtime);
   registerClipboardCommands(runtime, () => {});
   for (const [owner, definitions] of [
-    ["fs", FILE_COMMAND_DEFINITIONS],
-    ["process", PROCESS_COMMAND_DEFINITIONS],
+    ["pal.fs", FILE_COMMAND_DEFINITIONS],
+    ["pal.process", PROCESS_COMMAND_DEFINITIONS],
   ] as const)
     runtime.commands.register(
       owner,
@@ -41,8 +41,8 @@ it("blocks unmigrated locked plugins before loading code and activates declared 
       true,
     );
   for (const [owner, ids] of [
-    ["files", ["files.add-to-chat", "files.save-as"]],
-    ["browser", ["browser.open"]],
+    ["pal.files", ["pal.files.add-to-chat", "pal.files.save-as"]],
+    ["pal.browser", ["pal.browser.open"]],
   ] as const)
     runtime.commands.register(
       owner,

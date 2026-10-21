@@ -177,8 +177,11 @@ export interface DesktopApi {
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
     hostCommandExecute(
       input: (
-        | { id: "files.open"; input: import("./file-navigation").OpenFileInput }
-        | { id: "browser.open"; input: { url: string } }
+        | {
+            id: "pal.files.open";
+            input: import("./file-navigation").OpenFileInput;
+          }
+        | { id: "pal.browser.open"; input: { url: string } }
       ) & {
         locale?: string;
         projectId: string;
@@ -242,7 +245,7 @@ export interface DesktopApi {
     hostPanelCall(
       token: string,
       operation:
-        | "command"
+        | "pal.commands.execute"
         | "slots"
         | "public"
         | "suspend"
@@ -254,7 +257,7 @@ export interface DesktopApi {
         | "web-capture"
         | "settings-open"
         | "snapshot"
-        | "command-available"
+        | "pal.commands.isAvailable"
         | "providers",
       input?: unknown,
     ): Promise<unknown>;

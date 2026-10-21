@@ -41,17 +41,19 @@ export async function activateCommandPlugin(
   });
   const contributions = await module.activate({
     ...context,
-    commands: (bound: ToolContext) => ({
-      execute: (id, input) =>
-        commands.executeBound(
-          owner,
-          id,
-          input,
-          bound,
-          { id: owner, locale: "en", sessionId: bound.sessionId },
-          [id],
-        ),
-    }),
+    commands:
+      context.commands ??
+      ((bound: ToolContext) => ({
+        execute: (id, input) =>
+          commands.executeBound(
+            owner,
+            id,
+            input,
+            bound,
+            { id: owner, locale: "en", sessionId: bound.sessionId },
+            [id],
+          ),
+      })),
   });
   commands.register(owner, contributions?.commands ?? [], context.signal);
   return contributions;

@@ -102,18 +102,23 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
           .plugins.find((item) => item.manifest.id === "pal.default-agent")
           ?.manifest.name,
     );
-    const state = (await service.settingsAction("pal.prompt-manager", "one", {
-      id: "pal.prompt-manager.read",
-      value: JSON.stringify({ scope: "project" }),
-    })) as { revision: number; blocks: PromptDocumentBlock[] };
+    const state = (await service.settingsCommand(
+      "pal.prompt-manager",
+      "one",
+      "pal.prompt-manager.read",
+      { scope: "project" },
+      { signal: new AbortController().signal, locale: "en" },
+    )) as { revision: number; blocks: PromptDocumentBlock[] };
     const base = state.blocks.find((block) => block.kind === "base")!;
     const project = state.blocks.find((block) => block.source === "AGENTS.md")!;
     expect(base.owner).toBe("pal.default-agent");
     expect(project.owner).toBe("example.project-policy");
     expect(project.text).toContain("项目原文");
-    await service.settingsAction("pal.prompt-manager", "one", {
-      id: "pal.prompt-manager.save",
-      value: JSON.stringify({
+    await service.settingsCommand(
+      "pal.prompt-manager",
+      "one",
+      "pal.prompt-manager.save",
+      {
         scope: "project",
         revision: state.revision,
         edits: [
@@ -130,8 +135,9 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
             text: "用户编辑的项目提示词",
           },
         ],
-      }),
-    });
+      },
+      { signal: new AbortController().signal, locale: "en" },
+    );
     const requests: ModelRequest[] = [];
     async function run(projectId: string) {
       const agent = service.createAgent({

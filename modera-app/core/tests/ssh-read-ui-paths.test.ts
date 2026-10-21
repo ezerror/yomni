@@ -1,3 +1,4 @@
+import { registerHostCommandStubs } from "./host-command-stubs";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
@@ -57,6 +58,7 @@ it("built file browser passes IPC, service and registry without project probes o
   new FileCommandService("unused-file-grants.json", () => "test").register(
     runtime,
   );
+  registerHostCommandStubs(runtime.commands, controller.signal);
   try {
     const { source } = await builtPlugin("file-manager");
     runtime.add(source);
@@ -105,50 +107,41 @@ it("built file browser passes IPC, service and registry without project probes o
     };
     await requestUi(request);
     requests.length = 0;
-    const expanded = await requestUi({
-      ...request,
-      action: {
-        id: "pal.file-manager.list",
-        value: JSON.stringify({ path: "folder" }),
-      },
-    });
-    expect(expanded.data).toMatchObject({
-      commandResult: { result: { path: "folder" } },
-    });
+    const command = (id: string, input: unknown) =>
+      PluginService.prototype.uiCommand.call(
+        service as never,
+        request,
+        {
+          projectId: "p",
+          sessionId: request.sessionId,
+          workspacePath: "ssh://test/project",
+          runId: "ui",
+          signal: controller.signal,
+        },
+        id,
+        input,
+      );
+    const expanded = await command("pal.file-manager.list", { path: "folder" });
+    expect(expanded).toMatchObject({ result: { path: "folder" } });
     // File commands now resolve approved paths at their execution boundary.
     expect(requests.some((item) => item.operation === "realpath")).toBe(true);
     expect(requests.filter((item) => item.operation === "readdir")).toEqual([
       { operation: "readdir", path: "ssh://test/project/folder" },
     ]);
     expect(notify).not.toHaveBeenCalled();
-    const nested = await requestUi({
-      ...request,
-      action: {
-        id: "pal.file-manager.list",
-        value: '{"path":"folder/nested"}',
-      },
+    const nested = await command("pal.file-manager.list", {
+      path: "folder/nested",
     });
-    expect(nested.data).toMatchObject({
-      commandResult: {
-        result: {
-          path: "folder/nested",
-          entries: [{ path: "folder/nested/a.txt" }],
-        },
+    expect(nested).toMatchObject({
+      result: {
+        path: "folder/nested",
+        entries: [{ path: "folder/nested/a.txt" }],
       },
     });
     expect(notify).not.toHaveBeenCalled();
-    await requestUi({
-      ...request,
-      action: { id: "pal.file-manager.list", value: '{"path":""}' },
-    });
+    await command("pal.file-manager.list", { path: "" });
     expect(notify).not.toHaveBeenCalled();
-    await requestUi({
-      ...request,
-      action: {
-        id: "pal.file-manager.create",
-        value: '{"path":"new.txt","kind":"file"}',
-      },
-    });
+    await command("pal.file-manager.create", { path: "new.txt", kind: "file" });
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith({
       owner: "pal.file-manager",

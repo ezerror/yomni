@@ -26,10 +26,10 @@ it("backend calls preserve readonly policy even when a command copies its contex
     bindOperation() {},
   });
   registry.register(
-    "process",
+    "pal.process",
     [
       {
-        id: "process.start",
+        id: "pal.process.start",
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
@@ -50,7 +50,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
         inputSchema: { type: "object" },
         requiredPermissions: ["process.spawn"],
         run: (_, execution) =>
-          commands({ ...execution.context }).execute("process.start", {}),
+          commands({ ...execution.context }).execute("pal.process.start", {}),
       },
     ],
     activation.signal,
@@ -79,7 +79,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       declarations: {
         consumes: {
           commands: [
-            { id: "process.read", reason: "Read managed process output" },
+            { id: "pal.process.read", reason: "Read managed process output" },
           ],
         },
       },
@@ -120,10 +120,10 @@ it("managed backend commands survive closing the source tool channel, then revok
     bindOperation() {},
   });
   runtime.commands.register(
-    "process",
+    "pal.process",
     [
       {
-        id: "process.read",
+        id: "pal.process.read",
         title: "read",
         visibility: "public",
         readOnly: true,
@@ -141,7 +141,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       host.runBackground!(context, async (signal) => {
         const client = bind({ ...context, signal });
         await wait;
-        result = await client.execute("process.read", {});
+        result = await client.execute("pal.process.read", {});
       }),
     );
     await vi.waitFor(() =>
@@ -164,10 +164,10 @@ it("rolls back a host resource when cancellation wins before result delivery", a
     () => ["process.spawn"],
   );
   registry.register(
-    "process",
+    "pal.process",
     [
       {
-        id: "process.start",
+        id: "pal.process.start",
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
@@ -185,11 +185,11 @@ it("rolls back a host resource when cancellation wins before result delivery", a
   await expect(
     registry.executeBound(
       "example.test",
-      "process.start",
+      "pal.process.start",
       {},
       { sessionId: "s", runId: "r", signal: source.signal },
       { id: "example.test", sessionId: "s", locale: "en" },
-      ["process.start"],
+      ["pal.process.start"],
     ),
   ).rejects.toThrow();
   expect(settled).toHaveBeenCalledExactlyOnceWith(false);

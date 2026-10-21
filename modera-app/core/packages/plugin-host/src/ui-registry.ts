@@ -375,14 +375,22 @@ export class UiRegistry {
       input: unknown,
       context: ToolContext,
       request: PluginUiRequest,
+      authority?: import("./command-dispatcher").CommandAuthority,
     ) => Promise<unknown>,
+    private readonly commandReadOnly?: (owner: string, id: string) => boolean,
   ) {}
   register(
     owner: string,
     input: PluginUiContribution,
     signal: AbortSignal,
   ): () => void {
-    const contribution = { ...input };
+    const contribution = {
+      ...input,
+      requiredPermissions: Object.freeze([...input.requiredPermissions]),
+      ...(input.commands
+        ? { commands: Object.freeze([...input.commands]) }
+        : {}),
+    };
     if (
       contribution.messagePresentation !== undefined &&
       (typeof contribution.messagePresentation !== "boolean" ||
@@ -398,6 +406,29 @@ export class UiRegistry {
         .min(1)
         .max(1000)
         .parse(contribution.restoreVersion);
+    }
+    if (contribution.commandLimits !== undefined) {
+      contribution.commandLimits = Object.freeze(
+        z
+          .object({
+            maxInputChars: z
+              .number()
+              .int()
+              .min(1)
+              .max(PLUGIN_UI_MAX_EXPLICIT_CHARS)
+              .optional(),
+            maxResultChars: z
+              .number()
+              .int()
+              .min(1)
+              .max(PLUGIN_UI_MAX_EXPLICIT_CHARS)
+              .optional(),
+            maxResultValues: z.number().int().min(1).max(1_000_000).optional(),
+            timeoutMs: z.number().int().min(1000).max(150000).optional(),
+          })
+          .strict()
+          .parse(contribution.commandLimits),
+      );
     }
     if (contribution.viewLimits !== undefined) {
       if (
@@ -870,6 +901,7 @@ export class UiRegistry {
             workbench,
             conversationView,
             actionLimits,
+            commandLimits,
             commands,
             capabilities,
             requiredPermissions,
@@ -887,6 +919,7 @@ export class UiRegistry {
                 scope: scope ?? ("conversation" as const),
               }
             : {}),
+          ...(commandLimits ? { commandLimits: { ...commandLimits } } : {}),
           ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
           ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
           ...(workbench ? { workbench } : {}),
@@ -1180,6 +1213,91 @@ export class UiRegistry {
       this.calls.delete(call);
     }
   }
+  commandChangesState(ui: string, command: string): boolean {
+    const entry = this.entries.get(ui);
+    return (
+      !!entry?.contribution.commands?.includes(command) &&
+      !this.commandReadOnly?.(entry.owner, command)
+    );
+  }
+  async command(
+    request: PluginUiRequest,
+    context: ToolContext,
+    id: string,
+    input: unknown,
+  ): Promise<unknown> {
+    const entry = this.entries.get(request.id);
+    if (
+      !entry ||
+      !this.available(entry.owner, context.projectId) ||
+      !entry.contribution.commands?.includes(id) ||
+      !this.executeCommand ||
+      (request.presentation && !entry.contribution.messagePresentation) ||
+      (request.tool &&
+        !entry.contribution.toolNames?.includes(request.tool.name))
+    )
+      throw new Error("UI command unavailable");
+    const limits = entry.contribution.commandLimits;
+    const encoded = JSON.stringify(input);
+    if (
+      encoded === undefined ||
+      encoded.length > (limits?.maxInputChars ?? 4000)
+    )
+      throw new Error("Command input exceeds declared limit");
+    if (
+      [...this.calls].filter((call) => call.owner === entry.owner).length >= 32
+    )
+      throw new Error("Plugin task limit reached");
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      context.signal,
+      controller.signal,
+      entry.signal,
+      AbortSignal.timeout(limits?.timeoutMs ?? 150000),
+    ]);
+    const current = { ...context, signal };
+    const call = { owner: entry.owner, context: current, controller };
+    this.calls.add(call);
+    try {
+      const acceptResult = (result: unknown): void => {
+        signal.throwIfAborted();
+        if (
+          this.entries.get(request.id) !== entry ||
+          !this.available(entry.owner, context.projectId)
+        )
+          throw new Error("UI contribution disabled");
+        let count = 0;
+        const inspect = (value: unknown, depth: number): void => {
+          if (++count > (limits?.maxResultValues ?? 30000) || depth > 16)
+            throw new Error("Command result too complex");
+          if (value && typeof value === "object")
+            for (const child of Object.values(value)) inspect(child, depth + 1);
+        };
+        inspect(result, 0);
+        if (
+          JSON.stringify(result ?? null).length >
+          (limits?.maxResultChars ?? 5_000_000)
+        )
+          throw new Error("Command result too large");
+      };
+      return await cancellable(
+        this.executeCommand(
+          entry.owner,
+          id,
+          structuredClone(input),
+          current,
+          request,
+          {
+            permissionBudget: entry.contribution.requiredPermissions,
+            acceptResult,
+          },
+        ),
+        signal,
+      );
+    } finally {
+      this.calls.delete(call);
+    }
+  }
   actionChangesState(id: string, action: string): boolean {
     return !this.entries
       .get(id)
@@ -1204,12 +1322,7 @@ export class UiRegistry {
       entry.signal,
       AbortSignal.timeout(
         request.action
-          ? entry.contribution.commands?.includes(request.action.id)
-            ? Math.max(
-                entry.contribution.actionLimits?.timeoutMs ?? 5000,
-                150000,
-              )
-            : (entry.contribution.actionLimits?.timeoutMs ?? 5000)
+          ? (entry.contribution.actionLimits?.timeoutMs ?? 5000)
           : 5000,
       ),
     ]);

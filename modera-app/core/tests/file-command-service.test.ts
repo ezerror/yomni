@@ -84,12 +84,12 @@ async function fixture() {
 }
 it("commits binary changes and creates parents without changing encoding bytes", async () => {
   const f = await fixture();
-  const snapshot = (await f.call("example.a", "fs.read", {
+  const snapshot = (await f.call("example.a", "pal.fs.read", {
     operation: "snapshot",
     path: "same.txt",
   })) as any;
   const bytes = Buffer.from([0xff, 0xfe, 0x2d, 0x4e]);
-  await f.call("example.a", "fs.write", {
+  await f.call("example.a", "pal.fs.write", {
     operation: "commit",
     path: "same.txt",
     changes: [
@@ -104,7 +104,7 @@ it("commits binary changes and creates parents without changing encoding bytes",
   expect(await readFile(join(f.a, "same.txt"))).toEqual(bytes);
   expect(await readFile(join(f.a, "nested/deep/new.txt"), "utf8")).toBe("");
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       operation: "commit",
       path: "same.txt",
       changes: [
@@ -119,12 +119,12 @@ it("commits binary changes and creates parents without changing encoding bytes",
 });
 it("validates every target and read-only observation before publishing a batch", async () => {
   const f = await fixture();
-  const snapshot = (await f.call("example.a", "fs.read", {
+  const snapshot = (await f.call("example.a", "pal.fs.read", {
     operation: "snapshot",
     path: "same.txt",
   })) as any;
   await f.service.add("example.a", "project", f.b, false);
-  const source = (await f.call("example.a", "fs.read", {
+  const source = (await f.call("example.a", "pal.fs.read", {
     operation: "snapshot",
     path: join(f.b, "same.txt"),
   })) as any;
@@ -133,7 +133,7 @@ it("validates every target and read-only observation before publishing a batch",
     { path: "same.txt", expectedVersion: snapshot.version, content: "YQ==" },
   ];
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       operation: "commit",
       path: "same.txt",
       changes,
@@ -143,7 +143,7 @@ it("validates every target and read-only observation before publishing a batch",
     }),
   ).rejects.toThrow("changed since preview");
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       operation: "commit",
       path: "same.txt",
       changes: [
@@ -162,7 +162,7 @@ it("validates every target and read-only observation before publishing a batch",
     f.service.list("example.a", "project")[0]!.id,
   );
   await expect(
-    f.call("example.a", "fs.read", {
+    f.call("example.a", "pal.fs.read", {
       operation: "snapshot",
       path: join(f.b, "missing/deep.txt"),
     }),
@@ -175,10 +175,10 @@ it("does not publish a batch after cancellation and rejects malformed binary inp
     path: "new.txt",
     changes: [{ path: "new.txt", expectedVersion: null, content: "invalid!" }],
   };
-  await expect(f.call("example.a", "fs.write", input)).rejects.toThrow();
+  await expect(f.call("example.a", "pal.fs.write", input)).rejects.toThrow();
   f.commandScope.abort(new Error("Cancelled"));
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       ...input,
       changes: [{ path: "new.txt", expectedVersion: null, content: "YQ==" }],
     }),
@@ -191,7 +191,7 @@ it("reads bounded chunks beyond the text limit and detects concurrent changes", 
   const f = await fixture();
   const content = Buffer.alloc(11 * 1024 * 1024, "x");
   await writeFile(join(f.a, "large.txt"), content);
-  const first = (await f.call("example.a", "fs.read", {
+  const first = (await f.call("example.a", "pal.fs.read", {
     operation: "readChunk",
     path: "large.txt",
     length: 1024,
@@ -204,7 +204,7 @@ it("reads bounded chunks beyond the text limit and detects concurrent changes", 
     eof: false,
     size: content.length,
   });
-  const last = (await f.call("example.a", "fs.read", {
+  const last = (await f.call("example.a", "pal.fs.read", {
     operation: "readChunk",
     path: "large.txt",
     offset: content.length - 2,
@@ -214,7 +214,7 @@ it("reads bounded chunks beyond the text limit and detects concurrent changes", 
   expect(last.eof).toBe(true);
   await writeFile(join(f.a, "large.txt"), "changed");
   await expect(
-    f.call("example.a", "fs.read", {
+    f.call("example.a", "pal.fs.read", {
       operation: "readChunk",
       path: "large.txt",
       expectedVersion: first.version,
@@ -224,16 +224,16 @@ it("reads bounded chunks beyond the text limit and detects concurrent changes", 
 it("reads and saves complete text above the former 2 MiB ceiling", async () => {
   const f = await fixture();
   const content = "x".repeat(3 * 1024 * 1024);
-  const file = (await f.call("example.a", "fs.read", {
+  const file = (await f.call("example.a", "pal.fs.read", {
     path: "same.txt",
   })) as any;
-  await f.call("example.a", "fs.write", {
+  await f.call("example.a", "pal.fs.write", {
     path: "same.txt",
     content,
     expectedVersion: file.version,
   });
   expect(
-    ((await f.call("example.a", "fs.read", { path: "same.txt" })) as any)
+    ((await f.call("example.a", "pal.fs.read", { path: "same.txt" })) as any)
       .content,
   ).toBe(content);
 });
@@ -242,7 +242,7 @@ it("streams media ranges, HEAD and rejects invalid ranges and stale versions", a
   const bytes = Buffer.alloc(512 * 1024);
   for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
   await writeFile(join(f.a, "movie.mp4"), bytes);
-  const file = (await f.call("example.a", "fs.read", {
+  const file = (await f.call("example.a", "pal.fs.read", {
     operation: "preview",
     path: "movie.mp4",
   })) as any;
@@ -278,7 +278,7 @@ it("media URLs reauthorize each request and expire on scope/grant revocation", a
   await writeFile(join(f.b, "music.mp3"), "audio");
   await f.service.add("example.a", "project", f.b, false);
   const open = () =>
-    f.call("example.a", "fs.read", {
+    f.call("example.a", "pal.fs.read", {
       operation: "preview",
       path: join(f.b, "music.mp3"),
     }) as Promise<any>;
@@ -294,7 +294,7 @@ it("refuses active HTML and delivers SVG and office files as sandboxed attachmen
   const f = await fixture();
   await writeFile(join(f.a, "unsafe.html"), "<script>alert(1)</script>");
   await expect(
-    f.call("example.a", "fs.read", {
+    f.call("example.a", "pal.fs.read", {
       operation: "preview",
       path: "unsafe.html",
     }),
@@ -312,7 +312,7 @@ it("refuses active HTML and delivers SVG and office files as sandboxed attachmen
     "tsv",
   ]) {
     await writeFile(join(f.a, `file.${extension}`), "content");
-    const file = (await f.call("example.a", "fs.read", {
+    const file = (await f.call("example.a", "pal.fs.read", {
       operation: "preview",
       path: `file.${extension}`,
     })) as any;
@@ -329,7 +329,7 @@ it("refuses active HTML and delivers SVG and office files as sandboxed attachmen
 it("keeps resource URLs alive after the UI command deadline, then revokes with the plugin scope", async () => {
   const f = await fixture();
   await writeFile(join(f.a, "movie.mp4"), "media");
-  const file = (await f.call("example.a", "fs.read", {
+  const file = (await f.call("example.a", "pal.fs.read", {
     operation: "preview",
     path: "movie.mp4",
   })) as any;
@@ -382,7 +382,7 @@ it("routes chunk and media reads through remote file handles and closes them", a
   try {
     const chunk = (await f.call(
       "example.a",
-      "fs.read",
+      "pal.fs.read",
       {
         operation: "readChunk",
         path: "ssh://remote/movie.mp4",
@@ -394,7 +394,7 @@ it("routes chunk and media reads through remote file handles and closes them", a
     expect(Buffer.from(chunk.content, "base64")).toEqual(bytes.subarray(2, 9));
     const media = (await f.call(
       "example.a",
-      "fs.read",
+      "pal.fs.read",
       {
         operation: "preview",
         path: "ssh://remote/movie.mp4",
@@ -415,18 +415,18 @@ it("routes chunk and media reads through remote file handles and closes them", a
 it("reads relative or absolute project paths, denies an unapproved outside path", async () => {
   const f = await fixture();
   expect(
-    ((await f.call("example.a", "fs.read", { path: "same.txt" })) as any)
+    ((await f.call("example.a", "pal.fs.read", { path: "same.txt" })) as any)
       .content,
   ).toBe("A");
   expect(
     (
-      (await f.call("example.a", "fs.read", {
+      (await f.call("example.a", "pal.fs.read", {
         path: join(f.a, "same.txt"),
       })) as any
     ).content,
   ).toBe("A");
   await expect(
-    f.call("example.a", "fs.read", { path: join(f.b, "same.txt") }),
+    f.call("example.a", "pal.fs.read", { path: join(f.b, "same.txt") }),
   ).rejects.toThrow("PermissionDenied");
 });
 it("extra directory read grants persist, do not grant writes, and revoke immediately", async () => {
@@ -434,19 +434,19 @@ it("extra directory read grants persist, do not grant writes, and revoke immedia
   await f.service.add("example.a", "project", f.b, false);
   expect(
     (
-      (await f.call("example.a", "fs.read", {
+      (await f.call("example.a", "pal.fs.read", {
         path: join(f.b, "same.txt"),
       })) as any
     ).content,
   ).toBe("B");
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       operation: "create",
       path: join(f.b, "new.txt"),
     }),
   ).rejects.toThrow("PermissionDenied");
   await expect(
-    f.call("example.b", "fs.read", { path: join(f.b, "same.txt") }),
+    f.call("example.b", "pal.fs.read", { path: join(f.b, "same.txt") }),
   ).rejects.toThrow("PermissionDenied");
   const again = new FileCommandService(join(f.root, "grants.json"), () => "v1");
   await again.initialize();
@@ -456,29 +456,29 @@ it("extra directory read grants persist, do not grant writes, and revoke immedia
     f.service.list("example.a", "project")[0]!.id,
   );
   await expect(
-    f.call("example.a", "fs.read", { path: join(f.b, "same.txt") }),
+    f.call("example.a", "pal.fs.read", { path: join(f.b, "same.txt") }),
   ).rejects.toThrow("PermissionDenied");
 });
 it("write grants enforce versions, persist writes, and do not survive a manifest change", async () => {
   const f = await fixture();
   await f.service.add("example.a", "project", f.b, true);
   const path = join(f.b, "same.txt");
-  const file = (await f.call("example.a", "fs.read", { path })) as any;
+  const file = (await f.call("example.a", "pal.fs.read", { path })) as any;
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       path,
       content: "changed",
       expectedVersion: "old",
     }),
   ).rejects.toThrow("修改");
-  await f.call("example.a", "fs.write", {
+  await f.call("example.a", "pal.fs.write", {
     path,
     content: "changed",
     expectedVersion: file.version,
   });
   expect(await readFile(path, "utf8")).toBe("changed");
   f.changeFingerprint();
-  await expect(f.call("example.a", "fs.read", { path })).rejects.toThrow(
+  await expect(f.call("example.a", "pal.fs.read", { path })).rejects.toThrow(
     "PermissionDenied",
   );
 });
@@ -494,7 +494,8 @@ it("cannot borrow a provider's wider file grant through a cross-plugin command",
         visibility: "public",
         requiredPermissions: ["fs.read"],
         inputSchema: { type: "object" },
-        run: (input, execution) => execution.commands.execute("fs.read", input),
+        run: (input, execution) =>
+          execution.commands.execute("pal.fs.read", input),
       },
     ],
     new AbortController().signal,
@@ -519,15 +520,15 @@ it("cannot borrow a provider's wider file grant through a cross-plugin command",
 it("keeps concurrent projects separate and rejects a revoked caller even after re-enable", async () => {
   const f = await fixture();
   const [a, b] = await Promise.all([
-    f.call("example.a", "fs.read", { path: "same.txt" }, f.a),
-    f.call("example.a", "fs.read", { path: "same.txt" }, f.b),
+    f.call("example.a", "pal.fs.read", { path: "same.txt" }, f.a),
+    f.call("example.a", "pal.fs.read", { path: "same.txt" }, f.b),
   ]);
   expect([(a as any).content, (b as any).content]).toEqual(["A", "B"]);
   f.scope.abort();
   f.enabled.delete("example.a");
   f.enabled.add("example.a");
   await expect(
-    f.call("example.a", "fs.read", { path: "same.txt" }),
+    f.call("example.a", "pal.fs.read", { path: "same.txt" }),
   ).rejects.toThrow();
 });
 it("does not treat a remote root as permission to read local files or another connection", async () => {
@@ -548,7 +549,7 @@ it("does not treat a remote root as permission to read local files or another co
     await expect(
       f.call(
         "example.a",
-        "fs.read",
+        "pal.fs.read",
         { path: join(f.a, "same.txt") },
         "ssh://remote/",
       ),
@@ -556,7 +557,7 @@ it("does not treat a remote root as permission to read local files or another co
     await expect(
       f.call(
         "example.a",
-        "fs.read",
+        "pal.fs.read",
         { path: "ssh://other/secret" },
         "ssh://remote/",
       ),
@@ -573,10 +574,10 @@ it("checks real targets and real parents instead of granting a link's displayed 
     process.platform === "win32" ? "junction" : "dir",
   );
   await expect(
-    f.call("example.a", "fs.read", { path: "linked/same.txt" }),
+    f.call("example.a", "pal.fs.read", { path: "linked/same.txt" }),
   ).rejects.toThrow("PermissionDenied");
   await expect(
-    f.call("example.a", "fs.write", {
+    f.call("example.a", "pal.fs.write", {
       operation: "create",
       path: "linked/new.txt",
     }),
@@ -591,14 +592,14 @@ it("pages directory metadata through fs.read, checks grants and rejects old scop
       writeFile(join(f.a, `empty-${index}`), ""),
     ),
   );
-  const first = (await f.call("example.a", "fs.read", {
+  const first = (await f.call("example.a", "pal.fs.read", {
     operation: "directory",
     path: ".",
     offset: 0,
   })) as any;
   expect(first.entries).toHaveLength(200);
   expect(first.nextOffset).toBe(200);
-  const second = (await f.call("example.a", "fs.read", {
+  const second = (await f.call("example.a", "pal.fs.read", {
     operation: "directory",
     path: ".",
     offset: first.nextOffset,
@@ -611,16 +612,16 @@ it("pages directory metadata through fs.read, checks grants and rejects old scop
   ).toHaveLength(201);
   expect(first.entries.some((e: any) => e.name === ".git")).toBe(false);
   await expect(
-    f.call("example.a", "fs.read", { operation: "directory", path: f.b }),
+    f.call("example.a", "pal.fs.read", { operation: "directory", path: f.b }),
   ).rejects.toThrow("PermissionDenied");
   await expect(
-    f.call("example.a", "fs.read", {
+    f.call("example.a", "pal.fs.read", {
       operation: "directory",
       path: ".",
       offset: -1,
     }),
   ).rejects.toThrow();
-  const pending = f.call("example.a", "fs.read", {
+  const pending = f.call("example.a", "pal.fs.read", {
     operation: "directory",
     path: ".",
   });

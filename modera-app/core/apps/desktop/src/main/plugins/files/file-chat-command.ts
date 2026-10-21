@@ -14,10 +14,10 @@ export function registerFileChatCommand(
   ) => Promise<import("@modera/contracts").Attachment>,
 ): void {
   runtime.commands.register(
-    "files",
+    "pal.files",
     [
       {
-        id: "files.add-to-chat",
+        id: "pal.files.add-to-chat",
         title: "Add file to chat",
         visibility: "public",
         readOnly: false,

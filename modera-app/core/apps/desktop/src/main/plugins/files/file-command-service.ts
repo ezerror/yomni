@@ -73,10 +73,10 @@ export class FileCommandService {
     );
     runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(
-      "files",
+      "pal.files",
       [
         {
-          id: "files.save-as",
+          id: "pal.files.save-as",
           title: "Save file as",
           visibility: "public",
           readOnly: false,
@@ -117,12 +117,12 @@ export class FileCommandService {
       true,
     );
     runtime.commands.register(
-      "fs",
+      "pal.fs",
       FILE_COMMAND_DEFINITIONS.map((definition) => ({
         ...definition,
         run: (input, execution) =>
           this.execute(
-            definition.id as "fs.read" | "fs.write",
+            definition.id === "pal.fs.write" ? "fs.write" : "fs.read",
             input as Record<string, unknown>,
             execution,
           ),

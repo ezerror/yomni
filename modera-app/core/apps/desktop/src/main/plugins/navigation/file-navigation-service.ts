@@ -7,10 +7,10 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
   runtime.providers.register("files", [FILE_OPEN_CAPABILITY], [], signal, true);
   runtime.commands.register(
-    "files",
+    "pal.files",
     [
       {
-        id: "files.open",
+        id: "pal.files.open",
         title: "Open file",
         visibility: "public",
         readOnly: false,

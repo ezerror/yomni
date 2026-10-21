@@ -297,10 +297,10 @@ it("preserves the original caller chain and resource for an admitted host action
     ) => undefined,
   );
   commands.register(
-    "fs",
+    "pal.fs",
     [
       {
-        id: "fs.write",
+        id: "pal.fs.write",
         title: "Write",
         visibility: "public",
         inputSchema: { type: "object" },
@@ -325,7 +325,7 @@ it("preserves the original caller chain and resource for an admitted host action
     {
       text: "Review",
       actions: [
-        { id: "write", title: "Write", command: "fs.write", input: {} },
+        { id: "write", title: "Write", command: "pal.fs.write", input: {} },
       ],
     },
   );

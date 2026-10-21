@@ -71,3 +71,85 @@ it("settings actions require activation, declared action and a permitted scope; 
   await rejected;
   expect(observed?.aborted).toBe(true);
 });
+
+it("settings commands accept structured data directly and expire with their source", async () => {
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    () => true,
+    async () => "storage",
+  );
+  const command = {
+    id: "example.settings.read",
+    title: "Read",
+    readOnly: true,
+    requiredPermissions: [],
+    inputSchema: { type: "object" },
+  };
+  runtime.add({
+    manifest: {
+      apiVersion: 1,
+      id: "example.settings",
+      name: "Settings",
+      version: "1",
+      main: "index.cjs",
+      permissions: [],
+      contributions: ["commands"],
+      declarations: { provides: { commands: [command] } },
+      frontends: { settings: { root: "ui", entry: "index.html" } },
+      settings: { title: "Settings", frontend: "settings" },
+    },
+    load: async () => ({
+      activate: async () => ({
+        commands: [
+          {
+            ...command,
+            run: async (input, execution) => {
+              if ((input as { wait?: boolean }).wait)
+                return new Promise(() => {});
+              return {
+                input,
+                project: execution.context.projectId,
+                session: execution.context.sessionId,
+              };
+            },
+          },
+        ],
+        settings: { commands: [command.id] },
+      }),
+    }),
+  });
+  try {
+    await runtime.reconcile(new Set(["example.settings"]));
+    expect(runtime.list()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ state: "active" })]),
+    );
+    const source = new AbortController();
+    expect(
+      await runtime.settingsCommand(
+        "example.settings",
+        "one",
+        command.id,
+        { text: "a\nb" },
+        { signal: source.signal, locale: "en" },
+      ),
+    ).toEqual({ input: { text: "a\nb" }, project: "one", session: "" });
+    await expect(
+      runtime.settingsAction("example.settings", "one", {
+        id: command.id,
+        value: "{}",
+      }),
+    ).rejects.toThrow("unavailable");
+    const pending = runtime.settingsCommand(
+      "example.settings",
+      "one",
+      command.id,
+      { wait: true },
+      { signal: source.signal, locale: "en" },
+    );
+    const rejected = expect(pending).rejects.toThrow();
+    source.abort(new Error("Settings closed"));
+    await rejected;
+  } finally {
+    await runtime.close();
+  }
+});

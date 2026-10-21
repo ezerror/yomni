@@ -73,6 +73,82 @@ function source() {
 }
 
 describe("registration SDK and bound command host routing", () => {
+  it("admits an absent optional command without granting a later implementation wider UI permissions", async () => {
+    const runtime = new PluginRuntime(
+      [],
+      () => true,
+      async () => "storage",
+    );
+    runtime.add({
+      ...source(),
+      manifest: {
+        ...manifest,
+        permissions: ["workspace.read", "workspace.write"],
+        declarations: {
+          provides: { ui: [{ id: "example.files.panel", slot: "ui.panel" }] },
+          consumes: {
+            commands: [
+              {
+                id: "pal.fs.optional",
+                reason: "Optional integration",
+                optional: true,
+              },
+            ],
+          },
+        },
+      },
+      load: async () =>
+        definePlugin((pal) =>
+          pal.ui.register({
+            id: "example.files.panel",
+            slot: "ui.panel",
+            frontend: "main",
+            commands: ["pal.fs.optional"],
+            requiredPermissions: ["workspace.read"],
+            render: async () => ({ title: "Files", children: [] }),
+          }),
+        ),
+    });
+    try {
+      await runtime.reconcile(new Set([manifest.id]));
+      expect(runtime.available(manifest.id, "a")).toBe(true);
+      const context = {
+        projectId: "a",
+        sessionId: "s",
+        runId: "ui",
+        signal: new AbortController().signal,
+      };
+      const request = {
+        id: "example.files.panel",
+        sessionId: "s",
+        locale: "en",
+      };
+      await expect(
+        runtime.ui.command(request, context, "pal.fs.optional", {}),
+      ).rejects.toThrow();
+      runtime.commands.register(
+        "pal.fs",
+        [
+          {
+            id: "pal.fs.optional",
+            title: "Write",
+            visibility: "public",
+            requiredPermissions: ["workspace.write"],
+            inputSchema: { type: "object" },
+            run: async () => "forbidden",
+          },
+        ],
+        new AbortController().signal,
+        true,
+      );
+      await expect(
+        runtime.ui.command(request, context, "pal.fs.optional", {}),
+      ).rejects.toThrow();
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("publishes registered commands and runs the same handler through an admitted surface", async () => {
     const runtime = new PluginRuntime(
       [],
@@ -102,29 +178,21 @@ describe("registration SDK and bound command host routing", () => {
         id: "example.files.panel",
         sessionId: "s",
         locale: "en",
-        action: { id: "example.files.read", value: '{"path":"file.txt"}' },
       };
-      expect((await runtime.ui.request(request, context)).data).toEqual({
-        commandResult: {
-          input: { path: "file.txt" },
-          workspace: "/a",
-          project: "a",
-        },
+      expect(
+        await runtime.ui.command(request, context, "example.files.read", {
+          path: "file.txt",
+        }),
+      ).toEqual({
+        input: { path: "file.txt" },
+        workspace: "/a",
+        project: "a",
       });
       await expect(
-        runtime.ui.request(
-          { ...request, action: { id: "other.read", value: "{}" } },
-          context,
-        ),
-      ).rejects.toThrow("UI action unavailable");
+        runtime.ui.command(request, context, "other.read", {}),
+      ).rejects.toThrow("UI command unavailable");
       await expect(
-        runtime.ui.request(
-          {
-            ...request,
-            action: { id: "example.files.read", value: '{"path":1}' },
-          },
-          context,
-        ),
+        runtime.ui.command(request, context, "example.files.read", { path: 1 }),
       ).rejects.toThrow("Invalid command input");
       await runtime.close();
       await expect(runtime.ui.request(request, context)).rejects.toThrow();

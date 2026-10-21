@@ -64,10 +64,12 @@ it("loads imagegen through the real runtime and exposes its settings and skill",
       restrictedExecutor.definitions(context).map((tool) => tool.id),
     ).not.toContain("image_generate");
     expect(
-      await runtime.settingsAction(manifest.id, null, {
-        id: "pal.imagegen.status",
-        value: "{}",
-      }),
+      await runtime.settingsCommand(
+        manifest.id,
+        null,
+        "pal.imagegen.status",
+        {},
+      ),
     ).toEqual({ configured: false });
     const skillTool = tools.get("skill_execute")!.contribution;
     const result = await skillTool.execute(

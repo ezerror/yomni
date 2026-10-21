@@ -11,7 +11,7 @@ export function registerClipboardCommands(
 ): void {
   runtime.permissions.define("clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
   runtime.commands.register(
-    "clipboard",
+    "pal.clipboard",
     CLIPBOARD_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
       run(input, execution) {

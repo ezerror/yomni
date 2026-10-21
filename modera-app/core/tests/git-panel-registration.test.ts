@@ -1,3 +1,4 @@
+import { registerHostCommandStubs } from "./host-command-stubs";
 import { registerFileNavigation } from "../apps/desktop/src/main/plugins/navigation/file-navigation-service";
 import { expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -46,19 +47,21 @@ it("activates the shipped review panel with every callable command permission an
     copied = text;
   });
   registerFileNavigation(runtime);
-  for (const [owner, definitions] of [
-    ["fs", FILE_COMMAND_DEFINITIONS],
-    ["process", PROCESS_COMMAND_DEFINITIONS],
-  ] as const)
-    runtime.commands.register(
-      owner,
-      definitions.map((definition) => ({
-        ...definition,
-        run: async () => undefined,
-      })),
-      new AbortController().signal,
-      true,
-    );
+  registerHostCommandStubs(runtime.commands, new AbortController().signal);
+  runtime.providers.configure({
+    get: () => undefined,
+    set: async () => {},
+    changed() {},
+    choose: async (_capability, providers) => ({
+      id: providers[0]!.id,
+      remember: false,
+    }),
+    approve: async (call) => ({
+      signal: call.context.signal,
+      active: call.active,
+      release() {},
+    }),
+  });
   runtime.add({
     manifest,
     load: async () => plugin,
@@ -74,8 +77,8 @@ it("activates the shipped review panel with every callable command permission an
       .list("p")
       .find((item) => item.id === "pal.git.panel");
     expect(panel).toBeDefined();
-    expect(panel?.commands).toContain("clipboard.write");
-    expect(panel?.commands).toContain("files.open");
+    expect(panel?.commands).toContain("pal.clipboard.write");
+    expect(panel?.commands).toContain("pal.files.open");
     const context = {
       projectId: "p",
       sessionId: "s",
@@ -84,7 +87,7 @@ it("activates the shipped review panel with every callable command permission an
     };
     await runtime.commands.executeBound(
       manifest.id,
-      "clipboard.write",
+      "pal.clipboard.write",
       { text: "exact copied patch" },
       context,
       { id: "pal.git.panel", sessionId: "s", locale: "en" },
@@ -135,19 +138,21 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     }),
   );
   registerFileNavigation(runtime);
-  for (const [owner, definitions] of [
-    ["fs", FILE_COMMAND_DEFINITIONS],
-    ["process", PROCESS_COMMAND_DEFINITIONS],
-  ] as const)
-    runtime.commands.register(
-      owner,
-      definitions.map((definition) => ({
-        ...definition,
-        run: async () => undefined,
-      })),
-      new AbortController().signal,
-      true,
-    );
+  registerHostCommandStubs(runtime.commands, new AbortController().signal);
+  runtime.providers.configure({
+    get: () => undefined,
+    set: async () => {},
+    changed() {},
+    choose: async (_capability, providers) => ({
+      id: providers[0]!.id,
+      remember: false,
+    }),
+    approve: async (call) => ({
+      signal: call.context.signal,
+      active: call.active,
+      release() {},
+    }),
+  });
   runtime.add({
     manifest,
     load: async () => plugin,
@@ -173,18 +178,17 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     ).toEqual([{ id: "pal.file-manager.panel", title: "File Manager" }]);
     expect(
       await runtime.commands.executeHost(
-        "files.open",
+        "pal.files.open",
         { path: "guide.md" },
         context,
         { id: "native.file", sessionId: "s", locale: "en" },
       ),
     ).toEqual({ opened: true });
-    expect(opened).toEqual([
-      {
-        id: "pal.file-manager.panel",
-        resource: JSON.stringify({ path: join(root, "guide.md") }),
-      },
-    ]);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]?.id).toBe("pal.file-manager.panel");
+    expect(JSON.parse(opened[0]!.resource!)).toMatchObject({
+      path: join(root, "guide.md"),
+    });
   } finally {
     await runtime.close();
     await rm(root, { recursive: true, force: true });

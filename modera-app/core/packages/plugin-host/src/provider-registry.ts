@@ -154,11 +154,11 @@ export class ProviderRegistry {
       : undefined;
   }
   private hostOwner(owner: string): boolean {
-    return [
-      ...this.definitions.values(),
-      ...this.implementations.values(),
-    ].some(
-      (entry) => entry.host && entry.owner === owner && !entry.signal.aborted,
+    return (
+      this.commands.isHostOwner(owner) ||
+      [...this.definitions.values(), ...this.implementations.values()].some(
+        (entry) => entry.host && entry.owner === owner && !entry.signal.aborted,
+      )
     );
   }
   private allowed(owner: string, definition: Definition): boolean {

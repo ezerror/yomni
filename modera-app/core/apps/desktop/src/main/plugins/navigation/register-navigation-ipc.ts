@@ -23,7 +23,7 @@ export function registerNavigationIpc(
         z
           .object({
             ...scopeFields,
-            id: z.literal("files.open"),
+            id: z.literal("pal.files.open"),
             input: z
               .object({
                 path: z.string().min(1).max(4096),
@@ -43,7 +43,7 @@ export function registerNavigationIpc(
         z
           .object({
             ...scopeFields,
-            id: z.literal("browser.open"),
+            id: z.literal("pal.browser.open"),
             input: z.object({ url: z.string().min(1).max(4000) }).strict(),
           })
           .strict(),
@@ -81,7 +81,7 @@ export function registerNavigationIpc(
     } catch (error) {
       if (!context.signal.aborted)
         await recordNavigationFailure(value.id, error);
-      if (value.id !== "browser.open") throw error;
+      if (value.id !== "pal.browser.open") throw error;
       if (!context.signal.aborted)
         await plugins.publicCapabilities.call(
           {

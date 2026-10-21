@@ -821,8 +821,8 @@ export function registerPluginUiIpc(
           "web-capture",
           "settings-open",
           "snapshot",
-          "command",
-          "command-available",
+          "pal.commands.execute",
+          "pal.commands.isAvailable",
           "providers",
           "slots",
           "public",
@@ -877,9 +877,11 @@ export function registerPluginUiIpc(
     const signal = AbortSignal.any([
       panel.controller.signal,
       AbortSignal.timeout(
-        ["command", "providers"].includes(operation)
-          ? Math.max(descriptor.actionLimits?.timeoutMs ?? 5000, 150000)
-          : (descriptor.actionLimits?.timeoutMs ?? 5000),
+        operation === "pal.commands.execute"
+          ? (descriptor.commandLimits?.timeoutMs ?? 150000)
+          : operation === "providers"
+            ? 150000
+            : (descriptor.actionLimits?.timeoutMs ?? 5000),
       ),
     ]);
     const context = {
@@ -988,7 +990,7 @@ export function registerPluginUiIpc(
         throw new Error("Provider result too large");
       return result;
     }
-    if (operation === "command-available") {
+    if (operation === "pal.commands.isAvailable") {
       const { id } = z
         .object({ id: z.string().min(1).max(120) })
         .strict()
@@ -1001,25 +1003,21 @@ export function registerPluginUiIpc(
         descriptor.commands ?? [],
       );
     }
-    if (operation === "command") {
+    if (operation === "pal.commands.execute") {
       const call = z
         .object({ id: z.string().max(120), input: z.unknown() })
         .strict()
         .parse(input);
       if (!descriptor.commands?.includes(call.id))
         throw new Error("Command not admitted by this panel");
-      const value = JSON.stringify(call.input);
-      if (
-        value === undefined ||
-        value.length > (descriptor.actionLimits?.maxValueChars ?? 4000)
-      )
-        throw new Error("Command input too large");
-      const view = await plugins.uiRequest(
-        { ...panel.request, action: { id: call.id, value } },
+      const result = await plugins.uiCommand(
+        panel.request,
         context,
+        call.id,
+        call.input,
       );
       signal.throwIfAborted();
-      return (view.data as { commandResult: unknown }).commandResult;
+      return result;
     }
     if (JSON.stringify(input).length > 2_100_000)
       throw new Error("Slot request too large");

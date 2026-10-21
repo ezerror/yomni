@@ -32,7 +32,7 @@ await writeFile(
           "pal.picker",
           "pal.tasks",
         ].map((id) => ({ id, reason: "公共层回归验证" })),
-        commands: [{ id: "fs.read", reason: "验证正式命令任务" }],
+        commands: [{ id: "pal.fs.read", reason: "验证正式命令任务" }],
       },
     },
   }),
@@ -160,7 +160,7 @@ try {
     await execute('await palPlugin.picker.directory({title:"选择目录"})'),
   ).toBe(directory);
   const result = await execute(
-    'window.task=await palPlugin.tasks.submit({title:"公共命令任务",command:"fs.read",input:{operation:"directory",path:".",offset:0},scope:"project",notify:"never"});await task.result();await task.snapshot()',
+    'window.task=await palPlugin.tasks.submit({title:"公共命令任务",command:"pal.fs.read",input:{operation:"directory",path:".",offset:0},scope:"project",notify:"never"});await task.result();await task.snapshot()',
   );
   expect(result).toMatchObject({
     status: "succeeded",

@@ -46,15 +46,15 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.hostPanel.overlays": 1,
   "plugin.hostPanel.menu.controls": 1,
   "plugin.hostPanel.menu.content": 1,
-  "frontend.commands.execute": 1,
+  "pal.commands.execute": 1,
   "frontend.commands.isAvailable": 1,
   "host.files.navigation": 1,
   "frontend.context": 1,
   "frontend.terminal.lifecycle": 1,
-  "plugin.commands.callable": 1,
+  "pal.commands.callable": 1,
   "plugin.providers": 1,
   "frontend.providers": 1,
-  "plugin.commands.dispatch": 1,
+  "pal.commands.dispatch": 1,
   "plugin.slots": 1,
   "plugin.declarations": 2,
   "plugin.files.commands": 8,
@@ -165,7 +165,7 @@ export function requiredHostCapabilities(
   const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
   if (
     manifest.declarations?.consumes?.commands?.some((c) =>
-      c.id.startsWith("process."),
+      c.id.startsWith("pal.process."),
     )
   )
     result["plugin.process.commands"] = 1;
@@ -187,7 +187,7 @@ export function requiredHostCapabilities(
   if (manifest.declarations) result["plugin.declarations"] = 1;
   if (
     manifest.declarations?.consumes?.commands?.some(
-      (c) => c.id === "fs.read" || c.id === "fs.write",
+      (c) => c.id === "pal.fs.read" || c.id === "pal.fs.write",
     )
   )
     result["plugin.files.commands"] = 1;
@@ -297,11 +297,11 @@ export const HOST_CAPABILITY_RELEASES: Readonly<
     "7": null,
     "8": null,
   },
-  "plugin.commands.callable": { "1": null },
+  "pal.commands.callable": { "1": null },
   "plugin.providers": { "1": null },
   "frontend.providers": { "1": null },
-  "plugin.commands.dispatch": { "1": null },
-  "frontend.commands.execute": { "1": null },
+  "pal.commands.dispatch": { "1": null },
+  "pal.commands.execute": { "1": null },
   "frontend.commands.isAvailable": { "1": null },
   "host.files.navigation": { "1": null },
   "extension.ui.panel": { "1": null },

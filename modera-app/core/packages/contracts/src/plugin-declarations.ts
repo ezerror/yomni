@@ -73,7 +73,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
   "read",
   "write",
 ].map((operation) => ({
-  id: `fs.${operation}`,
+  id: `pal.fs.${operation}`,
   title: operation === "read" ? "读取文件" : "修改文件",
   visibility: "public" as const,
   readOnly: operation === "read",
@@ -167,7 +167,7 @@ export const CLIPBOARD_PERMISSION_DEFINITIONS: readonly PluginPermissionDefiniti
 export const CLIPBOARD_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
   [
     {
-      id: "clipboard.write",
+      id: "pal.clipboard.write",
       title: "复制文本",
       visibility: "public",
       readOnly: false,

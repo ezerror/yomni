@@ -93,7 +93,7 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
     { name: "stop", required: ["processId"], properties: { processId: id } },
     { name: "list", required: [], properties: {} },
   ].map(({ name, required, properties }) => ({
-    id: `process.${name}`,
+    id: `pal.process.${name}`,
     title: `进程：${name}`,
     visibility: "public",
     readOnly: ["read", "list"].includes(name),

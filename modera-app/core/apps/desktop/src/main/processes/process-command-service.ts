@@ -61,7 +61,7 @@ export class ProcessCommandService {
   register(): void {
     this.runtime.permissions.define("process", PROCESS_PERMISSION_DEFINITIONS);
     this.runtime.commands.register(
-      "process",
+      "pal.process",
       PROCESS_COMMAND_DEFINITIONS.map((definition) => ({
         ...definition,
         run: (input, execution) =>
@@ -305,7 +305,7 @@ export class ProcessCommandService {
     input: Record<string, unknown>,
     execution: PluginCommandExecution,
   ): Promise<unknown> {
-    if (id === "process.start")
+    if (id === "pal.process.start")
       return this.create(input as unknown as ProcessStart, execution);
     const callers = execution.callers ?? [],
       context = execution.context;
@@ -316,7 +316,7 @@ export class ProcessCommandService {
     if (!(await this.bindingValid(context)))
       throw new Error("Process workspace binding changed");
     context.signal.throwIfAborted();
-    if (id === "process.list")
+    if (id === "pal.process.list")
       return [...this.resources.values()]
         .filter((item) => {
           try {
@@ -330,11 +330,11 @@ export class ProcessCommandService {
     const item = this.resources.get(String(input.processId));
     if (!item) throw new Error("Process unavailable");
     this.assert(item, context, callers);
-    if (id === "process.release") {
+    if (id === "pal.process.release") {
       this.revoke(item);
       return { released: true };
     }
-    if (id === "process.read") {
+    if (id === "pal.process.read") {
       const cursor = Number(input.cursor ?? 0),
         max = Number(input.maxChars ?? 32768);
       if (cursor >= item.end && item.status !== "exited" && input.waitMs)
@@ -387,13 +387,13 @@ export class ProcessCommandService {
         hasMore: nextCursor < item.end,
       } satisfies ProcessReadResult;
     }
-    if (id === "process.stop") {
+    if (id === "pal.process.stop") {
       this.stop(item, execution.originRequest?.toolCallId ? "agent" : "user");
       return this.snapshot(item);
     }
     if (item.status !== "running" || !item.handle)
       throw new Error("Process has exited");
-    if (id === "process.write") {
+    if (id === "pal.process.write") {
       item.handle.write(String(input.data));
       return { accepted: true };
     }

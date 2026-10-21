@@ -30,6 +30,7 @@ function fixture() {
     contentView: { removeChildView: vi.fn() },
   };
   service.entries = new Map();
+  service.nativePanels = new Map();
   service.attachments = [];
   service.pending = new Map();
   service.validateProject = (id: string) => {
@@ -463,9 +464,9 @@ it("command/context resolve a bound directory without file permission; legacy wo
       },
     ],
   };
-  service.invoke = vi.fn(async () => ({
-    view: { data: { commandResult: { terminals: [] } } },
-  }));
+  service.entries = new Map([[undefined, entry]]);
+  service.beginRequest = async () => () => {};
+  service.plugins.uiCommand = vi.fn(async () => ({ terminals: [] }));
   await expect(service.currentContext(sender, 0)).resolves.toMatchObject({
     workspace: { path: "root-a" },
   });

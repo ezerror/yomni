@@ -1,4 +1,4 @@
-import { isHostNamespace } from "./host-namespace";
+import { isHostCommandNamespace } from "./host-namespace";
 import type {
   PluginCommandContribution,
   PluginCommandDescriptor,
@@ -88,7 +88,7 @@ export class CommandRegistry {
     host = false,
     usable?: (context: ToolContext) => boolean,
   ): () => void {
-    if (host !== isHostNamespace(owner))
+    if (host !== isHostCommandNamespace(owner))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const definitions = commands.map(snapshotCommand);
@@ -221,6 +221,13 @@ export class CommandRegistry {
       sessionId,
       signal: entry.signal,
     });
+  }
+
+  /** Trust comes from a live host registration, never a caller-supplied prefix. */
+  isHostOwner(owner: string): boolean {
+    return [...this.entries.values()].some(
+      (entry) => entry.host && entry.owner === owner && !entry.signal.aborted,
+    );
   }
 
   /** Only the host may supply scope/owner, after surface admission and permission checks. */

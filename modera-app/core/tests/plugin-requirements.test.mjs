@@ -25,7 +25,7 @@ it("infers declared file and interaction capabilities without a legacy permissio
     declarations: {
       consumes: {
         host: [{ id: "pal.dialog", reason: "confirm" }],
-        commands: [{ id: "fs.read", reason: "read" }],
+        commands: [{ id: "pal.fs.read", reason: "read" }],
       },
     },
   };
@@ -97,9 +97,9 @@ it("registers public capability revisions without claiming an unpublished host r
   for (const key of publicCapabilities) {
     expect(HOST_CAPABILITY_RELEASES[key]?.[1], key).toBeNull();
     expect(minimumHostVersion({ [key]: 1 })).toBe("0.1.0");
-    expect(() => minimumHostVersion({ [key]: 2 })).toThrow(
-      "Unregistered host capability revision",
-    );
+    expect(() =>
+      minimumHostVersion({ [key]: HOST_CAPABILITIES[key] + 1 }),
+    ).toThrow("Unregistered host capability revision");
   }
   expect(() => minimumHostVersion({ "unknown.capability": 1 })).toThrow(
     "Unregistered host capability revision",

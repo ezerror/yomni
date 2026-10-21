@@ -282,8 +282,12 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     return {
       title: "Files",
       children: [],
-      data: { commandResult: request.action ? "done" : null },
+      data: { ready: true },
     };
+  });
+  const uiCommand = vi.fn(async (request, context) => {
+    lastSignal = context.signal;
+    return "done";
   });
   const slotCall = vi.fn(async () => "checked");
   registerPluginUiIpc(
@@ -301,6 +305,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       hostRenderer: async () => "module",
       configurationDirectory: async () => "D:/a",
       uiRequest,
+      uiCommand,
       slotCall,
       onUiChanged() {},
     } as unknown as PluginService,
@@ -314,7 +319,13 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       .mocked(ipcMain.handle)
       .mock.calls.filter((call) => call[0] === name)
       .at(-1)![1];
-  const sender = { id: 10, mainFrame: {}, once: vi.fn() };
+  const sender = {
+    id: 10,
+    mainFrame: {},
+    once: vi.fn(),
+    on: vi.fn(),
+    isDestroyed: () => false,
+  };
   const event = {
     sender,
     senderFrame: sender.mainFrame,
@@ -332,14 +343,19 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       operation,
       input,
     });
+  uiRequest.mockClear();
   await expect(
-    call("command", { id: "files.read", input: { path: "test.txt" } }),
+    call("pal.commands.execute", {
+      id: "files.read",
+      input: { path: "test.txt" },
+    }),
   ).resolves.toBe("done");
-  expect(uiRequest.mock.calls.at(-1)![0].resource).toBe(
+  expect(uiRequest).not.toHaveBeenCalled();
+  expect(uiCommand.mock.calls.at(-1)![0].resource).toBe(
     JSON.stringify({ path: "D:/b" }),
   );
   await expect(
-    call("command", { id: "review.inspect", input: {} }),
+    call("pal.commands.execute", { id: "review.inspect", input: {} }),
   ).rejects.toThrow("not admitted");
   await expect(
     call("slots", {
@@ -364,12 +380,12 @@ it("host panels bind commands and slot requests to their instance and revoke pen
   await call("suspend");
   expect(signal.aborted).toBe(true);
   await expect(
-    call("command", { id: "files.read", input: {} }),
+    call("pal.commands.execute", { id: "files.read", input: {} }),
   ).rejects.toThrow("inactive");
   await call("resume");
-  await expect(call("command", { id: "files.read", input: {} })).resolves.toBe(
-    "done",
-  );
+  await expect(
+    call("pal.commands.execute", { id: "files.read", input: {} }),
+  ).resolves.toBe("done");
   await call("close");
   await expect(call("resume")).rejects.toThrow("closed");
 });

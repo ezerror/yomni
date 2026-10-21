@@ -476,6 +476,15 @@ export class PluginService {
         : [],
     );
   }
+  settingsCommand(
+    id: string,
+    projectId: string | null,
+    command: string,
+    input: unknown,
+    source: { signal: AbortSignal; locale: string },
+  ) {
+    return this.runtime.settingsCommand(id, projectId, command, input, source);
+  }
   settingsAction(
     id: string,
     projectId: string | null,
@@ -704,6 +713,29 @@ export class PluginService {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.composer.call(id, operation, request, context),
     );
+  }
+  async uiCommand(
+    request: import("@modera/contracts").PluginUiRequest,
+    context: import("@modera/contracts").ToolContext,
+    id: string,
+    input: unknown,
+  ) {
+    return this.toolRegistry.withContext(context, async () => {
+      const changesState = this.runtime.ui.commandChangesState(request.id, id);
+      try {
+        return await this.runtime.ui.command(request, context, id, input);
+      } finally {
+        if (changesState) {
+          const owner = this.runtime.ui
+            .list(context.projectId ?? "")
+            .find((item) => item.id === request.id)?.owner;
+          this.notify({
+            ...(owner ? { owner } : {}),
+            sessionId: context.sessionId,
+          });
+        }
+      }
+    });
   }
   async uiRequest(
     request: import("@modera/contracts").PluginUiRequest,

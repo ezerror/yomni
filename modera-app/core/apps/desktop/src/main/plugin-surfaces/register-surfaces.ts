@@ -75,7 +75,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(raw);
     return service.providerCall(event.sender, value, value.epoch);
   });
-  handle("frontend:command-available", (event, raw: unknown) => {
+  handle("pal.commands.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = z
@@ -87,7 +87,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(raw);
     return service.commandAvailable(event.sender, value.id, value.epoch);
   });
-  handle("frontend:command", (event, raw: unknown) => {
+  handle("pal.commands.execute", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -517,6 +517,15 @@ export function registerSurfaces(service: SurfaceService): void {
       undefined,
       z.number().int().nonnegative().parse(epoch),
     );
+  });
+  handle("pal.settings.commands.execute", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const call = z
+      .object({ id: z.string().min(1).max(120), input: z.unknown() })
+      .strict()
+      .parse(raw);
+    return service.settingsCommand(event.sender, call.id, call.input);
   });
   handle("frontend:settings", (event, operation: unknown, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)

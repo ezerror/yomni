@@ -186,7 +186,11 @@ export function HostPanelRenderer({
           return;
         }
         const call = (
-          operation: "command" | "command-available" | "slots" | "providers",
+          operation:
+            | "pal.commands.execute"
+            | "pal.commands.isAvailable"
+            | "slots"
+            | "providers",
           input: unknown,
         ) =>
           window.modera.plugins.hostPanelCall(opened.token, operation, input);
@@ -345,9 +349,9 @@ export function HostPanelRenderer({
               onChanged: (listener) =>
                 window.modera.plugins.onUiChanged(() => listener()),
               isAvailable: async (id: string) =>
-                Boolean(await call("command-available", { id })),
+                Boolean(await call("pal.commands.isAvailable", { id })),
               execute: async <T,>(id: string, input: unknown) =>
-                (await call("command", { id, input })) as T,
+                (await call("pal.commands.execute", { id, input })) as T,
             },
             slots: createSlotsApi(
               (input) => call("slots", input),

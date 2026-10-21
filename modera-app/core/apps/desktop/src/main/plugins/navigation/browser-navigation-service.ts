@@ -14,10 +14,10 @@ export function registerBrowserNavigation(runtime: PluginRuntime): void {
     true,
   );
   runtime.commands.register(
-    "browser",
+    "pal.browser",
     [
       {
-        id: "browser.open",
+        id: "pal.browser.open",
         title: "Open web page",
         visibility: "public",
         readOnly: false,

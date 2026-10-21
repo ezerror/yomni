@@ -1,3 +1,4 @@
+import { isHostNamespace } from "./host-namespace";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
 import type {
@@ -340,8 +341,30 @@ export class PluginRuntime {
     }
     this.ui = new UiRegistry(
       (id, project) => this.available(id, project),
-      (owner, id, input, context, request) =>
-        this.commands.executeBound(owner, id, input, context, request, [id]),
+      (owner, id, input, context, request, authority) =>
+        this.commands.executeBound(
+          owner,
+          id,
+          input,
+          { ...context, ...this.uiContextData(context) },
+          request,
+          [id],
+          0,
+          authority?.permissionBudget
+            ? (this.commands.bound(owner, id).requiredPermissions ?? []).filter(
+                (permission) =>
+                  authority.permissionBudget!.includes(permission),
+              )
+            : undefined,
+          authority,
+        ),
+      (owner, id) => {
+        try {
+          return this.commands.bound(owner, id).readOnly === true;
+        } catch {
+          return false;
+        }
+      },
     );
     this.openers = new OpenerRegistry((id, project) =>
       this.available(id, project),
@@ -363,7 +386,7 @@ export class PluginRuntime {
   }
 
   add(source: PluginSource): void {
-    if (source.manifest.id === "fs" || source.manifest.id === "host")
+    if (isHostNamespace(source.manifest.id))
       throw new Error("Reserved host owner");
     const original = source;
     source = {
@@ -585,11 +608,56 @@ export class PluginRuntime {
     if (
       !entry?.settings ||
       !this.available(id, projectId ?? undefined) ||
-      !(entry.settings.commands ?? entry.settings.actions).includes(action.id)
+      !entry.settings.actions?.includes(action.id) ||
+      !!entry.settings.commands
     )
       throw new Error(
         "Settings action unavailable; enable this plugin in the selected scope",
       );
+    if (entry.calls.size >= 32) throw new Error("Plugin task limit reached");
+    const controller = new AbortController();
+    const context = {
+      ...(projectId ? { projectId } : {}),
+      signal: AbortSignal.any([
+        controller.signal,
+        ...(source ? [source.signal] : []),
+        entry.controller!.signal,
+        this.scopeSignal(id, projectId ?? undefined),
+        AbortSignal.timeout(
+          Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
+        ),
+      ]),
+    };
+    const call = { context, controller };
+    entry.calls.add(call);
+    try {
+      return await cancellable(
+        entry.settings.act(action, context),
+        context.signal,
+      );
+    } finally {
+      entry.calls.delete(call);
+    }
+  }
+  async settingsCommand(
+    id: string,
+    projectId: string | null,
+    command: string,
+    input: unknown,
+    source?: { signal: AbortSignal; locale: string },
+  ): Promise<unknown> {
+    const entry = this.entries.get(id);
+    if (
+      !entry?.settings ||
+      !this.available(id, projectId ?? undefined) ||
+      !entry.settings.commands?.includes(command)
+    )
+      throw new Error(
+        "Settings command unavailable; enable this plugin in the selected scope",
+      );
+    const encoded = JSON.stringify(input);
+    if (encoded === undefined || encoded.length > 4000)
+      throw new Error("Settings command input too large");
     if (entry.calls.size >= 32) throw new Error("Plugin task limit reached");
     const controller = new AbortController();
     const context = {
@@ -618,8 +686,8 @@ export class PluginRuntime {
         return await this.withToolContext(commandContext, () =>
           this.commands.executeBound(
             id,
-            action.id,
-            JSON.parse(action.value ?? "null"),
+            command,
+            input,
             commandContext,
             {
               id: `${id}.settings`,
@@ -628,13 +696,24 @@ export class PluginRuntime {
               locale: source?.locale ?? "en",
             },
             entry.settings!.commands!,
+            0,
+            undefined,
+            {
+              acceptResult: (result) => {
+                context.signal.throwIfAborted();
+                if (
+                  this.entries.get(id) !== entry ||
+                  !this.available(id, projectId ?? undefined)
+                )
+                  throw new Error("Settings command unavailable");
+                if (JSON.stringify(result ?? null).length > 100000)
+                  throw new Error("Settings response too large");
+              },
+            },
           ),
         );
       }
-      return await cancellable(
-        entry.settings.act(action, context),
-        context.signal,
-      );
+      throw new Error("Settings command unavailable");
     } finally {
       entry.calls.delete(call);
     }
@@ -884,7 +963,10 @@ export class PluginRuntime {
               typeof contributions.settings.act !== "function")
         )
           throw new Error("Invalid settings contribution");
-        entry.settings = contributions.settings;
+        const settings = contributions.settings;
+        entry.settings = settings.commands
+          ? { ...settings, commands: Object.freeze([...settings.commands]) }
+          : { ...settings, actions: Object.freeze([...settings.actions]) };
       }
       if (contributions?.openers?.length) {
         if (
@@ -1018,10 +1100,6 @@ export class PluginRuntime {
             throw new Error("Undeclared UI capability");
         }
 
-        const outputs = new WeakMap<
-          import("@modera/contracts").PluginUiRequest,
-          unknown
-        >();
         const callable = ui.commands ?? [];
         if (callable.length) {
           if (
@@ -1035,7 +1113,18 @@ export class PluginRuntime {
               "Callable UI requires a frontend or host panel without legacy actions",
             );
           for (const name of callable) {
-            const command = this.commands.bound(id, name);
+            let command;
+            try {
+              command = this.commands.bound(id, name);
+            } catch (error) {
+              if (
+                entry.source.manifest.declarations?.consumes?.commands?.some(
+                  (consumed) => consumed.id === name && consumed.optional,
+                )
+              )
+                continue;
+              throw error;
+            }
             if (
               !(command.requiredPermissions ?? []).every((permission) =>
                 ui.requiredPermissions.includes(permission),
@@ -1080,50 +1169,12 @@ export class PluginRuntime {
             id,
             {
               ...ui,
-              ...(callable.length
-                ? {
-                    actions: callable,
-                    readOnlyActions: callable.filter(
-                      (name) => this.commands.bound(id, name).readOnly,
-                    ),
-                    act: async (
-                      action: { id: string; value?: string },
-                      context: import("@modera/contracts").ToolContext,
-                      request: import("@modera/contracts").PluginUiRequest,
-                    ) => {
-                      const input: unknown = JSON.parse(action.value ?? "null");
-                      outputs.set(
-                        request,
-                        await this.commands.executeBound(
-                          id,
-                          action.id,
-                          input,
-                          {
-                            ...context,
-                            ...this.uiContextData(context),
-                          },
-                          request,
-                          callable,
-                        ),
-                      );
-                    },
-                  }
-                : {}),
               render: (request, context, execution) =>
-                outputs.has(request)
-                  ? Promise.resolve({
-                      title: ui.launcher?.title ?? ui.id,
-                      data: { commandResult: outputs.get(request) },
-                      children: [],
-                    })
-                  : ui.render(
-                      request,
-                      {
-                        ...context,
-                        ...this.uiContextData(context),
-                      },
-                      execution,
-                    ),
+                ui.render(
+                  request,
+                  { ...context, ...this.uiContextData(context) },
+                  execution,
+                ),
               ...(ui.act
                 ? {
                     act: (action, context, request) =>
