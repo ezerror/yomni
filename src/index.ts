@@ -148,7 +148,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     for (const contribution of manifest.declarations.consumes.slots)
       pal.slots.contribute(contribution);
     for (const declaration of manifest.declarations.provides.commands)
-      pal.commands.register({
+      pal.command.register({
         ...declaration,
         visibility: declaration.visibility as "public" | "private",
         async run(input, execution) {
@@ -171,10 +171,10 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: tools.map((tool, index) => ({
       ...tool,
       execute(input, context) {
-        if (!host.commands)
+        if (!host.command)
           throw new Error("Host command dispatcher unavailable");
         return host
-          .commands(context)
+          .command(context)
           .execute(
             index === 0 ? "pal.websearch.search" : "pal.websearch.fetch",
             input,
