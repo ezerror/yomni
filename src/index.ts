@@ -164,7 +164,7 @@ export const activate: PluginModule["activate"] = async (
                 if (typeof input.source !== "string")
                   throw new Error("宠物操作需要文字参数。");
                 if (
-                  !host.grantedPermissions.has("network.fetch") &&
+                  !host.grantedPermissions.has("pal.network.fetch") &&
                   /^https?:|^codex:/i.test(input.source)
                 )
                   throw new Error("导入链接需要网络访问权限。");

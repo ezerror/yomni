@@ -11,13 +11,13 @@
   "icon": "paw-print",
   "main": "dist/index.cjs",
   "permissions": [
-    "desktop.windows",
-    "storage.read",
-    "storage.write",
-    "network.fetch",
-    "runs.observe"
+    "pal.desktop.windows",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.network.fetch",
+    "pal.runs.observe"
   ],
-  "extensions": ["settings"],
+  "extensions": ["pal.ui.settings"],
   "settings": {
     "title": "Desktop pets",
     "frontend": "pets",
@@ -49,9 +49,9 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "storage.read",
-            "storage.write",
-            "desktop.windows"
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
           ],
           "inputSchema": {
             "type": "object",
@@ -72,7 +72,7 @@
           "title": "读取宠物列表",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["storage.read"],
+          "requiredPermissions": ["pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -84,7 +84,7 @@
           "title": "导入宠物",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": ["storage.read", "storage.write"],
+          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -104,9 +104,9 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "storage.read",
-            "storage.write",
-            "desktop.windows"
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
           ],
           "inputSchema": {
             "type": "object",
@@ -127,9 +127,9 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "storage.read",
-            "storage.write",
-            "desktop.windows"
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
           ],
           "inputSchema": {
             "type": "object",
@@ -143,9 +143,9 @@
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": [
-            "storage.read",
-            "storage.write",
-            "desktop.windows"
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
           ],
           "inputSchema": {
             "type": "object",
@@ -172,12 +172,12 @@
     }
   },
   "requiresHost": {
-    "plugin.declarations": 1,
+    "pal.plugin.declarations": 1,
     "pal.commands.callable": 1,
     "pal.commands.dispatch": 1,
-    "settings.commands": 1,
-    "commands.accountMenu": 1,
-    "context.desktopWindows": 1,
-    "frontend.toast": 1
+    "pal.settings.commands": 1,
+    "pal.commands.accountMenu": 1,
+    "pal.context.desktopWindows": 1,
+    "pal.frontend.toast": 1
   }
 }

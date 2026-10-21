@@ -26,9 +26,9 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     storagePath: path.join(root, "store"),
     signal: controller.signal,
     grantedPermissions: new Set([
-      "desktop.windows",
-      "storage.read",
-      "storage.write",
+      "pal.desktop.windows",
+      "pal.storage.read",
+      "pal.storage.write",
     ]),
     desktopWindows: {
       open: async () => ({
