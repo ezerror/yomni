@@ -17,13 +17,13 @@ export async function loadTrustedComponent(
   };
   const shared = bridge.__palTrustedRenderer ?? { react: React };
   bridge.__palTrustedRenderer = shared;
-  if (/__(?:pal|modera)TrustedRenderer\.uiFull/.test(source))
+  if (/__palTrustedRenderer\.uiFull/.test(source))
     shared.uiFull = await import("@modera/ui");
-  if (/__(?:pal|modera)TrustedRenderer\.uiToolExecution/.test(source))
+  if (/__palTrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("@modera/ui/tool-execution");
-  if (/__(?:pal|modera)TrustedRenderer\.uiMarkdown/.test(source))
+  if (/__palTrustedRenderer\.uiMarkdown/.test(source))
     shared.uiMarkdown = await import("@modera/ui/markdown");
-  if (/__(?:pal|modera)TrustedRenderer\.uiMarkdownCss/.test(source))
+  if (/__palTrustedRenderer\.uiMarkdownCss/.test(source))
     shared.uiMarkdownCss = (
       await import("@modera/ui/markdown.css?raw")
     ).default;

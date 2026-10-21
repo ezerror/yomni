@@ -35,21 +35,21 @@ try {
 }
 const devkit = option("--devkit", "");
 const dependencies = {
-  "@modera/contracts": "0.1.0",
-  "@modera/plugin-sdk": "0.1.0",
-  "@modera/plugin-build": "0.1.0",
+  "@pal/contracts": "0.1.0",
+  "@pal/plugin-sdk": "0.1.0",
+  "@pal/plugin-build": "0.1.0",
   typescript: "^5.9.2",
   "@types/node": "^24.3.0",
 };
 let tarballs = [];
 if (devkit) {
   tarballs = (await readdir(resolve(devkit))).filter((name) =>
-    /^modera-(contracts|plugin-sdk|plugin-build)-.*\.tgz$/.test(name),
+    /^pal-(contracts|plugin-sdk|plugin-build)-.*\.tgz$/.test(name),
   );
   for (const part of ["contracts", "plugin-sdk", "plugin-build"])
     if (
-      tarballs.filter((name) => name.startsWith("modera-" + part + "-"))
-        .length !== 1
+      tarballs.filter((name) => name.startsWith("pal-" + part + "-")).length !==
+      1
     )
       throw new Error(
         "Devkit must contain exactly one tarball for each SDK package.",
@@ -63,10 +63,8 @@ if (devkit) {
   await mkdir(join(target, "vendor"));
   for (const filename of tarballs) {
     await cp(join(resolve(devkit), filename), join(target, "vendor", filename));
-    const part = filename.match(
-      /^modera-(contracts|plugin-sdk|plugin-build)-/,
-    )[1];
-    dependencies["@modera/" + part] = "file:vendor/" + filename;
+    const part = filename.match(/^pal-(contracts|plugin-sdk|plugin-build)-/)[1];
+    dependencies["@pal/" + part] = "file:vendor/" + filename;
   }
 }
 const pkg = {
@@ -79,9 +77,9 @@ const pkg = {
   files: ["dist", "pal-manifest.json"],
   scripts: {
     dev: "node tools/modera-dev.mjs",
-    build: "modera-plugin-build .",
-    check: "tsc --noEmit",
-    pack: "modera-plugin pack .",
+    build: "pal-plugin-build .",
+    check: "tsc --noEmit && tsc --noEmit -p ui/jsconfig.json",
+    pack: "pal-plugin pack .",
     release: "npm publish",
   },
   devDependencies: dependencies,
@@ -93,7 +91,7 @@ const manifest = {
   frontends: { main: { root: "dist/ui", entry: "index.html" } },
   tools: [
     {
-      id: id + ".hello",
+      id: id.replaceAll(".", "_").replaceAll("-", "_") + "_hello",
       title: "Say hello",
       description: "Return a greeting when requested.",
       inputSchema: {

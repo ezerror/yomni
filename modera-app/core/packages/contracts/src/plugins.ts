@@ -564,7 +564,7 @@ export interface PromptSectionContribution {
 export interface PluginContext extends AgentPluginContext {
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
-  command?(context: ToolContext): {
+  command?(context?: ToolContext): {
     execute(id: string, input: unknown): Promise<unknown>;
   };
   /** Native PTY transport for a process already created through process.start. */
@@ -574,7 +574,7 @@ export interface PluginContext extends AgentPluginContext {
   ): import("./terminal").PluginTerminalPort;
   /** Bind public capabilities to one operation; the host derives owner and lifetime. */
   public?(
-    context: ToolContext,
+    context?: ToolContext,
   ): import("./public-interactions").PublicCapabilitiesApi;
   readonly notification?: import("./plugin-notifications").PluginNotificationsApi;
   readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;

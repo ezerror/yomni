@@ -65,6 +65,7 @@ for (const name of names) {
       ? { index: "src/index.ts" }
       : {
           index: "src/index.ts",
+          frontend: "src/frontend-entry.ts",
           react: "src/react.tsx",
           slots: "src/slots.ts",
           "public-capabilities": "src/public-capabilities.ts",
@@ -85,7 +86,7 @@ for (const name of names) {
         outfile: join(dir, "dist", entry + (format === "esm" ? ".js" : ".cjs")),
         bundle: true,
         packages: "external",
-        platform: entry === "react" ? "browser" : "node",
+        platform: ["react", "frontend"].includes(entry) ? "browser" : "node",
         format,
         target: "es2022",
         jsx: "automatic",
@@ -103,6 +104,15 @@ for (const obsolete of [
 ])
   await rm(join(tool, "dist", obsolete), { force: true });
 await cp(join(tool, "src/build.mjs"), join(tool, "dist/build.mjs"));
+await build({
+  entryPoints: [join(packages, "plugin-sdk/src/index.ts")],
+  outfile: join(tool, "dist/candidate-sdk.mjs"),
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  logLevel: "silent",
+});
 await cp(
   join(tool, "src/package-description.mjs"),
   join(tool, "dist/package-description.mjs"),

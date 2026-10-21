@@ -1164,6 +1164,13 @@ export class PluginService {
               );
             })(entry.controller!.signal),
             public: (context) => {
+              context ??=
+                this.runtime.commands.currentContext() ??
+                this.toolRegistry.currentContext();
+              if (!context)
+                throw new Error(
+                  "Public interactions require an invoking operation",
+                );
               const window = BrowserWindow.getFocusedWindow() ?? undefined;
               const source = this.publicSource(
                 entry.source.manifest.id,
@@ -2502,6 +2509,15 @@ export class PluginService {
         (item) => item.id === source.manifest.id,
       )?.package?.archiveSha256,
     }));
+  }
+  /** Internal cache references include broken installs as well as loaded sources. */
+  installationDirectories(): readonly string[] {
+    return [
+      ...this.prefs.installed.map((item) => item.directory),
+      ...[...this.sources.values()]
+        .map((source) => source.resourcePath)
+        .filter((path): path is string => !!path),
+    ];
   }
   dependents(id: string) {
     return [...this.sources.values()]

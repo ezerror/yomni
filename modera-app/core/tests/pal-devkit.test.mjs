@@ -18,7 +18,7 @@ it("stages PAL packages from one implementation without leaking source build hoo
     const source = join(root, "source");
     await mkdir(join(source, "dist"), { recursive: true });
     const original =
-      'import "@modera/contracts"; globalThis.__moderaTrustedRenderer; window.moderaPlugin; /@modera\\/ui/';
+      'import "@modera/contracts"; globalThis.__palTrustedRenderer; window.palPlugin; const moderaPlugin = "ordinary local name"; /@modera\\/ui/';
     await writeFile(join(source, "dist/index.js"), original);
     await writeFile(
       join(source, "package.json"),
@@ -44,9 +44,7 @@ it("stages PAL packages from one implementation without leaking source build hoo
     expect(await readFile(join(target, "dist/index.js"), "utf8")).toBe(
       original
         .replaceAll("@modera/", "@pal/")
-        .replaceAll("@modera\\/", "@pal\\/")
-        .replaceAll("__moderaTrustedRenderer", "__palTrustedRenderer")
-        .replaceAll("moderaPlugin", "palPlugin"),
+        .replaceAll("@modera\\/", "@pal\\/"),
     );
     expect(await readFile(join(source, "dist/index.js"), "utf8")).toBe(
       original,

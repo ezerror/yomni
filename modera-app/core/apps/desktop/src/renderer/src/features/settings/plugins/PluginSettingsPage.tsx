@@ -18,7 +18,8 @@ import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
 import { McpDetail } from "./McpDetail";
-import type { PluginManifest } from "@modera/contracts";
+import type { PluginManifest, PluginInstallPlan } from "@modera/contracts";
+import { PluginInstallDialog } from "./PluginInstallDialog";
 import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
@@ -128,6 +129,7 @@ function InstalledPluginsPage({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [localInstallPlan, setLocalInstallPlan] = useState<PluginInstallPlan>();
   const [uninstallError, setUninstallError] = useState("");
   const [reimportId, setReimportId] = useState<string>();
   const [reimportError, setReimportError] = useState("");
@@ -202,10 +204,16 @@ function InstalledPluginsPage({
     setImportedIds([]);
     onInstallPromptDone();
   };
-  const importPlugin = (action: () => Promise<void>) =>
+  const importPlugin = (action: () => Promise<void | PluginInstallPlan>) =>
     void perform(async () => {
       setImportedIds(
-        await newlyInstalledPlugins(action, () => readPluginCatalog(null)),
+        await newlyInstalledPlugins(
+          async () => {
+            const plan = await action();
+            if (plan) setLocalInstallPlan(plan);
+          },
+          () => readPluginCatalog(null),
+        ),
       );
     });
   const remove = (id: string) => {
@@ -304,6 +312,26 @@ function InstalledPluginsPage({
         ) : undefined
       }
     >
+      {localInstallPlan && (
+        <PluginInstallDialog
+          plan={localInstallPlan}
+          busy={busy}
+          error={error}
+          onCancel={() => {
+            void pluginMarketApi
+              .discardInstallPlan(localInstallPlan.token)
+              .catch(() => {});
+            setLocalInstallPlan(undefined);
+          }}
+          onConfirm={() =>
+            void perform(async () => {
+              await pluginMarketApi.confirmInstall(localInstallPlan.token);
+              setImportedIds([localInstallPlan.rootId]);
+              setLocalInstallPlan(undefined);
+            })
+          }
+        />
+      )}
       {installPromptItem && (
         <Dialog
           open

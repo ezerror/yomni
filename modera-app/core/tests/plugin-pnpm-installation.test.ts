@@ -48,7 +48,7 @@ async function fixture(version = "1.0.0", script = true) {
         ...(script
           ? {
               postinstall:
-                "node -e \"require('fs').writeFileSync('UNEXPECTED_SCRIPT','executed')\"",
+                "node -e \"require('fs').writeFileSync('UNEXPECTED_SCRIPT',JSON.stringify({abi:process.versions.modules,runtime:process.env.npm_config_runtime,target:process.env.npm_config_target,headers:process.env.npm_config_disturl}))\"",
             }
           : {}),
       },
@@ -74,6 +74,60 @@ async function fixture(version = "1.0.0", script = true) {
 }
 
 describe("pnpm-backed plugin preparation", () => {
+  it.runIf(process.env.PAL_REAL_PNPM_TEST === "1")(
+    "runs explicitly approved dependency builds through pnpm",
+    async () => {
+      const { root, archive, sha256 } = await fixture();
+      const service = new PluginInstallationService(
+        join(root, "installations"),
+        "https://registry.npmjs.org/",
+      );
+      const signal = new AbortController().signal;
+      const blocked = await service.installTarball(archive, sha256, signal);
+      expect(blocked.ready).toBe(false);
+      expect(blocked.receipt.blockedScripts).toContain(
+        "@example/pal-install-fixture@1.0.0",
+      );
+      const ready = await service.installTarball(
+        archive,
+        sha256,
+        signal,
+        undefined,
+        undefined,
+        blocked.receipt.blockedScripts,
+      );
+      expect(ready.ready).toBe(true);
+      const built = JSON.parse(
+        await readFile(
+          join(
+            ready.directory,
+            "node_modules/@example/pal-install-fixture/UNEXPECTED_SCRIPT",
+          ),
+          "utf8",
+        ),
+      );
+      expect(built).toEqual({
+        abi: process.versions.modules,
+        ...(process.versions.electron
+          ? {
+              runtime: "electron",
+              target: process.versions.electron,
+              headers: "https://www.electronjs.org/headers",
+            }
+          : {}),
+      });
+      await expect(
+        stat(
+          join(
+            ready.directory,
+            "node_modules/@example/pal-install-fixture/UNEXPECTED_PREPARE",
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "ENOENT" });
+      await verifyPluginInstallation(ready.directory, ready.generation);
+    },
+    30_000,
+  );
   it("rejects wrong bytes before running the package manager and removes staging", async () => {
     const { root, archive } = await fixture();
     const installations = join(root, "installations");

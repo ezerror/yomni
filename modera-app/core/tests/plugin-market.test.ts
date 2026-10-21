@@ -1,5 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  rm,
+  readFile,
+  writeFile,
+  readdir,
+  stat,
+} from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { ToolRegistry } from "@modera/agent-host";
@@ -75,6 +83,105 @@ it("rejects retired source configuration and npm selector aliases", () => {
     }),
   ).toThrow();
 });
+
+it("retains reviewed/installed generations and removes unreferenced installs without touching user data", async () => {
+  const f = await setup();
+  const plan = await f.select();
+  const cache = join(f.root, "market/installations");
+  const reviewed = (await readdir(cache)).filter((name) =>
+    /^[a-f0-9]{64}$/.test(name),
+  );
+  const orphan = join(cache, "0".repeat(64));
+  await mkdir(orphan);
+  const storage = join(f.root, "storage/keep.txt");
+  await mkdir(join(f.root, "storage"), { recursive: true });
+  await writeFile(storage, "user data");
+  await f.market.pruneCache();
+  await expect(stat(orphan)).rejects.toMatchObject({ code: "ENOENT" });
+  for (const generation of reviewed)
+    expect((await stat(join(cache, generation))).isDirectory()).toBe(true);
+  await f.market.confirmInstall(plan.token);
+  await f.market.pruneCache();
+  for (const generation of reviewed)
+    expect((await stat(join(cache, generation))).isDirectory()).toBe(true);
+  await f.plugins.uninstall("example.market");
+  await f.market.forgetPackage("example.market");
+  for (const generation of reviewed)
+    await expect(stat(join(cache, generation))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  expect(await readFile(storage, "utf8")).toBe("user data");
+  expect(await f.market.versions("example.market")).toEqual([]);
+}, 30_000);
+
+it("discards only the cancelled plan and keeps catalog bytes available for another review", async () => {
+  const f = await setup();
+  const first = await f.select(),
+    second = await f.select();
+  await f.market.discardInstallPlan(first.token);
+  await expect(f.market.confirmInstall(first.token)).rejects.toThrow("expired");
+  await f.market.confirmInstall(second.token);
+  const next = await f.select();
+  await f.market.discardInstallPlan(next.token);
+  expect(f.plugins.packageCandidates()).toHaveLength(1);
+}, 30_000);
+
+it("reviews exact dependency builds and runs them only after installation confirmation", async () => {
+  const item = npmFixture(
+    "example.build",
+    {},
+    {
+      postinstall:
+        "node -e \"require('node:fs').writeFileSync('BUILD_COMPLETED','ok')\"",
+    },
+  );
+  const { root, market, select } = await setup([item]);
+  const plan = await select();
+  expect(plan.dependencyBuilds).toEqual([
+    {
+      pluginId: item.manifest.id,
+      packages: [`${item.pkg.name}@${item.pkg.version}`],
+    },
+  ]);
+  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  await market.confirmInstall(plan.token);
+  const prefs = JSON.parse(await readFile(join(root, "prefs.json"), "utf8"));
+  expect(
+    await readFile(
+      join(prefs.installed[0].directory, "BUILD_COMPLETED"),
+      "utf8",
+    ),
+  ).toBe("ok");
+}, 30_000);
+it("reviews local npm builds through the same plan and retains the selected bytes", async () => {
+  const item = npmFixture(
+    "example.local-build",
+    {},
+    {
+      postinstall:
+        "node -e \"require('node:fs').writeFileSync('BUILD_COMPLETED','local')\"",
+    },
+  );
+  const f = await setup([]);
+  const file = join(f.root, "selected.tgz");
+  await writeFile(file, item.bytes);
+  const plan = await f.market.importFile(file);
+  expect(plan?.dependencyBuilds?.[0]?.packages).toEqual([
+    `${item.pkg.name}@${item.pkg.version}`,
+  ]);
+  expect(f.plugins.packageCandidates()).toEqual([]);
+  // Confirmation installs the copied, reviewed bytes, not a mutable picker path.
+  await writeFile(file, "changed after review");
+  await f.market.confirmInstall(plan!.token);
+  const prefs = JSON.parse(await readFile(join(f.root, "prefs.json"), "utf8"));
+  expect(
+    await readFile(
+      join(prefs.installed[0].directory, "BUILD_COMPLETED"),
+      "utf8",
+    ),
+  ).toBe("local");
+  expect(f.plugins.list("").plugins[0]?.package?.source).toBe("local");
+}, 30_000);
 it.each([
   ["1.0.0-beta.2", "1.0.0-beta.10", -1],
   ["1.0.0-beta", "1.0.0", -1],

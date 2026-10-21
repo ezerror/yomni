@@ -1,4 +1,7 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export { pal } from "./pal";
+/** Build-entry plumbing; plugin authors import pal, never invoke this binder. */
+export { bindPluginModule as __bindPluginModule } from "./pal-binding";
 export { definePlugin } from "./registration";
 export type { PluginRegistration, RegisteredCommand } from "./registration";
 export type {

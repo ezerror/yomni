@@ -406,6 +406,8 @@ const api: DesktopApi = {
       confirmInstall: (token) =>
         ipcRenderer.invoke("plugins:market:confirm-install", token),
       importPackage: () => ipcRenderer.invoke("plugins:market:import"),
+      discardInstallPlan: (token) =>
+        ipcRenderer.invoke("plugins:market:discard-plan", token),
       rollback: (id, digest) =>
         ipcRenderer.invoke("plugins:market:rollback", { id, digest }),
       versions: (id) => ipcRenderer.invoke("plugins:market:versions", id),

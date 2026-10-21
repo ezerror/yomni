@@ -4,6 +4,11 @@
   "type": "module",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/types/frontend-entry.d.ts",
+        "import": "./dist/frontend.js",
+        "require": "./dist/frontend.cjs"
+      },
       "types": "./dist/types/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"

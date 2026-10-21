@@ -43,21 +43,26 @@ it("activates the real plugin with generic connections and backend-owned secrets
     [
       {
         context: (entry) => ({
-          command: (bound) => ({
-            execute: (id, input) =>
-              runtime.commands.executeBound(
-                entry.source.manifest.id,
-                id,
-                input,
-                bound,
-                {
-                  id: entry.source.manifest.id,
-                  sessionId: bound.sessionId,
-                  locale: "en",
-                },
-                [id],
-              ),
-          }),
+          command: (bound) => {
+            bound ??= runtime.commands.currentContext();
+            if (!bound) throw new Error("No invoking operation");
+            const current = bound;
+            return {
+              execute: (id, input) =>
+                runtime.commands.executeBound(
+                  entry.source.manifest.id,
+                  id,
+                  input,
+                  current,
+                  {
+                    id: entry.source.manifest.id,
+                    sessionId: current.sessionId,
+                    locale: "en",
+                  },
+                  [id],
+                ),
+            };
+          },
         }),
       },
     ],

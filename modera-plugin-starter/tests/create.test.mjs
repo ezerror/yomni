@@ -22,9 +22,15 @@ test("creates an independent package and never overwrites an existing target", a
     assert.equal(pkg.pal.id, "author.example");
     assert.equal(pkg.exports, "./dist/index.cjs");
     assert.equal(manifest.id, undefined);
+    assert.equal(manifest.tools[0].id, "author_example_hello");
     assert.equal(pkg.scripts.release, "npm publish");
+    assert.ok(pkg.devDependencies["@pal/plugin-sdk"]);
+    assert.match(
+      await readFile(join(target, "ui/main.js"), "utf8"),
+      /import \{ pal \} from "@pal\/plugin-sdk"/,
+    );
     assert.equal(manifest.activationScope, "scoped");
-    assert.equal(pkg.scripts.pack, "modera-plugin pack .");
+    assert.equal(pkg.scripts.pack, "pal-plugin pack .");
     assert.equal(pkg.scripts.dev, "node tools/modera-dev.mjs");
     assert.match(
       await readFile(join(target, "tools/modera-dev.mjs"), "utf8"),

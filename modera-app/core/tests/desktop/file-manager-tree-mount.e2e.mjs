@@ -40,6 +40,8 @@ const harness = await build({
     };}},
     command:{isAvailable:async()=>false,onChanged:()=>()=>{},execute:async(id,input)=>{
       window.calls.push({id,input});
+      // A quiet long-poll subscription; real live refresh is tested separately.
+      if(id.endsWith('.watch')) return new Promise(()=>{});
       if(id.endsWith('.list'))return {result:{type:'listing',path:input.path,entries:input.path==='src'?[entry('src/child.js')]:[entry('src','directory'),entry('root.txt')]}};
       if(id.endsWith('.save')) {if(window.failSave) throw Error('File changed externally');return {result:{type:'changed',parent:'src',entries:[entry('src/child.js')],version:'2'}};}
       if(id.endsWith('.rename')) {if(window.failMove) throw Error('Move denied');return {};}
@@ -190,6 +192,19 @@ try {
     await directory.click();
     const child = tree.getByRole("treeitem", { name: "child.js", exact: true });
     await expect(child).toBeVisible();
+    // Adding a cached directory deliberately schedules its initial live sync.
+    // Measure collapse/reopen after that refresh, rather than counting it as
+    // an expansion cache miss.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.calls.filter(
+              (call) => call.id.endsWith(".list") && call.input.path === "src",
+            ).length,
+        ),
+      )
+      .toBeGreaterThanOrEqual(2);
     const initialDirectoryReads = await page.evaluate(
       () =>
         window.calls.filter(

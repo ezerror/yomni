@@ -1,7 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   mkdir,
+  readdir,
   mkdtemp,
   readFile,
   writeFile,
@@ -40,9 +41,13 @@ import {
   importOfflineInstallation,
   verifyPluginInstallation,
 } from "./packages/offline-installation";
-import { extractRegularArchive } from "./packages/npm-tarball";
+import {
+  extractRegularArchive,
+  inspectNpmTarball,
+} from "./packages/npm-tarball";
 import { packageDigest } from "./packages/installation-tree";
 import { prepareRevisionPackage } from "./packages/revision-package";
+import { pruneInstallationCache } from "./packages/installation-cache";
 export { marketSourceSchema };
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const idSchema = z
@@ -154,14 +159,26 @@ export function compatible(
 /** Coordinates reviewed installations. Dependencies and plugin code stay in their own tree. */
 export class PluginMarket {
   prepareRevision(directory: string, digest: string, signal?: AbortSignal) {
-    return prepareRevisionPackage({
-      directory,
-      digest,
-      root: join(this.root, "installations"),
-      registry: this.source.registry,
-      signal: AbortSignal.any([this.signal(), ...(signal ? [signal] : [])]),
+    const combined = AbortSignal.any([
+      this.signal(),
+      ...(signal ? [signal] : []),
+    ]);
+    return this.exclusive(async () => {
+      combined.throwIfAborted();
+      const prepared = await prepareRevisionPackage({
+        directory,
+        digest,
+        root: join(this.root, "installations"),
+        registry: this.source.registry,
+        signal: combined,
+      });
+      // Preview/install callers own this preparation for the process lifetime.
+      this.revisionLeases.add(prepared);
+      return prepared;
     });
   }
+  private readonly revisionLeases = new Set<string>();
+  private cacheTimer: ReturnType<typeof setTimeout> | undefined;
   private source: PluginMarketSource = {
     registry: "https://registry.npmjs.org/",
     packages: [],
@@ -184,6 +201,8 @@ export class PluginMarket {
       source: string;
       expires: number;
       account: AbortSignal;
+      prepared: Map<string, Prepared>;
+      builds: Map<string, string[]>;
     }
   >();
   constructor(
@@ -369,93 +388,122 @@ export class PluginMarket {
       );
       if (!root)
         throw new Error("Plugin selection changed; refresh and review again");
-      const signal = this.signal(),
-        account = this.plugins.publicCapabilities.accountSignal,
-        entries = [...this.entries],
-        visiting = new Set<string>();
-      const discover = async (manifest: PluginManifest) => {
-        if (visiting.has(manifest.id)) return;
-        visiting.add(manifest.id);
-        for (const dependency of manifest.dependencies ?? []) {
-          if (dependency.optional) continue;
-          const installed = this.plugins
-            .packageCandidates()
-            .find(
-              (item) =>
-                item.manifest.id === dependency.id &&
-                item.manifest.version === dependency.version,
-            );
-          if (installed) continue;
-          let candidate = entries.find(
+      return this.createPlan(root);
+    });
+  }
+  private async createPlan(
+    root: PluginMarketEntry,
+  ): Promise<PluginInstallPlan> {
+    const signal = this.signal(),
+      account = this.plugins.publicCapabilities.accountSignal,
+      entries = [
+        root,
+        ...this.entries.filter((item) => item.manifest.id !== root.manifest.id),
+      ],
+      visiting = new Set<string>();
+    const discover = async (manifest: PluginManifest) => {
+      if (visiting.has(manifest.id)) return;
+      visiting.add(manifest.id);
+      for (const dependency of manifest.dependencies ?? []) {
+        if (dependency.optional) continue;
+        const installed = this.plugins
+          .packageCandidates()
+          .find(
             (item) =>
               item.manifest.id === dependency.id &&
               item.manifest.version === dependency.version,
           );
-          if (!candidate) {
-            const publisher = entries.find(
-              (item) => item.manifest.id === dependency.id,
-            );
-            if (!publisher)
-              throw new Error(
-                "缺少依赖插件，请先添加其 npm 包 / Add the required dependency's npm package",
-              );
-            candidate = await this.catalog.resolve(
-              `${publisher.packageName}@${dependency.version}`,
-              { ...this.source, registry: publisher.registry },
-              signal,
-            );
-            if (candidate.manifest.id !== dependency.id)
-              throw new Error("Dependency identity changed");
-            entries.push(candidate);
-          }
-          await discover(candidate.manifest);
-        }
-      };
-      await discover(root.manifest);
-      signal.throwIfAborted();
-      const installed = this.plugins.packageCandidates();
-      const items = resolveInstallPlan(
-        root,
-        entries,
-        installed,
-        (value) =>
-          compatible(
-            value,
-            this.hostVersion,
-            `${process.platform}-${process.arch}`,
-          ),
-        this.plugins.installationBindings(),
-      );
-      const plan = {
-        token: randomUUID(),
-        rootId: id,
-        items,
-        restartRequired: items.some(
+        if (installed) continue;
+        let candidate = entries.find(
           (item) =>
-            item.action !== "reuse" &&
-            installed.find(
-              (current) => current.manifest.id === item.manifest.id,
-            )?.active === true,
+            item.manifest.id === dependency.id &&
+            item.manifest.version === dependency.version,
+        );
+        if (!candidate) {
+          const publisher = entries.find(
+            (item) => item.manifest.id === dependency.id,
+          );
+          if (!publisher)
+            throw new Error(
+              "缺少依赖插件，请先添加其 npm 包 / Add the required dependency's npm package",
+            );
+          candidate = await this.catalog.resolve(
+            `${publisher.packageName}@${dependency.version}`,
+            { ...this.source, registry: publisher.registry },
+            signal,
+          );
+          if (candidate.manifest.id !== dependency.id)
+            throw new Error("Dependency identity changed");
+          entries.push(candidate);
+        }
+        await discover(candidate.manifest);
+      }
+    };
+    await discover(root.manifest);
+    signal.throwIfAborted();
+    const installed = this.plugins.packageCandidates();
+    const items = resolveInstallPlan(
+      root,
+      entries,
+      installed,
+      (value) =>
+        compatible(
+          value,
+          this.hostVersion,
+          `${process.platform}-${process.arch}`,
         ),
-      };
-      for (const [token, item] of this.plans)
-        if (item.expires < Date.now() || item.account.aborted)
-          this.plans.delete(token);
-      if (this.plans.size >= 20)
-        this.plans.delete(this.plans.keys().next().value!);
-      this.plans.set(plan.token, {
-        plan: structuredClone(plan),
-        fingerprint: this.fingerprint(),
-        source: JSON.stringify(this.source),
-        expires: Date.now() + 600_000,
-        account,
-      });
-      return plan;
+      this.plugins.installationBindings(),
+    );
+    const prepared = new Map<string, Prepared>();
+    const builds = new Map<string, string[]>();
+    for (const item of items.filter((item) => item.action !== "reuse")) {
+      const blocked: string[] = [];
+      prepared.set(
+        item.manifest.id,
+        await this.prepare(item.entry!, signal, [], blocked),
+      );
+      if (blocked.length) builds.set(item.manifest.id, blocked);
+    }
+    const plan = {
+      ...(builds.size
+        ? {
+            dependencyBuilds: [...builds].map(([pluginId, packages]) => ({
+              pluginId,
+              packages,
+            })),
+          }
+        : {}),
+      token: randomUUID(),
+      rootId: root.manifest.id,
+      items,
+      restartRequired: items.some(
+        (item) =>
+          item.action !== "reuse" &&
+          installed.find((current) => current.manifest.id === item.manifest.id)
+            ?.active === true,
+      ),
+    };
+    for (const [token, item] of this.plans)
+      if (item.expires < Date.now() || item.account.aborted)
+        this.plans.delete(token);
+    if (this.plans.size >= 20)
+      this.plans.delete(this.plans.keys().next().value!);
+    this.plans.set(plan.token, {
+      plan: structuredClone(plan),
+      fingerprint: this.fingerprint(),
+      source: JSON.stringify(this.source),
+      expires: Date.now() + 600_000,
+      account,
+      prepared,
+      builds,
     });
+    return plan;
   }
   private async prepare(
     entry: PluginMarketEntry,
     signal: AbortSignal,
+    approvedBuilds: readonly string[] = [],
+    pendingBuilds?: string[],
   ): Promise<Prepared> {
     const progress = this.installations.get(entry.manifest.id);
     if (progress) progress.phase = "installing";
@@ -474,8 +522,11 @@ export class PluginMarket {
         version: entry.manifest.version,
         pal: { id: entry.manifest.id },
       },
+      approvedBuilds,
     );
-    if (!installation.ready)
+    if (!installation.ready && pendingBuilds)
+      pendingBuilds.push(...installation.receipt.blockedScripts);
+    if (!installation.ready && !pendingBuilds)
       throw new Error(
         `Dependency install hooks require a publisher-prepared offline package: ${installation.receipt.blockedScripts.join(", ")}`,
       );
@@ -496,7 +547,7 @@ export class PluginMarket {
         archiveSha256: installation.receipt.npmSha256,
         version: installation.receipt.version,
         installedAt: new Date().toISOString(),
-        source: "npm",
+        source: entry.url.startsWith("pal-local:") ? "local" : "npm",
         packageName: entry.packageName,
         registry: entry.registry,
       },
@@ -539,7 +590,23 @@ export class PluginMarket {
             received: item.entry!.bytes,
             total: item.entry!.bytes,
           });
-          prepared.push(await this.prepare(item.entry!, signal));
+          const builds = saved.builds.get(item.manifest.id);
+          if (builds?.length) {
+            prepared.push(await this.prepare(item.entry!, signal, builds));
+          } else {
+            const ready = saved.prepared.get(item.manifest.id);
+            if (!ready) throw new Error("Reviewed preparation is missing");
+            const verified = await verifyPluginInstallation(
+              join(this.root, "installations", ready.record.digest),
+              ready.record.digest,
+            );
+            if (
+              !verified.ready ||
+              !isDeepStrictEqual(verified.manifest, item.manifest)
+            )
+              throw new Error("Reviewed preparation changed");
+            prepared.push(ready);
+          }
         }
         if (
           saved.fingerprint !== this.fingerprint() ||
@@ -599,6 +666,9 @@ export class PluginMarket {
           );
         for (const progress of this.installations.values())
           progress.phase = "completed";
+        await this.pruneCacheNow().catch((cause) =>
+          console.warn("[Plugin cache]", cause),
+        );
       } catch (cause) {
         for (const progress of this.installations.values()) {
           progress.phase = "failed";
@@ -607,6 +677,14 @@ export class PluginMarket {
         throw this.failure(cause);
       }
     });
+  }
+  discardInstallPlan(token: string) {
+    this.plans.delete(z.string().uuid().parse(token));
+    return this.exclusive(() =>
+      this.pruneCacheNow().catch((cause) =>
+        console.warn("[Plugin cache]", cause),
+      ),
+    );
   }
   private async history(item: Prepared) {
     const records = await this.versions(item.manifest.id);
@@ -686,19 +764,36 @@ export class PluginMarket {
                 join(this.root, "installations"),
               );
         } else {
-          const installer = new PluginInstallationService(
-            join(this.root, "installations"),
-            this.source.registry,
-          );
-          const value = await installer.installTarball(
+          const bytes = await readFile(file),
+            digest = packageDigest(bytes);
+          const inspected = await inspectNpmTarball(
             file,
-            packageDigest(await readFile(file)),
-            signal,
+            digest,
+            join(staging, "package"),
           );
-          installation = await verifyPluginInstallation(
-            value.directory,
-            value.generation,
-          );
+          const downloads = join(this.root, "downloads");
+          await mkdir(downloads, { recursive: true });
+          const cached = join(downloads, digest + ".tgz");
+          try {
+            await writeFile(cached, bytes, { flag: "wx" });
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+          }
+          // The normal catalog archive boundary verifies the cached bytes again.
+          await this.catalog.archive(digest);
+          return await this.createPlan({
+            packageName: inspected.package.name,
+            registry: this.source.registry,
+            integrity:
+              "sha512-" + createHash("sha512").update(bytes).digest("base64"),
+            manifest: inspected.manifest,
+            url: "pal-local:" + digest,
+            sha256: digest,
+            bytes: bytes.length,
+            minHostVersion: "0.0.0",
+            platforms: ["any"],
+            notes: "",
+          });
         }
         if (
           !installation.ready ||
@@ -769,7 +864,105 @@ export class PluginMarket {
     }
   }
   cancelPending() {
-    return this.exclusive(() => this.savePending([]));
+    return this.exclusive(async () => {
+      await this.savePending([]);
+      await this.pruneCacheNow();
+    });
+  }
+  pruneCache() {
+    return this.exclusive(() => this.pruneCacheNow());
+  }
+  async forgetPackage(id: string) {
+    idSchema.parse(id);
+    return this.exclusive(async () => {
+      if (
+        this.plugins
+          .packageCandidates()
+          .some((item) => item.manifest.id === id && item.digest)
+      )
+        throw new Error("Cannot clear history for an installed package");
+      await this.savePending(
+        (await this.pending()).filter((batch) => !batch.ids.includes(id)),
+      );
+      await rm(join(this.root, "history", id + ".json"), { force: true });
+      await this.pruneCacheNow();
+    });
+  }
+  private async pruneCacheNow() {
+    const signal = this.signal();
+    signal.throwIfAborted();
+    const generations = new Set<string>(),
+      archives = new Set<string>();
+    for (const entry of this.entries) archives.add(entry.sha256);
+    await mkdir(this.root, { recursive: true });
+    const cache = join(await realpath(this.root), "installations");
+    const referenceDirectory = (directory: string) => {
+      const name = relative(cache, resolve(directory))
+        .replaceAll("\\", "/")
+        .split("/")[0]!;
+      if (/^[a-f0-9]{64}$/.test(name)) generations.add(name);
+    };
+    const reference = (item: Prepared | { record: PluginPackageRecord }) => {
+      generations.add(item.record.digest);
+      archives.add(item.record.archiveSha256);
+    };
+    for (const directory of [
+      ...this.plugins.installationDirectories(),
+      ...this.revisionLeases,
+    ])
+      referenceDirectory(directory);
+    for (const item of this.plugins.packageCandidates())
+      if (item.digest) {
+        generations.add(item.digest);
+        if (item.archiveSha256) archives.add(item.archiveSha256);
+      }
+    for (const batch of await this.pending())
+      for (const item of batch.prepared) reference(item);
+    for (const [token, saved] of this.plans) {
+      if (
+        saved.expires < Date.now() ||
+        saved.account.aborted ||
+        saved.fingerprint !== this.fingerprint() ||
+        saved.source !== JSON.stringify(this.source)
+      ) {
+        this.plans.delete(token);
+        continue;
+      }
+      for (const item of saved.prepared.values()) reference(item);
+      for (const item of saved.plan.items)
+        if (item.entry) archives.add(item.entry.sha256);
+    }
+    const histories = await readdir(join(this.root, "history")).catch(
+      (error) => {
+        if (error.code !== "ENOENT") throw error;
+        return [] as string[];
+      },
+    );
+    for (const name of histories)
+      if (name.endsWith(".json"))
+        for (const record of await this.versions(name.slice(0, -5)))
+          reference({ record });
+    // Revision preparations and failed installs also pin their original tarball.
+    for (const generation of generations) {
+      const file = join(cache, generation, "receipt.json");
+      const info = await lstat(file);
+      if (
+        !info.isFile() ||
+        info.isSymbolicLink() ||
+        info.size > 24 * 1024 * 1024
+      )
+        throw new Error("Invalid cache reference receipt");
+      const text = await readFile(file);
+      if (packageDigest(text) !== generation)
+        throw new Error("Cache reference receipt changed");
+      archives.add(hash.parse(JSON.parse(text.toString("utf8")).npmSha256));
+    }
+    await pruneInstallationCache({
+      root: this.root,
+      generations,
+      archives,
+      signal,
+    });
   }
   async applyPending() {
     let batches: Pending[];
@@ -943,6 +1136,13 @@ export class PluginMarket {
   start() {
     if (this.lifetime.signal.aborted) this.lifetime = new AbortController();
     if (this.timer) clearInterval(this.timer);
+    if (this.cacheTimer) clearTimeout(this.cacheTimer);
+    this.cacheTimer = setTimeout(() => {
+      void this.pruneCache().catch((cause) =>
+        console.warn("[Plugin cache]", cause),
+      );
+    }, 30_000);
+    this.cacheTimer.unref();
     if (this.source.autoUpdate)
       void this.checkUpdates().catch((cause) => console.warn(cause));
     this.timer = setInterval(
@@ -955,6 +1155,8 @@ export class PluginMarket {
     this.timer.unref();
   }
   stop() {
+    if (this.cacheTimer) clearTimeout(this.cacheTimer);
+    this.cacheTimer = undefined;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.lifetime.abort();

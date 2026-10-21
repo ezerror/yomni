@@ -72,8 +72,20 @@ export async function buildCandidate(sources) {
     ...pkg?.peerDependencies,
   });
   const declared = new Set(runtimeDependencies);
+  const sdkName = ["@pal/plugin-sdk", "@modera/plugin-sdk"].find(
+    (name) =>
+      declared.has(name) || Object.hasOwn(pkg.devDependencies ?? {}, name),
+  );
   const result = await build({
-    entryPoints: ["src/index.ts"],
+    ...(sdkName
+      ? {
+          stdin: {
+            contents: `import * as implementation from "./src/index.ts"; export * from "./src/index.ts"; import { __bindPluginModule } from ${JSON.stringify(sdkName)}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
+            sourcefile: "pal-candidate-entry.ts",
+            loader: "ts",
+          },
+        }
+      : { entryPoints: ["src/index.ts"] }),
     write: false,
     bundle: true,
     platform: "node",
@@ -87,6 +99,16 @@ export async function buildCandidate(sources) {
         name: "candidate-snapshot",
         setup(builder) {
           builder.onResolve({ filter: /.*/ }, (args) => {
+            // Only snapshot modules are constrained to the in-memory tree.
+            // This trusted SDK asset ships with the compiler and is bundled
+            // into each candidate, so no global owner or host module is used.
+            if (args.path === sdkName)
+              return {
+                path: fileURLToPath(
+                  new URL("./candidate-sdk.mjs", import.meta.url),
+                ),
+              };
+            if (args.namespace === "file") return;
             if (args.kind !== "entry-point" && isBuiltin(args.path))
               return { path: args.path, external: true };
             if (args.kind !== "entry-point" && !args.path.startsWith(".")) {
@@ -334,9 +356,21 @@ async function buildFrontend(
       continue;
     }
     if (!inPlace) await mirrorTree(from, directory);
-    for (const entry of await readdir(from, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith(".tsx")) continue;
-      const outfile = join(directory, entry.name.replace(/\.tsx$/, ".js"));
+    const frontendEntries = await readdir(from, { withFileTypes: true });
+    const sourceNames = new Set(frontendEntries.map((entry) => entry.name));
+    for (const entry of frontendEntries) {
+      if (!entry.isFile() || !/\.[jt]sx?$/.test(entry.name)) continue;
+      const stem = entry.name.replace(/\.[jt]sx?$/, "");
+      // Existing generated JS must not compete with its TS/TSX source.
+      if (
+        entry.name.endsWith(".js") &&
+        [".ts", ".tsx", ".jsx"].some((ext) => sourceNames.has(stem + ext))
+      )
+        continue;
+      // Hand-written final JS must never be overwritten with its own bundle.
+      // JS using npm imports is compiled from ui/ into a declared dist/ root.
+      if (inPlace && entry.name.endsWith(".js")) continue;
+      const outfile = join(directory, stem + ".js");
       const hostModule = hostEntries.has(
         relative(root, outfile).replaceAll("\\", "/"),
       );
@@ -353,6 +387,7 @@ async function buildFrontend(
       await build({
         entryPoints: [join(from, entry.name)],
         outfile,
+        allowOverwrite: inPlace,
         bundle: true,
         platform: "browser",
         // Preserve package-local fonts in frontend CSS without requiring data:
@@ -419,11 +454,11 @@ async function copyInto(from, to, prefix, wanted) {
       continue;
     }
     if (!entry.isFile()) continue;
-    if (/\.tsx$/.test(entry.name)) {
-      wanted.add(name.replace(/\.tsx$/, ".js"));
+    if (/^(?:ts|js)config(?:\.[^.]+)?\.json$/.test(entry.name)) continue;
+    if (/\.(?:tsx?|jsx)$/.test(entry.name)) {
+      if (!prefix) wanted.add(name.replace(/\.(?:tsx?|jsx)$/, ".js"));
       continue;
     }
-    if (/\.ts$/.test(entry.name)) continue;
     wanted.add(name);
     await copyFile(source, join(to, entry.name));
   }
@@ -510,14 +545,28 @@ export async function buildPlugin(directory) {
     let result;
     try {
       result = await build({
-        entryPoints: [entry],
+        ...(declared.has("@pal/plugin-sdk") ||
+        declared.has("@modera/plugin-sdk")
+          ? {
+              stdin: {
+                contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify(declared.has("@pal/plugin-sdk") ? "@pal/plugin-sdk" : "@modera/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
+                resolveDir: root,
+                sourcefile: "pal-plugin-entry.ts",
+                loader: "ts",
+              },
+            }
+          : { entryPoints: [entry] }),
         outfile,
         write: false,
         bundle: true,
         platform: "node",
         format: "esm",
         target: "node22",
-        external: [...runtimeDependencies],
+        // PAL's identity binding belongs to this activation's entry, not a
+        // cached SDK module shared across separately loaded plugin instances.
+        external: runtimeDependencies.filter(
+          (name) => !["@pal/plugin-sdk", "@modera/plugin-sdk"].includes(name),
+        ),
         metafile: true,
         plugins: [dependencyCheck],
         tsconfigRaw: {

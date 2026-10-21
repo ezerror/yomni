@@ -397,7 +397,12 @@ export function PluginMarketPage({
           plan={installPlan}
           busy={busy || !!installingId}
           error={error}
-          onCancel={() => setInstallPlan(undefined)}
+          onCancel={() => {
+            void pluginMarketApi
+              .discardInstallPlan(installPlan.token)
+              .catch(() => {});
+            setInstallPlan(undefined);
+          }}
           onConfirm={confirmInstall}
         />
       )}
@@ -466,7 +471,10 @@ export function PluginMarketPage({
             onClick={() =>
               void perform(async () => {
                 const ids = await newlyInstalledPlugins(
-                  () => pluginMarketApi.importPackage(),
+                  async () => {
+                    const plan = await pluginMarketApi.importPackage();
+                    if (plan) setInstallPlan(plan);
+                  },
                   () => readPluginCatalog(null),
                 );
                 setAddingRepository(false);

@@ -11,21 +11,26 @@ it("activates migrated pets and voice with real declarations and command dispatc
     [
       {
         context: (entry) => ({
-          command: (context) => ({
-            execute: (id, input) =>
-              runtime.commands.executeBound(
-                entry.source.manifest.id,
-                id,
-                input,
-                context,
-                {
-                  id: entry.source.manifest.id,
-                  locale: "zh-CN",
-                  sessionId: "s",
-                },
-                [id],
-              ),
-          }),
+          command: (context) => {
+            context ??= runtime.commands.currentContext();
+            if (!context) throw new Error("No invoking operation");
+            const current = context;
+            return {
+              execute: (id, input) =>
+                runtime.commands.executeBound(
+                  entry.source.manifest.id,
+                  id,
+                  input,
+                  current,
+                  {
+                    id: entry.source.manifest.id,
+                    locale: "zh-CN",
+                    sessionId: "s",
+                  },
+                  [id],
+                ),
+            };
+          },
         }),
       },
     ],

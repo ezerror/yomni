@@ -72,6 +72,26 @@ export function PluginInstallDialog({
               <code>{item.entry?.packageName ?? manifest.name}</code>
             </p>
             <ExtensionPoints manifest={manifest} />
+            {plan.dependencyBuilds?.find(
+              (build) => build.pluginId === item.manifest.id,
+            ) && (
+              <DialogNotice>
+                <p>
+                  {zh
+                    ? "确认安装将允许 pnpm 构建以下依赖："
+                    : "Confirming installation allows pnpm to build these dependencies:"}
+                </p>
+                <ul>
+                  {plan.dependencyBuilds
+                    .find((build) => build.pluginId === item.manifest.id)!
+                    .packages.map((name) => (
+                      <li key={name}>
+                        <code>{name}</code>
+                      </li>
+                    ))}
+                </ul>
+              </DialogNotice>
+            )}
             <ul className="plugin-trust-permissions">
               {item.permissions.length ? (
                 item.permissions.map((permission) => (

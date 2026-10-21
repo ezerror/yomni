@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SetStateAction } from "react";
-import { frontend, usePluginSnapshot } from "./react";
+import { usePluginSnapshot } from "./react";
+import { pal } from "./frontend-pal";
 import type {
   PluginConfigSnapshot,
   PluginConfigValues,
@@ -45,8 +46,8 @@ export function useSettings({ autoSave = false }: { autoSave?: boolean } = {}) {
       const previous = current.current!;
       if (JSON.stringify(next) === JSON.stringify(previous.values)) return;
       try {
-        await frontend().settings.save(previous.revision, next, "global");
-        const saved = await frontend().settings.read("global");
+        await pal.settings.save(previous.revision, next, "global");
+        const saved = await pal.settings.read("global");
         current.current = saved;
         if (mounted.current) {
           setConfig(saved);
@@ -135,7 +136,7 @@ export async function settingsAction<T>(
 ): Promise<T> {
   return serial(
     async () =>
-      (await frontend().settings.action(
+      (await pal.settings.action(
         id,
         value === undefined ? undefined : JSON.stringify(value),
       )) as T,

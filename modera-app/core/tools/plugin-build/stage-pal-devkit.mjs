@@ -30,8 +30,6 @@ export async function stagePalDevkit(packages, outputRoot) {
       text
         .replaceAll("@modera/", "@pal/")
         .replaceAll("@modera\\/", "@pal\\/")
-        .replaceAll("__moderaTrustedRenderer", "__palTrustedRenderer")
-        .replaceAll("moderaPlugin", "palPlugin")
         .replaceAll("modera-plugin pack", "pal-plugin pack")
         .replaceAll("modera-plugin release", "pal-plugin release");
     const update = async (directory) => {

@@ -1,9 +1,9 @@
-const api = window.palPlugin;
+import { pal } from "@pal/plugin-sdk";
 async function render() {
-  const state = await api.snapshot();
+  const state = await pal.snapshot();
   document.querySelector("#message").textContent =
     state.view?.data?.message || "Make it your own.";
 }
-api.onChanged(render);
+pal.onChanged(render);
 render();
-api.ready();
+pal.ready();

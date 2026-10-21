@@ -5,15 +5,11 @@ import {
   type ButtonHTMLAttributes,
 } from "react";
 import { settingsStyle } from "./settings-style";
+import { pal } from "./frontend-pal";
 import { createRoot } from "react-dom/client";
-import type {
-  PluginFrontendApi,
-  PluginSurfaceSnapshot,
-} from "@modera/contracts";
+import type { PluginSurfaceSnapshot } from "@modera/contracts";
 
-/** React is bundled with the plugin; this module never imports host renderer code. */
-export const frontend = (): PluginFrontendApi =>
-  (window as unknown as { palPlugin: PluginFrontendApi }).palPlugin;
+/** React is bundled with the plugin; the PAL bridge stays internal. */
 export function mountPlugin(
   component: React.ReactNode,
   element = document.getElementById("root"),
@@ -38,7 +34,7 @@ export function usePluginSnapshot() {
       }
       running = true;
       try {
-        const next = await frontend().snapshot();
+        const next = await pal.snapshot();
         if (alive) {
           setSnapshot(next);
           setError("");
@@ -54,10 +50,10 @@ export function usePluginSnapshot() {
       }
     };
     void refresh();
-    const unsubscribe = frontend().onChanged(() => {
+    const unsubscribe = pal.onChanged(() => {
       void refresh();
     });
-    const unsubscribeTheme = frontend().onThemeChanged((theme) => {
+    const unsubscribeTheme = pal.onThemeChanged((theme) => {
       if (alive)
         setSnapshot((current) => (current ? { ...current, theme } : current));
     });
@@ -74,9 +70,7 @@ export function SettingsPage({
   title,
 }: PropsWithChildren<{ title: string }>) {
   useEffect(() => {
-    void frontend()
-      .ready()
-      .catch(() => {});
+    void pal.ready().catch(() => {});
   }, []);
   return (
     <main className="df-settings">

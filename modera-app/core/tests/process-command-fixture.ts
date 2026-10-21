@@ -21,24 +21,29 @@ export function processCommandFixture(
   const processes = new ProcessCommandService(runtime as never, () => signal);
   processes.register();
   const api: Pick<PluginContext, "command" | "processPort"> = {
-    command: (context) => ({
-      execute: (id, input) =>
-        registry.executeBound(
-          owner,
-          id,
-          input,
-          context,
-          registry.authority(context)?.request ?? {
-            id: owner,
-            sessionId: context.sessionId,
-            locale: "en",
-          },
-          [id],
-          0,
-          registry.authority(context)?.permissionBudget,
-          registry.authority(context),
-        ),
-    }),
+    command: (context) => {
+      context ??= registry.currentContext();
+      if (!context) throw new Error("No invoking operation");
+      const current = context;
+      return {
+        execute: (id, input) =>
+          registry.executeBound(
+            owner,
+            id,
+            input,
+            current,
+            registry.authority(current)?.request ?? {
+              id: owner,
+              sessionId: current.sessionId,
+              locale: "en",
+            },
+            [id],
+            0,
+            registry.authority(current)?.permissionBudget,
+            registry.authority(current),
+          ),
+      };
+    },
     processPort: (context, id) => processes.port(owner, id, context),
   };
   return { registry, processes, api };

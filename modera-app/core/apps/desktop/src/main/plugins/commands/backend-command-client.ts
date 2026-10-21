@@ -18,8 +18,10 @@ export function backendCommandClient(options: {
   return (context) => {
     options.activation.throwIfAborted();
     const current = options.registry.currentContext() ?? options.current();
+    context ??= current;
     if (
       !current ||
+      !context ||
       current.projectId !== context.projectId ||
       current.sessionId !== context.sessionId ||
       current.workspacePath !== context.workspacePath ||

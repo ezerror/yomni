@@ -31,6 +31,8 @@ export const pluginApi = {
 
 /** Market mutations use the same typed error transport as plugin lifecycle. */
 export const pluginMarketApi = {
+  discardInstallPlan: (...args: Parameters<Market["discardInstallPlan"]>) =>
+    unwrap(window.modera.plugins.market.discardInstallPlan(...args)),
   planInstall: (...args: Parameters<Market["planInstall"]>) =>
     unwrap(window.modera.plugins.market.planInstall(...args)),
   confirmInstall: (...args: Parameters<Market["confirmInstall"]>) =>

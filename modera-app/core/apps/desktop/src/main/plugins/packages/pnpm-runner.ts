@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { readFile } from "node:fs/promises";
+import { delimiter, dirname, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 export const PLUGIN_PNPM_VERSION = "11.28.5";
 const require = createRequire(
@@ -13,12 +13,15 @@ export async function runPluginPnpm(options: {
   directory: string;
   store: string;
   configDirectory: string;
-  mode: "resolve" | "install";
+  mode: "resolve" | "install" | "rebuild";
+  builds?: readonly string[];
   signal: AbortSignal;
   offline?: boolean;
   onOutput?: (text: string) => void;
 }): Promise<void> {
   options.signal.throwIfAborted();
+  if (options.mode === "rebuild" && !options.builds?.length)
+    throw new Error("Explicit dependency build names required");
   const metadataPath = require.resolve("pnpm");
   const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
   if (metadata.version !== PLUGIN_PNPM_VERSION)
@@ -26,11 +29,12 @@ export async function runPluginPnpm(options: {
   const args = [
     join(dirname(metadataPath), "bin/pnpm.mjs"),
     "install",
-    "--ignore-workspace",
-    "--ignore-scripts",
-    "--ignore-pnpmfile",
-    "--prod",
-    "--no-runtime",
+    ...(options.mode === "rebuild"
+      ? ["--force", "--config.ignore-scripts=false", "--prod", "--no-runtime"]
+      : ["--ignore-workspace", "--ignore-scripts", "--prod", "--no-runtime"]),
+    options.mode === "rebuild"
+      ? "--config.ignore-pnpmfile=true"
+      : "--ignore-pnpmfile",
     // --ignore-workspace also skips workspace settings on some pnpm versions.
     // Pin installer policy on argv so it cannot fall back to global defaults.
     "--config.manage-package-manager-versions=false",
@@ -41,8 +45,7 @@ export async function runPluginPnpm(options: {
     "--config.strict-peer-dependencies=true",
     "--config.engine-strict=true",
     "--reporter=append-only",
-    "--store-dir",
-    options.store,
+    `--config.store-dir=${options.store}`,
     ...(options.mode === "resolve"
       ? ["--lockfile-only", "--no-frozen-lockfile"]
       : ["--frozen-lockfile"]),
@@ -61,6 +64,20 @@ export async function runPluginPnpm(options: {
     "COMSPEC",
   ])
     if (process.env[key]) env[key] = process.env[key]!;
+  // Lifecycle scripts use "node" even when the installer runs inside Electron.
+  // Keep that runtime installer-owned instead of borrowing an external Node ABI.
+  const runtimeBin = join(options.configDirectory, "bin");
+  await mkdir(runtimeBin, { recursive: true });
+  await writeFile(
+    join(runtimeBin, process.platform === "win32" ? "node.cmd" : "node"),
+    process.platform === "win32"
+      ? `@echo off\r\n@"${process.execPath.replaceAll("%", "%%")}" %*\r\n`
+      : `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' "$@"\n`,
+    { mode: 0o700 },
+  );
+  const inheritedPath = env.Path ?? env.PATH ?? "";
+  delete env.Path;
+  env.PATH = runtimeBin + delimiter + inheritedPath;
   Object.assign(env, {
     HOME: options.configDirectory,
     USERPROFILE: options.configDirectory,
@@ -73,6 +90,14 @@ export async function runPluginPnpm(options: {
     npm_config_userconfig: join(options.directory, ".npmrc"),
     npm_config_globalconfig: join(options.configDirectory, "empty.npmrc"),
     PNPM_HOME: options.configDirectory,
+    ...(process.versions.electron
+      ? {
+          npm_config_runtime: "electron",
+          npm_config_target: process.versions.electron,
+          npm_config_arch: process.arch,
+          npm_config_disturl: "https://www.electronjs.org/headers",
+        }
+      : {}),
   });
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, args, {

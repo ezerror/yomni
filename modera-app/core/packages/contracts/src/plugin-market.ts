@@ -62,6 +62,8 @@ export interface PluginInstallPlanItem {
   previousVersion?: string;
 }
 export interface PluginInstallPlan {
+  /** Exact dependency packages whose pnpm install builds need confirmation. */
+  dependencyBuilds?: { pluginId: string; packages: string[] }[];
   token: string;
   rootId: string;
   items: PluginInstallPlanItem[];
@@ -74,12 +76,13 @@ export interface PluginMarketApi {
     digest: string,
   ): Promise<HostResult<PluginInstallPlan>>;
   confirmInstall(token: string): Promise<HostResult<void>>;
+  discardInstallPlan(token: string): Promise<HostResult<void>>;
   snapshot(refresh?: boolean): Promise<PluginMarketSnapshot>;
   addPackage(selector: string): Promise<HostResult<void>>;
   checkUpdates(): Promise<HostResult<void>>;
   cancelPending(): Promise<HostResult<void>>;
   configure(source: PluginMarketSource): Promise<HostResult<void>>;
-  importPackage(): Promise<HostResult<void>>;
+  importPackage(): Promise<HostResult<PluginInstallPlan | undefined>>;
   rollback(id: string, digest: string): Promise<HostResult<void>>;
   versions(id: string): Promise<HostResult<PluginPackageRecord[]>>;
 }

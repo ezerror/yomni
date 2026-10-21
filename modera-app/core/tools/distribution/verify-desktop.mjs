@@ -206,8 +206,15 @@ try {
       filePaths: [path],
     });
   }, fixture);
-  unwrap(
+  const localPlan = unwrap(
     await page.evaluate(() => window.modera.plugins.market.importPackage()),
+  );
+  expect(localPlan.rootId).toBe(id);
+  unwrap(
+    await page.evaluate(
+      (token) => window.modera.plugins.market.confirmInstall(token),
+      localPlan.token,
+    ),
   );
   const ticket = unwrap(
     await page.evaluate(

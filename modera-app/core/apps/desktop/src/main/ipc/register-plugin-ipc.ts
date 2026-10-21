@@ -65,6 +65,11 @@ export function registerPluginIpc(
       marketService().confirmInstall(z.string().uuid().parse(input)),
     ),
   );
+  ipcMain.handle("plugins:market:discard-plan", (_event, input: unknown) =>
+    hostIpcResult(() =>
+      marketService().discardInstallPlan(z.string().uuid().parse(input)),
+    ),
+  );
   ipcMain.handle("plugins:market:rollback", (_event, input: unknown) =>
     hostIpcResult(() => {
       const value = selection.parse(input);
@@ -91,7 +96,7 @@ export function registerPluginIpc(
         filters: [{ name: "PAL npm / offline plugin", extensions: ["tgz"] }],
       });
       if (!result.canceled && result.filePaths[0])
-        await marketService().importFile(result.filePaths[0]);
+        return await marketService().importFile(result.filePaths[0]);
     }),
   );
   const revisionService = () => {
@@ -446,7 +451,13 @@ export function registerPluginIpc(
     }),
   );
   ipcMain.handle("plugins:remove", (_event, input: unknown) =>
-    hostIpcResult(() => plugins.uninstall(idSchema.parse(input))),
+    hostIpcResult(async () => {
+      const id = idSchema.parse(input);
+      await plugins.uninstall(id);
+      await market
+        ?.forgetPackage(id)
+        .catch((cause) => console.warn("[Plugin cache]", cause));
+    }),
   );
   ipcMain.handle("plugins:reimport-changed-id", (_event, input: unknown) =>
     hostIpcResult(() => plugins.reimportChangedId(idSchema.parse(input))),

@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 import type { PluginModule } from "@modera/contracts";
 
 /** Uses the plugin's ordinary Node dependency tree. No host path injection. */
@@ -16,7 +17,9 @@ export async function loadNodePlugin(
     delete require.cache[entry];
     loaded = require(entry);
   } else {
-    loaded = await import(/* @vite-ignore */ pathToFileURL(entry).href);
+    const url = pathToFileURL(entry);
+    url.searchParams.set("palActivation", randomUUID());
+    loaded = await import(/* @vite-ignore */ url.href);
   }
   if (!loaded || typeof (loaded as PluginModule).activate !== "function")
     throw new Error("Plugin entry must export activate()");

@@ -10,7 +10,7 @@ import {
   realpath,
 } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import {
   createPluginInstallWorkspace,
   planPluginInstallWorkspace,
@@ -82,6 +82,7 @@ export class PluginInstallationService {
     signal: AbortSignal,
     onOutput?: (text: string) => void,
     expected?: { name: string; version: string; pal: { id: string } },
+    approvedBuilds: readonly string[] = [],
   ) {
     signal.throwIfAborted();
     await mkdir(this.root, { recursive: true });
@@ -173,25 +174,7 @@ export class PluginInstallationService {
         installed.package.name !== inspected.package.name
       )
         throw new Error("Installed plugin identity mismatch");
-      // These describe the mutable preparation workspace (absolute staging/store
-      // paths and timestamps), not Node resolution. Sealed generations are never
-      // incrementally reinstalled; the root lock is the sole dependency lock.
-      for (const metadata of [
-        "node_modules/.modules.yaml",
-        "node_modules/.pnpm-workspace-state-v1.json",
-        "node_modules/.pnpm/lock.yaml",
-      ]) {
-        const file = join(workspace, metadata);
-        const info = await lstat(file).catch((error) => {
-          if (error.code !== "ENOENT") throw error;
-        });
-        if (info) {
-          if (!info.isFile() || info.isSymbolicLink())
-            throw new Error("Invalid pnpm preparation metadata");
-          await rm(file);
-        }
-      }
-      const files = await installationTree(workspace, signal);
+      let files = await installationTree(workspace, signal);
       const blockedScripts: string[] = [];
       for (const entry of files)
         if (
@@ -211,6 +194,68 @@ export class PluginInstallationService {
           )
             blockedScripts.push(`${metadata.name}@${metadata.version}`);
         }
+      if (approvedBuilds.length) {
+        if (approvedBuilds.some((name) => !blockedScripts.includes(name)))
+          throw new Error("Dependency build approval is stale");
+        // pnpm requires an exact dep-path rule for the local source tarball;
+        // a package-name rule intentionally does not authorize file dependencies.
+        const names = [
+          ...new Set(
+            approvedBuilds.map((value) => {
+              if (
+                value !==
+                `${installed.package.name}@${installed.package.version}`
+              )
+                return value;
+              const key = `${installed.package.name}@file:sources/plugin.tgz`;
+              if (!Object.hasOwn(lock.packages ?? {}, key))
+                throw new Error("Plugin source lock changed");
+              return key;
+            }),
+          ),
+        ];
+        const policyFile = join(workspace, "pnpm-workspace.yaml");
+        const policy = parse(await readFile(policyFile, "utf8"));
+        await writeFile(
+          policyFile,
+          stringify({
+            ...policy,
+            ignoreScripts: false,
+            allowBuilds: Object.fromEntries(names.map((name) => [name, true])),
+          }),
+        );
+        await runPluginPnpm({
+          directory: workspace,
+          store: join(root, "cache"),
+          configDirectory,
+          mode: "rebuild",
+          builds: names,
+          signal,
+          ...(onOutput ? { onOutput } : {}),
+        });
+        for (let index = blockedScripts.length - 1; index >= 0; index--)
+          if (approvedBuilds.includes(blockedScripts[index]!))
+            blockedScripts.splice(index, 1);
+      }
+      // These describe the mutable preparation workspace (absolute staging/store
+      // paths and timestamps), not Node resolution. Sealed generations are never
+      // incrementally reinstalled; the root lock is the sole dependency lock.
+      for (const metadata of [
+        "node_modules/.modules.yaml",
+        "node_modules/.pnpm-workspace-state-v1.json",
+        "node_modules/.pnpm/lock.yaml",
+      ]) {
+        const file = join(workspace, metadata);
+        const info = await lstat(file).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        });
+        if (info) {
+          if (!info.isFile() || info.isSymbolicLink())
+            throw new Error("Invalid pnpm preparation metadata");
+          await rm(file);
+        }
+      }
+      files = await installationTree(workspace, signal);
       const receipt: PluginInstallationReceipt = {
         format: 2,
         id: key,

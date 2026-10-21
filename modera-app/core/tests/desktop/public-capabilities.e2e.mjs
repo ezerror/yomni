@@ -1,3 +1,4 @@
+import { build } from "esbuild";
 import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
@@ -65,7 +66,19 @@ await writeFile(
   join(directory, "ui/index.html"),
   '<html><body><h1>公共层验收</h1><script src="index.js"></script></body></html>',
 );
-await writeFile(join(directory, "ui/index.js"), "window.palPlugin.ready();");
+await build({
+  stdin: {
+    contents:
+      'import { pal } from "@modera/plugin-sdk"; window.importedPal = pal; pal.ready();',
+    resolveDir: process.cwd(),
+    loader: "js",
+  },
+  outfile: join(directory, "ui/index.js"),
+  bundle: true,
+  platform: "browser",
+  format: "iife",
+  tsconfigRaw: { compilerOptions: {} },
+});
 let app;
 try {
   app = await electron.launch({
@@ -144,7 +157,7 @@ try {
     );
   };
   await expect
-    .poll(() => execute("typeof window.palPlugin?.tasks?.submit"))
+    .poll(() => execute("typeof window.importedPal?.tasks?.submit"))
     .toBe("function");
   await execute(
     'window.toastHandle=await palPlugin.toast.show({text:"公共提示已送达",durationMs:10000});true',
@@ -227,7 +240,7 @@ try {
     guest,
   );
   await expect
-    .poll(() => execute("typeof window.palPlugin?.tasks?.get"))
+    .poll(() => execute("typeof window.importedPal?.tasks?.get"))
     .toBe("function");
   await expect
     .poll(() =>
