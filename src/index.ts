@@ -7,13 +7,13 @@ The image provider is separate from the chat model. Configure OpenAI API or Code
 The host saves the generated image as a durable file outside the project and returns its path. Display the generated image in your reply body using Markdown image syntax: ![description](<returned path>). Use the exact returned path with forward slashes; do not merely mention the filename or assume the host displays it separately. Reference the returned path for subsequent edits. Display existing or locally transformed pictures using the same Markdown image syntax. Do not invent results or use placeholders. Describe failures in one short sentence; keep raw errors and diagnostics in tool details. A timeout may still have been billed; never automatically retry a paid request. A new user-requested attempt must use normal tool permission and approval handling. Skill instructions never grant permissions.`;
 export const activate: PluginModule["activate"] = async (host) => {
   const storage = host.localData;
-  if (!storage || !host.commands)
+  if (!storage || !host.command)
     throw new Error("Required host capabilities unavailable");
   const invoke = async <T>(
     context: import("@pal/plugin-sdk").ToolContext,
     id: string,
     input: unknown,
-  ): Promise<T> => host.commands!(context).execute(id, input) as Promise<T>;
+  ): Promise<T> => host.command!(context).execute(id, input) as Promise<T>;
   const status = async (context: import("@pal/plugin-sdk").ToolContext) => ({
     configured: await storage.hasSecret("openai-api-key"),
     connections: await invoke(context, "pal.host.connections.list", {}),
@@ -116,7 +116,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   };
   const registered = await definePlugin((pal) => {
     for (const declaration of manifest.declarations.provides.commands)
-      pal.commands.register({
+      pal.command.register({
         ...declaration,
         visibility: "private",
         async run(input, execution) {
@@ -175,9 +175,9 @@ export const activate: PluginModule["activate"] = async (host) => {
           };
         },
         async execute(input, context) {
-          if (!host.commands)
+          if (!host.command)
             throw new Error("Host command dispatcher unavailable");
-          return host.commands(context).execute("pal.imagegen.generate", input);
+          return host.command(context).execute("pal.imagegen.generate", input);
         },
       },
     ],

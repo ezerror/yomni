@@ -25,7 +25,7 @@ function Settings() {
     setBusy(true);
     setError("");
     try {
-      const state = await frontend().settings!.commands!.execute<{
+      const state = await frontend().command.execute<{
         configured: boolean;
         connections?: typeof connections;
       }>(id === "saveCredential" ? "pal.imagegen.credentials.save" : id === "clearCredential" ? "pal.imagegen.credentials.clear" : "pal.imagegen.status", id === "saveCredential" ? { key: value } : {});
