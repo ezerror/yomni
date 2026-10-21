@@ -1,14 +1,12 @@
 {
-  "apiVersion": 1,
-  "workspaceTargets": ["local", "ssh"],
+  "title": "Search",
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
   "activationScope": "scoped",
-  "id": "pal.search",
-  "name": "Search",
-  "version": "0.2.1",
-  "description": "文件名、glob、文本和正则检索，支持分页。",
   "author": "Modera",
   "category": "search",
-  "main": "dist/index.cjs",
   "tools": [
     {
       "id": "grep_search",
@@ -57,7 +55,9 @@
             "type": "boolean"
           }
         },
-        "required": ["pattern"],
+        "required": [
+          "pattern"
+        ],
         "type": "object"
       },
       "presentation": {
@@ -71,10 +71,16 @@
             "path": "matches"
           }
         ],
-        "targets": ["pattern", "path"],
+        "targets": [
+          "pattern",
+          "path"
+        ],
         "tone": "violet"
       },
-      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.process.spawn"
+      ],
       "title": "搜索项目内容",
       "workspaceEffects": "none"
     },
@@ -133,10 +139,16 @@
             "path": "matches"
           }
         ],
-        "targets": ["glob", "path"],
+        "targets": [
+          "glob",
+          "path"
+        ],
         "tone": "violet"
       },
-      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.process.spawn"
+      ],
       "title": "查找项目文件",
       "workspaceEffects": "none"
     },
@@ -186,7 +198,9 @@
                   "type": "boolean"
                 }
               },
-              "required": ["pattern"],
+              "required": [
+                "pattern"
+              ],
               "type": "object"
             },
             "maxItems": 4,
@@ -194,7 +208,10 @@
             "type": "array"
           }
         },
-        "required": ["objective", "queries"],
+        "required": [
+          "objective",
+          "queries"
+        ],
         "type": "object"
       },
       "presentation": {
@@ -208,10 +225,16 @@
             "path": "matches"
           }
         ],
-        "targets": ["pattern", "path"],
+        "targets": [
+          "pattern",
+          "path"
+        ],
         "tone": "violet"
       },
-      "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.process.spawn"
+      ],
       "title": "专项检索项目证据",
       "workspaceEffects": "none"
     }
@@ -241,7 +264,10 @@
           "title": "搜索项目内容",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -277,7 +303,9 @@
                 "type": "boolean"
               }
             },
-            "required": ["pattern"],
+            "required": [
+              "pattern"
+            ],
             "type": "object"
           }
         },
@@ -286,7 +314,10 @@
           "title": "查找项目文件",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -319,7 +350,10 @@
           "title": "专项检索项目证据",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -354,7 +388,9 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["pattern"],
+                  "required": [
+                    "pattern"
+                  ],
                   "type": "object"
                 },
                 "maxItems": 4,
@@ -362,7 +398,10 @@
                 "type": "array"
               }
             },
-            "required": ["objective", "queries"],
+            "required": [
+              "objective",
+              "queries"
+            ],
             "type": "object"
           }
         }
@@ -400,7 +439,11 @@
       "mode": "static",
       "text": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
       "when": {
-        "anyToolAvailable": ["grep_search", "glob_files", "research_project"]
+        "anyToolAvailable": [
+          "grep_search",
+          "glob_files",
+          "research_project"
+        ]
       }
     }
   ]

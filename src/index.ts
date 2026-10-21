@@ -3,7 +3,7 @@ import {
   declaredTools,
   type PluginModule,
 } from "@pal/plugin-sdk";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";
 export const activate: PluginModule["activate"] = async (host) => {

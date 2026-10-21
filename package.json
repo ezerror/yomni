@@ -2,34 +2,35 @@
   "name": "@pal-plugin/search",
   "version": "0.2.1",
   "type": "module",
-  "description": "Find files and search project text with ripgrep, glob filters and pagination.",
+  "description": "文件名、glob、文本和正则检索，支持分页。",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist",
     "LICENSE"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "dev": "node tools/pal-dev.mjs"
   },
   "devDependencies": {
     "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
     "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
-    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
-    "@vscode/ripgrep": "1.18.0"
-  },
-  "peerDependencies": {
-    "@vscode/ripgrep": "1.18.0"
-  },
-  "peerDependenciesMeta": {
-    "@vscode/ripgrep": {
-      "optional": true
-    }
+    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz"
   },
   "publishConfig": {
     "access": "public"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "pal": {
+    "id": "pal.search",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "dependencies": {
+    "@vscode/ripgrep": "1.18.0"
+  }
 }
