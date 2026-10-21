@@ -2,16 +2,16 @@
   "name": "@pal-plugin/interaction",
   "version": "0.1.1",
   "type": "module",
-  "description": "Collect user choices and answers inside a conversation.",
+  "description": "需要澄清或手动操作时，在对话中收集用户的选择与回答。",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist",
     "LICENSE"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "dev": "node tools/pal-dev.mjs"
   },
   "devDependencies": {
@@ -25,5 +25,12 @@
   "publishConfig": {
     "access": "public"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "pal": {
+    "id": "pal.interaction",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs"
 }

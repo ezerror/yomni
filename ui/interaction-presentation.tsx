@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { localizeMetadata, type ToolDefinition } from "@pal/contracts";
 import QuestionResult from "./question-result";
 import PlanApproval from "./plan-approval";
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 interface Props {
   context: {
     locale: string;

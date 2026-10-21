@@ -1,4 +1,4 @@
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { definePlugin, declaredTool, type PluginModule } from "@pal/plugin-sdk";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");

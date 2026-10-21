@@ -1,14 +1,9 @@
 {
-  "apiVersion": 1,
+  "title": "User Interaction",
   "activationScope": "global",
-  "id": "pal.interaction",
-  "name": "User Interaction",
-  "version": "0.1.1",
-  "description": "需要澄清或手动操作时，在对话中收集用户的选择与回答。",
   "author": "Modera",
   "category": "interaction",
   "icon": "message",
-  "main": "dist/index.cjs",
   "hostRenderers": {
     "question-result": {
       "entry": "question-result.js",
