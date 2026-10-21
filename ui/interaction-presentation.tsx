@@ -16,7 +16,7 @@ interface Props {
   };
   api: {
     signal: AbortSignal;
-    commands: { execute<T>(id: string, input: unknown): Promise<T> };
+    command: { execute<T>(id: string, input: unknown): Promise<T> };
     onInvalidate(listener: () => void): () => void;
   };
 }
@@ -34,7 +34,7 @@ export default function InteractionPresentation({
     const refresh = async () => {
       const selected = ++sequence;
       try {
-        const value = await api.commands.execute(
+        const value = await api.command.execute(
           "pal.interaction.presentation.read",
           {},
         );
@@ -61,7 +61,7 @@ export default function InteractionPresentation({
     setBusy(true);
     setError("");
     try {
-      await api.commands.execute("pal.interaction.presentation.respond", {
+      await api.command.execute("pal.interaction.presentation.respond", {
         action,
         ...(value === undefined ? {} : { value }),
       });

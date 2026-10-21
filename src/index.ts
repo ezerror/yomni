@@ -60,7 +60,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     for (const slot of manifest.declarations.consumes.slots)
       pal.slots.contribute(slot);
     for (const declaration of manifest.declarations.provides.commands)
-      pal.commands.register({
+      pal.command.register({
         ...declaration,
         visibility: declaration.visibility as "private",
         inputSchema: declaration.inputSchema,
@@ -142,9 +142,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: tools.map((tool, index) => ({
       ...tool,
       execute: (input, context) => {
-        if (!host.commands)
+        if (!host.command)
           throw new Error("Host command dispatcher unavailable");
-        return host.commands(context).execute(ids[index]!, input);
+        return host.command(context).execute(ids[index]!, input);
       },
     })),
   };
