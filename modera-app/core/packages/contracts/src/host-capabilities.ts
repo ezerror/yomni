@@ -1,6 +1,14 @@
 import type { PluginManifest } from "./plugins";
+import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
+import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  ...Object.fromEntries(
+    FRONTEND_COMMAND_DEFINITIONS.map((definition) => [definition.id, 1]),
+  ),
+  ...Object.fromEntries(
+    PUBLIC_COMMAND_DEFINITIONS.map((definition) => [definition.id, 1]),
+  ),
   "pal.plugin.tools.workspaceEffects": 1,
   "pal.plugin.promptSections": 1,
   "pal.plugin.providers.approval": 1,
@@ -8,11 +16,11 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.webPreview.tabs": 2,
   "pal.frontend.webPreview.contextMenu": 2,
   "pal.frontend.webPreview.pageTools": 1,
-  "pal.settings.commands": 1,
-  "pal.commands.accountMenu": 1,
+  "pal.command.settings": 1,
+  "pal.command.accountMenu": 1,
   "pal.plugin.process.commands": 2,
   "pal.plugin.runChanges.commands": 1,
-  "pal.context.commands": 1,
+  "pal.context.command": 1,
   "pal.context.processPort": 1,
   "pal.context.notification": 1,
   "pal.toast.show": 1,
@@ -47,17 +55,17 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.plugin.hostPanel.overlays": 1,
   "pal.plugin.hostPanel.menu.controls": 1,
   "pal.plugin.hostPanel.menu.content": 1,
-  "pal.commands.execute": 1,
-  "pal.ui.commands.execute": 1,
+  "pal.command.execute": 1,
+  "pal.ui.command.execute": 1,
   "pal.ui.audio.prepareCommand": 1,
-  "pal.frontend.commands.isAvailable": 1,
+  "pal.frontend.command.isAvailable": 1,
   "pal.host.files.navigation": 1,
   "pal.frontend.context": 1,
   "pal.frontend.terminal.lifecycle": 1,
-  "pal.commands.callable": 1,
+  "pal.command.callable": 1,
   "pal.plugin.providers": 1,
   "pal.frontend.providers": 1,
-  "pal.commands.dispatch": 1,
+  "pal.command.dispatch": 1,
   "pal.plugin.slots": 1,
   "pal.plugin.declarations": 2,
   "pal.plugin.files.commands": 8,
@@ -174,15 +182,13 @@ export function requiredHostCapabilities(
     )
   )
     result["pal.plugin.process.commands"] = 1;
-  for (const capability of manifest.declarations?.consumes?.host ?? []) {
-    result[
-      capability.id === "pal.tasks"
-        ? "pal.tasks"
-        : capability.id === "pal.notification"
-          ? "pal.notification.publish"
-          : "pal.interactions"
-    ] = 1;
-  }
+  for (const command of manifest.declarations?.consumes?.commands ?? [])
+    if (
+      [...PUBLIC_COMMAND_DEFINITIONS, ...FRONTEND_COMMAND_DEFINITIONS].some(
+        (definition) => definition.id === command.id,
+      )
+    )
+      result[command.id] = 1;
   if (manifest.promptSections?.length) result["pal.plugin.promptSections"] = 1;
   if (manifest.lightweight) result["pal.plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? [])

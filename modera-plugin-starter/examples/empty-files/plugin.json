@@ -19,7 +19,7 @@
     "pal.plugin.declarations": 1,
     "pal.plugin.files.commands": 2,
     "pal.frontend.context": 1,
-    "pal.commands.execute": 1
+    "pal.command.execute": 1
   },
   "declarations": {
     "provides": {
@@ -36,6 +36,14 @@
         {
           "id": "pal.fs.read",
           "reason": "分页读取当前项目目录项和文件大小，统计零字节文件；不读取正文。"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "Read current context and copy scan results"
+        },
+        {
+          "id": "pal.frontend.copy-text",
+          "reason": "Read current context and copy scan results"
         }
       ]
     }

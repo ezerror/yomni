@@ -27,7 +27,7 @@ export interface PluginRegistration {
   readonly permissions: {
     define(permission: PluginPermissionDefinition): void;
   };
-  readonly commands: { register(command: RegisteredCommand): void };
+  readonly command: { register(command: RegisteredCommand): void };
   readonly providers: {
     define(
       capability: import("@modera/contracts").PluginCapabilityDefinition,
@@ -90,7 +90,7 @@ export function definePlugin(
               providers.push(value);
             },
           },
-          commands: {
+          command: {
             register(command) {
               check();
               commands.push({ ...command });

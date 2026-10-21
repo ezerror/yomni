@@ -198,6 +198,13 @@ export class CommandDispatcher {
               ...(entry.host
                 ? {
                     onResult,
+                    callerPolicy: {
+                      ...(call.permissionBudget ? { permissionBudget: call.permissionBudget } : {}),
+                      ...(call.readOnly === undefined ? {} : { readOnly: call.readOnly }),
+                      ...(call.callers ? { callers: call.callers } : {}),
+                      ...(call.originRequest ? { originRequest: call.originRequest } : {}),
+                      request: call.request,
+                    },
                     callers: [...(call.callers ?? []), caller],
                     originRequest: structuredClone(
                       call.originRequest ?? request,
@@ -205,7 +212,7 @@ export class CommandDispatcher {
                   }
                 : {}),
               request: structuredClone(targetRequest),
-              commands: {
+              command: {
                 execute: (nextId, nextInput) =>
                   this.execute({
                     caller: entry.owner,

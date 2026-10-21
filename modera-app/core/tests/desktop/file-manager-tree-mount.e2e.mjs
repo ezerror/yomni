@@ -38,7 +38,7 @@ const harness = await build({
       snapshot:async()=>({context:input.context,contributions:[]}),subscribe:()=>()=>{},
       update:async(next)=>({context:next.context,contributions:[]}),dispose:async()=>{}
     };}},
-    commands:{isAvailable:async()=>false,onChanged:()=>()=>{},execute:async(id,input)=>{
+    command:{isAvailable:async()=>false,onChanged:()=>()=>{},execute:async(id,input)=>{
       window.calls.push({id,input});
       if(id.endsWith('.list'))return {result:{type:'listing',path:input.path,entries:input.path==='src'?[entry('src/child.js')]:[entry('src','directory'),entry('root.txt')]}};
       if(id.endsWith('.save')) {if(window.failSave) throw Error('File changed externally');return {result:{type:'changed',parent:'src',entries:[entry('src/child.js')],version:'2'}};}

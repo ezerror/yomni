@@ -58,7 +58,7 @@ async function scan(context) {
       let offset = 0;
       try {
         do {
-          const page = await pal.commands.execute("pal.fs.read", {
+          const page = await pal.command.execute("pal.fs.read", {
             operation: "directory",
             path: directory.path || ".",
             offset,

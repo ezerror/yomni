@@ -1,5 +1,6 @@
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
 import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@modera/contracts";
+import { isPublicCommand, publicCommandOperation } from "@modera/contracts";
 import { assertUiRequestTransport } from "../plugin-surfaces/policy";
 import { registerNavigationIpc } from "../plugins/navigation/register-navigation-ipc";
 import {
@@ -833,11 +834,10 @@ export function registerPluginUiIpc(
           "web-capture",
           "settings-open",
           "snapshot",
-          "pal.commands.execute",
-          "pal.commands.isAvailable",
+          "pal.command.execute",
+          "pal.command.isAvailable",
           "providers",
           "slots",
-          "public",
           "suspend",
           "resume",
           "close",
@@ -889,7 +889,7 @@ export function registerPluginUiIpc(
     const signal = AbortSignal.any([
       panel.controller.signal,
       AbortSignal.timeout(
-        operation === "pal.commands.execute"
+        operation === "pal.command.execute"
           ? (descriptor.commandLimits?.timeoutMs ?? 150000)
           : operation === "providers"
             ? 150000
@@ -940,24 +940,6 @@ export function registerPluginUiIpc(
           event.sender.send("plugins:host-panel-terminal", { token, ...value });
       });
     }
-    if (operation === "public") {
-      const value = z
-        .object({ operation: z.string().max(60), input: z.unknown() })
-        .strict()
-        .parse(input);
-      return plugins.publicCall(
-        plugins.publicSource(
-          panel.owner,
-          { ...context, signal: panel.controller.signal },
-          panel.request,
-          BrowserWindow.fromWebContents(event.sender)!,
-          `host:${token}`,
-          descriptor.commands ?? [],
-        ),
-        value.operation,
-        value.input,
-      );
-    }
     if (operation === "providers") {
       const value = z
         .object({
@@ -1002,7 +984,7 @@ export function registerPluginUiIpc(
         throw new Error("Provider result too large");
       return result;
     }
-    if (operation === "pal.commands.isAvailable") {
+    if (operation === "pal.command.isAvailable") {
       const { id } = z
         .object({ id: z.string().min(1).max(120) })
         .strict()
@@ -1012,14 +994,27 @@ export function registerPluginUiIpc(
         id,
         context,
         panel.request,
-        descriptor.commands ?? [],
+        isPublicCommand(id) ? [id] : (descriptor.commands ?? []),
       );
     }
-    if (operation === "pal.commands.execute") {
+    if (operation === "pal.command.execute") {
       const call = z
         .object({ id: z.string().max(120), input: z.unknown() })
         .strict()
         .parse(input);
+      if (isPublicCommand(call.id))
+        return plugins.publicCall(
+          plugins.publicSource(
+            panel.owner,
+            { ...context, signal: panel.controller.signal },
+            panel.request,
+            BrowserWindow.fromWebContents(event.sender)!,
+            `host:${token}`,
+            descriptor.commands ?? [],
+          ),
+          publicCommandOperation(call.id),
+          call.input,
+        );
       if (!descriptor.commands?.includes(call.id))
         throw new Error("Command not admitted by this panel");
       const result = await plugins.uiCommand(
@@ -1090,7 +1085,7 @@ export function registerPluginUiIpc(
     hostOnly(event);
     plugins.dismissTask(z.string().max(200).parse(id));
   });
-  ipcMain.handle("pal.ui.commands.execute", async (event, raw: unknown) => {
+  ipcMain.handle("pal.ui.command.execute", async (event, raw: unknown) => {
     hostOnly(event);
     const value = z
       .object({

@@ -11,7 +11,7 @@ it("activates migrated pets and voice with real declarations and command dispatc
     [
       {
         context: (entry) => ({
-          commands: (context) => ({
+          command: (context) => ({
             execute: (id, input) =>
               runtime.commands.executeBound(
                 entry.source.manifest.id,

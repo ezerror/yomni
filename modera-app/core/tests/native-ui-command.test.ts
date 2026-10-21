@@ -39,7 +39,7 @@ it("binds native preparation commands to the host frame, project and declared UI
   );
   const handler = vi
     .mocked(ipcMain.handle)
-    .mock.calls.findLast(([name]) => name === "pal.ui.commands.execute")![1];
+    .mock.calls.findLast(([name]) => name === "pal.ui.command.execute")![1];
   const sender = { mainFrame: {} };
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const input = {

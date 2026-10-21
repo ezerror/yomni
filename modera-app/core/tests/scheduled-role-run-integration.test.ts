@@ -86,7 +86,7 @@ async function harness(
         activate: (host) =>
           module.activate({
             ...host,
-            commands: backendCommandClient({
+            command: backendCommandClient({
               owner: native.source.manifest.id,
               activation: host.signal,
               registry: runtime.commands,

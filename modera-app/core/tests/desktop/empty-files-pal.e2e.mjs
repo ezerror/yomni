@@ -157,13 +157,13 @@ try {
   assert.equal(await guest("typeof window.modera"), "undefined");
   assert.equal(
     await guest(
-      "window.palPlugin.commands.execute('pal.fs.write',{operation:'create',path:'forbidden.txt'}).then(()=>false,()=>true)",
+      "window.palPlugin.command.execute('pal.fs.write',{operation:'create',path:'forbidden.txt'}).then(()=>false,()=>true)",
     ),
     true,
   );
   assert.equal(
     await guest(
-      "window.palPlugin.commands.execute('pal.fs.read',{operation:'directory',path:'..'}).then(()=>false,()=>true)",
+      "window.palPlugin.command.execute('pal.fs.read',{operation:'directory',path:'..'}).then(()=>false,()=>true)",
     ),
     true,
   );
@@ -182,9 +182,9 @@ try {
   );
   // Hold one completed response at the IPC boundary to force a late delivery.
   await app.evaluate(({ ipcMain }) => {
-    const original = ipcMain._invokeHandlers.get("pal.commands.execute");
-    ipcMain.removeHandler("pal.commands.execute");
-    ipcMain.handle("pal.commands.execute", async (event, request) => {
+    const original = ipcMain._invokeHandlers.get("pal.command.execute");
+    ipcMain.removeHandler("pal.command.execute");
+    ipcMain.handle("pal.command.execute", async (event, request) => {
       const result = await original(event, request);
       if (
         globalThis.__holdEmpty &&
@@ -220,14 +220,14 @@ try {
       });
       const call = (operation, input) =>
         window.modera.plugins.hostPanelCall(panel.token, operation, input);
-      const listing = await call("pal.commands.execute", {
+      const listing = await call("pal.command.execute", {
         id: "pal.file-manager.list",
         input: { path: "" },
       });
-      const available = await call("pal.commands.isAvailable", {
+      const available = await call("pal.command.isAvailable", {
         id: "pal.file-manager.list",
       });
-      const blocked = await call("pal.commands.execute", {
+      const blocked = await call("pal.command.execute", {
         id: "pal.fs.write",
         input: {},
       }).then(
@@ -242,7 +242,7 @@ try {
         () => true,
       );
       await call("suspend");
-      const suspended = await call("pal.commands.execute", {
+      const suspended = await call("pal.command.execute", {
         id: "pal.file-manager.list",
         input: { path: "" },
       }).then(
@@ -250,7 +250,7 @@ try {
         () => true,
       );
       await call("resume");
-      const resumed = await call("pal.commands.execute", {
+      const resumed = await call("pal.command.execute", {
         id: "pal.file-manager.list",
         input: { path: "" },
       });
@@ -313,7 +313,7 @@ try {
     id = first;
     assert.equal(
       await guest(
-        "window.palPlugin.commands.execute('pal.fs.read',{operation:'directory',path:'.'}).then(()=>false,()=>true)",
+        "window.palPlugin.command.execute('pal.fs.read',{operation:'directory',path:'.'}).then(()=>false,()=>true)",
       ),
       true,
     );

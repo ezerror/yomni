@@ -1359,7 +1359,7 @@ export class UiRegistry {
           ? {
               context: current,
               request,
-              commands: {
+              command: {
                 execute: (id, input) =>
                   this.executeCommand!(
                     entry.owner,

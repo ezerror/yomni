@@ -71,7 +71,7 @@ describe("plugin command registry", () => {
           title: "Aggregate",
           requiredPermissions: ["pal.fs.read"],
           run: (input, execution) =>
-            execution.commands.execute(
+            execution.command.execute(
               (input as { write?: boolean }).write ? "demo.write" : "demo.read",
               {},
             ),

@@ -14,7 +14,7 @@ export function backendCommandClient(options: {
   scope(projectId?: string): AbortSignal;
   account(): AbortSignal;
   bindOperation(processId: string, signal: AbortSignal): void;
-}): NonNullable<PluginContext["commands"]> {
+}): NonNullable<PluginContext["command"]> {
   return (context) => {
     options.activation.throwIfAborted();
     const current = options.registry.currentContext() ?? options.current();

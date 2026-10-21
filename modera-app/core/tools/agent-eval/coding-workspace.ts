@@ -86,7 +86,7 @@ export async function codingWorkspace(
     [
       {
         context: (entry) => ({
-          commands: backendCommandClient({
+          command: backendCommandClient({
             owner: entry.source.manifest.id,
             activation: entry.controller!.signal,
             registry: runtime.commands,

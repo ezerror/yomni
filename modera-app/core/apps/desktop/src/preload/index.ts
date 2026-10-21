@@ -507,7 +507,7 @@ const api: DesktopApi = {
     },
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiCommand: (request, id, input) =>
-      ipcRenderer.invoke("pal.ui.commands.execute", { request, id, input }),
+      ipcRenderer.invoke("pal.ui.command.execute", { request, id, input }),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) =>
       ipcRenderer.invoke("plugins:role-task-catalog", request),

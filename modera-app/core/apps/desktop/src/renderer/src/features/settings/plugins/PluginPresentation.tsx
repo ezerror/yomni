@@ -154,11 +154,6 @@ export function PluginInformation({
                   </li>
                 ),
               )}
-              {manifest.declarations.consumes?.host?.map((capability) => (
-                <li key={capability.id}>
-                  <code>{capability.id}</code> · {capability.reason}
-                </li>
-              ))}
               {manifest.declarations.consumes?.commands?.map((command) => (
                 <li key={command.id}>
                   <code>{command.id}</code> · {command.reason}

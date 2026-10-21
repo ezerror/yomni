@@ -61,7 +61,7 @@ it("registers one static permission/command definition and rejects changed metad
   });
   const module = definePlugin((modera) => {
     modera.permissions.define(permission);
-    modera.commands.register({ ...command, run: async () => [] });
+    modera.command.register({ ...command, run: async () => [] });
   });
   const contribution = await module.activate({} as PluginContext);
   expect(() => validateDeclarations(manifest, contribution)).not.toThrow();
@@ -199,7 +199,7 @@ it("collects generic provider declarations in the SDK and checks them against th
   const plugin = definePlugin((pal) => {
     pal.providers.define(capability);
     pal.providers.register(provider);
-    pal.commands.register({ ...command, run: async () => "preview" });
+    pal.command.register({ ...command, run: async () => "preview" });
     pal.permissions.define(permission);
   });
   const contributions = await plugin.activate({} as PluginContext);

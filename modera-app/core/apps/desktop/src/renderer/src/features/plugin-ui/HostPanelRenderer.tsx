@@ -1,3 +1,4 @@
+import { publicCommandId } from "@modera/contracts";
 import { publicDialogStyles } from "@modera/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
 import { createHostPanelOverlay } from "./host-panel-overlay";
@@ -27,7 +28,7 @@ type PanelProps = {
   overlayRoot?: HTMLElement | undefined;
   api: Pick<
     PluginFrontendApi,
-    | "commands"
+    | "command"
     | "providers"
     | "slots"
     | "toast"
@@ -187,8 +188,8 @@ export function HostPanelRenderer({
         }
         const call = (
           operation:
-            | "pal.commands.execute"
-            | "pal.commands.isAvailable"
+            | "pal.command.execute"
+            | "pal.command.isAvailable"
             | "slots"
             | "providers",
           input: unknown,
@@ -320,10 +321,14 @@ export function HostPanelRenderer({
             },
             ...createPublicCapabilities(
               (operation, input) =>
-                window.modera.plugins.hostPanelCall(opened.token, "public", {
-                  operation,
-                  input,
-                }),
+                window.modera.plugins.hostPanelCall(
+                  opened.token,
+                  "pal.command.execute",
+                  {
+                    id: publicCommandId(operation),
+                    input,
+                  },
+                ),
               (listener) => window.modera.publicHost.onChanged(listener),
             ),
             providers: {
@@ -345,13 +350,13 @@ export function HostPanelRenderer({
               onChanged: (listener) =>
                 window.modera.plugins.onUiChanged(() => listener()),
             },
-            commands: {
+            command: {
               onChanged: (listener) =>
                 window.modera.plugins.onUiChanged(() => listener()),
               isAvailable: async (id: string) =>
-                Boolean(await call("pal.commands.isAvailable", { id })),
+                Boolean(await call("pal.command.isAvailable", { id })),
               execute: async <T,>(id: string, input: unknown) =>
-                (await call("pal.commands.execute", { id, input })) as T,
+                (await call("pal.command.execute", { id, input })) as T,
             },
             slots: createSlotsApi(
               (input) => call("slots", input),
@@ -467,8 +472,8 @@ function HostPanelInstance({
   React.useEffect(() => {
     if (!overlay) return;
     const call = (operation: string, input: unknown) =>
-      window.modera.plugins.hostPanelCall(entry.token, "public", {
-        operation,
+      window.modera.plugins.hostPanelCall(entry.token, "pal.command.execute", {
+        id: publicCommandId(operation),
         input,
       });
     return mountPublicInteractions(

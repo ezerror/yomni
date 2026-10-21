@@ -50,7 +50,7 @@ async function page(execute) {
     removed = false;
   const api = {
     ready: async () => {},
-    commands: { execute: vi.fn(execute) },
+    command: { execute: vi.fn(execute) },
     context: {
       get: async () => current,
       subscribe(fn) {
@@ -96,7 +96,7 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
   expect(raw.main).toBeUndefined();
   const manifest = parsePluginManifest(raw);
   expect(manifest.id).toBe("pal.empty-files");
-  expect(manifest.permissions).toEqual(["pal.fs.read"]);
+  expect(manifest.permissions).toEqual(["pal.fs.read", "pal.clipboard.write"]);
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
@@ -108,8 +108,8 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
   expect(result.ui[0]).toMatchObject({
     id: "pal.empty-files.panel",
     scope: "project",
-    commands: ["pal.fs.read"],
-    requiredPermissions: ["pal.fs.read"],
+    commands: ["pal.fs.read", "pal.frontend.context", "pal.frontend.copy-text"],
+    requiredPermissions: ["pal.fs.read", "pal.clipboard.write"],
   });
 });
 it("uses command metadata pages, resolves nested names once and skips links and ignored directories", async () => {
@@ -142,7 +142,7 @@ it("uses command metadata pages, resolves nested names once and skips links and 
     "zero.txt",
     "nested/empty.txt",
   ]);
-  expect(p.api.commands.execute).toHaveBeenCalledTimes(3);
+  expect(p.api.command.execute).toHaveBeenCalledTimes(3);
 });
 it("drops a suspended project's late result and restores only the current project's data", async () => {
   const old = deferred();
@@ -155,7 +155,7 @@ it("drops a suspended project's late result and restores only the current projec
     return { entries: [{ name: "b.txt", kind: "file", size: 0 }] };
   });
   await vi.waitFor(() =>
-    expect(p.api.commands.execute).toHaveBeenCalledTimes(1),
+    expect(p.api.command.execute).toHaveBeenCalledTimes(1),
   );
   p.change(binding("a", false));
   p.change(binding("b"));
@@ -171,7 +171,7 @@ it("drops a suspended project's late result and restores only the current projec
   expect(p.element("files").children.map((c) => c.textContent)).toEqual([
     "b.txt",
   ]);
-  expect(p.api.commands.execute).toHaveBeenCalledTimes(2);
+  expect(p.api.command.execute).toHaveBeenCalledTimes(2);
   p.events.pagehide();
   expect(p.removed()).toBe(true);
 });
@@ -179,7 +179,7 @@ it("cancel ignores an in-flight page and does not schedule its next page", async
   const pending = deferred();
   const p = await page(() => pending.promise);
   await vi.waitFor(() =>
-    expect(p.api.commands.execute).toHaveBeenCalledTimes(1),
+    expect(p.api.command.execute).toHaveBeenCalledTimes(1),
   );
   p.element("cancel").listeners.click();
   pending.resolve({
@@ -187,7 +187,7 @@ it("cancel ignores an in-flight page and does not schedule its next page", async
     nextOffset: 1,
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(p.api.commands.execute).toHaveBeenCalledTimes(1);
+  expect(p.api.command.execute).toHaveBeenCalledTimes(1);
   expect(p.element("count").textContent).toBe("0");
   expect(p.element("status").textContent).toContain("已取消");
 });

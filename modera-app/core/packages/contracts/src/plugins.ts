@@ -413,6 +413,16 @@ export interface PluginCommandContribution {
 
 /** Created by the host from a validated surface, never from command arguments. */
 export interface PluginCommandExecution {
+  /** Host gateways only: policy inherited before this command's own permission boundary.
+   * A deferred target must still pass normal declaration, grant and resource checks.
+   */
+  readonly callerPolicy?: {
+    readonly permissionBudget?: readonly PluginPermission[];
+    readonly readOnly?: boolean;
+    readonly callers?: readonly string[];
+    readonly originRequest?: import("./plugin-ui").PluginUiRequest;
+    readonly request?: import("./plugin-ui").PluginUiRequest;
+  };
   /** Host resource handlers only: commit/rollback after final result admission. */
   onResult?(listener: (accepted: boolean) => void): void;
   readonly task?: import("./public-tasks").TaskContext;
@@ -421,7 +431,7 @@ export interface PluginCommandExecution {
   readonly originRequest?: import("./plugin-ui").PluginUiRequest;
   readonly context: ToolContext;
   readonly request: import("./plugin-ui").PluginUiRequest;
-  readonly commands: {
+  readonly command: {
     execute(id: string, input: unknown): Promise<unknown>;
   };
 }
@@ -554,7 +564,7 @@ export interface PromptSectionContribution {
 export interface PluginContext extends AgentPluginContext {
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
-  commands?(context: ToolContext): {
+  command?(context: ToolContext): {
     execute(id: string, input: unknown): Promise<unknown>;
   };
   /** Native PTY transport for a process already created through process.start. */

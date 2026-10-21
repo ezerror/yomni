@@ -245,9 +245,8 @@ export interface DesktopApi {
     hostPanelCall(
       token: string,
       operation:
-        | "pal.commands.execute"
+        | "pal.command.execute"
         | "slots"
-        | "public"
         | "suspend"
         | "resume"
         | "close"
@@ -257,7 +256,7 @@ export interface DesktopApi {
         | "web-capture"
         | "settings-open"
         | "snapshot"
-        | "pal.commands.isAvailable"
+        | "pal.command.isAvailable"
         | "providers",
       input?: unknown,
     ): Promise<unknown>;

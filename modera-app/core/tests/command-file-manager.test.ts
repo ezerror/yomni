@@ -60,7 +60,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
           requiredPermissions: ["pal.fs.read"],
           inputSchema: { type: "object" },
           run: (input, execution) =>
-            execution.commands.execute("pal.file-manager.read", input),
+            execution.command.execute("pal.file-manager.read", input),
         },
       ],
       lifetime.signal,
@@ -125,7 +125,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
         {
           context: { ...context, workspacePath: join(root, "nested") },
           request: { ...request, resource: JSON.stringify({ path: outside }) },
-          commands: {
+          command: {
             execute: (id, input) =>
               registry.executeBound(
                 "pal.file-manager",

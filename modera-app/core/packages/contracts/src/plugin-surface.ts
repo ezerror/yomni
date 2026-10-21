@@ -126,7 +126,7 @@ import type { PublicCapabilitiesApi } from "./public-interactions";
 export interface PluginFrontendApi extends PublicCapabilitiesApi {
   providers: import("./plugin-providers").PluginProvidersApi;
   slots: import("./plugin-slots").PluginSlotsApi;
-  commands: {
+  command: {
     /** Advisory, source-bound check; does not grant permission or reserve a provider. */
     isAvailable(id: string): Promise<boolean>;
     /** Recheck availability after registration, enablement or authorization changes. */
@@ -195,21 +195,6 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
       ids: readonly string[],
     ): Promise<readonly import("./session").Attachment[]>;
     extract(id: string): Promise<import("./session").AttachmentExtraction>;
-  };
-  /** Owner and project are derived by the host from the current surface. */
-  notifications: {
-    publish(
-      input: import("./notifications").NotificationInput,
-    ): Promise<import("./notifications").NotificationRecord>;
-    update(
-      id: string,
-      patch: Partial<
-        Pick<
-          import("./notifications").NotificationInput,
-          "title" | "body" | "pending"
-        >
-      >,
-    ): Promise<void>;
   };
   /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens the host plugin detail page. */
   openSettings(page?: string): Promise<void>;

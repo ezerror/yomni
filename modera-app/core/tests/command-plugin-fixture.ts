@@ -50,8 +50,8 @@ export async function activateCommandPlugin(
   });
   const contributions = await module.activate({
     ...context,
-    commands:
-      context.commands ??
+    command:
+      context.command ??
       ((bound: ToolContext) => ({
         execute: (id, input) =>
           commands.executeBound(

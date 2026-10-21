@@ -41,7 +41,7 @@ it("activates the real plugin with generic connections and backend-owned secrets
     [
       {
         context: (entry) => ({
-          commands: (bound) => ({
+          command: (bound) => ({
             execute: (id, input) =>
               runtime.commands.executeBound(
                 entry.source.manifest.id,

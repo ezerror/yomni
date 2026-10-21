@@ -126,7 +126,7 @@ try {
           w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.palPlugin.commands.execute('pal.file-manager.list', {path:''})`,
+      `window.palPlugin.command.execute('pal.file-manager.list', {path:''})`,
     );
     const point = await wc.executeJavaScript(
       `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .mu-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,

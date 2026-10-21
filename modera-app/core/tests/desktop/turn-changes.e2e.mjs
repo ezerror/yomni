@@ -23,7 +23,7 @@ import {ApprovalModeMenu} from "./core/apps/desktop/src/renderer/src/features/ch
 import {RunStatistics} from "./core/apps/desktop/src/renderer/src/features/chat/RunStatistics";
 import {TurnChangesCard} from "../../plugins/pal-git/ui/TurnChangesCard";
 import "../../plugins/pal-git/ui/turn-changes.css";
-function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:summary}},api:{commands:{execute:async(id,args)=>{if(id.endsWith(".open"))window.opens.push(["pal.git.panel","Turn changes",args.path?summary.files.find(f=>f.path===args.path)?.resource:summary.resource]);}},toast:{show:async()=>{}}}})}
+function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:summary}},api:{command:{execute:async(id,args)=>{if(id.endsWith(".open"))window.opens.push(["pal.git.panel","Turn changes",args.path?summary.files.find(f=>f.path===args.path)?.resource:summary.resource]);}},toast:{show:async()=>{}}}})}
 window.opens=[];
 const root=createRoot(document.getElementById("app"));let key=0;
 window.showSummary=files=>root.render(React.createElement(TurnChanges,{key:++key,summary:{owner:"pal.git",panelId:"pal.git.panel",resource:"turn-resource",runId:"run",files,added:3,removed:1}}));

@@ -121,7 +121,7 @@ await writeFile(
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["pal.fs.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
+  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["pal.fs.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.command.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
   slotContributions: [
     {id:"example.review-fixture.isolated-item",target:{slot:"example.slot-demo.menu",version:1},commands:["example.review-fixture.inspect"],content:{title:"检查隔离页面文件",command:"example.review-fixture.inspect",input:{relativePath:{from:"context",path:"file.relativePath"}}}},
     ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "pal.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
@@ -133,7 +133,7 @@ await writeFile(
 await mkdir(join(data, "plugins/review/ui"), { recursive: true });
 await writeFile(
   join(data, "plugins/review/ui/floating.js"),
-  `const React=globalThis.__palTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.commands.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
+  `const React=globalThis.__palTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.command.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
 );
 await writeFile(
   join(data, "plugins/review/ui/bad.js"),
@@ -202,7 +202,7 @@ await writeFile(
 );
 await writeFile(
   join(data, "plugins/fs-preview/ui/panel.js"),
-  'window.readFs=(input)=>window.palPlugin.commands.execute("pal.fs.read",input);window.writeFs=(input)=>window.palPlugin.commands.execute("pal.fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
+  'window.readFs=(input)=>window.palPlugin.command.execute("pal.fs.read",input);window.writeFs=(input)=>window.palPlugin.command.execute("pal.fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
 );
 const reactExports = Object.keys(require("react")).filter(
   (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",

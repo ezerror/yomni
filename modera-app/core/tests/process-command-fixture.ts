@@ -20,8 +20,8 @@ export function processCommandFixture(
   };
   const processes = new ProcessCommandService(runtime as never, () => signal);
   processes.register();
-  const api: Pick<PluginContext, "commands" | "processPort"> = {
-    commands: (context) => ({
+  const api: Pick<PluginContext, "command" | "processPort"> = {
+    command: (context) => ({
       execute: (id, input) =>
         registry.executeBound(
           owner,

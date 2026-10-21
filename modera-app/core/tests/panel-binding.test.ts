@@ -448,6 +448,7 @@ it("command/context resolve a bound directory without file permission; legacy wo
     projectId: "a",
     workspacePath: "root-a",
     owner: "pal.terminal",
+    view: { webContents: sender },
     request: { id: "pal.terminal.panel", sessionId: "session-a" },
   };
   service.workspaceGuest = (_sender: unknown, requireFileRead = true) => {

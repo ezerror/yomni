@@ -10,6 +10,8 @@ import {
   CLIPBOARD_COMMAND_DEFINITIONS,
   RESOURCE_COMMAND_DEFINITIONS,
   CONNECTION_TASK_COMMAND_DEFINITIONS,
+  PUBLIC_COMMAND_DEFINITIONS,
+  FRONTEND_COMMAND_DEFINITIONS,
 } from "@modera/contracts";
 import { parsePluginManifest } from "@modera/plugin-host";
 import {
@@ -59,6 +61,8 @@ it("keeps every current first-party extension declaration in PAL with resolvable
       ...CLIPBOARD_COMMAND_DEFINITIONS,
       ...RESOURCE_COMMAND_DEFINITIONS,
       ...CONNECTION_TASK_COMMAND_DEFINITIONS,
+      ...PUBLIC_COMMAND_DEFINITIONS,
+      ...FRONTEND_COMMAND_DEFINITIONS,
       { id: "pal.files.open" },
       { id: "pal.files.add-to-chat" },
       { id: "pal.files.save-as" },

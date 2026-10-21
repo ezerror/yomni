@@ -56,7 +56,7 @@ const harness = await build({
           snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
-          commands:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
+          command:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
             window.commandCalls.push({id,input});
             if(id === "pal.files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
             if(id === window.failCommand) throw Error("Operation failed");

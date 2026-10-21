@@ -24,14 +24,16 @@ it("infers declared file and interaction capabilities without a legacy permissio
     main: "dist/index.cjs",
     declarations: {
       consumes: {
-        host: [{ id: "pal.dialog", reason: "confirm" }],
-        commands: [{ id: "pal.fs.read", reason: "read" }],
+        commands: [
+          { id: "pal.dialog.confirm", reason: "confirm" },
+          { id: "pal.fs.read", reason: "read" },
+        ],
       },
     },
   };
   const required = requiredHostCapabilities(manifest);
   expect(required).toMatchObject({
-    "pal.interactions": 1,
+    "pal.dialog.confirm": 1,
     "pal.plugin.declarations": 1,
     "pal.plugin.files.commands": 1,
   });
@@ -119,12 +121,44 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       permissions: ["pal.notifications.show"],
       declarations: {
         consumes: {
-          host: [
-            { id: "pal.toast", reason: "Show feedback" },
-            { id: "pal.message", reason: "Show persistent feedback" },
-            { id: "pal.dialog", reason: "Ask for confirmation" },
-            { id: "pal.picker", reason: "Choose paths" },
-            { id: "pal.tasks", reason: "Submit work" },
+          commands: [
+            { id: "pal.toast.show", reason: "Public interaction test" },
+            {
+              id: "pal.host.interaction.close",
+              reason: "Public interaction test",
+            },
+            {
+              id: "pal.host.interaction.list",
+              reason: "Public interaction test",
+            },
+            {
+              id: "pal.host.interaction.respond",
+              reason: "Public interaction test",
+            },
+            {
+              id: "pal.host.interaction.action",
+              reason: "Public interaction test",
+            },
+            { id: "pal.message.show", reason: "Public interaction test" },
+            { id: "pal.message.update", reason: "Public interaction test" },
+            {
+              id: "pal.notification.publish",
+              reason: "Public interaction test",
+            },
+            {
+              id: "pal.notification.update",
+              reason: "Public interaction test",
+            },
+            { id: "pal.dialog.alert", reason: "Public interaction test" },
+            { id: "pal.dialog.confirm", reason: "Public interaction test" },
+            { id: "pal.dialog.prompt", reason: "Public interaction test" },
+            { id: "pal.picker.directory", reason: "Public interaction test" },
+            { id: "pal.picker.files", reason: "Public interaction test" },
+            { id: "pal.tasks.submit", reason: "Public interaction test" },
+            { id: "pal.tasks.list", reason: "Public interaction test" },
+            { id: "pal.tasks.snapshot", reason: "Public interaction test" },
+            { id: "pal.tasks.cancel", reason: "Public interaction test" },
+            { id: "pal.tasks.result", reason: "Public interaction test" },
           ],
         },
       },
@@ -185,8 +219,6 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     expect(archive.files["dist/index.cjs"]).toBeTruthy();
     expect(packed.requiresHost).toMatchObject({
       "pal.context.public": 1,
-      "pal.interactions": 1,
-      "pal.tasks": 1,
       "pal.toast.show": 1,
       "pal.message.show": 1,
       "pal.dialog.alert": 1,
@@ -198,7 +230,9 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       "pal.notification.update": 1,
       "pal.tasks.submit": 1,
       "pal.tasks.list": 1,
-      "pal.tasks.get": 1,
+      "pal.tasks.snapshot": 1,
+      "pal.tasks.cancel": 1,
+      "pal.tasks.result": 1,
     });
     expect(entry.manifest.requiresHost).toEqual(packed.requiresHost);
     expect(archive.compatibility.minHostVersion).toBe(
@@ -211,7 +245,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       ),
     );
     expect(hostCompatibilityIssues(packed, oldHost)).toContain(
-      "Unsupported host capability: pal.tasks@1",
+      "Unsupported host capability: pal.tasks.submit@1",
     );
   } finally {
     await rm(root, { recursive: true, force: true });

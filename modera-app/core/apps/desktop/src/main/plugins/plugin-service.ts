@@ -10,6 +10,13 @@ import {
   type PublicSource,
 } from "../public-capabilities/public-capability-service";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
+import {
+  PUBLIC_COMMAND_DEFINITIONS,
+  isPublicCommand,
+  publicCommandId,
+  publicCommandOperation,
+} from "@modera/contracts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { BrowserWindow, clipboard, dialog } from "electron";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { serviceAgentFactory } from "@modera/agent-host";
@@ -833,6 +840,7 @@ export class PluginService {
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
   readonly publicCapabilities: PublicCapabilityService;
+  private readonly publicCommandSources = new AsyncLocalStorage<PublicSource>();
   commandLocale(
     context: import("@modera/contracts").ToolContext,
   ): string | undefined {
@@ -885,14 +893,47 @@ export class PluginService {
       allowed,
       visible: () => !!window && !window.isDestroyed() && window.isFocused(),
       admits: (id) =>
-        !!status?.manifest.declarations?.consumes?.host?.some(
-          (c) => c.id === id,
+        !!status?.manifest.declarations?.consumes?.commands?.some(
+          (c) =>
+            c.id.startsWith(id + ".") ||
+            (id === "pal.interaction" &&
+              c.id.startsWith("pal.host.interaction.")),
         ),
     };
   }
   publicCall(source: PublicSource, operation: string, input: unknown) {
-    return this.toolRegistry.withContext(source.context, () =>
-      this.publicCapabilities.call(source, operation, input),
+    const id = publicCommandId(operation);
+    if (!isPublicCommand(id)) throw new Error("Unknown public command");
+    return this.sourceCommand(source, id, input);
+  }
+  registerHostCommands(
+    owner: string,
+    commands: readonly import("@modera/contracts").PluginCommandContribution[],
+  ) {
+    this.hostCommandDisposers.push(
+      this.runtime.commands.register(
+        owner,
+        commands,
+        new AbortController().signal,
+        true,
+      ),
+    );
+  }
+  sourceCommand(source: PublicSource, id: string, input: unknown) {
+    return this.publicCommandSources.run(source, () =>
+      this.toolRegistry.withContext(source.context, () =>
+        this.runtime.commands.executeBound(
+          source.owner,
+          id,
+          input,
+          { ...source.context, signal: source.signal },
+          source.request,
+          [id],
+          0,
+          undefined,
+          source.commandAuthority,
+        ),
+      ),
     );
   }
   taskSnapshots() {
@@ -1102,7 +1143,7 @@ export class PluginService {
       [
         {
           context: (entry) => ({
-            commands: backendCommandClient({
+            command: backendCommandClient({
               owner: entry.source.manifest.id,
               activation: entry.controller!.signal,
               registry: this.runtime.commands,
@@ -1269,6 +1310,34 @@ export class PluginService {
       changed: () => this.notify(),
     });
     this.hostCommandDisposers.push(
+      this.runtime.commands.register(
+        "pal.host.interactions",
+        PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
+          ...definition,
+          run: (input, execution) => {
+            const caller = execution.callers?.at(-1);
+            if (!caller) throw new Error("Public command source unavailable");
+            const original = this.publicCommandSources.getStore();
+            const source = this.publicSource(
+              caller,
+              execution.context,
+              execution.request,
+              original
+                ? original.window
+                : (BrowserWindow.getFocusedWindow() ?? undefined),
+              original?.viewId,
+              original?.allowed,
+            );
+            return this.publicCapabilities.call(
+              { ...source, commandAuthority: execution.callerPolicy },
+              publicCommandOperation(definition.id),
+              input,
+            );
+          },
+        })),
+        new AbortController().signal,
+        true,
+      ),
       registerConnectionTaskCommands(this.runtime, () => this.connectionTasks),
       registerResourceCommands(this.runtime, async (id, context) => {
         if (!this.attachmentBytes)

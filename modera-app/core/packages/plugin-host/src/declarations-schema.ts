@@ -141,24 +141,6 @@ export const declarationsSchema = z
           .array(ref.extend({ reason: z.string().min(1).max(1000) }).strict())
           .max(100)
           .optional(),
-        host: z
-          .array(
-            z
-              .object({
-                id: z.enum([
-                  "pal.toast",
-                  "pal.message",
-                  "pal.dialog",
-                  "pal.picker",
-                  "pal.notification",
-                  "pal.tasks",
-                ]),
-                reason: z.string().min(1).max(1000),
-              })
-              .strict(),
-          )
-          .max(5)
-          .optional(),
         commands: z
           .array(
             z

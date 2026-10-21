@@ -49,7 +49,7 @@ describe("unified command dispatch", () => {
     const { registry, add, run } = fixture();
     add("a", [
       command("a.inspect", (_, execution) =>
-        execution.commands.execute("b.inspect", {}),
+        execution.command.execute("b.inspect", {}),
       ),
       command(
         "a.read",
@@ -63,7 +63,7 @@ describe("unified command dispatch", () => {
     add("b", [
       command(
         "b.inspect",
-        (_, execution) => execution.commands.execute("a.read", {}),
+        (_, execution) => execution.command.execute("a.read", {}),
         { visibility: "public" },
       ),
     ]);
@@ -76,9 +76,7 @@ describe("unified command dispatch", () => {
 
   it("rejects private and disabled targets", async () => {
     const { add, run, enabled } = fixture();
-    add("a", [
-      command("a.inspect", (_, e) => e.commands.execute("b.read", {})),
-    ]);
+    add("a", [command("a.inspect", (_, e) => e.command.execute("b.read", {}))]);
     const remove = add("b", [command("b.read", () => "private")]);
     await expect(run()).rejects.toThrow("unavailable");
     remove();
@@ -90,7 +88,7 @@ describe("unified command dispatch", () => {
   it("preserves the root permission budget across plugins", async () => {
     const { add, run } = fixture();
     add("a", [
-      command("a.inspect", (_, e) => e.commands.execute("b.write", {}), {
+      command("a.inspect", (_, e) => e.command.execute("b.write", {}), {
         readOnly: false,
       }),
     ]);
@@ -111,7 +109,7 @@ describe("unified command dispatch", () => {
         owner === denied ? [] : ["pal.fs.read"],
       );
       add("a", [
-        command("a.inspect", (_, e) => e.commands.execute("b.read", {})),
+        command("a.inspect", (_, e) => e.command.execute("b.read", {})),
       ]);
       add("b", [command("b.read", () => "read", { visibility: "public" })]);
       await expect(run()).rejects.toThrow("permission unavailable");
@@ -121,7 +119,7 @@ describe("unified command dispatch", () => {
   it("rejects a write descendant of a read-only root even with a sufficient permission budget", async () => {
     const { add, run } = fixture();
     add("a", [
-      command("a.inspect", (_, e) => e.commands.execute("b.write", {}), {
+      command("a.inspect", (_, e) => e.command.execute("b.write", {}), {
         requiredPermissions: ["pal.fs.write"],
       }),
     ]);
@@ -139,9 +137,9 @@ describe("unified command dispatch", () => {
     const { add, run } = fixture();
     add("a", [
       command("a.inspect", (_, e) =>
-        e.commands.execute("b.read", { unexpected: true }),
+        e.command.execute("b.read", { unexpected: true }),
       ),
-      command("a.loop", (_, e) => e.commands.execute("a.loop", {})),
+      command("a.loop", (_, e) => e.command.execute("a.loop", {})),
     ]);
     add("b", [command("b.read", () => "read", { visibility: "public" })]);
     await expect(run()).rejects.toThrow("Invalid command input");
@@ -155,7 +153,7 @@ describe("unified command dispatch", () => {
       let finish!: (value: string) => void;
       let signal!: AbortSignal;
       const removeA = add("a", [
-        command("a.inspect", (_, e) => e.commands.execute("b.read", {})),
+        command("a.inspect", (_, e) => e.command.execute("b.read", {})),
       ]);
       const removeB = add("b", [
         command(

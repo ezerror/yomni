@@ -67,7 +67,7 @@ const harness = await build({
             useEffect(()=>{let alive=true;window.mounts++;pending.then(c=>{if(alive)setComponent(()=>c)});return()=>{alive=false;window.closes++}},[]);
             const preview={preview:true,selected:{path:"src/features/chat/example.ts",status:"modified",added:1,removed:1,before:"const value = 1;\\n",after:"const value = 2; // "+"x".repeat(160)+"\\n"}};
             const data={runId:"run",added:2,removed:1,files:[{path:"src/features/chat/example.ts",status:"modified",added:1,removed:1},{path:"index.html",status:"added",added:1,removed:0}]};
-            const [api]=useState(()=>({commands:{execute:async(id,args)=>{if(id.endsWith(".preview"))return preview;window.opens.push([id,args]);}},toast:{show:async()=>{}}}));
+            const [api]=useState(()=>({command:{execute:async(id,args)=>{if(id.endsWith(".preview"))return preview;window.opens.push([id,args]);}},toast:{show:async()=>{}}}));
             const colors=theme==="dark"?{page:"#18181b",card:"#222225",ink:"#e4e4e7",muted:"#a1a1aa",line:"#343438",soft:"#2a2a30"}:{page:"#fff",card:"#f8f9fb",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
             return React.createElement("div",{style:{height:"100%"},ref:el=>{if(el&&!el.shadowRoot)setRoot(el.attachShadow({mode:"open"}))}},
               root&&createPortal(Component?React.createElement(Component,{api,snapshot:{locale:"zh-CN",slot:"message",theme:{mode:theme,colors},view:{title:"",children:[],data}}}):loadingFallback,root));

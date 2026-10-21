@@ -25,7 +25,6 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
     ],
     [zh ? "消费：Command" : "Consumes: commands", consumes?.commands],
     [zh ? "消费：插槽贡献" : "Consumes: slot contributions", consumes?.slots],
-    [zh ? "消费：宿主交互能力" : "Consumes: host interactions", consumes?.host],
   ] as const;
   const permissions = [...new Set(manifest.permissions)];
   return (
@@ -33,8 +32,8 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
       <h3>{zh ? "能力与权限声明" : "Capabilities and permissions"}</h3>
       <p>
         {zh
-          ? "以下来自插件清单；权限要求不代表已经授权。旧插件未声明的提供/消费关系不会自动推测。工具、技能见下方列表。"
-          : "From the manifest. Required permissions are not current grants. Undeclared legacy relationships are not inferred. Tools and skills are listed below."}
+          ? "以下来自插件清单；权限要求不代表已经授权。工具、技能见下方列表。"
+          : "From the manifest. Required permissions are not current grants. Tools and skills are listed below."}
       </p>
       {groups.map(([title, entries]) => (
         <div key={title}>

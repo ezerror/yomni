@@ -20,6 +20,11 @@ import type {
   PluginSurfaceSnapshot,
   PluginTerminalPort,
 } from "@modera/contracts";
+import {
+  isPublicCommand,
+  publicCommandOperation,
+  isFrontendCommand,
+} from "@modera/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
 import {
@@ -94,6 +99,29 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  registerHostCommands(
+    owner: string,
+    commands: readonly import("@modera/contracts").PluginCommandContribution[],
+  ) {
+    this.plugins.registerHostCommands(owner, commands);
+  }
+  commandOwner(sender: WebContents): string {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
+      throw new Error("Frontend unavailable");
+    return entry.owner;
+  }
+  async executeRegisteredHostCommand(
+    sender: WebContents,
+    id: string,
+    input: unknown,
+    epoch: number,
+  ) {
+    const source = await this.publicCommandSource(sender, epoch);
+    return this.plugins.sourceCommand(source, id, input);
+  }
   private nativePanels = new Map<
     string,
     { parent: BrowserWindow; close(): void }
@@ -2099,6 +2127,10 @@ export class SurfaceService {
     input: unknown,
     epoch: number,
   ) {
+    const source = await this.publicCommandSource(sender, epoch);
+    return this.plugins.publicCall(source, operation, input);
+  }
+  private async publicCommandSource(sender: WebContents, epoch: number) {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
@@ -2139,7 +2171,7 @@ export class SurfaceService {
       `surface:${entry.id}:${epoch}`,
       descriptor?.commands ?? [],
     );
-    return this.plugins.publicCall(source, operation, input);
+    return source;
   }
   async providerCall(
     sender: WebContents,
@@ -2206,6 +2238,16 @@ export class SurfaceService {
     id: string,
     epoch: number,
   ): Promise<boolean> {
+    if (isPublicCommand(id) || isFrontendCommand(id)) {
+      const source = await this.publicCommandSource(sender, epoch);
+      return this.plugins.commandAvailable(
+        source.owner,
+        id,
+        { ...source.context, signal: source.signal },
+        source.request,
+        [id],
+      );
+    }
     const entry = this.workspaceGuest(sender, false);
     entry.publicController ??= new AbortController();
     const lease = entry.panelBinding?.capture(epoch);
@@ -2239,6 +2281,20 @@ export class SurfaceService {
     input: unknown,
     epoch: number,
   ): Promise<unknown> {
+    if (isPublicCommand(id))
+      return this.publicCall(sender, publicCommandOperation(id), input, epoch);
+    const source = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (source && "kind" in source.request) {
+      if (
+        source.parent.isDestroyed() ||
+        sender.isDestroyed() ||
+        epoch !== (source.panelBinding?.epoch ?? 0)
+      )
+        throw new Error("Settings source expired");
+      return this.settingsCommand(sender, id, input);
+    }
     const entry = this.workspaceGuest(sender, false);
     const descriptor = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
@@ -2785,45 +2841,6 @@ export class SurfaceService {
     if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
       throw Error("Unknown plugin surface");
     clipboard.writeText(text);
-  }
-  notification(
-    sender: WebContents,
-    operation: "publish" | "update",
-    input: unknown,
-  ) {
-    const entry = [...this.entries.values()].find(
-      (item) => item.view.webContents === sender,
-    );
-    if (!entry || entry.parent.isDestroyed())
-      throw Error("Unknown plugin surface");
-    const status = this.plugins
-      .list(entry.projectId)
-      .plugins.find((item) => item.manifest.id === entry.owner);
-    if (
-      !status?.effectiveEnabled ||
-      status.state !== "active" ||
-      !status.manifest.permissions.includes("pal.notifications.show")
-    )
-      throw Error("Notification capability unavailable");
-    const service = this.plugins.notifications;
-    if (!service) throw Error("System notifications unavailable");
-    if (operation === "publish")
-      return service.publish(
-        entry.owner,
-        status.manifest.name,
-        input as import("@modera/contracts").NotificationInput,
-        entry.projectId,
-      );
-    const value = input as {
-      id: string;
-      patch: Partial<
-        Pick<
-          import("@modera/contracts").NotificationInput,
-          "title" | "body" | "pending"
-        >
-      >;
-    };
-    return service.update(entry.owner, value.id, value.patch, entry.projectId);
   }
   disposeAll(): void {
     clearInterval(this.watchdog);

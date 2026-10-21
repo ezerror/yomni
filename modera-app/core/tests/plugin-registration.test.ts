@@ -42,7 +42,7 @@ function source() {
     }),
     load: async () =>
       definePlugin((modera) => {
-        modera.commands.register({
+        modera.command.register({
           id: "example.files.read",
           title: "Read",
           readOnly: true,
@@ -280,14 +280,14 @@ describe("registration SDK and bound command host routing", () => {
       },
       load: async () =>
         definePlugin((modera) => {
-          modera.commands.register({
+          modera.command.register({
             id: "example.review.inspect",
             title: "Inspect",
             readOnly: true,
             requiredPermissions: ["pal.fs.read"],
             inputSchema: { type: "object" },
             run: (input, execution) =>
-              execution.commands.execute("example.files.read", input),
+              execution.command.execute("example.files.read", input),
           });
         }),
     });
@@ -358,7 +358,7 @@ describe("registration SDK and bound command host routing", () => {
           },
           load: async () =>
             definePlugin((modera) => {
-              modera.commands.register({
+              modera.command.register({
                 id: `${id}.read`,
                 title: "Read",
                 visibility: "public",
@@ -367,7 +367,7 @@ describe("registration SDK and bound command host routing", () => {
                 inputSchema: { type: "object" },
                 run: (_, execution) => {
                   if (id === "a")
-                    return execution.commands.execute("b.read", {});
+                    return execution.command.execute("b.read", {});
                   signals.push(execution.context.signal);
                   return new Promise<string>((resolve) =>
                     finishes.push(resolve),

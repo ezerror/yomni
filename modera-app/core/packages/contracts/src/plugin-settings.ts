@@ -54,8 +54,6 @@ export type PluginSettingsContribution = SettingsContributionBase &
       }
   );
 export interface PluginSettingsApi {
-  /** Bound to the actual settings page, without a conversation or workspace. */
-  commands?: { execute<T = unknown>(id: string, input: unknown): Promise<T> };
   read(scope?: "global" | "project"): Promise<PluginConfigSnapshot>;
   save(
     revision: number,

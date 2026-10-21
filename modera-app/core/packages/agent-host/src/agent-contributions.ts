@@ -75,7 +75,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     runChangeCommands?: (
       owner: string,
       context: import("@modera/contracts").RunChangesContext,
-    ) => NonNullable<import("@modera/contracts").RunChangesContext["commands"]>,
+    ) => NonNullable<import("@modera/contracts").RunChangesContext["command"]>,
     runChangeScopeSignal?: (owner: string, projectId: string) => AbortSignal,
   ) {
     this.runChanges = new RunChangesRegistry(

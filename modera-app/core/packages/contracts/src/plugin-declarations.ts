@@ -31,16 +31,6 @@ export interface PluginDeclarations {
     readonly capabilities?: readonly (import("./plugin-providers").PluginCapabilityReference & {
       readonly reason: string;
     })[];
-    readonly host?: readonly {
-      readonly id:
-        | "pal.toast"
-        | "pal.message"
-        | "pal.dialog"
-        | "pal.picker"
-        | "pal.tasks"
-        | "pal.notification";
-      readonly reason: string;
-    }[];
     readonly commands?: readonly {
       readonly id: string;
       readonly reason: string;

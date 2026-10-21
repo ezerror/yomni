@@ -263,7 +263,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     });
   uiRequest.mockClear();
   await expect(
-    call("pal.commands.execute", {
+    call("pal.command.execute", {
       id: "files.read",
       input: { path: "test.txt" },
     }),
@@ -273,7 +273,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     JSON.stringify({ path: "D:/b" }),
   );
   await expect(
-    call("pal.commands.execute", { id: "review.inspect", input: {} }),
+    call("pal.command.execute", { id: "review.inspect", input: {} }),
   ).rejects.toThrow("not admitted");
   await expect(
     call("slots", {
@@ -298,11 +298,11 @@ it("host panels bind commands and slot requests to their instance and revoke pen
   await call("suspend");
   expect(signal.aborted).toBe(true);
   await expect(
-    call("pal.commands.execute", { id: "files.read", input: {} }),
+    call("pal.command.execute", { id: "files.read", input: {} }),
   ).rejects.toThrow("inactive");
   await call("resume");
   await expect(
-    call("pal.commands.execute", { id: "files.read", input: {} }),
+    call("pal.command.execute", { id: "files.read", input: {} }),
   ).resolves.toBe("done");
   await call("close");
   await expect(call("resume")).rejects.toThrow("closed");

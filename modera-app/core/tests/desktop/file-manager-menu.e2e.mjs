@@ -126,7 +126,7 @@ try {
         subscribe: () => () => {},
         retain: async () => {},
       },
-      commands: { execute: async () => ({ root: "fixture" }) },
+      command: { execute: async () => ({ root: "fixture" }) },
       ui: { slots: { items: async () => [], execute: async () => null } },
       snapshot: async () => ({
         locale: "zh-CN",

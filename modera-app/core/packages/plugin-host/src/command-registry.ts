@@ -110,7 +110,9 @@ export class CommandRegistry {
       if (
         !command ||
         typeof command.id !== "string" ||
-        !command.id.startsWith(owner + ".") ||
+        (host
+          ? !isHostNamespace(command.id)
+          : !command.id.startsWith(owner + ".")) ||
         command.id.length > 100 ||
         ids.has(command.id) ||
         this.entries.has(command.id) ||

@@ -6,6 +6,8 @@ import {
   CLIPBOARD_COMMAND_DEFINITIONS,
   RESOURCE_COMMAND_DEFINITIONS,
   CONNECTION_TASK_COMMAND_DEFINITIONS,
+  PUBLIC_COMMAND_DEFINITIONS,
+  FRONTEND_COMMAND_DEFINITIONS,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
 } from "@modera/contracts";
@@ -498,6 +500,8 @@ export function parsePluginManifest(input: unknown): PluginManifest {
           ...CLIPBOARD_COMMAND_DEFINITIONS,
           ...RESOURCE_COMMAND_DEFINITIONS,
           ...CONNECTION_TASK_COMMAND_DEFINITIONS,
+          ...PUBLIC_COMMAND_DEFINITIONS,
+          ...FRONTEND_COMMAND_DEFINITIONS,
         ].find((d) => d.id === c.id)?.requiredPermissions ?? [],
     );
     const categories: NonNullable<PluginManifest["contributions"]>[number][] =

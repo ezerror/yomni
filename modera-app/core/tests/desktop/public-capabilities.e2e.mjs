@@ -25,14 +25,40 @@ await writeFile(
     declarations: {
       provides: { ui: [{ id: id + ".panel", slot: "pal.ui.panel" }] },
       consumes: {
-        host: [
-          "pal.toast",
-          "pal.message",
-          "pal.dialog",
-          "pal.picker",
-          "pal.tasks",
-        ].map((id) => ({ id, reason: "公共层回归验证" })),
-        commands: [{ id: "pal.fs.read", reason: "验证正式命令任务" }],
+        commands: [
+          { id: "pal.fs.read", reason: "Test command task" },
+          { id: "pal.toast.show", reason: "Public interaction test" },
+          {
+            id: "pal.host.interaction.close",
+            reason: "Public interaction test",
+          },
+          {
+            id: "pal.host.interaction.list",
+            reason: "Public interaction test",
+          },
+          {
+            id: "pal.host.interaction.respond",
+            reason: "Public interaction test",
+          },
+          {
+            id: "pal.host.interaction.action",
+            reason: "Public interaction test",
+          },
+          { id: "pal.message.show", reason: "Public interaction test" },
+          { id: "pal.message.update", reason: "Public interaction test" },
+          { id: "pal.notification.publish", reason: "Public interaction test" },
+          { id: "pal.notification.update", reason: "Public interaction test" },
+          { id: "pal.dialog.alert", reason: "Public interaction test" },
+          { id: "pal.dialog.confirm", reason: "Public interaction test" },
+          { id: "pal.dialog.prompt", reason: "Public interaction test" },
+          { id: "pal.picker.directory", reason: "Public interaction test" },
+          { id: "pal.picker.files", reason: "Public interaction test" },
+          { id: "pal.tasks.submit", reason: "Public interaction test" },
+          { id: "pal.tasks.list", reason: "Public interaction test" },
+          { id: "pal.tasks.snapshot", reason: "Public interaction test" },
+          { id: "pal.tasks.cancel", reason: "Public interaction test" },
+          { id: "pal.tasks.result", reason: "Public interaction test" },
+        ],
       },
     },
   }),
@@ -218,7 +244,7 @@ try {
     ),
   ).toBe("succeeded");
   await execute(
-    'window.cancelledAnswer="pending";palPlugin.dialog.confirm({title:"等待取消"}).then(value=>window.cancelledAnswer=value);true',
+    'window.cancelledAnswer="pending";palPlugin.dialog.confirm({title:"等待取消"}).then(value=>window.cancelledAnswer=value,()=>window.cancelledAnswer="cancelled");true',
   );
   await expect
     .poll(() => execute('!!document.querySelector("dialog[open]")'))
@@ -227,7 +253,8 @@ try {
     (surface) => window.modera.surfaces.suspendPanel(surface),
     surface,
   );
-  await expect.poll(() => execute("window.cancelledAnswer")).toBe(false);
+  await expect.poll(() => execute("window.cancelledAnswer")).toBe("cancelled");
+  await expect.poll(() => execute('document.querySelectorAll("dialog[open]").length')).toBe(0);
   expect(errors).toEqual([]);
   await page.screenshot({ path: join(artifacts, "public-layer.png") });
   await writeFile(
@@ -255,6 +282,21 @@ try {
   console.log(`Public capability desktop checks passed: ${artifacts}`);
 } catch (error) {
   try {
+    await writeFile(
+      join(artifacts, "guest-diagnostics.json"),
+      JSON.stringify(
+        await app.evaluate(async ({ webContents }) => {
+          const guest = webContents
+            .getAllWebContents()
+            .find((item) => item.getURL().startsWith("df-plugin-ui://"));
+          return guest?.executeJavaScript(
+            `(async()=>({html:document.body.innerHTML,list:await palPlugin.command.execute("pal.host.interaction.list",{}).catch(e=>String(e))}))()`,
+          );
+        }),
+        null,
+        2,
+      ),
+    );
     const page = app.windows().find((p) => !p.url().endsWith("#account"));
     await page?.screenshot({ path: join(artifacts, "failure.png") });
     await writeFile(

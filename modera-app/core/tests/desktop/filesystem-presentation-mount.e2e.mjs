@@ -36,7 +36,7 @@ const harness = await build({
   const root = createRoot(container);
   window.listeners = []; window.calls = [];
   window.makeApi = (label, wait = false) => ({ signal: new AbortController().signal,
-    commands: { execute: async (id, input) => {
+    command: { execute: async (id, input) => {
       window.calls.push({id, input});
       if (wait) await new Promise(done => { window.release = done; });
       return {title:"文件变更", data:{status:"applied", path:label, before:"old", after:"new", changes:[{path:label,before:"old",after:"new"}]}};

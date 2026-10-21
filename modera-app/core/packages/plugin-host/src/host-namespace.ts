@@ -6,5 +6,12 @@ export function isHostNamespace(owner: string): boolean {
     "pal.process",
     "pal.clipboard",
     "pal.files",
+    "pal.toast",
+    "pal.message",
+    "pal.dialog",
+    "pal.picker",
+    "pal.tasks",
+    "pal.notification",
+    "pal.frontend",
   ].some((root) => owner === root || owner.startsWith(root + "."));
 }

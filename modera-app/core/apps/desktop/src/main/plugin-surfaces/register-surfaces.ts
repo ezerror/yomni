@@ -1,4 +1,9 @@
 import { slotRequestSchema } from "@modera/plugin-host";
+import {
+  FRONTEND_COMMAND_DEFINITIONS,
+  isFrontendCommand,
+} from "@modera/contracts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { registerPanelMenu } from "./panel-menu";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
@@ -16,10 +21,42 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  const commandHandlers = new Map<
+    string,
+    Parameters<typeof ipcMain.handle>[1]
+  >();
+  const sources = new AsyncLocalStorage<{
+    id: string;
+    owner: string;
+    event: Electron.IpcMainInvokeEvent;
+  }>();
+  service.registerHostCommands(
+    "pal.host.frontend",
+    FRONTEND_COMMAND_DEFINITIONS.map((definition) => ({
+      ...definition,
+      run: (input, execution) => {
+        const source = sources.getStore();
+        if (
+          !source ||
+          source.id !== definition.id ||
+          source.owner !== execution.callers?.at(-1)
+        )
+          throw new Error("Guest command source unavailable");
+        const handler = commandHandlers.get(definition.id);
+        if (!handler) throw new Error("Guest command unavailable");
+        return handler(source.event, ...(input as { args: unknown[] }).args);
+      },
+    })),
+  );
   const handle: typeof ipcMain.handle = (channel, listener) => {
+    if (isFrontendCommand(channel)) {
+      commandHandlers.set(channel, listener);
+      return;
+    }
     ipcMain.handle(channel, (event, ...args) => {
       if (
-        channel.startsWith("pal.frontend.") &&
+        (channel.startsWith("pal.frontend.") ||
+          channel.startsWith("pal.command.")) &&
         channel !== "pal.frontend.ready"
       )
         service.assertGuestActive(event.sender);
@@ -35,19 +72,6 @@ export function registerSurfaces(service: SurfaceService): void {
       .strict()
       .parse(raw);
     service.resolvePageScope(event.sender, value.requestId, value.sessionId);
-  });
-  handle("pal.frontend.public", (event, raw: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    const v = z
-      .object({
-        operation: z.string().max(60),
-        input: z.unknown(),
-        epoch: z.number().int().nonnegative(),
-      })
-      .strict()
-      .parse(raw);
-    return service.publicCall(event.sender, v.operation, v.input, v.epoch);
   });
   handle("pal.frontend.slots", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
@@ -78,7 +102,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(raw);
     return service.providerCall(event.sender, value, value.epoch);
   });
-  handle("pal.commands.isAvailable", (event, raw: unknown) => {
+  handle("pal.command.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = z
@@ -90,7 +114,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(raw);
     return service.commandAvailable(event.sender, value.id, value.epoch);
   });
-  handle("pal.commands.execute", (event, raw: unknown) => {
+  handle("pal.command.execute", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -101,6 +125,17 @@ export function registerSurfaces(service: SurfaceService): void {
       })
       .strict()
       .parse(raw);
+    if (isFrontendCommand(input.id))
+      return sources.run(
+        { id: input.id, owner: service.commandOwner(event.sender), event },
+        () =>
+          service.executeRegisteredHostCommand(
+            event.sender,
+            input.id,
+            input.input,
+            input.epoch,
+          ),
+      );
     return service.executeCommand(
       event.sender,
       input.id,
@@ -380,21 +415,6 @@ export function registerSurfaces(service: SurfaceService): void {
       );
     },
   );
-  handle("pal.frontend.notification", (event, operation, input) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw Error("Top frame required");
-    const op = z.enum(["publish", "update"]).parse(operation);
-    return service.notification(
-      event.sender,
-      op,
-      op === "update"
-        ? z
-            .object({ id: z.string().uuid(), patch: z.record(z.unknown()) })
-            .strict()
-            .parse(input)
-        : input,
-    );
-  });
   handle("pal.frontend.copy-text", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw Error("Top frame required");
@@ -520,15 +540,6 @@ export function registerSurfaces(service: SurfaceService): void {
       undefined,
       z.number().int().nonnegative().parse(epoch),
     );
-  });
-  handle("pal.settings.commands.execute", (event, raw: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    const call = z
-      .object({ id: z.string().min(1).max(120), input: z.unknown() })
-      .strict()
-      .parse(raw);
-    return service.settingsCommand(event.sender, call.id, call.input);
   });
   handle(
     "pal.frontend.settings",

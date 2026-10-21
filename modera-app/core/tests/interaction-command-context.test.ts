@@ -35,7 +35,7 @@ async function fixture() {
       activate: (host) =>
         interaction({
           ...host,
-          commands: backendCommandClient({
+          command: backendCommandClient({
             owner: manifest.id,
             activation: host.signal,
             registry: runtime.commands,

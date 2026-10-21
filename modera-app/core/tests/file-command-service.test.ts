@@ -495,7 +495,7 @@ it("cannot borrow a provider's wider file grant through a cross-plugin command",
         requiredPermissions: ["pal.fs.read"],
         inputSchema: { type: "object" },
         run: (input, execution) =>
-          execution.commands.execute("pal.fs.read", input),
+          execution.command.execute("pal.fs.read", input),
       },
     ],
     new AbortController().signal,

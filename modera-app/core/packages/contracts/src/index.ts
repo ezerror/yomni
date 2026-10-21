@@ -5,6 +5,8 @@ export * from "./host-result";
 export * from "./operation-errors";
 export * from "./plugin-market";
 export * from "./plugin-package";
+export * from "./public-commands";
+export * from "./frontend-commands";
 export * from "./plugin-config";
 export * from "./plugin-settings";
 export * from "./plugin-local-data";

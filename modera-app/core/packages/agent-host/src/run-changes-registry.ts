@@ -17,7 +17,7 @@ export class RunChangesRegistry {
     private readonly commands?: (
       owner: string,
       context: RunChangesContext,
-    ) => NonNullable<RunChangesContext["commands"]>,
+    ) => NonNullable<RunChangesContext["command"]>,
     private readonly scopeSignal?: (
       owner: string,
       projectId: string,
@@ -65,7 +65,7 @@ export class RunChangesRegistry {
               ...context,
               signal,
               ...(this.commands
-                ? { commands: this.commands(owner, { ...context, signal }) }
+                ? { command: this.commands(owner, { ...context, signal }) }
                 : {}),
             }),
           );
