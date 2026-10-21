@@ -1,4 +1,4 @@
-import manifest from "../plugin.json";
+import manifest from "../pal-manifest.json";
 import { definePlugin } from "@pal/plugin-sdk";
 import type {
   ToolContext,

@@ -4,14 +4,14 @@
   "type": "module",
   "license": "MIT",
   "files": [
-    "plugin.json",
+    "pal-manifest.json",
     "dist",
     "LICENSE"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
-    "release": "pal-plugin release . --publish",
+    "release": "npm publish",
     "dev": "node tools/pal-dev.mjs",
     "test": "node tools/test.mjs",
     "typecheck": "node ../../modera/modera-app/node_modules/typescript/bin/tsc --noEmit"
@@ -21,5 +21,13 @@
     "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
     "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
     "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz"
-  }
+  },
+  "pal": {
+    "id": "pal.voice-input",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Offline speech recognition with an on-demand SenseVoice CPU model."
 }
