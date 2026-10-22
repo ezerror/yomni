@@ -43,7 +43,6 @@
   },
   "settings": {
     "title": "Image generation",
-    "group": "connections",
     "frontend": "settings",
     "locales": {
       "zh-CN": {
