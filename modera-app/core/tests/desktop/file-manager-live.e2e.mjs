@@ -10,9 +10,13 @@ await cp(
   join(data, "plugins/file-manager/dist"),
   { recursive: true },
 );
-await cp(
-  resolve("../../plugins/pal-file-manager/plugin.json"),
-  join(data, "plugins/file-manager/plugin.json"),
+await Promise.all(
+  ["package.json", "pal-manifest.json"].map((file) =>
+    cp(
+      resolve(`../../plugins/pal-file-manager/${file}`),
+      join(data, `plugins/file-manager/${file}`),
+    ),
+  ),
 );
 await mkdir(join(data, "project"));
 await writeFile(join(data, "project/a.txt"), "fixture");

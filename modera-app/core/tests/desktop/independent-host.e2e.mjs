@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,17 +8,14 @@ const root = await mkdtemp(join(tmpdir(), "modera-independent-host-"));
 const plugins = join(root, "arbitrary plugin collection");
 const fixture = join(plugins, "fixture");
 await mkdir(fixture, { recursive: true });
-await writeFile(
-  join(fixture, "plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "test.independent",
-    name: "Independent fixture",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: [],
-  }),
-);
+await writePluginPackage(join(fixture), {
+  apiVersion: 1,
+  id: "test.independent",
+  name: "Independent fixture",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: [],
+});
 await writeFile(
   join(fixture, "index.cjs"),
   "exports.activate = async () => ({});\n",

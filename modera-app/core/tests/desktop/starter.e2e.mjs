@@ -6,10 +6,8 @@ import { resolve, join } from "node:path";
 const directory = resolve(
   process.argv[2] || "artifacts/modera-split/verified-plugin",
 );
-const packages = join(directory, "release/plugin-market");
-const file = (await readdir(packages)).find((name) =>
-  name.endsWith(".moderax"),
-);
+const packages = join(directory, "release/plugin-npm");
+const file = (await readdir(packages)).find((name) => name.endsWith(".tgz"));
 if (!file) throw new Error("Build and pack the generated starter first");
 const data = await mkdtemp(join(tmpdir(), "modera-starter-"));
 const evidence = resolve(

@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
@@ -8,24 +9,33 @@ import assert from "node:assert/strict";
 const data = await mkdtemp(join(tmpdir(), "modera-notifications-e2e-"));
 const fixture = join(data, "plugins", "notice");
 await mkdir(join(fixture, "ui"), { recursive: true });
-await writeFile(
-  join(fixture, "plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "test.notices",
-    name: "Test notices",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: ["pal.notifications.show"],
-    extensions: ["pal.ui.panel"],
-    frontends: { panel: { root: "ui", entry: "index.html" } },
-  }),
-);
+await writePluginPackage(join(fixture), {
+  apiVersion: 1,
+  id: "test.notices",
+  name: "Test notices",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: ["pal.notifications.show"],
+  declarations: {
+    provides: { ui: [{ id: "test.notices.panel", slot: "pal.ui.panel" }] },
+    consumes: {
+      commands: [
+        {
+          id: "pal.notification.publish",
+          reason: "Publish test notifications",
+        },
+        { id: "pal.notification.update", reason: "Settle test notifications" },
+      ],
+    },
+  },
+  extensions: ["pal.ui.panel"],
+  frontends: { panel: { root: "ui", entry: "index.html" } },
+});
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async function(host) {
     const interaction = await require(${JSON.stringify(bundledPluginPath("interaction/dist/index.cjs"))}).activate(host);
-    return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
+    return { ui: [{ id:'test.notices.panel', slot:'pal.ui.panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
       async act(action,context) {
         if(action.id==='publish') await host.public(context).notification.publish(JSON.parse(action.value));
         else if(action.id==='ask') void interaction.tools[0].execute({question:'Which output would you like?',options:['Markdown','HTML'],multiple:true},{...context,toolCallId:'e2e-question',runId:'e2e-run'})

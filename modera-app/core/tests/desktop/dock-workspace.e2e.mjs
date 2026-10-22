@@ -51,7 +51,7 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.git", "modera.database", "pal.notifications"]) {
+    for (const id of ["pal.git", "pal.notifications"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,

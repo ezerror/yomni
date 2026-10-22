@@ -95,7 +95,7 @@ window.ready=true;
                 : args.path === "react-i18next"
                   ? 'export const useTranslation=()=>({i18n:{language:"en"},t:(key,vars={})=>({"review.summary.single":"Edited "+vars.file,"review.summary.edited":"Edited "+vars.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes","review.summary.more":"Show "+vars.count+" more "+(vars.count===1?"file":"files"),"review.summary.collapse":"Collapse files"}[key]??key)});'
                   : args.path.endsWith("PluginUiProvider")
-                    ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"panel"}]});'
+                    ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"pal.ui.panel"}]});'
                     : "export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});",
         }));
       },

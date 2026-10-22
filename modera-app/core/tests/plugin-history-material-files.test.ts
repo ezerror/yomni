@@ -8,7 +8,7 @@ import { AttachmentService } from "../apps/desktop/src/main/extensions/attachmen
 import { PluginHistoryService } from "../apps/desktop/src/main/services/plugin-history-service";
 import { makeDocx, makePdf } from "./attachment-files";
 
-const scope = { owner: "modera.canvas", projectId: "project" };
+const scope = { owner: "example.materials", projectId: "project" };
 const context = {
   projectId: scope.projectId,
   sessionId: "current",

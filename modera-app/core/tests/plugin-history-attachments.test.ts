@@ -126,12 +126,12 @@ test("independent materials require host-bound ownership and keep project, cance
   );
   expect(extractMaterial).not.toHaveBeenCalled();
   const result = (await history.executeOwned(
-    "modera.canvas",
+    "example.materials",
     material,
     context,
   )) as { text: string; revision: string };
   expect(extractMaterial).toHaveBeenCalledWith(
-    { owner: "modera.canvas", projectId: "project" },
+    { owner: "example.materials", projectId: "project" },
     attachmentId,
     context.signal,
   );
@@ -139,25 +139,25 @@ test("independent materials require host-bound ownership and keep project, cance
   expect(result.revision).toBe("raw-source-hash");
   expect(
     await history.executeOwned(
-      "modera.canvas",
+      "example.materials",
       { ...material, mode: "metadata" },
       context,
     ),
   ).toEqual(attachment);
   expect(resolveMaterials).toHaveBeenCalledWith(
-    { owner: "modera.canvas", projectId: "project" },
+    { owner: "example.materials", projectId: "project" },
     [attachmentId],
   );
   expect(extractMaterial).toHaveBeenCalledOnce();
   await expect(
     history.executeOwned(
-      "modera.canvas",
+      "example.materials",
       { ...material, owner: "foreign" } as typeof material,
       context,
     ),
   ).rejects.toThrow();
   await expect(
-    history.executeOwned("modera.canvas", material, {
+    history.executeOwned("example.materials", material, {
       ...context,
       projectId: "",
     }),
@@ -165,7 +165,7 @@ test("independent materials require host-bound ownership and keep project, cance
   const controller = new AbortController();
   controller.abort();
   await expect(
-    history.executeOwned("modera.canvas", material, {
+    history.executeOwned("example.materials", material, {
       ...context,
       signal: controller.signal,
     }),
@@ -174,6 +174,6 @@ test("independent materials require host-bound ownership and keep project, cance
     throw new Error("Material source unavailable");
   });
   await expect(
-    history.executeOwned("modera.canvas", material, context),
+    history.executeOwned("example.materials", material, context),
   ).rejects.toThrow("source unavailable");
 });

@@ -38,7 +38,11 @@ await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
 if (process.env.PAL_TEST_REVIEW_DIRECTORY) {
   const source = resolve(process.env.PAL_TEST_REVIEW_DIRECTORY);
-  await cp(join(source, "plugin.json"), join(data, "plugins/git/plugin.json"));
+  await Promise.all(
+    ["package.json", "pal-manifest.json"].map((file) =>
+      cp(join(source, `${file}`), join(data, `plugins/git/${file}`)),
+    ),
+  );
   await cp(join(source, "dist"), join(data, "plugins/git/dist"), {
     recursive: true,
   });
@@ -284,8 +288,12 @@ try {
     );
   }
   const fileTimes = [];
-  const fileList = host.getByRole("button", {name: /^(文件列表|File list)$/, exact:true});
-  if (await fileList.getAttribute("aria-pressed") !== "true") await fileList.click();
+  const fileList = host.getByRole("button", {
+    name: /^(文件列表|File list)$/,
+    exact: true,
+  });
+  if ((await fileList.getAttribute("aria-pressed")) !== "true")
+    await fileList.click();
   for (let index = 0; index < 8; index++) {
     const path = `file-${index % 2 ? 0 : 1}.js`;
     const item = host

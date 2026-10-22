@@ -27,7 +27,7 @@ describe("plugin manifest", () => {
       parsePluginManifest({ ...base, id: "pal.host.sessions" }),
     ).toThrow("id");
   });
-  it("accepts a portable settings group and rejects unknown groups", () => {
+  it("accepts current settings fields and rejects the removed group field", () => {
     const base = {
       apiVersion: 1,
       id: "example.settings",
@@ -37,18 +37,19 @@ describe("plugin manifest", () => {
       permissions: [],
       frontends: { settings: { root: "dist/ui", entry: "index.html" } },
     };
-    expect(
-      parsePluginManifest({
-        ...base,
-        settings: { title: "Usage", frontend: "settings", group: "statistics" },
-      }).settings?.group,
-    ).toBe("statistics");
-    expect(() =>
-      parsePluginManifest({
-        ...base,
-        settings: { title: "Usage", frontend: "settings", group: "special" },
-      }),
-    ).toThrow();
+    const settings = {
+      title: "Usage",
+      frontend: "settings",
+      width: "wide",
+      waitForReady: true,
+    };
+    expect(parsePluginManifest({ ...base, settings }).settings).toEqual(
+      settings,
+    );
+    for (const group of ["workspace", "connections", "statistics", "special"])
+      expect(() =>
+        parsePluginManifest({ ...base, settings: { ...settings, group } }),
+      ).toThrow();
   });
   it("allows host-injected settings only for plugins with an approved injection", () => {
     const manifest = {

@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -54,15 +55,20 @@ try {
       activationScope: "global",
       main: "index.cjs",
       permissions: [],
+      declarations: {
+        provides: {
+          ui: [{ id: "example.development.panel", slot: "pal.ui.panel" }],
+        },
+      },
       extensions: ["pal.ui.panel"],
       frontends: { main: { root: "ui", entry: "index.html" } },
     };
-    await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));
+    await writePluginPackage(join(directory), manifest);
     await writeFile(
       join(directory, "index.cjs"),
       broken
         ? "exports.activate = () => { throw new Error('broken activation'); };"
-        : `exports.activate = () => ({ui:[{id:'example.development.panel',slot:'panel',frontend:'main',launcher:{title:'Development panel',icon:'box'},requiredPermissions:[],render:async()=>({title:'Development panel',children:[],data:{revision:'${name}'}})}]});`,
+        : `exports.activate = () => ({ui:[{id:'example.development.panel',slot:'pal.ui.panel',frontend:'main',launcher:{title:'Development panel',icon:'box'},requiredPermissions:[],render:async()=>({title:'Development panel',children:[],data:{revision:'${name}'}})}]});`,
     );
     await writeFile(
       join(directory, "ui/index.html"),

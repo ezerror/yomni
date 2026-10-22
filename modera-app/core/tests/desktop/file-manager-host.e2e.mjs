@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { _electron as electron, expect } from "@playwright/test";
@@ -92,43 +93,93 @@ for (const name of ["file-manager", "filesystem"]) {
 }
 if (process.env.PAL_TEST_FILE_MANAGER_DIRECTORY) {
   const source = resolve(process.env.PAL_TEST_FILE_MANAGER_DIRECTORY);
-  await cp(
-    join(source, "plugin.json"),
-    join(data, "plugins/file-manager/plugin.json"),
+  await Promise.all(
+    ["package.json", "pal-manifest.json"].map((file) =>
+      cp(join(source, `${file}`), join(data, `plugins/file-manager/${file}`)),
+    ),
   );
   await cp(join(source, "dist"), join(data, "plugins/file-manager/dist"), {
     recursive: true,
   });
 }
 await mkdir(join(data, "plugins/review"));
-await writeFile(
-  join(data, "plugins/review/plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "example.review-fixture",
-    name: "Review fixture",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: ["pal.fs.read"],
-    contributions: ["commands", "slotContributions"],
-    requiresHost: { "pal.plugin.slots": 1 },
-    hostRenderers: {
-      floating: { root: "ui", entry: "floating.js" },
-      bad: { root: "ui", entry: "bad.js" },
+const inspectionCommand = {
+  id: "example.review-fixture.inspect",
+  title: "Inspect",
+  readOnly: true,
+  requiredPermissions: ["pal.fs.read"],
+  inputSchema: {
+    type: "object",
+    properties: { relativePath: { type: "string" } },
+    required: ["relativePath"],
+    additionalProperties: false,
+  },
+};
+const inspectionSlots = [
+  {
+    id: "example.review-fixture.isolated-item",
+    target: { slot: "example.slot-demo.menu", version: 1 },
+    commands: [inspectionCommand.id],
+    content: {
+      title: "检查隔离页面文件",
+      command: inspectionCommand.id,
+      input: { relativePath: { from: "context", path: "file.relativePath" } },
     },
-  }),
-);
+  },
+  ...Array.from({ length: 55 }, (_, i) => ({
+    id: "example.review-fixture.item" + String(i).padStart(2, "0"),
+    target: { slot: "pal.file-manager.ui.file.menu", version: 1 },
+    commands: [inspectionCommand.id],
+    content: {
+      title: "检查文件 " + i,
+      command: inspectionCommand.id,
+      input: { relativePath: { from: "context", path: "file.relativePath" } },
+    },
+  })),
+  {
+    id: "example.review-fixture.ball",
+    target: { slot: "example.slot-demo.widgets", version: 1 },
+    commands: [inspectionCommand.id],
+    content: {
+      component: { module: "floating", export: "default" },
+      props: { api: "cannot override host api" },
+    },
+  },
+  {
+    id: "example.review-fixture.bad",
+    target: { slot: "example.slot-demo.widgets", version: 1 },
+    content: { component: { module: "bad", export: "default" }, props: {} },
+  },
+];
+await writePluginPackage(join(data, "plugins/review/"), {
+  apiVersion: 1,
+  id: "example.review-fixture",
+  name: "Review fixture",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: ["pal.fs.read"],
+  contributions: ["commands", "slotContributions"],
+  declarations: {
+    provides: { commands: [inspectionCommand] },
+    consumes: {
+      commands: [
+        { id: "pal.file-manager.read", reason: "Inspect the selected file" },
+      ],
+      slots: inspectionSlots,
+    },
+  },
+  requiresHost: { "pal.plugin.slots": 1 },
+  hostRenderers: {
+    floating: { root: "ui", entry: "floating.js" },
+    bad: { root: "ui", entry: "bad.js" },
+  },
+});
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["pal.fs.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.command.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
-  slotContributions: [
-    {id:"example.review-fixture.isolated-item",target:{slot:"example.slot-demo.menu",version:1},commands:["example.review-fixture.inspect"],content:{title:"检查隔离页面文件",command:"example.review-fixture.inspect",input:{relativePath:{from:"context",path:"file.relativePath"}}}},
-    ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "pal.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
-    {id: "example.review-fixture.ball", target: {slot: "example.slot-demo.widgets", version: 1}, commands: ["example.review-fixture.inspect"], content: {component: {module: "floating", export: "default"}, props: {api: "cannot override host api"}}},
-    {id: "example.review-fixture.bad", target: {slot: "example.slot-demo.widgets", version: 1}, content: {component: {module: "bad", export: "default"}, props: {}}},
-  ]
-});`,
+    commands:[{...${JSON.stringify(inspectionCommand)},run:async(input,execution)=>({selected:input.relativePath,root:execution.context.workspacePath,project:execution.context.projectId,content:(await execution.command.execute("pal.file-manager.read",{path:input.relativePath})).result.content})}],
+    slotContributions:${JSON.stringify(inspectionSlots)}
+  });`,
 );
 await mkdir(join(data, "plugins/review/ui"), { recursive: true });
 await writeFile(
@@ -140,25 +191,43 @@ await writeFile(
   `export default function Bad(){throw new Error("Intentional test widget failure");}`,
 );
 await mkdir(join(data, "plugins/slot-demo/ui"), { recursive: true });
-await writeFile(
-  join(data, "plugins/slot-demo/plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "example.slot-demo",
-    name: "Slot demo",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: ["pal.fs.read"],
-    contributions: ["slots"],
-    extensions: ["pal.ui.panel"],
-    requiresHost: { "pal.plugin.slots": 1, "pal.plugin.hostPanel": 1 },
-    frontends: { isolated: { root: "isolated", entry: "index.html" } },
-    hostRenderers: { main: { root: "ui", entry: "main.js" } },
-  }),
-);
+const demoSlots = [
+  {
+    id: "example.slot-demo.widgets",
+    version: 1,
+    kind: { id: "pal.ui.floating-widget", version: 1 },
+  },
+  {
+    id: "example.slot-demo.menu",
+    version: 1,
+    kind: { id: "pal.ui.file.menu", version: 1 },
+  },
+];
+await writePluginPackage(join(data, "plugins/slot-demo/"), {
+  apiVersion: 1,
+  id: "example.slot-demo",
+  name: "Slot demo",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: ["pal.fs.read"],
+  contributions: ["slots"],
+  declarations: {
+    provides: {
+      slots: demoSlots,
+      ui: [
+        { id: "example.slot-demo.isolated", slot: "pal.ui.panel" },
+        { id: "example.slot-demo.panel", slot: "pal.ui.panel" },
+      ],
+    },
+  },
+  extensions: ["pal.ui.panel"],
+  requiresHost: { "pal.plugin.slots": 1, "pal.plugin.hostPanel": 1 },
+  frontends: { isolated: { root: "isolated", entry: "index.html" } },
+  hostRenderers: { main: { root: "ui", entry: "main.js" } },
+});
 await writeFile(
   join(data, "plugins/slot-demo/index.cjs"),
-  `exports.activate=async()=>({slots:[{id:"example.slot-demo.widgets",version:1,kind:{id:"pal.ui.floating-widget",version:1}},{id:"example.slot-demo.menu",version:1,kind:{id:"pal.ui.file.menu",version:1}}],ui:[{id:"example.slot-demo.isolated",slot:"panel",scope:"project",frontend:"isolated",requiredPermissions:["pal.fs.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"panel",scope:"project",hostRenderer:"main",requiredPermissions:["pal.fs.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
+  `exports.activate=async()=>({slots:${JSON.stringify(demoSlots)},ui:[{id:"example.slot-demo.isolated",slot:"pal.ui.panel",scope:"project",frontend:"isolated",requiredPermissions:["pal.fs.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"pal.ui.panel",scope:"project",hostRenderer:"main",requiredPermissions:["pal.fs.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
 );
 await mkdir(join(data, "plugins/slot-demo/isolated"), { recursive: true });
 await writeFile(
@@ -173,29 +242,26 @@ await writeFile(
 );
 const require = createRequire(import.meta.url);
 await mkdir(join(data, "plugins/fs-preview/ui"), { recursive: true });
-await writeFile(
-  join(data, "plugins/fs-preview/plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "example.fs-preview",
-    name: "文件授权预览",
-    version: "1.0.0",
-    lightweight: { frontend: "main" },
-    frontends: { main: { root: "ui", entry: "index.html" } },
-    extensions: ["pal.ui.panel"],
-    declarations: {
-      provides: {
-        ui: [{ id: "example.fs-preview.panel", slot: "pal.ui.panel" }],
-      },
-      consumes: {
-        commands: [
-          { id: "pal.fs.read", reason: "预览授权文件" },
-          { id: "pal.fs.write", reason: "保存授权文件" },
-        ],
-      },
+await writePluginPackage(join(data, "plugins/fs-preview/"), {
+  apiVersion: 1,
+  id: "example.fs-preview",
+  name: "文件授权预览",
+  version: "1.0.0",
+  lightweight: { frontend: "main" },
+  frontends: { main: { root: "ui", entry: "index.html" } },
+  extensions: ["pal.ui.panel"],
+  declarations: {
+    provides: {
+      ui: [{ id: "example.fs-preview.panel", slot: "pal.ui.panel" }],
     },
-  }),
-);
+    consumes: {
+      commands: [
+        { id: "pal.fs.read", reason: "预览授权文件" },
+        { id: "pal.fs.write", reason: "保存授权文件" },
+      ],
+    },
+  },
+});
 await writeFile(
   join(data, "plugins/fs-preview/ui/index.html"),
   '<!doctype html><html><body><output id="fs-status">loading</output><script src="./panel.js"></script></body></html>',

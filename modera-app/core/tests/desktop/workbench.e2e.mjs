@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,24 +8,29 @@ import assert from "node:assert/strict";
 const data = await mkdtemp(join(tmpdir(), "modera-workbench-"));
 const fixture = join(data, "plugins", "workbench");
 await mkdir(join(fixture, "ui"), { recursive: true });
-await writeFile(
-  join(fixture, "plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "test.workbench",
-    name: "Workbench fixture",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: [],
-    extensions: ["pal.ui.workbench"],
-    frontends: { page: { root: "ui", entry: "index.html" } },
-  }),
-);
+await writePluginPackage(join(fixture), {
+  apiVersion: 1,
+  id: "test.workbench",
+  name: "Workbench fixture",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: [],
+  declarations: {
+    provides: {
+      ui: [
+        { id: "test.workbench.tasks", slot: "pal.ui.workbench" },
+        { id: "test.workbench.page", slot: "pal.ui.workbench" },
+      ],
+    },
+  },
+  extensions: ["pal.ui.workbench"],
+  frontends: { page: { root: "ui", entry: "index.html" } },
+});
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async () => ({ ui: [
-  { id: 'test.workbench.tasks', slot: 'workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
-  { id: 'test.workbench.page', slot: 'workbench', frontend: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
+  { id: 'test.workbench.tasks', slot: 'pal.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
+  { id: 'test.workbench.page', slot: 'pal.ui.workbench', frontend: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
 ] });`,
 );
 await writeFile(

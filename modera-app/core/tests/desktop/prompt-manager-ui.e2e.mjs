@@ -21,12 +21,12 @@ const blocks = [
   {
     owner: "pal.search",
     id: "tool-guidance",
-    source: "plugin.json",
+    source: "pal-manifest.json",
     kind: "guidance",
     text: "先搜索相关代码，再读取必要的文件。引用具体路径，避免猜测。",
   },
   {
-    owner: "modera.instructions",
+    owner: "example.instructions",
     id: "AGENTS.md",
     source: "AGENTS.md",
     kind: "project",
@@ -107,7 +107,7 @@ try {
             projectId: "project-one",
             pluginNames: {
               "pal.default-agent": "默认智能体",
-              "modera.instructions": "项目约定",
+              "example.instructions": "项目约定",
               "pal.search": "代码搜索",
             },
           },
@@ -177,7 +177,7 @@ try {
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("已保存");
   const edits = await plugin.promptEditor.edits(context);
-  assert.equal(edits[0].owner, "modera.instructions");
+  assert.equal(edits[0].owner, "example.instructions");
   assert.match(edits[0].text, /回复和进度说明使用中文/);
   assert.match(edits[0].text, /\*\*TypeScript\*\*/);
   assert.match(edits[0].text, /- \[x\] 完成检查/);

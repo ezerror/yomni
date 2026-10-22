@@ -31,8 +31,6 @@ const permissionSchema = z.enum([
   "pal.runs.delegate",
   "pal.models.generate",
   "pal.audio.record",
-  "pal.fs.read",
-  "pal.fs.write",
   "pal.process.spawn",
   "pal.network.fetch",
   "pal.browser.control",
@@ -194,7 +192,6 @@ const manifestSchema = z.object({
     .optional(),
   settings: z
     .object({
-      group: z.enum(["workspace", "connections", "statistics"]).optional(),
       renderMode: z.literal("host-injection").optional(),
       waitForReady: z.boolean().optional(),
       width: z.enum(["standard", "wide"]).optional(),

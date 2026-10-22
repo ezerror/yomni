@@ -76,7 +76,7 @@ const harness = await build({
             : args.path === "react-i18next"
               ? `export const useTranslation=()=>({i18n:{language:"en"},t:(key,v={})=>({"review.summary.edited":"Edited "+v.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes"}[key]??key)});`
               : args.path.endsWith("PluginUiProvider")
-                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:window.disabled?[]:[{id:"pal.git.panel",owner:"pal.git",slot:"panel",hostRenderer:"review",messagePresentation:true}]});`
+                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:window.disabled?[]:[{id:"pal.git.panel",owner:"pal.git",slot:"pal.ui.panel",hostRenderer:"review",messagePresentation:true}]});`
                 : `export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});`,
         }));
       },

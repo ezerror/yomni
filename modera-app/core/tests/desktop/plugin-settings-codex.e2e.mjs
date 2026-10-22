@@ -50,7 +50,7 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.terminal", "modera.websearch"]) {
+    for (const id of ["pal.browser", "pal.terminal", "pal.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(`Cannot enable ${id}`);
       await window.modera.plugins.setEnabled(
@@ -139,19 +139,19 @@ try {
   ).toBe("row");
   await selectOption("搜索引擎", "DuckDuckGo");
   await expect
-    .poll(async () => (await config("modera.websearch")).searchEngine)
+    .poll(async () => (await config("pal.websearch")).searchEngine)
     .toBe("duckduckgo");
   await guest("document.querySelector('[role=switch]').click()");
   await expect
-    .poll(async () => (await config("modera.websearch")).proxyEnabled)
+    .poll(async () => (await config("pal.websearch")).proxyEnabled)
     .toBe(true);
   await editInput("代理地址", "http://127.0.0.1:9");
   await expect
-    .poll(async () => (await config("modera.websearch")).proxyUrl)
+    .poll(async () => (await config("pal.websearch")).proxyUrl)
     .toBe("http://127.0.0.1:9");
   await editInput("搜索超时（秒）", "24");
   await expect
-    .poll(async () => (await config("modera.websearch")).timeoutSeconds)
+    .poll(async () => (await config("pal.websearch")).timeoutSeconds)
     .toBe(24);
   await capture("search-light");
   await page.getByRole("button", { name: "主题设置", exact: true }).click();

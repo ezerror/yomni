@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
@@ -28,17 +29,14 @@ try {
     page.locator(".conversation-row").filter({ hasText: title }),
   ).toBeVisible();
   await mkdir(pluginDirectory);
-  await writeFile(
-    join(pluginDirectory, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: pluginId,
-      name: "Background failure fixture",
-      version: "1.0.0",
-      main: "index.cjs",
-      permissions: [],
-    }),
-  );
+  await writePluginPackage(join(pluginDirectory), {
+    apiVersion: 1,
+    id: pluginId,
+    name: "Background failure fixture",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+  });
   await writeFile(
     join(pluginDirectory, "index.cjs"),
     `

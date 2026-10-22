@@ -80,7 +80,7 @@ try {
       models: ["fixture"],
       apiKey: "fixture",
     });
-    for (const id of ["pal.browser", "modera.websearch"]) {
+    for (const id of ["pal.browser", "pal.websearch"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,

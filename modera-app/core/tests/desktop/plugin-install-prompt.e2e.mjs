@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
@@ -7,17 +8,14 @@ import { join, resolve } from "node:path";
 const data = await mkdtemp(join(tmpdir(), "modera-install-prompt-"));
 const plugin = join(data, "fixture");
 await mkdir(plugin);
-await writeFile(
-  join(plugin, "plugin.json"),
-  JSON.stringify({
-    apiVersion: 1,
-    id: "test.install-prompt",
-    name: "安装询问测试",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: [],
-  }),
-);
+await writePluginPackage(join(plugin), {
+  apiVersion: 1,
+  id: "test.install-prompt",
+  name: "安装询问测试",
+  version: "1.0.0",
+  main: "index.cjs",
+  permissions: [],
+});
 await writeFile(
   join(plugin, "index.cjs"),
   "module.exports = { activate() {} };",

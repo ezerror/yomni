@@ -69,9 +69,9 @@ try {
     async () => (await window.modera.projects.list()).activeId,
   );
   await page.evaluate(async (failure) => {
-    const config = await window.modera.plugins.config("modera.websearch", null);
+    const config = await window.modera.plugins.config("pal.websearch", null);
     await window.modera.plugins.saveConfig({
-      id: "modera.websearch",
+      id: "pal.websearch",
       projectId: null,
       revision: config.value.revision,
       overrides: failure
@@ -88,7 +88,7 @@ try {
       models: ["test"],
       apiKey: "test-only",
     });
-    for (const id of ["modera.websearch", "pal.browser"]) {
+    for (const id of ["pal.websearch", "pal.browser"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,
@@ -132,7 +132,7 @@ try {
           .then((result) => result.value)
       )[0];
       const request = {
-        id: "modera.websearch.search-result",
+        id: "pal.websearch.search-result",
         sessionId: session.id,
         locale: "en",
         tool: { name: "web_search", input: {}, result: '{"results":[]}' },
@@ -199,7 +199,7 @@ try {
     mainErrors,
   );
   await page.evaluate(() =>
-    window.modera.plugins.setEnabled("modera.websearch", null, false),
+    window.modera.plugins.setEnabled("pal.websearch", null, false),
   );
   assert.deepEqual(errors, []);
   console.log(

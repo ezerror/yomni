@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import {
   mkdtemp,
@@ -178,7 +179,7 @@ try {
     ok: false,
     error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
   });
-  const oversizedPackage = join(data, "oversized.moderax");
+  const oversizedPackage = join(data, "oversized.tgz");
   await writeFile(oversizedPackage, "");
   await truncate(oversizedPackage, 64 * 1024 * 1024 + 1);
   await app.evaluate(({ dialog }, path) => {
@@ -247,18 +248,15 @@ try {
   });
   const pluginDirectory = join(data, "typed-plugin");
   await mkdir(pluginDirectory);
-  await writeFile(
-    join(pluginDirectory, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "example.typed",
-      name: "Typed IPC fixture",
-      version: "1.0.0",
-      main: "index.cjs",
-      permissions: [],
-      config: { label: { type: "string", title: "Label", default: "initial" } },
-    }),
-  );
+  await writePluginPackage(join(pluginDirectory), {
+    apiVersion: 1,
+    id: "example.typed",
+    name: "Typed IPC fixture",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+    config: { label: { type: "string", title: "Label", default: "initial" } },
+  });
   await writeFile(
     join(pluginDirectory, "index.cjs"),
     "exports.activate = async () => ({});\n",

@@ -53,7 +53,7 @@ const harness = await build({
         for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
-          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"pal.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           command:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{

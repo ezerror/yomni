@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -187,19 +188,16 @@ try {
     inputSchema: { type: "object", properties: {} },
     requiredPermissions: [],
   };
-  await writeFile(
-    join(fixture, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: "test.configuration",
-      name: "Configuration fixture",
-      version: "0.1.0",
-      main: "index.cjs",
-      permissions: [],
-      tools: [definition],
-      config: { count: { type: "number", title: "Count", default: 1 } },
-    }),
-  );
+  await writePluginPackage(join(fixture), {
+    apiVersion: 1,
+    id: "test.configuration",
+    name: "Configuration fixture",
+    version: "0.1.0",
+    main: "index.cjs",
+    permissions: [],
+    tools: [definition],
+    config: { count: { type: "number", title: "Count", default: 1 } },
+  });
   await writeFile(
     join(fixture, "index.cjs"),
     `module.exports.activate = async host => ({ tools: [{ definition: ${JSON.stringify(definition)}, execute: async (_input, context) => (await host.config.read(context.projectId)).values }] });`,

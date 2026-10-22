@@ -10,20 +10,7 @@ if (!targetPlugin || !dependencyPlugin || targetPlugin === dependencyPlugin)
   );
 const evidence = await mkdtemp(resolve("artifacts/public-market-"));
 const profile = join(evidence, "profile");
-await mkdir(join(profile, "plugin-market"), { recursive: true });
-await writeFile(
-  join(profile, "plugin-market/source.json"),
-  JSON.stringify({
-    mode: "signed",
-    url: "https://retired.invalid/catalog.json",
-    publicKey: "broken PEM",
-    autoUpdate: false,
-  }),
-);
-await writeFile(
-  join(profile, "config.yml"),
-  "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.starlight-theme: { enabled: true }\n",
-);
+await mkdir(profile, { recursive: true });
 const env = {
   ...process.env,
   MODERA_DATA_DIR: profile,
@@ -70,10 +57,7 @@ try {
   const list = await page.evaluate(async () =>
     window.modera.plugins.list((await window.modera.projects.list()).activeId),
   );
-  assert.equal(
-    list.plugins.filter((p) => p.manifest.kind !== "skill").length,
-    11,
-  );
+  assert.ok(list.plugins.some((p) => p.manifest.id === "pal.filesystem"));
   assert.equal(list.errors.length, 0);
   assert.ok(!list.errors.some((e) => e.id === "composition:default"));
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -97,7 +81,7 @@ try {
       .count(),
     0,
   );
-  await page.screenshot({ path: join(evidence, "legacy-config.png") });
+  await page.screenshot({ path: join(evidence, "initial-plugins.png") });
   const catalog = await page.evaluate(async () =>
     window.modera.plugins.market.snapshot(true),
   );

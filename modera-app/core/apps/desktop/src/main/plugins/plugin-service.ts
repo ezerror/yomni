@@ -661,11 +661,8 @@ export class PluginService {
   }
   canReadWorkspace(owner: string, projectId: string): boolean {
     return (
-      !!this.sources
-        .get(owner)
-        ?.manifest.permissions.some(
-          (p) => p === "pal.fs.read" || p === "pal.fs.read",
-        ) && this.runtime.available(owner, projectId)
+      !!this.sources.get(owner)?.manifest.permissions.includes("pal.fs.read") &&
+      this.runtime.available(owner, projectId)
     );
   }
   canDelegate(owner: string, projectId: string): boolean {

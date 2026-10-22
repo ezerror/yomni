@@ -1,3 +1,4 @@
+import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,7 +27,11 @@ await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
 if (process.env.PAL_TEST_REVIEW_DIRECTORY) {
   const source = resolve(process.env.PAL_TEST_REVIEW_DIRECTORY);
-  await cp(join(source, "plugin.json"), join(data, "plugins/git/plugin.json"));
+  await Promise.all(
+    ["package.json", "pal-manifest.json"].map((file) =>
+      cp(join(source, `${file}`), join(data, `plugins/git/${file}`)),
+    ),
+  );
   await cp(join(source, "dist"), join(data, "plugins/git/dist"), {
     recursive: true,
   });
@@ -48,24 +53,76 @@ const fileTool = {
 for (const name of ["first", "second"]) {
   const directory = join(data, "plugins", `test-${name}`);
   await mkdir(directory);
-  await writeFile(
-    join(directory, "plugin.json"),
-    JSON.stringify({
-      apiVersion: 1,
-      id: `test.${name}`,
-      name: `${name} viewer`,
-      version: "0.1.0",
-      main: "index.cjs",
-      permissions: [],
-      tools: name === "first" ? [fileTool] : [],
-      extensions: ["pal.ui.panel"],
-      contributions: ["commands", "providers", "capabilities"],
-      activationScope: "scoped",
-    }),
-  );
+  const command = {
+    id: `test.${name}.open`,
+    title: `${name} viewer`,
+    visibility: "public",
+    requiredPermissions: [],
+    inputSchema: {
+      type: "object",
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    },
+  };
+  const capabilities =
+    name === "first"
+      ? [
+          {
+            id: "test.first.preview",
+            version: 1,
+            title: "Custom preview",
+            inputSchema: { type: "object" },
+          },
+        ]
+      : [];
+  const providers = [
+    {
+      id: `test.${name}.viewer`,
+      capability: "pal.files.open",
+      version: 1,
+      title: `${name} viewer`,
+      command: command.id,
+    },
+    ...(name === "first"
+      ? [
+          {
+            id: "test.first.custom",
+            capability: "test.first.preview",
+            version: 1,
+            title: "Custom viewer",
+            command: command.id,
+          },
+        ]
+      : []),
+  ];
+  await writePluginPackage(join(directory), {
+    apiVersion: 1,
+    id: `test.${name}`,
+    name: `${name} viewer`,
+    version: "0.1.0",
+    main: "index.cjs",
+    permissions: [],
+    tools: name === "first" ? [fileTool] : [],
+    extensions: ["pal.ui.panel"],
+    contributions: ["commands", "providers", "capabilities"],
+    activationScope: "scoped",
+    declarations: {
+      provides: {
+        commands: [command],
+        capabilities,
+        providers,
+        ui: [{ id: `test.${name}.panel`, slot: "pal.ui.panel" }],
+      },
+      consumes: {
+        capabilities: [
+          { id: "pal.files.open", version: 1, reason: "Preview test files" },
+        ],
+      },
+    },
+  });
   await writeFile(
     join(directory, "index.cjs"),
-    `module.exports={activate:async(ctx)=>({capabilities:${name === "first" ? JSON.stringify([{ id: "test.first.preview", version: 1, title: "Custom preview", inputSchema: { type: "object" } }]) : "[]"},commands:[{id:"test.${name}.open",title:"${name} viewer",visibility:"public",requiredPermissions:[],inputSchema:{type:"object",properties:{path:{type:"string"}},required:["path"]},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:[{id:"test.${name}.viewer",capability:"pal.files.open",version:1,title:"${name} viewer",command:"test.${name}.open"},...${name === "first" ? JSON.stringify([{ id: "test.first.custom", capability: "test.first.preview", version: 1, title: "Custom viewer", command: "test.first.open" }]) : "[]"}],tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
+    `module.exports={activate:async(ctx)=>({capabilities:${JSON.stringify(capabilities)},commands:[{...${JSON.stringify(command)},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:${JSON.stringify(providers)},tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"pal.ui.panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
   );
 }
 await writeFile(

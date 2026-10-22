@@ -62,7 +62,7 @@ try {
   const installed = await page.evaluate(async () => {
     const projects = await window.modera.projects.list();
     return (await window.modera.plugins.list(projects.activeId)).plugins.find(
-      (item) => item.manifest.id === "modera.websearch",
+      (item) => item.manifest.id === "pal.websearch",
     );
   });
   assert.ok(installed?.package);
