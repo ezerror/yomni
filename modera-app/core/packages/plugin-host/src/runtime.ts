@@ -598,47 +598,6 @@ export class PluginRuntime {
       await this.stop(entry);
     await this.tasks.drain();
   }
-  async settingsAction(
-    id: string,
-    projectId: string | null,
-    action: { id: string; value?: string },
-    source?: { signal: AbortSignal; locale: string },
-  ): Promise<unknown> {
-    const entry = this.entries.get(id);
-    if (
-      !entry?.settings ||
-      !this.available(id, projectId ?? undefined) ||
-      !entry.settings.actions?.includes(action.id) ||
-      !!entry.settings.commands
-    )
-      throw new Error(
-        "Settings action unavailable; enable this plugin in the selected scope",
-      );
-    if (entry.calls.size >= 32) throw new Error("Plugin task limit reached");
-    const controller = new AbortController();
-    const context = {
-      ...(projectId ? { projectId } : {}),
-      signal: AbortSignal.any([
-        controller.signal,
-        ...(source ? [source.signal] : []),
-        entry.controller!.signal,
-        this.scopeSignal(id, projectId ?? undefined),
-        AbortSignal.timeout(
-          Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
-        ),
-      ]),
-    };
-    const call = { context, controller };
-    entry.calls.add(call);
-    try {
-      return await cancellable(
-        entry.settings.act(action, context),
-        context.signal,
-      );
-    } finally {
-      entry.calls.delete(call);
-    }
-  }
   async settingsCommand(
     id: string,
     projectId: string | null,
@@ -650,7 +609,7 @@ export class PluginRuntime {
     if (
       !entry?.settings ||
       !this.available(id, projectId ?? undefined) ||
-      !entry.settings.commands?.includes(command)
+      !entry.settings.commands.includes(command)
     )
       throw new Error(
         "Settings command unavailable; enable this plugin in the selected scope",
@@ -675,45 +634,42 @@ export class PluginRuntime {
     const call = { context, controller };
     entry.calls.add(call);
     try {
-      if (entry.settings.commands) {
-        // Empty identity fields are the existing no-conversation marker. No
-        // conversation, run, workspace path or user-selected UI scope is invented.
-        const commandContext: ToolContext = {
-          ...context,
-          sessionId: "",
-          runId: "",
-        };
-        return await this.withToolContext(commandContext, () =>
-          this.commands.executeBound(
-            id,
-            command,
-            input,
-            commandContext,
-            {
-              id: `${id}.settings`,
-              sessionId: "",
-              ...(projectId ? { projectId } : {}),
-              locale: source?.locale ?? "en",
+      // Empty identity fields are the existing no-conversation marker. No
+      // conversation, run, workspace path or user-selected UI scope is invented.
+      const commandContext: ToolContext = {
+        ...context,
+        sessionId: "",
+        runId: "",
+      };
+      return await this.withToolContext(commandContext, () =>
+        this.commands.executeBound(
+          id,
+          command,
+          input,
+          commandContext,
+          {
+            id: `${id}.settings`,
+            sessionId: "",
+            ...(projectId ? { projectId } : {}),
+            locale: source?.locale ?? "en",
+          },
+          entry.settings!.commands,
+          0,
+          undefined,
+          {
+            acceptResult: (result) => {
+              context.signal.throwIfAborted();
+              if (
+                this.entries.get(id) !== entry ||
+                !this.available(id, projectId ?? undefined)
+              )
+                throw new Error("Settings command unavailable");
+              if (JSON.stringify(result ?? null).length > 100000)
+                throw new Error("Settings response too large");
             },
-            entry.settings!.commands!,
-            0,
-            undefined,
-            {
-              acceptResult: (result) => {
-                context.signal.throwIfAborted();
-                if (
-                  this.entries.get(id) !== entry ||
-                  !this.available(id, projectId ?? undefined)
-                )
-                  throw new Error("Settings command unavailable");
-                if (JSON.stringify(result ?? null).length > 100000)
-                  throw new Error("Settings response too large");
-              },
-            },
-          ),
-        );
-      }
-      throw new Error("Settings command unavailable");
+          },
+        ),
+      );
     } finally {
       entry.calls.delete(call);
     }
@@ -949,24 +905,24 @@ export class PluginRuntime {
           (contributions.settings.timeoutMs !== undefined &&
             !Number.isFinite(contributions.settings.timeoutMs)) ||
           !entry.source.manifest.settings ||
-          ((contributions.settings.commands ?? contributions.settings.actions)
-            ?.length ?? 0) > 20 ||
-          (contributions.settings.commands
-            ? contributions.settings.commands.some(
-                (command) =>
-                  !contributions.commands?.some(
-                    (item) =>
-                      item.id === command && typeof item.run === "function",
-                  ),
-              ) || contributions.settings.act !== undefined
-            : !Array.isArray(contributions.settings.actions) ||
-              typeof contributions.settings.act !== "function")
+          Object.keys(contributions.settings).some(
+            (key) => key !== "commands" && key !== "timeoutMs",
+          ) ||
+          !Array.isArray(contributions.settings.commands) ||
+          contributions.settings.commands.length > 20 ||
+          contributions.settings.commands.some(
+            (command) =>
+              !contributions.commands?.some(
+                (item) => item.id === command && typeof item.run === "function",
+              ),
+          )
         )
           throw new Error("Invalid settings contribution");
         const settings = contributions.settings;
-        entry.settings = settings.commands
-          ? { ...settings, commands: Object.freeze([...settings.commands]) }
-          : { ...settings, actions: Object.freeze([...settings.actions]) };
+        entry.settings = {
+          ...settings,
+          commands: Object.freeze([...settings.commands]),
+        };
       }
       if (contributions?.openers?.length) {
         if (

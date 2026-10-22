@@ -28,31 +28,12 @@ export interface PluginSettingsRequest {
   sessionId?: string;
   locale: string;
 }
-export interface PluginSettingsContext {
-  projectId?: string;
-  signal: AbortSignal;
-}
-interface SettingsContributionBase {
+export interface PluginSettingsContribution {
   /** Bounded deadline for user actions; default 15 seconds, maximum 120 seconds. */
   timeoutMs?: number;
+  /** Commands exposed by this settings page; implementations use the shared registry. */
+  commands: readonly string[];
 }
-export type PluginSettingsContribution = SettingsContributionBase &
-  (
-    | {
-        /** Commands exposed by this settings page; implementations use the shared registry. */
-        commands: readonly string[];
-        actions?: never;
-        act?: never;
-      }
-    | {
-        commands?: never;
-        actions: readonly string[];
-        act(
-          action: { id: string; value?: string },
-          context: PluginSettingsContext,
-        ): Promise<unknown>;
-      }
-  );
 export interface PluginSettingsApi {
   read(scope?: "global" | "project"): Promise<PluginConfigSnapshot>;
   save(
@@ -60,6 +41,5 @@ export interface PluginSettingsApi {
     overrides: PluginConfigValues,
     scope?: "global" | "project",
   ): Promise<void>;
-  action(id: string, value?: string): Promise<unknown>;
   pickFile(): Promise<string | null>;
 }

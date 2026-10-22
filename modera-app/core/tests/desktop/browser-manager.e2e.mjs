@@ -83,7 +83,7 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("书签管理器");
   await guest(
-    `(async()=>{for(let i=0;i<6;i++)await window.palPlugin.settings.action('saveBookmark',JSON.stringify({title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}));document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{for(let i=0;i<6;i++)await window.palPlugin.command.execute('pal.browser.data',{operation:'saveBookmark',value:{title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}});document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -106,7 +106,7 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("密码管理器");
   await guest(
-    `(async()=>{await window.palPlugin.settings.action('savePassword',JSON.stringify({origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}));document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{await window.palPlugin.command.execute('pal.browser.data',{operation:'savePassword',value:{origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}});document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))

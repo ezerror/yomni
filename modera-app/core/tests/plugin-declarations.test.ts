@@ -415,7 +415,7 @@ it("requires dedicated catalogs rather than accepting similarly named UI declara
     requiredPermissions: [],
   };
   const skill = { id: manifest.id, name: "Skill", description: "Skill" };
-  const settings = { actions: [], act: async () => ({}) };
+  const settings = { commands: [] };
   const contributions = {
     tools: [{ definition: tool, execute: async () => ({}) }],
     skills: [{ ...skill, read: async () => "Instructions" }],

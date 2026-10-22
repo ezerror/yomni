@@ -486,25 +486,6 @@ export class PluginService {
   ) {
     return this.runtime.settingsCommand(id, projectId, command, input, source);
   }
-  settingsAction(
-    id: string,
-    projectId: string | null,
-    action: { id: string; value?: string },
-    sessionId?: string,
-    source?: { signal: AbortSignal; locale: string },
-  ) {
-    if (projectId && sessionId)
-      return this.toolRegistry.withContext(
-        {
-          projectId,
-          sessionId,
-          runId: "settings",
-          signal: new AbortController().signal,
-        },
-        () => this.runtime.settingsAction(id, projectId, action, source),
-      );
-    return this.runtime.settingsAction(id, projectId, action, source);
-  }
   settingsSnapshot(
     id: string,
     projectId: string | null,

@@ -2886,13 +2886,11 @@ export class SurfaceService {
   }
   async settings(
     sender: WebContents,
-    operation: "read" | "save" | "action" | "pickFile",
+    operation: "read" | "save" | "pickFile",
     value?: {
       scope?: "global" | "project" | undefined;
       revision?: number;
       overrides?: import("@modera/contracts").PluginConfigValues;
-      id?: string;
-      value?: string;
     },
   ): Promise<unknown> {
     const entry = [...this.entries.values()].find(
@@ -2926,22 +2924,7 @@ export class SurfaceService {
         });
         return result.canceled ? null : (result.filePaths[0] ?? null);
       }
-      const result = await this.plugins.settingsAction(
-        entry.owner,
-        scope,
-        {
-          id: value!.id!,
-          ...(value?.value === undefined ? {} : { value: value.value }),
-        },
-        entry.request.sessionId,
-        {
-          signal: (entry.publicController ??= new AbortController()).signal,
-          locale: entry.request.locale,
-        },
-      );
-      if (JSON.stringify(result ?? null).length > 100000)
-        throw new Error("Settings response too large");
-      return result;
+      throw new Error("Unknown settings operation");
     } finally {
       release();
     }

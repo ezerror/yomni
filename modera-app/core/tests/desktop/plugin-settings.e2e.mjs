@@ -154,7 +154,7 @@ try {
           ),
       );
     await wc.executeJavaScript(
-      `window.palPlugin.settings.action('importPasswordCsv',${JSON.stringify(JSON.stringify({ path }))})`,
+      `window.palPlugin.command.execute('pal.browser.data',{operation:'importPasswordCsv',value:${JSON.stringify({ path })}})`,
     );
   }, csv);
   // Select cookies as well as bookmarks; the fixture never contains real browser data.
@@ -167,7 +167,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.palPlugin.settings.action('dataSummary').then(x=>JSON.stringify(x))",
+        "window.palPlugin.command.execute('pal.browser.data',{operation:'dataSummary',value:{}}).then(x=>JSON.stringify(x))",
       ),
     )
     .toContain("Example bookmark");

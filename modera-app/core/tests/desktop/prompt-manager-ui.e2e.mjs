@@ -93,7 +93,9 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.exposeFunction("promptAction", async (id, value) =>
-    plugin.settings.act({ id, value }, context),
+    plugin.commands
+      .find((command) => command.id === id)
+      .run(value, { context }),
   );
   await page.addInitScript(() => {
     window.palPlugin = {
@@ -118,7 +120,7 @@ try {
       },
       onChanged: () => () => {},
       onThemeChanged: () => () => {},
-      settings: { action: (id, value) => window.promptAction(id, value) },
+      command: { execute: (id, value) => window.promptAction(id, value) },
     };
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/settings.html`);
@@ -184,10 +186,9 @@ try {
   await expect(project.locator("table")).toContainText("通过");
   await expect(project.locator("pre code")).toHaveText("const ready = true;\n");
   await expect(project.getByRole("checkbox")).toBeChecked();
-  const state = await plugin.settings.act(
-    { id: "read", value: JSON.stringify({ scope: "project" }) },
-    context,
-  );
+  const state = await plugin.commands
+    .find((command) => command.id === "pal.prompt-manager.read")
+    .run({ scope: "project" }, { context });
   assert.equal(state.projectId, "project-one");
   await page.getByRole("button", { name: "停用", exact: true }).click();
   await page.getByRole("button", { name: "纯文本预览" }).click();

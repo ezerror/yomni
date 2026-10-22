@@ -6,7 +6,7 @@ import type {
   PluginConfigValues,
 } from "@modera/contracts";
 
-// Configuration writes and settings actions share the surface's request channel.
+// Configuration writes and settings commands share the page's serial queue.
 let requests: Promise<unknown> = Promise.resolve();
 function serial<T>(work: () => Promise<T>): Promise<T> {
   const result = requests.then(work);
@@ -134,11 +134,7 @@ export async function settingsAction<T>(
   id: string,
   value?: unknown,
 ): Promise<T> {
-  return serial(
-    async () =>
-      (await pal.settings.action(
-        id,
-        value === undefined ? undefined : JSON.stringify(value),
-      )) as T,
+  return serial(() =>
+    pal.command.execute<T>(id, value === undefined ? {} : value),
   );
 }

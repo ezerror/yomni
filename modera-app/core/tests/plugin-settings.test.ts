@@ -15,67 +15,10 @@ it("accepts the built-in project ID for settings and leaves existence validation
   ).toBe("default");
 });
 
-it("settings actions require activation, declared action and a permitted scope; disable cancels", async () => {
-  const runtime = new PluginRuntime(
-    new ToolRegistry(),
-    (_id, project) => project !== "other",
-    async () => "storage",
-  );
-  let observed: AbortSignal | undefined;
-  runtime.add({
-    manifest: {
-      declarations: {},
-      apiVersion: 1,
-      id: "example.settings",
-      name: "Settings",
-      version: "1",
-      main: "index.cjs",
-      permissions: [],
-      frontends: { settings: { root: "ui", entry: "index.html" } },
-      settings: { title: "Settings", frontend: "settings" },
-    },
-    load: async () => ({
-      activate: async () => ({
-        settings: {
-          actions: ["scan", "wait"],
-          async act(action, context) {
-            observed = context.signal;
-            if (action.id === "wait") return new Promise(() => {});
-            return context.projectId ?? "global";
-          },
-        },
-      }),
-    }),
-  });
-  await expect(
-    runtime.settingsAction("example.settings", null, { id: "scan" }),
-  ).rejects.toThrow("unavailable");
-  await runtime.reconcile(new Set(["example.settings"]));
-  expect(
-    await runtime.settingsAction("example.settings", null, { id: "scan" }),
-  ).toBe("global");
-  expect(
-    await runtime.settingsAction("example.settings", "one", { id: "scan" }),
-  ).toBe("one");
-  await expect(
-    runtime.settingsAction("example.settings", "other", { id: "scan" }),
-  ).rejects.toThrow("unavailable");
-  await expect(
-    runtime.settingsAction("example.settings", null, { id: "invented" }),
-  ).rejects.toThrow("unavailable");
-  const pending = runtime.settingsAction("example.settings", "one", {
-    id: "wait",
-  });
-  const rejected = expect(pending).rejects.toBeDefined();
-  await runtime.reconcile(new Set());
-  await rejected;
-  expect(observed?.aborted).toBe(true);
-});
-
 it("settings commands accept structured data directly and expire with their source", async () => {
   const runtime = new PluginRuntime(
     new ToolRegistry(),
-    () => true,
+    (_id, project) => project !== "other",
     async () => "storage",
   );
   const command = {
@@ -119,6 +62,9 @@ it("settings commands accept structured data directly and expire with their sour
     }),
   });
   try {
+    await expect(
+      runtime.settingsCommand("example.settings", "one", command.id, {}),
+    ).rejects.toThrow("unavailable");
     await runtime.reconcile(new Set(["example.settings"]));
     expect(runtime.list()).toEqual(
       expect.arrayContaining([expect.objectContaining({ state: "active" })]),
@@ -134,10 +80,15 @@ it("settings commands accept structured data directly and expire with their sour
       ),
     ).toEqual({ input: { text: "a\nb" }, project: "one", session: "" });
     await expect(
-      runtime.settingsAction("example.settings", "one", {
-        id: command.id,
-        value: "{}",
-      }),
+      runtime.settingsCommand(
+        "example.settings",
+        "one",
+        "example.settings.unknown",
+        {},
+      ),
+    ).rejects.toThrow("unavailable");
+    await expect(
+      runtime.settingsCommand("example.settings", "other", command.id, {}),
     ).rejects.toThrow("unavailable");
     const pending = runtime.settingsCommand(
       "example.settings",
@@ -149,7 +100,63 @@ it("settings commands accept structured data directly and expire with their sour
     const rejected = expect(pending).rejects.toThrow();
     source.abort(new Error("Settings closed"));
     await rejected;
+    const disabledCall = runtime.settingsCommand(
+      "example.settings",
+      "one",
+      command.id,
+      { wait: true },
+    );
+    const disabled = expect(disabledCall).rejects.toThrow();
+    await runtime.reconcile(new Set());
+    await disabled;
+    await expect(
+      runtime.settingsCommand("example.settings", "one", command.id, {}),
+    ).rejects.toThrow("unavailable");
   } finally {
     await runtime.close();
   }
 });
+
+it.each([
+  { actions: ["read"], act: async (): Promise<string> => "legacy" },
+  { commands: [], actions: [], act: async (): Promise<string> => "legacy" },
+  {},
+])(
+  "rejects obsolete or incomplete settings contributions: %j",
+  async (settings) => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    runtime.add({
+      manifest: {
+        apiVersion: 1,
+        id: "example.settings",
+        name: "Settings",
+        version: "1",
+        main: "index.cjs",
+        permissions: [],
+        declarations: {},
+        frontends: { settings: { root: "ui", entry: "index.html" } },
+        settings: { title: "Settings", frontend: "settings" },
+      },
+      load: async () => ({
+        activate: async () => ({ settings: settings as never }),
+      }),
+    });
+    try {
+      await runtime.reconcile(new Set(["example.settings"]));
+      expect(runtime.list()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            state: "error",
+            error: expect.stringContaining("Invalid settings contribution"),
+          }),
+        ]),
+      );
+    } finally {
+      await runtime.close();
+    }
+  },
+);

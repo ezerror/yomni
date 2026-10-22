@@ -546,9 +546,7 @@ export function registerSurfaces(service: SurfaceService): void {
     (event, operation: unknown, input: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
-      const op = z
-        .enum(["read", "save", "action", "pickFile"])
-        .parse(operation);
+      const op = z.enum(["read", "save", "pickFile"]).parse(operation);
       const value =
         op === "save"
           ? z
@@ -567,24 +565,13 @@ export function registerSurfaces(service: SurfaceService): void {
               })
               .strict()
               .parse(input)
-          : op === "action"
-            ? actionSchema.parse(input)
-            : op === "read"
-              ? z
-                  .object({ scope: z.enum(["global", "project"]).optional() })
-                  .strict()
-                  .parse(input ?? {})
-              : undefined;
-      return service.settings(
-        event.sender,
-        op,
-        value && "id" in value
-          ? {
-              id: value.id,
-              ...(value.value === undefined ? {} : { value: value.value }),
-            }
-          : value,
-      );
+          : op === "read"
+            ? z
+                .object({ scope: z.enum(["global", "project"]).optional() })
+                .strict()
+                .parse(input ?? {})
+            : undefined;
+      return service.settings(event.sender, op, value);
     },
   );
   handle("pal.frontend.action", (event, input: unknown) => {

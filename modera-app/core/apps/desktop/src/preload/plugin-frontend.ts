@@ -202,11 +202,6 @@ const api: PluginFrontendApi = {
         overrides,
         scope,
       }),
-    action: (id, value) =>
-      invokeFrontend("pal.frontend.settings", "action", {
-        id,
-        ...(value === undefined ? {} : { value }),
-      }),
     pickFile: () => invokeFrontend("pal.frontend.settings", "pickFile"),
   },
   openPanel: (id, resource) =>

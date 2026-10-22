@@ -116,7 +116,6 @@ export type {
   BackgroundTask,
   ToolPresentation,
   PluginLocalDataApi,
-  PluginSettingsContext,
   PluginSettingsContribution,
   PluginSettingsDescriptor,
   PluginSettingsRequest,
