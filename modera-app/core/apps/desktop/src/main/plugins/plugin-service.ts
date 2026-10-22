@@ -23,7 +23,6 @@ import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
-import { notificationExtension } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
 import { delegationExtension } from "./delegation-extension";
 import {
@@ -1177,10 +1176,6 @@ export class PluginService {
         desktopWindowsExtension(
           (id) => this.runtime.available(id),
           () => this.desktopWindows,
-        ),
-        notificationExtension(
-          (id, projectId) => this.runtime.available(id, projectId),
-          () => this.notifications,
         ),
         schedulingExtension(
           (id, projectId) => this.runtime.available(id, projectId),

@@ -1,4 +1,9 @@
 import { expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { NotificationService } from "../apps/desktop/src/main/notifications/notification-service";
+import { NotificationStore } from "../apps/desktop/src/main/notifications/notification-store";
 vi.mock("electron", () => ({
   BrowserWindow: class {},
   dialog: { showOpenDialog: vi.fn() },
@@ -12,7 +17,7 @@ import {
   PublicCapabilityService,
   type PublicSource,
 } from "../apps/desktop/src/main/public-capabilities/public-capability-service";
-function fixture() {
+function fixture(notifications?: NotificationService) {
   const commands = new CommandRegistry(() => true),
     tasks = new TaskService(),
     authority = new AbortController();
@@ -73,7 +78,7 @@ function fixture() {
         tasks.start(options),
     } as unknown as PluginRuntime,
     notify,
-    () => undefined,
+    () => notifications,
   );
   return { service, source, tasks, notify, authority, commands };
 }
@@ -430,3 +435,55 @@ it.each(["session", "project"] as const)(
     ).toBe("kept result");
   },
 );
+
+it("public notifications retain ownership and settle pending state when their source ends", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "pal-public-notice-"));
+  const store = new NotificationStore(join(directory, "notifications.json"));
+  await store.initialize();
+  const notifications = new NotificationService(store);
+  const { service, source } = fixture(notifications);
+  const controller = new AbortController();
+  const bound = { ...source, signal: controller.signal };
+  try {
+    const notice = (await service.call(bound, "notification.publish", {
+      title: "Waiting",
+      body: "Question",
+      pending: true,
+    })) as import("@modera/contracts").NotificationRecord;
+    expect(notice).toMatchObject({
+      source: source.owner,
+      projectId: "a",
+      pending: true,
+    });
+    await expect(
+      service.call({ ...bound, owner: "other.plugin" }, "notification.update", {
+        id: notice.id,
+        patch: { body: "foreign" },
+      }),
+    ).rejects.toThrow("unavailable");
+    await expect(
+      service.call({ ...bound, admits: () => false }, "notification.publish", {
+        title: "Undeclared",
+        body: "",
+      }),
+    ).rejects.toThrow("Undeclared");
+    await service.call(bound, "notification.update", {
+      id: notice.id,
+      patch: { body: "Updated" },
+    });
+    controller.abort(new Error("Source ended"));
+    await vi.waitFor(() =>
+      expect(notifications.snapshot().items[0]).toMatchObject({
+        body: "Updated",
+        pending: false,
+      }),
+    );
+    await expect(
+      service.call(bound, "notification.publish", { title: "Late", body: "" }),
+    ).rejects.toThrow("Source ended");
+    expect(notifications.snapshot().items).toHaveLength(1);
+  } finally {
+    controller.abort();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

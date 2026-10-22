@@ -27,10 +27,10 @@ await writeFile(
     const interaction = await require(${JSON.stringify(bundledPluginPath("interaction/dist/index.cjs"))}).activate(host);
     return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
       async act(action,context) {
-        if(action.id==='publish') await host.notifications.publish(JSON.parse(action.value),context);
+        if(action.id==='publish') await host.public(context).notification.publish(JSON.parse(action.value));
         else if(action.id==='ask') void interaction.tools[0].execute({question:'Which output would you like?',options:['Markdown','HTML'],multiple:true},{...context,toolCallId:'e2e-question',runId:'e2e-run'})
-          .then(answer => host.notifications.publish({title:'Answer received',body:JSON.stringify(answer),key:'answer-received'},context));
-        else await host.notifications.update(action.value,{pending:false},{projectId:context.projectId});
+          .then(answer => host.public(context).notification.publish({title:'Answer received',body:JSON.stringify(answer),key:'answer-received'}));
+        else await host.public(context).notification.update(action.value,{pending:false});
       }, async render(request,context) { return {title:'Test notices',data:{sessionId:context.sessionId},children:[]}; } }] };
   }`,
 );
@@ -379,10 +379,10 @@ try {
       return guest?.executeJavaScript(code);
     }, script);
   await expect
-    .poll(() => nativeEval("!!window.palPlugin?.notifications"))
+    .poll(() => nativeEval("!!window.palPlugin?.notification"))
     .toBe(true);
   await nativeEval(
-    `window.palPlugin.notifications.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
+    `window.palPlugin.notification.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
   );
   await expect(overlay.locator(".mu-notification-banner")).toContainText(
     "Native notice",

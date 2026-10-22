@@ -49,10 +49,6 @@ export type {
   ComposerEdit,
 } from "@modera/contracts";
 export type {
-  PluginNotification,
-  PluginNotificationsApi,
-} from "@modera/contracts";
-export type {
   ScheduledRunTarget,
   ScheduledRunResult,
   ScheduledRunSnapshot,

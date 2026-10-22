@@ -576,11 +576,9 @@ export interface PluginContext extends AgentPluginContext {
   public?(
     context?: ToolContext,
   ): import("./public-interactions").PublicCapabilitiesApi;
-  readonly notification?: import("./plugin-notifications").PluginNotificationsApi;
   readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
   /** Long-lived resources in a project must use this revocable signal. Call after activation. */
   scopeSignal?(projectId?: string): AbortSignal;
-  readonly notifications?: import("./plugin-notifications").PluginNotificationsApi;
   readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;
   /**

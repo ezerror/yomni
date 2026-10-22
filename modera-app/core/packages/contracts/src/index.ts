@@ -39,7 +39,6 @@ export * from "./prompt-document";
 
 export * from "./connections";
 export * from "./composer";
-export * from "./plugin-notifications";
 export * from "./plugin-scheduling";
 export * from "./plugin-delegation";
 export * from "./plugin-database";

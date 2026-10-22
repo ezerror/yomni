@@ -5,7 +5,6 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { builtPlugin } from "./built-plugin";
-import { notificationExtension } from "../apps/desktop/src/main/plugins/notification-extension";
 
 test("built plugins activate via the host and their management panels pass host validation", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-core-plugins-"));
@@ -17,25 +16,6 @@ test("built plugins activate via the host and their management panels pass host 
       await mkdir(path);
       return path;
     },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [
-      notificationExtension(
-        () => true,
-        () => ({
-          publish: async () =>
-            ({}) as import("@modera/contracts").NotificationRecord,
-          update: async () => {},
-          onAction: () => () => {},
-        }),
-      ),
-    ],
   );
   try {
     const names = ["notifications", "database", "lsp"];
