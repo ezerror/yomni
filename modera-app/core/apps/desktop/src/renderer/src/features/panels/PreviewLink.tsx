@@ -8,12 +8,51 @@ export function PreviewLink({
   children,
   ...props
 }: ComponentProps<"a">): React.JSX.Element {
+  return (
+    <NavigationLink href={href} {...props} fileIcon>
+      {children}
+    </NavigationLink>
+  );
+}
+
+/** Tool result layouts supply their own icons; only navigation is injected. */
+export function ToolResultLink({
+  href,
+  children,
+  ...props
+}: ComponentProps<"a">): React.JSX.Element {
+  return (
+    <NavigationLink href={href} {...props}>
+      {children}
+    </NavigationLink>
+  );
+}
+
+function NavigationLink({
+  href,
+  children,
+  fileIcon = false,
+  ...props
+}: ComponentProps<"a"> & { fileIcon?: boolean }): React.JSX.Element {
   const panels = usePanels();
   const reference = href ? parseFileReference(href) : undefined;
   if (
     reference &&
     props["data-open-external" as keyof typeof props] !== "true"
   ) {
+    if (!fileIcon)
+      return (
+        <a
+          {...props}
+          href={href}
+          onClick={(event) => {
+            event.preventDefault();
+            panels.openFile(reference.path, "", reference);
+          }}
+        >
+          {children}
+        </a>
+      );
     return (
       <FileReference
         path={reference.path}

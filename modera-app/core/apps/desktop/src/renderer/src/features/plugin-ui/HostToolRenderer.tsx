@@ -1,7 +1,7 @@
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
 import { AgentResultProvider } from "@modera/ui";
-import { PreviewLink } from "../panels/PreviewLink";
+import { ToolResultLink } from "../panels/PreviewLink";
 import "@modera/ui/styles.css";
 import type {
   PluginToolRendererProps,
@@ -64,7 +64,7 @@ export function HostToolRenderer({
   const { projectId, codeRevisions } = usePluginUi();
   const revision = codeRevisions[descriptor.owner] ?? 0;
   return (
-    <AgentResultProvider link={PreviewLink}>
+    <AgentResultProvider link={ToolResultLink}>
       <RendererBoundary
         key={`${projectId}:${descriptor.id}:${revision}`}
         fallback={fallback}

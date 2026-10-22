@@ -6,7 +6,7 @@ import type {
   PluginSlotItem,
 } from "@modera/contracts";
 import { AgentResultProvider } from "@modera/ui";
-import { PreviewLink } from "../panels/PreviewLink";
+import { ToolResultLink } from "../panels/PreviewLink";
 import { usePluginUi } from "./PluginUiProvider";
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import { useTranslation } from "react-i18next";
@@ -134,7 +134,7 @@ export function ToolPresentationSlot({
   }, [sessionId, phase, callId, i18n.language, state]);
   if (!entry?.snapshot.contributions.length) return <>{fallback}</>;
   return (
-    <AgentResultProvider link={PreviewLink}>
+    <AgentResultProvider link={ToolResultLink}>
       {entry.snapshot.contributions.map((item) => {
         const content = (
           <Boundary key={item.handle} fallback={fallback}>

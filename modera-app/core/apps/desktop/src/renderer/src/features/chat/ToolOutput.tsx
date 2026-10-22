@@ -1,6 +1,6 @@
 import { AgentToolOutput, AgentResultProvider } from "@modera/ui";
 import type { ToolPresentation } from "@modera/contracts";
-import { PreviewLink } from "../panels/PreviewLink";
+import { ToolResultLink } from "../panels/PreviewLink";
 /** The app and catalog share result layouts; the host supplies navigation. */
 export function ToolOutput({
   value,
@@ -16,7 +16,7 @@ export function ToolOutput({
   input?: unknown;
 }) {
   return (
-    <AgentResultProvider link={PreviewLink}>
+    <AgentResultProvider link={ToolResultLink}>
       <AgentToolOutput
         name={name}
         input={input}
