@@ -519,6 +519,12 @@ export interface DesktopApi {
     discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;
   };
   readonly runs: {
+    timing(input: {
+      phase: string;
+      traceId: string;
+      sessionId?: string;
+      elapsedMs?: number;
+    }): Promise<HostResult<void>>;
     interruptWithQueued(
       input: Omit<StartRunInput, "content" | "attachmentIds"> & {
         messageId: string;

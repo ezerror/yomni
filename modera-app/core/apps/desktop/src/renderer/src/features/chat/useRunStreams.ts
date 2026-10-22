@@ -41,6 +41,14 @@ export function useRunStreams(onFinished: () => Promise<void>) {
     let alive = true;
 
     const applyEvent = (event: import("@modera/contracts").RunEvent) => {
+      if (event.type === "run.started")
+        void window.modera.runs
+          .timing({
+            phase: "renderer.run.event",
+            traceId: crypto.randomUUID(),
+            sessionId: event.sessionId,
+          })
+          .catch(() => {});
       setStreams((previous) => {
         const current = previous[event.sessionId] ?? emptyStream;
         if (

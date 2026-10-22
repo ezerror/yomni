@@ -22,6 +22,7 @@ import { goalCompletionSignal } from "./execution-mode";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 import { isWorkspaceDisconnected } from "../infrastructure/optional-remote-operations";
+import { recordRunStartTiming } from "./run-start-timing";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -74,6 +75,12 @@ export class RunExecutionService {
     controller: AbortController,
     workspacePath?: string,
   ): Promise<void> {
+    const executionAt = performance.now();
+    recordRunStartTiming({
+      phase: "execution.enter",
+      sessionId: input.sessionId,
+      runId,
+    });
     const context = selectRunContext(messages);
     const cliTools = new CliToolProjection(
       input.sessionId,
@@ -137,15 +144,38 @@ export class RunExecutionService {
       };
       // Read-only remote turns must not scan/download the workspace. Capture
       // once at the first potentially mutating tool, before it can execute.
-      if (!lazyCapture) changes = await beginCapture();
+      if (!lazyCapture) {
+        const captureAt = performance.now();
+        changes = await beginCapture();
+        recordRunStartTiming({
+          phase: "execution.change.baseline",
+          sessionId: input.sessionId,
+          runId,
+          elapsedMs: Math.round(performance.now() - captureAt),
+          detail: this.beginChanges ? "provider enabled" : "no provider",
+        });
+      }
+      const statusAt = performance.now();
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
         updatedAt: new Date().toISOString(),
+      });
+      recordRunStartTiming({
+        phase: "execution.status.saved",
+        sessionId: input.sessionId,
+        runId,
+        elapsedMs: Math.round(performance.now() - statusAt),
       });
       await this.events.publish({
         type: "run.started",
         sessionId: input.sessionId,
         runId,
+      });
+      recordRunStartTiming({
+        phase: "execution.started.published",
+        sessionId: input.sessionId,
+        runId,
+        elapsedMs: Math.round(performance.now() - executionAt),
       });
       const conversation = await this.conversations.get(input.sessionId);
       const delegate = conversation?.delegateExecution;

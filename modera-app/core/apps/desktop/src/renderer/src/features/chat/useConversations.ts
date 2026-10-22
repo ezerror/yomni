@@ -233,6 +233,20 @@ export function useConversations(
       guard?: "ask" | "allow" | undefined;
     },
   ): Promise<{ sessionId: string; runId: string }> {
+    const traceId = crypto.randomUUID();
+    let stageAt = performance.now();
+    const stage = (phase: string, sessionId?: string) => {
+      void window.modera.runs
+        .timing({
+          phase,
+          traceId,
+          ...(sessionId ? { sessionId } : {}),
+          elapsedMs: Math.round(performance.now() - stageAt),
+        })
+        .catch(() => {});
+      stageAt = performance.now();
+    };
+    stage("renderer.dispatch");
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession =
@@ -243,6 +257,7 @@ export function useConversations(
       const handlers = (await window.modera.composer.list(projectId)).filter(
         (item) => item.handlesSubmit,
       );
+      stage("renderer.composer.list");
       for (const handler of handlers) {
         const receipt = await window.modera.composer.call({
           projectId,
@@ -257,6 +272,7 @@ export function useConversations(
             ...(contextInput !== undefined ? { contextInput } : {}),
           },
         });
+        stage("renderer.composer.call");
         if (!receipt) continue;
         if (!("sessionId" in receipt))
           throw new Error("Invalid submission receipt");
@@ -288,6 +304,7 @@ export function useConversations(
         projectId,
         hidden ? { hidden: true } : undefined,
       ));
+    stage("renderer.session.create", target.id);
     const started = await runApi.start(
       {
         projectId,
@@ -303,6 +320,7 @@ export function useConversations(
       },
       draftBinding,
     );
+    stage("renderer.run.start", target.id);
     try {
       saveConversationModel(target, selection);
     } catch (cause) {

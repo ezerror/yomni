@@ -6,6 +6,7 @@ import type { RunCheckpointService } from "./run-checkpoint-service";
 import type { RunInputService } from "./run-input-service";
 import type { RunLiveState } from "./run-live-state";
 import type { RunRegistry } from "./run-registry";
+import { recordRunStartTiming } from "./run-start-timing";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -55,19 +56,31 @@ export class RunStartService {
     signal?: AbortSignal,
     authorize?: () => void,
   ): Promise<PreparedRunStart> {
+    let stageAt = performance.now();
+    const stage = (phase: string) => {
+      recordRunStartTiming({
+        phase,
+        sessionId: input.sessionId,
+        elapsedMs: Math.round(performance.now() - stageAt),
+      });
+      stageAt = performance.now();
+    };
     signal?.throwIfAborted();
     authorize?.();
     const content = input.content.trim();
     const workspacePath =
       input.workspacePath ??
       (await this.workspacePath(input.projectId, input.sessionId));
+    stage("prepare.workspace");
     if (!content && !input.attachmentIds?.length)
       throw new Error("消息不能为空");
     if (this.registry.hasActiveSession(input.sessionId))
       throw new Error("当前对话已有任务仍在执行");
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
+    stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
+    stage("prepare.conversation.read");
     if (
       current?.delegateExecution &&
       !current.delegationSource &&
@@ -109,6 +122,7 @@ export class RunStartService {
         "Role model selection differs from its persisted execution snapshot",
       );
     const { profile, attachments } = await this.inputs.prepare(input);
+    stage("prepare.inputs");
     if (
       input.workspaceGuard === "allow" &&
       profile.connection?.kind !== "agent"
@@ -143,6 +157,7 @@ export class RunStartService {
       input.sessionId,
       input.projectId,
     );
+    stage("prepare.tool.recovery");
 
     const runId = randomUUID() as RunId;
     const controller = new AbortController();
@@ -189,6 +204,7 @@ export class RunStartService {
         },
         queued?.id,
       );
+      stage("prepare.conversation.begin");
     } catch (error) {
       // Retain the exact start identity until storage can verify the write.
       await this.checkpoints
@@ -215,6 +231,7 @@ export class RunStartService {
       // Deletion may have completed while the first message was being persisted.
       if (!(await this.conversations.get(input.sessionId)))
         throw new Error("对话已删除");
+      stage("prepare.activation");
       signal?.throwIfAborted();
       checkAuthorization();
       controller.signal.throwIfAborted();

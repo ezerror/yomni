@@ -33,6 +33,7 @@ import { conversationUpdateSchema, idSchema, startRunSchema } from "./schemas";
 import { hostIpcResult } from "./host-ipc-result";
 import { HostError } from "../infrastructure/host-error";
 import { registerTaskbarBadge } from "../window/taskbar-badge";
+import { recordRunStartTiming } from "../services/run-start-timing";
 
 export function registerThemeIpc(): void {
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
@@ -422,6 +423,32 @@ export function registerIpc(
     ipcMain.handle(channel, (event, raw: unknown) =>
       hostIpcResult(() => handler(event, raw)),
     );
+  handleRun("runs:timing", (event, raw: unknown) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host window required");
+    const entry = z
+      .object({
+        phase: z.enum([
+          "renderer.send",
+          "renderer.dispatch",
+          "renderer.references",
+          "renderer.composer.list",
+          "renderer.composer.call",
+          "renderer.session.create",
+          "renderer.run.start",
+          "renderer.run.event",
+        ]),
+        traceId: z.string().uuid(),
+        sessionId: idSchema.optional(),
+        elapsedMs: z.number().min(0).max(600000).optional(),
+      })
+      .strict()
+      .parse(raw);
+    recordRunStartTiming(entry);
+  });
   handleRun("runs:interrupt-with-queued", (event, raw: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||

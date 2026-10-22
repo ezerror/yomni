@@ -1468,6 +1468,15 @@ export function ChatWorkspace({
     timing: "after-turn" | "steer" = "after-turn",
     modeOverride?: import("@modera/contracts").StartRunInput["executionMode"],
   ): Promise<void> {
+    const timingTraceId = crypto.randomUUID();
+    const sendAt = performance.now();
+    void window.modera.runs
+      .timing({
+        phase: "renderer.send",
+        traceId: timingTraceId,
+        ...(conversation ? { sessionId: conversation.id } : {}),
+      })
+      .catch(() => {});
     if (workbenchView && !activeComposerDraft && (running || workbenchBusy))
       return;
     let draft = activeComposerDraft;
@@ -1590,6 +1599,14 @@ export function ChatWorkspace({
           draft?.consumedReferences,
         ),
       );
+      void window.modera.runs
+        .timing({
+          phase: "renderer.references",
+          traceId: timingTraceId,
+          ...(conversation ? { sessionId: conversation.id } : {}),
+          elapsedMs: Math.round(performance.now() - sendAt),
+        })
+        .catch(() => {});
       if (draft) {
         const scope = activeRoleScope.current;
         if (

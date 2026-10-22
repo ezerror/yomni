@@ -33,6 +33,7 @@ import { RunRegistry } from "./run-registry";
 import { DelegationService } from "./delegation-service";
 import { HostError } from "../infrastructure/host-error";
 import { prepareScheduledContext } from "./scheduled-context";
+import { recordRunStartTiming } from "./run-start-timing";
 import {
   RunAgentResolver,
   type ModelAdapterFactory,
@@ -639,6 +640,11 @@ export class RunService {
   }
 
   async start(input: StartRunInput): Promise<StartedRun> {
+    const startedAt = performance.now();
+    recordRunStartTiming({
+      phase: "host.start.received",
+      sessionId: input.sessionId,
+    });
     this.assertNotUpdating();
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
@@ -646,7 +652,14 @@ export class RunService {
     if (!token)
       throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
-      return await this.startReserved(input, undefined, token);
+      const started = await this.startReserved(input, undefined, token);
+      recordRunStartTiming({
+        phase: "host.start.accepted",
+        sessionId: input.sessionId,
+        runId: started.runId,
+        elapsedMs: Math.round(performance.now() - startedAt),
+      });
+      return started;
     } finally {
       this.registry.release(input.sessionId, token);
     }
@@ -763,6 +776,7 @@ export class RunService {
     authorize?: () => void,
   ): Promise<StartedRun> {
     this.assertNotUpdating();
+    const prepareAt = performance.now();
     const {
       runId,
       controller,
@@ -772,6 +786,12 @@ export class RunService {
       delegateDurationMs,
       independentSource,
     } = await this.starter.prepare(input, queued, delegate, signal, authorize);
+    recordRunStartTiming({
+      phase: "host.prepare.complete",
+      sessionId: input.sessionId,
+      runId,
+      elapsedMs: Math.round(performance.now() - prepareAt),
+    });
     if (independentSource)
       this.delegation.trackIndependent(
         independentSource.owner,

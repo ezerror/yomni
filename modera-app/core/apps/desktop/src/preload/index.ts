@@ -758,6 +758,7 @@ const api: DesktopApi = {
       ipcRenderer.invoke("models:discover", input),
   },
   runs: {
+    timing: (input) => ipcRenderer.invoke("runs:timing", input),
     interruptWithQueued: (input) =>
       ipcRenderer.invoke("runs:interrupt-with-queued", input),
     retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
