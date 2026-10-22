@@ -22,6 +22,11 @@ const symbols = new Map(
     ],
   ),
 );
+const folderSymbol = {
+  viewBox: "0 0 16 16",
+  content:
+    '<path fill="currentColor" class="bg" opacity=".35" d="M1.5 4A2.5 2.5 0 0 1 4 1.5h2.3c.5 0 1 .2 1.4.6l1.1 1.1H12A2.5 2.5 0 0 1 14.5 5.7v6.8A2.5 2.5 0 0 1 12 15H4a2.5 2.5 0 0 1-2.5-2.5z"/><path fill="currentColor" class="fg" d="M1.5 5.5h13v1h-13z"/>',
+};
 const groups: Record<string, string> = {};
 for (const [color, tokens] of Object.entries({
   blue: "biome c cpp docker python typescript vscode",
@@ -34,7 +39,7 @@ for (const [color, tokens] of Object.entries({
   purple: "astro database vite video",
   red: "npm postcss ruby svelte yml",
   teal: "mcp prettier table",
-  yellow: "babel browserslist javascript",
+  yellow: "babel browserslist folder javascript",
   gray: "default text",
 }))
   for (const token of tokens.split(" ")) groups[token] = color;
@@ -64,12 +69,12 @@ export function PierreFileIcon({
   color?: string;
 }) {
   const icon = resolver.resolveIcon("file-tree-icon-file", path);
-  const symbol = symbols.get(
-    kind === "directory" ? "file-tree-builtin-default" : icon.name,
-  );
+  const symbol = kind === "directory" ? folderSymbol : symbols.get(icon.name);
   if (!symbol) return null;
   const token =
-    icon.token ?? (icon.name === videoIconName ? "video" : "default");
+    kind === "directory"
+      ? "folder"
+      : (icon.token ?? (icon.name === videoIconName ? "video" : "default"));
   return (
     <svg
       className="mu-file-type-icon"
@@ -81,7 +86,9 @@ export function PierreFileIcon({
       style={
         {
           flex: "none",
-          color: color ?? `var(--trees-file-icon-color-${token}, ${colors[groups[token] ?? "gray"]})`,
+          color:
+            color ??
+            `var(--trees-file-icon-color-${token}, ${colors[groups[token] ?? "gray"]})`,
         } as CSSProperties
       }
       dangerouslySetInnerHTML={{ __html: symbol.content }}
