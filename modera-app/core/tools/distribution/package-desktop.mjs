@@ -32,7 +32,7 @@ const staging = join(run, "staging");
 const appDir = join(staging, "app");
 const resources = join(staging, "resources");
 await mkdir(appDir, { recursive: true });
-await mkdir(join(resources, "plugin-packages"), { recursive: true });
+await mkdir(join(resources, "plugins"), { recursive: true });
 await buildWindowsUpdateHelper(join(resources, "update-helper"));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(
@@ -90,7 +90,7 @@ const composition = parse(
 const selected = await stageBundledPlugins(
   join(root, "core/plugin-packages"),
   composition,
-  join(resources, "plugin-packages"),
+  join(resources, "plugins"),
   pkg.version,
   join(root, "artifacts/bundled-plugins"),
 );
@@ -249,7 +249,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(root, "core/assets/modera.ico"),
       join(resources, "LICENSE"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
-      join(resources, "plugin-packages"),
+      join(resources, "plugins"),
       join(resources, "skills"),
       join(resources, "config"),
       join(resources, "market-source.json"),
@@ -258,12 +258,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "update-helper"),
     ],
   });
-  for (const product of paths)
-    await verifyBundledProduct(
-      product,
-      join(run, "verified-plugin-cache"),
-      selected,
-    );
+  for (const product of paths) await verifyBundledProduct(product, selected);
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.
   for (const product of paths) {
     const source = resolve(product, "resources/app/node_modules");

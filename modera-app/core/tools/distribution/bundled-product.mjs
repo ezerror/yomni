@@ -1,6 +1,7 @@
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { materializePackage } from "./materialize-package.mjs";
 import {
   packageApi,
   inventoryRuntime,
@@ -60,7 +61,7 @@ export async function stageBundledPlugins(
   );
   const selected = selectBundledPlugins(lock, config);
   const { unpackBundledPlugins } = await packageApi();
-  await unpackBundledPlugins(
+  const prepared = await unpackBundledPlugins(
     packageRoot,
     cache,
     hostVersion,
@@ -69,7 +70,11 @@ export async function stageBundledPlugins(
   );
   await mkdir(destination, { recursive: true });
   for (const item of selected.plugins)
-    await cp(join(packageRoot, item.package), join(destination, item.package));
+    await materializePackage(
+      join(prepared, item.directory),
+      join(destination, item.directory),
+      join(cache, "installations", item.generation),
+    );
   await writeFile(
     join(destination, "lock.json"),
     JSON.stringify(selected, null, 2) + "\n",
@@ -78,7 +83,7 @@ export async function stageBundledPlugins(
 }
 
 /** The same runtime decoder verifies portable products and extracted installer members. */
-export async function verifyBundledProduct(product, cache, expected) {
+export async function verifyBundledProduct(product, expected) {
   const resources = join(resolve(product), "resources");
   const app = JSON.parse(
     await readFile(join(resources, "app/package.json"), "utf8"),
@@ -86,23 +91,28 @@ export async function verifyBundledProduct(product, cache, expected) {
   const config = parse(
     await readFile(join(resources, "config/default.yml"), "utf8"),
   );
-  const packages = join(resources, "plugin-packages");
-  const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
+  const packages = join(resources, "plugins");
+  const { readBundledPluginLock, inspectPluginPackage } = await packageApi();
+  const lock = await readBundledPluginLock(packages);
   const selected = selectBundledPlugins(lock, config);
   assertBundledSubset(lock, selected);
   if (expected) assertBundledSubset(lock, expected);
-  const { unpackBundledPlugins } = await packageApi();
-  await unpackBundledPlugins(
-    packages,
-    cache,
-    app.version,
-    undefined,
-    inventoryRuntime(lock),
-  );
+  // Validate the delivered layout, without extracting archives or evaluating plugins.
+  for (const item of lock.plugins) {
+    const directory = join(packages, item.directory);
+    const inspected = await inspectPluginPackage(directory);
+    const metadata = inspected.package;
+    if (
+      metadata.pal?.id !== item.id ||
+      metadata.name !== item.packageName ||
+      metadata.version !== item.version
+    )
+      throw new Error(`Packaged plugin identity mismatch: ${item.id}`);
+  }
   const files = await readdir(packages);
   const allowed = new Set([
     "lock.json",
-    ...lock.plugins.map((item) => item.package),
+    ...lock.plugins.map((item) => item.directory),
   ]);
   if (files.some((file) => !allowed.has(file)))
     throw new Error("Unexpected file in packaged plugin inventory");

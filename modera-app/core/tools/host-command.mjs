@@ -42,4 +42,6 @@ run("node_modules/electron-vite/bin/electron-vite.js", [
   command === "dev" ? "dev" : "build",
   ...forwarded,
 ]);
+if (command === "build")
+  run("core/tools/distribution/prepare-product-plugins.mjs");
 if (command === "package") run("core/tools/distribution/package-desktop.mjs");

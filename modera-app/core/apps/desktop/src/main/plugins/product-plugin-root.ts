@@ -1,23 +1,40 @@
-import { readFile } from "node:fs/promises";
-import { parse } from "yaml";
-import { unpackBundledPlugins } from "./bundled-plugin-packages";
+import { join } from "node:path";
+import { readBundledPluginLock } from "./bundled-plugin-packages";
+import { inspectPluginPackage } from "./packages/inspect-package";
+import { minimumHostVersion } from "@modera/contracts";
 
-/** Shared by installation preparation and normal startup; never activates code. */
-export async function prepareProductPluginRoot(options: {
-  composition: string;
-  packages: string;
-  cache: string;
-  hostVersion: string;
-}): Promise<string> {
-  const config = parse(await readFile(options.composition, "utf8"));
-  const ids = Object.keys(config.profiles.default.plugins).filter(
-    (id) => id !== "pal.find-skills",
-  );
-  return unpackBundledPlugins(
-    options.packages,
-    options.cache,
-    options.hostVersion,
-    ids,
-    undefined,
-  );
+/** Shipped packages are prepared at build time; startup checks declarations/runtime only. */
+export async function productPluginRoot(
+  directory: string,
+  hostVersion: string,
+): Promise<string> {
+  const lock = await readBundledPluginLock(directory);
+  for (const item of lock.plugins) {
+    if (
+      item.platform !== process.platform ||
+      item.arch !== process.arch ||
+      item.modules !== process.versions.modules
+    )
+      throw new Error(`Bundled plugin runtime mismatch: ${item.id}`);
+    const inspected = await inspectPluginPackage(
+      join(directory, item.directory),
+    );
+    const minimum = minimumHostVersion(inspected.manifest.requiresHost ?? {})
+      .split(".")
+      .map(Number);
+    const difference =
+      hostVersion
+        .split(".")
+        .map((value, index) => Number(value) - (minimum[index] ?? 0))
+        .find((value) => value !== 0) ?? 0;
+    if (difference < 0)
+      throw new Error(`Incompatible bundled plugin: ${item.id}`);
+    if (
+      inspected.manifest.id !== item.id ||
+      inspected.package.version !== item.version ||
+      inspected.package.name !== item.packageName
+    )
+      throw new Error(`Bundled plugin identity mismatch: ${item.id}`);
+  }
+  return directory;
 }

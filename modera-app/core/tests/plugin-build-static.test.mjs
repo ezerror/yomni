@@ -7,6 +7,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { createRequire } from "node:module";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 let root;
 beforeEach(async () => {
@@ -41,6 +42,25 @@ it("compiles without running plugin top-level code", async () => {
 it("rejects a missing activate export without loading the module", async () => {
   await writeFile(join(root, "src/index.ts"), "export const other = 1;");
   await expect(buildPlugin(root)).rejects.toThrow("export activate");
+});
+it("keeps explicit runtime dependency imports lazy in CommonJS output", async () => {
+  await writePluginMetadata(root, { dependencies: { heavy: "1.0.0" } });
+  await mkdir(join(root, "node_modules/heavy"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/heavy/package.json"),
+    '{"name":"heavy","main":"index.cjs"}',
+  );
+  await writeFile(
+    join(root, "node_modules/heavy/index.cjs"),
+    'throw new Error("HEAVY_MODULE_LOADED");',
+  );
+  await writeFile(
+    join(root, "src/index.ts"),
+    'export const activate = async () => import("heavy");',
+  );
+  await buildPlugin(root);
+  const plugin = createRequire(import.meta.url)(join(root, "dist/index.cjs"));
+  await expect(plugin.activate()).rejects.toThrow("HEAVY_MODULE_LOADED");
 });
 it("rejects output traversal before writing outside dist", async () => {
   const manifest = readPluginManifest(root);

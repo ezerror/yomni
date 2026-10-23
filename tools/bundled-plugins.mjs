@@ -13,12 +13,12 @@ export async function packageApi() {
     const output = join(app, `artifacts/package-tools/api-${process.pid}.cjs`);
     await mkdir(dirname(output), { recursive: true });
     await require("esbuild").build({
-      entryPoints: [
-        join(
-          app,
-          "core/apps/desktop/src/main/plugins/bundled-plugin-packages.ts",
-        ),
-      ],
+      stdin: {
+        contents:
+          'export * from "./core/apps/desktop/src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./core/apps/desktop/src/main/plugins/packages/inspect-package";',
+        resolveDir: app,
+        loader: "ts",
+      },
       outfile: output,
       bundle: true,
       platform: "node",

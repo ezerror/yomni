@@ -56,16 +56,16 @@
       "id": "pal.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
-      "package": "pal.filesystem-0.4.2-win32-x64-136-3b9e9cea116f.pal.tgz",
+      "package": "pal.filesystem-0.4.2-win32-x64-136-948608970008.pal.tgz",
       "packageName": "@pal-plugin/filesystem",
-      "sha256": "9e4e34dbba0b4a612fd64f5934b43ec08ef6bff85a500a646c0451f0f4902d3f",
-      "generation": "3b9e9cea116f9a589c9d64570af07ec610a155f16c3f3881b4e0036ae01f8ac3",
+      "sha256": "8bb78d7f550378236611c798360f0c0ebee4b9f2603c5ec0cc0ca0f41877aba5",
+      "generation": "948608970008860af96ec19793c8e5ec250947eca7d8653bbc3006c4153e5d7f",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "99829c18ff6210ef2dbc7b17601da206bee7d5f2",
+        "commit": "d2b314766a158a418c91717ad9c012325f1f6932",
         "dirty": false
       }
     },

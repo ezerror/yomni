@@ -1,5 +1,12 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -8,7 +15,7 @@ import {
   workspacePage,
 } from "./account-pages.mjs";
 
-// Deliberately do not import prepareBundledPlugins: this measures real first preparation.
+// Launch the built product against fresh user data, without test-provided plugin roots.
 const data = await mkdtemp(join(tmpdir(), "pal-cold-start-"));
 const artifacts = resolve("artifacts/desktop/startup-cold", String(Date.now()));
 await mkdir(artifacts, { recursive: true });
@@ -25,6 +32,9 @@ for (const key of [
 ])
   delete env[key];
 const results = [];
+const shipped = JSON.parse(
+  await readFile("artifacts/product-plugins/lock.json", "utf8"),
+);
 let app;
 try {
   expect(await readdir(data)).toEqual([]);
@@ -67,6 +77,17 @@ try {
       page.getByRole("textbox", { name: "消息", exact: true }),
     ).toBeEditable({ timeout: 30000 });
     const editableMs = Math.round(performance.now() - started);
+    const activePlugins = await page.evaluate(async () => {
+      const state = await window.modera.plugins.list(
+        (await window.modera.projects.list()).activeId,
+      );
+      return state.plugins
+        .filter((plugin) => plugin.state === "active")
+        .map((plugin) => plugin.manifest.id);
+    });
+    expect(activePlugins).toEqual(
+      expect.arrayContaining(shipped.plugins.map((plugin) => plugin.id)),
+    );
     const stageLine = logs
       .split(/\r?\n/)
       .find((line) => line.includes("[pal.startup]"));
@@ -79,10 +100,12 @@ try {
     expect(stages.map((item) => item.stage)).toEqual(
       expect.arrayContaining(["bundled-prepared", "services-initialized"]),
     );
-    expect(
-      (await readdir(join(data, "bundled-plugins"))).length,
-    ).toBeGreaterThan(0);
-    results.push({ mode, firstWindowMs, editableMs, stages });
+    await expect(readdir(join(data, "bundled-plugins"))).rejects.toHaveProperty(
+      "code",
+      "ENOENT",
+    );
+    expect(logs).not.toContain('"phase":"bundled.prepare"');
+    results.push({ mode, firstWindowMs, editableMs, stages, activePlugins });
     await writeFile(join(artifacts, mode + ".log"), logs);
     await app.close();
     app = undefined;

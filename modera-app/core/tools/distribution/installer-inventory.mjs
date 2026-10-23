@@ -43,9 +43,7 @@ export async function inspectInstaller(bytes, expected) {
         throw new Error(`Installer member missing or duplicated: ${path}`);
       const rows = details.filter((line) => line.endsWith(" " + matches[0]));
       const fields = rows[0]?.trim().split(/\s+/);
-      const maximum = path.endsWith(".pal.tgz")
-        ? 512 * 1024 * 1024
-        : 2 * 1024 * 1024;
+      const maximum = 128 * 1024 * 1024;
       if (
         rows.length !== 1 ||
         !fields?.[0]?.startsWith("-") ||
@@ -58,7 +56,7 @@ export async function inspectInstaller(bytes, expected) {
       sizes.set(path, Number(fields[4]));
       return matches[0];
     };
-    const lockPath = "resources/plugin-packages/lock.json";
+    const lockPath = "resources/plugins/lock.json";
     const lock = JSON.parse(
       (await run(["-xOf", archive, member(lockPath)])).stdout.toString("utf8"),
     );
@@ -76,18 +74,35 @@ export async function inspectInstaller(bytes, expected) {
     ];
     for (const item of lock.plugins) {
       if (
-        typeof item.package !== "string" ||
-        !/^[a-zA-Z0-9_.-]+\.pal\.tgz$/.test(item.package)
+        typeof item.directory !== "string" ||
+        !/^[a-z0-9][a-z0-9-]*$/.test(item.directory)
       )
         throw new Error("Invalid installer package path");
-      paths.push("resources/plugin-packages/" + item.package);
+      const prefix = "resources/plugins/" + item.directory + "/";
+      const leaves = listing.filter((path) => {
+        const normalized = path.replace(/^\.\//, "");
+        return normalized.startsWith(prefix) && !normalized.endsWith("/");
+      });
+      if (!leaves.length) throw new Error("Installer plugin directory missing");
+      for (const path of leaves) {
+        const normalized = path.replace(/^\.\//, "");
+        if (
+          /[\\:\x00-\x1f]/.test(normalized) ||
+          normalized
+            .split("/")
+            .some((part) => !part || part === "." || part === "..")
+        )
+          throw new Error("Invalid installer resource path");
+        paths.push(normalized);
+      }
     }
     if (new Set(paths).size !== paths.length)
       throw new Error("Duplicate installer package path");
-    const archivedPackages = listing.filter((path) =>
-      /^\.?\/?resources\/plugin-packages\/.+/.test(path),
+    const archivedPackages = listing.filter(
+      (path) =>
+        /^\.?\/?resources\/plugins\/.+/.test(path) && !path.endsWith("/"),
     );
-    if (archivedPackages.length !== lock.plugins.length + 1)
+    if (archivedPackages.length !== paths.length - 3 || paths.length > 100000)
       throw new Error("Unexpected installer plugin package inventory");
     await mkdir(product);
     const selected = paths.map(member);
@@ -123,7 +138,7 @@ export async function inspectInstaller(bytes, expected) {
         if ((await lstat(parent)).isSymbolicLink())
           throw new Error("Installer parent link forbidden");
     }
-    return await verifyBundledProduct(product, join(root, "cache"), expected);
+    return await verifyBundledProduct(product, expected);
   } finally {
     const inside = relative(resolve(tmpdir()), root);
     if (!inside || inside.startsWith("..") || isAbsolute(inside))

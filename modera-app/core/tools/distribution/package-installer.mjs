@@ -12,10 +12,7 @@ await access(join(product, "Modera.exe"));
 await access(join(product, "resources/modera.ico"));
 const output = resolve("release", `installer-${Date.now()}`);
 await mkdir(output, { recursive: true });
-const actual = await verifyBundledProduct(
-  product,
-  join(output, "verified-plugin-cache"),
-);
+const actual = await verifyBundledProduct(product);
 const config = join(output, "builder.json");
 await writeFile(
   config,

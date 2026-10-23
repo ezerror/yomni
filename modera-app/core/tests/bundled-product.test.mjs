@@ -35,11 +35,7 @@ it("derives and verifies a product subset from the same lock without source or d
     expect(
       JSON.parse(await readFile(join(f.root, "staged/lock.json"), "utf8")),
     ).toEqual(f.lock);
-    const actual = await verifyBundledProduct(
-      f.product,
-      join(f.root, "cache"),
-      selected,
-    );
+    const actual = await verifyBundledProduct(f.product, selected);
     expect(actual.bundledPlugins).toEqual([
       { id: "pal.fixture", version: "0.1.0" },
     ]);
@@ -54,13 +50,16 @@ it("rejects changed provenance, invalid composition and unexpected package files
   withFixture(async (f) => {
     const expected = structuredClone(f.lock);
     expected.plugins[0].source.commit = "b".repeat(40);
-    await expect(
-      verifyBundledProduct(f.product, join(f.root, "cache"), expected),
-    ).rejects.toThrow("source lock");
-    await writeFile(join(f.packages, "extra.moderax"), "extra");
-    await expect(
-      verifyBundledProduct(f.product, join(f.root, "cache")),
-    ).rejects.toThrow("Unexpected file");
+    await expect(verifyBundledProduct(f.product, expected)).rejects.toThrow(
+      "source lock",
+    );
+    await writeFile(
+      join(f.product, "resources/plugins/extra.moderax"),
+      "extra",
+    );
+    await expect(verifyBundledProduct(f.product)).rejects.toThrow(
+      "Unexpected file",
+    );
   }));
 
 it("refuses corrupt source packages before producing a product lock", () =>
@@ -86,13 +85,14 @@ it.runIf(process.platform === "win32")(
       expect(
         (await inspectInstaller(await readFile(installer), f.lock)).lock,
       ).toEqual(f.lock);
-      installer = await installerFixture(f, [
-        "resources/plugin-packages/lock.json",
-      ]);
+      installer = await installerFixture(f, ["resources/plugins/lock.json"]);
       await expect(
         inspectInstaller(await readFile(installer), f.lock),
       ).rejects.toThrow(/duplicated|inventory/);
-      await writeFile(join(f.packages, f.entry.package), "corrupt");
+      await writeFile(
+        join(f.product, "resources/plugins", f.entry.directory, "package.json"),
+        "corrupt",
+      );
       installer = await installerFixture(f);
       await expect(
         inspectInstaller(await readFile(installer), f.lock),

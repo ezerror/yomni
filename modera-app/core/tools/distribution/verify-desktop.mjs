@@ -135,26 +135,7 @@ async function list() {
   );
 }
 try {
-  const verified = await verifyBundledProduct(product, join(testRoot, "cache"));
-  if (process.argv.includes("--prepared-cache")) {
-    const started = Date.now();
-    await promisify(execFile)(
-      join(product, "Modera.exe"),
-      ["--prepare-plugin-cache"],
-      {
-        cwd: testRoot,
-        env: runtimeEnvironment(),
-        windowsHide: true,
-        timeout: 180_000,
-      },
-    );
-    expect(existsSync(join(testRoot, "profile", "user-accounts.json"))).toBe(
-      false,
-    );
-    result.steps.push(
-      `Installer preparation finished after ${Date.now() - started} ms without creating an account`,
-    );
-  }
+  const verified = await verifyBundledProduct(product);
   await launch();
   const initial = await list();
   await writeFile(
@@ -273,21 +254,18 @@ try {
   await app.close();
   app = undefined;
   const entry = verified.lock.plugins[0];
-  const file = join(product, "resources/plugin-packages", entry.package);
-  const changed = await readFile(file);
-  changed[changed.length - 1] ^= 1;
-  await writeFile(file, changed);
-  await expect(
-    verifyBundledProduct(product, join(testRoot, "tampered-cache")),
-  ).rejects.toThrow();
-  if (process.argv.includes("--prepared-cache")) {
-    await expect(promisify(execFile)(join(product, "Modera.exe"), ["--prepare-plugin-cache"], {
-      cwd: testRoot, env: runtimeEnvironment(), windowsHide: true, timeout: 180_000,
-    })).rejects.toMatchObject({ code: 1 });
-    result.steps.push("Installer preparation rejects modified bundled bytes even with an existing cache");
-  }
+  const file = join(
+    product,
+    "resources/plugins",
+    entry.directory,
+    "package.json",
+  );
+  const metadata = JSON.parse(await readFile(file, "utf8"));
+  metadata.pal.id = "invalid.changed";
+  await writeFile(file, JSON.stringify(metadata));
+  await expect(verifyBundledProduct(product)).rejects.toThrow();
   result.steps.push(
-    "Product tampering is rejected by the runtime package decoder",
+    "Product declaration changes are rejected without dependency tree scans",
   );
   expect(errors).toEqual([]);
   result.passed = true;

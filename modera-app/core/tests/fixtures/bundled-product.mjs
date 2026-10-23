@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
+import { stageBundledPlugins } from "../../tools/distribution/bundled-product.mjs";
 
 export async function productFixture(
   root,
@@ -10,7 +11,7 @@ export async function productFixture(
 ) {
   const product = join(root, "product");
   const resources = join(product, "resources");
-  const packages = join(resources, "plugin-packages");
+  const packages = join(root, "source-packages");
   for (const path of [
     packages,
     join(resources, "app"),
@@ -43,6 +44,13 @@ export async function productFixture(
   await writeFile(
     join(resources, "host-runtime.json"),
     JSON.stringify({ platform: "win32", arch: "x64", capabilities }),
+  );
+  await stageBundledPlugins(
+    packages,
+    config,
+    join(resources, "plugins"),
+    "0.1.0",
+    join(root, "prepare-cache"),
   );
   return { root, product, packages, entry, lock, config, bytes };
 }

@@ -1,9 +1,8 @@
-import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 import { createServer } from "node:http";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { access, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, join } from "node:path";
 import assert from "node:assert/strict";
@@ -78,7 +77,9 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 try {
-  const pluginRoot = await prepareBundledPlugins();
+  // Exercise the same portable plugin tree delivered by the product build.
+  const pluginRoot = resolve("artifacts/product-plugins");
+  await access(join(pluginRoot, "lock.json"));
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
     env: {
