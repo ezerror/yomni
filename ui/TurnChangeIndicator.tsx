@@ -1,8 +1,7 @@
 import React from "react";
 import { Button } from "@pal/ui";
 import { Tooltip } from "@pal/ui/tooltip";
-import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
-import { useReviewController } from "./use-review-controller";
+import type { PluginToolRendererProps } from "@pal/contracts";
 
 type IndicatorData = {
   kind: "indicator";
@@ -13,21 +12,11 @@ type IndicatorData = {
   removed?: number;
 };
 
-export function TurnChangeIndicator({
-  snapshot,
-  api,
-}: {
-  snapshot: PluginSurfaceSnapshot;
-  api: PluginFrontendApi;
-}) {
-  const data = snapshot.view.data as IndicatorData;
-  const { controller } = useReviewController(data.reviewScope ?? "");
+export function TurnChangeIndicator(props: PluginToolRendererProps) {
+  const data = props.data as IndicatorData;
   if (!data.runId || !data.files?.length) return null;
-  const chinese = snapshot.locale.startsWith("zh");
-  const open = () =>
-    controller.navigate({ runId: data.runId! }, () =>
-      api.command.execute("pal.git.review.open", { runId: data.runId }),
-    );
+  const chinese = props.locale === "zh";
+  const open = () => void props.act?.("open", data.runId);
   const detail = (
     <div className="turn-change-indicator-files">
       {data.files.slice(0, 8).map((file) => (
@@ -42,7 +31,7 @@ export function TurnChangeIndicator({
     </div>
   );
   return (
-    <Tooltip content={detail} theme={snapshot.theme?.mode ?? "light"}>
+    <Tooltip content={detail}>
       <Button
         variant="ghost"
         size="small"

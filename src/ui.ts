@@ -74,9 +74,25 @@ export function registerReviewPanel(
   pal.ui.register({
     id: "pal.git.indicator",
     slot: "pal.conversation.before-composer",
-    hostRenderer: "review",
-    commands: ["pal.git.review.open"],
+    hostRenderer: "indicator",
+    actions: ["open"],
     requiredPermissions: ["pal.fs.read"],
+    async act(action, context) {
+      const review = changes.activeReview(context.sessionId);
+      if (
+        action.id !== "open" ||
+        !review ||
+        review.projectId !== context.projectId ||
+        review.runId !== action.value ||
+        !pal.context.panels
+      )
+        return;
+      await pal.context.panels.open(
+        "pal.git.panel",
+        JSON.stringify({ runId: review.runId }),
+        context,
+      );
+    },
     async render(_request, context) {
       const review = changes.activeReview(context.sessionId);
       const active =

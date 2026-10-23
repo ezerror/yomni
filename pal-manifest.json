@@ -31,6 +31,10 @@
     "review": {
       "root": "dist/ui",
       "entry": "host.js"
+    },
+    "indicator": {
+      "root": "dist/ui",
+      "entry": "indicator-host.js"
     }
   },
   "requiresHost": {

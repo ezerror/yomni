@@ -19,4 +19,10 @@ test("keeps review contributions without exposing Git tools to the model", async
     "pal.ui.panel",
     "pal.conversation.before-composer",
   ]);
+  const indicator = contribution?.ui?.find(
+    (item) => item.id === "pal.git.indicator",
+  );
+  expect(indicator?.hostRenderer).toBe("indicator");
+  expect(indicator?.actions).toEqual(["open"]);
+  expect(indicator?.commands).toBeUndefined();
 });
