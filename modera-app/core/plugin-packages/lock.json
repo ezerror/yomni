@@ -155,16 +155,16 @@
       }
     },
     {
-      "sha256": "727e625bb8631ae7a68866ab66fdc3678c1d9826d2e351150227585e37502692",
-      "generation": "b91ec8f187e5e683134448cb30025ff8246295561641923151b6026042a67b64",
       "id": "pal.pomodoro-timer",
       "version": "0.1.0",
+      "directory": "pomodoro-timer",
       "package": "pal.pomodoro-timer-0.1.0-win32-x64-136-b91ec8f187e5.pal.tgz",
       "packageName": "@pal-plugin/pomodoro-timer",
+      "sha256": "727e625bb8631ae7a68866ab66fdc3678c1d9826d2e351150227585e37502692",
+      "generation": "b91ec8f187e5e683134448cb30025ff8246295561641923151b6026042a67b64",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "pomodoro-timer",
       "source": {
         "repository": "local:../plugins/pal-pomodoro-timer",
         "commit": "c03e7ca3208de189cf104932b739fae6c3fe563a",
@@ -206,33 +206,33 @@
       }
     },
     {
+      "sha256": "071dad1158f0d97e42fd053e73cb258e3dc5c1bd4b8b8113a385405fa0917537",
+      "generation": "8a3311a80370d9a4554860bb50d356530717153b5df8c11f05919d7be8ec94f9",
       "id": "pal.session-track",
       "version": "0.1.0",
-      "directory": "session-track",
-      "package": "pal.session-track-0.1.0-win32-x64-136-fc37354997fe.pal.tgz",
+      "package": "pal.session-track-0.1.0-win32-x64-136-8a3311a80370.pal.tgz",
       "packageName": "@pal-plugin/session-track",
-      "sha256": "06376a886d0993ed9cd790bbfcad2cfb08d744b214a2823b5811c473242f6186",
-      "generation": "fc37354997fe9623465411c9888d7ceee08e59ed026f49e73bc3c0cb732ee161",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "session-track",
       "source": {
         "repository": "local:../plugins/pal-session-track",
-        "commit": "4fcd5c321962ab3640eb1be638461dad353d038a",
+        "commit": "84c2213e9cc3562b9451dca5c085b3f05fe229fc",
         "dirty": false
       }
     },
     {
-      "sha256": "35bb64ff81ff24c1777d1e25057a4295ecb9e394c3b34ce0bd688f2183f2020f",
-      "generation": "5e9da01d20e3df482ff6c3c4785ab44eae3f12b35a4a1d592ceb220b8512172b",
       "id": "pal.showcase",
       "version": "0.1.0",
+      "directory": "showcase",
       "package": "pal.showcase-0.1.0-win32-x64-136-5e9da01d20e3.pal.tgz",
       "packageName": "@pal-plugin/showcase",
+      "sha256": "35bb64ff81ff24c1777d1e25057a4295ecb9e394c3b34ce0bd688f2183f2020f",
+      "generation": "5e9da01d20e3df482ff6c3c4785ab44eae3f12b35a4a1d592ceb220b8512172b",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "showcase",
       "source": {
         "repository": "local:../plugins/pal-showcase",
         "commit": "725a5c1e5b43f9cd6fa872007f31b2b09c5e10bc",
@@ -308,16 +308,16 @@
       }
     },
     {
-      "sha256": "b127c7e2f709ca5d06179bb9e963a883e0ad7b7aff4ff6d54df517e75d68c699",
-      "generation": "10e8a4b54116dac58b7dbc3c9798a636eb16592ecc431634517616e8974789d7",
       "id": "pal.websearch",
       "version": "0.1.2",
+      "directory": "websearch",
       "package": "pal.websearch-0.1.2-win32-x64-136-10e8a4b54116.pal.tgz",
       "packageName": "@pal-plugin/websearch",
+      "sha256": "b127c7e2f709ca5d06179bb9e963a883e0ad7b7aff4ff6d54df517e75d68c699",
+      "generation": "10e8a4b54116dac58b7dbc3c9798a636eb16592ecc431634517616e8974789d7",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "websearch",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
         "commit": "29e10890329e49f703a592a7952cc163959bdd2d",
