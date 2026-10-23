@@ -387,6 +387,7 @@ const manifestSchema = z.object({
           optional: z.boolean().optional(),
           contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
           transport: z.enum(["clone", "reference"]).optional(),
+          autoBind: z.boolean().optional(),
         })
         .strict(),
     )

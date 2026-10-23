@@ -28,6 +28,8 @@ export interface RunChangesContext {
   readonly runId: string;
   readonly workspacePath?: string;
   readonly signal: AbortSignal;
+  /** Stays live through the run; begin's signal has a shorter admission deadline. */
+  readonly lifetimeSignal?: AbortSignal;
 }
 export interface RunChangesCapture {
   /** Called once before committing the terminal message, including stop/failure. */

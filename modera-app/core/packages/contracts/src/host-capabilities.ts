@@ -110,6 +110,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.scheduling": 1,
   "pal.context.revisions": 1,
   "pal.context.services": 1,
+  "pal.context.serviceEvents": 1,
   "pal.context.resourcePath": 1,
   "pal.context.localData": 1,
   "pal.context.localData.getSecret": 1,

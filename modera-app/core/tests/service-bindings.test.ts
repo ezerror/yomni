@@ -43,7 +43,7 @@ const provider = (
     }),
   }),
 });
-function fixture(optional = false) {
+function fixture(optional = false, autoBind = false) {
   let handle: ServiceHandle | undefined;
   const tools = new ToolRegistry();
   const runtime = new PluginRuntime(
@@ -55,7 +55,7 @@ function fixture(optional = false) {
   runtime.add(provider("example.bracket", (text) => `[${text}]`));
   runtime.add({
     manifest: manifest("example.consumer", {
-      consumes: { text: { contract, apiVersion: 1, optional } },
+      consumes: { text: { contract, apiVersion: 1, optional, autoBind } },
     }),
     load: async () => ({
       activate: async (context) => {
@@ -111,6 +111,18 @@ describe("contract bindings", () => {
     ).toMatch(/binding/);
     expect(f.handle).toBeUndefined();
     await f.runtime.close();
+  });
+  it("auto-binds an opted-in optional consumer only with one matching provider", async () => {
+    const f = fixture(true, true);
+    await f.runtime.reconcile(new Set(["example.consumer"]));
+    expect(f.handle).toBeUndefined();
+    await f.runtime.reconcile(new Set(["example.consumer", "example.upper"]));
+    expect(await f.handle!.call("transform", "hello")).toBe("HELLO");
+    await f.runtime.close();
+    const ambiguous = fixture(true, true);
+    await ambiguous.runtime.reconcile(wanted);
+    expect(ambiguous.handle).toBeUndefined();
+    await ambiguous.runtime.close();
   });
   it("pins active consumers; a changed binding waits for an explicit restart", async () => {
     const f = fixture();

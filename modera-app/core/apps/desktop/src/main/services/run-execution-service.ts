@@ -1,4 +1,3 @@
-import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { attachmentsFromChanges } from "../../shared/plugin-message-attachments";
 import { randomUUID } from "node:crypto";
 import {
@@ -104,33 +103,12 @@ export class RunExecutionService {
     let changes:
       | Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>>
       | undefined;
-    const lazyCapture =
-      isRemotePath(workspacePath) && profile.connection?.kind !== "agent";
-    let captureStarted = false;
     const captureController = new AbortController();
     const finishChanges = () =>
       isWorkspaceDisconnected(workspacePath) ? [] : (changes?.finish() ?? []);
-    const requiresCapture = (call: import("@modera/contracts").ToolCall) => {
-      const context = {
-        projectId: input.projectId,
-        sessionId: input.sessionId,
-        runId,
-        signal: controller.signal,
-        ...(workspacePath ? { workspacePath } : {}),
-      };
-      return (
-        this.agentResolver.requiresWorkspaceCapture?.(
-          call.name,
-          context,
-          call.input,
-        ) ??
-        !this.agentResolver.isReadOnlyTool?.(call.name, context, call.input)
-      );
-    };
     try {
       const beginCapture = async () => {
         if (isWorkspaceDisconnected(workspacePath)) return undefined;
-        captureStarted = true;
         return this.beginChanges?.({
           projectId: input.projectId,
           sessionId: input.sessionId,
@@ -142,19 +120,16 @@ export class RunExecutionService {
           ]),
         });
       };
-      // Read-only remote turns must not scan/download the workspace. Capture
-      // once at the first potentially mutating tool, before it can execute.
-      if (!lazyCapture) {
-        const captureAt = performance.now();
-        changes = await beginCapture();
-        recordRunStartTiming({
-          phase: "execution.change.baseline",
-          sessionId: input.sessionId,
-          runId,
-          elapsedMs: Math.round(performance.now() - captureAt),
-          detail: this.beginChanges ? "provider enabled" : "no provider",
-        });
-      }
+      // Subscribers are registered before any tool can publish a change.
+      const captureAt = performance.now();
+      changes = await beginCapture();
+      recordRunStartTiming({
+        phase: "execution.change.subscribe",
+        sessionId: input.sessionId,
+        runId,
+        elapsedMs: Math.round(performance.now() - captureAt),
+        detail: this.beginChanges ? "provider enabled" : "no provider",
+      });
       const statusAt = performance.now();
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
@@ -244,15 +219,6 @@ export class RunExecutionService {
         signal: controller.signal,
       })) {
         if (await projection.accept(event)) break;
-        if (
-          event.type === "tool-started" &&
-          lazyCapture &&
-          !captureStarted &&
-          requiresCapture(event.call)
-        ) {
-          changes = await beginCapture();
-          controller.signal.throwIfAborted();
-        }
         const active = this.registry.get(runId);
         if (
           active &&

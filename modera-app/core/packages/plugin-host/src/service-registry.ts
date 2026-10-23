@@ -67,6 +67,15 @@ function budget(
 /** Explicitly bound, permission-checked, instance-pinned in-process channels. */
 export class ServiceRegistry {
   private readonly entries = new Map<string, Registered>();
+  private readonly subscribers = new Set<{
+    name: string;
+    entry: Registered;
+    event: string;
+    consumer: string;
+    projectId: string | undefined;
+    sessionId: string | undefined;
+    signal: AbortSignal;
+  }>();
   private readonly active = new Map<string, number>();
   constructor(
     private readonly available: (owner: string, projectId?: string) => boolean,
@@ -134,12 +143,18 @@ export class ServiceRegistry {
             service.transport === "reference",
           );
         }
-        for (const [event, implementation] of events)
+        for (const [event, implementation] of events) {
           if (
             !/^[a-z][a-zA-Z0-9_]{0,63}$/.test(event) ||
             typeof implementation?.subscribe !== "function"
           )
             throw new Error(`Invalid service event: ${name}.${event}`);
+          budget(
+            implementation.timeoutMs,
+            SERVICE_CHANNEL_TIMEOUT_MS,
+            service.transport === "reference",
+          );
+        }
         const lifetime = new AbortController();
         const entry = {
           owner,
@@ -161,6 +176,30 @@ export class ServiceRegistry {
   }
   resolve(name: string): PluginService | undefined {
     return this.entries.get(name)?.service;
+  }
+  hasSubscribers(
+    owner: string,
+    name: string,
+    event: string,
+    context: Pick<
+      import("@modera/contracts").ToolContext,
+      "projectId" | "sessionId"
+    >,
+  ): boolean {
+    const entry = this.entries.get(name);
+    if (!entry || entry.owner !== owner || entry.signal.aborted) return false;
+    for (const subscriber of this.subscribers)
+      if (
+        subscriber.name === name &&
+        subscriber.entry === entry &&
+        subscriber.event === event &&
+        subscriber.projectId === context.projectId &&
+        subscriber.sessionId === context.sessionId &&
+        !subscriber.signal.aborted &&
+        this.available(subscriber.consumer, context.projectId)
+      )
+        return true;
+    return false;
   }
   satisfies(consumer: string, service: PluginService): boolean {
     if (consumer === HOST) return true;
@@ -505,10 +544,26 @@ export class ServiceRegistry {
       name,
       entry,
       scope,
-      SERVICE_CHANNEL_TIMEOUT_MS,
+      budget(
+        implementation.timeoutMs,
+        SERVICE_CHANNEL_TIMEOUT_MS,
+        entry.service.transport === "reference",
+      ),
       signal,
     );
     try {
+      const subscriber = {
+        name,
+        entry,
+        event,
+        consumer,
+        projectId: scope?.projectId,
+        sessionId: scope?.sessionId,
+        signal: lease.signal,
+      };
+      this.subscribers.add(subscriber);
+      const remove = () => this.subscribers.delete(subscriber);
+      lease.signal.addEventListener("abort", remove, { once: true });
       const source = eventIterator(
         (emit) =>
           callDepth.run(lease.context.depth, () =>

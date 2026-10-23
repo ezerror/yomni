@@ -64,6 +64,7 @@ export class RunChangesRegistry {
             provider.contribution.begin({
               ...context,
               signal,
+              lifetimeSignal: AbortSignal.any([context.signal, lifetime]),
               ...(this.commands
                 ? { command: this.commands(owner, { ...context, signal }) }
                 : {}),
@@ -89,7 +90,7 @@ export class RunChangesRegistry {
             });
         } catch (error) {
           if (!context.signal.aborted)
-            console.warn("[Run changes baseline]", owner, error);
+            console.warn("[Run changes begin]", owner, error);
         }
       }),
     );

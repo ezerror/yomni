@@ -56,33 +56,33 @@
       "id": "pal.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
-      "package": "pal.filesystem-0.4.2-win32-x64-136-518b1ab0a752.pal.tgz",
+      "package": "pal.filesystem-0.4.2-win32-x64-136-4cadd5d39aa4.pal.tgz",
       "packageName": "@pal-plugin/filesystem",
-      "sha256": "69488597621bbaf7f253a66d6d355a4c517fe97f7eb3fc27838dd27e7a53f36e",
-      "generation": "518b1ab0a75265b3671e23a4763548180d7e0a28f3d6690cdd0488df56c525df",
+      "sha256": "a7ebec8abd597fe6eb9995b13d17e1a301692052b702a74da5862c15debb1166",
+      "generation": "4cadd5d39aa4134de543f9fe5f0b391b13a87d5e19633f1ee6edcaa7624808b3",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "9b1e750158fe498c46a72eb6e86c3def8a46af65",
+        "commit": "33b8d481777e61b0f3edcf4a79ddefd6d733b0dc",
         "dirty": false
       }
     },
     {
+      "sha256": "6d9b8390ab9c0fa7435b6ca094586383aafe07e21a8a179603ced08a9d354698",
+      "generation": "cdc8514628559f25c117b5f99ecfd7a8e090b355631dd5b02ae4165513a67c87",
       "id": "pal.git",
       "version": "0.1.1",
-      "directory": "git",
-      "package": "pal.git-0.1.1-win32-x64-136-f5e63e1dab9a.pal.tgz",
+      "package": "pal.git-0.1.1-win32-x64-136-cdc851462855.pal.tgz",
       "packageName": "@pal-plugin/git",
-      "sha256": "944041b14bf3cdae175922ab2fdc735659179dda29afd51d2754ec341381ae51",
-      "generation": "f5e63e1dab9a624c9b2439517cd9a0585cf109f6efa6aec6f8a09ac0fa127ca4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "git",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "bb36f1cef1284e017f768e3e0d3fa1c645e8269a",
+        "commit": "82343723ceda4312fa694f2217317d85b839d9f7",
         "dirty": false
       }
     },
@@ -257,16 +257,16 @@
       }
     },
     {
-      "sha256": "a2d52a5d721a9401edf0d0461ad32f564db26e0fc345034ef0b3b266f480485f",
-      "generation": "f011a27853131eec56e03e6f9123523311a9b149ddb9874475ff25622bf31441",
       "id": "pal.websearch",
       "version": "0.1.2",
+      "directory": "websearch",
       "package": "pal.websearch-0.1.2-win32-x64-136-f011a2785313.pal.tgz",
       "packageName": "@pal-plugin/websearch",
+      "sha256": "a2d52a5d721a9401edf0d0461ad32f564db26e0fc345034ef0b3b266f480485f",
+      "generation": "f011a27853131eec56e03e6f9123523311a9b149ddb9874475ff25622bf31441",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "websearch",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
         "commit": "f3978cf0dd7dd15f095ba9e4e18c4bba5cec499e",

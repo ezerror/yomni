@@ -73,6 +73,7 @@ const hostContextKeys = new Set([
   "revisions",
   "resourcePath",
   "services",
+  "serviceEvents",
   "localData",
   "config",
   "storagePath",
@@ -151,6 +152,35 @@ export class PluginRuntime {
     Map<string | undefined, AbortController>
   >();
   private bindings: import("@modera/contracts").ServiceBindings = {};
+  private resolvedBindings(
+    id: string,
+    wanted: ReadonlySet<string>,
+  ): Record<string, import("@modera/contracts").ServiceBinding> {
+    const bindings = { ...(this.bindings[id] ?? {}) };
+    const requirements = this.entries.get(id)?.source.manifest.consumes ?? {};
+    for (const [alias, requirement] of Object.entries(requirements)) {
+      if (bindings[alias] || !requirement.autoBind) continue;
+      const candidates = [...this.entries].filter(([provider, entry]) => {
+        if (provider === id || !wanted.has(provider)) return false;
+        return Object.values(entry.source.manifest.provides ?? {}).some(
+          (offer) =>
+            offer.contract === requirement.contract &&
+            offer.apiVersion === requirement.apiVersion &&
+            (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
+        );
+      });
+      if (candidates.length !== 1) continue;
+      const [provider, entry] = candidates[0]!;
+      const service = Object.entries(entry.source.manifest.provides ?? {}).find(
+        ([, offer]) =>
+          offer.contract === requirement.contract &&
+          offer.apiVersion === requirement.apiVersion &&
+          (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
+      )?.[0];
+      if (service) bindings[alias] = { provider, service };
+    }
+    return bindings;
+  }
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
     return Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
       ([alias, requirement]) => {
@@ -495,8 +525,20 @@ export class PluginRuntime {
     this.bindings = structuredClone(bindings);
     // Revoke schemas and abort cooperatively before invoking plugin teardown.
     for (const [id, entry] of this.entries) {
+      const discovered = this.resolvedBindings(id, wanted);
+      const autoBindingChanged = Object.entries(
+        entry.source.manifest.consumes ?? {},
+      ).some(
+        ([alias, requirement]) =>
+          requirement.autoBind &&
+          (discovered[alias]?.provider !==
+            entry.serviceBindings?.[alias]?.provider ||
+            discovered[alias]?.service !==
+              entry.serviceBindings?.[alias]?.service),
+      );
       if (
         !wanted.has(id) ||
+        autoBindingChanged ||
         this.serviceDependencies(entry).some(
           (provider) => !wanted.has(provider),
         ) ||
@@ -683,7 +725,7 @@ export class PluginRuntime {
     if (!entry) throw new Error("Missing dependency: " + id);
     if (visiting.has(id)) throw new Error("Circular dependency: " + id);
     if (entry.state === "active") {
-      const desired = this.bindings[id] ?? {};
+      const desired = this.resolvedBindings(id, wanted);
       const aliases = Object.keys(entry.source.manifest.consumes ?? {}).filter(
         (alias) => entry.source.manifest.consumes![alias]!.contract,
       );
@@ -700,7 +742,7 @@ export class PluginRuntime {
         delete entry.error;
       return;
     }
-    entry.serviceBindings = structuredClone(this.bindings[id] ?? {});
+    entry.serviceBindings = this.resolvedBindings(id, wanted);
     try {
       requirePluginDeclarations(entry.source.manifest);
       visiting.add(id);
@@ -836,6 +878,16 @@ export class PluginRuntime {
             ? { resourcePath: entry.source.resourcePath }
             : {}),
           ...this.serviceHandles(id, entry),
+          serviceEvents: {
+            hasSubscribers: (service, event, context) => {
+              if (
+                controller.signal.aborted ||
+                !this.available(id, context.projectId)
+              )
+                return false;
+              return this.services.hasSubscribers(id, service, event, context);
+            },
+          },
           ...(this.localData &&
           entry.source.manifest.permissions.some((permission) =>
             ["pal.storage.read", "pal.storage.write"].includes(permission),

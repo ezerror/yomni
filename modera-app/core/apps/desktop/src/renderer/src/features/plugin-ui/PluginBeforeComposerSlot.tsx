@@ -28,6 +28,7 @@ function InlineItem({ item }: { item: PluginUiDescriptor }) {
     <PluginView nodes={view.children} busy={busy} act={act} />
   ) : null;
   if (!view) return error ? <p role="alert">{error}</p> : null;
+  if (view.hidden) return null;
   return (
     <div style={{ marginBottom: 8 }}>
       {item.hostRenderer ? (

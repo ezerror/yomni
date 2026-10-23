@@ -39,6 +39,35 @@ const base = (): PluginService => ({
   methods: { run: { call: async (value) => value } },
 });
 describe("service channels", () => {
+  it("reports only live subscribers in the requested scope", async () => {
+    const f = setup({
+      ...base(),
+      events: { changed: { subscribe: () => () => {} } },
+    });
+    const stream = f.handle.subscribe("changed", {
+      projectId: "project-1",
+      sessionId: "session-1",
+    });
+    expect(
+      f.registry.hasSubscribers("provider", "provider.text", "changed", {
+        projectId: "project-1",
+        sessionId: "session-1",
+      }),
+    ).toBe(true);
+    expect(
+      f.registry.hasSubscribers("provider", "provider.text", "changed", {
+        projectId: "project-1",
+        sessionId: "session-2",
+      }),
+    ).toBe(false);
+    await stream.return?.();
+    expect(
+      f.registry.hasSubscribers("provider", "provider.text", "changed", {
+        projectId: "project-1",
+        sessionId: "session-1",
+      }),
+    ).toBe(false);
+  });
   it("reports contract, version, transport and permission mismatch without falling back", () => {
     const registry = new ServiceRegistry(() => true);
     registry.register("provider", {

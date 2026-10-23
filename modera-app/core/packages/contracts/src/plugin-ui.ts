@@ -174,6 +174,8 @@ export interface PluginUiView {
   data?: unknown;
   /** Opt in to owner invalidations for a live result (static history does not refresh). */
   live?: boolean;
+  /** Hide an inline plugin surface while it has no content to show. */
+  hidden?: boolean;
   width?: "normal" | "wide";
   /** Isolated local document for composer/overlay extension points. No access to host DOM. */
   surface?: { html: string; width?: number; height?: number };

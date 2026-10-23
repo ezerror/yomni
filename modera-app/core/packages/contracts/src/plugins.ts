@@ -284,6 +284,8 @@ export type ServiceBindings = Readonly<
 >;
 export interface PluginServiceEvent {
   readonly requiredPermissions?: readonly PluginPermission[];
+  /** Reference channels may use 0 when a caller-owned signal bounds their lifetime. */
+  readonly timeoutMs?: number;
   /** Synchronous registration; return cleanup. Pushes are buffered by the host. */
   subscribe(
     emit: (value: unknown) => void,
@@ -363,6 +365,8 @@ export interface PluginServiceRequirement {
    * before consumers. Unsatisfied required services fail activation with diagnostics.
    */
   readonly optional?: boolean;
+  /** Resolve by contract only when exactly one enabled provider matches. Explicit bindings win. */
+  readonly autoBind?: boolean;
 }
 
 export interface PluginContributions extends AgentPluginContributions {
@@ -588,6 +592,14 @@ export interface PluginContext extends AgentPluginContext {
    * — so treat every handle as optional and degrade.
    */
   readonly services?: Readonly<Record<string, ServiceHandle>>;
+  /** A provider can skip optional event preparation when no scoped consumer is listening. */
+  readonly serviceEvents?: {
+    hasSubscribers(
+      service: string,
+      event: string,
+      context: ToolContext,
+    ): boolean;
+  };
   /** Explicit UI request; owner-bound, no tools, bounded by observation lifecycle. */
   /** Host-resolved bundled backend resources; not a writable workspace directory. */
   readonly resourcePath?: string;
