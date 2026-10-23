@@ -30,6 +30,27 @@ test("accepts hidden state from an inline plugin view", async () => {
   hidden = false;
   expect((await registry.request(request, context)).hidden).toBe(false);
 });
+test("floating before-composer layout is opt-in and scoped to its slot", () => {
+  const contribution = {
+    id: "example.inline.indicator",
+    slot: "pal.conversation.before-composer" as const,
+    beforeComposerLayout: "floating" as const,
+    requiredPermissions: [],
+    render: async () => ({ title: "Indicator", children: [] }),
+  };
+  const registry = new UiRegistry(() => true);
+  registry.register("example.inline", contribution, context.signal);
+  expect(registry.list(context.projectId)[0]?.beforeComposerLayout).toBe(
+    "floating",
+  );
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example.inline",
+      { ...contribution, slot: "pal.ui.panel" },
+      context.signal,
+    ),
+  ).toThrow("Floating layout requires a before-composer UI slot");
+});
 test("message presentation requires a trusted opt-in and preserves the request mode", async () => {
   const contribution = {
     id: "example.review.panel",

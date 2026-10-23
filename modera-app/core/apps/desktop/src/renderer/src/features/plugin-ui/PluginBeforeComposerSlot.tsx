@@ -10,13 +10,28 @@ import { HostToolRenderer } from "./HostToolRenderer";
 export function PluginBeforeComposerSlot() {
   const { descriptors, sessionId } = usePluginUi();
   if (!sessionId) return null;
+  const items = descriptors.filter(
+    (item) => item.slot === "pal.conversation.before-composer",
+  );
+  const floating = items.filter(
+    (item) => item.beforeComposerLayout === "floating",
+  );
   return (
     <div className="plugin-before-composer">
-      {descriptors
-        .filter((item) => item.slot === "pal.conversation.before-composer")
+      {items
+        .filter((item) => item.beforeComposerLayout !== "floating")
         .map((item) => (
           <InlineItem key={`${sessionId}:${item.id}`} item={item} />
         ))}
+      {floating.length > 0 && (
+        <div className="plugin-before-composer-floating">
+          <div className="plugin-before-composer-floating-row">
+            {floating.map((item) => (
+              <InlineItem key={`${sessionId}:${item.id}`} item={item} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -30,7 +45,13 @@ function InlineItem({ item }: { item: PluginUiDescriptor }) {
   if (!view) return error ? <p role="alert">{error}</p> : null;
   if (view.hidden) return null;
   return (
-    <div style={{ marginBottom: 8 }}>
+    <div
+      className={
+        item.beforeComposerLayout === "floating"
+          ? "plugin-before-composer-floating-item"
+          : "plugin-before-composer-inline-item"
+      }
+    >
       {item.hostRenderer ? (
         <HostToolRenderer
           descriptor={item}

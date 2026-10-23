@@ -393,6 +393,12 @@ export class UiRegistry {
         : {}),
     };
     if (
+      contribution.beforeComposerLayout !== undefined &&
+      (contribution.beforeComposerLayout !== "floating" ||
+        contribution.slot !== "pal.conversation.before-composer")
+    )
+      throw new Error("Floating layout requires a before-composer UI slot");
+    if (
       contribution.messagePresentation !== undefined &&
       (typeof contribution.messagePresentation !== "boolean" ||
         contribution.slot !== "pal.ui.panel" ||
@@ -889,6 +895,7 @@ export class UiRegistry {
           contribution: {
             id,
             slot,
+            beforeComposerLayout,
             scope,
             toolNames,
             icon,
@@ -937,6 +944,7 @@ export class UiRegistry {
           ...(stageId ? { stageId } : {}),
           id,
           slot,
+          ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
           ...(messagePresentation ? { messagePresentation } : {}),

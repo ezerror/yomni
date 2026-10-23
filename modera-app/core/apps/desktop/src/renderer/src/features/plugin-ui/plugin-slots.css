@@ -13,6 +13,29 @@
   width: 100%;
   margin: 0;
 }
+.plugin-before-composer-inline-item {
+  margin-bottom: 8px;
+}
+.plugin-before-composer-floating {
+  position: relative;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.plugin-before-composer-floating-row {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.plugin-before-composer-floating-item {
+  min-width: 0;
+}
 .plugin-composer-accessories {
   position: absolute;
   left: calc(100% + 12px);
