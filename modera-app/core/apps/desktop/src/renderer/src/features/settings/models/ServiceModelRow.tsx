@@ -26,14 +26,40 @@ export function ServiceModelRow({
   onExpand,
   onRemove,
 }: Props) {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const { form, update } = editor;
   const configuration = form.modelConfigurations[id];
+  const zh = i18n.language.startsWith("zh");
+  // Custom endpoints never resolve through the model catalog, so the image
+  // capability stays "auto (unknown)" until the user decides. Surface that
+  // state on the collapsed row: otherwise image attachments are rejected at
+  // send time with no visible hint about where to change it.
+  const vision = (() => {
+    const override = configuration?.supportsImages;
+    if (override !== undefined)
+      return zh
+        ? override
+          ? "支持"
+          : "不支持"
+        : override
+          ? "supported"
+          : "unsupported";
+    if (catalogSupportsImages === undefined)
+      return zh ? "自动（目录未知）" : "auto (catalog unknown)";
+    if (catalogSupportsImages) return zh ? "自动（支持）" : "auto (supported)";
+    return zh ? "自动（不支持）" : "auto (unsupported)";
+  })();
+  const subtitle = [
+    configuration?.alias ? id : undefined,
+    `${zh ? "图像输入：" : "image input: "}${vision}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <ModelCard
       id={id}
       title={configuration?.alias || id}
-      {...(configuration?.alias ? { subtitle: id } : {})}
+      subtitle={subtitle}
       icon={<ModelBrandIcon model={id} size={20} />}
       expanded={expanded}
       onExpandedChange={onExpand}
