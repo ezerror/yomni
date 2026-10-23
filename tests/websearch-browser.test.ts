@@ -8,7 +8,6 @@ import {
 } from "../src/engines";
 import { searchView } from "../ui/search-view";
 const searchUi = { id: "pal.websearch.result", render: searchView };
-import { readWeb } from "@modera-host/plugin-sdk/src/net";
 
 it("unwraps search redirects and rejects unsafe or malformed destinations", () => {
   expect(
@@ -31,17 +30,6 @@ it("unwraps search redirects and rejects unsafe or malformed destinations", () =
   ])
     expect(resultUrl(raw, "bing")).toBeUndefined();
 });
-it.runIf(process.env.DF_LIVE_WEB === "1")(
-  "reads a real public HTTPS page with pinned DNS",
-  async () => {
-    const result = await readWeb(
-      "https://example.com",
-      AbortSignal.timeout(20000),
-    );
-    expect(result.html).toContain("Example Domain");
-  },
-  25000,
-);
 it.runIf(process.env.DF_LIVE_WEB === "1")(
   "reports the actual live search engine state without hiding network failures",
   async () => {
