@@ -78,9 +78,6 @@ export async function codingWorkspace(
     undefined,
     undefined,
     undefined,
-    undefined,
-    undefined,
-    undefined,
     [
       {
         context: (entry) => ({

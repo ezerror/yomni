@@ -8,7 +8,6 @@ import type {
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { RunRegistry } from "../apps/desktop/src/main/services/run-registry";
 import { DelegationService } from "../apps/desktop/src/main/services/delegation-service";
-import { delegationExtension } from "../apps/desktop/src/main/plugins/delegation-extension";
 
 const selection = {
   profileId: "profile",
@@ -464,23 +463,13 @@ describe("host delegation", () => {
       expect(controller.signal.aborted).toBe(true);
     },
   );
-  it("gates plugin capability injection and revokes retained API handles", async () => {
+  it("revokes retained internal delegation handles after owner shutdown", async () => {
     const h = await harness();
-    const extension = delegationExtension(() => h.service);
-    const entry = {
-      source: { manifest: { id: "plugin", permissions: [] } },
-      controller: h.lifetime,
-    } as never;
-    expect(extension.context!(entry)).toEqual({});
-    const permitted = {
-      source: {
-        manifest: { id: "plugin", permissions: ["pal.runs.delegate"] },
-      },
-      controller: h.lifetime,
-    } as never;
-    const api = extension.context!(permitted).delegation!;
+    const api = h.service.api("plugin", h.lifetime.signal);
     await api.list(h.context);
     h.lifetime.abort();
-    expect(() => api.list(h.context)).toThrow();
+    await expect(api.list(h.context)).rejects.toThrow();
+    await expect(api.wait(h.context, ["child"], 0)).rejects.toThrow();
+    await expect(api.stop(h.context, "child")).rejects.toThrow();
   });
 });

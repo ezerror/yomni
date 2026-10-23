@@ -64,7 +64,10 @@ it("OpenAI joins tool argument deltas and sends tool schemas", async () => {
   for await (const event of new OpenAiChatAdapter(options).stream(request))
     events.push(event);
   expect(body.tools).toHaveLength(1);
-  expect(events[0]).toEqual({
+  expect(
+    events.filter((event) => event.type === "tool-input-delta"),
+  ).toHaveLength(2);
+  expect(events.find((event) => event.type === "tool-call")).toEqual({
     type: "tool-call",
     id: "call",
     name: "echo",

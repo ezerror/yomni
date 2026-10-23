@@ -6,10 +6,7 @@ import type {
   WebPagesApi,
   PluginPanelsApi,
   PluginContext,
-  PluginHistoryHost,
   ToolContext,
-  ModelSelection,
-  PluginRevisionsApi,
   PluginUiChange,
 } from "@modera/contracts";
 
@@ -32,13 +29,6 @@ export class AgentPluginRuntime extends PluginRuntime {
       id: string,
       signal: AbortSignal,
     ) => NonNullable<PluginContext["localData"]>,
-    history?: PluginHistoryHost,
-    requestObservation?: (
-      owner: string,
-      context: ToolContext,
-      selection: ModelSelection,
-    ) => Promise<void>,
-    revisions?: PluginRevisionsApi,
     panels?: (id: string) => PluginPanelsApi,
     extensions: readonly import("@modera/plugin-host").PluginRuntimeExtension[] = [],
   ) {
@@ -48,8 +38,6 @@ export class AgentPluginRuntime extends PluginRuntime {
       (id, project) => runtime.available(id, project),
       enabled,
       changed,
-      history,
-      requestObservation,
       (owner, context) => ({
         execute: (id, input) =>
           tools.withContext(context, () =>
@@ -78,7 +66,6 @@ export class AgentPluginRuntime extends PluginRuntime {
       config,
       webPages,
       localData,
-      revisions,
       panels,
     );
     runtime = this;

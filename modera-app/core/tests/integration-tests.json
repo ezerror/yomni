@@ -1,7 +1,6 @@
 [
   "core/tests/interaction-command-context.test.ts",
   "core/tests/scheduled-role-run-integration.test.ts",
-  "core/tests/subagent-run-integration.test.ts",
   "core/tests/queue-scheduling-integration.test.ts",
   "core/tests/agent-provider.test.ts",
   "core/tests/browser-plugin.test.ts",

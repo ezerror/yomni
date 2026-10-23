@@ -21,7 +21,6 @@ export interface TerminalExitEvent {
 export interface TerminalApi {
   /** Attach to the PTY owned by this panel's plugin, not a second shell. */
   attach(): Promise<TerminalAttachment>;
-  create(options: TerminalCreateOptions): Promise<TerminalSessionInfo>;
   write(id: string, data: string): Promise<void>;
   resize(id: string, cols: number, rows: number): Promise<void>;
   close(id: string): Promise<void>;

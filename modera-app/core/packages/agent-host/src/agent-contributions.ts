@@ -66,12 +66,6 @@ export class AgentContributions implements PluginRuntimeExtension {
     private readonly changed: (
       event: import("@modera/contracts").PluginUiChange,
     ) => void,
-    private readonly history?: import("@modera/contracts").PluginHistoryHost,
-    private readonly requestObservation?: (
-      owner: string,
-      context: ToolContext,
-      selection: import("@modera/contracts").ModelSelection,
-    ) => Promise<void>,
     runChangeCommands?: (
       owner: string,
       context: import("@modera/contracts").RunChangesContext,
@@ -330,70 +324,6 @@ export class AgentContributions implements PluginRuntimeExtension {
                 if (!this.isAvailable(id, request.projectId))
                   throw new Error("Prompt inspection unavailable");
                 return result;
-              },
-            },
-          }
-        : {}),
-      ...(this.requestObservation &&
-      entry.source.manifest.permissions.includes("pal.runs.observe") &&
-      entry.source.manifest.permissions.includes("pal.models.generate")
-        ? {
-            requestObservation: async (
-              context: ToolContext,
-              selection: import("@modera/contracts").ModelSelection,
-            ) => {
-              if (!this.isAvailable(id, context.projectId))
-                throw new Error("Observation capability unavailable");
-              context.signal.throwIfAborted();
-              await this.requestObservation!(id, context, selection);
-            },
-          }
-        : {}),
-      ...(this.history &&
-      entry.source.manifest.permissions.includes("pal.history.read")
-        ? {
-            history: {
-              execute: async (
-                command: import("@modera/contracts").HistoryCommand,
-                context: ToolContext,
-              ) => {
-                if (!this.isAvailable(id, context.projectId))
-                  throw new Error("History capability unavailable");
-                if (
-                  command.action === "material" &&
-                  (!entry.source.manifest.permissions.includes(
-                    "pal.storage.read",
-                  ) ||
-                    !this.history!.executeOwned)
-                )
-                  throw new Error("Material history capability unavailable");
-                const cancellation = new AbortController();
-                const call = { context, controller: cancellation };
-                entry.calls.add(call);
-                const signal = AbortSignal.any([
-                  context.signal,
-                  controller.signal,
-                  cancellation.signal,
-                  AbortSignal.timeout(10_000),
-                ]);
-                try {
-                  signal.throwIfAborted();
-                  const result = await cancellable(
-                    command.action === "material"
-                      ? this.history!.executeOwned!(id, command, {
-                          ...context,
-                          signal,
-                        })
-                      : this.history!.execute(command, { ...context, signal }),
-                    signal,
-                  );
-                  signal.throwIfAborted();
-                  if (!this.isAvailable(id, context.projectId))
-                    throw new Error("History capability unavailable");
-                  return result;
-                } finally {
-                  entry.calls.delete(call);
-                }
               },
             },
           }

@@ -24,8 +24,6 @@ import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
-import { schedulingExtension } from "./scheduling-extension";
-import { delegationExtension } from "./delegation-extension";
 import {
   mkdir,
   readFile,
@@ -186,19 +184,12 @@ export class PluginService {
   >();
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling:
-    import("./scheduling-extension").PluginSchedulingHostApi | undefined;
+    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
     import("../services/delegation-service").DelegationService | undefined;
-  revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
-  requestObservation?: (
-    owner: string,
-    context: import("@modera/contracts").ToolContext,
-    selection: import("@modera/contracts").ModelSelection,
-  ) => Promise<void>;
-  history: import("@modera/contracts").PluginHistoryHost | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -1079,28 +1070,6 @@ export class PluginService {
             !!this.sources.get(id)?.manifest.permissions.includes(permission),
         );
       },
-      {
-        execute: (command, context) => {
-          if (!this.history) throw new Error("History host unavailable");
-          return this.history.execute(command, context);
-        },
-        executeOwned: (owner, command, context) => {
-          if (!this.history?.executeOwned)
-            throw new Error("Material history host unavailable");
-          return this.history.executeOwned(owner, command, context);
-        },
-      },
-      (owner, context, selection) => {
-        if (!this.requestObservation)
-          throw new Error("Observation host unavailable");
-        return this.requestObservation(owner, context, selection);
-      },
-      {
-        execute: (command, context) => {
-          if (!this.revisions) throw new Error("Revision host unavailable");
-          return this.revisions.execute(command, context);
-        },
-      },
       (id) => ({
         open: async (panelId, resource, context) => {
           if (!this.runtime.available(id, context.projectId))
@@ -1170,14 +1139,9 @@ export class PluginService {
             },
           }),
         },
-        delegationExtension(() => this.delegation),
         desktopWindowsExtension(
           (id) => this.runtime.available(id),
           () => this.desktopWindows,
-        ),
-        schedulingExtension(
-          (id, projectId) => this.runtime.available(id, projectId),
-          () => this.scheduling,
         ),
       ],
     );

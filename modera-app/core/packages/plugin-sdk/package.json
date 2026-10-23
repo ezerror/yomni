@@ -23,20 +23,10 @@
       "import": "./dist/browser.js",
       "require": "./dist/browser.cjs"
     },
-    "./presentation": {
-      "types": "./dist/types/presentation.d.ts",
-      "import": "./dist/presentation.js",
-      "require": "./dist/presentation.cjs"
-    },
     "./paths": {
       "types": "./dist/types/paths.d.ts",
       "import": "./dist/paths.js",
       "require": "./dist/paths.cjs"
-    },
-    "./net": {
-      "types": "./dist/types/net.d.ts",
-      "import": "./dist/net.js",
-      "require": "./dist/net.cjs"
     },
     "./workspace-path": {
       "types": "./dist/types/workspace-path.d.ts",

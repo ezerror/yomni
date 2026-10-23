@@ -138,31 +138,6 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
     get(): Promise<PluginFrontendContext>;
     /** Receives an initial snapshot and later changes; returns cleanup. */
     subscribe(listener: (context: PluginFrontendContext) => void): () => void;
-    /** Protect this page's unsaved state from idle cache eviction. */
-    retain(retained: boolean): Promise<void>;
-  };
-  /** Read-only, host-bound workspace access. Paths are relative; links are not followed. */
-  workspace: {
-    onChanged(
-      listener: (binding: {
-        active: boolean;
-        projectId: string;
-        sessionId: string;
-      }) => void,
-    ): () => void;
-    current(): Promise<{ projectId: string; path: string } | null>;
-    readDirectory(
-      path?: string,
-      offset?: number,
-    ): Promise<{
-      entries: readonly {
-        name: string;
-        path: string;
-        kind: "file" | "directory" | "link" | "other";
-        size: number;
-      }[];
-      nextOffset?: number;
-    }>;
   };
   /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
   listModels(): Promise<

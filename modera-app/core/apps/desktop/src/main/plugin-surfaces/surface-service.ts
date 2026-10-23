@@ -41,7 +41,6 @@ import {
   modelLabel,
 } from "@modera/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
-import { readDirectoryMetadata as readWorkspaceDirectory } from "../plugins/files/directory-metadata";
 import { PanelBinding } from "./panel-binding";
 import { cancellable } from "@modera/plugin-host";
 import { localizeMetadata } from "@modera/contracts";
@@ -53,7 +52,6 @@ const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
   publicController?: AbortController;
-  retained?: boolean;
   workspacePath?: string | undefined;
   panelBinding?: PanelBinding;
   panelGroup?: string;
@@ -2040,7 +2038,6 @@ export class SurfaceService {
         (item) =>
           item.parent === parent &&
           item.panelBinding?.active === false &&
-          !item.retained &&
           !item.presenting,
       )
       .sort((a, b) => (a.cachedAt ?? 0) - (b.cachedAt ?? 0));
@@ -2359,21 +2356,6 @@ export class SurfaceService {
     );
     entry.panelBinding!.assert(lease.epoch);
     return result;
-  }
-  async currentContext(sender: WebContents, epoch = 0) {
-    const entry = this.workspaceGuest(sender, false);
-    const workspace = await this.currentWorkspace(sender, epoch, false);
-    return {
-      active: true,
-      revision: entry.panelBinding?.epoch ?? 0,
-      project: { id: entry.projectId },
-      session: entry.request.sessionId ? { id: entry.request.sessionId } : null,
-      workspace: workspace ? { path: workspace.path } : null,
-    };
-  }
-  retainContext(sender: WebContents, retained: boolean): void {
-    const entry = this.workspaceGuest(sender, false);
-    entry.retained = retained;
   }
   pong(sender: WebContents): void {
     const entry = [...this.entries.values()].find(
@@ -2771,6 +2753,17 @@ export class SurfaceService {
       throw new Error("Workspace access unavailable");
     return entry;
   }
+  async currentContext(sender: WebContents, epoch = 0) {
+    const entry = this.workspaceGuest(sender, false);
+    const workspace = await this.currentWorkspace(sender, epoch, false);
+    return {
+      active: true,
+      revision: entry.panelBinding?.epoch ?? 0,
+      project: { id: entry.projectId },
+      session: entry.request.sessionId ? { id: entry.request.sessionId } : null,
+      workspace: workspace ? { path: workspace.path } : null,
+    };
+  }
   async currentWorkspace(
     sender: WebContents,
     epoch = 0,
@@ -2790,49 +2783,6 @@ export class SurfaceService {
     if (entry.workspacePath !== undefined && path !== entry.workspacePath)
       throw new Error("Workspace directory changed; reopen this panel");
     return path ? { projectId: entry.projectId, path } : null;
-  }
-  async readWorkspaceDirectory(
-    sender: WebContents,
-    path: string,
-    offset: number,
-    epoch = 0,
-  ) {
-    const entry = this.workspaceGuest(sender);
-    const lease = entry.panelBinding?.capture(epoch);
-    const request = { ...entry.request };
-    const release = await this.beginRequest(entry);
-    try {
-      if (lease) entry.panelBinding!.assert(lease.epoch);
-      const operation = this.plugins.configurationDirectory(
-        entry.projectId,
-        request.sessionId,
-      );
-      const root = await (lease
-        ? cancellable(operation, lease.signal)
-        : operation);
-      if (lease) entry.panelBinding!.assert(lease.epoch);
-      if (!root) throw new Error("No workspace selected");
-      const directoryRead = readWorkspaceDirectory(root, path, offset, () => {
-        if (lease) entry.panelBinding!.assert(lease.epoch);
-        if (this.workspaceGuest(sender) !== entry)
-          throw new Error("Workspace changed");
-      });
-      const result = await (lease
-        ? cancellable(directoryRead, lease.signal)
-        : directoryRead);
-      if (
-        (await this.plugins.configurationDirectory(
-          entry.projectId,
-          request.sessionId,
-        )) !== root
-      )
-        throw new Error("Workspace changed");
-      this.workspaceGuest(sender);
-      if (lease) entry.panelBinding!.assert(lease.epoch);
-      return result;
-    } finally {
-      release();
-    }
   }
   copyText(sender: WebContents, text: string): void {
     const entry = [...this.entries.values()].find(

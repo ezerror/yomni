@@ -57,13 +57,11 @@ export type {
   ScheduledTaskSource,
   ScheduledTaskWorkspace,
   ScheduledRoleOptions,
-  PluginSchedulingApi,
 } from "@modera/contracts";
 export type {
   DelegateDefinition,
   DelegationSource,
   DelegationSnapshot,
-  PluginDelegationApi,
 } from "@modera/contracts";
 export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@modera/contracts";
 export type {
@@ -86,7 +84,6 @@ export type {
 } from "@modera/contracts";
 export type {
   RevisionCommand,
-  PluginRevisionsApi,
   PluginRevision,
   RevisionPreview,
   RevisionFiles,
@@ -103,7 +100,6 @@ export type {
   HistoryCommand,
   HistoryConversationCatalog,
   HistoryConversationPage,
-  PluginHistoryApi,
   CompletedRunObservation,
   ObservationServices,
   ContextContribution,
@@ -159,11 +155,9 @@ export type {
   WebPageInfo,
 } from "@modera/contracts";
 
-export { metric, chars, item } from "./presentation";
 export { declaredTools, declaredTool } from "./declared";
 export { readTarget } from "./paths";
-export { publicAddress, webUrl, readWeb } from "./net";
-export type { WebDocument } from "./net";
+export { webUrl } from "./net";
 export { abortable } from "./abort";
 export type {
   NotificationInput,

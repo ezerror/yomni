@@ -107,8 +107,6 @@ const api: PluginFrontendApi = {
   },
   context: {
     get: () => invokeFrontend("pal.frontend.context", bindingEpoch),
-    retain: (retained) =>
-      invokeFrontend("pal.frontend.context-retain", retained),
     subscribe(listener) {
       let alive = true,
         sequence = 0;
@@ -121,9 +119,11 @@ const api: PluginFrontendApi = {
           /* Revoked bindings resume through the next host event. */
         }
       };
-      const changed: Parameters<
-        PluginFrontendApi["workspace"]["onChanged"]
-      >[0] = (binding) => {
+      const changed = (binding: {
+        active: boolean;
+        projectId: string;
+        sessionId: string;
+      }) => {
         if (binding.active) void read();
         else {
           ++sequence;
@@ -145,22 +145,6 @@ const api: PluginFrontendApi = {
         workspaceListeners.delete(changed);
       };
     },
-  },
-  workspace: {
-    onChanged: (listener) => {
-      workspaceListeners.add(listener);
-      return () => {
-        workspaceListeners.delete(listener);
-      };
-    },
-    current: () =>
-      invokeFrontend("pal.frontend.workspace-current", bindingEpoch),
-    readDirectory: (path = "", offset = 0) =>
-      invokeFrontend("pal.frontend.workspace-directory", {
-        path,
-        offset,
-        epoch: bindingEpoch,
-      }),
   },
   listModels: () => invokeFrontend("pal.frontend.list-models"),
   pickWorkspaceDirectory: () =>
@@ -225,8 +209,6 @@ const api: PluginFrontendApi = {
   },
   terminal: {
     attach: () => invokeFrontend("pal.frontend.terminal-attach"),
-    create: (options) =>
-      invokeFrontend("pal.frontend.terminal-create", options),
     write: (id, data) =>
       invokeFrontend("pal.frontend.terminal-write", { id, data }),
     resize: (id, cols, rows) =>
@@ -254,8 +236,10 @@ const api: PluginFrontendApi = {
   onChanged: (listener) => {
     const handler = () => listener();
     ipcRenderer.on("pal.frontend.changed", handler);
+    workspaceListeners.add(handler);
     return () => {
       ipcRenderer.removeListener("pal.frontend.changed", handler);
+      workspaceListeners.delete(handler);
     };
   },
   onThemeChanged: (listener) => {

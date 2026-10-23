@@ -1,12 +1,7 @@
 import { expect, it, vi } from "vitest";
-const native = vi.hoisted(() => ({ spawn: vi.fn(), remote: vi.fn() }));
-vi.mock("node-pty", () => ({ spawn: native.spawn }));
-vi.mock("@modera/plugin-sdk/workspace-transport", () => ({
-  remoteTransport: () => ({ pty: native.remote }),
-}));
 import { TerminalService } from "../apps/desktop/src/main/terminal/terminal-service";
 
-function fixture() {
+function fixture(path: () => Promise<string> = async () => "root-a") {
   let closed: (surface: any) => void = () => {};
   const surface = {
     slot: "pal.ui.panel",
@@ -32,7 +27,7 @@ function fixture() {
   const service = new TerminalService(
     surfaces as never,
     plugins as never,
-    async () => "root-a",
+    path,
   );
   return { service, surface, port, plugins, close: () => closed(surface) };
 }
@@ -61,104 +56,41 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-function legacyFixture(path: () => Promise<string>) {
-  let close!: (surface: any) => void;
-  let destroyed = false;
-  const sender = { isDestroyed: () => destroyed, send: vi.fn() };
-  const surface = {
-    slot: "pal.ui.panel",
-    owner: "legacy.terminal",
-    projectId: "a",
-    workspacePath: "ssh://test/a",
-    request: { id: "legacy.panel", sessionId: "session-a" },
-    view: { webContents: sender },
-  };
-  const process = {
-    pid: 123,
-    kill: vi.fn(),
-    onData: vi.fn(),
-    onExit: vi.fn(),
-  };
-  native.spawn.mockReturnValue(process);
-  native.remote.mockResolvedValue(process);
-  const service = new TerminalService(
-    {
-      attach(observer: any) {
-        close = observer.close;
-      },
-      nativeGuest() {
-        if (destroyed) throw new Error("Surface closed");
-        return surface;
-      },
-    } as never,
-    {
-      config: { read: () => ({ values: { integratedShell: "sh" } }) },
-      bindTerminal() {
-        throw new Error("Legacy panel without plugin port");
-      },
-    } as never,
-    path,
-  );
-  return {
-    service,
-    sender,
-    process,
-    close() {
-      destroyed = true;
-      close(surface);
-    },
-  };
-}
-it("legacy create stops before spawn if the surface closed during directory lookup", async () => {
-  const gate = deferred<string>();
-  const f = legacyFixture(() => gate.promise);
-  native.spawn.mockClear();
-  native.remote.mockClear();
-  const creating = f.service.create(f.sender as never, 80, 24);
-  const rejected = expect(creating).rejects.toThrow(/closed/);
-  f.close();
-  gate.resolve("ssh://test/a");
-  await rejected;
-  expect(native.spawn).not.toHaveBeenCalled();
-  expect(native.remote).not.toHaveBeenCalled();
-  f.service.dispose();
-});
 it.each(["close", "dispose"])(
-  "late legacy remote PTY is killed on %s and never registered",
+  "late attach cannot bind a PTY after %s",
   async (action) => {
-    const gate = deferred<any>(),
-      entered = deferred<void>();
-    const f = legacyFixture(async () => "ssh://test/a");
-    native.remote.mockImplementationOnce(() => {
-      entered.resolve();
-      return gate.promise;
-    });
-    const creating = f.service.create(f.sender as never, 80, 24);
-    const rejected = expect(creating).rejects.toThrow(/closed/);
-    await entered.promise;
+    const gate = deferred<string>();
+    const f = fixture(() => gate.promise);
+    const attaching = f.service.attach({} as never);
+    const rejected = expect(attaching).rejects.toThrow(/closed|changed/);
     if (action === "close") f.close();
     else f.service.dispose();
-    gate.resolve(f.process);
+    const releases = f.plugins.bindTerminal.mock.calls.length;
+    gate.resolve("root-a");
     await rejected;
-    expect(f.process.kill).toHaveBeenCalledOnce();
-    expect(f.process.onData).not.toHaveBeenCalled();
-    f.service.dispose();
-    expect(f.process.kill).toHaveBeenCalledOnce();
+    expect(f.plugins.bindTerminal).toHaveBeenCalledTimes(releases);
   },
 );
-it("legacy creation reserves a surface until startup completes", async () => {
+it("concurrent attach reuses the same plugin port", async () => {
   const gate = deferred<string>();
-  const f = legacyFixture(() => gate.promise);
-  const first = f.service.create(f.sender as never, 80, 24);
-  await expect(f.service.create(f.sender as never, 80, 24)).rejects.toThrow(
-    /starting/,
+  const f = fixture(() => gate.promise);
+  const first = f.service.attach({} as never);
+  const second = f.service.attach({} as never);
+  gate.resolve("root-a");
+  expect(await first).toEqual(await second);
+  expect(f.plugins.bindTerminal).toHaveBeenCalledOnce();
+  f.service.dispose();
+  expect(f.port.close).toHaveBeenCalledOnce();
+});
+it("rejects terminal operations against a foreign port id", async () => {
+  const f = fixture();
+  await f.service.attach({} as never);
+  expect(() => f.service.write({} as never, "foreign", "input")).toThrow(
+    "unavailable",
   );
-  gate.resolve("ssh://test/a");
-  await first;
-  await expect(f.service.create(f.sender as never, 80, 24)).rejects.toThrow(
-    /running/,
+  expect(() => f.service.resize({} as never, "foreign", 80, 24)).toThrow(
+    "unavailable",
   );
-  f.close();
-  expect(f.process.kill).toHaveBeenCalledOnce();
+  expect(() => f.service.close({} as never, "foreign")).toThrow("unavailable");
   f.service.dispose();
 });

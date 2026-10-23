@@ -28,7 +28,7 @@ test("independent development entrypoints resolve the host and forward arguments
     );
     const directories = (await readdir(plugins)).filter(
       (name) =>
-        /^(?:plugin|pal)-/.test(name) &&
+        /^pal-/.test(name) &&
         existsSync(join(plugins, name, "package.json")),
     );
     assert.ok(directories.length > 0);
@@ -39,9 +39,7 @@ test("independent development entrypoints resolve the host and forward arguments
           join(
             plugins,
             name,
-            existsSync(join(plugins, name, "tools/pal-dev.mjs"))
-              ? "tools/pal-dev.mjs"
-              : "tools/modera-dev.mjs",
+            "tools/pal-dev.mjs",
           ),
           ...args,
         ],
@@ -55,7 +53,7 @@ test("independent development entrypoints resolve the host and forward arguments
                 ([key]) => key.toLowerCase() !== "npm_config_host",
               ),
             ),
-            MODERA_HOST_WORKSPACE: root,
+            PAL_HOST_WORKSPACE: root,
             ...extra,
           },
         },
@@ -67,7 +65,7 @@ test("independent development entrypoints resolve the host and forward arguments
       if (!pkg.scripts?.dev) continue;
       assert.equal(
         pkg.scripts.dev,
-        `node tools/${existsSync(join(plugins, name, "tools/pal-dev.mjs")) ? "pal-dev" : "modera-dev"}.mjs`,
+        "node tools/pal-dev.mjs",
         name,
       );
       const result = run(name, ["--forward"]);
@@ -79,7 +77,7 @@ test("independent development entrypoints resolve the host and forward arguments
       });
     }
     const name = directories.find((name) =>
-      existsSync(join(plugins, name, "tools/modera-dev.mjs")),
+      existsSync(join(plugins, name, "tools/pal-dev.mjs")),
     );
     for (const [args, env] of [
       [["--host", root, "--forward"], {}],

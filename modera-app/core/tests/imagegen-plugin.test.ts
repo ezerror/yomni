@@ -37,9 +37,6 @@ it("activates the real plugin with generic connections and backend-owned secrets
     undefined,
     () => storage,
     undefined,
-    undefined,
-    undefined,
-    undefined,
     [
       {
         context: (entry) => ({

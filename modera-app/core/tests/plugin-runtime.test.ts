@@ -180,12 +180,20 @@ it("rejects overlapping plugin context capabilities instead of silently overridi
     [
       {
         context: () => ({
-          history: { execute: vi.fn(async () => undefined) },
+          promptDocuments: {
+            inspect: vi.fn(async () => {
+              throw new Error("unused");
+            }),
+          },
         }),
       },
       {
         context: () => ({
-          history: { execute: vi.fn(async () => undefined) },
+          promptDocuments: {
+            inspect: vi.fn(async () => {
+              throw new Error("unused");
+            }),
+          },
         }),
       },
     ],
@@ -197,7 +205,7 @@ it("rejects overlapping plugin context capabilities instead of silently overridi
   expect(activate).not.toHaveBeenCalled();
   expect(runtime.list()[0]).toMatchObject({
     state: "error",
-    error: expect.stringContaining("capability collision: history"),
+    error: expect.stringContaining("capability collision: promptDocuments"),
   });
 });
 

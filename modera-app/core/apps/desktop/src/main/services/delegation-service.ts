@@ -100,10 +100,20 @@ export class DelegationService {
       spawn: (context, definition, task) =>
         this.spawn(owner, lifetime, context, definition, task),
       list: async (context) => {
-        await this.authorize(owner, context);
-        return this.list(owner, context);
+        const bound = {
+          ...context,
+          signal: AbortSignal.any([context.signal, lifetime]),
+        };
+        await this.authorize(owner, bound);
+        const result = await this.list(owner, bound);
+        bound.signal.throwIfAborted();
+        return result;
       },
       wait: async (context, ids, timeoutMs = 30000) => {
+        context = {
+          ...context,
+          signal: AbortSignal.any([context.signal, lifetime]),
+        };
         await this.authorize(owner, context);
         if (
           !Array.isArray(ids) ||
@@ -116,6 +126,7 @@ export class DelegationService {
           throw new Error("Wait timeout must be 0–60000 ms");
         const selected = async () => {
           const items = await this.list(owner, context);
+          context.signal.throwIfAborted();
           if (ids.some((id) => !items.some((item) => item.id === id)))
             throw new Error("Subagent is outside this conversation");
           return items.filter((item) => ids.includes(item.id));
@@ -138,11 +149,16 @@ export class DelegationService {
         }
       },
       stop: async (context, id) => {
+        context = {
+          ...context,
+          signal: AbortSignal.any([context.signal, lifetime]),
+        };
         await this.authorize(owner, context);
         const item = (await this.list(owner, context)).find(
           (item) => item.id === id,
         );
         if (!item) throw new Error("Subagent is outside this conversation");
+        context.signal.throwIfAborted();
         if (item.runId) this.runs.cancel(item.runId);
       },
     };

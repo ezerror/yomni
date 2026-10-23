@@ -22,10 +22,7 @@ import {
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { JsonConversationRepository } from "../apps/desktop/src/main/infrastructure/json-conversation-repository";
 import { ScheduledWorkspaceService } from "../apps/desktop/src/main/services/scheduled-workspace-service";
-import {
-  schedulingExtension,
-  type PluginSchedulingHostApi,
-} from "../apps/desktop/src/main/plugins/scheduling-extension";
+import type { ScheduledRunHostApi } from "../apps/desktop/src/main/services/scheduled-run-host";
 import { RunService } from "./fixtures/default-agent";
 import { builtPlugin } from "./built-plugin";
 
@@ -310,7 +307,7 @@ async function harness(
     available,
     available,
   );
-  const backend: PluginSchedulingHostApi = {
+  const backend: ScheduledRunHostApi = {
     target: async (projectId, sessionId, chosen, authorizationProjectId) => ({
       projectId,
       sessionId,
@@ -362,19 +359,43 @@ async function harness(
     result: (...args) => service.scheduledRunResult(...args),
     snapshot: (...args) => service.scheduledRunSnapshot(...args),
   };
-  const api = schedulingExtension(available, () => backend).context!({
-    source: {
-      manifest: {
-        id: owner,
-        permissions: [
-          "pal.runs.schedule",
-          "pal.runs.delegate",
-          "pal.runs.observe",
-        ],
-      },
-    },
-    controller: lifetime,
-  } as never).scheduling!;
+  // Exercise the internal RunService port directly; there is no plugin SDK injection.
+  const api: import("@modera/contracts").PluginSchedulingApi = {
+    ...backend,
+    prepare: (target, title, fresh, source) =>
+      backend.prepare!(
+        target,
+        title,
+        fresh,
+        source ? { ...source, owner } : undefined,
+      ),
+    workspace: (target) => backend.workspace!(owner, target),
+    archiveWorkspace: (target) => backend.archiveWorkspace!(owner, target),
+    workspaceStatus: (target) => backend.workspaceStatus!(owner, target),
+    createWorkspaceBranch: (target, name) =>
+      backend.createWorkspaceBranch!(owner, target, name),
+    startRole: (target, role, prompt, signal, options) =>
+      backend.startRole!(
+        owner,
+        target,
+        role,
+        prompt,
+        AbortSignal.any([signal, lifetime.signal]),
+        options,
+      ),
+    continueRole: (target, previous, prompt, signal) =>
+      backend.continueRole!(
+        owner,
+        target,
+        previous,
+        prompt,
+        AbortSignal.any([signal, lifetime.signal]),
+      ),
+    stop: (target, runId) => backend.stop!(owner, target, runId),
+    result: (target, runId) => backend.result!(owner, target, runId),
+    snapshot: (target, runId) => backend.snapshot!(owner, target, runId),
+    inspect: (target, runId) => backend.inspect(target, runId, owner),
+  };
   if (!api.startRole || !api.stop || !api.result)
     throw new Error("Role execution capability missing");
   const roleApi = {
@@ -1587,12 +1608,12 @@ test.each(["stop", "signal", "owner", "disable"])(
           "another-owner",
         ),
       ).rejects.toThrow("owned");
-      expect(() =>
+      await expect(
         h.api.stop(
           { ...h.target, authorizationProjectId: "other" },
           started.runId,
         ),
-      ).toThrow();
+      ).rejects.toThrow();
       await expect(h.api.stop(h.target, "different-run")).rejects.toThrow(
         "scope mismatch",
       );

@@ -18,10 +18,6 @@ export function registerTerminal(service: TerminalService): void {
   ipcMain.handle("pal.frontend.terminal-attach", (event) =>
     service.attach(top(event)),
   );
-  ipcMain.handle("pal.frontend.terminal-create", (event, value) => {
-    const size = dimensions.parse(value);
-    return service.create(top(event), size.cols, size.rows);
-  });
   ipcMain.handle("pal.frontend.terminal-write", (event, value) => {
     const input = z
       .object({ id, data: z.string().max(65536) })

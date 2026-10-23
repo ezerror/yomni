@@ -38,10 +38,4 @@ export interface AgentPluginContributions {
 }
 export interface AgentPluginContext {
   readonly promptDocuments?: import("./prompt-document").PluginPromptDocumentsApi;
-  readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
-  requestObservation?(
-    context: ToolContext,
-    selection: import("./models").ModelSelection,
-  ): Promise<void>;
-  readonly history?: import("./plugin-history").PluginHistoryApi;
 }

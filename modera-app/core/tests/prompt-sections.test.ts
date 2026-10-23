@@ -74,9 +74,6 @@ it.each([
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
-      undefined,
       [{ activate: adapter }],
     );
     runtime.add({

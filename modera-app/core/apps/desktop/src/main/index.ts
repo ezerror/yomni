@@ -76,7 +76,6 @@ import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-sto
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
-import { PluginHistoryService } from "./services/plugin-history-service";
 import { HistoryIndexClient } from "./infrastructure/history-index-client";
 import { ModelCatalogService } from "./services/model-catalog-service";
 import { ModelProfileService } from "./services/model-profile-service";
@@ -623,11 +622,7 @@ app.whenReady().then(async () => {
           console.warn("Notification source cleanup failed", error),
         );
   });
-  plugins.history = new PluginHistoryService(
-    conversations,
-    historyIndex,
-    attachments,
-  );
+
   plugins.attachmentBytes = async (id, context) => {
     context.signal.throwIfAborted();
     const conversation = await conversations.get(
@@ -713,7 +708,7 @@ app.whenReady().then(async () => {
       },
     },
   );
-  plugins.revisions = revisions;
+
   registerPluginIpc(plugins, projects, installer, revisions, market);
   const approvalGrants = new ApprovalGrants(
     join(dataPath, "tool-approvals.json"),
@@ -1336,14 +1331,7 @@ app.whenReady().then(async () => {
       });
     },
   };
-  plugins.requestObservation = (owner, context, selection) =>
-    runs.requestObservation(
-      owner,
-      context,
-      selection,
-      (event, generate, signal) =>
-        plugins.observeRun(event, generate, signal, owner),
-    );
+
   runs.observationSchedule = (items) => plugins.observationSchedule(items);
   plugins.setCleanupProcessor(() => runs.processSessionCleanups());
   await runs

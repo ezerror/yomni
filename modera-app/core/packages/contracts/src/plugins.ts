@@ -598,8 +598,6 @@ export interface PluginContext extends AgentPluginContext {
   readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
   /** Long-lived resources in a project must use this revocable signal. Call after activation. */
   scopeSignal?(projectId?: string): AbortSignal;
-  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
-  readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;
   /**
    * Handles for the services this plugin declared in `manifest.consumes` and
    * that the host could satisfy. A declared service is absent when its provider

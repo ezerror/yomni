@@ -151,37 +151,6 @@ export function registerSurfaces(service: SurfaceService): void {
       z.number().int().nonnegative().parse(epoch),
     );
   });
-  handle("pal.frontend.context-retain", (event, retained: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    service.retainContext(event.sender, z.boolean().parse(retained));
-  });
-  handle("pal.frontend.workspace-current", (event, epoch: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    return service.currentWorkspace(
-      event.sender,
-      z.number().int().nonnegative().parse(epoch),
-    );
-  });
-  handle("pal.frontend.workspace-directory", (event, value: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    const input = z
-      .object({
-        path: z.string().max(4096),
-        offset: z.number().int().min(0).max(200000),
-        epoch: z.number().int().nonnegative(),
-      })
-      .strict()
-      .parse(value);
-    return service.readWorkspaceDirectory(
-      event.sender,
-      input.path,
-      input.offset,
-      input.epoch,
-    );
-  });
   handle("pal.frontend.set-theme", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

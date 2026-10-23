@@ -8,10 +8,9 @@ import type {
   ToolContext,
 } from "@modera/contracts";
 
-it("exposes revision management only by declared permission and revokes it with scope/lifetime", async () => {
-  let allowed = true;
+it("does not inject removed history, revision or observation request ports even with privileged permissions", async () => {
+  const allowed = true;
   const contexts = new Map<string, PluginContext>();
-  let calls = 0;
   const runtime = new PluginRuntime(
     new ToolRegistry(),
     () => allowed,
@@ -20,17 +19,17 @@ it("exposes revision management only by declared permission and revokes it with 
     undefined,
     undefined,
     undefined,
-    undefined,
-    undefined,
-    {
-      execute: async () => {
-        calls++;
-        return [];
-      },
-    },
   );
   for (const [id, permissions] of [
-    ["test.allowed", ["pal.plugins.manage"]],
+    [
+      "test.allowed",
+      [
+        "pal.plugins.manage",
+        "pal.history.read",
+        "pal.runs.observe",
+        "pal.models.generate",
+      ],
+    ],
     ["test.denied", []],
   ] as [string, PluginPermission[]][]) {
     runtime.add({
@@ -51,23 +50,12 @@ it("exposes revision management only by declared permission and revokes it with 
     });
   }
   await runtime.reconcile(new Set(["test.allowed", "test.denied"]));
-  expect(contexts.get("test.denied")?.revisions).toBeUndefined();
-  const api = contexts.get("test.allowed")!.revisions!;
-  const context = {
-    sessionId: "session",
-    projectId: "project",
-    signal: new AbortController().signal,
-  } as ToolContext;
-  await api.execute({ action: "list", pluginId: "test.sample" }, context);
-  expect(calls).toBe(1);
-  allowed = false;
-  await expect(
-    api.execute({ action: "list", pluginId: "test.sample" }, context),
-  ).rejects.toThrow("unavailable");
-  allowed = true;
+  for (const context of contexts.values()) {
+    expect(context).not.toHaveProperty("scheduling");
+    expect(context).not.toHaveProperty("delegation");
+    expect(context).not.toHaveProperty("history");
+    expect(context).not.toHaveProperty("revisions");
+    expect(context).not.toHaveProperty("requestObservation");
+  }
   await runtime.close();
-  await expect(
-    api.execute({ action: "list", pluginId: "test.sample" }, context),
-  ).rejects.toThrow();
-  expect(calls).toBe(1);
 });

@@ -4,8 +4,6 @@ import type { PluginCommandDeclaration } from "./plugin-declarations";
 export const FRONTEND_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
   [
     "context",
-    "workspace-current",
-    "workspace-directory",
     "set-theme",
     "list-models",
     "pick-workspace-directory",
@@ -30,13 +28,11 @@ export const FRONTEND_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
       operation,
     ),
     requiredPermissions:
-      operation === "workspace-directory"
-        ? ["pal.fs.read"]
-        : operation === "extract-conversation-attachment"
-          ? ["pal.history.read"]
-          : operation === "copy-text"
-            ? ["pal.clipboard.write"]
-            : [],
+      operation === "extract-conversation-attachment"
+        ? ["pal.history.read"]
+        : operation === "copy-text"
+          ? ["pal.clipboard.write"]
+          : [],
     inputSchema: {
       type: "object",
       properties: { args: { type: "array", maxItems: 8 } },

@@ -120,7 +120,7 @@ it("caches distinct project pages and reuses the original page when returning", 
   expect(service.entries.size).toBe(0);
 });
 
-it("cancels admitted directory reads while their old workspace lookup is pending", async () => {
+it("cancels admitted command workspace resolution while its old lookup is pending", async () => {
   const { service, parent } = fixture();
   const id = await service.mount(parent, {
     id: "example.panel",
@@ -136,7 +136,7 @@ it("cancels admitted directory reads while their old workspace lookup is pending
         finish = resolve;
       }),
   );
-  const read = service.readWorkspaceDirectory(sender, "", 0, 0);
+  const read = service.currentWorkspace(sender, 0, false);
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   service.suspendPanel(parent, id);
   await expect(read).rejects.toThrow("revoked");
@@ -352,27 +352,6 @@ it("bounds inactive project pages and closes the entire cache when the tab close
   expect(service.entries.size).toBe(0);
 });
 
-it("keeps unsaved pages out of idle eviction", async () => {
-  const { service, parent } = fixture();
-  service.validateProject = () => {};
-  const request = (projectId: string) => ({
-    id: "example.panel",
-    projectId,
-    sessionId: "",
-    locale: "en",
-  });
-  let id = await service.mount(parent, request("p0"));
-  const original = service.entries.get(id);
-  service.retainContext(original.view.webContents, true);
-  for (let i = 1; i <= 12; i++)
-    id = await service.switchPanel(parent, id, request(`p${i}`));
-  expect(original.view.webContents.close).not.toHaveBeenCalled();
-  expect(await service.switchPanel(parent, id, request("p0"))).toBe(
-    original.id,
-  );
-  service.close(parent, original.id);
-});
-
 it("separates task workspaces in the same project and restores each original page", async () => {
   const { service, parent } = fixture();
   service.conversations.get = async (id: string) => ({ projectId: "a", id });
@@ -468,9 +447,9 @@ it("command/context resolve a bound directory without file permission; legacy wo
   service.entries = new Map([[undefined, entry]]);
   service.beginRequest = async () => () => {};
   service.plugins.uiCommand = vi.fn(async () => ({ terminals: [] }));
-  await expect(service.currentContext(sender, 0)).resolves.toMatchObject({
-    workspace: { path: "root-a" },
-  });
+  await expect(
+    service.currentWorkspace(sender, 0, false),
+  ).resolves.toMatchObject({ path: "root-a" });
   await expect(
     service.executeCommand(sender, "pal.terminal.list", {}, 0),
   ).resolves.toEqual({ terminals: [] });

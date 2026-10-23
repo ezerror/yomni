@@ -64,7 +64,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const history = context.history; void history?.execute({action: "conversations"}, {} as never); }`,
+      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -82,7 +82,7 @@ it("infers specific host API members through aliases without requiring hand-writ
       "pal.tasks.list": 1,
       "pal.permission.network.fetch": 1,
       "pal.context.localData.getSecret": 1,
-      "pal.context.history.execute": 1,
+      "pal.context.config.read": 1,
     });
     expect(result["pal.context.notifications.show"]).toBeUndefined();
   } finally {

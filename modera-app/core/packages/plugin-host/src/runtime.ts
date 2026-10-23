@@ -70,7 +70,6 @@ export interface PluginRuntimeExtension {
 const hostContextKeys = new Set([
   "pluginId",
   "scopeSignal",
-  "revisions",
   "resourcePath",
   "services",
   "serviceEvents",
@@ -356,7 +355,6 @@ export class PluginRuntime {
       id: string,
       signal: AbortSignal,
     ) => NonNullable<import("@modera/contracts").PluginContext["localData"]>,
-    private readonly revisions?: import("@modera/contracts").PluginRevisionsApi,
     private readonly panels?: (
       id: string,
     ) => import("@modera/contracts").PluginPanelsApi,
@@ -850,29 +848,6 @@ export class PluginRuntime {
             },
           },
           scopeSignal: (projectId) => this.scopeSignal(id, projectId),
-          ...(this.revisions &&
-          entry.source.manifest.permissions.includes("pal.plugins.manage")
-            ? {
-                revisions: {
-                  execute: async (
-                    command: import("@modera/contracts").RevisionCommand,
-                    context: ToolContext,
-                  ) => {
-                    if (!this.available(id, context.projectId))
-                      throw new Error("Revision capability unavailable");
-                    const signal = AbortSignal.any([
-                      context.signal,
-                      controller.signal,
-                    ]);
-                    signal.throwIfAborted();
-                    return this.revisions!.execute(command, {
-                      ...context,
-                      signal,
-                    });
-                  },
-                },
-              }
-            : {}),
           ...this.extensionContext(entry),
           ...(entry.source.resourcePath
             ? { resourcePath: entry.source.resourcePath }

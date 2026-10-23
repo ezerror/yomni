@@ -71,9 +71,7 @@ for (const name of names) {
           "public-capabilities": "src/public-capabilities.ts",
           "public-interaction-view": "src/public-interaction-view.ts",
           browser: "src/browser/index.ts",
-          presentation: "src/presentation.ts",
           paths: "src/paths.ts",
-          net: "src/net.ts",
           "workspace-path": "src/workspace-path.ts",
           "workspace-fs": "src/workspace-fs.ts",
           "workspace-process": "src/workspace-process.ts",
@@ -95,6 +93,15 @@ for (const name of names) {
       });
     }
 }
+// Remove retired entry outputs from previous local builds before packing the SDK.
+for (const entry of [
+  "presentation.js",
+  "presentation.cjs",
+  "net.js",
+  "net.cjs",
+  "types/presentation.d.ts",
+])
+  await rm(join(packages, "plugin-sdk/dist", entry), { force: true });
 const tool = join(packages, "plugin-build");
 await mkdir(join(tool, "dist"), { recursive: true });
 for (const obsolete of [

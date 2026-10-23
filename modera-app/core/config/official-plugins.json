@@ -7,19 +7,9 @@
       "repository": "modera-ai/plugin-browser"
     },
     {
-      "id": "modera.database",
-      "directory": "database",
-      "repository": "modera-ai/plugin-database"
-    },
-    {
       "id": "pal.default-agent",
       "directory": "default-agent",
       "repository": "modera-ai/plugin-default-agent"
-    },
-    {
-      "id": "modera.evolution",
-      "directory": "evolution",
-      "repository": "modera-ai/plugin-evolution"
     },
     {
       "id": "pal.file-manager",
@@ -27,14 +17,14 @@
       "repository": "modera-ai/plugin-file-manager"
     },
     {
+      "id": "pal.filesystem",
+      "directory": "filesystem",
+      "repository": "modera-ai/plugin-filesystem"
+    },
+    {
       "id": "pal.git",
       "directory": "git",
       "repository": "modera-ai/plugin-git"
-    },
-    {
-      "id": "modera.glass-theme",
-      "directory": "glass-theme",
-      "repository": "modera-ai/plugin-glass-theme"
     },
     {
       "id": "pal.imagegen",
@@ -42,29 +32,9 @@
       "repository": "modera-ai/plugin-imagegen"
     },
     {
-      "id": "modera.instructions",
-      "directory": "instructions",
-      "repository": "modera-ai/plugin-instructions"
-    },
-    {
       "id": "pal.interaction",
       "directory": "interaction",
       "repository": "modera-ai/plugin-interaction"
-    },
-    {
-      "id": "modera.lsp",
-      "directory": "lsp",
-      "repository": "modera-ai/plugin-lsp"
-    },
-    {
-      "id": "modera.luca-stage",
-      "directory": "luca-stage",
-      "repository": "modera-ai/plugin-luca-stage"
-    },
-    {
-      "id": "modera.memory",
-      "directory": "memory",
-      "repository": "modera-ai/plugin-memory"
     },
     {
       "id": "pal.notifications",
@@ -72,9 +42,9 @@
       "repository": "modera-ai/plugin-notifications"
     },
     {
-      "id": "modera.openers",
-      "directory": "openers",
-      "repository": "modera-ai/plugin-openers"
+      "id": "pal.pets",
+      "directory": "pets",
+      "repository": "modera-ai/plugin-pets"
     },
     {
       "id": "pal.prompt-manager",
@@ -85,11 +55,6 @@
       "id": "pal.search",
       "directory": "search",
       "repository": "modera-ai/plugin-search"
-    },
-    {
-      "id": "modera.subagents",
-      "directory": "subagents",
-      "repository": "modera-ai/plugin-subagents"
     },
     {
       "id": "pal.terminal",
@@ -115,36 +80,6 @@
       "id": "pal.websearch",
       "directory": "websearch",
       "repository": "modera-ai/plugin-websearch"
-    },
-    {
-      "id": "modera.workflow",
-      "directory": "workflow",
-      "repository": "modera-ai/plugin-workflow"
-    },
-    {
-      "id": "pal.filesystem",
-      "directory": "filesystem",
-      "repository": "modera-ai/plugin-filesystem"
-    },
-    {
-      "id": "modera.worktree",
-      "directory": "worktree",
-      "repository": "modera-ai/plugin-worktree"
-    },
-    {
-      "id": "pal.pets",
-      "directory": "pets",
-      "repository": "modera-ai/plugin-pets"
-    },
-    {
-      "id": "modera.pi-agent",
-      "directory": "pi-agent",
-      "repository": "modera-ai/plugin-pi-agent"
-    },
-    {
-      "id": "modera.wallpaper-engine",
-      "directory": "wallpaper-engine",
-      "repository": "modera-ai/plugin-wallpaper-engine"
     }
   ]
 }
