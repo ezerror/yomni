@@ -80,7 +80,7 @@ export function resolveInstallPlan(
       throw new Error(`Dependency publisher changed: ${id}`);
     if (entry && current && !current.bundled && !current.digest)
       throw new Error(
-        `Directory import cannot be replaced by a market package: ${id}`,
+        `同名插件已由目录导入安装，请先在已安装列表中移除后再试 / A directory import cannot be replaced by a market package: ${id}`,
       );
     const reuse =
       !!current &&

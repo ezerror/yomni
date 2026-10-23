@@ -220,6 +220,20 @@ it("reviews local npm builds through the same plan and retains the selected byte
   ).toBe("local");
   expect(f.plugins.list("").plugins[0]?.package?.source).toBe("local");
 }, 30_000);
+it("keeps locally imported packages out of the registry catalog", async () => {
+  const item = npmFixture("example.local-only");
+  const f = await setup([]);
+  const file = join(f.root, "selected.tgz");
+  await writeFile(file, item.bytes);
+  const plan = await f.market.importFile(file);
+  await f.market.confirmInstall(plan!.token);
+  expect(f.plugins.packageCandidates()[0]?.source).toBe("local");
+  const requests = f.registry.requests.length;
+  const snapshot = await f.market.snapshot(true);
+  expect(snapshot.entries).toEqual([]);
+  expect(snapshot.error).toBeUndefined();
+  expect(f.registry.requests.length).toBe(requests);
+}, 30_000);
 it.each([
   ["1.0.0-beta.2", "1.0.0-beta.10", -1],
   ["1.0.0-beta", "1.0.0", -1],

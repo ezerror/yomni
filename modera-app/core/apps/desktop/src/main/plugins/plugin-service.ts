@@ -2490,6 +2490,9 @@ export class PluginService {
       archiveSha256: this.prefs.installed.find(
         (item) => item.id === source.manifest.id,
       )?.package?.archiveSha256,
+      source: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.source,
     }));
   }
   /** Internal cache references include broken installs as well as loaded sources. */
@@ -2752,7 +2755,7 @@ export class PluginService {
       throw new Error("Plugin update publisher changed");
     if (previousSource && !previous?.package && previousOrigin !== "bundled")
       throw new Error(
-        "This plugin is bundled or a directory import; it cannot be replaced by a market package",
+        "同名插件已由目录导入安装，请先在已安装列表中移除后再试 / This plugin is a directory import; it cannot be replaced by a market package",
       );
     if (
       this.runtime.list().find((item) => item.manifest.id === id)?.state ===

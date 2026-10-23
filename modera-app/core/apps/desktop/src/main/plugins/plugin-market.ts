@@ -339,7 +339,9 @@ export class PluginMarket {
             .packageCandidates()
             .filter(
               (item) =>
-                item.registry === this.source.registry && item.packageName,
+                item.source === "npm" &&
+                item.registry === this.source.registry &&
+                item.packageName,
             )
             .map((item) => item.packageName!),
         ]),
@@ -1057,6 +1059,7 @@ export class PluginMarket {
           !current.digest ||
           !current.granted ||
           !current.packageName ||
+          current.source !== "npm" ||
           current.registry !== this.source.registry
         )
           continue;
