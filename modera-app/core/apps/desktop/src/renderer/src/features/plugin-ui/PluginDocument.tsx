@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelSelection } from "@modera/contracts";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
+import { ChatOverlayCard } from "@modera/ui";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({
@@ -106,10 +107,16 @@ export function PluginDocument({
   }, [id, overlay, i18n.language]);
   useEffect(send, [view, busy, error, selection, disabled, i18n.language]);
   if (!view || view.hidden) return error ? <p role="alert">{error}</p> : null;
-  if (!view.surface)
-    return (
+  if (!view.surface) {
+    const content = (
       <PluginView nodes={view.children} busy={busy || disabled} act={act} />
     );
+    return overlay ? (
+      <ChatOverlayCard title={view.title ?? ""}>{content}</ChatOverlayCard>
+    ) : (
+      content
+    );
+  }
   if (!url) return null;
   return (
     <iframe
@@ -121,6 +128,9 @@ export function PluginDocument({
       onLoad={send}
       src={url}
       style={{
+        ...(overlay
+          ? ({ position: "fixed", inset: 0, pointerEvents: "auto" } as const)
+          : {}),
         border: 0,
         display: "block",
         background: "transparent",

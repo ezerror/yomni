@@ -512,7 +512,7 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
   await expect(pending).rejects.toThrow("disabled");
 });
 
-it("bounds embedded documents to extension slots and keeps overlays read-only", async () => {
+it("bounds embedded documents to extension slots and allows declared overlay actions", async () => {
   const registry = new UiRegistry(() => true);
   for (const slot of [
     "pal.conversation.composer",
@@ -554,7 +554,7 @@ it("bounds embedded documents to extension slots and keeps overlays read-only", 
     if (slot === "pal.window.overlay")
       await expect(
         registry.request({ ...request, action: { id: "go" } }, context),
-      ).rejects.toThrow("action unavailable");
+      ).resolves.toMatchObject({ title: "Guest" });
   }
 });
 

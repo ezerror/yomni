@@ -1375,7 +1375,6 @@ export class UiRegistry {
         throw new Error("UI action exceeds declared input limit");
       if (
         entry.contribution.slot === "pal.tool.approval" ||
-        entry.contribution.slot === "pal.window.overlay" ||
         (entry.contribution.slot === "pal.tool.result" &&
           (!request.toolCallId || !request.tool)) ||
         !entry.contribution.actions?.includes(request.action.id) ||

@@ -341,6 +341,16 @@ export function ChatSidebarFooterExtensions({
     </div>
   );
 }
+/** Non-modal plugin overlays share a stack and leave the workspace interactive. */
+export function ChatOverlayStack({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div {...props} className={cx("mu-chat-overlay-stack", className)}>{children}</div>;
+}
+export function ChatOverlayCard({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="mu-chat-overlay-card" aria-label={title}>
+    <strong className="mu-chat-overlay-title">{title}</strong>
+    {children}
+  </section>;
+}
 export function ChatSidebarSectionHeader({
   title,
   actions,

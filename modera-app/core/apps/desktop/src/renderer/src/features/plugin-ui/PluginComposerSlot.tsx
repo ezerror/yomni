@@ -1,5 +1,5 @@
 import type { ModelSelection } from "@modera/contracts";
-import { ChatComposerAccessoryDock } from "@modera/ui";
+import { ChatComposerAccessoryDock, ChatOverlayStack } from "@modera/ui";
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef } from "react";
 import { usePluginUi } from "./PluginUiProvider";
@@ -93,27 +93,30 @@ export function PluginComposerDockSlot() {
   return (
     <ChatComposerAccessoryDock>
       {items.map((item) => (
-        <PluginDocument key={`${sessionId}:${item.id}`} id={item.id} />
+        <PluginDocument
+          key={`${sessionId}:${item.id}`}
+          id={item.id}
+          projectScope
+        />
       ))}
     </ChatComposerAccessoryDock>
   );
 }
 export function PluginOverlaySlot() {
   const { descriptors, sessionId } = usePluginUi();
-  if (!sessionId) return null;
   return createPortal(
-    <>
+    <ChatOverlayStack>
       {descriptors
         .filter((item) => item.slot === "pal.window.overlay")
         .map((item) => (
-          <div
-            className="plugin-overlay-surface"
+          <PluginDocument
             key={`${sessionId}:${item.id}`}
-          >
-            <PluginDocument id={item.id} overlay />
-          </div>
+            id={item.id}
+            overlay
+            projectScope
+          />
         ))}
-    </>,
+    </ChatOverlayStack>,
     document.body,
   );
 }

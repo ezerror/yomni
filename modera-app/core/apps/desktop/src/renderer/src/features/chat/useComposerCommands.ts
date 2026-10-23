@@ -58,8 +58,9 @@ export function useComposerCommands(
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const open = slashQuery !== null && dismissed !== input;
+  const hasArguments = /^\/\S+\s/.test(input);
   useEffect(() => {
-    if (!open) return;
+    if (!open && !hasArguments) return;
     let active = true;
     void window.modera.composer
       .list(projectId)
@@ -111,7 +112,7 @@ export function useComposerCommands(
     return () => {
       active = false;
     };
-  }, [projectId, open, revision]);
+  }, [projectId, open, revision, hasArguments]);
   useEffect(() => {
     setIndex(0);
     setDismissed(null);

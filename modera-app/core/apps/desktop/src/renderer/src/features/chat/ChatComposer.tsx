@@ -190,7 +190,7 @@ interface Props {
   readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
-  readonly onCommandMessage?: () => void;
+  readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;
   readonly executionMode: NonNullable<
     import("@modera/contracts").StartRunInput["executionMode"]
   >;
@@ -431,11 +431,20 @@ export function ChatComposer({
     }
     setCommandBusy(true);
     try {
+      const configurationCommand = commands.plugins.find(
+        (item) => item.id === id,
+      )?.configurationUiId;
+      let commandSessionId = sessionId;
+      if (!commandSessionId && !configurationCommand) {
+        const draft = await window.modera.conversations.create(projectId);
+        if (!draft.ok)
+          throw new Error("Unable to create a conversation for this command");
+        commandSessionId = draft.value.id;
+      }
       const result = await window.modera.composer.call({
         projectId,
-        ...(sessionId &&
-        !commands.plugins.find((item) => item.id === id)?.configurationUiId
-          ? { sessionId }
+        ...(commandSessionId && !configurationCommand
+          ? { sessionId: commandSessionId }
           : {}),
         id,
         operation: "execute",
@@ -446,8 +455,11 @@ export function ChatComposer({
       });
       if (!Array.isArray(result))
         throw new Error(t("conversation.commandResultUnsupported"));
-      if (result.some((edit) => edit.type === "appendMessage"))
-        onCommandMessage?.();
+      if (
+        commandSessionId &&
+        result.some((edit) => edit.type === "appendMessage")
+      )
+        await onCommandMessage?.(commandSessionId);
       const nextReferences = [
         ...new Map(
           [
@@ -881,6 +893,11 @@ export function ChatComposer({
                 mentionNavigation.current?.key(event.key);
                 return;
               }
+              if (argumentCommand && event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void executeCommand(argumentCommand.id);
+                return;
+              }
               if (commands.open) {
                 if (
                   argumentCommand &&
@@ -1125,6 +1142,11 @@ export function ChatComposer({
               ) {
                 event.preventDefault();
                 mentionNavigation.current?.key(event.key);
+                return;
+              }
+              if (argumentCommand && event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void executeCommand(argumentCommand.id);
                 return;
               }
               if (commands.open) {

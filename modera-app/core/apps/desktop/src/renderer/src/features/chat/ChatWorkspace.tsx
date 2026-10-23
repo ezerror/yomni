@@ -2331,6 +2331,7 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
+      <PluginOverlaySlot />
       <ChatTopbar
         className="topbar"
         titleIcon={
@@ -2529,7 +2530,6 @@ export function ChatWorkspace({
               </ChatToolbarButton>
             )}
             <PluginHeaderSlot />
-            <PluginOverlaySlot />
             {stageDescriptor?.stage && (
               <ChatToolbarButton
                 className="stage-toggle"
@@ -3399,7 +3399,13 @@ export function ChatWorkspace({
               waitForCompletion={!!workbenchView}
               onSettings={onOpenSettings}
               onSend={() => void send()}
-              onCommandMessage={() => void onRefresh()}
+              onCommandMessage={async (id) => {
+                if (id !== conversation?.id)
+                  await onOpenConversation(
+                    id as import("@modera/contracts").SessionId,
+                  );
+                await onRefresh();
+              }}
               executionMode={executionMode}
               onExecutionMode={setExecutionMode}
               advancedModeAvailable={advancedModeAvailable}

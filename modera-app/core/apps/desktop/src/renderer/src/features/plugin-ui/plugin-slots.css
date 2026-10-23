@@ -43,12 +43,6 @@
   display: flex;
   gap: 8px;
 }
-.plugin-overlay-surface {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  pointer-events: none;
-}
 @media (max-width: 900px) {
   .composer-with-accessory:has(.plugin-composer-accessories) {
     width: calc(100% - 40px - var(--chat-accessory-reserve, 160px));

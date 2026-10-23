@@ -79,6 +79,9 @@
  .mu-chat-app[data-navigation-open]>.mu-chat-app-sidebar .mu-animated-sidebar-header{padding-right:28px}
 }
 
+.mu-chat-overlay-stack{position:fixed;inset:0;z-index:100;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding:56px 16px 16px;overflow:auto}
+.mu-chat-overlay-card{pointer-events:auto;flex:none;width:max-content;min-width:160px;max-width:min(320px,calc(100vw - 32px));padding:12px;border:1px solid var(--mu-line);border-radius:8px;background:var(--mu-card,var(--mu-page));color:var(--mu-ink);box-shadow:var(--mu-elevation);display:grid;gap:8px}
+.mu-chat-overlay-title{font-size:13px;font-weight:600}
 .mu-chat-app{position:relative}
 .mu-chat-side-panel{display:flex;flex-direction:column;flex:none;width:320px;max-width:45%;min-height:0;overflow:auto;border:1px solid var(--mu-line);border-radius:var(--mu-chat-panel-radius,18px);background:var(--mu-page);box-shadow:var(--mu-elevation)}
 @container(max-width:960px){.mu-chat-side-panel{position:absolute;z-index:10;inset-block:var(--mu-chat-outer-spacing,8px);right:var(--mu-chat-outer-spacing,8px);width:min(360px,calc(100% - 16px));max-width:none}}

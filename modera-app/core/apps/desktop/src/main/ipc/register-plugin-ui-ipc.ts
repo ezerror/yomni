@@ -481,6 +481,8 @@ export function registerPluginUiIpc(
           "pal.sidebar.footer.action",
           "pal.settings.general.item",
           "pal.settings.theme.item",
+          "pal.conversation.composer.dock",
+          "pal.window.overlay",
         ].includes(contribution.slot);
       const hostOverlay =
         contribution?.slot === "pal.window.overlay" &&
@@ -508,7 +510,10 @@ export function registerPluginUiIpc(
           !hostOverlay &&
           !projectComposer &&
           contribution?.slot !== "pal.ui.workbench") ||
-        (request.sessionId && !conversationView && !projectPanel) ||
+        (request.sessionId &&
+          !conversationView &&
+          !projectPanel &&
+          !projectExtension) ||
         request.tool ||
         request.toolCallId ||
         request.approvalId
