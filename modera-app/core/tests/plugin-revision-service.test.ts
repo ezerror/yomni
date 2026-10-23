@@ -226,7 +226,7 @@ describe("production revision API", () => {
     );
     await plugins.setEnabled(id, null, true);
     expect(plugins.list("").plugins[0]?.error).toContain(
-      "installation content changed",
+      "Installed revision content changed",
     );
     expect(plugins.list("").plugins[0]?.error).not.toContain(
       "UNVERIFIED_CODE_RAN",
@@ -240,7 +240,7 @@ describe("production revision API", () => {
     );
     await plugins.initialize();
     expect(plugins.list("").errors[0]?.message).toContain(
-      "installation content changed",
+      "Installed revision content changed",
     );
   });
 

@@ -2701,7 +2701,7 @@ export class PluginService {
     const boundary = await installationBoundary(root);
     if (!boundary || boundary.generation !== record.digest)
       throw new Error("Verified installation required");
-    const prepared = await boundary.verify();
+    const prepared = await boundary.check();
     if (
       prepared.receipt.packageName !== record.packageName ||
       prepared.receipt.version !== record.version ||

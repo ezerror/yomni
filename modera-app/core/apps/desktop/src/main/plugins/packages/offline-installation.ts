@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { profileStartup } from "../../infrastructure/startup-profile";
 import {
   lstat,
@@ -14,11 +15,11 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { extractRegularArchive, installationPath } from "./npm-tarball";
 import {
-  installationTree,
-  packageDigest,
+  scanInstallationLayout,
   restoreInstallationLinks,
-  assertInstallationLayout,
-} from "./installation-tree";
+  assertLinkLayout,
+} from "./installation-layout";
+import { packageDigest } from "./package-digest";
 import { inspectPluginPackage } from "./inspect-package";
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -40,13 +41,10 @@ const path = z.string().refine((value) => {
     return false;
   }
 });
-const fileSchema = z.union([
-  z.object({ path, sha256, executable: z.boolean() }).strict(),
-  z.object({ path, target: path }).strict(),
-]);
+const linkSchema = z.object({ path, target: path }).strict();
 const receiptSchema = z
   .object({
-    format: z.literal(2),
+    format: z.literal(3),
     id: z.string().min(1).max(120),
     packageName: z
       .string()
@@ -59,33 +57,17 @@ const receiptSchema = z
     arch: z.string().max(40),
     modules: z.string().max(40),
     lockSha256: sha256,
-    files: z.array(fileSchema).min(1).max(100_000),
+    links: z.array(linkSchema).max(100_000),
+    manifest: z.record(z.unknown()),
     blockedScripts: z.array(z.string().max(400)).max(1000),
   })
   .strict();
 
-export async function verifyPluginInstallation(
+/** Read the installation record and validate its identity/runtime, never rescan dependencies. */
+export async function readPluginInstallation(
   directory: string,
   generation: string,
   runtime = currentInstallationRuntime(),
-) {
-  return readInstallation(directory, generation, runtime, true);
-}
-
-/** Metadata only. Code/resource loaders must verify the full tree before use. */
-export async function inspectPluginInstallation(
-  directory: string,
-  generation: string,
-  runtime = currentInstallationRuntime(),
-) {
-  return readInstallation(directory, generation, runtime, false);
-}
-
-async function readInstallation(
-  directory: string,
-  generation: string,
-  runtime: PluginInstallationRuntime,
-  verifyTree: boolean,
 ) {
   const receiptFile = join(directory, "receipt.json"),
     info = await lstat(receiptFile);
@@ -105,53 +87,17 @@ async function readInstallation(
     receipt.modules !== runtime.modules
   )
     throw new Error("Plugin installation runtime mismatch");
-  await profileStartup(
-    "installation.layout",
-    () => assertInstallationLayout(receipt.files),
-    { pluginId: receipt.id, files: receipt.files.length },
-  );
-  if (
-    verifyTree &&
-    JSON.stringify(
-      await profileStartup(
-        "installation.verify-tree",
-        () => installationTree(directory),
-        { pluginId: receipt.id, files: receipt.files.length },
-      ),
-    ) !== JSON.stringify(receipt.files)
-  )
-    throw new Error("Plugin installation content changed");
-  if (
-    packageDigest(await readFile(join(directory, "pnpm-lock.yaml"))) !==
-    receipt.lockSha256
-  )
-    throw new Error("Plugin dependency lock changed");
-  if (
-    (await profileStartup(
-      "installation.source-hash",
-      async () =>
-        packageDigest(await readFile(join(directory, "sources/plugin.tgz"))),
-      { pluginId: receipt.id },
-    )) !== receipt.npmSha256
-  )
-    throw new Error("Plugin npm source changed");
+  assertLinkLayout(receipt.links);
   const inspected = await inspectPluginPackage(
     join(directory, "node_modules", receipt.packageName),
   );
-  if (!verifyTree) {
-    const packageRoot = join(directory, "node_modules", receipt.packageName);
-    for (const path of ["package.json", inspected.package.pal.manifest]) {
-      const file = await realpath(join(packageRoot, path));
-      const name = relative(directory, file).replaceAll("\\", "/");
-      const expected = receipt.files.find((item) => item.path === name);
-      if (
-        !expected ||
-        !("sha256" in expected) ||
-        packageDigest(await readFile(file)) !== expected.sha256
-      )
-        throw new Error("Plugin installation metadata changed");
-    }
-  }
+  if (
+    !isDeepStrictEqual(
+      JSON.parse(JSON.stringify(inspected.manifest)),
+      receipt.manifest,
+    )
+  )
+    throw new Error("Plugin installation declaration changed");
   if (
     receipt.id !== inspected.package.pal.id ||
     receipt.version !== inspected.package.version ||
@@ -173,7 +119,8 @@ export async function packOfflineInstallation(
   generation: string,
   output: string,
 ) {
-  const { receipt } = await verifyPluginInstallation(directory, generation);
+  const { receipt } = await readPluginInstallation(directory, generation);
+  const layout = await scanInstallationLayout(directory);
   const pending = `${output}.pending-${randomUUID()}`;
   try {
     await c(
@@ -188,12 +135,7 @@ export async function packOfflineInstallation(
         // Offline preparation is bounded build work; serialize entry reads.
         jobs: 1,
       },
-      [
-        "receipt.json",
-        ...receipt.files
-          .filter((file) => "sha256" in file)
-          .map((file) => file.path),
-      ],
+      ["receipt.json", ...layout.files],
     );
     if ((await lstat(pending)).size > 512 * 1024 * 1024)
       throw new Error("Offline plugin archive exceeds size limit");
@@ -215,7 +157,6 @@ export async function importOfflineInstallation(
   expected: { sha256: string; generation: string },
   rootInput: string,
   runtime = currentInstallationRuntime(),
-  options: { verifyTreeOnLoad?: boolean } = {},
 ) {
   if (
     (await lstat(file)).size > 512 * 1024 * 1024 ||
@@ -240,21 +181,17 @@ export async function importOfflineInstallation(
     const receipt = await profileStartup("installation.receipt-parse", () =>
       receiptSchema.parse(JSON.parse(text.toString("utf8"))),
     );
-    await profileStartup(
-      "installation.layout",
-      () => assertInstallationLayout(receipt.files),
-      { pluginId: receipt.id, files: receipt.files.length },
-    );
+    assertLinkLayout(receipt.links);
     // Move before creating Windows junctions, whose targets are absolute.
     const proposed = join(root, expected.generation);
     await rename(directory, proposed);
     destination = proposed;
-    await restoreInstallationLinks(destination, receipt.files);
-    const verified = await (
-      options.verifyTreeOnLoad
-        ? inspectPluginInstallation
-        : verifyPluginInstallation
-    )(destination, expected.generation, runtime);
+    await restoreInstallationLinks(destination, receipt.links);
+    const verified = await readPluginInstallation(
+      destination,
+      expected.generation,
+      runtime,
+    );
     complete = true;
     return verified;
   } finally {

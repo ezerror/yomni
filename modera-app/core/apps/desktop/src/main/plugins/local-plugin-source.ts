@@ -16,14 +16,12 @@ export async function localPluginSource(
   verification: {
     revision?: string | undefined;
     development?: string | undefined;
-    /** Bulk declaration discovery; content is still checked before code/assets. */
-    deferInstallationVerification?: boolean;
   } = {},
 ): Promise<PluginSource> {
   const root = await realpath(directory);
   const installation = await installationBoundary(root);
   const verify = async () => {
-    if (installation) await installation.verify();
+    if (installation) await installation.check();
     if (
       verification.development &&
       (await developmentPackageDigest(root)) !== verification.development
@@ -35,16 +33,7 @@ export async function localPluginSource(
       throw new Error("Installed revision content changed");
     return files;
   };
-  // Discovery reads declarations only. Verify executable content at load (or
-  // first frontend asset access), rather than hashing every installation twice.
-  if (
-    !installation ||
-    !verification.deferInstallationVerification ||
-    verification.revision ||
-    verification.development
-  )
-    await verify();
-  else await installation.inspect();
+  await verify();
   const inspected = await profileStartup("plugin.declaration", () =>
     inspectPluginPackage(root),
   );
@@ -55,12 +44,6 @@ export async function localPluginSource(
   ) => {
     if (!installation) await verify();
     const result = await frontendAssets(root, manifest)(name, path);
-    if (installation) {
-      const definition =
-        manifest.frontends?.[name] ?? manifest.hostRenderers?.[name];
-      if (!definition) throw new Error("Unknown plugin frontend");
-      await installation.file(join(definition.root, path), result.body);
-    }
     return result;
   };
   const unchanged = async () => {

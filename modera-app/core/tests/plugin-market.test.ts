@@ -367,7 +367,7 @@ it("rolls back an earlier batch member and its grant when persistence fails", as
   await ledger.initialize();
   expect(ledger.isGranted(dep.manifest.id, dep.manifest)).toBe(false);
 }, 90_000);
-it("rejects tampered queued files while retaining the running version", async () => {
+it("rejects changed queued declarations while retaining the running version", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
   await f.plugins.setEnabled("example.market", null, true);
@@ -378,8 +378,16 @@ it("rejects tampered queued files while retaining the running version", async ()
     await readFile(join(f.root, "market/pending.json"), "utf8"),
   );
   await writeFile(
-    join(pending.batches[0].prepared[0].folder, "dist/index.cjs"),
-    "tampered",
+    join(pending.batches[0].prepared[0].folder, "pal-manifest.json"),
+    JSON.stringify({
+      ...JSON.parse(
+        await readFile(
+          join(pending.batches[0].prepared[0].folder, "pal-manifest.json"),
+          "utf8",
+        ),
+      ),
+      permissions: ["pal.fs.write"],
+    }),
   );
   await f.plugins.setEnabled("example.market", null, false);
   await f.market.applyPending();

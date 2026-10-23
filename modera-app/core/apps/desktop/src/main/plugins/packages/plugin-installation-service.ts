@@ -18,17 +18,17 @@ import {
 import { inspectNpmTarball } from "./npm-tarball";
 import { inspectPluginPackage } from "./inspect-package";
 import {
-  installationTree,
+  scanInstallationLayout,
   removeInstallationLinks,
   restoreInstallationLinks,
-  packageDigest,
-  type InstallationFile,
-} from "./installation-tree";
+  type InstallationLink,
+} from "./installation-layout";
+import { packageDigest } from "./package-digest";
 import { PLUGIN_PNPM_VERSION, runPluginPnpm } from "./pnpm-runner";
 import { fetchNpmPlugin } from "./npm-source";
 
 export interface PluginInstallationReceipt {
-  format: 2;
+  format: 3;
   id: string;
   packageName: string;
   version: string;
@@ -37,7 +37,8 @@ export interface PluginInstallationReceipt {
   platform: string;
   arch: string;
   modules: string;
-  files: InstallationFile[];
+  links: InstallationLink[];
+  manifest: import("@modera/contracts").PluginManifest;
   lockSha256: string;
   blockedScripts: string[];
 }
@@ -174,16 +175,15 @@ export class PluginInstallationService {
         installed.package.name !== inspected.package.name
       )
         throw new Error("Installed plugin identity mismatch");
-      let files = await installationTree(workspace, signal);
+      let layout = await scanInstallationLayout(workspace, signal);
       const blockedScripts: string[] = [];
-      for (const entry of files)
+      for (const path of layout.files)
         if (
-          entry.path.startsWith("node_modules/") &&
-          entry.path.endsWith("/package.json") &&
-          entry.sha256
+          path.startsWith("node_modules/") &&
+          path.endsWith("/package.json")
         ) {
           const metadata = JSON.parse(
-            await readFile(join(workspace, entry.path), "utf8"),
+            await readFile(join(workspace, path), "utf8"),
           );
           if (
             // Registry/npm tarballs already contain prepare output. prepare is
@@ -255,9 +255,9 @@ export class PluginInstallationService {
           await rm(file);
         }
       }
-      files = await installationTree(workspace, signal);
+      layout = await scanInstallationLayout(workspace, signal);
       const receipt: PluginInstallationReceipt = {
-        format: 2,
+        format: 3,
         id: key,
         packageName: installed.package.name,
         version: installed.package.version,
@@ -266,7 +266,8 @@ export class PluginInstallationService {
         platform: process.platform,
         arch: process.arch,
         modules: process.versions.modules,
-        files,
+        links: layout.links,
+        manifest: installed.manifest,
         lockSha256: packageDigest(lockText),
         blockedScripts: [...new Set(blockedScripts)].sort(),
       };
@@ -286,9 +287,7 @@ export class PluginInstallationService {
           !existing.isDirectory() ||
           existing.isSymbolicLink() ||
           (await readFile(join(destination, "receipt.json"), "utf8")) !==
-            receiptText ||
-          JSON.stringify(await installationTree(destination, signal)) !==
-            JSON.stringify(files)
+            receiptText
         )
           throw new Error("Existing plugin installation content changed");
         complete = true;
@@ -299,15 +298,10 @@ export class PluginInstallationService {
           ready: !receipt.blockedScripts.length,
         };
       }
-      await removeInstallationLinks(workspace, files);
+      await removeInstallationLinks(workspace, layout.links);
       await rename(workspace, destination);
       createdDestination = destination;
-      await restoreInstallationLinks(destination, files);
-      if (
-        JSON.stringify(await installationTree(destination, signal)) !==
-        JSON.stringify(files)
-      )
-        throw new Error("Plugin installation changed while committing");
+      await restoreInstallationLinks(destination, layout.links);
       signal.throwIfAborted();
       complete = true;
       return {

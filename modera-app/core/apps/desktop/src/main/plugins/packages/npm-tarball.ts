@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { t, x } from "tar";
-import { packageDigest } from "./installation-tree";
+import { packageDigest } from "./package-digest";
 import { inspectPluginPackage } from "./inspect-package";
 
 export function installationPath(path: string): string {

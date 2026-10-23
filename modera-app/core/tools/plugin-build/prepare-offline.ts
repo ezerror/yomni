@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { PluginInstallationService } from "../../apps/desktop/src/main/plugins/packages/plugin-installation-service";
 import { packOfflineInstallation } from "../../apps/desktop/src/main/plugins/packages/offline-installation";
-import { packageDigest } from "../../apps/desktop/src/main/plugins/packages/installation-tree";
+import { packageDigest } from "../../apps/desktop/src/main/plugins/packages/package-digest";
 
 /** Invoked with the actual desktop Electron executable in run-as-node mode. */
 async function main() {

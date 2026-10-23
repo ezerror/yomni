@@ -91,68 +91,34 @@ it("rejects modified package bytes before extraction", () =>
     ).rejects.toThrow("digest mismatch");
   }));
 
-it("defers repeated tree work but rejects changed code before execution and changed frontend before delivery", () =>
+it("does not hash code or frontend dependencies while retaining declaration checks", () =>
   fixture(async (_root, packages, cache) => {
-    const options = { verifyTreeOnLoad: true };
-    const root = await unpackBundledPlugins(
-      packages,
-      cache,
-      "0.1.0",
-      undefined,
-      undefined,
-      options,
-    );
-    const source = await localPluginSource(join(root, "test"), {
-      deferInstallationVerification: true,
-    });
+    const root = await unpackBundledPlugins(packages, cache, "0.1.0");
+    const source = await localPluginSource(join(root, "test"));
     await writeFile(
       join(root, "test", source.manifest.main),
       "throw new Error('must not execute');",
     );
-    await unpackBundledPlugins(
-      packages,
-      cache,
-      "0.1.0",
-      undefined,
-      undefined,
-      options,
-    );
-    await expect(source.load()).rejects.toThrow("content changed");
-    await expect(source.readFrontend!("panel", "index.html")).rejects.toThrow(
-      "content changed",
-    );
+    await unpackBundledPlugins(packages, cache, "0.1.0");
+    await expect(source.load()).rejects.toThrow("must not execute");
+    await expect(
+      source.readFrontend!("panel", "index.html"),
+    ).resolves.toMatchObject({ body: expect.any(Uint8Array) });
   }));
 
-it("checks pinned declaration metadata even when whole-tree validation belongs to load", () =>
+it("rejects changed declarations without inspecting dependency file contents", () =>
   fixture(async (_root, packages, cache) => {
-    const options = { verifyTreeOnLoad: true };
-    const root = await unpackBundledPlugins(
-      packages,
-      cache,
-      "0.1.0",
-      undefined,
-      undefined,
-      options,
-    );
+    const root = await unpackBundledPlugins(packages, cache, "0.1.0");
     const file = join(root, "test", "pal-manifest.json");
     const declaration = JSON.parse(await readFile(file, "utf8"));
     declaration.title = "Changed declaration";
     await writeFile(file, JSON.stringify(declaration));
     await expect(
-      unpackBundledPlugins(
-        packages,
-        cache,
-        "0.1.0",
-        undefined,
-        undefined,
-        options,
-      ),
-    ).rejects.toThrow("metadata changed");
-    await expect(
-      localPluginSource(join(root, "test"), {
-        deferInstallationVerification: true,
-      }),
-    ).rejects.toThrow("metadata changed");
+      unpackBundledPlugins(packages, cache, "0.1.0"),
+    ).rejects.toThrow("declaration changed");
+    await expect(localPluginSource(join(root, "test"))).rejects.toThrow(
+      "declaration changed",
+    );
   }));
 
 it("rejects unknown selections, mismatched identities and incompatible hosts", () =>
@@ -204,9 +170,9 @@ it("rejects cache tampering and injected plugin directories", () =>
     ).rejects.toThrow("Unexpected");
     await rm(join(root, "injected"), { recursive: true });
     await writeFile(join(root, "test/dist/binary.wasm"), "tampered");
-    await expect(
-      unpackBundledPlugins(packages, cache, "0.1.0"),
-    ).rejects.toThrow("content changed");
+    await expect(unpackBundledPlugins(packages, cache, "0.1.0")).resolves.toBe(
+      root,
+    );
   }));
 
 it("supports concurrent extraction into the same content-addressed cache", () =>

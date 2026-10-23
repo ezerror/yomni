@@ -39,13 +39,13 @@ import {
 import { PluginInstallationService } from "./packages/plugin-installation-service";
 import {
   importOfflineInstallation,
-  verifyPluginInstallation,
+  readPluginInstallation,
 } from "./packages/offline-installation";
 import {
   extractRegularArchive,
   inspectNpmTarball,
 } from "./packages/npm-tarball";
-import { packageDigest } from "./packages/installation-tree";
+import { packageDigest } from "./packages/package-digest";
 import { prepareRevisionPackage } from "./packages/revision-package";
 import { pruneInstallationCache } from "./packages/installation-cache";
 export { marketSourceSchema };
@@ -530,7 +530,7 @@ export class PluginMarket {
       throw new Error(
         `Dependency install hooks require a publisher-prepared offline package: ${installation.receipt.blockedScripts.join(", ")}`,
       );
-    const verified = await verifyPluginInstallation(
+    const verified = await readPluginInstallation(
       installation.directory,
       installation.generation,
     );
@@ -596,7 +596,7 @@ export class PluginMarket {
           } else {
             const ready = saved.prepared.get(item.manifest.id);
             if (!ready) throw new Error("Reviewed preparation is missing");
-            const verified = await verifyPluginInstallation(
+            const verified = await readPluginInstallation(
               join(this.root, "installations", ready.record.digest),
               ready.record.digest,
             );
@@ -711,7 +711,7 @@ export class PluginMarket {
         (item) => item.digest === generation,
       );
       if (!record) throw new Error("Installed version unavailable");
-      const verified = await verifyPluginInstallation(
+      const verified = await readPluginInstallation(
         join(this.root, "installations", generation),
         generation,
       );
@@ -743,7 +743,7 @@ export class PluginMarket {
       await mkdir(this.root, { recursive: true });
       const staging = await mkdtemp(join(resolve(this.root), ".import-"));
       try {
-        let installation: Awaited<ReturnType<typeof verifyPluginInstallation>>;
+        let installation: Awaited<ReturnType<typeof readPluginInstallation>>;
         if (file.endsWith(".pal.tgz")) {
           const sha256 = packageDigest(await readFile(file)),
             inspection = join(staging, "offline");
@@ -757,7 +757,7 @@ export class PluginMarket {
             if (error.code !== "ENOENT") throw error;
           });
           installation = exists
-            ? await verifyPluginInstallation(directory, generation)
+            ? await readPluginInstallation(directory, generation)
             : await importOfflineInstallation(
                 file,
                 { sha256, generation },
@@ -1004,7 +1004,7 @@ export class PluginMarket {
           );
           if (checked !== item.record.digest)
             throw new Error("Pending installation path changed");
-          const verified = await verifyPluginInstallation(
+          const verified = await readPluginInstallation(
             directory,
             item.record.digest,
           );

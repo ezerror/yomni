@@ -15,7 +15,7 @@ import {
 } from "@modera/contracts";
 import { fetchNpmPlugin } from "./npm-source";
 import { inspectNpmTarball } from "./npm-tarball";
-import { packageDigest } from "./installation-tree";
+import { packageDigest } from "./package-digest";
 const namePattern = "(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*";
 const selectorPattern = new RegExp(
   `^(${namePattern})(?:@([0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?))?$`,

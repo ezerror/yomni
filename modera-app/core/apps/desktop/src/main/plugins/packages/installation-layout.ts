@@ -1,29 +1,19 @@
-import { createReadStream } from "node:fs";
-import { createHash } from "node:crypto";
 import {
   lstat,
+  mkdir,
   readdir,
   realpath,
   symlink,
   unlink,
-  mkdir,
-  readFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
-
-export const packageDigest = (bytes: Uint8Array | string) =>
-  createHash("sha256").update(bytes).digest("hex");
-export interface InstallationFile {
+export interface InstallationLink {
   path: string;
-  sha256?: string;
-  target?: string;
-  executable?: boolean;
+  target: string;
 }
 
 /** Validate link ancestry without comparing every link against the entire tree. */
-export function assertInstallationLayout(
-  files: readonly InstallationFile[],
-): void {
+export function assertLinkLayout(files: readonly InstallationLink[]): void {
   const seen = new Set<string>();
   const links = new Set<string>();
   for (const file of files) {
@@ -49,14 +39,14 @@ export function assertInstallationLayout(
 /** Windows pnpm junctions contain absolute targets and must be rebuilt after a move. */
 export async function removeInstallationLinks(
   root: string,
-  files: readonly InstallationFile[],
+  files: readonly InstallationLink[],
 ): Promise<void> {
   for (const file of files)
     if (file.target) await unlink(join(root, file.path));
 }
 export async function restoreInstallationLinks(
   root: string,
-  files: readonly InstallationFile[],
+  files: readonly InstallationLink[],
 ): Promise<void> {
   for (const file of files)
     if (file.target) {
@@ -73,13 +63,14 @@ export async function restoreInstallationLinks(
     }
 }
 
-/** Includes content and internal link destinations, never traverses dependency cycles. */
-export async function installationTree(
+/** Packaging/preparation inventory only; never reads file contents or follows dependency links. */
+export async function scanInstallationLayout(
   directory: string,
   signal?: AbortSignal,
-): Promise<InstallationFile[]> {
+): Promise<{ files: string[]; links: InstallationLink[] }> {
   const root = await realpath(directory);
-  const files: InstallationFile[] = [];
+  const files: string[] = [];
+  const links: InstallationLink[] = [];
   let bytes = 0,
     count = 0;
   const pending = [""];
@@ -99,7 +90,7 @@ export async function installationTree(
         isAbsolute(destination)
       )
         throw new Error("Plugin dependency link escapes installation");
-      files.push({ path, target: destination });
+      links.push({ path, target: destination });
     } else if (info.isDirectory()) {
       for (const name of (await readdir(target)).sort()) {
         if (!path && ["receipt.json", ".npmrc"].includes(name)) continue;
@@ -111,28 +102,7 @@ export async function installationTree(
       bytes += info.size;
       if (info.size > 128 * 1024 * 1024 || bytes > 1024 * 1024 * 1024)
         throw new Error("Plugin installation size limit exceeded");
-      const digest = createHash("sha256");
-      let read = 0;
-      if (info.size <= 256 * 1024) {
-        const body = await readFile(target, { signal });
-        read = body.length;
-        digest.update(body);
-      } else {
-        for await (const chunk of createReadStream(target, { signal })) {
-          signal?.throwIfAborted();
-          read += chunk.length;
-          if (read > info.size)
-            throw new Error("Plugin installation changed during validation");
-          digest.update(chunk);
-        }
-      }
-      if (read !== info.size)
-        throw new Error("Plugin installation changed during validation");
-      files.push({
-        path,
-        sha256: digest.digest("hex"),
-        executable: !!(info.mode & 0o111),
-      });
+      files.push(path);
     } else throw new Error("Unsupported plugin installation file");
   }
   await new Promise<void>((resolve, reject) => {
@@ -162,11 +132,8 @@ export async function installationTree(
     };
     pump();
   });
-  return files.sort((a, b) => {
-    const left = a.path.split("/"),
-      right = b.path.split("/");
-    for (let i = 0; i < Math.min(left.length, right.length); i++)
-      if (left[i] !== right[i]) return left[i]! < right[i]! ? -1 : 1;
-    return left.length - right.length;
-  });
+  return {
+    files: files.sort(),
+    links: links.sort((a, b) => a.path.localeCompare(b.path)),
+  };
 }

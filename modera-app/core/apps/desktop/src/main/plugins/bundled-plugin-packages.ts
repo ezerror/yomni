@@ -15,12 +15,11 @@ import { z } from "zod";
 import { hostCompatibilityIssues, minimumHostVersion } from "@modera/contracts";
 import {
   importOfflineInstallation,
-  verifyPluginInstallation,
-  inspectPluginInstallation,
+  readPluginInstallation,
   currentInstallationRuntime,
   type PluginInstallationRuntime,
 } from "./packages/offline-installation";
-import { packageDigest } from "./packages/installation-tree";
+import { packageDigest } from "./packages/package-digest";
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const lockSchema = z
   .object({
@@ -77,14 +76,11 @@ export async function unpackBundledPlugins(
   hostVersion: string,
   ids?: readonly string[],
   runtime: PluginInstallationRuntime = currentInstallationRuntime(),
-  options: { verifyTreeOnLoad?: boolean } = {},
 ) {
   const key = resolve(cacheInput);
   const operation = (cacheOperations.get(key) ?? Promise.resolve())
     .catch(() => {})
-    .then(() =>
-      unpack(packageRoot, cacheInput, hostVersion, ids, runtime, options),
-    );
+    .then(() => unpack(packageRoot, cacheInput, hostVersion, ids, runtime));
   cacheOperations.set(key, operation);
   try {
     return await operation;
@@ -98,7 +94,6 @@ async function unpack(
   hostVersion: string,
   ids: readonly string[] | undefined,
   runtime: PluginInstallationRuntime,
-  options: { verifyTreeOnLoad?: boolean },
 ) {
   const lock = await readBundledPluginLock(packageRoot);
   const selected = ids
@@ -137,18 +132,8 @@ async function unpack(
     if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
       throw new Error("Invalid bundled installation directory");
     const value = existing
-      ? await (
-          options.verifyTreeOnLoad
-            ? inspectPluginInstallation
-            : verifyPluginInstallation
-        )(directory, item.generation, runtime)
-      : await importOfflineInstallation(
-          archive,
-          item,
-          installations,
-          runtime,
-          options,
-        );
+      ? await readPluginInstallation(directory, item.generation, runtime)
+      : await importOfflineInstallation(archive, item, installations, runtime);
     if (
       !value.ready ||
       value.receipt.id !== item.id ||

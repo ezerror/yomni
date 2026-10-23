@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { packageDigest } from "./installation-tree";
+import { packageDigest } from "./package-digest";
 import { installationPath } from "./npm-tarball";
 /** Pins a development deployment's resources; its explicitly linked dependency tree stays plugin-owned. */
 export async function developmentPackageDigest(root: string) {

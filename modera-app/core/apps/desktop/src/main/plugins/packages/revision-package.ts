@@ -14,7 +14,7 @@ import {
   revisionPackage,
 } from "../plugin-revisions";
 import { PluginInstallationService } from "./plugin-installation-service";
-import { packageDigest } from "./installation-tree";
+import { packageDigest } from "./package-digest";
 /** Packages validated candidate text without npm hooks or evaluating candidate code. */
 export async function prepareRevisionPackage(options: {
   directory: string;

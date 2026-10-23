@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parsePluginNpmPackage } from "@modera/plugin-host";
-import { packageDigest } from "./installation-tree";
+import { packageDigest } from "./package-digest";
 
 async function body(
   url: URL,

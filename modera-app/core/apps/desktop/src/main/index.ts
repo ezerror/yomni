@@ -254,19 +254,18 @@ app.whenReady().then(async () => {
   const packageRoot = app.isPackaged
     ? join(process.resourcesPath, "plugin-packages")
     : resolve(__dirname, "../../core/plugin-packages");
-  const prepareRoot = (verifyTreeOnLoad: boolean) =>
+  const prepareRoot = () =>
     prepareProductPluginRoot({
       composition: bundledConfig,
       packages: packageRoot,
       cache: join(dataPath, "bundled-plugins"),
       hostVersion: app.isPackaged ? app.getVersion() : product.version,
-      verifyTreeOnLoad,
     });
   if (preparePluginCache) {
     try {
       // Installer-owned preparation reads only bundled bytes. No account,
       // window, plugin activation, network or package manager is initialized.
-      await prepareRoot(false);
+      await prepareRoot();
       app.exit(0);
     } catch (error) {
       console.error("Bundled plugin preparation failed", error);
@@ -368,7 +367,7 @@ app.whenReady().then(async () => {
   const selectedPluginRoot =
     pluginDirectoryArgument(process.argv) ?? process.env.MODERA_PLUGINS_DIR;
   const bundledRoot = await (app.isPackaged || !selectedPluginRoot
-    ? prepareRoot(true)
+    ? prepareRoot()
     : selectedPluginRoot);
   configureImageArtifacts(dataPath);
   startupMark("bundled-prepared");

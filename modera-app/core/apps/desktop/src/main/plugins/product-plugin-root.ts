@@ -8,7 +8,6 @@ export async function prepareProductPluginRoot(options: {
   packages: string;
   cache: string;
   hostVersion: string;
-  verifyTreeOnLoad: boolean;
 }): Promise<string> {
   const config = parse(await readFile(options.composition, "utf8"));
   const ids = Object.keys(config.profiles.default.plugins).filter(
@@ -20,6 +19,5 @@ export async function prepareProductPluginRoot(options: {
     options.hostVersion,
     ids,
     undefined,
-    { verifyTreeOnLoad: options.verifyTreeOnLoad },
   );
 }

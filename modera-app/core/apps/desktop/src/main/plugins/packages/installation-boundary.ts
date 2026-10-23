@@ -1,12 +1,8 @@
-import { access, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join, relative } from "node:path";
-import {
-  inspectPluginInstallation,
-  verifyPluginInstallation,
-} from "./offline-installation";
-import { packageDigest } from "./installation-tree";
+import { access, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { readPluginInstallation } from "./offline-installation";
 
-/** Extra integrity enforcement for packages living inside an immutable installation.
+/** Identity and readiness checks for a managed package installation.
  * This never grants trust: normal plugin approval and runtime authorization still apply.
  */
 export async function installationBoundary(packageRoot: string) {
@@ -20,65 +16,18 @@ export async function installationBoundary(packageRoot: string) {
       );
       if (exists) {
         const directory = parent;
-        let snapshot: Awaited<ReturnType<typeof verifyPluginInstallation>>;
-        let frontendVerification: Promise<unknown> | undefined;
-        const verify = async () => {
-          const result = await verifyPluginInstallation(directory, generation);
-          const expected = await realpath(
-            join(directory, "node_modules", result.receipt.packageName),
-          );
-          if (expected !== packageRoot || !result.ready)
-            throw new Error(
-              "Plugin installation is not ready or has a different package root",
-            );
-          snapshot = result;
-          return result;
-        };
         return {
           generation,
-          async inspect() {
-            const result = await inspectPluginInstallation(
-              directory,
-              generation,
+          async check() {
+            const result = await readPluginInstallation(directory, generation);
+            const expected = await realpath(
+              join(directory, "node_modules", result.receipt.packageName),
             );
-            if (
-              !result.ready ||
-              (await realpath(
-                join(directory, "node_modules", result.receipt.packageName),
-              )) !== packageRoot
-            )
+            if (expected !== packageRoot || !result.ready)
               throw new Error(
-                "Plugin installation metadata has a different package root",
+                "Plugin installation is not ready or has a different package root",
               );
-          },
-          verify,
-          async file(path: string, body: Uint8Array) {
-            if (!snapshot) {
-              frontendVerification ??= verify().catch((error) => {
-                frontendVerification = undefined;
-                throw error;
-              });
-              await frontendVerification;
-            }
-            if (
-              !snapshot ||
-              packageDigest(await readFile(join(directory, "receipt.json"))) !==
-                generation
-            )
-              throw new Error("Plugin receipt changed");
-            const file = relative(
-              directory,
-              await realpath(join(packageRoot, path)),
-            ).replaceAll("\\", "/");
-            const expected = snapshot.receipt.files.find(
-              (entry) => entry.path === file,
-            );
-            if (
-              !expected ||
-              !("sha256" in expected) ||
-              expected.sha256 !== packageDigest(body)
-            )
-              throw new Error("Plugin frontend content changed");
+            return result;
           },
         };
       }

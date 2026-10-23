@@ -15,10 +15,10 @@ import { c } from "tar";
 import {
   importOfflineInstallation,
   packOfflineInstallation,
-  verifyPluginInstallation,
+  readPluginInstallation,
 } from "../apps/desktop/src/main/plugins/packages/offline-installation";
 import { PluginInstallationService } from "../apps/desktop/src/main/plugins/packages/plugin-installation-service";
-import { packageDigest } from "../apps/desktop/src/main/plugins/packages/installation-tree";
+import { packageDigest } from "../apps/desktop/src/main/plugins/packages/package-digest";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -124,7 +124,7 @@ describe("pnpm-backed plugin preparation", () => {
           ),
         ),
       ).rejects.toMatchObject({ code: "ENOENT" });
-      await verifyPluginInstallation(ready.directory, ready.generation);
+      await readPluginInstallation(ready.directory, ready.generation);
     },
     30_000,
   );
@@ -155,10 +155,17 @@ describe("pnpm-backed plugin preparation", () => {
         (text) => process.stdout.write(text),
       );
       expect(result.ready).toBe(false);
-      for (const file of result.receipt.files.filter(
-        (file) => "sha256" in file,
-      ))
-        expect((await stat(join(result.directory, file.path))).nlink).toBe(1);
+      expect(result.receipt).not.toHaveProperty("files");
+      expect(
+        (
+          await stat(
+            join(
+              result.directory,
+              "node_modules/@example/pal-install-fixture/dist/index.js",
+            ),
+          )
+        ).nlink,
+      ).toBe(1);
       expect(result.receipt.blockedScripts).toEqual([
         "@example/pal-install-fixture@1.0.0",
       ]);
@@ -189,7 +196,7 @@ describe("pnpm-backed plugin preparation", () => {
         offline,
         join(root, "offline"),
       );
-      expect(restored.receipt.files).toEqual(result.receipt.files);
+      expect(restored.receipt.links).toEqual(result.receipt.links);
       expect(
         (
           await import(
@@ -206,7 +213,7 @@ describe("pnpm-backed plugin preparation", () => {
         importOfflineInstallation(offlineFile, offline, join(root, "offline")),
       ).rejects.toThrow();
       await expect(
-        verifyPluginInstallation(restored.directory, restored.generation),
+        readPluginInstallation(restored.directory, restored.generation),
       ).resolves.toMatchObject({ generation: restored.generation });
       await writeFile(
         join(
@@ -216,8 +223,8 @@ describe("pnpm-backed plugin preparation", () => {
         "modified",
       );
       await expect(
-        verifyPluginInstallation(restored.directory, restored.generation),
-      ).rejects.toThrow("content changed");
+        readPluginInstallation(restored.directory, restored.generation),
+      ).resolves.toMatchObject({ ready: false });
       const next = await fixture("1.0.1", false);
       const ready = await service.installTarball(
         next.archive,
@@ -248,7 +255,7 @@ describe("pnpm-backed plugin preparation", () => {
       );
       expect(repeated.generation).toBe(ready.generation);
       await expect(
-        verifyPluginInstallation(ready.directory, ready.generation),
+        readPluginInstallation(ready.directory, ready.generation),
       ).resolves.toMatchObject({ ready: true });
       const cancelled = new AbortController();
       await expect(
