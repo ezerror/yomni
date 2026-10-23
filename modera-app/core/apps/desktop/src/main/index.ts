@@ -76,6 +76,7 @@ import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-sto
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
+import { conversationDataSource } from "./plugins/embedded/conversation-data";
 import { HistoryIndexClient } from "./infrastructure/history-index-client";
 import { ModelCatalogService } from "./services/model-catalog-service";
 import { ModelProfileService } from "./services/model-profile-service";
@@ -166,7 +167,7 @@ protocol.registerSchemesAsPrivileged([
     privileges: {
       standard: true,
       secure: true,
-      supportFetchAPI: false,
+      supportFetchAPI: true,
       stream: true,
     },
   },
@@ -408,6 +409,7 @@ app.whenReady().then(async () => {
   // A new process cannot own an execution stack persisted by its predecessor.
   // Reconcile status only; tool checkpoints retain any uncertain side effects.
   await conversations.interruptActiveRuns();
+  const conversationData = conversationDataSource(conversations);
   const credentialCodec: SecretCodec = {
     encrypt(value) {
       if (!safeStorage.isEncryptionAvailable()) {
@@ -477,6 +479,7 @@ app.whenReady().then(async () => {
     registry,
     [],
     {
+      embeddedSources: [conversationData.source],
       importChatFile: (path) => attachments.importFile(path),
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
@@ -959,6 +962,7 @@ app.whenReady().then(async () => {
     models,
     journal,
     (event) => {
+      conversationData.publishRunEvent(event);
       if (event.type === "run.failed") {
         void conversations
           .get(event.sessionId)

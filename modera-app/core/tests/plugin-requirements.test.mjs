@@ -43,6 +43,26 @@ it("infers declared file and interaction capabilities without a legacy permissio
   expect(minimumHostVersion(required)).toBe("0.1.0");
   expect(samePluginApproval(manifest, { ...manifest })).toBe(true);
 });
+it("gates shared slots, history writes and same-origin service routes", () => {
+  const manifest = {
+    apiVersion: 1, id: "example.routes", name: "Routes", version: "1.0.0", main: "dist/index.cjs",
+    extensions: ["pal.conversation.composer.dock", "pal.sidebar.footer.action", "pal.settings.general.item"],
+    permissions: ["pal.history.write"],
+    frontends: { main: { root: "dist/ui", entry: "index.html" } },
+    consumes: { state: { contract: "example.state", apiVersion: 1 } },
+    httpRoutes: [{ frontend: "main", path: "state", method: "GET", service: "state", operation: "get" }],
+  };
+  expect(requiredHostCapabilities(manifest)).toMatchObject({
+    "pal.extension.conversation.composer.dock": 1,
+    "pal.extension.sidebar.footer.action": 1,
+    "pal.extension.settings.general.item": 1,
+    "pal.permission.history.write": 1,
+    "pal.frontend.services": 1,
+    "pal.frontend.httpRoutes": 1,
+  });
+  expect(hostCompatibilityIssues(manifest)).toEqual([]);
+  expect(samePluginApproval(manifest, { ...manifest, httpRoutes: [] })).toBe(false);
+});
 it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-requirements-"));
   try {

@@ -56,7 +56,8 @@ export function registerSurfaces(service: SurfaceService): void {
     ipcMain.handle(channel, (event, ...args) => {
       if (
         (channel.startsWith("pal.frontend.") ||
-          channel.startsWith("pal.command.")) &&
+          channel.startsWith("pal.command.") ||
+          channel.startsWith("pal.service.")) &&
         channel !== "pal.frontend.ready"
       )
         service.assertGuestActive(event.sender);
@@ -101,6 +102,17 @@ export function registerSurfaces(service: SurfaceService): void {
       .strict()
       .parse(raw);
     return service.providerCall(event.sender, value, value.epoch);
+  });
+  handle("pal.service.call", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const value = z.object({
+      alias: z.string().min(1).max(120),
+      method: z.string().min(1).max(120),
+      input: z.unknown(),
+      epoch: z.number().int().nonnegative(),
+    }).strict().parse(raw);
+    return service.serviceCall(event.sender, value, value.epoch);
   });
   handle("pal.command.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)

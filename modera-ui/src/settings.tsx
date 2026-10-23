@@ -46,6 +46,18 @@ export function SettingsPage({
     </div>
   );
 }
+/** Host-owned vertical layout for independently provided settings items. */
+export function SettingsExtensionItems({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...props} className={cx("mu-settings-extension-items", className)}>
+      {children}
+    </div>
+  );
+}
 export interface SettingsPanelProps extends HTMLAttributes<HTMLElement> {
   title: string;
   description?: string;

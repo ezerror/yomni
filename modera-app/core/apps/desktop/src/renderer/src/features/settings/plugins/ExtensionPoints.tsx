@@ -33,6 +33,14 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       "Composer environment",
     ],
     "pal.conversation.composer": [LayoutTemplate, "输入区", "Composer"],
+    "pal.conversation.composer.dock": [
+      PanelTop,
+      "输入框下方",
+      "Below chat input",
+    ],
+    "pal.sidebar.footer.action": [PanelRight, "侧栏底部动作", "Sidebar footer action"],
+    "pal.settings.general.item": [Settings, "通用设置行", "General settings item"],
+    "pal.settings.theme.item": [Settings, "主题设置行", "Theme settings item"],
     "pal.window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
     "pal.conversation.header": [PanelTop, "顶栏右侧", "Header actions"],
     "pal.conversation.before-composer": [

@@ -347,8 +347,8 @@ const viewSchema = z
     surface: z
       .object({
         html: z.string().max(262144),
-        width: z.number().int().min(24).max(160).optional(),
-        height: z.number().int().min(24).max(200).optional(),
+        width: z.number().int().min(24).max(800).optional(),
+        height: z.number().int().min(24).max(600).optional(),
       })
       .strict()
       .optional(),
@@ -530,6 +530,10 @@ export class UiRegistry {
         "pal.conversation.before-composer",
         "pal.conversation.header",
         "pal.conversation.composer",
+        "pal.conversation.composer.dock",
+        "pal.sidebar.footer.action",
+        "pal.settings.general.item",
+        "pal.settings.theme.item",
         "pal.composer.environment",
         "pal.conversation.stage",
         "pal.window.overlay",
@@ -1428,9 +1432,14 @@ export class UiRegistry {
     }
     if (
       parsed.surface &&
-      !["pal.conversation.composer", "pal.window.overlay"].includes(
-        entry.contribution.slot,
-      )
+      ![
+        "pal.conversation.composer",
+        "pal.conversation.composer.dock",
+        "pal.sidebar.footer.action",
+        "pal.settings.general.item",
+        "pal.settings.theme.item",
+        "pal.window.overlay",
+      ].includes(entry.contribution.slot)
     )
       throw new Error("Document requires an embedded surface slot");
     return parsed;

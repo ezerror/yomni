@@ -312,6 +312,35 @@ export const ChatComposerDock = forwardRef<
     </div>
   );
 });
+/** A shared compact row for independently contributed composer dock items. */
+export function ChatComposerAccessoryDock({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      {...props}
+      className={cx("mu-chat-composer-accessory-dock", className)}
+    >
+      {children}
+    </div>
+  );
+}
+export function ChatSidebarFooterExtensions({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      {...props}
+      className={cx("mu-chat-sidebar-footer-extensions", className)}
+    >
+      {children}
+    </div>
+  );
+}
 export function ChatSidebarSectionHeader({
   title,
   actions,

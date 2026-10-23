@@ -3,6 +3,8 @@ import type { PluginPermission, ToolContext } from "./plugins";
 /** Host-owned edits; plugins never receive composer DOM or mutable draft state. */
 export type ComposerEdit =
   | { readonly type: "insertText"; readonly text: string }
+  /** Persist an explicitly invoked command's result as a visible assistant message. */
+  | { readonly type: "appendMessage"; readonly text: string }
   | { readonly type: "attach"; readonly attachmentIds: readonly string[] }
   | { readonly type: "configure"; readonly uiId: string }
   | { readonly type: "context"; readonly reference: ComposerContextReference };

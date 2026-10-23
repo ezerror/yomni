@@ -160,7 +160,10 @@ export class PluginRuntime {
     for (const [alias, requirement] of Object.entries(requirements)) {
       if (bindings[alias] || !requirement.autoBind) continue;
       const candidates = [...this.entries].filter(([provider, entry]) => {
-        if (provider === id || !wanted.has(provider)) return false;
+        // An optional self-consumer may resolve after its own service registers.
+        // Required self-consumers would create an activation cycle.
+        if ((provider === id && !requirement.optional) || !wanted.has(provider))
+          return false;
         return Object.values(entry.source.manifest.provides ?? {}).some(
           (offer) =>
             offer.contract === requirement.contract &&
@@ -337,6 +340,29 @@ export class PluginRuntime {
       true,
     );
     return Object.keys(handles).length ? { services: handles } : {};
+  }
+  /** Surface adapter: use the consumer's declared alias and current binding. */
+  serviceHandle(id: string, alias: string, projectId?: string) {
+    const entry = this.entries.get(id);
+    const requirement = entry?.source.manifest.consumes?.[alias];
+    if (
+      !entry ||
+      entry.state !== "active" ||
+      !requirement ||
+      !this.available(id, projectId)
+    )
+      throw new Error("Service consumer unavailable");
+    const binding = entry.serviceBindings?.[alias];
+    const handle = this.services.handles(
+      id,
+      { [alias]: requirement },
+      projectId,
+      binding ? { [alias]: binding } : undefined,
+      entry.controller?.signal,
+      true,
+    )[alias];
+    if (!handle) throw new Error("Service binding unavailable");
+    return handle;
   }
   constructor(
     private readonly extensions: readonly PluginRuntimeExtension[],

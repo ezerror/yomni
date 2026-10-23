@@ -96,6 +96,38 @@ it("configuration commands cannot open another contribution's configuration", as
   ).rejects.toThrow("Configuration UI");
 });
 
+it("admits a visible command message only with conversation write permission", async () => {
+  const registry = new ComposerRegistry(() => true);
+  registry.register(
+    "demo",
+    [
+      command({
+        execute: async () => [{ type: "appendMessage", text: "Done" }],
+      }),
+    ],
+    [],
+    new AbortController().signal,
+  );
+  await expect(
+    registry.call("demo.command", "execute", request, context()),
+  ).rejects.toThrow("pal.history.write");
+  const permitted = new ComposerRegistry(() => true);
+  permitted.register(
+    "demo",
+    [
+      command({
+        requiredPermissions: ["pal.history.write"],
+        execute: async () => [{ type: "appendMessage", text: "Done" }],
+      }),
+    ],
+    ["pal.history.write"],
+    new AbortController().signal,
+  );
+  await expect(
+    permitted.call("demo.command", "execute", request, context()),
+  ).resolves.toEqual([{ type: "appendMessage", text: "Done" }]);
+});
+
 it("resolved coverage is bounded, unique, pinned and limited to the resolving provider", async () => {
   const consumed = {
     providerId: "demo.nodes",

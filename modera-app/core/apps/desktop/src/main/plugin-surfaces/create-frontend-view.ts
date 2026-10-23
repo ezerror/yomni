@@ -7,27 +7,54 @@ import { assetPath, surfaceCsp } from "./policy";
 
 interface Assets {
   entry: string;
+  scopeKey?: string;
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
+  route?(
+    path: string,
+    method: "GET" | "POST",
+    input: unknown,
+    signal: AbortSignal,
+  ): Promise<unknown>;
 }
 const bootstraps = new Set<string>();
 const assetSessions = new Map<
   string,
-  { assets: Assets; requests: number; bytes: number; pending: number }
+  {
+    assets: Assets;
+    requests: number;
+    bytes: number;
+    pending: number;
+    routePending: number;
+  }
 >();
+const frontendStorageId = (owner: string, projectId: string, assets: Assets) =>
+  `p${createHash("sha256")
+    .update(
+      JSON.stringify(
+        assets.scopeKey
+          ? [owner, projectId, assets.scopeKey]
+          : [owner, projectId],
+      ),
+    )
+    .digest("hex")
+    .slice(0, 24)}`;
 export async function createFrontendView(
   owner: string,
   projectId: string,
   assets: Assets,
   guest?: { id: string; parent: BrowserWindow; assert(): void },
 ): Promise<{ view: WebContentsView | GuestPageView; url: string }> {
-  const storageId = `p${createHash("sha256")
-    .update(JSON.stringify([owner, projectId]))
-    .digest("hex")
-    .slice(0, 24)}`;
+  const storageId = frontendStorageId(owner, projectId, assets);
   const origin = `df-plugin-ui://${storageId}`;
   const url = `${origin}/${assets.entry}`;
   const existingState = assetSessions.get(storageId);
-  const state = existingState ?? { assets, requests: 0, bytes: 0, pending: 0 };
+  const state = existingState ?? {
+    assets,
+    requests: 0,
+    bytes: 0,
+    pending: 0,
+    routePending: 0,
+  };
   state.assets = assets;
   state.requests = 0;
   state.bytes = 0;
@@ -59,6 +86,74 @@ export async function createFrontendView(
             "Cache-Control": "no-store",
           },
         });
+      let path: string;
+      try {
+        path = assetPath(request.url, origin);
+      } catch {
+        return new Response("Frontend path unavailable", { status: 404 });
+      }
+      if (path.startsWith("__pal_api__/")) {
+        if (!state.assets.route || state.routePending >= 4)
+          return new Response("Route unavailable", { status: 404 });
+        if (request.method !== "GET" && request.method !== "POST")
+          return new Response("Method unavailable", { status: 405 });
+        state.routePending++;
+        try {
+          let input: unknown = {};
+          if (request.method === "POST") {
+            if (
+              !request.headers
+                .get("content-type")
+                ?.startsWith("application/json")
+            )
+              return new Response("JSON required", { status: 415 });
+            const reader = request.body?.getReader();
+            const chunks: Uint8Array[] = [];
+            let size = 0;
+            if (reader)
+              while (true) {
+                const next = await reader.read();
+                if (next.done) break;
+                size += next.value.byteLength;
+                if (size > 4096) {
+                  await reader.cancel();
+                  return new Response("Request too large", { status: 413 });
+                }
+                chunks.push(next.value);
+              }
+            const bytes = new Uint8Array(size);
+            let offset = 0;
+            for (const chunk of chunks) {
+              bytes.set(chunk, offset);
+              offset += chunk.byteLength;
+            }
+            input = JSON.parse(new TextDecoder().decode(bytes));
+          }
+          const result = await state.assets.route(
+            path.slice("__pal_api__/".length),
+            request.method,
+            input,
+            request.signal,
+          );
+          const body = JSON.stringify(result ?? null);
+          if (body.length > 100000)
+            return new Response("Response too large", { status: 413 });
+          return new Response(body, {
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        } catch {
+          return new Response(JSON.stringify({ error: "Route failed" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          });
+        } finally {
+          state.routePending--;
+        }
+      }
       if (
         ++state.requests > 256 ||
         state.bytes > 32 * 1024 * 1024 ||
@@ -161,10 +256,7 @@ export function replaceDevelopmentFrontendAssets(
   projectId: string,
   assets: Assets,
 ): void {
-  const storageId = `p${createHash("sha256")
-    .update(JSON.stringify([owner, projectId]))
-    .digest("hex")
-    .slice(0, 24)}`;
+  const storageId = frontendStorageId(owner, projectId, assets);
   const state = assetSessions.get(storageId);
   if (state) {
     state.assets = assets;

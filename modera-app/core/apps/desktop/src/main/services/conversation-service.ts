@@ -1158,6 +1158,36 @@ export class ConversationService {
     });
   }
 
+  /** Commit one user-invoked composer result, including a still-unsent draft. */
+  appendUiMessage(
+    id: SessionId,
+    projectId: string,
+    message: ChatMessage,
+  ): Promise<Conversation> {
+    if (message.role !== "assistant" || !message.content.trim())
+      throw new Error("Invalid UI message");
+    return this.serialize(id, async () => {
+      const current = (await this.repository.get(id)) ?? this.drafts.get(id);
+      if (!current || current.deletedAt || current.projectId !== projectId)
+        throw new Error("Conversation unavailable");
+      if (
+        current.run &&
+        !["completed", "cancelled", "failed", "interrupted"].includes(
+          current.run.status,
+        )
+      )
+        throw new Error("Conversation is still running");
+      const next = {
+        ...current,
+        updatedAt: message.createdAt,
+        messages: [...current.messages, message],
+      };
+      await this.repository.save(next);
+      this.drafts.remove(id);
+      return next;
+    });
+  }
+
   appendToolTurn(
     id: SessionId,
     messages: readonly ChatMessage[],

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelSelection } from "@modera/contracts";
 import { usePluginView } from "./usePluginView";
+import { PluginView } from "./PluginView";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({
@@ -9,13 +10,22 @@ export function PluginDocument({
   overlay = false,
   selection,
   disabled = false,
+  projectScope = false,
 }: {
   id: string;
   overlay?: boolean;
   selection?: ModelSelection;
   disabled?: boolean;
+  projectScope?: boolean;
 }) {
-  const { view, busy, error, act } = usePluginView(id);
+  const { view, busy, error, act } = usePluginView(
+    id,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    projectScope,
+  );
   const [url, setUrl] = useState("");
   const html = view?.surface?.html;
   useEffect(() => {
@@ -95,7 +105,12 @@ export function PluginDocument({
     };
   }, [id, overlay, i18n.language]);
   useEffect(send, [view, busy, error, selection, disabled, i18n.language]);
-  if (!view?.surface || !url) return null;
+  if (!view || view.hidden) return error ? <p role="alert">{error}</p> : null;
+  if (!view.surface)
+    return (
+      <PluginView nodes={view.children} busy={busy || disabled} act={act} />
+    );
+  if (!url) return null;
   return (
     <iframe
       ref={frame}

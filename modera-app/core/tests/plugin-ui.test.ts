@@ -488,6 +488,10 @@ it("bounds embedded documents to extension slots and keeps overlays read-only", 
   const registry = new UiRegistry(() => true);
   for (const slot of [
     "pal.conversation.composer",
+    "pal.conversation.composer.dock",
+    "pal.sidebar.footer.action",
+    "pal.settings.general.item",
+    "pal.settings.theme.item",
     "pal.window.overlay",
     "pal.ui.panel",
   ] as const) {

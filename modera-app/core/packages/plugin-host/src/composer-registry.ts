@@ -141,6 +141,12 @@ const outputs = {
           .strict(),
         z
           .object({
+            type: z.literal("appendMessage"),
+            text: z.string().min(1).max(4000),
+          })
+          .strict(),
+        z
+          .object({
             type: z.literal("attach"),
             attachmentIds: z.array(id).max(8),
           })
@@ -297,6 +303,15 @@ export class ComposerRegistry {
     if (!this.available(entry.owner, context.projectId))
       throw new Error("Composer contribution disabled");
     const output = outputs[operation].parse(result);
+    if (
+      operation === "execute" &&
+      Array.isArray(output) &&
+      output.some((edit) => edit.type === "appendMessage") &&
+      !entry.contribution.requiredPermissions.includes("pal.history.write")
+    )
+      throw new Error(
+        "Appending a conversation message requires pal.history.write",
+      );
     if (
       operation === "execute" &&
       Array.isArray(output) &&

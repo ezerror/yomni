@@ -14,6 +14,7 @@ export type PluginPermission =
   | "pal.prompts.write"
   | "pal.plugins.manage"
   | "pal.history.read"
+  | "pal.history.write"
   | "pal.runs.observe"
   | "pal.tools.intercept"
   | "pal.notifications.show"
@@ -60,6 +61,10 @@ export interface PluginManifest {
     | "pal.conversation.before-composer"
     | "pal.conversation.header"
     | "pal.conversation.composer"
+    | "pal.conversation.composer.dock"
+    | "pal.sidebar.footer.action"
+    | "pal.settings.general.item"
+    | "pal.settings.theme.item"
     | "pal.composer.environment"
     | "pal.conversation.stage"
     | "pal.window.overlay"
@@ -88,6 +93,14 @@ export interface PluginManifest {
   readonly frontends?: Readonly<
     Record<string, { readonly root: string; readonly entry: string }>
   >;
+  /** Same-origin JSON endpoints backed by this plugin's declared service aliases. */
+  readonly httpRoutes?: readonly {
+    readonly frontend: string;
+    readonly path: string;
+    readonly method: "GET" | "POST";
+    readonly service: string;
+    readonly operation: string;
+  }[];
   /** Host React modules are only loaded for verified, app-shipped plugins. */
   readonly hostRenderers?: Readonly<
     Record<string, { readonly root: string; readonly entry: string }>

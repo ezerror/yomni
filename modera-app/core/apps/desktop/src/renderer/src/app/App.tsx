@@ -702,6 +702,8 @@ function ProjectApp({
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
+            projectId={projectId}
+            sessionId={conversations.active?.id ?? ""}
             showNotifications={sidebarVisible}
             navigation={
               <WorkbenchDropZone

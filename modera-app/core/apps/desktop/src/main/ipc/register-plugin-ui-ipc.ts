@@ -290,6 +290,28 @@ export function registerPluginUiIpc(
           ]),
         },
       );
+      if (value.operation === "execute" && Array.isArray(result)) {
+        const messages = result.filter(
+          (edit): edit is { type: "appendMessage"; text: string } =>
+            edit.type === "appendMessage",
+        );
+        if (messages.length > 1)
+          throw new Error("A command may append one message at a time");
+        if (messages.length) {
+          if (!value.sessionId)
+            throw new Error("Open a conversation before running this command");
+          await conversations.appendUiMessage(
+            value.sessionId as SessionId,
+            project.id,
+            {
+              id: randomUUID(),
+              role: "assistant",
+              content: messages[0]!.text,
+              createdAt: new Date().toISOString(),
+            },
+          );
+        }
+      }
       if (value.operation === "submit" && result && "sessionId" in result) {
         const conversation = await conversations.get(
           result.sessionId as SessionId,
@@ -452,6 +474,13 @@ export function registerPluginUiIpc(
       const projectPanel =
         contribution?.slot === "pal.ui.panel" &&
         contribution.scope === "project";
+      const projectExtension =
+        contribution &&
+        [
+          "pal.sidebar.footer.action",
+          "pal.settings.general.item",
+          "pal.settings.theme.item",
+        ].includes(contribution.slot);
       const hostOverlay =
         contribution?.slot === "pal.window.overlay" &&
         plugins
@@ -474,6 +503,7 @@ export function registerPluginUiIpc(
       if (
         (!configuration &&
           !projectPanel &&
+          !projectExtension &&
           !hostOverlay &&
           !projectComposer &&
           contribution?.slot !== "pal.ui.workbench") ||

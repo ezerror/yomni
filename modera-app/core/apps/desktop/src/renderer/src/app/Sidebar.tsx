@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
+import { PluginSidebarFooterMount } from "../features/plugin-ui/PluginUiPositionSlots";
 import { AnyPalBrand } from "./AnyPalBrand";
 import {
   ConversationList,
@@ -18,6 +19,8 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly projectId: string;
+  readonly sessionId: string;
   readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
   readonly footer?: React.ReactNode;
@@ -33,6 +36,8 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  projectId,
+  sessionId,
   showNotifications = true,
   navigation,
   footer,
@@ -182,6 +187,15 @@ export function Sidebar({
           />
           <div className="app-sidebar-bottom-row">
             {footer}
+            <PluginSidebarFooterMount
+              projectId={projectId}
+              sessionId={sessionId}
+              openConversation={async (id) => {
+                if (!items.some((item) => item.id === id)) return false;
+                onSelect(id as import("@modera/contracts").SessionId);
+                return true;
+              }}
+            />
             <div
               className="app-sidebar-plugin-footer"
               data-plugin-sidebar-footer

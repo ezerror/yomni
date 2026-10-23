@@ -1,4 +1,5 @@
 import type { ModelSelection } from "@modera/contracts";
+import { ChatComposerAccessoryDock } from "@modera/ui";
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef } from "react";
 import { usePluginUi } from "./PluginUiProvider";
@@ -80,6 +81,21 @@ export function PluginComposerActionsSlot({
         />
       ))}
     </div>
+  );
+}
+/** Shared position below the composer; every active plugin uses the same rules. */
+export function PluginComposerDockSlot() {
+  const { descriptors, sessionId } = usePluginUi();
+  const items = descriptors.filter(
+    (item) => item.slot === "pal.conversation.composer.dock",
+  );
+  if (!items.length) return null;
+  return (
+    <ChatComposerAccessoryDock>
+      {items.map((item) => (
+        <PluginDocument key={`${sessionId}:${item.id}`} id={item.id} />
+      ))}
+    </ChatComposerAccessoryDock>
   );
 }
 export function PluginOverlaySlot() {

@@ -24,6 +24,7 @@ const permissionSchema = z.enum([
   "pal.prompts.write",
   "pal.plugins.manage",
   "pal.history.read",
+  "pal.history.write",
   "pal.runs.observe",
   "pal.tools.intercept",
   "pal.notifications.show",
@@ -131,6 +132,10 @@ const manifestSchema = z.object({
         "pal.conversation.before-composer",
         "pal.conversation.header",
         "pal.conversation.composer",
+        "pal.conversation.composer.dock",
+        "pal.sidebar.footer.action",
+        "pal.settings.general.item",
+        "pal.settings.theme.item",
         "pal.composer.environment",
         "pal.conversation.stage",
         "pal.window.overlay",
@@ -139,7 +144,7 @@ const manifestSchema = z.object({
         "pal.ui.settings",
       ]),
     )
-    .max(11)
+    .max(15)
     .refine(
       (values) => new Set(values).size === values.length,
       "Duplicate extension declaration",
@@ -228,6 +233,26 @@ const manifestSchema = z.object({
         .strict(),
     )
     .refine((value) => Object.keys(value).length <= 10)
+    .optional(),
+  httpRoutes: z
+    .array(
+      z
+        .object({
+          frontend: z.string().min(1).max(50),
+          path: z
+            .string()
+            .regex(/^[a-z][a-z0-9/-]{0,99}$/)
+            .refine(
+              (value) =>
+                !value.includes("//") && !value.split("/").includes(".."),
+            ),
+          method: z.enum(["GET", "POST"]),
+          service: z.string().min(1).max(120),
+          operation: z.string().min(1).max(120),
+        })
+        .strict(),
+    )
+    .max(16)
     .optional(),
   hostRenderers: z
     .record(
@@ -539,6 +564,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.contributions?.length ||
       parsed.provides ||
       parsed.consumes ||
+      parsed.httpRoutes?.length ||
       parsed.settings ||
       parsed.theme ||
       parsed.extensions?.some((slot) => slot !== "pal.ui.panel")
@@ -570,6 +596,19 @@ export function parsePluginManifest(input: unknown): PluginManifest {
   for (const name of Object.keys(parsed.consumes ?? {})) {
     if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(name))
       throw new Error("Invalid service alias: " + name);
+  }
+  const routes = new Set<string>();
+  for (const route of parsed.httpRoutes ?? []) {
+    if (
+      !Object.hasOwn(parsed.frontends ?? {}, route.frontend) ||
+      !Object.hasOwn(parsed.consumes ?? {}, route.service)
+    )
+      throw new Error(
+        "HTTP route requires a frontend and consumed service alias",
+      );
+    const key = `${route.frontend}:${route.method}:${route.path}`;
+    if (routes.has(key)) throw new Error("Duplicate HTTP route");
+    routes.add(key);
   }
   for (const name of Object.keys(parsed.provides ?? {}))
     if (

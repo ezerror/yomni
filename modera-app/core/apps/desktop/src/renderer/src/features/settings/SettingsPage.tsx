@@ -19,6 +19,7 @@ import {
 } from "../../app/theme";
 
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
+import { PluginSettingsItemSlot } from "../plugin-ui/PluginUiPositionSlots";
 
 import {
   localizeMetadata,
@@ -325,7 +326,10 @@ export function SettingsPage({
           ) : section === "notifications" ? (
             <NotificationSettings />
           ) : section === "theme" ? (
-            <ThemeSettings />
+            <>
+              <ThemeSettings />
+              <PluginSettingsItemSlot section="theme" />
+            </>
           ) : section === "models" ? (
             <ModelSettingsPage
               profiles={profiles}
@@ -333,7 +337,10 @@ export function SettingsPage({
               onChanged={onProfilesChanged}
             />
           ) : (
-            <GeneralSettings />
+            <>
+              <GeneralSettings />
+              <PluginSettingsItemSlot section="general" />
+            </>
           )}
         </div>
       </SettingsWorkspace>

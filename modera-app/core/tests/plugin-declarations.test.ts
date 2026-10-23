@@ -103,6 +103,10 @@ const slots: PluginUiContribution["slot"][] = [
   "pal.conversation.before-composer",
   "pal.conversation.header",
   "pal.conversation.composer",
+  "pal.conversation.composer.dock",
+  "pal.sidebar.footer.action",
+  "pal.settings.general.item",
+  "pal.settings.theme.item",
   "pal.composer.environment",
   "pal.conversation.stage",
   "pal.window.overlay",
@@ -383,13 +387,13 @@ it.each(["absent", "changed", "duplicate", "missing"])(
     }
   },
 );
-it("accepts all eleven UI declarations and rejects duplicates and unknown contributions", () => {
+it("accepts all fifteen UI declarations and rejects duplicates and unknown contributions", () => {
   expect(
     parsePluginManifest({
       ...manifest,
       extensions: [...slots, "pal.ui.settings"],
     }).extensions,
-  ).toHaveLength(11);
+  ).toHaveLength(15);
   expect(() =>
     parsePluginManifest({
       ...manifest,

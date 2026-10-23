@@ -85,6 +85,7 @@ import { usePanels } from "../panels/PanelProvider";
 import { PanelLayoutControls } from "../panels/PanelLayoutControls";
 import {
   PluginComposerSlot,
+  PluginComposerDockSlot,
   PluginOverlaySlot,
 } from "../plugin-ui/PluginComposerSlot";
 import { PluginHeaderSlot } from "../plugin-ui/PluginHeaderSlot";
@@ -3398,6 +3399,7 @@ export function ChatWorkspace({
               waitForCompletion={!!workbenchView}
               onSettings={onOpenSettings}
               onSend={() => void send()}
+              onCommandMessage={() => void onRefresh()}
               executionMode={executionMode}
               onExecutionMode={setExecutionMode}
               advancedModeAvailable={advancedModeAvailable}
@@ -3409,6 +3411,7 @@ export function ChatWorkspace({
                     .catch((cause: unknown) => setError(String(cause)));
               }}
             />
+            {!activeComposerDraft && <PluginComposerDockSlot />}
           </ChatComposerDock>
         </WorkbenchComposerPlacement>
       )}

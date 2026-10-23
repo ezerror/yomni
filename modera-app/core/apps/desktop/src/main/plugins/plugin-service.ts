@@ -97,6 +97,8 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  /** Product-owned features use the same manifest and runtime as installed plugins. */
+  readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
     path: string,
   ) => Promise<import("@modera/contracts").Attachment>;
@@ -350,6 +352,9 @@ export class PluginService {
   private sources = new Map<string, PluginSource>();
   /** Where each plugin came from. Presentation only: it grants nothing. */
   private origins = new Map<string, "bundled" | "installed">();
+  serviceHandle(owner: string, alias: string, projectId?: string) {
+    return this.runtime.serviceHandle(owner, alias, projectId);
+  }
   private bundledSources = new Map<string, PluginSource>();
   private readonly grants: GrantLedger;
   private readonly trustedBundled = new Set<string>();
@@ -371,6 +376,20 @@ export class PluginService {
       throw new Error("Frontend unavailable");
     return {
       entry: definition.entry,
+      ...(Object.keys(source.manifest.frontends ?? {}).length > 1 ? { scopeKey: name } : {}),
+      route: async (path: string, method: "GET" | "POST", input: unknown, signal: AbortSignal) => {
+        if (!this.runtime.available(owner, projectId))
+          throw new Error("Plugin route unavailable");
+        const route = source.manifest.httpRoutes?.find(
+          (item) => item.frontend === name && item.path === path && item.method === method,
+        );
+        if (!route) throw new Error("Plugin route unavailable");
+        return this.runtime.serviceHandle(owner, route.service, projectId || undefined)
+          .call(route.operation, input, {
+            ...(projectId ? { projectId } : {}),
+            signal,
+          });
+      },
       read: (path: string) => {
         if (
           !(settings
@@ -1356,6 +1375,12 @@ export class PluginService {
       }
     }
     for (const source of this.supplied) this.register(source, "installed");
+    for (const source of this.options.embeddedSources ?? []) {
+      if (this.sources.has(source.manifest.id))
+        throw new Error("Duplicate embedded plugin: " + source.manifest.id);
+      this.register(source, "bundled");
+      this.bundledSources.set(source.manifest.id, source);
+    }
     for (const source of this.options.bundledSkills ?? []) {
       if (
         source.manifest.kind !== "skill" ||
@@ -1736,6 +1761,7 @@ export class PluginService {
       return false;
     return (
       this.discoveredSkills.has(id) ||
+      (this.options.embeddedSources?.includes(source) ?? false) ||
       (this.origins.get(id) === "bundled" &&
         source.manifest.kind === "skill" &&
         source.manifest.main === "SKILL.md" &&
@@ -1919,6 +1945,24 @@ export class PluginService {
         },
       };
     });
+    if (this.options.embeddedSources?.length)
+      withConfig.unshift({
+        level: "default",
+        path: "embedded plugins",
+        document: {
+          version: 1,
+          profiles: {
+            [this.profile]: {
+              plugins: Object.fromEntries(
+                this.options.embeddedSources.map((source) => [
+                  source.manifest.id,
+                  { enabled: true },
+                ]),
+              ),
+            },
+          },
+        },
+      });
     if (this.development.size)
       withConfig.unshift({
         level: "default",

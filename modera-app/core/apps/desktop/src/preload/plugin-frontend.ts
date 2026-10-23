@@ -24,6 +24,15 @@ ipcRenderer.on("pal.frontend.workspace-changed", (_event, binding) => {
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
+  services: {
+    call: (alias, method, input) =>
+      ipcRenderer.invoke("pal.service.call", {
+        alias,
+        method,
+        input,
+        epoch: bindingEpoch,
+      }),
+  },
   ...createPublicCapabilities(
     (operation, input) =>
       ipcRenderer.invoke("pal.command.execute", {

@@ -64,6 +64,8 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.command.callable": 1,
   "pal.plugin.providers": 1,
   "pal.frontend.providers": 1,
+  "pal.frontend.services": 1,
+  "pal.frontend.httpRoutes": 1,
   "pal.command.dispatch": 1,
   "pal.plugin.slots": 1,
   "pal.plugin.declarations": 2,
@@ -83,6 +85,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.prompts.write": 1,
   "pal.permission.plugins.manage": 1,
   "pal.permission.history.read": 1,
+  "pal.permission.history.write": 1,
   "pal.permission.runs.observe": 1,
   "pal.permission.tools.intercept": 1,
   "pal.permission.notifications.show": 1,
@@ -99,6 +102,10 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.extension.conversation.before-composer": 1,
   "pal.extension.conversation.header": 1,
   "pal.extension.conversation.composer": 1,
+  "pal.extension.conversation.composer.dock": 1,
+  "pal.extension.sidebar.footer.action": 1,
+  "pal.extension.settings.general.item": 1,
+  "pal.extension.settings.theme.item": 1,
   "pal.extension.composer.environment": 1,
   "pal.extension.conversation.stage": 1,
   "pal.extension.window.overlay": 1,
@@ -159,6 +166,10 @@ export function requiredHostCapabilities(
       result[command.id] = 1;
   if (manifest.promptSections?.length) result["pal.plugin.promptSections"] = 1;
   if (manifest.lightweight) result["pal.plugin.lightweight"] = 1;
+  if (manifest.frontends && manifest.consumes)
+    result["pal.frontend.services"] = 1;
+  if (manifest.httpRoutes?.length)
+    result["pal.frontend.httpRoutes"] = 1;
   for (const name of manifest.extensions ?? [])
     result[`pal.extension.${name.slice(4)}`] = 1;
   const ownPermissions = new Set(
@@ -216,6 +227,7 @@ export function samePluginApproval(
     "hostInjection",
     "hostRenderers",
     "frontends",
+    "httpRoutes",
   ] as const;
   return (
     a.id === b.id &&

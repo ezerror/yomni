@@ -291,6 +291,10 @@ export interface PluginUiDescriptor {
   slot:
     | "pal.window.overlay"
     | "pal.conversation.composer"
+    | "pal.conversation.composer.dock"
+    | "pal.sidebar.footer.action"
+    | "pal.settings.general.item"
+    | "pal.settings.theme.item"
     | "pal.composer.environment"
     | "pal.conversation.before-composer"
     | "pal.conversation.header"

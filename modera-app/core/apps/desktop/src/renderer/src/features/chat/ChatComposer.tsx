@@ -190,6 +190,7 @@ interface Props {
   readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
+  readonly onCommandMessage?: () => void;
   readonly executionMode: NonNullable<
     import("@modera/contracts").StartRunInput["executionMode"]
   >;
@@ -233,6 +234,7 @@ export function ChatComposer({
   waitForCompletion = false,
   pending,
   onSend,
+  onCommandMessage,
   executionMode,
   onExecutionMode,
   advancedModeAvailable,
@@ -444,6 +446,8 @@ export function ChatComposer({
       });
       if (!Array.isArray(result))
         throw new Error(t("conversation.commandResultUnsupported"));
+      if (result.some((edit) => edit.type === "appendMessage"))
+        onCommandMessage?.();
       const nextReferences = [
         ...new Map(
           [

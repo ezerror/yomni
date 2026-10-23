@@ -2230,6 +2230,44 @@ export class SurfaceService {
       throw new Error("Provider result too large");
     return result;
   }
+  async serviceCall(
+    sender: WebContents,
+    value: { alias: string; method: string; input?: unknown },
+    epoch: number,
+  ): Promise<unknown> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
+      throw new Error("Plugin surface unavailable");
+    if (epoch !== (entry.panelBinding?.epoch ?? 0))
+      throw new Error("Plugin surface binding expired");
+    const encoded = JSON.stringify(value.input ?? null);
+    if (encoded.length > 4000)
+      throw new Error("Service input too large");
+    const projectId = entry.projectId || undefined;
+    const handle = this.plugins.serviceHandle(entry.owner, value.alias, projectId);
+    const release = await this.beginRequest(entry);
+    try {
+      const signal = entry.panelBinding?.capture(epoch).signal ??
+        (entry.publicController ??= new AbortController()).signal;
+      const result = await handle.call(value.method, value.input, {
+        ...(projectId ? { projectId } : {}),
+        ...(!("kind" in entry.request) && entry.request.sessionId
+          ? { sessionId: entry.request.sessionId }
+          : {}),
+        signal,
+      });
+      signal.throwIfAborted();
+      if (this.entries.get(entry.id) !== entry)
+        throw new Error("Plugin surface closed");
+      if (JSON.stringify(result ?? null).length > 100000)
+        throw new Error("Service result too large");
+      return result;
+    } finally {
+      release();
+    }
+  }
   async commandAvailable(
     sender: WebContents,
     id: string,
