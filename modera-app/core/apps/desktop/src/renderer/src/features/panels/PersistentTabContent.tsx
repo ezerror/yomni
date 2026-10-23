@@ -50,6 +50,10 @@ function PluginPanelContent({
   if (currentDescriptor) remembered.current = currentDescriptor;
   const descriptor = currentDescriptor ?? remembered.current;
   const followsWorkspace = tab.scope === "project";
+  // A conversation panel keeps its own session; only a project panel may be
+  // mounted as a project-scoped surface. Sending projectId for both made the
+  // host reject conversation panels opened from a conversation tab.
+  const projectScoped = followsWorkspace || descriptor?.scope === "project";
   // Each restored panel keeps its opening conversation and effective workspace.
   const sessionId = tab.sessionId;
   const ownerProject = tab.projectId ?? projectId;
@@ -97,7 +101,7 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            projectId: ownerProject,
+            ...(projectScoped ? { projectId: ownerProject } : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}
@@ -108,7 +112,7 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            projectId: ownerProject,
+            ...(projectScoped ? { projectId: ownerProject } : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}

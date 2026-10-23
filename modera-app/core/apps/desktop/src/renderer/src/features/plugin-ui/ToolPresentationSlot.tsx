@@ -19,6 +19,10 @@ class Boundary extends React.Component<
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch(error: unknown) {
+    // Never let a plugin renderer fail silently: the fallback card hides it.
+    console.error("[plugin-ui] tool presentation renderer failed", error);
+  }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
