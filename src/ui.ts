@@ -1,10 +1,12 @@
 import { reviewTranslator, dictionaries } from "./i18n";
 import type { PluginRegistration } from "@pal/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
+import type { WorkspaceChangeReview } from "./run-changes";
 import manifest from "../pal-manifest.json";
 export function registerReviewPanel(
   pal: PluginRegistration,
   commands: ReviewCommands,
+  changes: WorkspaceChangeReview,
 ) {
   pal.ui.register({
     id: "pal.git.panel",
@@ -66,6 +68,40 @@ export function registerReviewPanel(
             execution.context.sessionId,
           ]),
         },
+      };
+    },
+  });
+  pal.ui.register({
+    id: "pal.git.indicator",
+    slot: "pal.conversation.before-composer",
+    hostRenderer: "review",
+    commands: ["pal.git.review.open"],
+    requiredPermissions: ["pal.fs.read"],
+    async render(_request, context) {
+      const review = changes.activeReview(context.sessionId);
+      const active =
+        review?.projectId === context.projectId ? review : undefined;
+      return {
+        title: active ? "本轮改动" : "",
+        hidden: !active?.files.length,
+        children: [],
+        data: active
+          ? {
+              kind: "indicator",
+              reviewScope: JSON.stringify([
+                context.projectId,
+                context.sessionId,
+              ]),
+              runId: active.runId,
+              files: active.files.map(({ path, added, removed }) => ({
+                path,
+                added,
+                removed,
+              })),
+              added: active.added,
+              removed: active.removed,
+            }
+          : { kind: "indicator", files: [] },
       };
     },
   });

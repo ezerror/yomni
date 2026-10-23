@@ -240,3 +240,33 @@
 .turn-changes-preview-content {
   font: 12px/1.5 var(--mu-font, system-ui);
 }
+.turn-change-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.turn-change-indicator .added,
+.turn-change-indicator-files small {
+  color: var(--mu-accent);
+}
+.turn-change-indicator .removed {
+  color: var(--mu-muted);
+}
+.turn-change-indicator-files {
+  max-width: 360px;
+  font-size: 12px;
+}
+.turn-change-indicator-files > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.turn-change-indicator-files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

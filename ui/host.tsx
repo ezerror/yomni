@@ -6,6 +6,7 @@ import App from "./index";
 import { HighlightPool } from "./HighlightPool";
 import { ReviewHoverPreview } from "./ReviewHoverPreview";
 import { TurnChangesCard } from "./TurnChangesCard";
+import { TurnChangeIndicator } from "./TurnChangeIndicator";
 // @ts-expect-error Plugin-owned card styles are embedded in its ShadowRoot.
 import cardCss from "./turn-changes.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
@@ -21,6 +22,9 @@ import markdownCss from "@pal/ui/markdown.css";
 export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   const colors = props.snapshot.theme?.colors;
   const message = props.snapshot.slot === "message";
+  const indicator =
+    (props.snapshot.view.data as { kind?: string } | undefined)?.kind ===
+    "indicator";
   const palette = (
     ["page", "card", "control", "ink", "muted", "line", "soft"] as const
   )
@@ -44,9 +48,18 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
       </style>
       <div
         className="review-root"
-        style={{ height: message ? "auto" : "100%" }}
+        style={{ height: message || indicator ? "auto" : "100%" }}
       >
-        {message ? (
+        {indicator ? (
+          <UiProvider
+            theme={props.snapshot.theme?.mode ?? "light"}
+            density="compact"
+            inheritTheme
+            locale={props.snapshot.locale.startsWith("zh") ? "zh-CN" : "en"}
+          >
+            <TurnChangeIndicator {...props} />
+          </UiProvider>
+        ) : message ? (
           <UiProvider
             theme={props.snapshot.theme?.mode ?? "light"}
             density="compact"

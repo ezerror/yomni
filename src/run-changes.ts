@@ -2,20 +2,19 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   lstat,
   readlink,
-  realpath,
   readFile as workspaceReadFile,
 } from "./adapters/host";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, isRemotePath } from "@pal/plugin-sdk/workspace-path";
-import { diffLines } from "diff";
+import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
   RunChangedFile,
   RunChangesContext,
   RunChangesSummary,
+  ServiceHandle,
   ToolContext,
 } from "@pal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
-import { workspaceFiles } from "./workspace-snapshot";
 import {
   reviewOptions,
   type ReviewScope,
@@ -143,27 +142,6 @@ async function headFile(
   if (size > contentLimit(path)) return { hash: id, unavailable: "large" };
   return content(await gitBytes(root, ["cat-file", "blob", id], signal));
 }
-async function dirtyPaths(
-  root: string,
-  head: string | undefined,
-  signal: AbortSignal,
-) {
-  const [tracked, untracked] = await Promise.all([
-    git(
-      root,
-      head
-        ? ["diff", "--name-only", "-z", "--no-renames", head, "--"]
-        : ["ls-files", "-z", "--cached"],
-      signal,
-    ),
-    git(root, ["ls-files", "-z", "--others", "--exclude-standard"], signal),
-  ]);
-  return [
-    ...new Set(
-      [...tracked.split("\0"), ...untracked.split("\0")].filter(Boolean),
-    ),
-  ];
-}
 async function headOf(root: string, signal: AbortSignal) {
   return git(root, ["rev-parse", "--verify", "HEAD"], signal).then(
     (value) => value.trim(),
@@ -202,6 +180,10 @@ function changed(
  * and clean-file reads; it is never required or initialized by this plugin. */
 export class WorkspaceChangeReview {
   constructor(private readonly storage: string) {}
+  private readonly active = new Map<string, ChangeReview>();
+  activeReview(sessionId: string): ChangeReview | undefined {
+    return this.active.get(sessionId);
+  }
   private path(session: string, run: string) {
     return join(
       this.storage,
@@ -210,109 +192,171 @@ export class WorkspaceChangeReview {
       digest(run) + ".json",
     );
   }
-  async begin(context: RunChangesContext) {
-    if (!context.workspacePath) return undefined;
-    const gitRoot = await repository(context).catch(() => undefined);
-    const root = gitRoot ?? (await realpath(context.workspacePath));
-    const head = gitRoot ? await headOf(root, context.signal) : undefined;
-    const baseline = new Map<string, Content | null>();
-    let bytes = 0,
-      incomplete = false;
-    const discovered = gitRoot
-      ? {
-          paths: await dirtyPaths(root, head, context.signal),
-          incomplete: false,
+  beginEvents(
+    context: RunChangesContext,
+    service: ServiceHandle,
+    changedUi: () => void,
+  ) {
+    const review: ChangeReview = {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      runId: context.runId,
+      files: [],
+      added: 0,
+      removed: 0,
+    };
+    const originals = new Map<string, string | null>();
+    const virtualAfter = new Map<string, string>();
+    const sizes = new Map<string, number>();
+    let storedBytes = 0;
+    const stream = service.subscribe("applied", {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      signal: context.lifetimeSignal ?? context.signal,
+    });
+    this.active.set(context.sessionId, review);
+    let barrier: { token: string; done: () => void } | undefined;
+    let incomplete = false;
+    void (async () => {
+      try {
+        for await (const raw of stream) {
+          const event = raw as
+            | { type: "barrier"; runId: string; token: string }
+            | {
+                type: "change";
+                runId: string;
+                path: string;
+                before: string | null;
+                after: string;
+              };
+          if (event.runId !== context.runId) continue;
+          if (event.type === "barrier") {
+            if (event.token === barrier?.token) barrier.done();
+            continue;
+          }
+          if (!originals.has(event.path) && originals.size >= 2000) {
+            incomplete = true;
+            continue;
+          }
+          const previous = virtualAfter.get(event.path);
+          let after = event.after;
+          if (previous !== undefined && previous !== event.before) {
+            const patch = createTwoFilesPatch(
+              event.path,
+              event.path,
+              event.before ?? "",
+              event.after,
+            );
+            const merged = applyPatch(previous, patch);
+            if (merged === false) {
+              incomplete = true;
+              continue;
+            }
+            after = merged;
+          }
+          const before = originals.has(event.path)
+            ? (originals.get(event.path) ?? null)
+            : event.before;
+          const nextBytes =
+            Buffer.byteLength(before ?? "") + Buffer.byteLength(after);
+          if (
+            storedBytes - (sizes.get(event.path) ?? 0) + nextBytes >
+            TOTAL_LIMIT
+          ) {
+            incomplete = true;
+            continue;
+          }
+          storedBytes += nextBytes - (sizes.get(event.path) ?? 0);
+          sizes.set(event.path, nextBytes);
+          if (!originals.has(event.path)) originals.set(event.path, before);
+          virtualAfter.set(event.path, after);
+          const file = changed(
+            event.path,
+            before === null ? null : content(Buffer.from(before)),
+            content(Buffer.from(after)),
+          );
+          review.files = review.files.filter(
+            (item) => item.path !== event.path,
+          );
+          if (file) review.files.push(file);
+          review.added = review.files.reduce(
+            (sum, item) => sum + item.added,
+            0,
+          );
+          review.removed = review.files.reduce(
+            (sum, item) => sum + item.removed,
+            0,
+          );
+          changedUi();
         }
-      : await workspaceFiles(root, context.signal);
-    const paths = discovered.paths;
-    incomplete = discovered.incomplete;
-    const selected = paths.slice(0, 2000);
-    const concurrency = isRemotePath(root) ? 8 : 1;
-    capture: for (
-      let offset = 0;
-      offset < selected.length;
-      offset += concurrency
-    ) {
-      context.signal.throwIfAborted();
-      const batch = selected.slice(offset, offset + concurrency);
-      const contents = await Promise.all(
-        batch.map((path) => workingFile(root, path)),
-      );
-      context.signal.throwIfAborted();
-      for (let index = 0; index < batch.length; index++) {
-        const file = contents[index]!;
-        bytes +=
-          Buffer.byteLength(file?.text ?? "") +
-          Buffer.byteLength(file?.image ?? "");
-        if (bytes > TOTAL_LIMIT) {
-          incomplete = true;
-          break capture;
-        }
-        baseline.set(batch[index]!, file);
+      } catch {
+        incomplete = true;
       }
-    }
-    if (baseline.size < paths.length) incomplete = true;
+    })();
     return {
       finish: async (signal: AbortSignal) => {
-        const ended = gitRoot
-          ? { paths: await dirtyPaths(root, head, signal), incomplete: false }
-          : await workspaceFiles(root, signal);
-        const candidates = new Set([...baseline.keys(), ...ended.paths]);
-        incomplete ||= ended.incomplete;
-        const files: ChangedFile[] = [];
-        let storedBytes = 0;
-        for (const path of [...candidates].sort().slice(0, 2000)) {
-          signal.throwIfAborted();
-          // A missing baseline entry from the budget must not be mistaken for a new file.
-          if (paths.includes(path) && !baseline.has(path)) continue;
-          if (!gitRoot && discovered.incomplete && !baseline.has(path))
-            continue;
-          const before = baseline.has(path)
-            ? baseline.get(path)!
-            : await headFile(root, head, path, signal);
-          const after = await workingFile(root, path);
-          const file = changed(path, before, after);
-          if (!file) continue;
-          storedBytes +=
-            Buffer.byteLength(file.before ?? "") +
-            Buffer.byteLength(file.after ?? "") +
-            Buffer.byteLength(file.beforeImage ?? "") +
-            Buffer.byteLength(file.afterImage ?? "");
-          if (storedBytes > TOTAL_LIMIT) {
-            delete file.before;
-            delete file.after;
-            delete file.beforeImage;
-            delete file.afterImage;
-            files.push({ ...file, unavailable: "budget" });
+        if (
+          !signal.aborted &&
+          !(context.lifetimeSignal ?? context.signal).aborted
+        ) {
+          const token = randomUUID();
+          const arrival = new Promise<void>((resolve) => {
+            barrier = { token, done: resolve };
+          });
+          try {
+            await service.call(
+              "barrier",
+              { runId: context.runId, token },
+              {
+                projectId: context.projectId,
+                sessionId: context.sessionId,
+                signal,
+              },
+            );
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await Promise.race([
+                arrival,
+                new Promise<void>((_, reject) => {
+                  timer = setTimeout(
+                    () => reject(new Error("Change event barrier timed out")),
+                    10_000,
+                  );
+                }),
+              ]);
+            } finally {
+              clearTimeout(timer);
+            }
+          } catch {
             incomplete = true;
-          } else files.push(file);
+          }
+        } else incomplete = true;
+        try {
+          await stream.return?.();
+        } catch {
+          incomplete = true;
         }
-        if (candidates.size > 2000) incomplete = true;
-        if (!files.length) return undefined;
-        const review: ChangeReview = {
-          projectId: context.projectId,
-          sessionId: context.sessionId,
-          runId: context.runId,
-          files,
-          added: files.reduce((sum, file) => sum + file.added, 0),
-          removed: files.reduce((sum, file) => sum + file.removed, 0),
-          ...(incomplete ? { incomplete: true } : {}),
-        };
-        signal.throwIfAborted();
+        if (this.active.get(context.sessionId) === review)
+          this.active.delete(context.sessionId);
+        changedUi();
+        if (!review.files.length) return undefined;
+        if (incomplete) review.incomplete = true;
         const target = this.path(context.sessionId, context.runId);
         await mkdir(dirname(target), { recursive: true });
         const temporary = `${target}.${randomUUID()}.tmp`;
         await writeFile(temporary, JSON.stringify(review));
-        signal.throwIfAborted();
         await rename(temporary, target);
-        signal.throwIfAborted();
         await writeFile(
           join(dirname(target), "latest.json"),
           JSON.stringify({ runId: context.runId }),
         );
         return this.summary(review);
       },
-      dispose: () => baseline.clear(),
+      dispose: () => {
+        void stream.return?.();
+        if (this.active.get(context.sessionId) === review)
+          this.active.delete(context.sessionId);
+      },
     };
   }
   summary(review: ChangeReview): Omit<RunChangesSummary, "owner" | "runId"> {
@@ -337,6 +381,9 @@ export class WorkspaceChangeReview {
     };
   }
   async load(context: ToolContext, runId: string): Promise<ChangeReview> {
+    const active = this.active.get(context.sessionId);
+    if (active?.runId === runId && active.projectId === context.projectId)
+      return structuredClone(active);
     const review = JSON.parse(
       await readFile(this.path(context.sessionId, runId), "utf8"),
     ) as ChangeReview;

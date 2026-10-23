@@ -32,14 +32,16 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       });
     }
-    registerReviewPanel(pal, commands);
+    registerReviewPanel(pal, commands, changes);
   });
   return {
     ...(await plugin.activate(host)),
     runChanges: {
       async begin(context) {
-        const capture = await withCommands(context.command, () =>
-          changes.begin(context),
+        const service = host.services?.fileChanges;
+        if (!service) return undefined;
+        const capture = changes.beginEvents(context, service, () =>
+          host.invalidateUi?.(context.sessionId),
         );
         if (!capture) return undefined;
         return {
