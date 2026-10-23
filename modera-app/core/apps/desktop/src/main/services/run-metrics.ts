@@ -15,6 +15,7 @@ export class RunMetricsTracker {
   private usage: TokenUsage | undefined;
   private context: RunMetrics["context"];
   private roundOutput = "";
+  private firstTextAt: string | undefined;
   setContext(context: NonNullable<RunMetrics["context"]>, start = false): void {
     this.context = context;
     if (start) this.roundOutput = "";
@@ -31,6 +32,7 @@ export class RunMetricsTracker {
   ) {}
 
   addText(text: string): void {
+    if (text && !this.firstTextAt) this.firstTextAt = new Date(Date.now()).toISOString();
     this.roundOutput += text;
     this.output += text;
     if (this.thinkingStart !== undefined && this.thinkingEnd === undefined)
@@ -61,6 +63,7 @@ export class RunMetricsTracker {
           }
         : {}),
       model: this.model,
+      ...(this.firstTextAt ? { firstTextAt: this.firstTextAt } : {}),
       durationMs: Math.max(0, now - this.startedAt),
       thinkingDurationMs:
         this.thinkingStart === undefined

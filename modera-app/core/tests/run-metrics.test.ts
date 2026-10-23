@@ -2,6 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { RunMetricsTracker } from "../apps/desktop/src/main/services/run-metrics";
 
 describe("run metrics", () => {
+  it("retains the first non-empty text timestamp across later snapshots", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+    try {
+      const tracker = new RunMetricsTracker("test", "");
+      tracker.addText("");
+      expect(tracker.snapshot().firstTextAt).toBeUndefined();
+      tracker.addText("first");
+      clock.mockReturnValue(1_700_000_001_000);
+      tracker.addText("second");
+      expect(tracker.snapshot().firstTextAt).toBe("2023-11-14T22:13:20.000Z");
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("updates context while streaming and resets only the current request output", () => {
     const tracker = new RunMetricsTracker("test", "");
     tracker.setContext({ inputTokens: 100, inputBudget: 1000 }, true);

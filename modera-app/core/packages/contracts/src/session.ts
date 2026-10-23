@@ -13,6 +13,8 @@ export interface TokenUsage {
 }
 
 export interface RunMetrics {
+  /** Host-observed first non-empty text delta; retained with the run metrics. */
+  readonly firstTextAt?: string;
   readonly context?: {
     readonly outputTokens?: number;
     readonly inputTokens: number;
