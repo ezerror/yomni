@@ -1,3 +1,4 @@
+import { profileStartup } from "../infrastructure/startup-profile";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { lightweightModule, type PluginSource } from "@modera/plugin-host";
@@ -44,7 +45,9 @@ export async function localPluginSource(
   )
     await verify();
   else await installation.inspect();
-  const inspected = await inspectPluginPackage(root);
+  const inspected = await profileStartup("plugin.declaration", () =>
+    inspectPluginPackage(root),
+  );
   const { manifest } = inspected;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
     name,
@@ -97,9 +100,15 @@ export async function localPluginSource(
       if ((await realpath(join(root, manifest.main))) !== main)
         throw new Error("Plugin entry path changed");
       const started = performance.now();
-      await verify();
+      await profileStartup("plugin.load.verify", verify, {
+        pluginId: manifest.id,
+      });
       const verified = performance.now();
-      const module = await loadNodePlugin(main, inspected.package.type);
+      const module = await profileStartup(
+        "plugin.module",
+        () => loadNodePlugin(main, inspected.package.type),
+        { pluginId: manifest.id },
+      );
       if (process.env.PAL_STARTUP_PROFILE === "1")
         console.info(
           "[pal.plugin.load]",

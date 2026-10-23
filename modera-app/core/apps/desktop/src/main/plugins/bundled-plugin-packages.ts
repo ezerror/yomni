@@ -1,3 +1,4 @@
+import { profileStartup } from "../infrastructure/startup-profile";
 import {
   mkdir,
   mkdtemp,
@@ -178,7 +179,12 @@ async function unpack(
   const workers = Array.from(
     { length: Math.min(3, selected.length) },
     async () => {
-      while (next < selected.length) await prepare(selected[next++]!);
+      while (next < selected.length) {
+        const item = selected[next++]!;
+        await profileStartup("bundled.prepare", () => prepare(item), {
+          pluginId: item.id,
+        });
+      }
     },
   );
   const results = await Promise.allSettled(workers);

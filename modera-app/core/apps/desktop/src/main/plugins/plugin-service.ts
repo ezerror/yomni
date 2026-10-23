@@ -1,3 +1,4 @@
+import { profileStartup } from "../infrastructure/startup-profile";
 import { registerConnectionTaskCommands } from "../connections/connection-task-commands";
 import { registerResourceCommands } from "./commands/resource-commands";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
@@ -1237,12 +1238,16 @@ export class PluginService {
       },
       this.options.importChatFile,
     );
-    await this.fileCommands.initialize();
+    await profileStartup("plugins.file-grants", () =>
+      this.fileCommands!.initialize(),
+    );
     this.fileCommands.register(this.runtime);
     const providerDefaults = new DefaultProviderStore(
       join(dirname(this.file), "default-providers.json"),
     );
-    await providerDefaults.initialize();
+    await profileStartup("plugins.provider-defaults", () =>
+      providerDefaults.initialize(),
+    );
     this.providerDelegations = new ProviderDelegationService(
       join(dirname(this.file), "provider-approvals.json"),
       this.publicCapabilities,
@@ -1259,7 +1264,9 @@ export class PluginService {
       },
       () => this.notify(),
     );
-    await this.providerDelegations.initialize();
+    await profileStartup("plugins.provider-approvals", () =>
+      this.providerDelegations!.initialize(),
+    );
     this.runtime.providers.configure({
       approve: (request) => this.providerDelegations!.approve(request),
       get: (id, version) => providerDefaults.get(id, version),
@@ -1348,8 +1355,8 @@ export class PluginService {
       },
     );
     this.processCommands.register();
-    await this.config.initialize();
-    await this.grants.initialize();
+    await profileStartup("plugins.config", () => this.config.initialize());
+    await profileStartup("plugins.grants", () => this.grants.initialize());
     this.prefs = await readJson(this.file, { installed: [] });
     for (const id of this.prefs.pendingCompositionDisable ?? []) {
       try {
@@ -1396,8 +1403,8 @@ export class PluginService {
         );
       this.register(source, "bundled");
     }
-    const scanned = await scanPluginDirectories(
-      this.options.pluginDirectories ?? [],
+    const scanned = await profileStartup("plugins.discovery", () =>
+      scanPluginDirectories(this.options.pluginDirectories ?? []),
     );
     for (const error of scanned.errors)
       this.discoveryErrors.set(error.id, error.message);
@@ -1456,16 +1463,18 @@ export class PluginService {
       if (source && source.resourcePath === expected)
         this.trustedBundled.add(id);
     }
-    await this.refresh();
-    await beforeActivate?.();
-    await this.reconcile();
+    await profileStartup("plugins.composition", () => this.refresh());
+    await profileStartup("plugins.before-activate", () => beforeActivate?.());
+    await profileStartup("plugins.activation", () => this.reconcile());
     this.runtime.skills.setContextFilter((id, context) =>
       this.skillVisible(id, context.projectId, context.sessionId),
     );
     this.runtime.skills.setRefreshContext((context) =>
       this.refreshSkillDirectories(context.signal),
     );
-    await this.refreshSkillDirectories();
+    await profileStartup("plugins.skills", () =>
+      this.refreshSkillDirectories(),
+    );
   }
   /** Refresh before each model request, including the step following a terminal install. */
   private refreshSkillDirectories(signal?: AbortSignal): Promise<void> {

@@ -1,3 +1,4 @@
+import { profileStartup } from "../../infrastructure/startup-profile";
 import {
   lstat,
   mkdir,
@@ -90,21 +91,34 @@ async function readInstallation(
     info = await lstat(receiptFile);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 24 * 1024 * 1024)
     throw new Error("Invalid plugin installation receipt");
-  const text = await readFile(receiptFile);
+  const text = await profileStartup("installation.receipt-read", () =>
+    readFile(receiptFile),
+  );
   if (text.length > 24 * 1024 * 1024 || packageDigest(text) !== generation)
     throw new Error("Plugin installation receipt integrity mismatch");
-  const receipt = receiptSchema.parse(JSON.parse(text.toString("utf8")));
+  const receipt = await profileStartup("installation.receipt-parse", () =>
+    receiptSchema.parse(JSON.parse(text.toString("utf8"))),
+  );
   if (
     receipt.platform !== runtime.platform ||
     receipt.arch !== runtime.arch ||
     receipt.modules !== runtime.modules
   )
     throw new Error("Plugin installation runtime mismatch");
-  assertInstallationLayout(receipt.files);
+  await profileStartup(
+    "installation.layout",
+    () => assertInstallationLayout(receipt.files),
+    { pluginId: receipt.id, files: receipt.files.length },
+  );
   if (
     verifyTree &&
-    JSON.stringify(await installationTree(directory)) !==
-      JSON.stringify(receipt.files)
+    JSON.stringify(
+      await profileStartup(
+        "installation.verify-tree",
+        () => installationTree(directory),
+        { pluginId: receipt.id, files: receipt.files.length },
+      ),
+    ) !== JSON.stringify(receipt.files)
   )
     throw new Error("Plugin installation content changed");
   if (
@@ -113,8 +127,12 @@ async function readInstallation(
   )
     throw new Error("Plugin dependency lock changed");
   if (
-    packageDigest(await readFile(join(directory, "sources/plugin.tgz"))) !==
-    receipt.npmSha256
+    (await profileStartup(
+      "installation.source-hash",
+      async () =>
+        packageDigest(await readFile(join(directory, "sources/plugin.tgz"))),
+      { pluginId: receipt.id },
+    )) !== receipt.npmSha256
   )
     throw new Error("Plugin npm source changed");
   const inspected = await inspectPluginPackage(
@@ -219,8 +237,14 @@ export async function importOfflineInstallation(
       packageDigest(text) !== expected.generation
     )
       throw new Error("Offline plugin receipt integrity mismatch");
-    const receipt = receiptSchema.parse(JSON.parse(text.toString("utf8")));
-    assertInstallationLayout(receipt.files);
+    const receipt = await profileStartup("installation.receipt-parse", () =>
+      receiptSchema.parse(JSON.parse(text.toString("utf8"))),
+    );
+    await profileStartup(
+      "installation.layout",
+      () => assertInstallationLayout(receipt.files),
+      { pluginId: receipt.id, files: receipt.files.length },
+    );
     // Move before creating Windows junctions, whose targets are absolute.
     const proposed = join(root, expected.generation);
     await rename(directory, proposed);
