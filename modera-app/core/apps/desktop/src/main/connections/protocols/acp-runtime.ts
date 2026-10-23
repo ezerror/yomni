@@ -84,6 +84,7 @@ export class AcpRuntime implements AgentRuntime {
         mcpServers: acpMcpServers(
           handshake,
           (await this.ports.mcpServers?.()) ?? [],
+          physicalPath(request.workspacePath) ?? process.cwd(),
         ),
       };
       let session: AcpSession;

@@ -3,7 +3,15 @@ import { z } from "zod";
 export const mcpConfigInput = z
   .object({
     name: z.string().trim().min(1).max(200),
-    transport: z.enum(["http", "stdio"]).optional(),
+    transport: z.enum(["http", "stdio", "sse"]).optional(),
+    oauth: z
+      .object({
+        clientId: z.string().trim().min(1).optional(),
+        scopes: z.array(z.string().trim().min(1)).optional(),
+        callbackPort: z.number().int().min(1).max(65535).optional(),
+      })
+      .strict()
+      .optional(),
     url: z.string().trim().url().max(4000).optional(),
     command: z.string().trim().min(1).optional(),
     args: z.array(z.string()).optional(),
@@ -21,7 +29,11 @@ export function validateMcpConfig(input: unknown) {
   const transport = value.transport ?? (value.command ? "stdio" : "http");
   if (transport === "stdio") {
     if (!value.command) throw new Error("stdio requires a command");
-    if (value.url !== undefined || value.headers !== undefined)
+    if (
+      value.url !== undefined ||
+      value.headers !== undefined ||
+      value.oauth !== undefined
+    )
       throw new Error("stdio cannot include URL or HTTP headers");
   } else {
     if (!value.url) throw new Error("HTTP requires a URL");
@@ -42,6 +54,13 @@ export function validateMcpConfig(input: unknown) {
       value.cwd !== undefined
     )
       throw new Error("HTTP cannot include stdio command settings");
+    if (
+      value.oauth &&
+      Object.keys(value.headers ?? {}).some(
+        (key) => key.toLowerCase() === "authorization",
+      )
+    )
+      throw new Error("Choose OAuth or an Authorization header");
     for (const [name, content] of Object.entries(value.headers ?? {}))
       if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || /[\r\n]/.test(content))
         throw new Error("Invalid HTTP header");

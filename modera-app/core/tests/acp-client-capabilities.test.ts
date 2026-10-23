@@ -34,6 +34,60 @@ it("maps enabled MCP servers only to advertised ACP transports", () => {
   ]);
 });
 
+it("forwards ACP v1 stdio fields and rejects an unrepresentable cwd", () => {
+  const local = {
+    id: "local",
+    name: "Local",
+    transport: "stdio" as const,
+    command: "npx",
+    args: ["server"],
+    env: { TOKEN: "value" },
+    enabled: true,
+  };
+  expect(acpMcpServers({ protocolVersion: 1 }, [local])).toEqual([
+    {
+      name: "Local",
+      command: "npx",
+      args: ["server"],
+      env: [{ name: "TOKEN", value: "value" }],
+    },
+  ]);
+  expect(() =>
+    acpMcpServers(
+      { protocolVersion: 1 },
+      [{ ...local, cwd: join(tmpdir(), "other") }],
+      tmpdir(),
+    ),
+  ).toThrow("working directory");
+  expect(
+    acpMcpServers(
+      { protocolVersion: 1 },
+      [{ ...local, cwd: tmpdir() }],
+      tmpdir(),
+    ),
+  ).toHaveLength(1);
+  expect(
+    acpMcpServers({ protocolVersion: 1 }, [{ ...local, enabled: false }]),
+  ).toEqual([]);
+  expect(
+    acpMcpServers(
+      {
+        protocolVersion: 1,
+        agentCapabilities: { mcpCapabilities: { http: true } },
+      },
+      [
+        {
+          id: "http",
+          name: "HTTP",
+          transport: "http",
+          url: "https://example.test/sse",
+          enabled: true,
+        },
+      ],
+    )[0],
+  ).toMatchObject({ type: "http" });
+});
+
 it("serves ACP file and terminal requests inside the project", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-acp-client-"));
   const outside = join(dirname(root), `${basename(root)}-outside.txt`);

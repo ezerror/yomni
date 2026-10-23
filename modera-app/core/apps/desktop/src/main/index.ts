@@ -91,6 +91,7 @@ import { ScheduledWorkspaceService } from "./services/scheduled-workspace-servic
 import { gitTaskWorkspaceAllocator } from "./services/git-task-workspace-allocator";
 import { SessionEventJournal } from "@modera/agent-host";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
+import { McpOAuth } from "./mcp/mcp-oauth";
 import { McpService } from "./mcp/mcp-service";
 import { ApprovalService } from "./tools/approval-service";
 import { ApprovalModeStore } from "./tools/approval-mode";
@@ -762,7 +763,13 @@ app.whenReady().then(async () => {
   models.connections = connections;
   registerConnections(connections);
   app.on("before-quit", () => connections.close());
-  const mcp = new McpService(registry, plugins.config);
+  const mcp = new McpService(
+    registry,
+    plugins.config,
+    new McpOAuth(join(dataPath, "mcp-oauth.json"), credentialCodec, (url) =>
+      shell.openExternal(url),
+    ),
+  );
   plugins.configurationReady = () => mcp.refreshConfiguration();
   connections.mcpServers = async () =>
     (await mcp.list()).filter((server) => server.enabled);

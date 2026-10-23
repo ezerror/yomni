@@ -59,6 +59,16 @@ export function registerToolIpc(
           .object({ id: mcpIdSchema, scope: scopeSchema.optional() })
           .strict()
           .parse(input);
+  ipcMain.handle("mcp:login", (_event, input: unknown) => {
+    const value = connectionScope(input);
+    return mcp.login(value.id, value.scope);
+  });
+  ipcMain.handle("mcp:cancel-login", (_event, id: unknown) =>
+    mcp.cancelLogin(mcpIdSchema.parse(id)),
+  );
+  ipcMain.handle("mcp:logout", (_event, id: unknown) =>
+    mcp.logout(mcpIdSchema.parse(id)),
+  );
   ipcMain.handle("mcp:connect", (_event, input: unknown) => {
     const value = connectionScope(input);
     return mcp.connect(value.id, value.scope);

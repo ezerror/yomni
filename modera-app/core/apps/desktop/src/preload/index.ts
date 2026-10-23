@@ -608,6 +608,9 @@ const api: DesktopApi = {
       }),
   },
   mcp: {
+    login: (id, scope) => ipcRenderer.invoke("mcp:login", { id, scope }),
+    cancelLogin: (id) => ipcRenderer.invoke("mcp:cancel-login", id),
+    logout: (id) => ipcRenderer.invoke("mcp:logout", id),
     importConfigs: (source) => ipcRenderer.invoke("mcp:import", source),
     list: (scope) => ipcRenderer.invoke("mcp:list", scope),
     save: (input) => ipcRenderer.invoke("mcp:save", input),

@@ -10,6 +10,7 @@ import type { PluginConfigStore } from "../plugins/plugin-config-store";
 import { editCompositionLayer } from "../plugins/composition-store";
 import type { ToolRegistry } from "@modera/agent-host";
 import { McpConnection } from "./mcp-connection";
+import type { McpOAuth } from "./mcp-oauth";
 import { McpConnectionLease } from "./mcp-connection-lease";
 import { HostError, hostError } from "../infrastructure/host-error";
 /** Configuration/lifecycle facade. The kernel only sees registered tools, never MCP. */
@@ -27,6 +28,7 @@ export class McpService {
   constructor(
     private readonly registry: ToolRegistry,
     private readonly configuration: PluginConfigStore,
+    private readonly oauth?: McpOAuth,
   ) {
     registry.addAvailabilityFilter(
       (tool, context) =>
@@ -55,35 +57,40 @@ export class McpService {
   ): Promise<readonly McpServerStatus[]> {
     await this.configuration.refresh(scope.projectId, scope.sessionId);
     const configs = await this.readConfigs();
-    return [...configs, ...this.invalidConfigs.values()].map((config) => ({
-      ...(this.invalidConfigs.get(config.id) ??
-        this.states.get(config.id) ?? {
-          ...config,
-          state: "disconnected",
-          tools: [],
-        }),
-      enabled: this.configuration.setting(
-        "mcp",
-        config.id,
-        scope.projectId,
-        scope.sessionId,
-        false,
-      ).enabled,
-      enabledSource: this.configuration.setting(
-        "mcp",
-        config.id,
-        scope.projectId,
-        scope.sessionId,
-        false,
-      ).source,
-      projectOverride: this.configuration.setting(
-        "mcp",
-        config.id,
-        scope.projectId,
-        scope.sessionId,
-        false,
-      ).override,
-    }));
+    return Promise.all(
+      [...configs, ...this.invalidConfigs.values()].map(async (config) => ({
+        ...(config.oauth && this.oauth
+          ? { authState: await this.oauth.state(config) }
+          : {}),
+        ...(this.invalidConfigs.get(config.id) ??
+          this.states.get(config.id) ?? {
+            ...config,
+            state: "disconnected",
+            tools: [],
+          }),
+        enabled: this.configuration.setting(
+          "mcp",
+          config.id,
+          scope.projectId,
+          scope.sessionId,
+          false,
+        ).enabled,
+        enabledSource: this.configuration.setting(
+          "mcp",
+          config.id,
+          scope.projectId,
+          scope.sessionId,
+          false,
+        ).source,
+        projectOverride: this.configuration.setting(
+          "mcp",
+          config.id,
+          scope.projectId,
+          scope.sessionId,
+          false,
+        ).override,
+      })),
+    );
   }
   save(
     input: Omit<McpServerConfig, "id"> & {
@@ -114,6 +121,7 @@ export class McpService {
         });
       });
       await this.stop(id);
+      this.oauth?.cancel(id);
       await config.refresh(null);
       // Reconnect after leaving the mutation queue to avoid recursive queue deadlock.
     }).then(() => this.refreshConfiguration());
@@ -176,17 +184,30 @@ export class McpService {
         return;
       }
       await this.stop(id);
-      const connection = new McpConnection(config, this.registry, () => {
-        if (this.connections.get(id) === connection) {
-          this.connections.delete(id);
-          const lease = this.leases.get(id);
-          this.leases.delete(id);
-          void lease
-            ?.close()
-            .catch((error) => console.warn("[MCP close]", error));
-          this.states.set(id, { ...config, state: "disconnected", tools: [] });
-        }
-      });
+      const authProvider =
+        config.oauth && this.oauth
+          ? await this.oauth.provider(config)
+          : undefined;
+      const connection = new McpConnection(
+        config,
+        this.registry,
+        () => {
+          if (this.connections.get(id) === connection) {
+            this.connections.delete(id);
+            const lease = this.leases.get(id);
+            this.leases.delete(id);
+            void lease
+              ?.close()
+              .catch((error) => console.warn("[MCP close]", error));
+            this.states.set(id, {
+              ...config,
+              state: "disconnected",
+              tools: [],
+            });
+          }
+        },
+        authProvider,
+      );
       this.connections.set(id, connection);
       this.states.set(id, { ...config, state: "connecting", tools: [] });
       try {
@@ -260,6 +281,7 @@ export class McpService {
       });
       await config.refresh(null);
       await this.stop(id);
+      await this.oauth?.clear(id);
       return;
     });
   }
@@ -361,8 +383,35 @@ export class McpService {
     for (const config of configs) this.managedIds.add(config.id);
     return configs;
   }
+  async login(id: string, scope: ConfigurationScope = { projectId: null }) {
+    await this.configuration.refresh(null);
+    const config = (await this.readConfigs()).find((value) => value.id === id);
+    if (!config?.oauth || !this.oauth)
+      throw new Error("OAuth is not configured");
+    await this.serialize(() => this.stop(id));
+    await this.oauth.login(config);
+    await this.configuration.refresh(null);
+    const current = (await this.readConfigs()).find((value) => value.id === id);
+    if (
+      !current ||
+      current.url !== config.url ||
+      !isDeepStrictEqual(current.oauth, config.oauth)
+    )
+      throw new Error("MCP configuration changed during login");
+    await this.connect(id, scope);
+  }
+  cancelLogin(id: string) {
+    this.oauth?.cancel(id);
+  }
+  async logout(id: string) {
+    await this.serialize(async () => {
+      await this.stop(id);
+      await this.oauth?.clear(id);
+    });
+  }
   async close(): Promise<void> {
     this.closing = true;
+    await this.oauth?.close();
     await Promise.all([...this.connections.keys()].map((id) => this.stop(id)));
     await this.queue;
     await Promise.all([...this.connections.keys()].map((id) => this.stop(id)));

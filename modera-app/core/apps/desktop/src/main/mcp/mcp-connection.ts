@@ -5,6 +5,8 @@ import {
   getDefaultEnvironment,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { createHash } from "node:crypto";
+import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { McpServerConfig } from "@modera/contracts";
 import type { ToolRegistry } from "@modera/agent-host";
 
@@ -15,13 +17,14 @@ export class McpConnection {
     version: "0.1.0",
   });
   private readonly transport:
-    StreamableHTTPClientTransport | StdioClientTransport;
+    StreamableHTTPClientTransport | StdioClientTransport | SSEClientTransport;
   private disposers: (() => void)[] = [];
   private disposed = false;
   constructor(
     private readonly config: McpServerConfig,
     private readonly registry: ToolRegistry,
     onClose: () => void,
+    authProvider?: OAuthClientProvider,
   ) {
     this.transport =
       config.transport === "stdio"
@@ -32,9 +35,18 @@ export class McpConnection {
             ...(config.cwd ? { cwd: config.cwd } : {}),
             stderr: "pipe",
           })
-        : new StreamableHTTPClientTransport(new URL(config.url!), {
-            requestInit: { redirect: "error", headers: { ...config.headers } },
-          });
+        : config.transport === "sse"
+          ? new SSEClientTransport(new URL(config.url!), {
+              ...(authProvider ? { authProvider } : {}),
+              requestInit: { headers: { ...config.headers } },
+            })
+          : new StreamableHTTPClientTransport(new URL(config.url!), {
+              ...(authProvider ? { authProvider } : {}),
+              requestInit: {
+                redirect: "error",
+                headers: { ...config.headers },
+              },
+            });
     // Drain diagnostic output so a noisy child cannot block on a full pipe.
     if (this.transport instanceof StdioClientTransport)
       this.transport.stderr?.on("data", () => {});
@@ -53,10 +65,23 @@ export class McpConnection {
       };
       const registrations: (() => () => void)[] = [];
       // SDK v1's optional sessionId declaration predates exactOptionalPropertyTypes.
-      await this.client.connect(
-        this.transport as unknown as Parameters<Client["connect"]>[0],
-        { timeout: remaining() },
-      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          this.client.connect(
+            this.transport as unknown as Parameters<Client["connect"]>[0],
+            { timeout: remaining() },
+          ),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error("MCP startup timed out")),
+              remaining(),
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
       const names: string[] = [];
       let cursor: string | undefined;
       const seen = new Set<string>();

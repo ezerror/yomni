@@ -6,7 +6,14 @@ export interface McpServerConfig {
   readonly enabled?: boolean | undefined;
   readonly id: string;
   readonly name: string;
-  readonly transport?: "http" | "stdio" | undefined;
+  readonly transport?: "http" | "stdio" | "sse" | undefined;
+  readonly oauth?:
+    | {
+        readonly clientId?: string | undefined;
+        readonly scopes?: readonly string[] | undefined;
+        readonly callbackPort?: number | undefined;
+      }
+    | undefined;
   readonly url?: string | undefined;
   readonly command?: string | undefined;
   readonly args?: readonly string[] | undefined;
@@ -17,6 +24,7 @@ export interface McpServerConfig {
   readonly toolTimeoutMs?: number | undefined;
 }
 export interface McpServerStatus extends McpServerConfig {
+  readonly authState?: "signed-in" | "signed-out" | "authorizing";
   readonly enabledSource?: "default" | "global" | "project" | "overlay";
   readonly projectOverride?: boolean | null;
   readonly state: "disconnected" | "connecting" | "connected" | "error";

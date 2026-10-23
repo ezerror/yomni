@@ -372,6 +372,12 @@ export interface DesktopApi {
     ): Promise<void>;
   };
   readonly mcp: {
+    login(
+      id: string,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<void>;
+    cancelLogin(id: string): Promise<void>;
+    logout(id: string): Promise<void>;
     importConfigs(source: string): Promise<void>;
     list(
       scope?: import("./plugin-config").ConfigurationScope,

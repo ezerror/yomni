@@ -441,9 +441,18 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Save failed. Check JSON fields, connection settings and timeouts.",
   "mcp.connectionError":
     "Connection failed. Check the configuration and retry.",
+  "mcp.login": "Sign in",
+  "mcp.loginAgain": "Sign in again",
+  "mcp.logout": "Sign out",
+  "mcp.cancelLogin": "Cancel sign-in",
+  "mcp.oauthError":
+    "Authorization did not complete. Check the configuration or retry.",
+  "mcp.oauthClient": "OAuth client ID (optional)",
+  "mcp.oauthScopes": "Scopes (space separated, optional)",
+  "mcp.oauthPort": "Callback port (optional)",
   "mcp.title": "MCP servers",
   "mcp.description":
-    "Supports unauthenticated Streamable HTTP. Connect after saving; reconnect manually after restart. Each call requires approval. Stdio and authentication are not yet supported.",
+    "Connect local stdio, Streamable HTTP or SSE servers. Configure headers or sign in with OAuth when required.",
   "mcp.name": "Server name",
   "mcp.save": "Save configuration",
   "mcp.edit": "Edit",

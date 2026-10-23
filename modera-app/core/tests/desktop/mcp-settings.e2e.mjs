@@ -20,15 +20,20 @@ import "@modera/ui/styles.css";
 import "./core/apps/desktop/src/renderer/src/features/settings/settings.css";
 import "./core/apps/desktop/src/renderer/src/features/settings/plugins/plugins.css";
 await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { core: en } }, defaultNS: "core" });
-window.saved = []; window.imported = [];
+window.saved = []; window.imported = []; window.authCalls = [];
 window.modera = { mcp: {
+  login: async id => { window.authCalls.push("login"); await new Promise(resolve => { window.finishLogin = resolve; }); },
+  cancelLogin: async id => { window.authCalls.push("cancel"); window.finishLogin(); },
+  logout: async id => { window.authCalls.push("logout"); },
   save: async value => window.saved.push(value),
   importConfigs: async source => { JSON.parse(source); window.imported.push(source); },
-} };
+}, tools: { settings: async () => ({ tools: [] }) } };
 function App() {
   const [theme, setTheme] = useState("light");
+  const [item, setItem] = useState(undefined);
+  window.setItem = setItem;
   window.changeTheme = setTheme;
-  return <UiProvider theme={theme} locale="en" density="compact" className="desktop-settings-ui"><div className="extension-manager" style={{background: "var(--mu-bg)", color: "var(--mu-text)"}}><McpDetail scope={{projectId: null}} busy={false} onBack={() => {}} perform={async action => action()} /></div></UiProvider>;
+  return <UiProvider theme={theme} locale="en" density="compact" className="desktop-settings-ui"><div className="extension-manager" style={{background: "var(--mu-page)", color: "var(--mu-ink)"}}><McpDetail key={item?.id ?? "new"} item={item} scope={{projectId: null}} busy={false} onBack={() => {}} perform={async action => action()} /></div></UiProvider>;
 }
 createRoot(document.getElementById("root")).render(<App />);
 `,
@@ -130,9 +135,52 @@ try {
     .click();
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => window.imported.length)).toBe(1);
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "SSE", exact: true }).click();
+  await page
+    .getByLabel("URL", { exact: true })
+    .fill("https://example.test/events");
+  await page.getByRole("switch", { name: "OAuth", exact: true }).click();
+  await page
+    .getByLabel("OAuth client ID (optional)", { exact: true })
+    .fill("public-client");
+  await page
+    .getByRole("button", { name: "Save configuration", exact: true })
+    .click();
+  expect(await page.evaluate(() => window.saved.at(-1))).toMatchObject({
+    transport: "sse",
+    oauth: { clientId: "public-client" },
+  });
+  await page.screenshot({
+    path: resolve(output, "oauth-sse-dark.png"),
+    fullPage: true,
+  });
+  await page.evaluate(() =>
+    window.setItem({
+      id: "auth",
+      name: "Authorized server",
+      url: "https://example.test/mcp",
+      oauth: {},
+      state: "disconnected",
+      tools: [],
+      authState: "signed-in",
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Sign in again", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Cancel sign-in", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  expect(await page.evaluate(() => window.authCalls)).toEqual([
+    "login",
+    "cancel",
+    "logout",
+  ]);
   expect(errors).toEqual([]);
   console.log(
-    "PASS: MCP transport switch, save payload, dark theme portal, keyboard focus and JSON import",
+    "PASS: MCP transport switch, save payload, dark theme portal, keyboard focus, JSON import, SSE/OAuth save and login/cancel/logout",
   );
 } finally {
   await browser?.close();

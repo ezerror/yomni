@@ -180,13 +180,13 @@ it("imports stdio and authenticated HTTP without discarding fields", () => {
     headers: { Authorization: "Bearer test" },
   });
 });
-it("rejects incompatible transports, malformed fields and OAuth instead of dropping them", () => {
+it("rejects incompatible transports and malformed fields instead of dropping them", () => {
   for (const config of [
     { command: "npx", url: "https://example.com/mcp" },
     { command: "npx", args: "server" },
-    { url: "https://example.com/mcp", oauth: {} },
+    { url: "https://example.com/mcp", oauth: { callbackPort: 0 } },
     { url: "https://example.com/mcp", startupTimeoutMs: 0 },
-    { type: "sse", url: "https://example.com/sse" },
+    { type: "unknown", url: "https://example.com/sse" },
   ])
     expect(() =>
       parseMcpSource(JSON.stringify({ mcpServers: { test: config } })),

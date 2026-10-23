@@ -34,6 +34,14 @@ export function McpDetail({
   const [transport, setTransport] = useState(
     item?.transport ?? (item?.command ? "stdio" : "http"),
   );
+  const [oauthEnabled, setOauthEnabled] = useState(!!item?.oauth);
+  const [clientId, setClientId] = useState(item?.oauth?.clientId ?? "");
+  const [scopes, setScopes] = useState(item?.oauth?.scopes?.join(" ") ?? "");
+  const [callbackPort, setCallbackPort] = useState(
+    item?.oauth?.callbackPort ? String(item.oauth.callbackPort) : "",
+  );
+  const [loginBusy, setLoginBusy] = useState(false);
+  const authorizing = loginBusy || item?.authState === "authorizing";
   const [command, setCommand] = useState(item?.command ?? "");
   const [args, setArgs] = useState(JSON.stringify(item?.args ?? []));
   const [env, setEnv] = useState(JSON.stringify(item?.env ?? {}, null, 2));
@@ -115,6 +123,61 @@ export function McpDetail({
           {t("mcp.retry")}
         </Button>
       )}
+      {item?.oauth && (
+        <div className="extension-auth-actions">
+          {authorizing ? (
+            <Button
+              variant="outline"
+              onClick={() =>
+                void window.modera.mcp
+                  .cancelLogin(item.id)
+                  .catch(() => setFormError(t("mcp.oauthError")))
+              }
+            >
+              {t("mcp.cancelLogin")}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setLoginBusy(true);
+                void perform(async () => {
+                  setFormError("");
+                  try {
+                    await window.modera.mcp.login(item.id, scope);
+                  } catch {
+                    setFormError(t("mcp.oauthError"));
+                  } finally {
+                    setLoginBusy(false);
+                  }
+                });
+              }}
+            >
+              {t(
+                item.authState === "signed-in" ? "mcp.loginAgain" : "mcp.login",
+              )}
+            </Button>
+          )}
+          {item.authState === "signed-in" && (
+            <Button
+              variant="quiet"
+              disabled={busy || authorizing}
+              onClick={() =>
+                void perform(async () => {
+                  try {
+                    await window.modera.mcp.logout(item.id);
+                  } catch {
+                    setFormError(t("mcp.oauthError"));
+                  }
+                })
+              }
+            >
+              {t("mcp.logout")}
+            </Button>
+          )}
+        </div>
+      )}
       {!importOpen && formError && (
         <DialogNotice tone="error">{formError}</DialogNotice>
       )}
@@ -135,7 +198,25 @@ export function McpDetail({
                       env: JSON.parse(env),
                       ...(cwd.trim() ? { cwd: cwd.trim() } : {}),
                     }
-                  : { url, headers: JSON.parse(headers) }),
+                  : {
+                      url,
+                      headers: JSON.parse(headers),
+                      ...(oauthEnabled
+                        ? {
+                            oauth: {
+                              ...(clientId.trim()
+                                ? { clientId: clientId.trim() }
+                                : {}),
+                              ...(scopes.trim()
+                                ? { scopes: scopes.trim().split(/\s+/) }
+                                : {}),
+                              ...(callbackPort
+                                ? { callbackPort: Number(callbackPort) }
+                                : {}),
+                            },
+                          }
+                        : {}),
+                    }),
                 startupTimeoutMs: Number(startup),
                 toolTimeoutMs: Number(timeout),
                 ...(item ? { id: item.id } : {}),
@@ -162,15 +243,18 @@ export function McpDetail({
           <Select
             label={t("mcp.transport")}
             value={transport}
-            onValueChange={(value) => setTransport(value as "http" | "stdio")}
+            onValueChange={(value) =>
+              setTransport(value as "http" | "stdio" | "sse")
+            }
             disabled={endpointReadOnly || busy}
             options={[
               { value: "http", label: "Streamable HTTP" },
               { value: "stdio", label: "stdio" },
+              { value: "sse", label: "SSE" },
             ]}
           />
         </FormItem>
-        {transport === "http" ? (
+        {transport !== "stdio" ? (
           <>
             <FormItem label="URL">
               <Input
@@ -184,6 +268,49 @@ export function McpDetail({
                 placeholder="https://example.com/mcp"
               />
             </FormItem>
+            <FormItem label="OAuth">
+              <Switch
+                label="OAuth"
+                checked={oauthEnabled}
+                onCheckedChange={setOauthEnabled}
+                disabled={endpointReadOnly || busy}
+              />
+            </FormItem>
+            {oauthEnabled && (
+              <>
+                <FormItem label={t("mcp.oauthClient")}>
+                  <Input
+                    label={t("mcp.oauthClient")}
+                    hideLabel
+                    value={clientId}
+                    onChange={setClientId}
+                    disabled={endpointReadOnly || busy}
+                  />
+                </FormItem>
+                <FormItem label={t("mcp.oauthScopes")}>
+                  <Input
+                    label={t("mcp.oauthScopes")}
+                    hideLabel
+                    value={scopes}
+                    onChange={setScopes}
+                    disabled={endpointReadOnly || busy}
+                  />
+                </FormItem>
+                <FormItem label={t("mcp.oauthPort")}>
+                  <Input
+                    label={t("mcp.oauthPort")}
+                    hideLabel
+                    type="number"
+                    min={1}
+                    max={65535}
+                    step={1}
+                    value={callbackPort}
+                    onChange={setCallbackPort}
+                    disabled={endpointReadOnly || busy}
+                  />
+                </FormItem>
+              </>
+            )}
             <FormItem label={t("mcp.headers")}>
               <Textarea
                 label={t("mcp.headers")}
