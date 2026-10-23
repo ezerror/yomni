@@ -65,16 +65,17 @@ function SlotComponent({
   if (error) return <span role="alert">{error}</span>;
   if (!component) return null;
   const props = item.content.props as Record<string, unknown>;
+  const command = {
+    execute: (id: string, input: unknown) =>
+      mount.invoke(item, { command: id, input }),
+  };
   return (
     <SlotBoundary>
       {React.createElement(component, {
         ...props,
         api: {
           signal,
-          commands: {
-            execute: (command: string, input: unknown) =>
-              mount.invoke(item, { command, input }),
-          },
+          command,
         },
       })}
     </SlotBoundary>

@@ -7,7 +7,7 @@ export default function TerminalToolPreview(props: PluginToolRendererProps) {
   const api = useMemo(
     () => ({
       signal: new AbortController().signal,
-      commands: {
+      command: {
         async execute<T>(id: string, input: unknown): Promise<T> {
           if (id === "pal.terminal.presentation.read")
             return {

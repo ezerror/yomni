@@ -39,16 +39,16 @@
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-win32-x64-136-af20acebe804.pal.tgz",
+      "package": "pal.file-manager-0.3.3-win32-x64-136-f26b1f21129f.pal.tgz",
       "packageName": "@pal-plugin/file-manager",
-      "sha256": "38f9199499f21a1017670dd41d538bc466ed9684c784c7e0985a4f63d05cc7e2",
-      "generation": "af20acebe8042b54b29918fed70474ad892bdb383be84ddc603bcd42acd9b479",
+      "sha256": "301137bc7b9d742ebafbd6115988e7ef645669c23747035db1036c248c31f444",
+      "generation": "f26b1f21129f9e4fa471717a98de29f511de0cd20874ce18a2859baa7a4260c8",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "8da74df13cd6b6e5f9b5e234d8dc3e7424b70852",
+        "commit": "d702b16635812da204fa227aaac5b98e63dc2381",
         "dirty": false
       }
     },

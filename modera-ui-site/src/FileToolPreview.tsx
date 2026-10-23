@@ -7,7 +7,7 @@ export default function FileToolPreview(props: PluginToolRendererProps) {
   const api = useMemo(
     () => ({
       signal: new AbortController().signal,
-      commands: {
+      command: {
         async execute<T>(id: string, input: unknown): Promise<T> {
           if (id === "pal.filesystem.presentation.read")
             return {

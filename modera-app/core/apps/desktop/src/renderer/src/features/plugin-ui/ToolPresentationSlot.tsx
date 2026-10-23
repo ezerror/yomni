@@ -201,20 +201,20 @@ function Component({
       controller.abort();
     };
   }, [mount, item.handle]);
-  const api = React.useMemo(
-    () => ({
+  const api = React.useMemo(() => {
+    const command = {
+      execute: (id: string, input: unknown) =>
+        mount.invoke(item, { command: id, input }),
+    };
+    return {
       signal: controller?.signal,
-      commands: {
-        execute: (command: string, input: unknown) =>
-          mount.invoke(item, { command, input }),
-      },
+      command,
       onInvalidate: (listener: () => void) =>
         window.modera.plugins.onUiChanged((event) => {
           if (!event.owner || event.owner === item.owner) listener();
         }),
-    }),
-    [mount, item.handle, controller, presentation.state],
-  );
+    };
+  }, [mount, item.handle, controller, presentation.state]);
   if (error) throw error;
   return component && controller && !controller.signal.aborted ? (
     React.createElement(component, {
