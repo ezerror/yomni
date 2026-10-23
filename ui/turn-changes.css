@@ -243,17 +243,32 @@
 .turn-change-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-height: 26px;
-  padding: 2px 9px;
+  padding: 2px 10px;
+  border: 1px solid var(--mu-line);
+  border-radius: 999px;
+  background: var(--mu-page);
+  box-shadow: 0 3px 12px #00000014;
+  color: var(--mu-muted);
   font-size: 12px;
+  white-space: nowrap;
 }
 .turn-change-indicator .added,
-.turn-change-indicator-files small {
-  color: var(--mu-accent);
+.turn-change-indicator-files .added {
+  color: #248354;
 }
-.turn-change-indicator .removed {
-  color: var(--mu-muted);
+.turn-change-indicator .removed,
+.turn-change-indicator-files .removed {
+  color: #c34e54;
+}
+[data-theme="dark"] .turn-change-indicator .added,
+[data-theme="dark"] .turn-change-indicator-files .added {
+  color: #6bc798;
+}
+[data-theme="dark"] .turn-change-indicator .removed,
+[data-theme="dark"] .turn-change-indicator-files .removed {
+  color: #ec8990;
 }
 .turn-change-indicator-files {
   max-width: 360px;
@@ -269,4 +284,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.turn-change-indicator-files small {
+  display: inline-flex;
+  gap: 5px;
 }

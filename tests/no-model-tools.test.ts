@@ -23,6 +23,7 @@ test("keeps review contributions without exposing Git tools to the model", async
     (item) => item.id === "pal.git.indicator",
   );
   expect(indicator?.hostRenderer).toBe("indicator");
+  expect(indicator?.beforeComposerLayout).toBe("floating");
   expect(indicator?.actions).toEqual(["open"]);
   expect(indicator?.commands).toBeUndefined();
 });

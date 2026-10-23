@@ -23,7 +23,8 @@ export function TurnChangeIndicator(props: PluginToolRendererProps) {
         <div key={file.path}>
           <span>{file.path}</span>
           <small>
-            +{file.added} −{file.removed}
+            <span className="added">+{file.added}</span>
+            <span className="removed">−{file.removed}</span>
           </small>
         </div>
       ))}

@@ -74,6 +74,7 @@ export function registerReviewPanel(
   pal.ui.register({
     id: "pal.git.indicator",
     slot: "pal.conversation.before-composer",
+    beforeComposerLayout: "floating",
     hostRenderer: "indicator",
     actions: ["open"],
     requiredPermissions: ["pal.fs.read"],
