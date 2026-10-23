@@ -28,6 +28,7 @@ import {
 const requestSchema = z
   .object({
     id: z.string().min(1).max(200),
+    mountId: z.string().uuid().optional(),
     resource: z.string().max(4000).optional(),
     presentation: z.literal("message").optional(),
     toolCallId: z.string().min(1).max(200).optional(),
@@ -1141,6 +1142,13 @@ export function registerPluginUiIpc(
   ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
     requestUi(input),
   );
+  ipcMain.handle("plugins:ui-unmount", async (event, input: unknown) => {
+    hostOnly(event);
+    const bound = await bindUiRequest(input);
+    if (!bound.request.mountId || bound.request.action)
+      throw new Error("Mounted UI request required");
+    await plugins.uiUnmount(bound.request, bound.context);
+  });
   plugins.onUiChanged((event) => {
     for (const [token, panel] of hostPanels) {
       if (event.owner && event.owner !== panel.owner) continue;

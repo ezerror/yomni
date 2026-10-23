@@ -313,6 +313,8 @@ export interface PluginUiDescriptor {
   icon?: "checklist" | "box";
 }
 export interface PluginUiRequest {
+  /** Stable for one mounted view; omitted for one-shot UI requests. */
+  mountId?: string;
   /** Host-selected presentation; does not grant additional authority. */
   presentation?: "message";
   /** Project-scoped workbench requests use an empty sessionId, without creating a conversation. */
@@ -395,6 +397,11 @@ export interface PluginUiContribution extends Omit<
     context: ToolContext,
     request: PluginUiRequest,
   ): Promise<void>;
+  /** Called when a mounted view is hidden, removed, or changes binding. */
+  unmount?(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): void | Promise<void>;
 }
 export interface PluginUiChange {
   /** Host-only development code replacement; invalidates compiled renderer modules. */

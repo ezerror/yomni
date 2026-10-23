@@ -43,6 +43,38 @@ export function usePluginView(
   const generation = useRef(0);
   const busyRef = useRef(false);
   const toolKey = JSON.stringify(tool);
+  const mountRef = useRef<string | undefined>(undefined);
+  const available =
+    sessionOverride !== undefined || descriptors.some((item) => item.id === id);
+  useEffect(() => {
+    if (!enabled || !available || (!sessionId && !projectComposer)) return;
+    const mountId = crypto.randomUUID();
+    mountRef.current = mountId;
+    const request: PluginUiRequest = {
+      id,
+      mountId,
+      sessionId,
+      ...(projectComposer ? { projectId } : {}),
+      locale: i18n.language,
+      ...(resource ? { resource } : {}),
+      ...(toolCallId ? { toolCallId } : {}),
+      ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
+    };
+    return () => {
+      if (mountRef.current === mountId) mountRef.current = undefined;
+      void window.modera.plugins.uiUnmount(request).catch(() => {});
+    };
+  }, [
+    id,
+    projectId,
+    projectComposer,
+    sessionId,
+    resource,
+    toolCallId,
+    toolKey,
+    enabled,
+    available,
+  ]);
   const refreshVersion =
     tool?.result !== undefined && !view?.live
       ? 0
@@ -69,6 +101,7 @@ export function usePluginView(
     void window.modera.plugins
       .uiRequest({
         id,
+        ...(mountRef.current ? { mountId: mountRef.current } : {}),
         sessionId,
         ...(projectComposer ? { projectId } : {}),
         locale: i18n.language,
@@ -113,6 +146,7 @@ export function usePluginView(
     try {
       const nextView = await window.modera.plugins.uiRequest({
         id,
+        ...(mountRef.current ? { mountId: mountRef.current } : {}),
         sessionId,
         ...(projectComposer ? { projectId } : {}),
         locale: i18n.language,
@@ -144,6 +178,7 @@ export function usePluginView(
       await window.modera.plugins.uiCommand(
         {
           id,
+          ...(mountRef.current ? { mountId: mountRef.current } : {}),
           sessionId,
           ...(projectComposer ? { projectId } : {}),
           locale: i18n.language,

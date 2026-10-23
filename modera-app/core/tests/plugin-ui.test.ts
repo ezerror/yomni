@@ -14,6 +14,34 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("notifies the owning contribution when a mounted UI is removed", async () => {
+  const unmounted: string[] = [];
+  const registry = new UiRegistry(() => true);
+  registry.register(
+    "example.panel",
+    {
+      id: "example.panel.view",
+      slot: "pal.ui.panel",
+      scope: "project",
+      requiredPermissions: [],
+      render: async () => ({ title: "Panel", children: [] }),
+      unmount: async (request) => {
+        if (request.mountId) unmounted.push(request.mountId);
+      },
+    },
+    context.signal,
+  );
+  const request = {
+    id: "example.panel.view",
+    sessionId: "",
+    projectId: "p",
+    locale: "en",
+    mountId: "bd9b6937-dafa-44a5-97a5-efb9c817a4f6",
+  };
+  await registry.request(request, context);
+  await registry.unmount(request, context);
+  expect(unmounted).toEqual([request.mountId]);
+});
 it("native session mount requires a declared workbench action and revocable grants", () => {
   let granted = true;
   const contribution = {

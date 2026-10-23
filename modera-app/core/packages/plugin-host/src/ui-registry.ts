@@ -1230,6 +1230,29 @@ export class UiRegistry {
       this.calls.delete(call);
     }
   }
+  async unmount(request: PluginUiRequest, context: ToolContext): Promise<void> {
+    const entry = this.entries.get(request.id);
+    if (
+      !request.mountId ||
+      !entry?.contribution.unmount ||
+      !this.available(entry.owner, context.projectId)
+    )
+      return;
+    const signal = AbortSignal.any([
+      context.signal,
+      entry.signal,
+      AbortSignal.timeout(5000),
+    ]);
+    await cancellable(
+      Promise.resolve(
+        entry.contribution.unmount(structuredClone(request), {
+          ...context,
+          signal,
+        }),
+      ),
+      signal,
+    );
+  }
   commandChangesState(ui: string, command: string): boolean {
     const entry = this.entries.get(ui);
     return (

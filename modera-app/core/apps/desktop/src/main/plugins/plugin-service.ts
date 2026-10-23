@@ -749,6 +749,14 @@ export class PluginService {
       }
     });
   }
+  uiUnmount(
+    request: import("@modera/contracts").PluginUiRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.ui.unmount(request, context),
+    );
+  }
   toolSlotCall(
     sourceKey: string,
     input: import("@modera/contracts").PluginSlotRequest,

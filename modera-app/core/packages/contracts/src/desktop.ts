@@ -282,6 +282,7 @@ export interface DesktopApi {
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;
+    uiUnmount(request: import("./plugin-ui").PluginUiRequest): Promise<void>;
     roleTaskCatalog(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<readonly { id: string; name: string; description: string }[]>;
