@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import FilePresentation from "../../../plugins/plugin-filesystem/ui/write-result";
+import FilePresentation from "../../../plugins/pal-filesystem/ui/write-result";
 import type { PluginToolRendererProps } from "../../modera-app/core/packages/contracts/src/plugin-ui";
 
 /** Adapt gallery fixtures to the current plugin presentation command boundary. */

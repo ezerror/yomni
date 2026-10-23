@@ -9,7 +9,7 @@ import TodoResult from "../../../plugins/pal-todo/ui/todo-result";
 import questionSource from "../../../plugins/pal-interaction/ui/question-result.tsx?raw";
 import terminalSource from "../../../plugins/pal-terminal/ui/tool-presentation.tsx?raw";
 import webSource from "../../../plugins/pal-websearch/ui/web-result.tsx?raw";
-import writeSource from "../../../plugins/plugin-filesystem/ui/write-result.tsx?raw";
+import writeSource from "../../../plugins/pal-filesystem/ui/write-result.tsx?raw";
 import todoSource from "../../../plugins/pal-todo/ui/todo-result.tsx?raw";
 import type { Fixture } from "./ToolGalleryData";
 import type { ToolExecutionState } from "@modera/ui";
