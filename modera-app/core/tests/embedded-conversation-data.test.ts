@@ -34,7 +34,14 @@ describe("embedded conversation service provider", () => {
         },
       ],
     };
+    let created: ((value: typeof conversation) => void) | undefined;
     const provider = conversationDataSource({
+      onCreated(listener: (value: typeof conversation) => void) {
+        created = listener;
+        return () => {
+          created = undefined;
+        };
+      },
       list: async (projectId: string) =>
         projectId === "one" ? [conversation] : [],
       get: async (id: SessionId) =>
@@ -111,6 +118,7 @@ describe("embedded conversation service provider", () => {
           { projectId: "two" },
         ),
       ).rejects.toThrow(/unavailable/i);
+      created?.(conversation);
       provider.publishRunEvent({
         type: "run.started",
         sessionId: "session" as SessionId,
@@ -121,11 +129,12 @@ describe("embedded conversation service provider", () => {
         "since",
         { cursor: 0 },
         { projectId: "one" },
-      )) as { events: { type: string }[] };
+      )) as { events: { type: string; occurredAt: string }[] };
       expect(page.events.map((event) => event.type)).toEqual([
-        "run.started",
         "agent.created",
+        "run.started",
       ]);
+      expect(page.events[0]?.occurredAt).toBe(conversation.createdAt);
     } finally {
       await runtime.close();
     }

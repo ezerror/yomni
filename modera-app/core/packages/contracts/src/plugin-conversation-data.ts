@@ -34,7 +34,8 @@ export interface PluginConversationEvent {
   readonly cursor: number;
   readonly projectId: string;
   readonly sessionId: string;
-  readonly runId: string;
+  /** Absent when a child conversation is created before its first run. */
+  readonly runId?: string;
   readonly type:
     import("./models").RunEvent["type"] | "agent.created" | "agent.error";
   readonly occurredAt: string;

@@ -46,6 +46,26 @@ export type UnstartedRunReconciliation =
   "absent" | "reconciled" | "terminal" | "deleted" | "conflict";
 
 export class ConversationService {
+  private readonly createdListeners = new Set<
+    (conversation: Conversation) => void
+  >();
+
+  /** Observe a conversation after its first durable save. */
+  onCreated(listener: (conversation: Conversation) => void): () => void {
+    this.createdListeners.add(listener);
+    return () => this.createdListeners.delete(listener);
+  }
+
+  private emitCreated(conversation: Conversation): void {
+    for (const listener of this.createdListeners) {
+      try {
+        listener(conversation);
+      } catch (error) {
+        console.warn("Conversation creation observer failed", error);
+      }
+    }
+  }
+
   private readonly claimedInputs = new SessionQueueClaims();
 
   claimQueuedInput(
@@ -423,6 +443,7 @@ export class ConversationService {
           ...(edited ? { pendingInputs: [edited] } : {}),
         };
         await this.repository.save(branch);
+        this.emitCreated(branch);
         return branch;
       } catch (error) {
         // A repository can throw after replacing the authoritative JSON but
@@ -536,7 +557,8 @@ export class ConversationService {
     queuedMessageId?: string,
   ): Promise<Conversation> {
     return this.serialize(id, async () => {
-      const stored = (await this.repository.get(id)) ?? this.drafts.get(id);
+      const persisted = await this.repository.get(id);
+      const stored = persisted ?? this.drafts.get(id);
       if (stored && stored.projectId !== projectId)
         throw new Error("对话不属于该项目");
       if (stored?.deletedAt) throw new Error("对话已删除");
@@ -589,6 +611,7 @@ export class ConversationService {
           : (current.pendingInputs ?? []),
       };
       await this.repository.save(value);
+      if (!persisted) this.emitCreated(value);
       this.claimedInputs.clear(id);
       this.drafts.remove(id);
       return value;
@@ -1110,6 +1133,7 @@ export class ConversationService {
       delegateExecution: execution,
     };
     await this.repository.save(child);
+    this.emitCreated(child);
     return child;
   }
 
@@ -1153,6 +1177,7 @@ export class ConversationService {
         messages: [...current.messages, message],
       };
       await this.repository.save(conversation);
+      if (!stored) this.emitCreated(conversation);
       this.drafts.remove(id);
       return conversation;
     });

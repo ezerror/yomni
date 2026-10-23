@@ -23,6 +23,24 @@ export function conversationDataSource(conversations: ConversationService): {
   const retained: PluginConversationEvent[] = [];
   const listeners = new Set<(event: PluginConversationEvent) => void>();
   let queue = Promise.resolve();
+  const append = (item: PluginConversationEvent) => {
+    retained.push(item);
+    if (retained.length > MAX_EVENTS) retained.shift();
+    for (const listener of listeners) listener(item);
+  };
+  conversations.onCreated((conversation) => {
+    const agent = conversation.delegationSource;
+    if (!agent) return;
+    append({
+      cursor: ++cursor,
+      projectId: conversation.projectId,
+      sessionId: conversation.id,
+      type: "agent.created",
+      occurredAt: conversation.createdAt,
+      agentName: agent.agentName,
+      parentSessionId: agent.parentSessionId,
+    });
+  });
   const publishRunEvent = (event: RunEvent) => {
     queue = queue
       .then(async () => {
@@ -50,27 +68,18 @@ export function conversationDataSource(conversations: ConversationService): {
             : {}),
           ...(event.type === "run.metrics" ? { metrics: event.metrics } : {}),
         };
-        const append = (item: PluginConversationEvent) => {
-          retained.push(item);
-          if (retained.length > MAX_EVENTS) retained.shift();
-          for (const listener of listeners) listener(item);
-        };
         append(record);
-        if (
-          conversation.delegationSource &&
-          (event.type === "run.started" || event.type === "run.failed")
-        )
+        if (conversation.delegationSource && event.type === "run.failed")
           append({
             cursor: ++cursor,
             projectId: conversation.projectId,
             sessionId: event.sessionId,
             runId: event.runId,
-            type:
-              event.type === "run.started" ? "agent.created" : "agent.error",
+            type: "agent.error",
             occurredAt: new Date().toISOString(),
             agentName: conversation.delegationSource.agentName,
             parentSessionId: conversation.delegationSource.parentSessionId,
-            ...(event.type === "run.failed" ? { failed: true } : {}),
+            failed: true,
           });
       })
       .catch((error) => {

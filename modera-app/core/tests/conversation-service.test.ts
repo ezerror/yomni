@@ -6,6 +6,32 @@ import {
 } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("conversation draft lifecycle", () => {
+  it("announces a delegated conversation when it is saved, before a run exists", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const service = new ConversationService({
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id) ?? null,
+      save: async (value) => {
+        records.set(value.id, value);
+      },
+    });
+    const created: Conversation[] = [];
+    service.onCreated((conversation) => created.push(conversation));
+    const child = await service.createDelegate(
+      "default",
+      {
+        owner: "example.agent",
+        parentSessionId: "parent" as SessionId,
+        parentRunId: "parent-run" as RunId,
+        parentToolCallId: "call",
+        agentId: "researcher",
+        agentName: "Researcher",
+      },
+      {} as never,
+    );
+    expect(created).toEqual([child]);
+    expect(child.run).toBeUndefined();
+  });
   it("keeps a creation-time hidden option when the first run commits the draft", async () => {
     const records = new Map<SessionId, Conversation>();
     const service = new ConversationService({
@@ -15,7 +41,10 @@ describe("conversation draft lifecycle", () => {
         records.set(value.id, value);
       },
     });
+    const created: Conversation[] = [];
+    service.onCreated((conversation) => created.push(conversation));
     const draft = await service.create("default", { hidden: true });
+    expect(created).toHaveLength(0);
     await service.beginRun(
       draft.id,
       "default",
@@ -35,8 +64,10 @@ describe("conversation draft lifecycle", () => {
       },
     );
     expect((await service.list("default"))[0]?.hidden).toBe(true);
+    expect(created.map((conversation) => conversation.id)).toEqual([draft.id]);
     await service.update(draft.id, { hidden: false });
     expect((await service.list("default"))[0]?.hidden).toBe(false);
+    expect(created).toHaveLength(1);
   });
   it("titles compiled conversations from the original question without changing model evidence", async () => {
     const records = new Map<SessionId, Conversation>();
