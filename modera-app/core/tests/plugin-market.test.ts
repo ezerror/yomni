@@ -114,6 +114,44 @@ it("retains reviewed/installed generations and removes unreferenced installs wit
   expect(await f.market.versions("example.market")).toEqual([]);
 }, 30_000);
 
+it("rejects a legacy pending array without rewriting stored data", async () => {
+  const f = await setup();
+  const file = join(f.root, "market/pending.json");
+  await writeFile(file, "[]\n");
+  const snapshot = await f.market.snapshot();
+  expect(snapshot.error).toContain("Invalid pending installation record");
+  expect(snapshot.pendingUpdates).toEqual([]);
+  expect(await readFile(file, "utf8")).toBe("[]\n");
+});
+
+it("rejects a retired GitHub source without migrating stored data", async () => {
+  const f = await setup();
+  const root = join(f.root, "legacy-market");
+  await mkdir(root, { recursive: true });
+  const file = join(root, "source.json");
+  await writeFile(
+    file,
+    JSON.stringify({
+      mode: "github",
+      repositories: ["modera-ai/plugin-todo"],
+      autoUpdate: true,
+    }),
+  );
+  const market = new PluginMarket(root, f.plugins, "0.1.2", {
+    request: f.registry.request,
+  });
+  cleanup.push(async () => market.stop());
+  await market.initialize();
+  const snapshot = await market.snapshot();
+  expect(snapshot.error).toContain("Invalid plugin source settings");
+  expect(snapshot.source.autoUpdate).toBe(false);
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+    mode: "github",
+    repositories: ["modera-ai/plugin-todo"],
+    autoUpdate: true,
+  });
+});
+
 it("discards only the cancelled plan and keeps catalog bytes available for another review", async () => {
   const f = await setup();
   const first = await f.select(),
