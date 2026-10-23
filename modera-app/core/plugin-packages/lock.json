@@ -155,23 +155,6 @@
       }
     },
     {
-      "id": "pal.pomodoro-timer",
-      "version": "0.1.0",
-      "directory": "pomodoro-timer",
-      "package": "pal.pomodoro-timer-0.1.0-win32-x64-136-b91ec8f187e5.pal.tgz",
-      "packageName": "@pal-plugin/pomodoro-timer",
-      "sha256": "727e625bb8631ae7a68866ab66fdc3678c1d9826d2e351150227585e37502692",
-      "generation": "b91ec8f187e5e683134448cb30025ff8246295561641923151b6026042a67b64",
-      "platform": "win32",
-      "arch": "x64",
-      "modules": "136",
-      "source": {
-        "repository": "local:../plugins/pal-pomodoro-timer",
-        "commit": "c03e7ca3208de189cf104932b739fae6c3fe563a",
-        "dirty": false
-      }
-    },
-    {
       "id": "pal.prompt-manager",
       "version": "0.1.2",
       "directory": "prompt-manager",
@@ -202,40 +185,6 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-search.git",
         "commit": "7e2980cabdf02ff7ae57f5c6d9b8f16516c294e8",
-        "dirty": false
-      }
-    },
-    {
-      "sha256": "071dad1158f0d97e42fd053e73cb258e3dc5c1bd4b8b8113a385405fa0917537",
-      "generation": "8a3311a80370d9a4554860bb50d356530717153b5df8c11f05919d7be8ec94f9",
-      "id": "pal.session-track",
-      "version": "0.1.0",
-      "package": "pal.session-track-0.1.0-win32-x64-136-8a3311a80370.pal.tgz",
-      "packageName": "@pal-plugin/session-track",
-      "platform": "win32",
-      "arch": "x64",
-      "modules": "136",
-      "directory": "session-track",
-      "source": {
-        "repository": "local:../plugins/pal-session-track",
-        "commit": "84c2213e9cc3562b9451dca5c085b3f05fe229fc",
-        "dirty": false
-      }
-    },
-    {
-      "id": "pal.showcase",
-      "version": "0.1.0",
-      "directory": "showcase",
-      "package": "pal.showcase-0.1.0-win32-x64-136-5e9da01d20e3.pal.tgz",
-      "packageName": "@pal-plugin/showcase",
-      "sha256": "35bb64ff81ff24c1777d1e25057a4295ecb9e394c3b34ce0bd688f2183f2020f",
-      "generation": "5e9da01d20e3df482ff6c3c4785ab44eae3f12b35a4a1d592ceb220b8512172b",
-      "platform": "win32",
-      "arch": "x64",
-      "modules": "136",
-      "source": {
-        "repository": "local:../plugins/pal-showcase",
-        "commit": "725a5c1e5b43f9cd6fa872007f31b2b09c5e10bc",
         "dirty": false
       }
     },

@@ -1,0 +1,129 @@
+.mu-activity-section {
+  min-width: 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 8px;
+  background: var(--mu-page);
+  overflow: hidden;
+}
+.mu-activity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 5px;
+  min-height: 30px;
+}
+.mu-activity-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu-ink);
+}
+.mu-activity-heading > span {
+  font-size: 11px;
+  color: var(--mu-muted);
+  text-align: right;
+}
+.mu-activity-list {
+  padding: 2px 5px 6px;
+  min-width: 0;
+}
+.mu-activity-row,
+.mu-button.mu-activity-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  margin: 0;
+  padding: 7px 7px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--mu-ink);
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+  line-height: 1.45;
+}
+.mu-button.mu-activity-row:hover {
+  background: var(--mu-soft);
+}
+.mu-activity-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 16px;
+  height: 20px;
+  color: var(--mu-muted);
+}
+.mu-activity-success {
+  color: var(--mu-success, #16a467);
+}
+.mu-activity-error {
+  color: var(--mu-danger, #d14343);
+}
+.mu-activity-copy {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.mu-activity-title,
+.mu-activity-description {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mu-activity-title {
+  font-size: 13px;
+  color: var(--mu-ink);
+}
+.mu-activity-description {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.mu-activity-time {
+  flex: none;
+  padding-top: 2px;
+  font-size: 11px;
+  color: var(--mu-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mu-activity-chevron {
+  flex: none;
+  margin-top: 3px;
+  color: var(--mu-muted);
+}
+.mu-activity-chevron.is-open {
+  transform: rotate(90deg);
+}
+.mu-activity-details {
+  margin: 0 8px 8px 31px;
+  padding: 10px 12px;
+  border: 1px solid var(--mu-line);
+  border-radius: 5px;
+  background: var(--mu-control);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  max-height: 340px;
+  overflow: auto;
+}
+.mu-activity-empty {
+  padding: 12px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-activity-details pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+}

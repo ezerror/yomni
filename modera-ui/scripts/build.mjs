@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import "./build-reference-css.mjs";
 import "./verify-reference.mjs";
 for (const file of [
+  "activity-list.css",
   "file-reference.css",
   "menu.css",
   "capsule-toolbar.css",

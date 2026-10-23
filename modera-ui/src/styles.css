@@ -1,3 +1,4 @@
+@import "./activity-list.css";
 @import "./file-reference.css";
 @import "./menu.css";
 @import "./capsule-toolbar.css";
@@ -376,3 +377,5 @@
 .mu-input-suggestion-copy strong { flex: 0 1 auto; }
 .mu-input-suggestion-copy small { flex: 1; }
 .mu-input-suggestion-copy mark { background: transparent; color: var(--mu-accent); font-weight: 600; }
+
+.mu-tabs-stretch .mu-tabs-scroll,.mu-tabs-stretch .mu-tabs-list{width:100%}.mu-tabs-stretch .mu-tabs-item{flex:1;min-width:0}.mu-tabs-stretch .mu-tabs-trigger{width:100%}.mu-tabs-neutral .mu-tabs-indicator{background:var(--mu-page);box-shadow:0 1px 3px #0000000a}.mu-tabs-neutral .mu-tabs-active-label{color:var(--mu-ink);gap:inherit}.mu-tabs-neutral .mu-tabs-list{border:1px solid var(--mu-line)}
