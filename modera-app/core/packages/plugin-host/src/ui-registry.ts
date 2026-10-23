@@ -250,6 +250,7 @@ const node: z.ZodType<unknown> = z.lazy(() =>
 const viewSchema = z
   .object({
     header: z.boolean().optional(),
+    hidden: z.boolean().optional(),
     data: z.unknown().optional(),
     conversationView: z
       .object({

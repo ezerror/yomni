@@ -8,6 +8,28 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+test("accepts hidden state from an inline plugin view", async () => {
+  let hidden = true;
+  const registry = new UiRegistry(() => true);
+  registry.register(
+    "example.inline",
+    {
+      id: "example.inline.indicator",
+      slot: "pal.conversation.before-composer",
+      requiredPermissions: [],
+      render: async () => ({ title: "Indicator", hidden, children: [] }),
+    },
+    context.signal,
+  );
+  const request = {
+    id: "example.inline.indicator",
+    sessionId: context.sessionId,
+    locale: "en",
+  };
+  expect((await registry.request(request, context)).hidden).toBe(true);
+  hidden = false;
+  expect((await registry.request(request, context)).hidden).toBe(false);
+});
 test("message presentation requires a trusted opt-in and preserves the request mode", async () => {
   const contribution = {
     id: "example.review.panel",
