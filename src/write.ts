@@ -43,6 +43,10 @@ export class WorkspaceWriter {
       autoFormat?: boolean;
       fuzzyMatching?: boolean;
     }> = async () => ({}),
+    private readonly onApplied?: (
+      context: ToolContext,
+      changes: readonly FileChange[],
+    ) => void,
   ) {}
   private plans = new Map<string, Plan>();
   discard(previewId: string): void {
@@ -133,6 +137,7 @@ export class WorkspaceWriter {
       if (inspectOnly) return { status: "preview", ...plan.result };
       this.plans.delete(input.previewId!);
       await applyChanges(root, plan.changes, context, plan.observed);
+      this.onApplied?.(context, plan.changes);
       return { status: "applied", ...plan.result };
     }
     const before = await snapshot(target, input.encoding);

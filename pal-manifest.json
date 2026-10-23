@@ -1,10 +1,14 @@
 {
   "title": "Filesystem",
-  "workspaceTargets": [
-    "local",
-    "ssh"
-  ],
+  "workspaceTargets": ["local", "ssh"],
   "activationScope": "scoped",
+  "provides": {
+    "pal.filesystem.changes": {
+      "contract": "pal.filesystem.changes",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
   "author": "Modera",
   "category": "files",
   "icon": "folder",
@@ -76,9 +80,7 @@
             "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
           }
         },
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "type": "object"
       },
       "presentation": {
@@ -104,14 +106,10 @@
             "path": "content"
           }
         ],
-        "targets": [
-          "path"
-        ],
+        "targets": ["path"],
         "tone": "blue"
       },
-      "requiredPermissions": [
-        "pal.fs.read"
-      ],
+      "requiredPermissions": ["pal.fs.read"],
       "title": "读取文件或目录"
     },
     {
@@ -155,10 +153,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "path",
-          "content"
-        ],
+        "required": ["path", "content"],
         "type": "object"
       },
       "presentation": {
@@ -172,15 +167,10 @@
             "path": "bytes"
           }
         ],
-        "targets": [
-          "path"
-        ],
+        "targets": ["path"],
         "tone": "teal"
       },
-      "requiredPermissions": [
-        "pal.fs.read",
-        "pal.fs.write"
-      ],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "title": "创建文件"
     },
     {
@@ -231,11 +221,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "path",
-          "searchContent",
-          "replaceContent"
-        ],
+        "required": ["path", "searchContent", "replaceContent"],
         "type": "object"
       },
       "presentation": {
@@ -249,15 +235,10 @@
             "path": "bytes"
           }
         ],
-        "targets": [
-          "path"
-        ],
+        "targets": ["path"],
         "tone": "amber"
       },
-      "requiredPermissions": [
-        "pal.fs.read",
-        "pal.fs.write"
-      ],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "title": "替换文件文本"
     },
     {
@@ -297,10 +278,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "insert",
-              "replace"
-            ]
+            "enum": ["insert", "replace"]
           },
           "targetLine": {
             "type": "integer",
@@ -312,10 +290,7 @@
           },
           "position": {
             "type": "string",
-            "enum": [
-              "before",
-              "after"
-            ]
+            "enum": ["before", "after"]
           },
           "deleteSource": {
             "type": "boolean"
@@ -334,23 +309,13 @@
             ]
           }
         },
-        "required": [
-          "path",
-          "sourceFilePath",
-          "sourceStartLine"
-        ]
+        "required": ["path", "sourceFilePath", "sourceStartLine"]
       },
-      "requiredPermissions": [
-        "pal.fs.read",
-        "pal.fs.write"
-      ],
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
       "presentation": {
         "icon": "file",
         "kind": "edit",
-        "targets": [
-          "sourceFilePath",
-          "path"
-        ],
+        "targets": ["sourceFilePath", "path"],
         "tone": "teal"
       }
     }
@@ -386,9 +351,7 @@
       }
     }
   },
-  "contributions": [
-    "composer"
-  ],
+  "contributions": ["composer", "services"],
   "promptSections": [
     {
       "id": "pal.filesystem.tool-guidance",
@@ -412,6 +375,8 @@
     "pal.plugin.files.commands": 8,
     "pal.plugin.slots": 1,
     "pal.context.command": 1,
+    "pal.context.services": 1,
+    "pal.context.serviceEvents": 1,
     "pal.command.execute": 1,
     "pal.plugin.hostPanel": 1
   },
@@ -423,9 +388,7 @@
           "title": "读取文件或目录",
           "visibility": "public",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.fs.read"
-          ],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -474,9 +437,7 @@
                 "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "type": "object"
           }
         },
@@ -485,10 +446,7 @@
           "title": "创建文件",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.fs.write"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -519,29 +477,18 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply",
-                  "insert",
-                  "replace"
-                ]
+                "enum": ["preview", "apply", "insert", "replace"]
               },
               "phase": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply"
-                ]
+                "enum": ["preview", "apply"]
               },
               "previewId": {
                 "type": "string",
                 "maxLength": 100
               }
             },
-            "required": [
-              "path",
-              "content"
-            ],
+            "required": ["path", "content"],
             "type": "object"
           }
         },
@@ -550,10 +497,7 @@
           "title": "替换文件文本",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.fs.write"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -591,30 +535,18 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply",
-                  "insert",
-                  "replace"
-                ]
+                "enum": ["preview", "apply", "insert", "replace"]
               },
               "phase": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply"
-                ]
+                "enum": ["preview", "apply"]
               },
               "previewId": {
                 "type": "string",
                 "maxLength": 100
               }
             },
-            "required": [
-              "path",
-              "searchContent",
-              "replaceContent"
-            ],
+            "required": ["path", "searchContent", "replaceContent"],
             "type": "object"
           }
         },
@@ -623,10 +555,7 @@
           "title": "复制或剪切文件行",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.fs.write"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -651,12 +580,7 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply",
-                  "insert",
-                  "replace"
-                ]
+                "enum": ["preview", "apply", "insert", "replace"]
               },
               "targetLine": {
                 "type": "integer",
@@ -668,10 +592,7 @@
               },
               "position": {
                 "type": "string",
-                "enum": [
-                  "before",
-                  "after"
-                ]
+                "enum": ["before", "after"]
               },
               "deleteSource": {
                 "type": "boolean"
@@ -691,21 +612,14 @@
               },
               "phase": {
                 "type": "string",
-                "enum": [
-                  "preview",
-                  "apply"
-                ]
+                "enum": ["preview", "apply"]
               },
               "previewId": {
                 "type": "string",
                 "maxLength": 100
               }
             },
-            "required": [
-              "path",
-              "sourceFilePath",
-              "sourceStartLine"
-            ]
+            "required": ["path", "sourceFilePath", "sourceStartLine"]
           }
         },
         {
@@ -713,9 +627,7 @@
           "title": "读取文件变更展示",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.fs.read"
-          ],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -758,9 +670,7 @@
             },
             "props": {}
           },
-          "commands": [
-            "pal.filesystem.presentation.read"
-          ]
+          "commands": ["pal.filesystem.presentation.read"]
         },
         {
           "id": "pal.filesystem.result",
@@ -780,9 +690,7 @@
             },
             "props": {}
           },
-          "commands": [
-            "pal.filesystem.presentation.read"
-          ]
+          "commands": ["pal.filesystem.presentation.read"]
         }
       ]
     }

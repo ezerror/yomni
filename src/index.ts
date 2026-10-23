@@ -11,15 +11,28 @@ import { WorkspaceWriter } from "./write";
 import { registerPresentation } from "./ui";
 import { workspaceMentions } from "./composer";
 import { withFileCommands } from "./files";
+import { FileChangeEvents } from "./change-events";
 
 export const activate: PluginModule["activate"] = async (host) => {
-  const writer = new WorkspaceWriter(undefined, async (context) => {
-    const values = (await host.config?.read(context.projectId))?.values;
-    return {
-      autoFormat: values?.autoFormat === true,
-      fuzzyMatching: values?.fuzzyMatching === true,
-    };
-  });
+  const changeEvents = new FileChangeEvents(
+    (context) =>
+      host.serviceEvents?.hasSubscribers(
+        "pal.filesystem.changes",
+        "applied",
+        context,
+      ) ?? false,
+  );
+  const writer = new WorkspaceWriter(
+    undefined,
+    async (context) => {
+      const values = (await host.config?.read(context.projectId))?.values;
+      return {
+        autoFormat: values?.autoFormat === true,
+        fuzzyMatching: values?.fuzzyMatching === true,
+      };
+    },
+    (context, changes) => changeEvents.publish(context, changes),
+  );
   host.signal.addEventListener("abort", () => writer.clear(), { once: true });
   const client = (context: ToolContext) => {
     const commands = host.command?.(context);
@@ -57,6 +70,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   ] as const;
   return {
     ...registered,
+    services: { "pal.filesystem.changes": changeEvents.service },
     composer: [
       {
         ...workspaceMentions,
