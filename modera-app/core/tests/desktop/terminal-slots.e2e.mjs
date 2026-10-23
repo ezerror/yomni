@@ -1,11 +1,11 @@
-import { createTestRenderer } from "./dev-renderer.mjs";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { isAbsolute, relative, resolve, join } from "node:path";
 import assert from "node:assert/strict";
 const data = await mkdtemp(join(tmpdir(), "pal-tool-slots-"));
 const artifacts = resolve(
@@ -77,14 +77,16 @@ const server = createServer(async (req, res) => {
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const renderer = await createTestRenderer(data);
 try {
+  const pluginRoot = await prepareBundledPlugins();
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
       MODERA_TEST_DATA: data,
-      ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
+      ELECTRON_RENDERER_URL: "",
+      MODERA_PLUGINS_DIR: pluginRoot,
+      MODERA_TRUSTED_CORE_PLUGINS_DIR: pluginRoot,
     },
   });
   app.process().stdout.on("data", (b) => {
@@ -93,39 +95,11 @@ try {
   app.process().stderr.on("data", (b) => {
     logs += b;
   });
-  let page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.modera);
-  if (
-    await page.evaluate(
-      async () => (await window.modera.userAccounts.session()).setupRequired,
-    )
-  ) {
-    await page.evaluate(
-      (password) =>
-        window.modera.userAccounts.setup({
-          username: "slots",
-          displayName: "Slots",
-          password,
-        }),
-      randomUUID(),
-    );
-  }
-  await expect
-    .poll(async () => {
-      for (const candidate of app.windows()) {
-        if (
-          await candidate
-            .locator(".workspace")
-            .isVisible()
-            .catch(() => false)
-        ) {
-          page = candidate;
-          return true;
-        }
-      }
-      return false;
-    })
-    .toBe(true);
+  const page = await setupAdministrator(app, await accountPage(app), {
+    username: "slots",
+    displayName: "Slots",
+    password: "Terminal-slots-123!",
+  });
   page.setDefaultTimeout(20000);
   await page.locator(".workspace").waitFor();
   const errors = [];
@@ -332,17 +306,59 @@ try {
   assert.equal(stopped.stoppedBy, "user");
   assert.equal(stopped.sessionId, undefined);
   assert.deepEqual(errors, []);
+  await writeFile(
+    join(artifacts, "result.json"),
+    JSON.stringify(
+      {
+        passed: true,
+        requests: count,
+        scenarios: [
+          "approval",
+          "interactive-input",
+          "live-and-completed-output",
+          "background-stop",
+          "task-list",
+          "foreground-completion",
+          "foreground-stop",
+          "legacy-rejection",
+        ],
+        pluginPreparation: "verified-shared-root",
+        renderer: "built",
+      },
+      null,
+      2,
+    ),
+  );
   console.log(
     "Unified terminal slots: authoritative approval, React module loading, interactive input, live/completed output, background stop, foreground completion without polling, foreground stop and legacy rejection passed.",
   );
 } catch (error) {
+  await writeFile(
+    join(artifacts, "failure-state.json"),
+    JSON.stringify(
+      {
+        requests: count,
+        windows: await app
+          ?.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().map((window) => ({
+              url: window.webContents.getURL(),
+              visible: window.isVisible(),
+              loading: window.webContents.isLoadingMainFrame(),
+            })),
+          )
+          .catch(() => []),
+      },
+      null,
+      2,
+    ),
+  );
   await writeFile(join(artifacts, "failure.log"), logs + "\n" + error.stack);
   const page = app
     ?.windows()
     .find(
       (w) =>
         w.url().endsWith("/renderer/index.html") ||
-        (!!renderer && w.url().startsWith(renderer.resolvedUrls.local[0])),
+        w.url().endsWith("/renderer/index.html#account"),
     );
   await page
     ?.screenshot({ path: join(artifacts, "failure.png") })
@@ -354,7 +370,9 @@ try {
   throw error;
 } finally {
   await app?.close();
-  await renderer?.close();
   await new Promise((done) => server.close(done));
+  const checked = relative(resolve(tmpdir()), resolve(data));
+  if (!checked || checked.startsWith("..") || isAbsolute(checked))
+    throw new Error("Unsafe test cleanup");
   await rm(data, { recursive: true, force: true });
 }
