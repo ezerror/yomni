@@ -28,7 +28,9 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
 (async () => {
  const Database = runtime("better-sqlite3");
  const db = new Database(":memory:"); assert.equal(db.prepare("select 42 as value").get().value,42); db.close();
- assert.match(execFileSync(runtime("@vscode/ripgrep").rgPath,["--version"],{encoding:"utf8"}),/ripgrep/);
+ const search = createRequire(path.join(product,"resources/plugins/search/package.json"));
+ const rg = await import(require("node:url").pathToFileURL(search.resolve("@vscode/ripgrep")).href);
+ assert.match(execFileSync(rg.rgPath,["--version"],{encoding:"utf8"}),/ripgrep/);
  assert.match(runtime("esbuild").transformSync("const value: number = 42",{loader:"ts"}).code,/42/);
  const pty = runtime("node-pty").spawn("cmd.exe",["/d","/c","echo MODERA_PTY_OK"],{cwd:product,env:process.env});
  let output="";

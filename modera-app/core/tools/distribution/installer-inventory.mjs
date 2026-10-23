@@ -18,11 +18,11 @@ export async function inspectInstaller(bytes, expected) {
     process.platform === "win32"
       ? join(process.env.SystemRoot ?? "C:\\Windows", "System32/tar.exe")
       : "tar";
-  const run = async (args, maxBuffer = 2 * 1024 * 1024) =>
+  const run = async (args, maxBuffer = 2 * 1024 * 1024, timeout = 180000) =>
     exec(tar, args, {
       encoding: "buffer",
       maxBuffer,
-      timeout: 180000,
+      timeout,
       windowsHide: true,
     });
   try {
@@ -35,13 +35,26 @@ export async function inspectInstaller(bytes, expected) {
       .toString("utf8")
       .split(/\r?\n/);
     const sizes = new Map();
+    const entries = new Map();
+    for (const entry of listing) {
+      const key = entry.replace(/^\.\//, "");
+      const matches = entries.get(key) ?? [];
+      matches.push(entry);
+      entries.set(key, matches);
+    }
+    const detailRows = new Map();
+    for (const line of details) {
+      const name = line.trim().match(/^(?:\S+\s+){8}(.+)$/)?.[1];
+      if (!name) continue;
+      const rows = detailRows.get(name) ?? [];
+      rows.push(line);
+      detailRows.set(name, rows);
+    }
     const member = (path) => {
-      const matches = listing.filter(
-        (entry) => entry === path || entry === "./" + path,
-      );
+      const matches = entries.get(path) ?? [];
       if (matches.length !== 1)
         throw new Error(`Installer member missing or duplicated: ${path}`);
-      const rows = details.filter((line) => line.endsWith(" " + matches[0]));
+      const rows = detailRows.get(matches[0]) ?? [];
       const fields = rows[0]?.trim().split(/\s+/);
       const maximum = 128 * 1024 * 1024;
       if (
@@ -112,15 +125,22 @@ export async function inspectInstaller(bytes, expected) {
     )
       throw new Error("Installer plugin inventory exceeds extraction budget");
     // Only these exact leaf members are extracted; archive parent links are never selected.
-    await run([
-      "-xf",
-      archive,
-      "-C",
-      product,
-      "--no-same-owner",
-      "--no-same-permissions",
-      ...selected,
-    ]);
+    const selection = join(root, "selected-files.txt");
+    await writeFile(selection, selected.join("\n") + "\n", "utf8");
+    await run(
+      [
+        "-xf",
+        archive,
+        "-C",
+        product,
+        "--no-same-owner",
+        "--no-same-permissions",
+        "-T",
+        selection,
+      ],
+      undefined,
+      600000,
+    );
     for (const path of paths) {
       const target = join(product, path);
       const stat = await lstat(target);
