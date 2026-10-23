@@ -1,18 +1,25 @@
 import { Download } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata, type PluginInstallPlan } from "@modera/contracts";
+import {
+  localizeMetadata,
+  type PluginInstallPlan,
+  type PluginStatus,
+} from "@modera/contracts";
 import { Button, Dialog, DialogNotice, DialogSection } from "@modera/ui";
 import { ExtensionPoints } from "./ExtensionPoints";
+import { PluginAccessCatalog } from "./PluginAccessCatalog";
 export function PluginInstallDialog({
   plan,
   busy,
   error,
+  installed = [],
   onCancel,
   onConfirm,
 }: {
   plan: PluginInstallPlan;
   busy: boolean;
   error: string;
+  installed?: readonly PluginStatus[];
   onCancel(): void;
   onConfirm(): void;
 }) {
@@ -72,6 +79,12 @@ export function PluginInstallDialog({
               <code>{item.entry?.packageName ?? manifest.name}</code>
             </p>
             <ExtensionPoints manifest={manifest} />
+            <PluginAccessCatalog
+              manifest={manifest}
+              installed={installed}
+              available={plan.items.map((planned) => planned.manifest)}
+              compact
+            />
             {plan.dependencyBuilds?.find(
               (build) => build.pluginId === item.manifest.id,
             ) && (

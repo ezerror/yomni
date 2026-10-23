@@ -314,6 +314,7 @@ function InstalledPluginsPage({
     >
       {localInstallPlan && (
         <PluginInstallDialog
+          installed={snapshot.plugins}
           plan={localInstallPlan}
           busy={busy}
           error={error}
@@ -660,6 +661,7 @@ function InstalledPluginsPage({
       {detail ? (
         <PluginDetail
           projectId={projectId}
+          installed={snapshot.plugins}
           sessionId={sessionId}
           item={detail}
           enabled={enabled(detail)}

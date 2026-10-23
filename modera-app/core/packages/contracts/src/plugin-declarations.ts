@@ -12,8 +12,37 @@ export interface PluginPermissionDefinition {
   readonly scope: "filesystem" | "project" | "global";
 }
 export type PluginCommandDeclaration = Omit<PluginCommandContribution, "run">;
+
+/** Describes an operation offered by any provider, including built-in providers. */
+export interface PluginAccessDefinition {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly locales?: Readonly<
+    Record<string, { readonly title?: string; readonly description?: string }>
+  >;
+  readonly effect: "read" | "write" | "observe" | "external" | "execute";
+  readonly scope: "filesystem" | "project" | "conversation" | "global";
+  readonly target:
+    | { readonly kind: "permission"; readonly id: PluginPermission }
+    | { readonly kind: "command"; readonly id: string }
+    | {
+        readonly kind: "service-method" | "service-event";
+        readonly contract: string;
+        readonly operation: string;
+      };
+}
+
+/** A consumer's declared use of a provider operation. */
+export interface PluginAccessUse {
+  readonly id: string;
+  readonly reason: string;
+  readonly optional?: boolean;
+}
+
 export interface PluginDeclarations {
   readonly provides?: {
+    readonly access?: readonly PluginAccessDefinition[];
     readonly capabilities?: readonly import("./plugin-providers").PluginCapabilityDefinition[];
     readonly providers?: readonly import("./plugin-providers").PluginProviderContribution[];
     readonly permissions?: readonly PluginPermissionDefinition[];
@@ -28,6 +57,7 @@ export interface PluginDeclarations {
     }[];
   };
   readonly consumes?: {
+    readonly access?: readonly PluginAccessUse[];
     readonly capabilities?: readonly (import("./plugin-providers").PluginCapabilityReference & {
       readonly reason: string;
     })[];

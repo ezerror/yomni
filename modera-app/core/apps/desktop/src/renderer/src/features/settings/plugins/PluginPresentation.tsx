@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type {
   PluginManifest,
+  PluginStatus,
   ToolDefinition,
   SkillDefinition,
 } from "@modera/contracts";
@@ -9,6 +10,7 @@ import { ArrowLeft, FileText } from "@modera/ui/icons";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { PluginCapabilities } from "./PluginCapabilities";
+import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { ExtensionPoints } from "./ExtensionPoints";
 import { Button } from "@modera/ui";
 
@@ -17,11 +19,15 @@ export function PluginPresentation({
   onBack,
   backLabel,
   actions,
+  installed,
+  status,
 }: {
   manifest: PluginManifest;
   onBack(): void;
   backLabel?: string;
   actions?: ReactNode;
+  installed?: readonly PluginStatus[] | undefined;
+  status?: PluginStatus | undefined;
 }) {
   const { t } = useTranslation("core");
   return (
@@ -51,7 +57,17 @@ export function PluginPresentation({
         />
       )}
       <ExtensionPoints manifest={manifest} />
-      <PluginCapabilities manifest={manifest} />
+      <PluginAccessCatalog
+        manifest={manifest}
+        installed={installed}
+        status={status}
+      />
+      <details className="plugin-technical-declarations">
+        <summary>
+          {t("plugins.technicalDeclarations", { defaultValue: "技术声明" })}
+        </summary>
+        <PluginCapabilities manifest={manifest} />
+      </details>
     </>
   );
 }

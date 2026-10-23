@@ -8,6 +8,8 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
   const provides = manifest.declarations?.provides;
   const consumes = manifest.declarations?.consumes;
   const groups = [
+    [zh ? "提供：操作目录" : "Provides: operations", provides?.access],
+    [zh ? "消费：操作目录" : "Consumes: operations", consumes?.access],
     [
       zh ? "提供：提示词段落" : "Provides: prompt sections",
       manifest.promptSections,

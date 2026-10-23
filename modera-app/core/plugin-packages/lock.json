@@ -189,6 +189,40 @@
       }
     },
     {
+      "id": "pal.session-track",
+      "version": "0.1.0",
+      "directory": "session-track",
+      "package": "pal.session-track-0.1.0-win32-x64-136-0c978fd64f79.pal.tgz",
+      "packageName": "@pal-plugin/session-track",
+      "sha256": "bb96a03e4b78a4b9728d2304e564bcd2e9bc16689a71c92ce8fb771ef126d52b",
+      "generation": "0c978fd64f7911cca71341b581a9d1daf15b7324a5ce3d48ae62a1582633ea8e",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "source": {
+        "repository": "local:../plugins/pal-session-track",
+        "commit": "193f9f7d82afc4ab32730f808db79840dde4bb33",
+        "dirty": false
+      }
+    },
+    {
+      "sha256": "35bb64ff81ff24c1777d1e25057a4295ecb9e394c3b34ce0bd688f2183f2020f",
+      "generation": "5e9da01d20e3df482ff6c3c4785ab44eae3f12b35a4a1d592ceb220b8512172b",
+      "id": "pal.showcase",
+      "version": "0.1.0",
+      "package": "pal.showcase-0.1.0-win32-x64-136-5e9da01d20e3.pal.tgz",
+      "packageName": "@pal-plugin/showcase",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "showcase",
+      "source": {
+        "repository": "local:../plugins/pal-showcase",
+        "commit": "725a5c1e5b43f9cd6fa872007f31b2b09c5e10bc",
+        "dirty": false
+      }
+    },
+    {
       "id": "pal.terminal",
       "version": "0.8.3",
       "directory": "terminal",

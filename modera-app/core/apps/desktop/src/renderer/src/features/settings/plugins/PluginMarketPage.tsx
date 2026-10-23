@@ -394,6 +394,7 @@ export function PluginMarketPage({
     >
       {installPlan && (
         <PluginInstallDialog
+          installed={installed.plugins}
           plan={installPlan}
           busy={busy || !!installingId}
           error={error}
@@ -629,6 +630,7 @@ export function PluginMarketPage({
             </DialogNotice>
           )}
           <PluginPresentation
+            installed={installed.plugins}
             manifest={{
               ...selectedManifest,
               ...(selectedManifest.banner ||

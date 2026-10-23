@@ -87,7 +87,57 @@ export function conversationDataSource(conversations: ConversationService): {
     activationScope: "global",
     category: "system",
     description: "Project-scoped conversation snapshots and run events",
-    declarations: {},
+    declarations: {
+      provides: {
+        access: [
+          {
+            id: `${OWNER}.history.list`,
+            title: "List conversations",
+            description: "Read the conversation list in a project",
+            locales: {
+              zh: { title: "会话列表", description: "读取项目内的会话列表" },
+            },
+            effect: "read",
+            scope: "project",
+            target: {
+              kind: "service-method",
+              contract: "modera.conversations.history",
+              operation: "list",
+            },
+          },
+          {
+            id: `${OWNER}.history.snapshot`,
+            title: "Read conversation snapshot",
+            description: "Read messages and run state from a conversation",
+            locales: {
+              zh: { title: "会话快照", description: "读取会话消息和运行状态" },
+            },
+            effect: "read",
+            scope: "conversation",
+            target: {
+              kind: "service-method",
+              contract: "modera.conversations.history",
+              operation: "snapshot",
+            },
+          },
+          {
+            id: `${OWNER}.events.events`,
+            title: "Observe run events",
+            description: "Receive conversation run and tool events",
+            locales: {
+              zh: { title: "运行事件", description: "订阅会话运行和工具事件" },
+            },
+            effect: "observe",
+            scope: "conversation",
+            target: {
+              kind: "service-event",
+              contract: "modera.conversations.events",
+              operation: "events",
+            },
+          },
+        ],
+      },
+    },
     provides: {
       [HISTORY]: { contract: "modera.conversations.history", apiVersion: 1 },
       [EVENTS]: { contract: "modera.conversations.events", apiVersion: 1 },

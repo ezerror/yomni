@@ -42,10 +42,41 @@ export const providerSchema = z
     command: id,
   })
   .strict();
+const accessDefinitionSchema = z
+  .object({
+    id,
+    title: z.string().min(1).max(120),
+    description: z.string().min(1).max(1000),
+    locales: z
+      .record(
+        z
+          .object({
+            title: z.string().min(1).max(120).optional(),
+            description: z.string().min(1).max(1000).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    effect: z.enum(["read", "write", "observe", "external", "execute"]),
+    scope: z.enum(["filesystem", "project", "conversation", "global"]),
+    target: z.union([
+      z.object({ kind: z.literal("permission"), id }).strict(),
+      z.object({ kind: z.literal("command"), id }).strict(),
+      z
+        .object({
+          kind: z.enum(["service-method", "service-event"]),
+          contract: id,
+          operation: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,63}$/),
+        })
+        .strict(),
+    ]),
+  })
+  .strict();
 export const declarationsSchema = z
   .object({
     provides: z
       .object({
+        access: z.array(accessDefinitionSchema).max(100).optional(),
         capabilities: z.array(capabilitySchema).max(30).optional(),
         providers: z.array(providerSchema).max(30).optional(),
         permissions: z
@@ -137,6 +168,18 @@ export const declarationsSchema = z
       .optional(),
     consumes: z
       .object({
+        access: z
+          .array(
+            z
+              .object({
+                id,
+                reason: z.string().min(1).max(1000),
+                optional: z.boolean().optional(),
+              })
+              .strict(),
+          )
+          .max(100)
+          .optional(),
         capabilities: z
           .array(ref.extend({ reason: z.string().min(1).max(1000) }).strict())
           .max(100)

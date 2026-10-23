@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -149,8 +149,11 @@ if (
           execFileSync("git", ["-C", directory, ...args], {
             encoding: "utf8",
           }).trim();
+      const repository = git(["remote"]).split("\n").includes("origin")
+        ? git(["remote", "get-url", "origin"])
+        : `local:${relative(workspace, git(["rev-parse", "--show-toplevel"])).replaceAll("\\", "/")}`;
       const source = {
-        repository: git(["remote", "get-url", "origin"]),
+        repository,
         commit: git(["rev-parse", "HEAD"]),
         dirty: !!git(["status", "--porcelain"]),
       };

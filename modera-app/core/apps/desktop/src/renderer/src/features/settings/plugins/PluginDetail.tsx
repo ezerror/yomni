@@ -13,6 +13,7 @@ interface Props {
   projectId: string;
   sessionId?: string | undefined;
   item: PluginStatus;
+  installed: readonly PluginStatus[];
   enabled: boolean;
   busy: boolean;
   scope: "global" | "project";
@@ -27,6 +28,7 @@ export function PluginDetail({
   projectId,
   sessionId,
   item,
+  installed,
   enabled,
   busy,
   scope,
@@ -43,6 +45,8 @@ export function PluginDetail({
     <div className="extension-detail">
       <PluginPresentation
         manifest={item.manifest}
+        status={item}
+        installed={installed}
         onBack={onBack}
         actions={
           <>

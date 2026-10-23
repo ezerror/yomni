@@ -500,6 +500,34 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       throw new Error("插件与当前 Modera 不兼容：不支持权限 " + permission);
   if (parsed.declarations) {
     const own = parsed.declarations.provides;
+    const access = own?.access ?? [];
+    if (new Set(access.map((entry) => entry.id)).size !== access.length)
+      throw new Error("Duplicate access declaration");
+    for (const entry of access) {
+      const target = entry.target;
+      if (!entry.id.startsWith(parsed.id + "."))
+        throw new Error("Access namespace is not owned by plugin");
+      if (
+        target.kind === "command" &&
+        !own?.commands?.some((command) => command.id === target.id)
+      )
+        throw new Error("Access target command is not provided by plugin");
+      if (
+        target.kind === "permission" &&
+        !own?.permissions?.some((permission) => permission.id === target.id)
+      )
+        throw new Error("Access target permission is not provided by plugin");
+      if (
+        (target.kind === "service-method" || target.kind === "service-event") &&
+        !Object.values(parsed.provides ?? {}).some(
+          (service) => service.contract === target.contract,
+        )
+      )
+        throw new Error("Access target service is not provided by plugin");
+    }
+    const usedAccess = parsed.declarations.consumes?.access ?? [];
+    if (new Set(usedAccess.map((entry) => entry.id)).size !== usedAccess.length)
+      throw new Error("Duplicate access use");
     const ids = new Set((own?.permissions ?? []).map((p) => p.id));
     if (ids.size !== (own?.permissions?.length ?? 0))
       throw new Error("Duplicate permission declaration");
