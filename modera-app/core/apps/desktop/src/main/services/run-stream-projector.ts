@@ -156,6 +156,18 @@ export class RunStreamProjector {
         name: event.call.name,
         call: event.call,
       });
+    } else if (event.type === "tool-input-delta") {
+      await this.publish({
+        type: "tool.input.delta",
+        sessionId: this.sessionId,
+        runId: this.runId,
+        toolCallId: event.id,
+        name: event.name,
+        deltaLength: event.delta.length,
+        ...(event.reset ? { reset: true } : {}),
+        ...(event.preview ? { preview: event.preview } : {}),
+      });
+      return false;
     } else if (event.type === "message-phase") {
       this.phaseValue = event.phase;
       await this.publish({

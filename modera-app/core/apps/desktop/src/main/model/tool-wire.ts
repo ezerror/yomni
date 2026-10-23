@@ -149,18 +149,33 @@ export class ToolArguments {
   }
   private readonly calls = new Map<
     number,
-    { id: string; name: string; json: string }
+    { id: string; name: string; json: string; pending: string }
   >();
   add(index: number, id = "", name = "", fragment = ""): void {
     if (!Number.isInteger(index) || index < 0 || index >= 16)
       throw new Error("Too many tool calls");
-    const item = this.calls.get(index) ?? { id: "", name: "", json: "" };
+    const item = this.calls.get(index) ?? {
+      id: "",
+      name: "",
+      json: "",
+      pending: "",
+    };
     if (id) item.id = id;
     if (name) item.name = name;
     item.json += fragment;
+    item.pending += fragment;
     if (item.json.length > 128_000)
       throw new Error("Tool arguments exceeded limit");
     this.calls.set(index, item);
+  }
+  drainProgress() {
+    const progress: { id: string; name: string; delta: string }[] = [];
+    for (const item of this.calls.values()) {
+      if (!item.id || !item.name || !item.pending) continue;
+      progress.push({ id: item.id, name: item.name, delta: item.pending });
+      item.pending = "";
+    }
+    return progress;
   }
   finish() {
     return [...this.calls.entries()]

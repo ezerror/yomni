@@ -28,6 +28,14 @@ export type ModelStreamEvent =
   | { readonly type: "text-delta"; readonly text: string }
   | { readonly type: "thinking-delta"; readonly text: string }
   | {
+      readonly type: "tool-input-delta";
+      readonly id: string;
+      readonly name: string;
+      readonly delta: string;
+      readonly reset?: boolean;
+      readonly preview?: import("./plugins").ToolInputPreview;
+    }
+  | {
       readonly type: "tool-call";
       readonly id: string;
       readonly name: string;
@@ -40,6 +48,11 @@ export type ModelStreamEvent =
     };
 
 export interface ModelRequest {
+  /** Ephemeral tool progress, scoped to this run and delivered by the host. */
+  readonly reportToolProgress?: (
+    toolCallId: string,
+    message: string,
+  ) => Promise<void>;
   readonly workspaceGuard?: "ask" | "allow";
   readonly recovery?: RecoveryBudgetPort;
   readonly contextCheckpoint?: ContextCheckpoint;
@@ -127,6 +140,10 @@ export type RecoveryKind = "transport" | "context" | "continuation";
 /** Host retains permission enforcement, approval and result ownership. */
 export interface AgentToolExecutor {
   definitions(context?: ToolContext): readonly ToolDefinition[];
+  observeToolInput?(
+    call: { id: string; name: string; delta: string; reset?: boolean },
+    context: ToolContext,
+  ): Promise<import("./plugins").ToolInputPreview | undefined>;
   title(name: string): string;
   execute(
     call: ToolCall,

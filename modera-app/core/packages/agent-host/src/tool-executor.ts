@@ -170,6 +170,33 @@ export class ToolExecutor implements AgentToolExecutor {
     );
   }
 
+  async observeToolInput(
+    call: { id: string; name: string; delta: string; reset?: boolean },
+    context: ToolContext,
+  ) {
+    const tool = this.registry.get(
+      this.registry.resolveName(call.name) ?? call.name,
+    );
+    if (!tool) return undefined;
+    try {
+      if (call.reset) {
+        tool.contribution.clearInputPreview?.({
+          ...context,
+          toolCallId: call.id,
+        });
+        return undefined;
+      }
+      if (!tool.contribution.observeInputDelta) return undefined;
+      return await tool.contribution.observeInputDelta(call.delta, {
+        ...context,
+        toolCallId: call.id,
+      });
+    } catch {
+      // Presentation cannot interrupt model generation or tool execution.
+      return undefined;
+    }
+  }
+
   async execute(
     call: ToolCall,
     context: ToolContext,
@@ -423,6 +450,11 @@ export class ToolExecutor implements AgentToolExecutor {
         }),
       );
     } finally {
+      try {
+        this.registry.get(call.name)?.contribution.clearInputPreview?.(context);
+      } catch {
+        // Preview cleanup cannot alter the tool result.
+      }
       this.active.delete(key);
       prepared?.dispose?.();
     }

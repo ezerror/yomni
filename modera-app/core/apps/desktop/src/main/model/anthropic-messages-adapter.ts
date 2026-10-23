@@ -113,6 +113,7 @@ export class AnthropicMessagesAdapter implements ModelAdapter {
     let textSeen = false;
     let thinkingSeen = false;
     const calls = new ToolArguments();
+    let lastToolProgressAt = Number.NEGATIVE_INFINITY;
     const blocks = new Map<number, Record<string, unknown>>();
     try {
       while (true) {
@@ -177,6 +178,8 @@ export class AnthropicMessagesAdapter implements ModelAdapter {
                   ...(usage ? { usage } : {}),
                 },
               );
+            for (const call of calls.drainProgress())
+              yield { type: "tool-input-delta", ...call };
             const finished = calls.finish();
             for (const call of finished) {
               for (const block of blocks.values())
@@ -210,6 +213,14 @@ export class AnthropicMessagesAdapter implements ModelAdapter {
             const block = blocks.get(event.index);
             if (event.delta?.partial_json)
               calls.add(event.index, "", "", event.delta.partial_json);
+            if (
+              calls.hasCalls &&
+              performance.now() - lastToolProgressAt >= 500
+            ) {
+              for (const call of calls.drainProgress())
+                yield { type: "tool-input-delta", ...call };
+              lastToolProgressAt = performance.now();
+            }
             if (block)
               for (const key of ["text", "thinking", "signature"] as const) {
                 if (event.delta?.[key])

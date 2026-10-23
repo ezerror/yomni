@@ -547,6 +547,29 @@ export class AgentContributions implements PluginRuntimeExtension {
       )
         throw new Error("Undeclared tool permission");
       const wrapped: ToolContribution = {
+        ...(tool.observeInputDelta
+          ? {
+              observeInputDelta: (delta, context) => {
+                if (
+                  !this.isAvailable(id, context.projectId) ||
+                  controller.signal.aborted
+                )
+                  return undefined;
+                return tool.observeInputDelta!(delta, {
+                  ...context,
+                  signal: AbortSignal.any([context.signal, controller.signal]),
+                });
+              },
+            }
+          : {}),
+        ...(tool.clearInputPreview
+          ? {
+              clearInputPreview: (context) => {
+                if (!controller.signal.aborted)
+                  tool.clearInputPreview!(context);
+              },
+            }
+          : {}),
         ...(tool.hasWorkspaceEffects
           ? {
               hasWorkspaceEffects: (

@@ -119,7 +119,7 @@ describe("AnthropicMessagesAdapter", () => {
     await expect(drain()).rejects.toThrow("overloaded");
   });
 
-  it("classifies complete but uncommitted tool calls without exposing them", async () => {
+  it("exposes presentation progress without executing an uncommitted tool call", async () => {
     vi.stubGlobal(
       "fetch",
       async () =>
@@ -150,6 +150,13 @@ describe("AnthropicMessagesAdapter", () => {
     await expect(drain()).rejects.toEqual(
       expect.objectContaining({ state: "tool-calls-complete" }),
     );
-    expect(events).toEqual([]);
+    expect(events).toEqual([
+      {
+        type: "tool-input-delta",
+        id: "call",
+        name: "write",
+        delta: '{"path":"a"}',
+      },
+    ]);
   });
 });

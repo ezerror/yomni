@@ -405,6 +405,28 @@
   min-height: 96px;
   padding: 8px 3px;
 }
+.tool-streaming-preview {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--mu-muted);
+}
+.tool-streaming-preview p {
+  margin: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-streaming-preview pre {
+  max-height: 240px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font:
+    11px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  color: var(--mu-ink);
+}
 .tool-live-stage strong {
   font-size: 12px;
   color: light-dark(#4a5a72, var(--text-secondary));

@@ -208,8 +208,17 @@ export interface ToolDefinition {
   readonly inputSchema: Readonly<Record<string, unknown>>;
   readonly requiredPermissions: readonly PluginPermission[];
 }
+/** Optional, non-executable presentation of arguments still being generated. */
+export interface ToolInputPreview {
+  readonly path?: string;
+  readonly text?: string;
+  readonly added?: number;
+  readonly removed?: number;
+}
 
 export interface ToolContext {
+  /** Optional execution progress; never changes tool results or permissions. */
+  readonly reportProgress?: (message: string) => Promise<void>;
   /** Currently available host tool versions, keyed by tool ID. */
   readonly toolVersions?: Readonly<Record<string, string>>;
   /** Current user message, bound by the runtime; never supplied through tool arguments. */
@@ -224,6 +233,12 @@ export interface ToolContext {
 }
 
 export interface ToolContribution {
+  /** Optional lightweight observer. Deltas are never executable tool input. */
+  observeInputDelta?(
+    delta: string,
+    context: ToolContext,
+  ): Promise<ToolInputPreview | undefined> | ToolInputPreview | undefined;
+  clearInputPreview?(context: ToolContext): void;
   /** Required only for workspaceEffects=input. Unknown/failed evaluations retain snapshots. */
   hasWorkspaceEffects?(input: unknown, context: ToolContext): boolean;
   /** Text instructions bypass JSON encoding; errors and retained-result envelopes remain JSON. */

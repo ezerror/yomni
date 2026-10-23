@@ -48,6 +48,25 @@ function harness(external = false, persistCheckpoint = true) {
 }
 
 describe("RunStreamProjector", () => {
+  it("publishes bounded presentation progress without persisting partial arguments", async () => {
+    const { projector, store, publish } = harness();
+    await projector.accept({
+      type: "tool-input-delta",
+      id: "call",
+      name: "filesystem_create",
+      delta: '{"path":"a.ts"',
+      preview: { path: "a.ts", added: 2 },
+    });
+    expect(publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "tool.input.delta",
+        toolCallId: "call",
+        deltaLength: 14,
+        preview: { path: "a.ts", added: 2 },
+      }),
+    );
+    expect(store.updateRunDraft).not.toHaveBeenCalled();
+  });
   it("compiled-run compaction cannot overwrite the native-history checkpoint", async () => {
     const { projector, store, publish } = harness(false, false);
     await projector.accept({

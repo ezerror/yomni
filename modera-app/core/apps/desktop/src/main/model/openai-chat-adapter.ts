@@ -123,6 +123,7 @@ export class OpenAiChatAdapter implements ModelAdapter {
     let textSeen = false;
     let thinkingSeen = false;
     const calls = new ToolArguments();
+    let lastToolProgressAt = Number.NEGATIVE_INFINITY;
     const decoder = new TextDecoder();
     const reader = response.body.getReader();
     try {
@@ -147,6 +148,8 @@ export class OpenAiChatAdapter implements ModelAdapter {
                   ...(usage ? { usage } : {}),
                 },
               );
+            for (const call of calls.drainProgress())
+              yield { type: "tool-input-delta", ...call };
             yield* calls.finish();
             yield usage ? { type: "completed", usage } : { type: "completed" };
             return;
@@ -169,6 +172,11 @@ export class OpenAiChatAdapter implements ModelAdapter {
               call.function?.name,
               call.function?.arguments,
             );
+          if (calls.hasCalls && performance.now() - lastToolProgressAt >= 500) {
+            for (const call of calls.drainProgress())
+              yield { type: "tool-input-delta", ...call };
+            lastToolProgressAt = performance.now();
+          }
         }
       }
       throw new Error("模型数据流意外结束，未收到完成事件");

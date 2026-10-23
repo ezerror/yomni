@@ -167,6 +167,23 @@ type RunEventPayload =
       readonly call: import("./session").ToolCall;
     }
   | {
+      readonly type: "tool.input.delta";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly toolCallId: string;
+      readonly name: string;
+      readonly deltaLength: number;
+      readonly reset?: boolean;
+      readonly preview?: import("./plugins").ToolInputPreview;
+    }
+  | {
+      readonly type: "tool.progress";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly toolCallId: string;
+      readonly message: string;
+    }
+  | {
       readonly type: "run.metrics";
       readonly sessionId: SessionId;
       readonly runId: RunId;

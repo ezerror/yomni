@@ -100,6 +100,7 @@ export class RunExecutionService {
       (event) => cliTools.accept(event),
       !context.compiled,
     );
+    const toolProgressAt = new Map<string, number>();
     let changes:
       | Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>>
       | undefined;
@@ -204,6 +205,19 @@ export class RunExecutionService {
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
+        reportToolProgress: async (toolCallId, message) => {
+          if (controller.signal.aborted) return;
+          const now = performance.now();
+          if (now - (toolProgressAt.get(toolCallId) ?? -Infinity) < 250) return;
+          toolProgressAt.set(toolCallId, now);
+          await this.events.publish({
+            type: "tool.progress",
+            sessionId: input.sessionId,
+            runId,
+            toolCallId,
+            message: message.slice(0, 160),
+          });
+        },
         ...(input.workspaceGuard
           ? { workspaceGuard: input.workspaceGuard }
           : {}),
@@ -219,6 +233,8 @@ export class RunExecutionService {
         signal: controller.signal,
       })) {
         if (await projection.accept(event)) break;
+        if (event.type === "tool-finished" && event.message.toolCallId)
+          toolProgressAt.delete(event.message.toolCallId);
         const active = this.registry.get(runId);
         if (
           active &&

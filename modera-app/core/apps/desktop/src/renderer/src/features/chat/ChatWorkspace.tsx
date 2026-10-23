@@ -2855,6 +2855,11 @@ export function ChatWorkspace({
                   !stream.toolCalls.length && (
                     <p className="waiting">{t("conversation.waiting")}</p>
                   )}
+                {detailRunning && stream.toolProgress.size > 0 && (
+                  <p className="waiting" role="status">
+                    {[...stream.toolProgress.values()].at(-1)}
+                  </p>
+                )}
                 {(error || stream.error) && (
                   <p role="alert" className="run-error">
                     {t("conversation.error")}：{error || stream.error}

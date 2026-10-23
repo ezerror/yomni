@@ -42,7 +42,6 @@ export function ToolCard({
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
   const presentation = definition?.presentation;
-  const target = toolTarget(call, message, presentation);
   const output = parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const status =
@@ -62,50 +61,69 @@ export function ToolCard({
             ? "已中断"
             : "Interrupted";
   const imageProgress = isImageGenerationCall(call) && state !== "done";
+  const streamingPreview =
+    call.input &&
+    typeof call.input === "object" &&
+    "__streamingPreview" in call.input
+      ? (call.input.__streamingPreview as {
+          path?: string;
+          text?: string;
+          added?: number;
+          removed?: number;
+        })
+      : undefined;
+  const target =
+    streamingPreview?.path ?? toolTarget(call, message, presentation);
   const fallback = imageProgress ? null : state === "failed" ? (
-      <div className="tool-failure">
-        <AlertCircle size={18} />
-        <div>
-          <strong>{status}</strong>
-          <p>{toolResult(message).preview}</p>
-        </div>
+    <div className="tool-failure">
+      <AlertCircle size={18} />
+      <div>
+        <strong>{status}</strong>
+        <p>{toolResult(message).preview}</p>
       </div>
-    ) : message ? (
-      <ToolOutput
-        name={call.name}
-        input={call.input}
-        value={output}
-        kind={presentation?.kind}
-        zh={zh}
-      />
-    ) : (
-      <div className={`tool-live-stage ${state}`} role="status">
-        <div className="tool-live-orbit">
-          <ToolIcon name={presentation?.icon ?? icon} size={24} />
-        </div>
-        <div>
-          <strong>
-            {state === "running"
-              ? presentation?.kind === "question"
-                ? zh
-                  ? "等待你的回答"
-                  : "Waiting for your answer"
-                : status
-              : status}
-          </strong>
-          <p>
-            {state === "running"
+    </div>
+  ) : streamingPreview ? (
+    <div className="tool-streaming-preview" role="status">
+      <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
+      {streamingPreview.path && <p>{streamingPreview.path}</p>}
+      {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
+    </div>
+  ) : message ? (
+    <ToolOutput
+      name={call.name}
+      input={call.input}
+      value={output}
+      kind={presentation?.kind}
+      zh={zh}
+    />
+  ) : (
+    <div className={`tool-live-stage ${state}`} role="status">
+      <div className="tool-live-orbit">
+        <ToolIcon name={presentation?.icon ?? icon} size={24} />
+      </div>
+      <div>
+        <strong>
+          {state === "running"
+            ? presentation?.kind === "question"
               ? zh
-                ? "工具仍在工作，结果返回后会自动更新"
-                : "Results will appear when the tool finishes"
-              : zh
-                ? "本次调用没有返回结果"
-                : "No result was returned"}
-          </p>
-        </div>
-        {state === "running" && <span className="tool-elapsed">…</span>}
+                ? "等待你的回答"
+                : "Waiting for your answer"
+              : status
+            : status}
+        </strong>
+        <p>
+          {state === "running"
+            ? zh
+              ? "工具仍在工作，结果返回后会自动更新"
+              : "Results will appear when the tool finishes"
+            : zh
+              ? "本次调用没有返回结果"
+              : "No result was returned"}
+        </p>
       </div>
-    );
+      {state === "running" && <span className="tool-elapsed">…</span>}
+    </div>
+  );
   return (
     <ToolExecution
       name={call.name}
@@ -118,7 +136,7 @@ export function ToolCard({
       tone={presentation?.tone ?? "slate"}
       icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}
-      input={call.input}
+      input={streamingPreview ? {} : call.input}
       output={output}
       open={open}
       onOpenChange={onToggle}

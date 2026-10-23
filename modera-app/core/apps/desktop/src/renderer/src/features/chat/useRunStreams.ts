@@ -17,6 +17,7 @@ export interface StreamState {
   readonly compaction?: "running" | "completed";
   readonly toolResults: ReadonlyMap<string, ChatMessage>;
   readonly toolCalls: readonly ToolCall[];
+  readonly toolProgress: ReadonlyMap<string, string>;
   readonly runId: RunId | null;
   readonly content: string;
   readonly thinking: string;
@@ -27,6 +28,7 @@ export interface StreamState {
 export const emptyStream: StreamState = {
   toolResults: new Map(),
   toolCalls: [],
+  toolProgress: new Map(),
   runId: null,
   content: "",
   thinking: "",
@@ -79,11 +81,66 @@ export function useRunStreams(onFinished: () => Promise<void>) {
               ],
             };
             break;
+          case "tool.input.delta": {
+            if (event.reset) {
+              next = {
+                ...current,
+                toolCalls: current.toolCalls.filter(
+                  (call) => call.id !== event.toolCallId,
+                ),
+              };
+              break;
+            }
+            const previousCall = current.toolCalls.find(
+              (call) => call.id === event.toolCallId,
+            );
+            const previousInput = previousCall?.input as
+              | {
+                  __streamingPreview?: {
+                    path?: string;
+                    text?: string;
+                    added?: number;
+                    removed?: number;
+                  };
+                }
+              | undefined;
+            const preview = event.preview ?? previousInput?.__streamingPreview;
+            const call: ToolCall = {
+              id: event.toolCallId,
+              name: event.name,
+              title: event.name,
+              input: { __streamingPreview: preview ?? {} },
+            };
+            next = {
+              ...current,
+              toolCalls: [
+                ...current.toolCalls.filter(
+                  (item) => item.id !== event.toolCallId,
+                ),
+                call,
+              ],
+            };
+            break;
+          }
           case "tool.finished":
             next = {
               ...current,
+              toolProgress: new Map(
+                [...current.toolProgress].filter(
+                  ([id]) => id !== event.message.toolCallId,
+                ),
+              ),
               toolResults: new Map(current.toolResults).set(
                 event.message.toolCallId!,
+                event.message,
+              ),
+            };
+            break;
+          case "tool.progress":
+            next = {
+              ...current,
+              toolProgress: new Map(current.toolProgress).set(
+                event.toolCallId,
                 event.message,
               ),
             };
@@ -121,6 +178,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
               thinking: "",
               toolCalls: [],
               toolResults: new Map(),
+              toolProgress: new Map(),
             };
             break;
           case "run.started":
