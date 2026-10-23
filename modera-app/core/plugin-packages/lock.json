@@ -70,11 +70,11 @@
       }
     },
     {
-      "sha256": "6d9b8390ab9c0fa7435b6ca094586383aafe07e21a8a179603ced08a9d354698",
-      "generation": "cdc8514628559f25c117b5f99ecfd7a8e090b355631dd5b02ae4165513a67c87",
+      "sha256": "449bb031bc0938c55f9b0da508f53f3b0457e84f38e0725ece0087c228462287",
+      "generation": "6d8e9ce2363b02d75eee80be3443d082e5069447da52d7bab363be4f32dd8894",
       "id": "pal.git",
       "version": "0.1.1",
-      "package": "pal.git-0.1.1-win32-x64-136-cdc851462855.pal.tgz",
+      "package": "pal.git-0.1.1-win32-x64-136-6d8e9ce2363b.pal.tgz",
       "packageName": "@pal-plugin/git",
       "platform": "win32",
       "arch": "x64",
@@ -82,7 +82,7 @@
       "directory": "git",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "82343723ceda4312fa694f2217317d85b839d9f7",
+        "commit": "4ab95488a1c446d501a37390a9dae99818afc01d",
         "dirty": false
       }
     },
