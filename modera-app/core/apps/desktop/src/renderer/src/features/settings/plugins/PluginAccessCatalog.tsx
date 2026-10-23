@@ -115,6 +115,9 @@ export function PluginAccessCatalog({
       <div className="plugin-access-meta">
         <span>{effectNames[row.effect]}</span>
         <span>{row.providerName}</span>
+        {row.commandVisibility === "private" && (
+          <span>{zh ? "插件内部命令" : "Plugin internal command"}</span>
+        )}
         {row.scope && <span>{scopes[row.scope]}</span>}
         {row.scope === "filesystem" && row.state === "active" && (
           <span>{zh ? "按已批准路径生效" : "Subject to approved paths"}</span>
@@ -206,8 +209,8 @@ export function PluginAccessCatalog({
         <details className="plugin-access-provided">
           <summary>
             {zh
-              ? `向其他插件提供 ${provided.length} 项能力`
-              : `Provides ${provided.length} operations to other plugins`}
+              ? `本插件声明 ${provided.length} 项能力和命令`
+              : `Declares ${provided.length} operations and commands`}
           </summary>
           <ul className="plugin-access-list">
             {provided.map((row) => renderRow(row, true))}

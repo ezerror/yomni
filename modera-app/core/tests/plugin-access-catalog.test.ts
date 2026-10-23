@@ -131,4 +131,69 @@ describe("plugin access catalogue", () => {
       "example.data.history.list",
     ]);
   });
+
+  it("lists every declared command while keeping internal commands out of the public catalog", () => {
+    const manifest: PluginManifest = {
+      ...provider,
+      declarations: {
+        provides: {
+          ...provider.declarations?.provides,
+          commands: [
+            {
+              id: "example.data.export",
+              title: "Export records",
+              visibility: "public",
+              requiredPermissions: [],
+              inputSchema: { type: "object" },
+            },
+            {
+              id: "example.data.cleanup",
+              title: "Clean up cache",
+              visibility: "private",
+              requiredPermissions: [],
+              inputSchema: { type: "object" },
+            },
+          ],
+        },
+      },
+    };
+    const result = collectPluginAccess(
+      manifest,
+      [status(manifest)],
+      status(manifest),
+    );
+    expect(result.provided.map((row) => row.id)).toEqual([
+      "example.data.history.list",
+      "example.data.export",
+      "example.data.cleanup",
+    ]);
+    expect(result.catalog.some((row) => row.id === "example.data.export")).toBe(
+      true,
+    );
+    expect(
+      result.catalog.some((row) => row.id === "example.data.cleanup"),
+    ).toBe(false);
+    expect(
+      result.provided.find((row) => row.id === "example.data.cleanup"),
+    ).toMatchObject({
+      effect: "unspecified",
+      commandVisibility: "private",
+    });
+    const requester: PluginManifest = {
+      ...consumer,
+      declarations: {
+        consumes: {
+          commands: [{ id: "example.data.export", reason: "Export records" }],
+        },
+      },
+    };
+    const requested = collectPluginAccess(
+      requester,
+      [status(manifest)],
+      status(requester),
+    );
+    expect(
+      requested.catalog.find((row) => row.id === "example.data.export")?.state,
+    ).toBe("provider-ready");
+  });
 });

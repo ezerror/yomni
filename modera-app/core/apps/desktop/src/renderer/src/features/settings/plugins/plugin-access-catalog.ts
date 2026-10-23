@@ -28,6 +28,7 @@ export interface AccessRow {
   readonly requested: boolean;
   readonly state: AccessState;
   readonly technicalTarget?: string | undefined;
+  readonly commandVisibility?: "public" | "private" | undefined;
 }
 
 interface PublishedAccess {
@@ -267,13 +268,47 @@ export function collectPluginAccess(
       technicalTarget: requirement.contract,
     });
   }
+  const describedCommands = new Set(
+    published.flatMap((entry) =>
+      entry.definition.target.kind === "command"
+        ? [entry.definition.id, entry.definition.target.id]
+        : [entry.definition.id],
+    ),
+  );
+  const registeredCommands: AccessRow[] = [...manifests.values()].flatMap(
+    ({ manifest: source, status }) =>
+      (source.declarations?.provides?.commands ?? [])
+        .filter((command) => !describedCommands.has(command.id))
+        .map((command) => ({
+          id: command.id,
+          title: command.title,
+          description: locale.startsWith("zh")
+            ? "已注册此命令，尚未声明具体数据效果。"
+            : "Registered command without a declared data effect.",
+          effect: "unspecified" as const,
+          providerId: source.id,
+          providerName: source.name,
+          requested: false,
+          state: "not-requested" as const,
+          technicalTarget: command.id,
+          commandVisibility: command.visibility ?? "private",
+        })),
+  );
   return {
     requested: [...rows.values()],
-    catalog: published.map(
-      (entry) => rows.get(entry.definition.id) ?? toRow(entry, false),
-    ),
-    provided: published
-      .filter((entry) => entry.providerId === manifest.id)
-      .map((entry) => toRow(entry, false)),
+    catalog: [
+      ...published.map(
+        (entry) => rows.get(entry.definition.id) ?? toRow(entry, false),
+      ),
+      ...registeredCommands
+        .filter((row) => row.commandVisibility === "public")
+        .map((row) => rows.get(row.id) ?? row),
+    ],
+    provided: [
+      ...published
+        .filter((entry) => entry.providerId === manifest.id)
+        .map((entry) => toRow(entry, false)),
+      ...registeredCommands.filter((row) => row.providerId === manifest.id),
+    ],
   };
 }
