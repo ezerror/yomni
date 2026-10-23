@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
+import { x } from "tar";
 import { ToolRegistry } from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
@@ -233,6 +234,21 @@ it("keeps locally imported packages out of the registry catalog", async () => {
   expect(snapshot.entries).toEqual([]);
   expect(snapshot.error).toBeUndefined();
   expect(f.registry.requests.length).toBe(requests);
+}, 30_000);
+it("explains when a package conflicts with an existing folder installation", async () => {
+  const item = npmFixture("example.directory");
+  const f = await setup([]);
+  const archive = join(f.root, "selected.tgz");
+  const directory = join(f.root, "directory");
+  await writeFile(archive, item.bytes);
+  await mkdir(directory);
+  await x({ file: archive, cwd: directory, strip: 1 });
+  await f.plugins.importDirectory(directory);
+
+  await expect(f.market.importFile(archive)).rejects.toMatchObject({
+    code: "CONFLICT",
+    source: "plugin-install-directory",
+  });
 }, 30_000);
 it.each([
   ["1.0.0-beta.2", "1.0.0-beta.10", -1],

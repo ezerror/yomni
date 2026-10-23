@@ -24,6 +24,7 @@ import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
+import { PluginOperationNotice } from "./PluginOperationNotice";
 import { SettingsPage } from "@modera/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import {
@@ -116,11 +117,8 @@ function InstalledPluginsPage({
   const [scope, setScope] = useState<"global" | "project">(
     projectId === "independent" && !sessionId ? "global" : "project",
   );
-  const { snapshot, mcp, busy, error, perform } = usePluginSettings(
-    projectId,
-    sessionId,
-    scope,
-  );
+  const { snapshot, mcp, busy, errorCause, clearError, perform } =
+    usePluginSettings(projectId, sessionId, scope);
   const configurationScope = {
     projectId: scope === "global" ? null : projectId,
     ...(sessionId ? { sessionId } : {}),
@@ -312,12 +310,17 @@ function InstalledPluginsPage({
         ) : undefined
       }
     >
+      <PluginOperationNotice
+        cause={errorCause}
+        locale={i18n.language}
+        onClose={clearError}
+      />
       {localInstallPlan && (
         <PluginInstallDialog
           installed={snapshot.plugins}
           plan={localInstallPlan}
           busy={busy}
-          error={error}
+          error=""
           onCancel={() => {
             void pluginMarketApi
               .discardInstallPlan(localInstallPlan.token)
@@ -611,11 +614,6 @@ function InstalledPluginsPage({
             })
           }
         />
-      )}
-      {error && !uninstallId && (
-        <p role="alert" className="extension-error">
-          {error}
-        </p>
       )}
       <div className="extension-scope">
         <span>

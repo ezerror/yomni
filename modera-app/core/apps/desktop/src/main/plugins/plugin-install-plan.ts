@@ -6,6 +6,7 @@ import type {
   ServiceBindings,
 } from "@modera/contracts";
 import { hostCompatibilityIssues } from "@modera/contracts";
+import { HostError } from "../infrastructure/host-error";
 
 export interface InstalledCandidate {
   manifest: PluginManifest;
@@ -79,8 +80,11 @@ export function resolveInstallPlan(
     )
       throw new Error(`Dependency publisher changed: ${id}`);
     if (entry && current && !current.bundled && !current.digest)
-      throw new Error(
-        `同名插件已由目录导入安装，请先在已安装列表中移除后再试 / A directory import cannot be replaced by a market package: ${id}`,
+      throw new HostError(
+        "CONFLICT",
+        "plugin-install-directory",
+        `A directory import cannot be replaced by a market package: ${id}`,
+        false,
       );
     const reuse =
       !!current &&

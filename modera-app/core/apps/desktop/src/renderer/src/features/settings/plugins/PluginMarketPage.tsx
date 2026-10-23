@@ -12,7 +12,6 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
-  operationErrorDetail,
   type PluginMarketSnapshot,
   type PluginMarketEntry,
   type PluginPackageRecord,
@@ -23,6 +22,7 @@ import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginInstallDialog } from "./PluginInstallDialog";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
+import { PluginOperationNotice } from "./PluginOperationNotice";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
   Button,
@@ -56,7 +56,8 @@ export function PluginMarketPage({
   const {
     snapshot: installed,
     busy,
-    error,
+    errorCause,
+    clearError,
     perform,
   } = usePluginSettings(projectId);
   const [catalog, setCatalog] = useState<PluginMarketSnapshot>();
@@ -131,11 +132,7 @@ export function PluginMarketPage({
       failed: zh ? "安装失败，可重试" : "Failed; retry",
     };
     return (
-      <div
-        className="market-install-progress"
-        role="status"
-        title={progress.error}
-      >
+      <div className="market-install-progress" role="status">
         <span>
           {labels[progress.phase]}
           {progress.phase === "downloading"
@@ -148,9 +145,6 @@ export function PluginMarketPage({
             value={progress.phase === "queued" ? 0 : progress.received}
             aria-label={labels[progress.phase]}
           />
-        )}
-        {progress.error && (
-          <span className="market-install-error">{progress.error}</span>
         )}
       </div>
     );
@@ -392,12 +386,21 @@ export function PluginMarketPage({
         ) : undefined
       }
     >
+      <PluginOperationNotice
+        cause={errorCause ?? (failure || null)}
+        locale={i18n.language}
+        onClose={() => {
+          clearError();
+          setFailure("");
+        }}
+        onViewInstalled={() => onInstalled()}
+      />
       {installPlan && (
         <PluginInstallDialog
           installed={installed.plugins}
           plan={installPlan}
           busy={busy || !!installingId}
-          error={error}
+          error=""
           onCancel={() => {
             void pluginMarketApi
               .discardInstallPlan(installPlan.token)
@@ -414,7 +417,7 @@ export function PluginMarketPage({
             key={item.manifest.id}
             item={item}
             busy={busy}
-            error={error}
+            error=""
             onCancel={() => setUninstallId(undefined)}
             onConfirm={() =>
               void perform(async () => {
@@ -425,27 +428,11 @@ export function PluginMarketPage({
             }
           />
         ))}
-      {(failure || error || catalog?.error) && (
+      {catalog?.error && (
         <DialogNotice tone="error">
-          {(failure || error ? operationErrorDetail(failure || error) : "") ||
-            (zh
-              ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
-              : "Some npm packages are unavailable. Refresh to retry. Installed plugins remain available.")}
-          {!failure && !error && catalog?.error && (
-            <details>
-              <summary>{zh ? "技术详情" : "Technical details"}</summary>
-              <pre
-                style={{
-                  maxHeight: 180,
-                  overflow: "auto",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {catalog.error}
-              </pre>
-            </details>
-          )}
+          {zh
+            ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
+            : "Some npm packages are unavailable. Refresh to retry. Installed plugins remain available."}
         </DialogNotice>
       )}
       {notice && (
@@ -514,11 +501,6 @@ export function PluginMarketPage({
             </div>
           </FormItem>
         </Form>
-        {error && (
-          <DialogNotice tone="error">
-            {operationErrorDetail(error)}
-          </DialogNotice>
-        )}
       </Dialog>
       {updates && !selected && (
         <div className="market-management">

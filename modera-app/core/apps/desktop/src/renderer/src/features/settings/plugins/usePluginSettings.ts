@@ -23,7 +23,8 @@ export function usePluginSettings(
     readonly TranslationContribution[]
   >([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errorCause, setErrorCause] = useState<unknown>(null);
+  const clearError = () => setErrorCause(null);
   const revision = useRef(0);
   const refresh = useCallback(
     async (rescan = false) => {
@@ -50,7 +51,7 @@ export function usePluginSettings(
   useEffect(() => {
     // Entering plugin settings is an explicit catalog inspection. Ordinary UI
     // invalidations below read the committed snapshot without rescanning disk.
-    void refresh(true).catch((cause: unknown) => setError(String(cause)));
+    void refresh(true).catch(setErrorCause);
     return () => {
       revision.current++;
     };
@@ -59,7 +60,7 @@ export function usePluginSettings(
     () =>
       window.modera.plugins.onUiChanged((event) => {
         if (!event.sessionId || event.sessionId === sessionId)
-          void refresh().catch((cause: unknown) => setError(String(cause)));
+          void refresh().catch(setErrorCause);
       }),
     [refresh, sessionId],
   );
@@ -78,13 +79,13 @@ export function usePluginSettings(
     onError?: (cause: unknown) => void,
   ): Promise<void> {
     setBusy(true);
-    setError("");
+    clearError();
     try {
       await action();
       await refresh();
     } catch (cause) {
       if (onError) onError(cause);
-      else setError(String(cause));
+      else setErrorCause(cause);
     } finally {
       setBusy(false);
     }
@@ -105,5 +106,12 @@ export function usePluginSettings(
     }),
     [snapshot, language.language],
   );
-  return { snapshot: localized, mcp, busy, error, perform };
+  return {
+    snapshot: localized,
+    mcp,
+    busy,
+    errorCause,
+    clearError,
+    perform,
+  };
 }

@@ -245,6 +245,7 @@ export class PluginMarket {
     cause: unknown,
     message = "插件安装失败 / Plugin installation failed",
   ) {
+    if (cause instanceof HostError) return cause;
     console.error("[PluginMarket]", cause);
     return new HostError("INVALID_STATE", "plugin-install", message, false);
   }
