@@ -271,21 +271,40 @@
   color: #ec8990;
 }
 .turn-change-indicator-files {
-  max-width: 360px;
+  max-height: min(320px, calc(100vh - 100px));
+  overflow-y: auto;
   font-size: 12px;
 }
-.turn-change-indicator-files > div {
+.turn-change-indicator-file {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 2px 0;
+  padding: 5px 0;
 }
-.turn-change-indicator-files span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.turn-change-indicator-file > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.turn-change-indicator-files small {
+.turn-change-indicator-file small {
   display: inline-flex;
+  flex: none;
   gap: 5px;
+}
+.turn-change-indicator-popover.mu-popover-morph {
+  width: min(360px, calc(100vw - 16px));
+  padding: 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 12px;
+  background: var(--mu-page);
+  color: var(--mu-ink);
+  box-shadow: 0 10px 28px #00000020;
+}
+.turn-change-indicator-card {
+  padding: 7px 11px;
+}
+.turn-change-indicator-expand {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 3px;
+  color: var(--mu-muted);
 }

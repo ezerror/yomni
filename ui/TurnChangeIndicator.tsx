@@ -1,7 +1,5 @@
-import React from "react";
-import { Button } from "@pal/ui";
-import { Tooltip } from "@pal/ui/tooltip";
-import { useUi } from "@pal/ui/provider";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, PopoverMorph } from "@pal/ui";
 import type { PluginToolRendererProps } from "@pal/contracts";
 
 type IndicatorData = {
@@ -15,54 +13,119 @@ type IndicatorData = {
 };
 
 export function TurnChangeIndicator(props: PluginToolRendererProps) {
-  const { theme } = useUi();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const [cardOpen, setCardOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(8);
   const data = props.data as IndicatorData;
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    setVisibleCount(8);
+    setCardOpen(false);
+  }, [data.runId]);
   if (!data.runId || !data.files?.length) return null;
   const chinese = props.locale === "zh";
   const pending = new Set(data.pendingPaths ?? []);
-  const open = () => void props.act?.("open", data.runId);
-  const detail = (
-    <div className="turn-change-indicator-files">
-      {data.files.slice(0, 8).map((file) => (
-        <div key={file.path}>
-          <span>
-            {file.path}
-            {pending.has(file.path)
-              ? chinese
-                ? " · 生成中"
-                : " · generating"
-              : ""}
-          </span>
-          <small>
-            <span className="added">+{file.added}</span>
-            <span className="removed">−{file.removed}</span>
-          </small>
-        </div>
-      ))}
-      {data.files.length > 8 && <div>…</div>}
-    </div>
-  );
+  const cancelClose = () => clearTimeout(closeTimer.current);
+  const show = () => {
+    cancelClose();
+    setCardOpen(true);
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setCardOpen(false), 180);
+  };
+  const open = () => {
+    setCardOpen(false);
+    void props.act?.("open", data.runId);
+  };
+  const visible = data.files.slice(0, visibleCount);
   return (
-    <Tooltip content={detail} theme={theme === "light" ? "dark" : "light"}>
+    <>
       <Button
+        ref={anchor}
         variant="ghost"
         size="small"
         className="turn-change-indicator"
-        onClick={() => void open()}
+        onClick={open}
+        onMouseEnter={show}
+        onMouseLeave={scheduleClose}
+        onFocus={show}
+        onBlur={scheduleClose}
         aria-label={
-          chinese
-            ? "查看本轮已记录的改动"
-            : "View recorded changes in this turn"
+          chinese ? "打开本轮变更审查" : "Open this turn's change review"
         }
       >
         <span>
           {chinese
-            ? `${data.files.length} 个文件${pending.size ? "预计改动" : "已改动"}`
-            : `${data.files.length} files ${pending.size ? "being edited" : "changed"}`}
+            ? `${data.files.length} 个文件已更改`
+            : `${data.files.length} files changed`}
         </span>
         <span className="added">+{data.added ?? 0}</span>
         <span className="removed">−{data.removed ?? 0}</span>
       </Button>
-    </Tooltip>
+      <PopoverMorph
+        open={cardOpen}
+        onOpenChange={setCardOpen}
+        anchor={anchor.current}
+        align="start"
+        placement="above-start"
+        className="turn-change-indicator-popover"
+      >
+        <div
+          className="turn-change-indicator-card"
+          role="region"
+          aria-label={chinese ? "本轮更改文件" : "Changed files in this turn"}
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+          onFocus={cancelClose}
+          onBlur={scheduleClose}
+        >
+          <div className="turn-change-indicator-files">
+            {visible.map((file) => (
+              <div key={file.path} className="turn-change-indicator-file">
+                <span>
+                  {file.path}
+                  {pending.has(file.path)
+                    ? chinese
+                      ? " · 生成中"
+                      : " · generating"
+                    : ""}
+                </span>
+                <small>
+                  <span className="added">+{file.added}</span>
+                  <span className="removed">−{file.removed}</span>
+                </small>
+              </div>
+            ))}
+          </div>
+          {data.files.length > 8 && (
+            <Button
+              variant="ghost"
+              size="small"
+              className="turn-change-indicator-expand"
+              onClick={() =>
+                setVisibleCount((count) =>
+                  count >= data.files.length
+                    ? 8
+                    : Math.min(data.files.length, count + 40),
+                )
+              }
+              aria-expanded={visibleCount > 8}
+            >
+              {visibleCount >= data.files.length
+                ? chinese
+                  ? "收起"
+                  : "Show less"
+                : chinese
+                  ? `显示更多（剩余 ${data.files.length - visibleCount} 个）`
+                  : `Show more (${data.files.length - visibleCount} remaining)`}
+            </Button>
+          )}
+        </div>
+      </PopoverMorph>
+    </>
   );
 }
