@@ -209,16 +209,16 @@
       "id": "pal.session-track",
       "version": "0.1.0",
       "directory": "session-track",
-      "package": "pal.session-track-0.1.0-win32-x64-136-285f8c87cf1d.pal.tgz",
+      "package": "pal.session-track-0.1.0-win32-x64-136-fc37354997fe.pal.tgz",
       "packageName": "@pal-plugin/session-track",
-      "sha256": "8ab705ddc94edd5e9de7822bf7a01c72ce66938c0d7c7d891f817d1bce2e5bed",
-      "generation": "285f8c87cf1d086802a7936d38a8bd0864054f2557ac92928cd76ce8fe6f4ed4",
+      "sha256": "06376a886d0993ed9cd790bbfcad2cfb08d744b214a2823b5811c473242f6186",
+      "generation": "fc37354997fe9623465411c9888d7ceee08e59ed026f49e73bc3c0cb732ee161",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "local:../plugins/pal-session-track",
-        "commit": "0a06da76a322e787d06f876cfb31b14a23aa024f",
+        "commit": "4fcd5c321962ab3640eb1be638461dad353d038a",
         "dirty": false
       }
     },
