@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { mcpConfigInput, validateMcpConfig } from "./mcp-config";
 import { randomUUID } from "node:crypto";
 import type {
   McpServerConfig,
@@ -18,6 +20,8 @@ export class McpService {
   private readonly connections = new Map<string, McpConnection>();
   private readonly leases = new Map<string, McpConnectionLease>();
   private readonly states = new Map<string, McpServerStatus>();
+  private readonly invalidConfigs = new Map<string, McpServerStatus>();
+  private closing = false;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly managedIds = new Set<string>();
   constructor(
@@ -51,12 +55,13 @@ export class McpService {
   ): Promise<readonly McpServerStatus[]> {
     await this.configuration.refresh(scope.projectId, scope.sessionId);
     const configs = await this.readConfigs();
-    return configs.map((config) => ({
-      ...(this.states.get(config.id) ?? {
-        ...config,
-        state: "disconnected",
-        tools: [],
-      }),
+    return [...configs, ...this.invalidConfigs.values()].map((config) => ({
+      ...(this.invalidConfigs.get(config.id) ??
+        this.states.get(config.id) ?? {
+          ...config,
+          state: "disconnected",
+          tools: [],
+        }),
       enabled: this.configuration.setting(
         "mcp",
         config.id,
@@ -82,25 +87,51 @@ export class McpService {
   }
   save(
     input: Omit<McpServerConfig, "id"> & {
-      id?: string;
+      id?: string | undefined;
     },
   ): Promise<void> {
     return this.serialize(async () => {
+      const { id: requestedId, ...raw } = input;
+      const validated = validateMcpConfig(raw);
       const config = this.configuration;
-      const id = input.id ?? randomUUID();
+      const id = requestedId ?? randomUUID();
       await config.refresh(null);
       await editCompositionLayer(config.file, (document) => {
         const keys = ["profiles", config.profile, "mcp", id];
-        document.setIn([...keys, "name"], input.name);
-        document.setIn([...keys, "url"], input.url);
-        if (input.enabled !== undefined)
-          document.setIn([...keys, "enabled"], input.enabled);
-        else if (!input.id) document.setIn([...keys, "enabled"], false);
+        const previousEnabled = document.getIn([...keys, "enabled"]);
+        document.setIn(keys, {
+          ...Object.fromEntries(
+            Object.entries(validated).filter(
+              ([, value]) => value !== undefined,
+            ),
+          ),
+          enabled:
+            input.enabled !== undefined
+              ? input.enabled
+              : typeof previousEnabled === "boolean" || previousEnabled === null
+                ? previousEnabled
+                : false,
+        });
       });
       await this.stop(id);
       await config.refresh(null);
-      return;
+      // Reconnect after leaving the mutation queue to avoid recursive queue deadlock.
+    }).then(() => this.refreshConfiguration());
+  }
+  async importConfigs(inputs: readonly Omit<McpServerConfig, "id">[]) {
+    const values = inputs.map((input) => validateMcpConfig(input));
+    await this.serialize(async () => {
+      await this.configuration.refresh(null);
+      await editCompositionLayer(this.configuration.file, (document) => {
+        for (const value of values)
+          document.setIn(
+            ["profiles", this.configuration.profile, "mcp", randomUUID()],
+            { ...value, enabled: value.enabled ?? false },
+          );
+      });
+      await this.configuration.refresh(null);
     });
+    await this.refreshConfiguration();
   }
   connect(
     id: string,
@@ -108,8 +139,29 @@ export class McpService {
     persistEnabled = true,
   ): Promise<void> {
     return this.serialize(async () => {
+      if (this.closing)
+        throw new HostError(
+          "CONNECTION_FAILED",
+          "mcp",
+          "MCP service closed",
+          false,
+        );
       await this.configuration.refresh(scope.projectId, scope.sessionId);
+      if (this.closing)
+        throw new HostError(
+          "CONNECTION_FAILED",
+          "mcp",
+          "MCP service closed",
+          false,
+        );
       const config = (await this.readConfigs()).find((item) => item.id === id);
+      if (!config && this.invalidConfigs.has(id))
+        throw new HostError(
+          "CONNECTION_FAILED",
+          "mcp",
+          this.invalidConfigs.get(id)!.error!,
+          false,
+        );
       if (!config)
         throw new HostError("NOT_FOUND", "mcp", "MCP 配置不存在", false);
       if (this.states.get(id)?.state === "connected") {
@@ -234,7 +286,19 @@ export class McpService {
       // An explicit connect persists its flag only after the handshake succeeds.
       // A concurrent settings read must not close that pending connection.
       if (state?.state === "connecting") continue;
-      if (state && (state.name !== config.name || state.url !== config.url))
+      if (
+        state &&
+        !isDeepStrictEqual(
+          Object.fromEntries(
+            Object.entries(state).filter(
+              ([key]) => !["state", "tools", "error", "enabled"].includes(key),
+            ),
+          ),
+          Object.fromEntries(
+            Object.entries(config).filter(([key]) => key !== "enabled"),
+          ),
+        )
+      )
         await this.stop(config.id);
       if (this.wanted(config)) {
         if (
@@ -262,32 +326,45 @@ export class McpService {
       );
   }
   private async readConfigs(): Promise<McpServerConfig[]> {
+    this.invalidConfigs.clear();
     const configs = Object.entries(
       this.configuration.declarations("mcp"),
     ).flatMap(([id, value]) => {
-      if (!value.url || !value.name) return [];
-      const url = new URL(value.url);
-      if (
-        !["http:", "https:"].includes(url.protocol) ||
-        url.username ||
-        url.password
-      )
-        throw new Error(
-          "MCP endpoints require HTTP(S) URLs without embedded credentials",
-        );
-      return [
-        {
+      if (Object.keys(value).every((key) => key === "enabled")) return [];
+      try {
+        const parsed = validateMcpConfig({
+          ...value,
+          enabled: value.enabled === null ? false : value.enabled,
+        });
+        return [{ ...parsed, id } as McpServerConfig];
+      } catch {
+        // Preserve independently valid fields so the settings form can repair one bad field.
+        const fields: Record<string, unknown> = {};
+        for (const [key, schema] of Object.entries(mcpConfigInput.shape)) {
+          const result = schema.safeParse(value[key]);
+          if (result.success && result.data !== undefined)
+            fields[key] = result.data;
+        }
+        const editable = fields as Partial<McpServerConfig>;
+        this.invalidConfigs.set(id, {
+          ...editable,
           id,
-          name: value.name,
-          url: value.url,
-          enabled: value.enabled ?? false,
-        },
-      ];
+          name: editable.name || "MCP",
+          enabled: editable.enabled ?? false,
+          state: "error",
+          tools: [],
+          error: "MCP 配置无效，请检查连接类型、地址、命令和超时设置。",
+        });
+        return [];
+      }
     });
     for (const config of configs) this.managedIds.add(config.id);
     return configs;
   }
   async close(): Promise<void> {
+    this.closing = true;
+    await Promise.all([...this.connections.keys()].map((id) => this.stop(id)));
+    await this.queue;
     await Promise.all([...this.connections.keys()].map((id) => this.stop(id)));
   }
   private async stop(id: string): Promise<void> {

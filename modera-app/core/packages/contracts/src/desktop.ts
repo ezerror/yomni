@@ -372,6 +372,7 @@ export interface DesktopApi {
     ): Promise<void>;
   };
   readonly mcp: {
+    importConfigs(source: string): Promise<void>;
     list(
       scope?: import("./plugin-config").ConfigurationScope,
     ): Promise<readonly McpServerStatus[]>;

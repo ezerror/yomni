@@ -151,14 +151,7 @@ export class PluginConfigStore {
     projectId: string | null = null,
     sessionId?: string,
   ) {
-    const result: Record<
-      string,
-      {
-        enabled?: boolean | null | undefined;
-        name?: string | undefined;
-        url?: string | undefined;
-      }
-    > = {};
+    const result: Record<string, Record<string, unknown>> = {};
     for (const layer of this.layers(projectId, sessionId)) {
       if (layer.error) return {};
       if (layer.level === "project") continue; // Endpoints are machine-owned; workspace layers only override enabled.

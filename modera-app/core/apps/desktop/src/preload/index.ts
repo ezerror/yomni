@@ -608,6 +608,7 @@ const api: DesktopApi = {
       }),
   },
   mcp: {
+    importConfigs: (source) => ipcRenderer.invoke("mcp:import", source),
     list: (scope) => ipcRenderer.invoke("mcp:list", scope),
     save: (input) => ipcRenderer.invoke("mcp:save", input),
     connect: (id, scope) =>

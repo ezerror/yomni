@@ -1,5 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StdioClientTransport,
+  getDefaultEnvironment,
+} from "@modelcontextprotocol/sdk/client/stdio.js";
 import { createHash } from "node:crypto";
 import type { McpServerConfig } from "@modera/contracts";
 import type { ToolRegistry } from "@modera/agent-host";
@@ -10,7 +14,8 @@ export class McpConnection {
     name: "modera",
     version: "0.1.0",
   });
-  private readonly transport: StreamableHTTPClientTransport;
+  private readonly transport:
+    StreamableHTTPClientTransport | StdioClientTransport;
   private disposers: (() => void)[] = [];
   private disposed = false;
   constructor(
@@ -18,9 +23,21 @@ export class McpConnection {
     private readonly registry: ToolRegistry,
     onClose: () => void,
   ) {
-    this.transport = new StreamableHTTPClientTransport(new URL(config.url), {
-      requestInit: { redirect: "error" },
-    });
+    this.transport =
+      config.transport === "stdio"
+        ? new StdioClientTransport({
+            command: config.command!,
+            args: [...(config.args ?? [])],
+            env: { ...getDefaultEnvironment(), ...config.env },
+            ...(config.cwd ? { cwd: config.cwd } : {}),
+            stderr: "pipe",
+          })
+        : new StreamableHTTPClientTransport(new URL(config.url!), {
+            requestInit: { redirect: "error", headers: { ...config.headers } },
+          });
+    // Drain diagnostic output so a noisy child cannot block on a full pipe.
+    if (this.transport instanceof StdioClientTransport)
+      this.transport.stderr?.on("data", () => {});
     this.client.onclose = () => {
       this.revoke();
       onClose();
@@ -28,18 +45,24 @@ export class McpConnection {
   }
   async open(): Promise<readonly string[]> {
     try {
+      const deadline = Date.now() + (this.config.startupTimeoutMs ?? 15_000);
+      const remaining = () => {
+        const timeout = deadline - Date.now();
+        if (timeout <= 0) throw new Error("MCP startup timed out");
+        return timeout;
+      };
       const registrations: (() => () => void)[] = [];
       // SDK v1's optional sessionId declaration predates exactOptionalPropertyTypes.
       await this.client.connect(
         this.transport as unknown as Parameters<Client["connect"]>[0],
-        { timeout: 15_000 },
+        { timeout: remaining() },
       );
       const names: string[] = [];
       let cursor: string | undefined;
       const seen = new Set<string>();
       do {
         const page = await this.client.listTools(cursor ? { cursor } : {}, {
-          timeout: 15_000,
+          timeout: remaining(),
         });
         if (this.disposed) throw new Error("MCP connection closed");
         for (const tool of page.tools) {
@@ -74,7 +97,10 @@ export class McpConnection {
                     arguments: input as Record<string, unknown>,
                   },
                   undefined,
-                  { signal: context.signal, timeout: 60_000 },
+                  {
+                    signal: context.signal,
+                    timeout: this.config.toolTimeoutMs ?? 60_000,
+                  },
                 );
               },
             }),

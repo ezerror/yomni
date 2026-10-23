@@ -153,11 +153,40 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
     await rm(root, { recursive: true, force: true });
   }
 });
-it("rejects unsupported authentication and stdio instead of silently installing an incomplete config", () => {
+it("imports stdio and authenticated HTTP without discarding fields", () => {
+  const [local, remote] = parseMcpSource(
+    JSON.stringify({
+      mcpServers: {
+        local: {
+          command: "npx",
+          args: ["-y", "server"],
+          env: { TOKEN: "test" },
+        },
+        remote: {
+          url: "https://example.com/mcp?region=test",
+          headers: { Authorization: "Bearer test" },
+        },
+      },
+    }),
+  );
+  expect(local).toMatchObject({
+    transport: "stdio",
+    command: "npx",
+    args: ["-y", "server"],
+    env: { TOKEN: "test" },
+  });
+  expect(remote).toMatchObject({
+    transport: "http",
+    headers: { Authorization: "Bearer test" },
+  });
+});
+it("rejects incompatible transports, malformed fields and OAuth instead of dropping them", () => {
   for (const config of [
-    { command: "npx", args: ["server"] },
-    { url: "https://example.com/mcp", headers: { Authorization: "secret" } },
-    { url: "https://example.com/mcp?token=secret" },
+    { command: "npx", url: "https://example.com/mcp" },
+    { command: "npx", args: "server" },
+    { url: "https://example.com/mcp", oauth: {} },
+    { url: "https://example.com/mcp", startupTimeoutMs: 0 },
+    { type: "sse", url: "https://example.com/sse" },
   ])
     expect(() =>
       parseMcpSource(JSON.stringify({ mcpServers: { test: config } })),

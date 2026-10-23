@@ -2,9 +2,17 @@ import { useState } from "react";
 import { ArrowLeft, Wrench } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@modera/contracts";
-import { Button, Dialog, DialogNotice, Input } from "@modera/ui";
+import {
+  Button,
+  Dialog,
+  DialogNotice,
+  Input,
+  Select,
+  Textarea,
+  Switch,
+} from "@modera/ui";
 import { Form, FormItem } from "@modera/ui/settings";
-import { ExtensionIcon, ExtensionToggle } from "./ExtensionVisuals";
+import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
 
 export function McpDetail({
@@ -23,6 +31,25 @@ export function McpDetail({
   const { t } = useTranslation("core");
   const [name, setName] = useState(item?.name ?? "");
   const [url, setUrl] = useState(item?.url ?? "");
+  const [transport, setTransport] = useState(
+    item?.transport ?? (item?.command ? "stdio" : "http"),
+  );
+  const [command, setCommand] = useState(item?.command ?? "");
+  const [args, setArgs] = useState(JSON.stringify(item?.args ?? []));
+  const [env, setEnv] = useState(JSON.stringify(item?.env ?? {}, null, 2));
+  const [cwd, setCwd] = useState(item?.cwd ?? "");
+  const [headers, setHeaders] = useState(
+    JSON.stringify(item?.headers ?? {}, null, 2),
+  );
+  const [startup, setStartup] = useState(
+    String(item?.startupTimeoutMs ?? 15000),
+  );
+  const [timeout, setTimeoutValue] = useState(
+    String(item?.toolTimeoutMs ?? 60000),
+  );
+  const [importOpen, setImportOpen] = useState(false);
+  const [source, setSource] = useState("");
+  const [formError, setFormError] = useState("");
   const [removeOpen, setRemoveOpen] = useState(false);
   const endpointReadOnly = !!item && scope.projectId !== null;
   return (
@@ -38,15 +65,15 @@ export function McpDetail({
           <p>{t("extensions.mcpScope")}</p>
         </div>
         {item && (
-          <ExtensionToggle
-            enabled={item.enabled ?? false}
+          <Switch
+            checked={item.enabled ?? false}
             disabled={busy}
             label={item.name}
-            onChange={() =>
+            onCheckedChange={(enabled) =>
               void perform(() =>
-                item.enabled
-                  ? window.modera.mcp.disconnect(item.id, scope)
-                  : window.modera.mcp.connect(item.id, scope),
+                enabled
+                  ? window.modera.mcp.connect(item.id, scope)
+                  : window.modera.mcp.disconnect(item.id, scope),
               )
             }
           />
@@ -65,17 +92,58 @@ export function McpDetail({
           {t("plugins.inherit")}
         </Button>
       )}
+      {!item && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setFormError("");
+            setImportOpen(true);
+          }}
+        >
+          {t("mcp.import")}
+        </Button>
+      )}
+      {item && item.state !== "connected" && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void perform(() => window.modera.mcp.connect(item.id, scope))
+          }
+        >
+          {t("mcp.retry")}
+        </Button>
+      )}
+      {!importOpen && formError && (
+        <DialogNotice tone="error">{formError}</DialogNotice>
+      )}
       <Form
         className="extension-form"
         onSubmit={(event) => {
           event.preventDefault();
           void perform(async () => {
-            await window.modera.mcp.save({
-              name,
-              url,
-              ...(item ? { id: item.id } : {}),
-            });
-            onBack();
+            setFormError("");
+            try {
+              await window.modera.mcp.save({
+                name,
+                transport,
+                ...(transport === "stdio"
+                  ? {
+                      command,
+                      args: JSON.parse(args),
+                      env: JSON.parse(env),
+                      ...(cwd.trim() ? { cwd: cwd.trim() } : {}),
+                    }
+                  : { url, headers: JSON.parse(headers) }),
+                startupTimeoutMs: Number(startup),
+                toolTimeoutMs: Number(timeout),
+                ...(item ? { id: item.id } : {}),
+              });
+              onBack();
+            } catch {
+              setFormError(t("mcp.saveError"));
+            }
           });
         }}
       >
@@ -90,16 +158,112 @@ export function McpDetail({
             onChange={setName}
           />
         </FormItem>
-        <FormItem label="URL">
-          <Input
-            label="URL"
-            hideLabel
-            required
-            type="url"
+        <FormItem label={t("mcp.transport")}>
+          <Select
+            label={t("mcp.transport")}
+            value={transport}
+            onValueChange={(value) => setTransport(value as "http" | "stdio")}
             disabled={endpointReadOnly || busy}
-            value={url}
-            onChange={setUrl}
-            placeholder="https://example.com/mcp"
+            options={[
+              { value: "http", label: "Streamable HTTP" },
+              { value: "stdio", label: "stdio" },
+            ]}
+          />
+        </FormItem>
+        {transport === "http" ? (
+          <>
+            <FormItem label="URL">
+              <Input
+                label="URL"
+                hideLabel
+                required
+                type="url"
+                disabled={endpointReadOnly || busy}
+                value={url}
+                onChange={setUrl}
+                placeholder="https://example.com/mcp"
+              />
+            </FormItem>
+            <FormItem label={t("mcp.headers")}>
+              <Textarea
+                label={t("mcp.headers")}
+                hideLabel
+                rows={3}
+                value={headers}
+                disabled={endpointReadOnly || busy}
+                onChange={(event) => setHeaders(event.target.value)}
+              />
+            </FormItem>
+          </>
+        ) : (
+          <>
+            <FormItem label={t("mcp.command")}>
+              <Input
+                label={t("mcp.command")}
+                hideLabel
+                required
+                value={command}
+                disabled={endpointReadOnly || busy}
+                onChange={setCommand}
+              />
+            </FormItem>
+            <FormItem label={t("mcp.args")}>
+              <Textarea
+                label={t("mcp.args")}
+                hideLabel
+                rows={2}
+                value={args}
+                disabled={endpointReadOnly || busy}
+                onChange={(event) => setArgs(event.target.value)}
+              />
+            </FormItem>
+            <FormItem label={t("mcp.env")}>
+              <Textarea
+                label={t("mcp.env")}
+                hideLabel
+                rows={3}
+                value={env}
+                disabled={endpointReadOnly || busy}
+                onChange={(event) => setEnv(event.target.value)}
+              />
+            </FormItem>
+            <FormItem label={t("mcp.cwd")}>
+              <Input
+                label={t("mcp.cwd")}
+                hideLabel
+                value={cwd}
+                disabled={endpointReadOnly || busy}
+                onChange={setCwd}
+              />
+            </FormItem>
+          </>
+        )}
+        <FormItem label={t("mcp.startup")}>
+          <Input
+            label={t("mcp.startup")}
+            hideLabel
+            type="number"
+            required
+            min={1}
+            max={2147483647}
+            step={1}
+            value={startup}
+            disabled={endpointReadOnly || busy}
+            onChange={setStartup}
+          />
+        </FormItem>
+        <FormItem label={t("mcp.timeout")}>
+          <Input
+            label={t("mcp.timeout")}
+            hideLabel
+            type="number"
+            required
+            min={1}
+            max={2147483647}
+            step={1}
+            value={timeout}
+            disabled={endpointReadOnly || busy}
+            onChange={setTimeoutValue}
           />
         </FormItem>
         <Button
@@ -110,7 +274,48 @@ export function McpDetail({
           {t("mcp.save")}
         </Button>
       </Form>
-      <p className="extension-footnote">{t("mcp.description")}</p>
+      <Dialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title={t("mcp.import")}
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => setImportOpen(false)}
+            >
+              {t("settings.cancel")}
+            </Button>
+            <Button
+              disabled={busy || !source.trim()}
+              onClick={() =>
+                void perform(async () => {
+                  setFormError("");
+                  try {
+                    await window.modera.mcp.importConfigs(source);
+                    setImportOpen(false);
+                    onBack();
+                  } catch {
+                    setFormError(t("mcp.importError"));
+                  }
+                })
+              }
+            >
+              {t("mcp.import")}
+            </Button>
+          </>
+        }
+      >
+        <Textarea
+          label="JSON"
+          rows={10}
+          value={source}
+          disabled={busy}
+          onChange={(event) => setSource(event.target.value)}
+        />
+        {formError && <DialogNotice tone="error">{formError}</DialogNotice>}
+      </Dialog>
       {item && (
         <>
           <section>
@@ -132,7 +337,9 @@ export function McpDetail({
             scope={scope}
             disabled={busy || !item.enabled || item.state !== "connected"}
           />
-          {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
+          {item.error && (
+            <DialogNotice tone="error">{t("mcp.connectionError")}</DialogNotice>
+          )}
           <Button
             disabled={busy}
             variant="outline"

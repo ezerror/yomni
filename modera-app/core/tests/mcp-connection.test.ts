@@ -10,6 +10,10 @@ it("discovers and invokes HTTP MCP tools, and revokes them on disconnect", async
       res.writeHead(405).end();
       return;
     }
+    if (req.headers.authorization !== "Bearer regression-test") {
+      res.writeHead(401).end();
+      return;
+    }
     let body = "";
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body) as { id?: number; method: string };
@@ -35,7 +39,12 @@ it("discovers and invokes HTTP MCP tools, and revokes them on disconnect", async
   const address = server.address() as { port: number };
   const registry = new ToolRegistry();
   const connection = new McpConnection(
-    { id: "test", name: "Test", url: `http://127.0.0.1:${address.port}/mcp` },
+    {
+      id: "test",
+      name: "Test",
+      headers: { Authorization: "Bearer regression-test" },
+      url: `http://127.0.0.1:${address.port}/mcp`,
+    },
     registry,
     () => {},
   );

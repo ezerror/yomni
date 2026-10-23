@@ -425,6 +425,22 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.confirm": "Confirm",
   "project.removeConfirm":
     "Remove this project from the project list only. Existing conversations and files on disk will not be deleted. Continue?",
+  "mcp.import": "Import JSON",
+  "mcp.retry": "Connect / retry",
+  "mcp.transport": "Transport",
+  "mcp.headers": "Headers (JSON object)",
+  "mcp.command": "Command",
+  "mcp.args": "Arguments (JSON array)",
+  "mcp.env": "Environment (JSON object)",
+  "mcp.cwd": "Working directory (optional)",
+  "mcp.startup": "Startup timeout (ms)",
+  "mcp.timeout": "Tool timeout (ms)",
+  "mcp.importError":
+    "Import failed. Check JSON, connection fields and timeouts.",
+  "mcp.saveError":
+    "Save failed. Check JSON fields, connection settings and timeouts.",
+  "mcp.connectionError":
+    "Connection failed. Check the configuration and retry.",
   "mcp.title": "MCP servers",
   "mcp.description":
     "Supports unauthenticated Streamable HTTP. Connect after saving; reconnect manually after restart. Each call requires approval. Stdio and authentication are not yet supported.",

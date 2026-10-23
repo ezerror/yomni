@@ -91,13 +91,15 @@ const documentSchema = z
             mcp: z
               .record(
                 z.string().min(1).max(200),
+                // MCP validates each declaration independently; one malformed server
+                // must not invalidate the entire shared configuration layer.
                 z
-                  .object({
-                    enabled: z.boolean().nullable().optional(),
-                    name: z.string().max(200).optional(),
-                    url: z.string().url().max(4000).optional(),
-                  })
-                  .strict(),
+                  .unknown()
+                  .transform((value): Record<string, unknown> =>
+                    value && typeof value === "object" && !Array.isArray(value)
+                      ? (value as Record<string, unknown>)
+                      : { invalidEntry: value },
+                  ),
               )
               .optional(),
           })

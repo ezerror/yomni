@@ -3,10 +3,18 @@ import type { SessionId, RunId, ToolCall } from "./session";
 export type ApprovalMode = "ask" | "smart" | "full";
 
 export interface McpServerConfig {
-  readonly enabled?: boolean;
+  readonly enabled?: boolean | undefined;
   readonly id: string;
   readonly name: string;
-  readonly url: string;
+  readonly transport?: "http" | "stdio" | undefined;
+  readonly url?: string | undefined;
+  readonly command?: string | undefined;
+  readonly args?: readonly string[] | undefined;
+  readonly env?: Readonly<Record<string, string>> | undefined;
+  readonly cwd?: string | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+  readonly startupTimeoutMs?: number | undefined;
+  readonly toolTimeoutMs?: number | undefined;
 }
 export interface McpServerStatus extends McpServerConfig {
   readonly enabledSource?: "default" | "global" | "project" | "overlay";

@@ -11,7 +11,7 @@ export function acpMcpServers(
     .flatMap((server) => {
       let url: URL;
       try {
-        url = new URL(server.url);
+        url = new URL(server.url!);
       } catch {
         return [];
       }
@@ -24,8 +24,10 @@ export function acpMcpServers(
         {
           type: sse ? "sse" : "http",
           name: server.name,
-          url: server.url,
-          headers: [],
+          url: server.url!,
+          headers: Object.entries(server.headers ?? {}).map(
+            ([name, value]) => ({ name, value }),
+          ),
         },
       ];
     });

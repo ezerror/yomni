@@ -1,4 +1,4 @@
-import { mcpConfigInput } from "../extensions/mcp-source";
+import { mcpConfigInput, parseMcpSource } from "../extensions/mcp-source";
 import { ipcMain } from "electron";
 import type { ToolSettingsService } from "../tools/tool-settings-service";
 import { z } from "zod";
@@ -45,11 +45,12 @@ export function registerToolIpc(
   );
   ipcMain.handle("mcp:save", (_event, input: unknown) => {
     const value = configSchema.parse(input);
-    return mcp.save({
-      name: value.name,
-      url: value.url,
-      ...(value.id ? { id: value.id } : {}),
-    });
+    return mcp.save(value);
+  });
+  ipcMain.handle("mcp:import", async (_event, source: unknown) => {
+    await mcp.importConfigs(
+      parseMcpSource(z.string().max(1000000).parse(source)),
+    );
   });
   const connectionScope = (input: unknown) =>
     typeof input === "string"

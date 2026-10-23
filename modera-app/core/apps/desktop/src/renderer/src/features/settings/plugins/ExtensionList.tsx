@@ -97,7 +97,7 @@ export function ExtensionList({
           title={item.name}
           metadata="MCP"
           status={t(`mcp.${item.state}`)}
-          description={`${t(`mcp.${item.state}`)} · ${item.url}`}
+          description={item.transport === "stdio" ? "stdio" : "Streamable HTTP"}
           enabled={item.enabled ?? false}
           onEnabledChange={() => onToggleMcp(item)}
           onOpen={() => onSelect({ kind: "mcp", id: item.id })}
