@@ -37,8 +37,16 @@ describe("file change publication", () => {
     events.publish(context, changes);
     expect(received).toEqual([]);
     available = true;
+    events.publishPreview(context, { path: "a.ts", added: 2, removed: 0 });
     events.publish(context, changes);
     expect(received).toMatchObject([
+      {
+        type: "preview",
+        runId: "run",
+        toolCallId: "tool",
+        path: "a.ts",
+        added: 2,
+      },
       {
         type: "change",
         runId: "run",

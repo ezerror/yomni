@@ -16,7 +16,16 @@ export interface FileChangeBarrier {
   readonly runId: string;
   readonly token: string;
 }
-export type FileChangeEvent = AppliedFileChange | FileChangeBarrier;
+export interface PreviewFileChange {
+  readonly type: "preview" | "preview-clear";
+  readonly runId: string;
+  readonly toolCallId: string;
+  readonly path?: string;
+  readonly added?: number;
+  readonly removed?: number;
+}
+export type FileChangeEvent =
+  AppliedFileChange | FileChangeBarrier | PreviewFileChange;
 
 type Listener = {
   projectId?: string;
@@ -96,5 +105,33 @@ export class FileChangeEvents {
         }
       }
     }
+  }
+
+  publishPreview(
+    context: ToolContext,
+    preview?: { path: string; added?: number; removed?: number },
+  ): void {
+    if (!context.toolCallId || !this.hasSubscribers(context)) return;
+    const value: PreviewFileChange = preview
+      ? {
+          type: "preview",
+          runId: context.runId,
+          toolCallId: context.toolCallId,
+          path: preview.path,
+          added: preview.added,
+          removed: preview.removed,
+        }
+      : {
+          type: "preview-clear",
+          runId: context.runId,
+          toolCallId: context.toolCallId,
+        };
+    for (const listener of this.listeners)
+      if (
+        !listener.signal.aborted &&
+        listener.projectId === context.projectId &&
+        listener.sessionId === context.sessionId
+      )
+        listener.emit(value);
   }
 }

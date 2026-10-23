@@ -12,6 +12,7 @@ import { registerPresentation } from "./ui";
 import { workspaceMentions } from "./composer";
 import { withFileCommands } from "./files";
 import { FileChangeEvents } from "./change-events";
+import { StreamingFilePreview } from "./stream-preview";
 
 export const activate: PluginModule["activate"] = async (host) => {
   const changeEvents = new FileChangeEvents(
@@ -22,6 +23,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         context,
       ) ?? false,
   );
+  const streamingPreview = new StreamingFilePreview();
   const writer = new WorkspaceWriter(
     undefined,
     async (context) => {
@@ -87,16 +89,37 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: actions.map(([id, action]) => ({
       definition: declaredTool(manifest, id),
       isAvailable: () => true,
+      ...(action === "create" || action === "edit"
+        ? {
+            observeInputDelta: (delta: string, context: ToolContext) => {
+              const preview = streamingPreview.accept(action, delta, context);
+              if (preview?.path)
+                changeEvents.publishPreview(context, {
+                  path: preview.path,
+                  added: preview.added,
+                  removed: preview.removed,
+                });
+              return preview;
+            },
+            clearInputPreview: (context: ToolContext) => {
+              streamingPreview.clear(context);
+              changeEvents.publishPreview(context);
+            },
+          }
+        : {}),
       ...(action === "read"
         ? {}
         : {
             prepare: async (raw: unknown, context: ToolContext) => {
+              streamingPreview.clear(context);
+              await context.reportProgress?.("正在校验文件改动");
               const input = raw as Record<string, unknown>;
               const key = action === "copy" ? "phase" : "mode";
               const preview = (await client(context).execute(
                 `pal.filesystem.${action}`,
                 { ...input, [key]: "preview" },
               )) as { previewId: string };
+              await context.reportProgress?.("文件改动已准备，等待执行");
               return {
                 input: {
                   ...input,
@@ -108,8 +131,10 @@ export const activate: PluginModule["activate"] = async (host) => {
               };
             },
           }),
-      execute: (input: unknown, context: ToolContext) =>
-        client(context).execute(`pal.filesystem.${action}`, input),
+      execute: async (input: unknown, context: ToolContext) => {
+        if (action !== "read") await context.reportProgress?.("正在写入文件");
+        return client(context).execute(`pal.filesystem.${action}`, input);
+      },
     })),
   };
 };
