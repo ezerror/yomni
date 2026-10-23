@@ -54,8 +54,21 @@ describe("recorded turn changes", () => {
       let updates = 0;
       const capture = review.beginEvents(context, service, () => updates++);
       push({
+        type: "preview",
+        runId: "run",
+        toolCallId: "write-1",
+        path: "a.ts",
+        added: 4,
+        removed: 0,
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(review.activeReview("session")?.pending).toMatchObject([
+        { path: "a.ts", added: 4, removed: 0 },
+      ]);
+      push({
         type: "change",
         runId: "run",
+        toolCallId: "write-1",
         path: "a.ts",
         before: "old\n",
         after: "middle\n",
@@ -80,6 +93,7 @@ describe("recorded turn changes", () => {
       expect(summary?.incomplete).toBe(true);
       expect(updates).toBeGreaterThan(0);
       const saved = await review.load(context, "run");
+      expect(saved.pending).toEqual([]);
       expect(saved.files[0]).toMatchObject({
         before: "old\n",
         after: "final\n",

@@ -98,9 +98,24 @@ export function registerReviewPanel(
       const review = changes.activeReview(context.sessionId);
       const active =
         review?.projectId === context.projectId ? review : undefined;
+      const pending = active?.pending ?? [];
+      const displayedFiles = new Map(
+        active?.files.map(({ path, added, removed }) => [
+          path,
+          { path, added, removed },
+        ]) ?? [],
+      );
+      for (const file of pending) {
+        const committed = displayedFiles.get(file.path);
+        displayedFiles.set(file.path, {
+          path: file.path,
+          added: (committed?.added ?? 0) + file.added,
+          removed: (committed?.removed ?? 0) + file.removed,
+        });
+      }
       return {
         title: active ? "本轮改动" : "",
-        hidden: !active?.files.length,
+        hidden: !active?.files.length && !pending.length,
         children: [],
         data: active
           ? {
@@ -110,13 +125,14 @@ export function registerReviewPanel(
                 context.sessionId,
               ]),
               runId: active.runId,
-              files: active.files.map(({ path, added, removed }) => ({
-                path,
-                added,
-                removed,
-              })),
-              added: active.added,
-              removed: active.removed,
+              files: [...displayedFiles.values()],
+              pendingPaths: pending.map((file) => file.path),
+              added:
+                active.added +
+                pending.reduce((sum, file) => sum + file.added, 0),
+              removed:
+                active.removed +
+                pending.reduce((sum, file) => sum + file.removed, 0),
             }
           : { kind: "indicator", files: [] },
       };

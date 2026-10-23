@@ -48,6 +48,12 @@ export interface ChangeReview {
   files: ChangedFile[];
   added: number;
   removed: number;
+  pending?: {
+    toolCallId: string;
+    path: string;
+    added: number;
+    removed: number;
+  }[];
   incomplete?: boolean;
 }
 function content(buffer: Buffer): Content {
@@ -206,6 +212,10 @@ export class WorkspaceChangeReview {
       removed: 0,
     };
     const originals = new Map<string, string | null>();
+    const pending = new Map<
+      string,
+      { toolCallId: string; path: string; added: number; removed: number }
+    >();
     const virtualAfter = new Map<string, string>();
     const sizes = new Map<string, number>();
     let storedBytes = 0;
@@ -223,8 +233,17 @@ export class WorkspaceChangeReview {
           const event = raw as
             | { type: "barrier"; runId: string; token: string }
             | {
+                type: "preview" | "preview-clear";
+                runId: string;
+                toolCallId: string;
+                path?: string;
+                added?: number;
+                removed?: number;
+              }
+            | {
                 type: "change";
                 runId: string;
+                toolCallId?: string;
                 path: string;
                 before: string | null;
                 after: string;
@@ -234,6 +253,21 @@ export class WorkspaceChangeReview {
             if (event.token === barrier?.token) barrier.done();
             continue;
           }
+          if (event.type === "preview" || event.type === "preview-clear") {
+            if (event.type === "preview" && event.path)
+              pending.set(event.toolCallId, {
+                toolCallId: event.toolCallId,
+                path: event.path,
+                added: event.added ?? 0,
+                removed: event.removed ?? 0,
+              });
+            else pending.delete(event.toolCallId);
+            review.pending = [...pending.values()];
+            changedUi();
+            continue;
+          }
+          if (event.toolCallId) pending.delete(event.toolCallId);
+          review.pending = [...pending.values()];
           if (!originals.has(event.path) && originals.size >= 2000) {
             incomplete = true;
             continue;
@@ -295,6 +329,9 @@ export class WorkspaceChangeReview {
     })();
     return {
       finish: async (signal: AbortSignal) => {
+        pending.clear();
+        review.pending = [];
+        changedUi();
         if (
           !signal.aborted &&
           !(context.lifetimeSignal ?? context.signal).aborted
