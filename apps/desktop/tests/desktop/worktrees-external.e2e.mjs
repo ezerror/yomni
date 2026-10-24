@@ -12,9 +12,10 @@ import { enableDefaultAgent } from "./agent-runtime.mjs";
 
 const source = process.env.PAL_WORKTREES_SOURCE;
 const archive = process.env.PAL_WORKTREES_PACKAGE;
-if (!source && !archive)
+const bundledOnly = process.env.PAL_WORKTREES_BUNDLED === "1";
+if (!source && !archive && !bundledOnly)
   throw new Error(
-    "Set PAL_WORKTREES_SOURCE or PAL_WORKTREES_PACKAGE",
+    "Set PAL_WORKTREES_SOURCE, PAL_WORKTREES_PACKAGE or PAL_WORKTREES_BUNDLED=1",
   );
 const exec = promisify(execFile);
 const requests = [];

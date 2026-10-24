@@ -96,6 +96,12 @@
       "directory": "websearch",
       "repository": "ezerror/pal",
       "sourceDirectory": "plugins/websearch"
+    },
+    {
+      "id": "pal.worktrees",
+      "directory": "worktrees",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/worktrees"
     }
   ]
 }
