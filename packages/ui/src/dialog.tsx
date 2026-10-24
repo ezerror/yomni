@@ -29,7 +29,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return <RDialog.Root open={open} onOpenChange={onOpenChange}>
     <RDialog.Portal container={portal ?? undefined}>
       <RDialog.Overlay className="mu-dialog-overlay" />
-      <RDialog.Content className={cx("mu-dialog", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)}>
+      <RDialog.Content
+        className={cx("mu-dialog", size === "wide" && "mu-dialog-wide", size === "compact" && "mu-dialog-compact", className)}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+        }}
+      >
         <header className="mu-dialog-header"><span className="mu-dialog-icon" aria-hidden="true">{icon ?? <Info size={16} />}</span><div className="mu-dialog-heading"><RDialog.Title>{title}</RDialog.Title>{description && <RDialog.Description>{description}</RDialog.Description>}</div><Tooltip content={locale === "en" ? "Close" : "关闭"}><RDialog.Close className="mu-dialog-close" aria-label={locale === "en" ? "Close" : "关闭"}><X size={14} /></RDialog.Close></Tooltip></header>
         <div className="mu-dialog-body">{children}</div>
         {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
