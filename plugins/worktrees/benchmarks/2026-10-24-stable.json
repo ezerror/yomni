@@ -1,0 +1,56 @@
+{
+  "source": "D:\\pals\\pal",
+  "head": "c63d3aa310e3dc0b8d55761495ea35f83e258e52",
+  "previous": "ad334aaac9421c67352ac3d44684434ef77a0888",
+  "methodology": "Create all trees first, wait 2 seconds, then 3 alternating checkouts. Plugin includes ownership/status checks. Native Git is raw checkout. Warm caches; no creation time included.",
+  "results": {
+    "native-1": {
+      "samplesMs": [
+        7959.94,
+        56.8,
+        49.45
+      ],
+      "medianMs": 56.8
+    },
+    "plugin-1": {
+      "samplesMs": [
+        6717.72,
+        325.11,
+        320.21
+      ],
+      "medianMs": 325.11
+    },
+    "native-4": {
+      "samplesMs": [
+        6152.53,
+        51.28,
+        60.31
+      ],
+      "medianMs": 60.31
+    },
+    "plugin-4": {
+      "samplesMs": [
+        6851.99,
+        319.84,
+        320.2
+      ],
+      "medianMs": 320.2
+    },
+    "native-0": {
+      "samplesMs": [
+        5907.44,
+        49.57,
+        48.75
+      ],
+      "medianMs": 49.57
+    },
+    "plugin-0": {
+      "samplesMs": [
+        3735.61,
+        338.86,
+        369.86
+      ],
+      "medianMs": 369.86
+    }
+  }
+}

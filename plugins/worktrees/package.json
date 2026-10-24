@@ -1,0 +1,59 @@
+{
+  "name": "@pal-plugin/worktrees",
+  "version": "0.1.5",
+  "type": "module",
+  "description": "Git worktree management with measured parallel and sparse checkout.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "exports": "./dist/index.cjs",
+  "files": [
+    "dist",
+    "pal-manifest.json",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "pal": {
+    "id": "pal.worktrees",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "build": "pal-plugin-build . && node tools/notices.mjs",
+    "pack": "pal-plugin pack .",
+    "dev": "node ../../tools/workspace.mjs dev --plugin worktrees",
+    "test": "tsx --test tests/*.test.ts",
+    "test:integration": "node tests/panel.integration.mjs",
+    "notices": "node tools/notices.mjs",
+    "benchmark": "tsx tools/benchmark.ts"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.3.0",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/write-file-atomic": "4.0.3",
+    "esbuild": "0.25.12",
+    "proper-lockfile": "4.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "simple-git": "4.0.2",
+    "supports-color": "8.1.1",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.2",
+    "write-file-atomic": "7.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/worktrees"
+  }
+}

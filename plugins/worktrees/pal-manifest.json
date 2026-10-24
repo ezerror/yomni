@@ -1,0 +1,482 @@
+{
+  "title": "Worktrees",
+  "author": "Modera",
+  "category": "development",
+  "icon": "git-branch",
+  "activationScope": "global",
+  "workspaceTargets": [
+    "local"
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "工作树",
+      "description": "创建、检出与管理独立 Git 工作树。支持延迟和稀疏检出。"
+    }
+  },
+  "permissions": [
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.process.spawn",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.clipboard.write",
+    "pal.app-workspaces.read",
+    "pal.app-workspaces.write"
+  ],
+  "consumes": {
+    "workspaceBindings": {
+      "contract": "pal.conversations.workspaces",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "extensions": [
+    "pal.ui.panel",
+    "pal.composer.environment"
+  ],
+  "contributions": ["composer"],
+  "config": {
+    "workers": {
+      "type": "enum",
+      "title": "默认检出进程数",
+      "description": "1 为串行，0 由 Git 使用可用 CPU。并行效果取决于磁盘和文件数量。",
+      "default": "1",
+      "options": [
+        "1",
+        "2",
+        "4",
+        "8",
+        "0"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "id": "worktrees_list",
+      "title": "列出工作树",
+      "description": "List Git worktrees and branches for the current workspace.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.process.spawn",
+        "pal.storage.read"
+      ]
+    },
+    {
+      "id": "worktrees_create",
+      "title": "创建工作树",
+      "description": "Create a worktree from an explicit ref. Full writes all files; deferred only registers; sparse checks out selected directories and root files. Optional branch creates a NEW branch; omitted uses detached HEAD.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "deferred",
+              "sparse"
+            ]
+          },
+          "directories": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250
+            }
+          },
+          "workers": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              4,
+              8
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "ref",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.spawn",
+        "pal.storage.read",
+        "pal.storage.write"
+      ]
+    },
+    {
+      "id": "worktrees_materialize",
+      "title": "完成检出",
+      "description": "Populate an empty deferred worktree.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.spawn",
+        "pal.storage.read",
+        "pal.storage.write"
+      ]
+    },
+    {
+      "id": "worktrees_checkout",
+      "title": "切换工作树分支",
+      "description": "Checkout an existing local branch, or a commit with detached=true, inside a managed clean worktree. Does not change the conversation workspace.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "detached": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "detached"
+        ],
+        "additionalProperties": false
+      },
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.spawn",
+        "pal.storage.read",
+        "pal.storage.write"
+      ]
+    },
+    {
+      "id": "worktrees_remove",
+      "title": "移除工作树",
+      "description": "Remove a managed worktree. Retains branches and refuses modified, untracked or ignored files. Empty index-less deferred trees can be removed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "requiredPermissions": [
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.spawn",
+        "pal.storage.read",
+        "pal.storage.write"
+      ]
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.worktrees.list",
+          "title": "列出工作树",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn",
+            "pal.storage.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.worktrees.create",
+          "title": "创建工作树",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 250
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "deferred",
+                  "sparse"
+                ]
+              },
+              "directories": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 250
+                }
+              },
+              "workers": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  4,
+                  8
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "ref",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.worktrees.materialize",
+          "title": "完成检出",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.worktrees.checkout",
+          "title": "切换工作树分支",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 250
+              },
+              "detached": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "detached"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.worktrees.remove",
+          "title": "移除工作树",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.worktrees.panel",
+          "slot": "pal.ui.panel",
+          "description": "Manage project worktrees"
+        },
+        {
+          "id": "pal.worktrees.environment",
+          "slot": "pal.composer.environment",
+          "description": "Configure a worktree for the next conversation"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.worktrees.list",
+          "title": "列出工作树",
+          "description": "列出工作树",
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.list"
+          }
+        },
+        {
+          "id": "pal.worktrees.create",
+          "title": "创建工作树",
+          "description": "创建工作树",
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.create"
+          }
+        },
+        {
+          "id": "pal.worktrees.materialize",
+          "title": "完成检出",
+          "description": "完成检出",
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.materialize"
+          }
+        },
+        {
+          "id": "pal.worktrees.checkout",
+          "title": "切换工作树分支",
+          "description": "切换工作树分支",
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.checkout"
+          }
+        },
+        {
+          "id": "pal.worktrees.remove",
+          "title": "移除工作树",
+          "description": "移除工作树",
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.remove"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.clipboard.write",
+          "reason": "Copy the selected worktree path",
+          "optional": true
+        }
+      ]
+    }
+  },
+  "frontends": {
+    "worktrees": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "date": "2026-10-24T05:44:05.408Z",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "AMD Ryzen 9 9950X3D 16-Core Processor          ",
+    "logicalCpus": 32,
+    "git": "git version 2.50.0.windows.1\n",
+    "node": "v24.12.0"
+  },
+  "dataset": {
+    "source": "synthetic",
+    "head": "9c092818b4fc508456eda9b42eb57d5f10a59b8e",
+    "previous": "b1bb325912a93310cd35e5d8258d1fe519c59320",
+    "trackedFiles": 4001,
+    "sparseDir": "package-0",
+    "changedFiles": 800
+  },
+  "methodology": "3 rounds, new worktree paths, same local object store, rotated worker order, warm OS caches; no dependency install, LFS download or submodule initialization. Plugin timings include validation, lock and metadata I/O. Deferred creation excludes later checkout.",
+  "results": {
+    "native-full-workers-1": {
+      "samplesMs": [
+        13763.8,
+        759.32,
+        712.47
+      ],
+      "medianMs": 759.32
+    },
+    "native-switch-workers-1": {
+      "samplesMs": [
+        1072.39,
+        6409.77,
+        7377.09
+      ],
+      "medianMs": 6409.77
+    },
+    "native-full-workers-4": {
+      "samplesMs": [
+        585.05,
+        543.36,
+        472.17
+      ],
+      "medianMs": 543.36
+    },
+    "native-switch-workers-4": {
+      "samplesMs": [
+        9671.35,
+        6028.28,
+        7584.24
+      ],
+      "medianMs": 7584.24
+    },
+    "native-full-workers-0": {
+      "samplesMs": [
+        400.84,
+        408.93,
+        432.66
+      ],
+      "medianMs": 408.93
+    },
+    "native-switch-workers-0": {
+      "samplesMs": [
+        7468.34,
+        6626.33,
+        6418.32
+      ],
+      "medianMs": 6626.33
+    },
+    "plugin-full": {
+      "samplesMs": [
+        1107.91,
+        1006.78,
+        988.76
+      ],
+      "medianMs": 1006.78
+    },
+    "plugin-full-switch": {
+      "samplesMs": [
+        766.26,
+        1306.26,
+        2065.35
+      ],
+      "medianMs": 1306.26
+    },
+    "plugin-deferred": {
+      "samplesMs": [
+        166.02,
+        171.15,
+        173.53
+      ],
+      "medianMs": 171.15
+    },
+    "plugin-deferred-materialize": {
+      "samplesMs": [
+        963.52,
+        978,
+        903.99
+      ],
+      "medianMs": 963.52
+    },
+    "plugin-deferred-switch": {
+      "samplesMs": [
+        6875.45,
+        6071.94,
+        3295.61
+      ],
+      "medianMs": 6071.94
+    },
+    "plugin-sparse": {
+      "samplesMs": [
+        403.21,
+        395.14,
+        407.69
+      ],
+      "medianMs": 403.21
+    },
+    "plugin-sparse-switch": {
+      "samplesMs": [
+        1173.32,
+        1150.41,
+        1184.36
+      ],
+      "medianMs": 1173.32
+    }
+  },
+  "phases": [
+    {
+      "round": 0,
+      "mode": "full",
+      "totalMs": 1107.9124999999985,
+      "phases": {
+        "registerMs": 39.40579999999318,
+        "checkoutMs": 929.1156999999948,
+        "totalMs": 1037.0109999999986
+      }
+    },
+    {
+      "round": 0,
+      "mode": "deferred",
+      "totalMs": 166.02449999999953,
+      "phases": {
+        "registerMs": 39.48099999999977,
+        "checkoutMs": 0,
+        "totalMs": 102.87120000000141
+      }
+    },
+    {
+      "round": 0,
+      "mode": "sparse",
+      "totalMs": 403.2080999999962,
+      "phases": {
+        "registerMs": 37.921500000004016,
+        "checkoutMs": 239.86089999999967,
+        "totalMs": 340.13690000000497
+      }
+    },
+    {
+      "round": 1,
+      "mode": "full",
+      "totalMs": 1006.7811000000074,
+      "phases": {
+        "registerMs": 41.1536000000051,
+        "checkoutMs": 840.7554999999993,
+        "totalMs": 943.0950000000012
+      }
+    },
+    {
+      "round": 1,
+      "mode": "deferred",
+      "totalMs": 171.14939999999478,
+      "phases": {
+        "registerMs": 43.6472999999969,
+        "checkoutMs": 0,
+        "totalMs": 110.5850000000064
+      }
+    },
+    {
+      "round": 1,
+      "mode": "sparse",
+      "totalMs": 395.1417999999976,
+      "phases": {
+        "registerMs": 40.550700000007055,
+        "checkoutMs": 226.20750000000407,
+        "totalMs": 335.9759000000049
+      }
+    },
+    {
+      "round": 2,
+      "mode": "full",
+      "totalMs": 988.761599999998,
+      "phases": {
+        "registerMs": 43.345999999990454,
+        "checkoutMs": 806.1102999999857,
+        "totalMs": 919.632300000012
+      }
+    },
+    {
+      "round": 2,
+      "mode": "deferred",
+      "totalMs": 173.52510000001348,
+      "phases": {
+        "registerMs": 42.91849999999977,
+        "checkoutMs": 0,
+        "totalMs": 111.66610000000219
+      }
+    },
+    {
+      "round": 2,
+      "mode": "sparse",
+      "totalMs": 407.6935999999987,
+      "phases": {
+        "registerMs": 41.80370000000403,
+        "checkoutMs": 238.77070000000822,
+        "totalMs": 347.45800000001327
+      }
+    }
+  ],
+  "cleanupErrors": []
+}

@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { simpleGit } from "simple-git";
+import { WorktreeManager, checkedInput, parseWorktrees } from "../src/worktrees";
+
+async function fixture(t: test.TestContext) {
+  const root = await mkdtemp(join(tmpdir(), "pal-worktrees-test-"));
+  t.after(async () => { await rm(root, { recursive: true, force: true }); });
+  const repo = join(root, "仓库 space");
+  await mkdir(join(repo, "app"), { recursive: true }); await mkdir(join(repo, "docs"));
+  await writeFile(join(repo, "app", "main.txt"), "base\n");
+  await writeFile(join(repo, "docs", "readme.txt"), "docs\n");
+  await writeFile(join(repo, ".gitignore"), "cache/\n");
+  const git = simpleGit(repo);
+  await git.init(); await git.addConfig("core.autocrlf", "false"); await git.addConfig("user.name", "Worktree Test"); await git.addConfig("user.email", "test@example.invalid");
+  await git.add("."); await git.commit("fixture"); await git.branch(["alternative"]);
+  return { root, repo, git, manager: new WorktreeManager(join(root, "state")) };
+}
+
+test("first conversation can create an orphan worktree before the repository's first commit", async t => {
+  const root = await mkdtemp(join(tmpdir(), "pal-worktrees-unborn-"));
+  t.after(async () => { await rm(root, { recursive: true, force: true }); });
+  const repo = join(root, "repo");
+  await mkdir(repo);
+  const git = simpleGit(repo);
+  await git.init(["-b", "master"]);
+  const manager = new WorktreeManager(join(root, "state"));
+  assert.equal(await manager.currentBranch(repo), "master");
+  assert.deepEqual((await manager.listBranches(repo)).branches, []);
+  const item = await manager.create(repo, { name: "首次对话", ref: "HEAD", mode: "full" });
+  assert.equal(item.state, "ready");
+  assert.deepEqual(await readdir(item.path), [".git"]);
+  assert.match((await simpleGit(item.path).raw(["branch", "--show-current"])).trim(), /^pal\//);
+  await manager.remove(repo, item.id);
+  await assert.rejects(git.revparse(["--verify", "HEAD"]));
+});
+
+test("full creation shares objects, persists metadata, isolates changes and preserves branch on remove", async t => {
+  const { repo, git, manager, root } = await fixture(t);
+  const before = await git.revparse(["HEAD"]);
+  const item = await manager.create(repo, { name: "功能 中文", ref: "HEAD", branch: "feature/中文", mode: "full", workers: 4 });
+  assert.equal(item.state, "ready"); assert.ok(item.timing!.checkoutMs > 0);
+  assert.equal(resolve(item.path, (await simpleGit(item.path).raw(["rev-parse", "--git-common-dir"])).trim()), join(repo, ".git"));
+  assert.equal(await readFile(join(item.path, "app/main.txt"), "utf8"), "base\n");
+  const restarted = new WorktreeManager(join(root, "state"));
+  assert.equal((await restarted.list(repo)).entries.find(e => e.id === item.id)?.name, "功能 中文");
+  await writeFile(join(item.path, "app/main.txt"), "changed");
+  await assert.rejects(manager.checkout(repo, item.id, "alternative", false), /未提交/);
+  await assert.rejects(manager.remove(repo, item.id), /改动/);
+  assert.equal(await readFile(join(repo, "app/main.txt"), "utf8"), "base\n");
+  await simpleGit(item.path).checkout(["--", "app/main.txt"]);
+  await manager.checkout(repo, item.id, "alternative", false);
+  await manager.remove(repo, item.id);
+  assert.ok((await git.branch()).all.includes("feature/中文"));
+  assert.equal(await git.revparse(["HEAD"]), before);
+  assert.equal((await git.status()).isClean(), true);
+});
+test("deferred creation writes no files; later checkout is complete", async t => {
+  const { repo, manager } = await fixture(t);
+  const item = await manager.create(repo, { name: "later", ref: "HEAD", mode: "deferred" });
+  assert.equal(item.state, "pending"); assert.deepEqual(await readdir(item.path), [".git"]);
+  await manager.materialize(repo, item.id);
+  assert.equal(await readFile(join(item.path, "app/main.txt"), "utf8"), "base\n");
+  await manager.remove(repo, item.id);
+});
+test("pending worktree can be removed, but never overwrites newly created files", async t => {
+  const { repo, manager } = await fixture(t);
+  const item = await manager.create(repo, { name: "later", ref: "HEAD", mode: "deferred" });
+  await manager.remove(repo, item.id);
+  const other = await manager.create(repo, { name: "other", ref: "HEAD", mode: "deferred" });
+  await writeFile(join(other.path, "keep.txt"), "user content");
+  await assert.rejects(manager.materialize(repo, other.id), /已有文件/);
+  assert.equal(await readFile(join(other.path, "keep.txt"), "utf8"), "user content");
+});
+test("sparse checkout includes selected directory and root files only", async t => {
+  const { repo, manager } = await fixture(t);
+  const item = await manager.create(repo, { name: "sparse", ref: "HEAD", mode: "sparse", directories: ["app"] });
+  assert.equal(await readFile(join(item.path, "app/main.txt"), "utf8"), "base\n");
+  await assert.rejects(readFile(join(item.path, "docs/readme.txt")), { code: "ENOENT" });
+  assert.ok((await readdir(item.path)).includes(".gitignore"));
+  await manager.checkout(repo, item.id, "alternative", false);
+  await assert.rejects(readFile(join(item.path, "docs/readme.txt")), { code: "ENOENT" });
+  await manager.remove(repo, item.id);
+});
+test("rejects duplicate branch, foreign tree, primary tree and ignored file removal", async t => {
+  const { repo, manager, git, root } = await fixture(t);
+  const primary = (await manager.list(repo)).entries[0]!;
+  await assert.rejects(manager.remove(repo, primary.id), /只能操作/);
+  const foreignPath = join(root, "foreign");
+  await git.raw(["worktree", "add", "--detach", foreignPath, "HEAD"]);
+  const foreign = (await manager.list(repo)).entries.find(entry => resolve(entry.path) === resolve(foreignPath))!;
+  await assert.rejects(manager.remove(repo, foreign.id), /只能操作/);
+  const item = await manager.create(repo, { name: "mine", ref: "HEAD", mode: "full", branch: "mine" });
+  await assert.rejects(manager.create(repo, { name: "dup", ref: "HEAD", mode: "full", branch: "mine" }));
+  await mkdir(join(item.path, "cache")); await writeFile(join(item.path, "cache", "data"), "precious");
+  await assert.rejects(manager.remove(repo, item.id), /忽略文件/);
+  assert.equal(await readFile(join(item.path, "cache", "data"), "utf8"), "precious");
+});
+test("concurrent operations serialize registry writes and pre-cancelled creation is inert", async t => {
+  const { repo, manager } = await fixture(t);
+  const signal = AbortSignal.abort();
+  await assert.rejects(manager.create(repo, { name: "cancel", ref: "HEAD", mode: "full" }, signal));
+  const items = await Promise.all([1, 2, 3].map(i => manager.create(repo, { name: String(i), ref: "HEAD", mode: "full" })));
+  assert.equal((await manager.list(repo)).entries.filter(e => e.managed).length, 3);
+  for (const item of items) await manager.remove(repo, item.id);
+});
+test("NUL porcelain preserves Unicode/space paths and validation rejects escaping sparse paths", () => {
+  const result = parseWorktrees("worktree C:/repo space/中文\0HEAD abc\0branch refs/heads/feature/x\0\0worktree C:/next\0HEAD def\0detached\0locked reason\0\0");
+  assert.equal(result[0]?.path, "C:/repo space/中文"); assert.equal(result[1]?.locked, true);
+  assert.throws(() => checkedInput({ name: "x", ref: "HEAD", mode: "sparse", directories: ["../outside"] }));
+});

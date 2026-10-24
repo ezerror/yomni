@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; font-family: system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; }
+body { background: transparent; }
+.worktrees-panel { padding: 12px; min-height: 100vh; background: var(--mu-page); color: var(--mu-ink); font-size: 13px; line-height: 1.5; }
+.worktrees-panel header, .tree-heading, .worktrees-panel footer, .row-actions, .job { display: flex; align-items: center; gap: 8px; }
+.worktrees-panel header { margin-bottom: 10px; }
+.worktrees-panel h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.worktrees-panel header > .muted { flex: 1; }
+.worktrees-panel h2 { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.muted, .footnote, .form-note { color: var(--mu-muted); font-size: 12px; }
+.tree-heading { justify-content: space-between; align-items: baseline; }
+.tree-heading > .muted { flex-shrink: 0; }
+.tree-list article { border-top: 1px solid var(--mu-line); padding: 12px 0 8px; }
+.branch { font-size: 12px; margin: 4px 0; overflow-wrap: anywhere; }
+.worktrees-panel footer { justify-content: space-between; flex-wrap: wrap; }
+.row-actions { gap: 2px; flex-wrap: wrap; }
+.job { border: 1px solid var(--mu-line); border-radius: 5px; padding: 6px 8px; margin-bottom: 8px; }
+.job > :first-child { flex: 1; }
+.job.error, .notice { color: var(--mu-ink); background: var(--mu-control); }
+.notice { border: 1px solid var(--mu-line); border-radius: 5px; padding: 8px; }
+.tree-form { display: grid; gap: 10px; }
+.form-note { margin: 0; }
+.footnote { margin-top: 14px; }
+.connection-error { margin: 12px; font-size: 13px; }
