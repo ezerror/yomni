@@ -56,6 +56,18 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Host-owned presentation of a plugin's pre-run setup; excluded from model input. */
+  readonly setupActivity?: {
+    readonly runId: RunId;
+    readonly owner: string;
+    readonly title: string;
+    readonly completedTitle: string;
+    readonly status: "running" | "done" | "failed" | "cancelled";
+    readonly steps: readonly {
+      readonly label: string;
+      readonly detail?: string;
+    }[];
+  };
   readonly executionMode?: "default" | "plan" | "goal";
   /** Persisted input boundary, separate from the retained conversation history. */
   readonly contextMode?: "compiled";
@@ -251,7 +263,11 @@ export interface ContextCheckpoint {
 }
 
 export type SessionEventSource =
-  "kernel" | "model" | "tool" | "plugin" | "host";
+  | "kernel"
+  | "model"
+  | "tool"
+  | "plugin"
+  | "host";
 
 export interface SessionEvent<TPayload = unknown> {
   readonly version: 1;

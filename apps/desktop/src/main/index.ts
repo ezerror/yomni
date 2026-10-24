@@ -412,9 +412,13 @@ app.whenReady().then(async () => {
       historyIndex,
     ),
   );
-  const workspaceBindings = new WorkspaceBindingService(projects, conversations);
+  const workspaceBindings = new WorkspaceBindingService(
+    projects,
+    conversations,
+  );
   conversations.setWorkspaceResourceResolver((projectId, resourceId, path) =>
-    workspaceBindings.resolveBinding(projectId, resourceId, path));
+    workspaceBindings.resolveBinding(projectId, resourceId, path),
+  );
   // A new process cannot own an execution stack persisted by its predecessor.
   // Reconcile status only; tool checkpoints retain any uncertain side effects.
   await conversations.interruptActiveRuns();
@@ -942,17 +946,28 @@ app.whenReady().then(async () => {
   };
   registerSurfaces(surfaces);
   const runtimeWorkspace = async (projectId: string, sessionId: string) => {
-    const workspace = await conversationWorkspace(projects, conversations, projectId, sessionId);
+    const workspace = await conversationWorkspace(
+      projects,
+      conversations,
+      projectId,
+      sessionId,
+    );
     if (workspace.source === "task" && !workspace.path)
-      throw new Error("Task workspace was released; this conversation cannot run again");
-    return workspace.path ?? projects.ensureWorkspace(projectId, await conversations.workspaceSession(sessionId, projectId));
+      throw new Error(
+        "Task workspace was released; this conversation cannot run again",
+      );
+    return (
+      workspace.path ??
+      projects.ensureWorkspace(
+        projectId,
+        await conversations.workspaceSession(sessionId, projectId),
+      )
+    );
   };
-  const terminals = new TerminalService(
-    surfaces,
-    plugins,
-    runtimeWorkspace,
+  const terminals = new TerminalService(surfaces, plugins, runtimeWorkspace);
+  workspaceBindings.setTerminalGuard((sessionId) =>
+    terminals.hasSessionBinding(sessionId),
   );
-  workspaceBindings.setTerminalGuard((sessionId) => terminals.hasSessionBinding(sessionId));
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
   webPages = registerWebPreview(surfaces, attachments);
@@ -1045,6 +1060,13 @@ app.whenReady().then(async () => {
       plugins.canSchedule(owner, projectId) &&
       plugins.canDelegate(owner, projectId),
   );
+  runs.setWorkspacePreparation({
+    plan: (context) => plugins.workspacePreparationPlan(context),
+    prepare: (id, context, report) =>
+      plugins.prepareWorkspace(id, context, report),
+    bind: (projectId, sessionId, resource) =>
+      workspaceBindings.bind(projectId, sessionId, resource),
+  });
   plugins.delegation = runs.delegation;
   registerIpc(
     conversations,

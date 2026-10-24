@@ -45,6 +45,7 @@ export class RunService {
   private updatingApplication = false;
   async hasUnsettledWork(): Promise<boolean> {
     return (
+      this.pendingPreparations.size > 0 ||
       this.registry.hasUnsettledWork() ||
       (await this.list()).some((run) =>
         ["starting", "running", "pause-requested", "paused"].includes(
@@ -78,8 +79,42 @@ export class RunService {
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
+  private workspacePreparation?: {
+    plan(
+      context: import("@pal/contracts").ToolContext,
+    ): Promise<
+      { id: string; title: string; completedTitle: string } | undefined
+    >;
+    prepare(
+      id: string,
+      context: import("@pal/contracts").ToolContext,
+      report: (update: { label: string; detail?: string }) => Promise<void>,
+    ): Promise<{ resourceId: string; path: string }>;
+    bind(
+      projectId: string,
+      sessionId: string,
+      resource: { resourceId: string; path: string },
+    ): Promise<void>;
+  };
+  private readonly pendingPreparations = new Map<
+    RunId,
+    {
+      sessionId: SessionId;
+      controller: AbortController;
+      fallback: boolean;
+      committing: boolean;
+    }
+  >();
+  setWorkspacePreparation(
+    value: NonNullable<RunService["workspacePreparation"]>,
+  ): void {
+    this.workspacePreparation = value;
+  }
   isSessionBusy(sessionId: string): boolean {
     return (
+      [...this.pendingPreparations.values()].some(
+        (item) => item.sessionId === sessionId,
+      ) ||
       this.registry.isStarting(sessionId as SessionId) ||
       this.registry.hasActiveSession(sessionId as SessionId)
     );
@@ -646,12 +681,56 @@ export class RunService {
       sessionId: input.sessionId,
     });
     this.assertNotUpdating();
+    if (
+      [...this.pendingPreparations.values()].some(
+        (item) => item.sessionId === input.sessionId,
+      )
+    )
+      throw new HostError(
+        "CONFLICT",
+        "run",
+        "工作区正在准备，请等待完成",
+        true,
+      );
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
     const token = this.registry.reserve(input.sessionId, "starting run");
     if (!token)
       throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
+      const current = await this.conversations.get(input.sessionId);
+      if (
+        this.workspacePreparation &&
+        current &&
+        !current.messages.length &&
+        !current.scheduledSource &&
+        !current.delegationSource &&
+        !current.delegateExecution &&
+        input.executionMode === "default" &&
+        !input.workspacePath &&
+        !input.contextMode &&
+        !input.workspaceGuard
+      ) {
+        const workspacePath = await this.workspacePath(
+          input.projectId,
+          input.sessionId,
+        );
+        const context: import("@pal/contracts").ToolContext = {
+          projectId: input.projectId,
+          sessionId: input.sessionId,
+          runId: "workspace-setup",
+          signal: new AbortController().signal,
+          ...(workspacePath ? { workspacePath } : {}),
+        };
+        const plan = await this.workspacePreparation.plan(context);
+        if (plan)
+          return await this.startWithWorkspacePreparation(
+            input,
+            token,
+            plan,
+            context,
+          );
+      }
       const started = await this.startReserved(input, undefined, token);
       recordRunStartTiming({
         phase: "host.start.accepted",
@@ -663,6 +742,149 @@ export class RunService {
     } finally {
       this.registry.release(input.sessionId, token);
     }
+  }
+
+  private async startWithWorkspacePreparation(
+    input: StartRunInput,
+    _token: symbol,
+    plan: { id: string; title: string; completedTitle: string },
+    context: import("@pal/contracts").ToolContext,
+  ): Promise<StartedRun> {
+    const { attachments } = await this.runInputs.prepare(input);
+    const runId = randomUUID() as RunId;
+    const message: ChatMessage = {
+      id: randomUUID(),
+      role: "user",
+      content: input.content.trim(),
+      createdAt: new Date().toISOString(),
+      ...(input.contextMode ? { contextMode: input.contextMode } : {}),
+      ...(input.contextInput !== undefined
+        ? { contextInput: input.contextInput.trim() }
+        : {}),
+      ...(attachments.length ? { attachments } : {}),
+      setupActivity: {
+        runId,
+        owner: plan.id,
+        title: plan.title,
+        completedTitle: plan.completedTitle,
+        status: "running",
+        steps: [{ label: "正在准备工作空间" }],
+      },
+    };
+    await this.conversations.stageSetup(
+      input.sessionId,
+      input.projectId,
+      message,
+    );
+    const controller = new AbortController();
+    this.pendingPreparations.set(runId, {
+      sessionId: input.sessionId,
+      controller,
+      fallback: false,
+      committing: false,
+    });
+    setImmediate(() => {
+      void this.finishWorkspacePreparation(
+        input,
+        runId,
+        message,
+        plan.id,
+        context,
+      );
+    });
+    return { runId };
+  }
+
+  private async finishWorkspacePreparation(
+    input: StartRunInput,
+    runId: RunId,
+    message: ChatMessage,
+    providerId: string,
+    context: import("@pal/contracts").ToolContext,
+  ): Promise<void> {
+    const pending = this.pendingPreparations.get(runId);
+    if (!pending || !this.workspacePreparation) return;
+    const update = (
+      status: NonNullable<ChatMessage["setupActivity"]>["status"],
+      label: string,
+      detail?: string,
+    ) =>
+      this.conversations.updateSetupActivity(
+        input.sessionId,
+        input.projectId,
+        message.id,
+        (activity) => ({
+          ...activity,
+          status,
+          steps: [
+            ...(activity.steps.at(-1)?.label === label
+              ? activity.steps.slice(0, -1)
+              : activity.steps),
+            { label, ...(detail ? { detail } : {}) },
+          ].slice(-20),
+        }),
+      );
+    try {
+      const binding = await this.workspacePreparation.prepare(
+        providerId,
+        { ...context, runId, signal: pending.controller.signal },
+        (progress) => update("running", progress.label, progress.detail),
+      );
+      pending.controller.signal.throwIfAborted();
+      pending.committing = true;
+      await this.workspacePreparation.bind(
+        input.projectId,
+        input.sessionId,
+        binding,
+      );
+      await update("done", "工作空间已就绪");
+    } catch (error) {
+      if (pending.fallback) {
+        await update("done", "已改用项目工作区");
+      } else if (pending.controller.signal.aborted) {
+        await update("cancelled", "已取消工作空间准备");
+        this.pendingPreparations.delete(runId);
+        return;
+      } else {
+        console.warn("Workspace preparation failed", error);
+        await update("failed", "工作空间准备失败，请检查插件状态后重试");
+        this.pendingPreparations.delete(runId);
+        return;
+      }
+    }
+    try {
+      this.pendingPreparations.delete(runId);
+      const token = this.registry.reserve(
+        input.sessionId,
+        "starting prepared run",
+      );
+      if (!token)
+        throw new Error("Conversation changed during workspace preparation");
+      try {
+        await this.startReserved(
+          input,
+          message,
+          token,
+          false,
+          undefined,
+          undefined,
+          runId,
+        );
+      } finally {
+        this.registry.release(input.sessionId, token);
+      }
+    } catch (error) {
+      console.warn("Prepared run failed", error);
+      await update("failed", "对话启动失败，请检查模型和工作区后重试");
+    }
+  }
+
+  continueWithoutWorkspacePreparation(runId: RunId): boolean {
+    const pending = this.pendingPreparations.get(runId);
+    if (!pending || pending.committing) return false;
+    pending.fallback = true;
+    pending.controller.abort();
+    return true;
   }
 
   private async settleGoal(
@@ -774,6 +996,7 @@ export class RunService {
     delegate = false,
     signal?: AbortSignal,
     authorize?: () => void,
+    runIdOverride?: RunId,
   ): Promise<StartedRun> {
     this.assertNotUpdating();
     const prepareAt = performance.now();
@@ -785,7 +1008,14 @@ export class RunService {
       workspacePath,
       delegateDurationMs,
       independentSource,
-    } = await this.starter.prepare(input, queued, delegate, signal, authorize);
+    } = await this.starter.prepare(
+      input,
+      queued,
+      delegate,
+      signal,
+      authorize,
+      runIdOverride,
+    );
     recordRunStartTiming({
       phase: "host.prepare.complete",
       sessionId: input.sessionId,
@@ -846,6 +1076,11 @@ export class RunService {
   }
 
   cancel(runId: RunId): boolean {
+    const pending = this.pendingPreparations.get(runId);
+    if (pending && !pending.committing) {
+      pending.controller.abort();
+      return true;
+    }
     return this.registry.cancel(runId);
   }
 
@@ -865,6 +1100,8 @@ export class RunService {
   }
 
   cancelAll(): void {
+    for (const pending of this.pendingPreparations.values())
+      pending.controller.abort();
     this.registry.cancelAll();
   }
   private async assertParentConversation(sessionId: SessionId): Promise<void> {
@@ -895,6 +1132,8 @@ export class RunService {
 
   cancelSession(sessionId: StartRunInput["sessionId"]): void {
     this.observations.cancelSession(sessionId);
+    for (const pending of this.pendingPreparations.values())
+      if (pending.sessionId === sessionId) pending.controller.abort();
     this.registry.cancelSession(sessionId);
   }
 }

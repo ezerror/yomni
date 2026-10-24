@@ -20,6 +20,58 @@ const context = () => ({
 });
 const request = { locale: "en", query: "" };
 
+it("selects one enabled workspace provider and validates its progress and binding", async () => {
+  const registry = new ComposerRegistry(() => true);
+  const updates: { label: string; detail?: string }[] = [];
+  registry.register(
+    "demo",
+    [
+      command({
+        workspacePreparation: {
+          plan: async () => ({ title: "Preparing", completedTitle: "Ready" }),
+          prepare: async (_context, report) => {
+            await report({ label: "Checking out", detail: "git worktree add" });
+            return { resourceId: "resource", path: "C:/repo/tree" };
+          },
+        },
+      }),
+    ],
+    [],
+    new AbortController().signal,
+  );
+  const plan = await registry.workspacePlan(context());
+  expect(plan).toEqual({
+    id: "demo.command",
+    title: "Preparing",
+    completedTitle: "Ready",
+  });
+  await expect(
+    registry.prepareWorkspace(plan!.id, context(), async (update) => {
+      updates.push(update);
+    }),
+  ).resolves.toEqual({ resourceId: "resource", path: "C:/repo/tree" });
+  expect(updates).toEqual([
+    { label: "Checking out", detail: "git worktree add" },
+  ]);
+  registry.register(
+    "second",
+    [
+      command({
+        id: "second.command",
+        workspacePreparation: {
+          plan: async () => ({ title: "Second", completedTitle: "Done" }),
+          prepare: async () => ({ resourceId: "second", path: "C:/other" }),
+        },
+      }),
+    ],
+    [],
+    new AbortController().signal,
+  );
+  await expect(registry.workspacePlan(context())).rejects.toThrow(
+    "Multiple workspace preparations",
+  );
+});
+
 it("routes only fresh, explicitly selected submissions through permissioned handlers", async () => {
   const registry = new ComposerRegistry(() => true);
   const permissions = ["pal.runs.schedule", "pal.runs.delegate"] as const;

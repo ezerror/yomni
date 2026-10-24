@@ -55,6 +55,7 @@ export class RunStartService {
     delegate = false,
     signal?: AbortSignal,
     authorize?: () => void,
+    runIdOverride?: RunId,
   ): Promise<PreparedRunStart> {
     let stageAt = performance.now();
     const stage = (phase: string) => {
@@ -159,7 +160,7 @@ export class RunStartService {
     );
     stage("prepare.tool.recovery");
 
-    const runId = randomUUID() as RunId;
+    const runId = runIdOverride ?? (randomUUID() as RunId);
     const controller = new AbortController();
     const now = new Date().toISOString();
     signal?.throwIfAborted();
@@ -251,7 +252,9 @@ export class RunStartService {
             }
           : {}),
         runId,
-        messages: conversation.messages,
+        messages: conversation.messages.map(
+          ({ setupActivity: _presentation, ...message }) => message,
+        ),
         profile,
         controller,
         ...(workspacePath ? { workspacePath } : {}),

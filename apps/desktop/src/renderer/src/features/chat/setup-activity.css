@@ -1,0 +1,62 @@
+.setup-activity {
+  margin: 18px 0 24px;
+  color: var(--text);
+}
+
+.setup-activity-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.setup-activity-body {
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.setup-activity-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 27px;
+  font-size: 13px;
+}
+
+.setup-activity-step svg {
+  color: var(--accent);
+}
+.setup-activity.failed .setup-activity-step:last-of-type {
+  color: var(--danger);
+}
+
+.setup-activity-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 7px;
+}
+
+.setup-activity-footer details {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.setup-activity-footer summary {
+  cursor: pointer;
+}
+.setup-activity-footer pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 190px;
+  overflow: auto;
+}
+.setup-activity-actions {
+  display: flex;
+  gap: 5px;
+}

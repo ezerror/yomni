@@ -2,14 +2,11 @@ import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
-import { memo, useMemo, useRef } from "react";
-import { LoaderCircle, CheckCheck, Lightbulb } from "@pal/ui/icons";
+import { memo, useMemo, useRef, useState } from "react";
+import { LoaderCircle, CheckCheck, Lightbulb, GitBranch } from "@pal/ui/icons";
+import { Button } from "@pal/ui";
 import { useTranslation } from "react-i18next";
-import type {
-  ChatMessage,
-  Conversation,
-  ToolDefinition,
-} from "@pal/contracts";
+import type { ChatMessage, Conversation, ToolDefinition } from "@pal/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
@@ -23,6 +20,7 @@ import {
 export { groupTurns } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
+import "./setup-activity.css";
 import { PluginMessageAttachments } from "../plugin-ui/PluginMessageAttachments";
 import { messagePluginAttachments } from "../../../../shared/plugin-message-attachments";
 import { extractProposedPlan } from "./plan-document";
@@ -124,6 +122,9 @@ export const ConversationMessages = memo(function ConversationMessages({
               />
             </div>
           )}
+          {turn.user && turn.user.setupActivity && (
+            <SetupActivityCard activity={turn.user.setupActivity} />
+          )}
           {turn.user &&
             (turn.user.id === goal?.startMessageId ||
               (!goal?.startMessageId &&
@@ -187,6 +188,90 @@ export const ConversationMessages = memo(function ConversationMessages({
     </>
   );
 });
+
+function SetupActivityCard({
+  activity,
+}: {
+  activity: NonNullable<ChatMessage["setupActivity"]>;
+}) {
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const act = async (fallback: boolean) => {
+    setBusy(true);
+    try {
+      if (fallback)
+        await window.pal.runs.continueWithoutWorkspace(activity.runId);
+      else await window.pal.runs.cancel(activity.runId);
+      setError("");
+    } catch {
+      setError(
+        zh
+          ? "操作未完成，请刷新对话后重试"
+          : "Action failed; refresh and retry",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={`setup-activity ${activity.status}`} role="status">
+      <div className="setup-activity-heading">
+        <GitBranch size={15} />
+        <span>
+          {activity.status === "done"
+            ? activity.completedTitle
+            : activity.title}
+        </span>
+      </div>
+      <div className="setup-activity-body">
+        {activity.steps.map((step, index) => (
+          <div className="setup-activity-step" key={index}>
+            {activity.status === "running" &&
+            index === activity.steps.length - 1 ? (
+              <LoaderCircle size={14} className="tool-spinner" />
+            ) : (
+              <CheckCheck size={14} />
+            )}
+            <span>{step.label}</span>
+          </div>
+        ))}
+        <div className="setup-activity-footer">
+          <details>
+            <summary>{zh ? "更多详情" : "Details"}</summary>
+            <pre>
+              {activity.steps
+                .map((step) => step.detail ?? step.label)
+                .join("\n")}
+            </pre>
+          </details>
+          {activity.status === "running" && (
+            <div className="setup-activity-actions">
+              <Button
+                size="small"
+                variant="quiet"
+                disabled={busy}
+                onClick={() => void act(true)}
+              >
+                {zh ? "不使用工作树" : "Use project workspace"}
+              </Button>
+              <Button
+                size="small"
+                variant="quiet"
+                disabled={busy}
+                onClick={() => void act(false)}
+              >
+                {zh ? "取消" : "Cancel"}
+              </Button>
+            </div>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </section>
+  );
+}
 const isChinese = (language: string): boolean => language.startsWith("zh");
 function formatGoalDuration(
   start: string,

@@ -322,6 +322,9 @@ export function registerIpc(
   handleRun("runs:cancel", (_event, runId: unknown) =>
     runs.cancel(idSchema.parse(runId) as RunId),
   );
+  handleRun("runs:continue-without-workspace", (_event, runId: unknown) =>
+    runs.continueWithoutWorkspacePreparation(idSchema.parse(runId) as RunId),
+  );
   handleRun("runs:enqueue", (_event, raw: unknown) => {
     const input = z
       .object({

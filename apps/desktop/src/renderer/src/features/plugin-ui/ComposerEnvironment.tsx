@@ -51,8 +51,13 @@ export function ComposerEnvironment({
           setViews(Object.fromEntries(pairs));
           setError("");
         }
-      } catch (cause) {
-        if (version === generation.current) setError(String(cause));
+      } catch {
+        if (version === generation.current)
+          setError(
+            i18n.language.startsWith("zh")
+              ? "无法加载环境设置，请检查插件状态并重试"
+              : "Could not load environment settings. Check the plugin and retry.",
+          );
       }
     };
     void load();
@@ -92,6 +97,11 @@ export function ComposerEnvironment({
           size="icon"
           variant="quiet"
           ref={anchor}
+          aria-label={
+            i18n.language.startsWith("zh")
+              ? "配置本地环境"
+              : "Configure local environment"
+          }
           aria-expanded={open}
           disabled={disabled}
           onClick={() => setOpen((value) => !value)}
@@ -150,8 +160,12 @@ export function ComposerEnvironment({
                       setViews((current) => ({ ...current, [item.id]: view }));
                       window.dispatchEvent(new Event("pal.composer-state"));
                       return true;
-                    } catch (cause) {
-                      setError(String(cause));
+                    } catch {
+                      setError(
+                        i18n.language.startsWith("zh")
+                          ? "设置未保存，请重试"
+                          : "Setting was not saved. Please retry.",
+                      );
                       return false;
                     } finally {
                       setBusy(false);

@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
+import { enableDefaultAgent } from "./agent-runtime.mjs";
 
 const source = process.env.PAL_WORKTREES_SOURCE;
 if (!source)
@@ -14,9 +16,30 @@ if (!source)
     "Set PAL_WORKTREES_SOURCE to the built external plugin directory",
   );
 const exec = promisify(execFile);
+const requests = [];
+const server = createServer(async (request, response) => {
+  if (request.url?.endsWith("models")) {
+    response.end(JSON.stringify({ data: [{ id: "test" }] }));
+    return;
+  }
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  requests.push(JSON.parse(body));
+  response.writeHead(200, { "Content-Type": "text/event-stream" });
+  response.end(
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "READY" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+  );
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const data = await mkdtemp(join(tmpdir(), "pal-worktrees-host-"));
+await mkdir(resolve("artifacts"), { recursive: true });
 const project = join(data, "project");
 const plugins = join(data, "plugins");
+const overlay = join(data, "agent.yml");
+await writeFile(
+  overlay,
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
+);
 await mkdir(project);
 await mkdir(plugins);
 await exec("git", ["-C", project, "init", "-b", "main"]);
@@ -33,7 +56,7 @@ await exec("git", ["-C", project, "add", "."]);
 await exec("git", ["-C", project, "commit", "-m", "seed"]);
 const bundled = bundledPluginPath("");
 for (const item of await readdir(bundled, { withFileTypes: true })) {
-  if (item.isDirectory())
+  if (item.isDirectory() || item.isSymbolicLink())
     await symlink(
       join(bundled, item.name),
       join(plugins, item.name),
@@ -56,6 +79,7 @@ try {
       PAL_PLUGINS_DIR: plugins,
       PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
       PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
+      PAL_CONFIG: overlay,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -69,6 +93,7 @@ try {
   });
   page.on("pageerror", (error) => console.error("page:", error.message));
   await page.waitForFunction(() => !!window.pal);
+  await enableDefaultAgent(app, page);
   await page
     .locator(".composer textarea")
     .waitFor({ timeout: 10000 })
@@ -116,6 +141,27 @@ try {
   });
   assert.equal(result.ticket.ok, true, JSON.stringify(result));
   assert.equal(result.enabled.ok, true, JSON.stringify(result));
+  await page.reload();
+  await page.waitForFunction(() => !!window.pal);
+  await page
+    .locator(".composer-project-bar")
+    .getByRole("button", { name: "配置本地环境" })
+    .click();
+  await page.getByText("新建工作树", { exact: true }).waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-environment.png"),
+  });
+  await page
+    .locator(".composer-environment")
+    .getByText("分支", { exact: true })
+    .click();
+  await page.getByRole("button", { name: /当前分支/ }).click();
+  await page.locator(".composer-environment").getByRole("switch").click();
+  await page
+    .locator(".composer-project-bar")
+    .getByRole("button", { name: "配置本地环境" })
+    .click();
   console.log(
     "admission:",
     JSON.stringify({
@@ -232,6 +278,99 @@ try {
   assert.equal(next.repeated, undefined);
   assert.equal(next.workspace.value?.resourceId, entry.resourceId);
   assert.equal(next.original.value?.source, "project");
+  const prepared = await page.evaluate(
+    async ({ projectId, baseUrl }) => {
+      const profile = await window.pal.models.saveProfile({
+        name: "Worktree preparation test",
+        protocol: "openai-chat",
+        baseUrl,
+        defaultModel: "test",
+        models: ["test"],
+        apiKey: "fixture",
+      });
+      const session = (await window.pal.conversations.create(projectId)).value;
+      const request = {
+        id: "pal.worktrees.environment",
+        projectId,
+        sessionId: "",
+        locale: "zh-CN",
+      };
+      const environment = await window.pal.plugins.uiRequest(request);
+      const toggled = await window.pal.plugins.uiRequest({
+        ...request,
+        action: { id: "toggle", value: "true" },
+      });
+      const started = await window.pal.runs.start({
+        projectId,
+        sessionId: session.id,
+        content: "Inspect the checkout",
+        executionMode: "default",
+        attachmentIds: [],
+        selection: {
+          profileId: profile.id,
+          model: "test",
+          reasoningEffort: "none",
+        },
+      });
+      return { environment, toggled, started, sessionId: session.id };
+    },
+    {
+      projectId: result.projectId,
+      baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
+    },
+  );
+  assert.equal(prepared.started.ok, true, JSON.stringify(prepared));
+  assert.equal(
+    prepared.toggled.children[0]?.checked,
+    true,
+    JSON.stringify(prepared),
+  );
+  let preparedConversation;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    preparedConversation = (
+      await page.evaluate(
+        (id) => window.pal.conversations.get(id),
+        prepared.sessionId,
+      )
+    ).value;
+    if (
+      preparedConversation?.messages[0]?.setupActivity?.status === "done" &&
+      preparedConversation?.run?.status === "completed"
+    )
+      break;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  assert.equal(
+    preparedConversation?.messages[0]?.setupActivity?.status,
+    "done",
+    JSON.stringify(preparedConversation),
+  );
+  assert.equal(
+    preparedConversation?.run?.status,
+    "completed",
+    JSON.stringify(preparedConversation),
+  );
+  const preparedWorkspace = (
+    await page.evaluate(
+      ({ projectId, sessionId }) =>
+        window.pal.conversations.workspace(projectId, sessionId),
+      { projectId: result.projectId, sessionId: prepared.sessionId },
+    )
+  ).value;
+  assert.equal(preparedWorkspace?.source, "resource");
+  assert.notEqual(preparedWorkspace?.path, project);
+  assert.equal(requests.length, 1);
+  await page.reload();
+  await page.waitForFunction(() => !!window.pal);
+  await page
+    .locator(".conversation-row")
+    .filter({ hasText: "Inspect the checkout" })
+    .first()
+    .click();
+  const card = page.locator(".setup-activity");
+  await card.waitFor();
+  assert.match(await card.innerText(), /已创建工作树/);
+  await page.screenshot({ path: resolve("artifacts/worktrees-activity.png") });
   console.log(
     JSON.stringify({
       projectId: result.projectId,
@@ -241,4 +380,5 @@ try {
   );
 } finally {
   if (app) await app.close();
+  await new Promise((done) => server.close(done));
 }

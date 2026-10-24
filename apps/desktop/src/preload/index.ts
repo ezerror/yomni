@@ -796,6 +796,8 @@ const api: DesktopApi = {
         draftBinding ? { input, draftBinding } : input,
       ),
     cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
+    continueWithoutWorkspace: (runId: RunId) =>
+      ipcRenderer.invoke("runs:continue-without-workspace", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

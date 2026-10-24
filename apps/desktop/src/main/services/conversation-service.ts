@@ -52,14 +52,29 @@ export type UnstartedRunReconciliation =
   | "conflict";
 
 export class ConversationService {
-  private workspaceResourcePath?: (projectId: string, resourceId: string, savedPath: string) => Promise<string>;
+  private workspaceResourcePath?: (
+    projectId: string,
+    resourceId: string,
+    savedPath: string,
+  ) => Promise<string>;
 
-  setWorkspaceResourceResolver(resolve: (projectId: string, resourceId: string, savedPath: string) => Promise<string>): void {
+  setWorkspaceResourceResolver(
+    resolve: (
+      projectId: string,
+      resourceId: string,
+      savedPath: string,
+    ) => Promise<string>,
+  ): void {
     this.workspaceResourcePath = resolve;
   }
 
-  resolveWorkspaceResource(projectId: string, resourceId: string, savedPath: string): Promise<string> {
-    if (!this.workspaceResourcePath) throw new Error("Workspace resource resolver unavailable");
+  resolveWorkspaceResource(
+    projectId: string,
+    resourceId: string,
+    savedPath: string,
+  ): Promise<string> {
+    if (!this.workspaceResourcePath)
+      throw new Error("Workspace resource resolver unavailable");
     return this.workspaceResourcePath(projectId, resourceId, savedPath);
   }
   private readonly changedListeners = new Set<
@@ -545,46 +560,141 @@ export class ConversationService {
       const stored = await this.repository.get(id);
       const current = stored ?? this.drafts.get(id);
       if (!current || current.projectId !== projectId)
-        throw new HostError("NOT_FOUND", "conversation-workspace", "对话不存在", false);
-      if (current.scheduledSource || current.delegationSource || current.delegateExecution)
-        throw new HostError("INVALID_STATE", "conversation-workspace", "此对话的工作区由任务管理", false);
+        throw new HostError(
+          "NOT_FOUND",
+          "conversation-workspace",
+          "对话不存在",
+          false,
+        );
       if (
-        (current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status)) ||
+        current.scheduledSource ||
+        current.delegationSource ||
+        current.delegateExecution
+      )
+        throw new HostError(
+          "INVALID_STATE",
+          "conversation-workspace",
+          "此对话的工作区由任务管理",
+          false,
+        );
+      if (
+        (current.run &&
+          ["starting", "running", "pause-requested", "paused"].includes(
+            current.run.status,
+          )) ||
         current.toolExecution ||
         current.pendingInputs?.length
       )
-        throw new HostError("CONFLICT", "conversation-workspace", "请等待当前任务结束并处理待发送消息后切换工作区", true);
+        throw new HostError(
+          "CONFLICT",
+          "conversation-workspace",
+          "请等待当前任务结束并处理待发送消息后切换工作区",
+          true,
+        );
       const { workspaceBinding: _previous, ...rest } = current;
-      const next = { ...rest, ...(binding ? { workspaceBinding: binding } : {}), updatedAt: new Date().toISOString() };
+      const next = {
+        ...rest,
+        ...(binding ? { workspaceBinding: binding } : {}),
+        updatedAt: new Date().toISOString(),
+      };
       if (stored) await this.save(next);
       else this.drafts.add(next);
       return next;
     });
   }
 
-  async workspaceUsers(projectId: string, resourceId: string): Promise<readonly ConversationSummary[]> {
+  async workspaceUsers(
+    projectId: string,
+    resourceId: string,
+  ): Promise<readonly ConversationSummary[]> {
     const persisted = (await this.repository.list()).filter(
-      (item) => !item.deletedAt && item.projectId === projectId && item.workspaceBinding?.resourceId === resourceId,
+      (item) =>
+        !item.deletedAt &&
+        item.projectId === projectId &&
+        item.workspaceBinding?.resourceId === resourceId,
     );
-    const drafts = this.drafts.forProject(projectId).filter(
-      (item) => item.workspaceBinding?.resourceId === resourceId,
-    );
+    const drafts = this.drafts
+      .forProject(projectId)
+      .filter((item) => item.workspaceBinding?.resourceId === resourceId);
     return [...persisted, ...drafts];
   }
 
-  async workspaceUsersByPath(projectId: string, path: string): Promise<readonly ConversationSummary[]> {
-    const samePath = (value?: string) => value !== undefined && (
-      process.platform === "win32"
+  async workspaceUsersByPath(
+    projectId: string,
+    path: string,
+  ): Promise<readonly ConversationSummary[]> {
+    const samePath = (value?: string) =>
+      value !== undefined &&
+      (process.platform === "win32"
         ? resolve(value).toLowerCase() === resolve(path).toLowerCase()
-        : resolve(value) === resolve(path)
-    );
+        : resolve(value) === resolve(path));
     const persisted = (await this.repository.list()).filter(
-      (item) => !item.deletedAt && item.projectId === projectId && samePath(item.workspaceBinding?.path),
+      (item) =>
+        !item.deletedAt &&
+        item.projectId === projectId &&
+        samePath(item.workspaceBinding?.path),
     );
-    const drafts = this.drafts.forProject(projectId).filter(
-      (item) => samePath(item.workspaceBinding?.path),
-    );
+    const drafts = this.drafts
+      .forProject(projectId)
+      .filter((item) => samePath(item.workspaceBinding?.path));
     return [...persisted, ...drafts];
+  }
+
+  stageSetup(
+    id: SessionId,
+    projectId: string,
+    message: ChatMessage,
+  ): Promise<void> {
+    return this.serialize(id, async () => {
+      const stored = (await this.repository.get(id)) ?? this.drafts.get(id);
+      if (
+        !stored ||
+        stored.deletedAt ||
+        stored.projectId !== projectId ||
+        stored.messages.length
+      )
+        throw new Error("对话已改变，请重新创建对话后发送");
+      const next: Conversation = {
+        ...stored,
+        title:
+          displayMessageContent(message).trim().slice(0, 32) || stored.title,
+        messages: [message],
+        updatedAt: message.createdAt,
+      };
+      await this.save(next);
+      this.emitCreated(next);
+      this.drafts.remove(id);
+    });
+  }
+
+  updateSetupActivity(
+    id: SessionId,
+    projectId: string,
+    messageId: string,
+    update: (
+      activity: NonNullable<ChatMessage["setupActivity"]>,
+    ) => NonNullable<ChatMessage["setupActivity"]>,
+  ): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.repository.get(id);
+      if (!current || current.deletedAt || current.projectId !== projectId)
+        return;
+      const index = current.messages.findIndex(
+        (item) => item.id === messageId && item.setupActivity,
+      );
+      if (index < 0) return;
+      const messages = [...current.messages];
+      const message = messages[index]!;
+      messages[index] = {
+        ...message,
+        setupActivity: update(message.setupActivity!),
+      };
+      await this.save({
+        ...current,
+        messages,
+        updatedAt: new Date().toISOString(),
+      });
+    });
   }
 
   async listRuns(): Promise<readonly RunSnapshot[]> {
@@ -612,8 +722,33 @@ export class ConversationService {
     const summaries = await this.repository.list();
     for (const summary of summaries) {
       await this.serialize(summary.id, async () => {
-        const current = await this.repository.get(summary.id);
+        let current = await this.repository.get(summary.id);
         if (!current) return;
+        const interruptedSetup = current.messages.some(
+          (message) => message.setupActivity?.status === "running",
+        );
+        if (interruptedSetup) {
+          const now = new Date().toISOString();
+          current = {
+            ...current,
+            messages: current.messages.map((message) =>
+              message.setupActivity?.status === "running"
+                ? {
+                    ...message,
+                    setupActivity: {
+                      ...message.setupActivity,
+                      status: "cancelled" as const,
+                      steps: [
+                        ...message.setupActivity.steps,
+                        { label: "应用关闭，工作空间准备已中断" },
+                      ],
+                    },
+                  }
+                : message,
+            ),
+            updatedAt: now,
+          };
+        }
         if (current.run && active.has(current.run.status)) {
           const now = new Date().toISOString();
           await this.save({
@@ -633,8 +768,9 @@ export class ConversationService {
         // Conversation JSON is authoritative if the process stopped between
         // its atomic replacement and the following shared-index replacement.
         if (
-          !this.repository.rebuildIndex &&
-          JSON.stringify(summary.run) !== JSON.stringify(current.run)
+          interruptedSetup ||
+          (!this.repository.rebuildIndex &&
+            JSON.stringify(summary.run) !== JSON.stringify(current.run))
         )
           await this.save(current);
       });
@@ -655,9 +791,17 @@ export class ConversationService {
       if (stored && stored.projectId !== projectId)
         throw new Error("对话不属于该项目");
       if (stored?.deletedAt) throw new Error("对话已删除");
-      if (expectedWorkspaceResourceId !== undefined &&
-        (stored?.workspaceBinding?.resourceId ?? null) !== expectedWorkspaceResourceId)
-        throw new HostError("CONFLICT", "conversation-workspace", "对话工作区已改变，请重新发送", true);
+      if (
+        expectedWorkspaceResourceId !== undefined &&
+        (stored?.workspaceBinding?.resourceId ?? null) !==
+          expectedWorkspaceResourceId
+      )
+        throw new HostError(
+          "CONFLICT",
+          "conversation-workspace",
+          "对话工作区已改变，请重新发送",
+          true,
+        );
       if (
         stored?.run &&
         ["starting", "running", "pause-requested", "paused"].includes(
@@ -699,7 +843,11 @@ export class ConversationService {
                 current.title,
         run,
         updatedAt: message.createdAt,
-        messages: [...archiveInterruptedOutput(current), message],
+        messages: current.messages.some(
+          (item) => item.id === message.id && item.setupActivity,
+        )
+          ? archiveInterruptedOutput(current)
+          : [...archiveInterruptedOutput(current), message],
         pendingInputs: queuedMessageId
           ? (current.pendingInputs ?? []).filter(
               (item) => item.id !== queuedMessageId,

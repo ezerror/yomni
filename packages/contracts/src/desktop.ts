@@ -570,6 +570,7 @@ export interface DesktopApi {
       draftBinding?: import("./plugin-surface").NativeComposerDraftBinding,
     ): Promise<HostResult<StartedRun>>;
     cancel(runId: RunId): Promise<HostResult<boolean>>;
+    continueWithoutWorkspace(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };
   readonly network: {

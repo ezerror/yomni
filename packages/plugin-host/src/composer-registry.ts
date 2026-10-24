@@ -235,6 +235,99 @@ export class ComposerRegistry {
         owner: item.owner,
       }));
   }
+  async workspacePlan(
+    context: ToolContext,
+  ): Promise<
+    { id: string; title: string; completedTitle: string } | undefined
+  > {
+    if (!context.projectId) return undefined;
+    let selected:
+      | { id: string; title: string; completedTitle: string }
+      | undefined;
+    for (const [id, entry] of this.entries) {
+      if (
+        entry.signal.aborted ||
+        !this.available(entry.owner, context.projectId)
+      )
+        continue;
+      const preparation = entry.contribution.workspacePreparation;
+      if (!preparation) continue;
+      const signal = AbortSignal.any([
+        entry.signal,
+        context.signal,
+        AbortSignal.timeout(10000),
+      ]);
+      const plan = await cancellable(
+        preparation.plan({ ...context, signal }),
+        signal,
+      );
+      if (!plan) continue;
+      const title = z.string().trim().min(1).max(120).parse(plan.title);
+      const completedTitle = z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .parse(plan.completedTitle);
+      if (selected)
+        throw new Error(
+          "Multiple workspace preparations are enabled; select one environment",
+        );
+      selected = { id, title, completedTitle };
+    }
+    return selected;
+  }
+
+  async prepareWorkspace(
+    id: string,
+    context: ToolContext,
+    report: (update: { label: string; detail?: string }) => Promise<void>,
+  ): Promise<{ resourceId: string; path: string }> {
+    const entry = this.entries.get(id);
+    if (
+      !context.projectId ||
+      !entry ||
+      entry.signal.aborted ||
+      !this.available(entry.owner, context.projectId) ||
+      !entry.contribution.workspacePreparation
+    )
+      throw new Error("Workspace preparation provider unavailable");
+    const signal = AbortSignal.any([
+      entry.signal,
+      context.signal,
+      AbortSignal.timeout(600000),
+    ]);
+    const result = await cancellable(
+      entry.contribution.workspacePreparation.prepare(
+        { ...context, signal },
+        async (update) => {
+          signal.throwIfAborted();
+          const value = z
+            .object({
+              label: z.string().trim().min(1).max(160),
+              detail: z.string().max(4000).optional(),
+            })
+            .strict()
+            .parse(update);
+          await report({
+            label: value.label,
+            ...(value.detail ? { detail: value.detail } : {}),
+          });
+        },
+      ),
+      signal,
+    );
+    signal.throwIfAborted();
+    if (!this.available(entry.owner, context.projectId))
+      throw new Error("Workspace preparation provider disabled");
+    return z
+      .object({
+        resourceId: z.string().min(1).max(160),
+        path: z.string().min(1).max(4096),
+      })
+      .passthrough()
+      .parse(result) as { resourceId: string; path: string };
+  }
   async call(
     id: string,
     operation: keyof typeof outputs,

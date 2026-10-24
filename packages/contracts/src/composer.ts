@@ -78,7 +78,20 @@ export interface ComposerResolvedContext {
   readonly consumedReferences?: readonly ComposerConsumedReference[];
 }
 
+/** A plugin may prepare a workspace before a new conversation starts. */
+export interface ComposerWorkspacePreparation {
+  plan(
+    context: ToolContext,
+  ): Promise<{ title: string; completedTitle: string } | undefined>;
+  prepare(
+    context: ToolContext,
+    report: (update: { label: string; detail?: string }) => Promise<void>,
+  ): Promise<{ resourceId: string; path: string }>;
+}
+
 export interface ComposerContribution extends ComposerContributionDescriptor {
+  /** Environment ownership stays with the plugin; the host coordinates startup. */
+  readonly workspacePreparation?: ComposerWorkspacePreparation;
   /** Undefined leaves the ordinary host send pipeline in charge. */
   submit?(
     request: ComposerRequest,

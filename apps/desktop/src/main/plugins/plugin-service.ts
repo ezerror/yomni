@@ -190,12 +190,14 @@ export class PluginService {
   >();
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling:
-    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
+    | import("../services/scheduled-run-host").ScheduledRunHostApi
+    | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
-    import("../services/delegation-service").DelegationService | undefined;
+    | import("../services/delegation-service").DelegationService
+    | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -380,15 +382,26 @@ export class PluginService {
       throw new Error("Frontend unavailable");
     return {
       entry: definition.entry,
-      ...(Object.keys(source.manifest.frontends ?? {}).length > 1 ? { scopeKey: name } : {}),
-      route: async (path: string, method: "GET" | "POST", input: unknown, signal: AbortSignal) => {
+      ...(Object.keys(source.manifest.frontends ?? {}).length > 1
+        ? { scopeKey: name }
+        : {}),
+      route: async (
+        path: string,
+        method: "GET" | "POST",
+        input: unknown,
+        signal: AbortSignal,
+      ) => {
         if (!this.runtime.available(owner, projectId))
           throw new Error("Plugin route unavailable");
         const route = source.manifest.httpRoutes?.find(
-          (item) => item.frontend === name && item.path === path && item.method === method,
+          (item) =>
+            item.frontend === name &&
+            item.path === path &&
+            item.method === method,
         );
         if (!route) throw new Error("Plugin route unavailable");
-        return this.runtime.serviceHandle(owner, route.service, projectId || undefined)
+        return this.runtime
+          .serviceHandle(owner, route.service, projectId || undefined)
           .call(route.operation, input, {
             ...(projectId ? { projectId } : {}),
             signal,
@@ -696,6 +709,18 @@ export class PluginService {
   }
   composerList(projectId: string) {
     return this.runtime.composer.list(projectId);
+  }
+  workspacePreparationPlan(context: import("@pal/contracts").ToolContext) {
+    return this.runtime.composer.workspacePlan(context);
+  }
+  prepareWorkspace(
+    id: string,
+    context: import("@pal/contracts").ToolContext,
+    report: (update: { label: string; detail?: string }) => Promise<void>,
+  ) {
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.composer.prepareWorkspace(id, context, report),
+    );
   }
   composerCall(
     id: string,
@@ -1124,10 +1149,18 @@ export class PluginService {
         ...(options.models
           ? [
               {
-                context: (entry: import("@pal/plugin-host").PluginRuntimeEntry) => {
-                  if (!entry.source.manifest.permissions.includes("pal.models.background"))
+                context: (
+                  entry: import("@pal/plugin-host").PluginRuntimeEntry,
+                ) => {
+                  if (
+                    !entry.source.manifest.permissions.includes(
+                      "pal.models.background",
+                    )
+                  )
                     return {};
-                  const background = new PluginBackgroundModels(options.models!);
+                  const background = new PluginBackgroundModels(
+                    options.models!,
+                  );
                   return {
                     models: {
                       list: () => background.list(),
