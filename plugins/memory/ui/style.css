@@ -1,0 +1,140 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: transparent;
+}
+.memory-panel {
+  color: var(--mu-ink);
+  background: var(--mu-page);
+  font-size: 12px;
+  min-height: 100vh;
+  padding: 12px 16px;
+}
+.memory-panel header,
+.memory-toolbar,
+.memory-summary,
+.memory-row-heading,
+.memory-row-footer,
+.memory-panel footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.memory-panel header {
+  height: 34px;
+}
+.memory-panel h1 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.memory-status {
+  margin-left: auto;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.memory-toolbar {
+  padding: 10px 0;
+}
+.memory-toolbar form {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.memory-toolbar form > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.memory-summary {
+  justify-content: space-between;
+  color: var(--mu-muted);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.memory-panel .mu-icon-button {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+}
+.memory-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.memory-list li {
+  padding: 12px 0 9px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.memory-row-heading {
+  color: var(--mu-muted);
+  font-size: 11px;
+  justify-content: space-between;
+}
+.memory-list p {
+  line-height: 1.65;
+  margin: 7px 0 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memory-row-footer {
+  justify-content: space-between;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.memory-row-footer > div {
+  display: flex;
+  gap: 2px;
+}
+.memory-panel footer {
+  justify-content: space-between;
+  padding-top: 10px;
+  color: var(--mu-muted);
+}
+.memory-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 48px 20px;
+  gap: 8px;
+  color: var(--mu-muted);
+}
+.memory-empty h2 {
+  color: var(--mu-ink);
+  font-size: 14px;
+  font-weight: 500;
+  margin: 4px 0;
+}
+.memory-empty p {
+  max-width: 320px;
+  line-height: 1.7;
+  margin: 0 0 8px;
+}
+.memory-settings {
+  display: grid;
+  gap: 10px;
+}
+.memory-settings p {
+  color: var(--mu-muted);
+  line-height: 1.6;
+  margin: 0;
+  font-size: 12px;
+}
+.memory-notice {
+  color: var(--mu-muted);
+  line-height: 1.6;
+  padding: 8px 0;
+  font-size: 12px;
+}
+.memory-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 45vh;
+  overflow: auto;
+  font: inherit;
+  line-height: 1.7;
+}

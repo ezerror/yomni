@@ -44,6 +44,12 @@
       "sourceDirectory": "plugins/interaction"
     },
     {
+      "id": "pal.memory",
+      "directory": "memory",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/memory"
+    },
+    {
       "id": "pal.notifications",
       "directory": "notifications",
       "repository": "ezerror/pal",
