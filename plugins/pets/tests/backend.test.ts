@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const activate = (...args: unknown[]) => {
+  const entry = require.resolve("../dist/index.cjs");
+  delete require.cache[entry];
+  return require(entry).activate(...args);
+};
+
+test("settings SDK JSON payload imports, selects and hides a persisted desktop pet", async (t) => {
+  const root = await mkdtemp(path.resolve("tests/.pet-backend-"));
+  const controller = new AbortController();
+  t.after(async () => {
+    controller.abort();
+    await rm(root, { recursive: true, force: true });
+  });
+  const file = path.join(root, "pet.png");
+  const image = Buffer.alloc(33);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(image);
+  image.writeUInt32BE(13, 8);
+  image.write("IHDR", 12);
+  image.writeUInt32BE(1536, 16);
+  image.writeUInt32BE(2288, 20);
+  await writeFile(file, image);
+  let listener: ((data: unknown) => void) | undefined;
+  let closed = 0;
+  let received: any;
+  const module = await activate({
+    storagePath: path.join(root, "store"),
+    signal: controller.signal,
+    grantedPermissions: new Set([
+      "pal.desktop.windows",
+      "pal.storage.read",
+      "pal.storage.write",
+    ]),
+    desktopWindows: {
+      open: async () => ({
+        onMessage: (next: typeof listener) => {
+          listener = next;
+          return () => {
+            listener = undefined;
+          };
+        },
+        update: async (data: unknown) => {
+          received = data;
+          listener?.({ type: "ready" });
+        },
+        close: async () => {
+          closed++;
+        },
+      }),
+    },
+  } as any);
+  const commands = module!.commands!;
+  const command = commands.find((c) => c.id === "pal.pets.show")!;
+  assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
+  assert.ok(module!.settings && "commands" in module!.settings);
+  assert.equal("act" in module!.settings!, false);
+  const act = (id: string, value?: string) =>
+    commands.find((c) => c.id === `pal.pets.${id}`)!.run!(
+      id === "import"
+        ? { source: value }
+        : value === undefined
+          ? {}
+          : { id: value },
+      {
+        context: { signal: controller.signal },
+        request: { id: "settings", locale: "zh-CN" },
+      } as any,
+    ) as Promise<any>;
+  const imported = await act("import", file);
+  assert.equal(imported.pets.length, 1);
+  const id = imported.pets[0].id;
+  assert.equal((await act("select", id)).selectedId, id);
+  assert.equal(received.version, 2);
+  assert.match(received.spritesheetDataUrl, /^data:image\/png;base64,/);
+  await act("hide");
+  assert.equal(closed, 1);
+  assert.equal((await act("snapshot")).enabled, false);
+  await command.run!({}, {
+    context: { signal: controller.signal },
+    request: { id: "account-menu", locale: "zh-CN" },
+  } as any);
+  assert.equal((await act("snapshot")).enabled, true);
+  await act("hide");
+  assert.equal(closed, 2);
+  await assert.rejects(act("import", "https://example.com/pet.png"), /权限/);
+  await assert.rejects(
+    commands.find((c) => c.id === "pal.pets.select")!.run!({ id: 42 }, {
+      context: { signal: controller.signal },
+      request: { id: "settings", locale: "zh-CN" },
+    } as any),
+    /文字参数/,
+  );
+  await act("remove", id);
+  assert.equal((await act("snapshot")).pets.length, 0);
+  // Drain deferred restoration before removing this isolated store.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+});

@@ -1,0 +1,189 @@
+import {
+  writePluginPackage,
+  readPluginManifest,
+  writePluginMetadata,
+} from "./fixtures/plugin-package.ts";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve, relative, isAbsolute } from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { createRequire } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { buildPlugin } from "../tools/plugin-build/build.mjs";
+let root;
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "pal-static-build-"));
+  await mkdir(join(root, "src"));
+  await writePluginPackage(root, {
+    apiVersion: 1,
+    id: "test.static",
+    name: "Static",
+    version: "0.1.0",
+    main: "dist/index.cjs",
+    permissions: [],
+  });
+});
+afterEach(async () => {
+  const inside = relative(resolve(tmpdir()), resolve(root));
+  if (
+    inside.startsWith("..") ||
+    isAbsolute(inside) ||
+    !inside.startsWith("pal-static-build-")
+  )
+    throw new Error("Invalid fixture cleanup");
+  await rm(root, { recursive: true, force: true });
+});
+it("compiles without running plugin top-level code", async () => {
+  await writeFile(
+    join(root, "src/index.ts"),
+    'throw new Error("PLUGIN_WAS_EXECUTED"); export const activate = () => ({});',
+  );
+  await expect(buildPlugin(root)).resolves.toHaveProperty("output");
+});
+it("runs the compiler CLI through an npm workspace package link", async () => {
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  const result = await promisify(execFile)(
+    process.execPath,
+    [resolve("../../node_modules/@pal/plugin-build/dist/build.mjs"), root],
+    { windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
+  );
+  expect(result.stdout).toContain("built test.static@0.1.0");
+  expect(await readFile(join(root, "dist/index.cjs"), "utf8")).toContain(
+    "activate",
+  );
+});
+it("rejects a missing activate export without loading the module", async () => {
+  await writeFile(join(root, "src/index.ts"), "export const other = 1;");
+  await expect(buildPlugin(root)).rejects.toThrow("export activate");
+});
+it("keeps explicit runtime dependency imports lazy in CommonJS output", async () => {
+  await writePluginMetadata(root, { dependencies: { heavy: "1.0.0" } });
+  await mkdir(join(root, "node_modules/heavy"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/heavy/package.json"),
+    '{"name":"heavy","main":"index.cjs"}',
+  );
+  await writeFile(
+    join(root, "node_modules/heavy/index.cjs"),
+    'throw new Error("HEAVY_MODULE_LOADED");',
+  );
+  await writeFile(
+    join(root, "src/index.ts"),
+    'export const activate = async () => import("heavy");',
+  );
+  await buildPlugin(root);
+  const plugin = createRequire(import.meta.url)(join(root, "dist/index.cjs"));
+  await expect(plugin.activate()).rejects.toThrow("HEAVY_MODULE_LOADED");
+});
+it("rejects output traversal before writing outside dist", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.main = "dist/../escaped.cjs";
+  await writePluginPackage(root, manifest);
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  await expect(buildPlugin(root)).rejects.toThrow();
+  await expect(readFile(join(root, "escaped.cjs"))).rejects.toHaveProperty(
+    "code",
+    "ENOENT",
+  );
+});
+it("rejects dependencies absent from package.json even if installed", async () => {
+  await writeFile(
+    join(root, "src/index.ts"),
+    'import value from "hidden"; export const activate = () => value;',
+  );
+  await mkdir(join(root, "node_modules/hidden"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/hidden/index.js"),
+    "module.exports = {};",
+  );
+  await expect(buildPlugin(root)).rejects.toThrow(
+    'Undeclared dependency "hidden"',
+  );
+});
+it("bundles worker development dependencies from its own checkout", async () => {
+  await writePluginMetadata(root, {
+    devDependencies: { "worker-dep": "1.0.0" },
+  });
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  await writeFile(
+    join(root, "src/task.worker.ts"),
+    'import value from "worker-dep"; console.log(value);',
+  );
+  await mkdir(join(root, "node_modules/worker-dep"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/worker-dep/package.json"),
+    '{"type":"commonjs"}',
+  );
+  await writeFile(
+    join(root, "node_modules/worker-dep/index.js"),
+    'module.exports = "WORKER_BUNDLED_MARKER";',
+  );
+  await buildPlugin(root);
+  const output = await readFile(join(root, "dist/task.worker.cjs"), "utf8");
+  expect(output).toContain("WORKER_BUNDLED_MARKER");
+  expect(output).not.toContain('require("worker-dep")');
+});
+it("emits frontend fonts beside bundled CSS for self-only surfaces", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.frontends = { main: { root: "dist/ui", entry: "index.html" } };
+  await writePluginPackage(root, manifest);
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  await mkdir(join(root, "ui"));
+  await writeFile(
+    join(root, "ui/index.html"),
+    '<link rel="stylesheet" href="main.css"><script src="main.js"></script>',
+  );
+  await writeFile(
+    join(root, "ui/main.tsx"),
+    'import "./fonts.css"; document.body.textContent = "ready";',
+  );
+  await writeFile(
+    join(root, "ui/fonts.css"),
+    '@font-face { font-family: Inter; src: url("./inter.ttf"); } @font-face { font-family: Geist; src: url("./geist.woff2"); }',
+  );
+  await writeFile(join(root, "ui/inter.ttf"), Buffer.from("TTF_FONT_BYTES"));
+  await writeFile(
+    join(root, "ui/geist.woff2"),
+    Buffer.from("WOFF2_FONT_BYTES"),
+  );
+  await buildPlugin(root);
+  const css = await readFile(join(root, "dist/ui/main.css"), "utf8");
+  expect(css).not.toContain("data:");
+  const assets = [
+    ...css.matchAll(/url\((?:"|')?(?:\.\/)?(assets\/[^)"']+)(?:"|')?\)/g),
+  ].map((match) => match[1]);
+  expect(assets).toHaveLength(2);
+  expect(
+    await readFile(
+      join(
+        root,
+        "dist/ui",
+        assets.find((file) => file.endsWith(".ttf")),
+      ),
+      "utf8",
+    ),
+  ).toBe("TTF_FONT_BYTES");
+  expect(
+    await readFile(
+      join(
+        root,
+        "dist/ui",
+        assets.find((file) => file.endsWith(".woff2")),
+      ),
+      "utf8",
+    ),
+  ).toBe("WOFF2_FONT_BYTES");
+});

@@ -1,0 +1,59 @@
+{
+  "name": "@pal-plugin/git",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "Review file changes by turn and compare Git diffs.",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin git",
+    "test": "node --test tests/*.test.mjs && vitest run tests --exclude **/*.mjs",
+    "test:ui": "npm run build && node tests/review-interaction.e2e.mjs && node tests/review-panel.e2e.mjs && node tests/review-host.e2e.mjs"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@pierre/diffs": "1.5.2",
+    "@pierre/theme": "2.0.0",
+    "@pierre/theming": "1.0.1",
+    "lucide-react": "^1.17.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "4.5.0",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "diff": "^8.0.2",
+    "ignore": "^7.0.5"
+  },
+  "license": "MIT",
+  "palBuild": {
+    "frontendAliases": {
+      "shiki": "./ui/diff/shiki-runtime.ts",
+      "@pierre/theming/themes": "./ui/diff/review-themes.ts"
+    }
+  },
+  "pal": {
+    "id": "pal.git",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/git"
+  }
+}

@@ -1,0 +1,90 @@
+import { useEffect, useRef } from "react";
+import { Box, ListChecks } from "@pal/ui/icons";
+import type { PluginUiDescriptor } from "@pal/contracts";
+import { usePluginUi } from "./PluginUiProvider";
+import { usePluginView } from "./usePluginView";
+import { PluginView } from "./PluginView";
+import "./plugin-ui.css";
+import { PluginFrontend } from "./PluginFrontend";
+import { useTranslation } from "react-i18next";
+
+export function PluginHeaderSlot(): React.JSX.Element | null {
+  const { descriptors, sessionId } = usePluginUi();
+  if (!sessionId) return null;
+  return (
+    <div className="plugin-header-slot">
+      {descriptors
+        .filter((item) => item.slot === "pal.conversation.header")
+        .map((item) => (
+          <HeaderItem key={`${sessionId}:${item.id}`} item={item} />
+        ))}
+    </div>
+  );
+}
+function HeaderItem({
+  item,
+}: {
+  item: PluginUiDescriptor;
+}): React.JSX.Element | null {
+  const { view, error, busy, act } = usePluginView(item.id);
+  const { openId, open, sessionId } = usePluginUi();
+  const { i18n } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = openId === item.id;
+  useEffect(() => {
+    if (!shown) return;
+    const outside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) open("");
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") open("");
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [shown, open]);
+  const Icon = item.icon === "checklist" ? ListChecks : Box;
+  if (!view) return error ? <span className="plugin-view-error">!</span> : null;
+  if (!view.children.length && !view.badge) return null;
+  return (
+    <div className="plugin-header-item" ref={ref}>
+      <button
+        className="plugin-header-button"
+
+        aria-label={view.title}
+        aria-expanded={shown}
+        onClick={() => open(shown ? "" : item.id)}
+      >
+        <Icon size={18} />
+        <small>{view.badge}</small>
+      </button>
+      {shown && (
+        <section
+          className={`plugin-popover ${view.width === "wide" ? "plugin-popover-wide" : ""}`}
+          role="dialog"
+          aria-label={view.title}
+        >
+          <header>
+            <strong>{view.title}</strong>
+            <small>{view.badge}</small>
+          </header>
+          {item.frontend ? (
+            <PluginFrontend
+              request={{ id: item.id, sessionId, locale: i18n.language }}
+            />
+          ) : (
+            <PluginView nodes={view.children} busy={busy} act={act} />
+          )}
+          {error && (
+            <p role="alert" className="plugin-view-error">
+              {error}
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

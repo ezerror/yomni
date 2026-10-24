@@ -1,0 +1,172 @@
+import { ToolExecution } from "@pal/ui";
+import { AlertCircle } from "@pal/ui/icons";
+import type {
+  ChatMessage,
+  ToolCall,
+  ToolDefinition,
+  ToolPresentation,
+} from "@pal/contracts";
+import {
+  parsedResult,
+  toolMetric,
+  toolResult,
+  toolTarget,
+} from "./toolPresentation";
+import { ToolIcon } from "./ToolIcon";
+import { ToolOutput } from "./ToolOutput";
+import { isImageGenerationCall } from "./generated-image-results";
+export type ToolState = "running" | "done" | "failed" | "interrupted";
+export function ToolCard({
+  call,
+  message,
+  definition,
+  icon,
+  label,
+  state,
+  awaitingInput = false,
+  zh,
+  open,
+  onToggle,
+  renderResult,
+}: {
+  call: ToolCall;
+  message?: ChatMessage;
+  definition?: ToolDefinition;
+  icon?: ToolPresentation["icon"];
+  label: string;
+  state: ToolState;
+  awaitingInput?: boolean;
+  zh: boolean;
+  open: boolean;
+  onToggle: (value: boolean) => void;
+  renderResult?: (fallback: React.ReactNode) => React.ReactNode;
+}) {
+  const presentation = definition?.presentation;
+  const output = parsedResult(message);
+  const metric = toolMetric(output, presentation, zh);
+  const status =
+    state === "running"
+      ? zh
+        ? "执行中"
+        : "Running"
+      : state === "done"
+        ? zh
+          ? "已完成"
+          : "Completed"
+        : state === "failed"
+          ? zh
+            ? "执行失败"
+            : "Failed"
+          : zh
+            ? "已中断"
+            : "Interrupted";
+  const imageProgress = isImageGenerationCall(call) && state !== "done";
+  const streamingPreview =
+    call.input &&
+    typeof call.input === "object" &&
+    "__streamingPreview" in call.input
+      ? (call.input.__streamingPreview as {
+          path?: string;
+          text?: string;
+          added?: number;
+          removed?: number;
+        })
+      : undefined;
+  const target =
+    streamingPreview?.path ?? toolTarget(call, message, presentation);
+  const fallback = imageProgress ? null : state === "failed" ? (
+    <div className="tool-failure">
+      <AlertCircle size={18} />
+      <div>
+        <strong>{status}</strong>
+        <p>{toolResult(message).preview}</p>
+      </div>
+    </div>
+  ) : streamingPreview ? (
+    <div className="tool-streaming-preview" role="status">
+      <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
+      {streamingPreview.path && <p>{streamingPreview.path}</p>}
+      {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
+    </div>
+  ) : message ? (
+    <ToolOutput
+      name={call.name}
+      input={call.input}
+      value={output}
+      kind={presentation?.kind}
+      zh={zh}
+    />
+  ) : (
+    <div className={`tool-live-stage ${state}`} role="status">
+      <div className="tool-live-orbit">
+        <ToolIcon name={presentation?.icon ?? icon} size={24} />
+      </div>
+      <div>
+        <strong>
+          {state === "running"
+            ? presentation?.kind === "question"
+              ? zh
+                ? "等待你的回答"
+                : "Waiting for your answer"
+              : status
+            : status}
+        </strong>
+        <p>
+          {state === "running"
+            ? zh
+              ? "工具仍在工作，结果返回后会自动更新"
+              : "Results will appear when the tool finishes"
+            : zh
+              ? "本次调用没有返回结果"
+              : "No result was returned"}
+        </p>
+      </div>
+      {state === "running" && <span className="tool-elapsed">…</span>}
+    </div>
+  );
+  return (
+    <ToolExecution
+      name={call.name}
+      kind={presentation?.kind}
+      title={label}
+      target={target}
+      metric={metric}
+      state={state}
+      awaitingInput={awaitingInput}
+      tone={presentation?.tone ?? "slate"}
+      icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
+      locale={zh ? "zh" : "en"}
+      input={streamingPreview ? {} : call.input}
+      output={output}
+      open={open}
+      onOpenChange={onToggle}
+    >
+      {renderResult ? renderResult(fallback) : fallback}
+      {!isImageGenerationCall(call) &&
+        message?.images?.map((image, index) => (
+          <img
+            key={index}
+            className="tool-image"
+            style={
+              presentation?.kind === "file" &&
+              output &&
+              typeof output === "object" &&
+              "originalWidth" in output &&
+              typeof output.originalWidth === "number"
+                ? {
+                    width: Math.min(output.originalWidth, 480),
+                    maxWidth: "100%",
+                    maxHeight: 300,
+                    height: "auto",
+                    margin: "10px 0 0",
+                    objectFit: "contain",
+                  }
+                : undefined
+            }
+            alt={zh ? "工具截图" : "Tool screenshot"}
+            src={`data:${image.mimeType};base64,${image.data}`}
+          />
+        ))}
+    </ToolExecution>
+  );
+}

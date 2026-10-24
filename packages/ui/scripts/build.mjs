@@ -1,0 +1,65 @@
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import "./build-reference-css.mjs";
+import "./verify-reference.mjs";
+for (const file of [
+  "activity-list.css",
+  "file-reference.css",
+  "menu.css",
+  "capsule-toolbar.css",
+  "panel-tab-strip.css",
+  "scroll-area.css",
+  "tasks.css",
+  "tokens.css",
+  "styles.css",
+  "chat.css",
+  "agent-results.css",
+  "tool-presentation.css",
+  "tooltip.css",
+  "notifications.css",
+  "execution.css",
+  "message-scroller.css",
+  "command-menu.css",
+  "agent-forms.css",
+])
+  await copyFile(`src/${file}`, `dist/${file}`);
+await copyFile("src/collection.css", "dist/collection.css");
+await copyFile("src/collection-workspace.css", "dist/collection-workspace.css");
+await copyFile("src/settings-codex.css", "dist/settings-codex.css");
+// Shadow-root plugins cannot resolve KaTeX's relative font URLs. Bundle the
+// woff2 faces into the shared stylesheet they embed.
+const require = createRequire(import.meta.url);
+const katexDirectory = dirname(require.resolve("katex/dist/katex.min.css"));
+const katex = await readFile(join(katexDirectory, "katex.min.css"), "utf8");
+const fontFiles = [...new Set([...katex.matchAll(/fonts\/([^)'" ]+\.woff2)/g)].map((match) => match[1]))];
+let embeddedKatex = katex;
+for (const font of fontFiles) {
+  const bytes = await readFile(join(katexDirectory, "fonts", font));
+  embeddedKatex = embeddedKatex.replaceAll(`url(fonts/${font})`, `url(data:font/woff2;base64,${bytes.toString("base64")})`);
+}
+// Data URLs are self-contained; drop the unsupported woff/ttf fallbacks.
+embeddedKatex = embeddedKatex.replace(/,url\(fonts\/[^)]*\) format\("woff"\),url\(fonts\/[^)]*\) format\("truetype"\)/g, "");
+await writeFile("dist/markdown.css", `${embeddedKatex}\n${await readFile("src/markdown.css", "utf8")}`);
+await mkdir("dist/third-party/pierre-trees", { recursive: true });
+let treesDirectory = dirname(fileURLToPath(import.meta.resolve("@pierre/trees")));
+while (true) {
+  try {
+    const manifest = JSON.parse(await readFile(join(treesDirectory, "package.json"), "utf8"));
+    if (manifest.name === "@pierre/trees") break;
+  } catch {}
+  const parent = dirname(treesDirectory);
+  if (parent === treesDirectory) throw new Error("Cannot locate @pierre/trees license files");
+  treesDirectory = parent;
+}
+await copyFile(
+  join(treesDirectory, "LICENSE.md"),
+  "dist/third-party/pierre-trees/LICENSE.txt",
+);
+await copyFile(
+  join(treesDirectory, "NOTICE.md"),
+  "dist/third-party/pierre-trees/NOTICE.txt",
+);
+// Remove the obsolete generated document from pre-migration builds.
+await rm(new URL("../dist/guides.json", import.meta.url), { force: true });

@@ -14,12 +14,12 @@ import {
 } from "./plugin-build-cache.mjs";
 
 test("plugin cache follows source changes and missing build outputs", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "modera-plugin-cache-"));
+  const directory = await mkdtemp(join(tmpdir(), "pal-plugin-cache-"));
   try {
     execFileSync("git", ["init", "-q", directory]);
     await writeFile(join(directory, ".gitignore"), "dist/\n");
     await writePluginPackage(directory, {
-      id: "modera.fixture",
+      id: "pal.fixture",
       main: "dist/index.cjs",
       frontends: { panel: { root: "dist/ui", entry: "index.html" } },
     });
@@ -62,5 +62,21 @@ test("plugin cache follows source changes and missing build outputs", async () =
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("shared SDK or workspace dependency changes invalidate plugin outputs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-build-shared-"));
+  try {
+    const plugin = join(root, "plugin");
+    await mkdir(plugin);
+    await writeFile(join(plugin, "source.ts"), "export const value = 1;");
+    const stamp = join(root, "sdk.json");
+    await writeFile(stamp, "first");
+    const before = await pluginBuildFingerprint(plugin, [stamp]);
+    await writeFile(stamp, "second");
+    assert.notEqual(await pluginBuildFingerprint(plugin, [stamp]), before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

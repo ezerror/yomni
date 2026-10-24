@@ -3,17 +3,17 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 test("retired experimental themes are absent from every shipped inventory", () => {
-  const core = new URL("../modera-app/core/", import.meta.url);
+  const core = new URL("../apps/desktop/", import.meta.url);
   const json = (file) => JSON.parse(readFileSync(new URL(file, core), "utf8"));
   const official = json("config/official-plugins.json").plugins;
   const bundled = json("plugin-packages/lock.json").plugins;
-  const market = json("market-source.json").repositories;
+  const market = json("market-source.json").packages;
   const packages = readdirSync(new URL("plugin-packages/", core));
   for (const name of ["genshin-theme", "starlight-theme"]) {
-    const id = `modera.${name}`;
+    const id = `pal.${name}`;
     assert.ok(!official.some((plugin) => plugin.id === id));
     assert.ok(!bundled.some((plugin) => plugin.id === id));
-    assert.ok(!market.includes(`modera-ai/plugin-${name}`));
+    assert.ok(!market.includes(`@pal-plugin/${name}`));
     assert.ok(!packages.some((file) => file.startsWith(`${id}-`)));
   }
 });

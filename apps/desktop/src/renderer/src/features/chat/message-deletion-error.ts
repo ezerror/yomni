@@ -1,0 +1,35 @@
+import { RemoteHostError } from "@pal/contracts";
+
+/** Expected deletion failures cross IPC by code/source, independent of message text. */
+export function messageDeletionErrorKey(cause: unknown): string {
+  if (cause instanceof RemoteHostError) {
+    if (
+      cause.code === "CONFLICT" &&
+      ["run", "message-deletion-run"].includes(cause.source)
+    )
+      return "conversation.deleteRunUnresolved";
+    if (
+      cause.code === "CONFLICT" &&
+      cause.source === "message-deletion-revision"
+    )
+      return "conversation.deleteHistoryChanged";
+    if (
+      cause.code === "INVALID_STATE" &&
+      cause.source === "message-deletion-tools"
+    )
+      return "conversation.deleteToolBoundary";
+    if (cause.code === "NOT_FOUND" && cause.source === "message-deletion")
+      return "conversation.deleteUnavailable";
+    return "conversation.deleteFailed";
+  }
+  const error = String(cause);
+  if (error.includes("History changed"))
+    return "conversation.deleteHistoryChanged";
+  if (error.includes("current run") || error.includes("current task"))
+    return "conversation.deleteRunUnresolved";
+  if (error.includes("tool round") || error.includes("tool history"))
+    return "conversation.deleteToolBoundary";
+  if (error.includes("unavailable") || error.includes("no user turn"))
+    return "conversation.deleteUnavailable";
+  return "conversation.deleteFailed";
+}

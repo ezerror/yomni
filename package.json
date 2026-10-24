@@ -1,17 +1,16 @@
 {
-  "name": "modera-workspace",
+  "name": "pal-workspace",
   "private": true,
   "type": "module",
   "scripts": {
-    "git:status": "node tools/workspace-git.mjs",
-    "git:push": "node tools/workspace-git.mjs --push",
-    "sync:plugin-repositories": "node tools/sync-plugin-repositories.mjs",
+    "git:status": "git status --short --branch",
+    "git:push": "git push",
     "ui:prepare": "node tools/ensure-ui.mjs",
     "dev:prepare": "node tools/ensure-dev-assets.mjs",
-    "ui:setup": "npm --prefix modera-ui ci && npm --prefix modera-ui run build && npm --prefix modera-ui-site ci",
-    "ui:dev": "npm --prefix modera-ui run build && npm --prefix modera-ui-site run dev",
-    "ui:build": "npm --prefix modera-ui run check && npm --prefix modera-ui-site run build",
-    "ui:test": "npm --prefix modera-ui-site test",
+    "ui:setup": "npm run setup",
+    "ui:dev": "npm --prefix packages/ui run build && npm --prefix apps/ui-site run dev",
+    "ui:build": "npm --prefix packages/ui run check && npm --prefix apps/ui-site run build",
+    "ui:test": "npm --prefix apps/ui-site test",
     "setup": "node tools/workspace.mjs setup",
     "dev": "node tools/workspace.mjs dev",
     "dev:fresh": "node tools/workspace.mjs dev:fresh",
@@ -20,10 +19,27 @@
     "sync:plugins": "node tools/bundled-plugins.mjs sync",
     "package:plugins": "node tools/workspace.mjs package:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop",
-    "test:plugins": "node tools/independent-plugins.mjs test",
+    "test:plugins": "node tools/plugins.mjs test",
     "dev:bridge": "node tools/dev-session.mjs",
     "release:app": "node tools/app-release.mjs",
-    "check:release": "npm --prefix modera-app run boundary && npm --prefix modera-app run typecheck && npm --prefix modera-app test",
-    "dev:all": "node tools/workspace.mjs dev --plugin all"
+    "check:release": "npm --prefix apps/desktop run boundary && npm --prefix apps/desktop run typecheck && npm --prefix apps/desktop test",
+    "dev:all": "node tools/workspace.mjs dev --plugin all",
+    "sync:devkit": "npm --workspace @pal/desktop run sync:devkit --",
+    "postinstall": "patch-package --error-on-fail --patch-dir apps/desktop/patches"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "plugins/*"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ezerror/pal.git"
+  },
+  "devDependencies": {
+    "patch-package": "8.0.1"
   }
 }

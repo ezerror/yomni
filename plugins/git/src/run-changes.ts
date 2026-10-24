@@ -1,0 +1,610 @@
+import { createHash, randomUUID } from "node:crypto";
+import {
+  lstat,
+  readlink,
+  readFile as workspaceReadFile,
+} from "./adapters/host";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join, isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
+import type {
+  RunChangedFile,
+  RunChangesContext,
+  RunChangesSummary,
+  ServiceHandle,
+  ToolContext,
+} from "@pal/plugin-sdk";
+import { git, gitBytes, repository, selectedPaths } from "./git-backend";
+import {
+  reviewOptions,
+  type ReviewScope,
+  type GitReviewOptions,
+} from "./review-scopes";
+
+const FILE_LIMIT = 1024 * 1024;
+const contentLimit = (path: string) =>
+  /\.(png|jpe?g|webp|gif)$/i.test(path) ? 8 * 1024 * 1024 : FILE_LIMIT;
+const TOTAL_LIMIT = 32 * 1024 * 1024;
+const digest = (value: string | Buffer) =>
+  createHash("sha256").update(value).digest("hex");
+type Content = {
+  hash: string;
+  text?: string;
+  unavailable?: string;
+  image?: string;
+};
+export type ChangedFile = RunChangedFile & {
+  before?: string;
+  after?: string;
+  beforeImage?: string;
+  afterImage?: string;
+};
+export interface ChangeReview {
+  baseHead?: string;
+  targetRef?: string;
+  projectId?: string | undefined;
+  sessionId: string;
+  runId: string;
+  files: ChangedFile[];
+  added: number;
+  removed: number;
+  pending?: {
+    toolCallId: string;
+    path: string;
+    added: number;
+    removed: number;
+  }[];
+  incomplete?: boolean;
+}
+function content(buffer: Buffer): Content {
+  const hash = digest(buffer);
+  const mime = buffer
+    .subarray(0, 8)
+    .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    ? "image/png"
+    : buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255
+      ? "image/jpeg"
+      : buffer.toString("ascii", 0, 4) === "RIFF" &&
+          buffer.toString("ascii", 8, 12) === "WEBP"
+        ? "image/webp"
+        : /^GIF8[79]a$/.test(buffer.toString("ascii", 0, 6))
+          ? "image/gif"
+          : undefined;
+  if (mime)
+    return {
+      hash,
+      unavailable: "binary",
+      image: `data:${mime};base64,${buffer.toString("base64")}`,
+    };
+  if (buffer.includes(0)) return { hash, unavailable: "binary" };
+  try {
+    return {
+      hash,
+      text: new TextDecoder("utf-8", { fatal: true }).decode(buffer),
+    };
+  } catch {
+    return { hash, unavailable: "encoding" };
+  }
+}
+async function workingFile(
+  root: string,
+  path: string,
+): Promise<Content | null> {
+  // Git filenames are data, but still reject traversal before filesystem access.
+  selectedPaths([path], true);
+  const target = join(root, path);
+  const stat = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+    throw error;
+  });
+  if (!stat) return null;
+  if (stat.isSymbolicLink())
+    return { hash: digest(await readlink(target)), unavailable: "symlink" };
+  if (!stat.isFile())
+    return { hash: String(stat.mtimeMs), unavailable: "directory" };
+  if (stat.size > contentLimit(path))
+    return { hash: `${stat.size}:${stat.mtimeMs}`, unavailable: "large" };
+  return content(await workspaceReadFile(target));
+}
+async function headFile(
+  root: string,
+  head: string | undefined,
+  path: string,
+  signal: AbortSignal,
+  knownExists = false,
+): Promise<Content | null> {
+  if (!head) return null;
+  if (head === "INDEX") {
+    const entries = await git(
+      root,
+      ["ls-files", "--stage", "-z", "--", path],
+      signal,
+    );
+    const item = entries
+      .split("\0")
+      .find((line) => line.split("\t")[0]?.endsWith(" 0"));
+    if (!item) return null;
+    const id = item.split("\t")[0]!.split(" ")[1]!;
+    if (
+      Number((await git(root, ["cat-file", "-s", id], signal)).trim()) >
+      contentLimit(path)
+    )
+      return { hash: id, unavailable: "large" };
+    return content(await gitBytes(root, ["cat-file", "blob", id], signal));
+  }
+  if (knownExists) {
+    const object = `${head}:${path}`;
+    const size = Number(
+      (await git(root, ["cat-file", "-s", object], signal)).trim(),
+    );
+    if (size > contentLimit(path))
+      return { hash: object, unavailable: "large" };
+    return content(await gitBytes(root, ["cat-file", "blob", object], signal));
+  }
+  const object = await git(root, ["ls-tree", "-z", head, "--", path], signal);
+  if (!object) return null;
+  const id = object.split("\t")[0]!.split(" ").at(-1)!;
+  const size = Number((await git(root, ["cat-file", "-s", id], signal)).trim());
+  if (size > contentLimit(path)) return { hash: id, unavailable: "large" };
+  return content(await gitBytes(root, ["cat-file", "blob", id], signal));
+}
+async function headOf(root: string, signal: AbortSignal) {
+  return git(root, ["rev-parse", "--verify", "HEAD"], signal).then(
+    (value) => value.trim(),
+    () => undefined,
+  );
+}
+function changed(
+  path: string,
+  before: Content | null,
+  after: Content | null,
+): ChangedFile | undefined {
+  if (before?.hash === after?.hash || (!before && !after)) return undefined;
+  const status = !before ? "added" : !after ? "deleted" : "modified";
+  const unavailable = before?.unavailable ?? after?.unavailable;
+  const left = before?.text ?? "",
+    right = after?.text ?? "";
+  const diff = unavailable
+    ? undefined
+    : diffLines(left, right, { timeout: 150, maxEditLength: 20_000 });
+  return {
+    path,
+    status,
+    added:
+      diff?.reduce((sum, part) => sum + (part.added ? part.count : 0), 0) ?? 0,
+    removed:
+      diff?.reduce((sum, part) => sum + (part.removed ? part.count : 0), 0) ??
+      0,
+    ...(unavailable || !diff ? { unavailable: unavailable ?? "complex" } : {}),
+    ...(!unavailable ? { before: left, after: right } : {}),
+    ...(before?.image ? { beforeImage: before.image } : {}),
+    ...(after?.image ? { afterImage: after.image } : {}),
+  };
+}
+
+/** Workspace snapshots are the baseline. Git optionally accelerates discovery
+ * and clean-file reads; it is never required or initialized by this plugin. */
+export class WorkspaceChangeReview {
+  constructor(private readonly storage: string) {}
+  private readonly active = new Map<string, ChangeReview>();
+  activeReview(sessionId: string): ChangeReview | undefined {
+    return this.active.get(sessionId);
+  }
+  private path(session: string, run: string) {
+    return join(
+      this.storage,
+      "turn-changes",
+      digest(session),
+      digest(run) + ".json",
+    );
+  }
+  beginEvents(
+    context: RunChangesContext,
+    service: ServiceHandle,
+    changedUi: () => void,
+  ) {
+    const review: ChangeReview = {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      runId: context.runId,
+      files: [],
+      added: 0,
+      removed: 0,
+    };
+    const originals = new Map<string, string | null>();
+    const pending = new Map<
+      string,
+      { toolCallId: string; path: string; added: number; removed: number }
+    >();
+    const virtualAfter = new Map<string, string>();
+    const sizes = new Map<string, number>();
+    let storedBytes = 0;
+    const stream = service.subscribe("applied", {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      signal: context.lifetimeSignal ?? context.signal,
+    });
+    this.active.set(context.sessionId, review);
+    let barrier: { token: string; done: () => void } | undefined;
+    let incomplete = false;
+    void (async () => {
+      try {
+        for await (const raw of stream) {
+          const event = raw as
+            | { type: "barrier"; runId: string; token: string }
+            | {
+                type: "preview" | "preview-clear";
+                runId: string;
+                toolCallId: string;
+                path?: string;
+                added?: number;
+                removed?: number;
+              }
+            | {
+                type: "change";
+                runId: string;
+                toolCallId?: string;
+                path: string;
+                before: string | null;
+                after: string;
+              };
+          if (event.runId !== context.runId) continue;
+          if (event.type === "barrier") {
+            if (event.token === barrier?.token) barrier.done();
+            continue;
+          }
+          if (event.type === "preview" || event.type === "preview-clear") {
+            if (event.type === "preview" && event.path)
+              pending.set(event.toolCallId, {
+                toolCallId: event.toolCallId,
+                path: event.path,
+                added: event.added ?? 0,
+                removed: event.removed ?? 0,
+              });
+            else pending.delete(event.toolCallId);
+            review.pending = [...pending.values()];
+            changedUi();
+            continue;
+          }
+          if (event.toolCallId) pending.delete(event.toolCallId);
+          review.pending = [...pending.values()];
+          if (!originals.has(event.path) && originals.size >= 2000) {
+            incomplete = true;
+            continue;
+          }
+          const previous = virtualAfter.get(event.path);
+          let after = event.after;
+          if (previous !== undefined && previous !== event.before) {
+            const patch = createTwoFilesPatch(
+              event.path,
+              event.path,
+              event.before ?? "",
+              event.after,
+            );
+            const merged = applyPatch(previous, patch);
+            if (merged === false) {
+              incomplete = true;
+              continue;
+            }
+            after = merged;
+          }
+          const before = originals.has(event.path)
+            ? (originals.get(event.path) ?? null)
+            : event.before;
+          const nextBytes =
+            Buffer.byteLength(before ?? "") + Buffer.byteLength(after);
+          if (
+            storedBytes - (sizes.get(event.path) ?? 0) + nextBytes >
+            TOTAL_LIMIT
+          ) {
+            incomplete = true;
+            continue;
+          }
+          storedBytes += nextBytes - (sizes.get(event.path) ?? 0);
+          sizes.set(event.path, nextBytes);
+          if (!originals.has(event.path)) originals.set(event.path, before);
+          virtualAfter.set(event.path, after);
+          const file = changed(
+            event.path,
+            before === null ? null : content(Buffer.from(before)),
+            content(Buffer.from(after)),
+          );
+          review.files = review.files.filter(
+            (item) => item.path !== event.path,
+          );
+          if (file) review.files.push(file);
+          review.added = review.files.reduce(
+            (sum, item) => sum + item.added,
+            0,
+          );
+          review.removed = review.files.reduce(
+            (sum, item) => sum + item.removed,
+            0,
+          );
+          changedUi();
+        }
+      } catch {
+        incomplete = true;
+      }
+    })();
+    return {
+      finish: async (signal: AbortSignal) => {
+        pending.clear();
+        review.pending = [];
+        changedUi();
+        if (
+          !signal.aborted &&
+          !(context.lifetimeSignal ?? context.signal).aborted
+        ) {
+          const token = randomUUID();
+          const arrival = new Promise<void>((resolve) => {
+            barrier = { token, done: resolve };
+          });
+          try {
+            await service.call(
+              "barrier",
+              { runId: context.runId, token },
+              {
+                projectId: context.projectId,
+                sessionId: context.sessionId,
+                signal,
+              },
+            );
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await Promise.race([
+                arrival,
+                new Promise<void>((_, reject) => {
+                  timer = setTimeout(
+                    () => reject(new Error("Change event barrier timed out")),
+                    10_000,
+                  );
+                }),
+              ]);
+            } finally {
+              clearTimeout(timer);
+            }
+          } catch {
+            incomplete = true;
+          }
+        } else incomplete = true;
+        try {
+          await stream.return?.();
+        } catch {
+          incomplete = true;
+        }
+        if (this.active.get(context.sessionId) === review)
+          this.active.delete(context.sessionId);
+        changedUi();
+        if (!review.files.length) return undefined;
+        if (incomplete) review.incomplete = true;
+        const target = this.path(context.sessionId, context.runId);
+        await mkdir(dirname(target), { recursive: true });
+        const temporary = `${target}.${randomUUID()}.tmp`;
+        await writeFile(temporary, JSON.stringify(review));
+        await rename(temporary, target);
+        await writeFile(
+          join(dirname(target), "latest.json"),
+          JSON.stringify({ runId: context.runId }),
+        );
+        return this.summary(review);
+      },
+      dispose: () => {
+        void stream.return?.();
+        if (this.active.get(context.sessionId) === review)
+          this.active.delete(context.sessionId);
+      },
+    };
+  }
+  summary(review: ChangeReview): Omit<RunChangesSummary, "owner" | "runId"> {
+    return {
+      panelId: "pal.git.panel",
+      resource: JSON.stringify({ runId: review.runId }),
+      files: review.files.map(
+        ({
+          before: _before,
+          after: _after,
+          beforeImage: _bi,
+          afterImage: _ai,
+          ...file
+        }) => ({
+          ...file,
+          resource: JSON.stringify({ runId: review.runId, path: file.path }),
+        }),
+      ),
+      added: review.added,
+      removed: review.removed,
+      ...(review.incomplete ? { incomplete: true } : {}),
+    };
+  }
+  async load(context: ToolContext, runId: string): Promise<ChangeReview> {
+    const active = this.active.get(context.sessionId);
+    if (active?.runId === runId && active.projectId === context.projectId)
+      return structuredClone(active);
+    const review = JSON.parse(
+      await readFile(this.path(context.sessionId, runId), "utf8"),
+    ) as ChangeReview;
+    if (
+      review.projectId !== context.projectId ||
+      review.sessionId !== context.sessionId ||
+      review.runId !== runId
+    )
+      throw new Error("Change review scope mismatch");
+    return review;
+  }
+  async current(
+    context: ToolContext,
+    scope: ReviewScope = { kind: "uncommitted" },
+    rootHint?: string,
+    optionsHint?: GitReviewOptions,
+  ): Promise<ChangeReview> {
+    const root = rootHint ?? (await repository(context).catch(() => undefined));
+    if (!root) {
+      if (!["turn", "uncommitted"].includes(scope.kind))
+        throw Error("Git comparison is unavailable in this workspace");
+      const latest = await readFile(
+        join(dirname(this.path(context.sessionId, "")), "latest.json"),
+        "utf8",
+      ).then(
+        (value) => JSON.parse(value) as { runId: string },
+        () => undefined,
+      );
+      if (latest) return this.load(context, latest.runId);
+      return {
+        projectId: context.projectId,
+        sessionId: context.sessionId,
+        runId: "",
+        files: [],
+        added: 0,
+        removed: 0,
+      };
+    }
+    let head = await headOf(root, context.signal),
+      targetRef: string | undefined;
+    let comparison: string[] = ["diff"];
+    if (!head && scope.kind === "uncommitted") comparison.push("--cached");
+    if (scope.kind === "staged") {
+      targetRef = "INDEX";
+      comparison.push("--cached");
+    }
+    if (scope.kind === "unstaged") head = "INDEX";
+    if (scope.kind === "commit" || scope.kind === "branch") {
+      const options = optionsHint ?? (await reviewOptions(context, root));
+      const list =
+        scope.kind === "commit" ? options?.commits : options?.branches;
+      if (!scope.ref || !list?.some((item) => item.ref === scope.ref))
+        throw Error("Selected revision is unavailable");
+      if (scope.kind === "commit") {
+        targetRef = scope.ref;
+        head = (
+          await git(
+            root,
+            ["rev-list", "--parents", "-n", "1", scope.ref],
+            context.signal,
+          )
+        )
+          .trim()
+          .split(" ")[1];
+        if (!head) comparison = ["diff-tree", "--root", "--no-commit-id", "-r"];
+      } else {
+        if (!head) throw Error("Create a commit before comparing branches");
+        targetRef = head;
+        head = (
+          await git(root, ["merge-base", "HEAD", scope.ref], context.signal)
+        ).trim();
+      }
+    }
+    const revisions =
+      comparison[0] === "diff-tree"
+        ? [targetRef!]
+        : [
+            ...(head && head !== "INDEX" ? [head] : []),
+            ...(targetRef && targetRef !== "INDEX" ? [targetRef] : []),
+          ];
+    const command = (format: string) => [
+      ...comparison,
+      format,
+      "-z",
+      "--no-renames",
+      ...revisions,
+      "--",
+    ];
+    const [numbers, statusOutput, untracked] = await Promise.all([
+      git(root, command("--numstat"), context.signal),
+      git(root, command("--name-status"), context.signal),
+      !targetRef
+        ? git(
+            root,
+            ["ls-files", "-z", "--others", "--exclude-standard"],
+            context.signal,
+          )
+        : "",
+    ]);
+    const statuses = statusOutput.split("\0");
+    const kinds = new Map<string, string>();
+    for (let i = 0; i < statuses.length - 1; i += 2)
+      kinds.set(statuses[i + 1]!, statuses[i]!);
+    const paths = [
+      ...new Set([...kinds.keys(), ...untracked.split("\0").filter(Boolean)]),
+    ];
+    const files: ChangedFile[] = [];
+    const stats = new Map(
+      numbers
+        .split("\0")
+        .filter(Boolean)
+        .map((record) => {
+          const [added, removed, ...path] = record.split("\t");
+          return [path.join("\t"), { added, removed }] as const;
+        }),
+    );
+    for (const path of paths.slice(0, 2000)) {
+      const stat = stats.get(path);
+      if (stat && (head || targetRef))
+        files.push({
+          path,
+          status:
+            kinds.get(path) === "D"
+              ? "deleted"
+              : kinds.get(path) === "A"
+                ? "added"
+                : "modified",
+          added: Number(stat.added) || 0,
+          removed: Number(stat.removed) || 0,
+          ...(stat.added === "-" ? { unavailable: "binary" } : {}),
+        });
+      else {
+        const file = changed(path, null, await workingFile(root, path));
+        if (file) {
+          delete file.before;
+          delete file.after;
+          delete file.beforeImage;
+          delete file.afterImage;
+          files.push(file);
+        }
+      }
+    }
+    return {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      runId: "",
+      files,
+      ...(head ? { baseHead: head } : {}),
+      ...(targetRef ? { targetRef } : {}),
+      added: files.reduce((sum, file) => sum + file.added, 0),
+      removed: files.reduce((sum, file) => sum + file.removed, 0),
+      ...(paths.length > 2000 ? { incomplete: true } : {}),
+    };
+  }
+  async currentFile(
+    context: ToolContext,
+    review: ChangeReview,
+    path: string,
+    rootHint?: string,
+  ) {
+    const file = review.files.find((file) => file.path === path);
+    if (!file) throw new Error("File is not in this review");
+    if (review.runId) return review.files.find((file) => file.path === path);
+    const root = rootHint ?? (await repository(context));
+    const [before, after] = await Promise.all([
+      file.status === "added"
+        ? null
+        : headFile(root, review.baseHead, path, context.signal, true),
+      file.status === "deleted"
+        ? null
+        : review.targetRef
+          ? headFile(root, review.targetRef, path, context.signal, true)
+          : workingFile(root, path),
+    ]);
+    return changed(path, before, after);
+  }
+  async latest(context: ToolContext): Promise<ChangeReview | undefined> {
+    const index = await readFile(
+      join(dirname(this.path(context.sessionId, "")), "latest.json"),
+      "utf8",
+    ).then(
+      (value) => JSON.parse(value) as { runId: string },
+      () => undefined,
+    );
+    return index ? this.load(context, index.runId) : undefined;
+  }
+}

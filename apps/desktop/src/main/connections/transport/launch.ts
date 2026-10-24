@@ -1,0 +1,118 @@
+import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  resolve,
+} from "node:path";
+import { homedir } from "node:os";
+import { spawn } from "node:child_process";
+import { childProxyEnv } from "../../network/network-proxy-state";
+import { toolchainDirs } from "./toolchain-dirs";
+
+function file(path: string) {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+/** Codex Desktop installs versioned native binaries outside npm and the usual PATH. */
+function codexDesktopBins(executable: string, env: NodeJS.ProcessEnv) {
+  if (!/^codex(?:\.exe)?$/i.test(executable)) return [];
+  const localAppData = env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
+  const bin = join(localAppData, "OpenAI", "Codex", "bin");
+  try {
+    return readdirSync(bin, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(bin, entry.name));
+  } catch {
+    return [];
+  }
+}
+/** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
+export function resolveLaunchCandidates(
+  executable: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const directories = [
+    ...toolchainDirs(env),
+    ...codexDesktopBins(executable, env),
+  ];
+  const extensions =
+    process.platform === "win32" && !extname(executable)
+      ? [".exe", ".cmd", ""]
+      : [""];
+  const bases =
+    isAbsolute(executable) || /[/\\]/.test(executable)
+      ? [resolve(executable)]
+      : directories.filter(Boolean).map((dir) => join(dir, executable));
+  return [
+    ...new Set(
+      bases.flatMap((base) => extensions.map((ext) => base + ext)).filter(file),
+    ),
+  ];
+}
+/** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
+export function resolveLaunch(
+  executable: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const path = resolveLaunchCandidates(executable, env)[0];
+  if (!path) throw new Error(`CLI executable not found: ${executable}`);
+  if (/\.(cmd|bat)$/i.test(path)) {
+    const source = readFileSync(path, "utf8");
+    const entry = source.match(
+      /"%(?:dp0|~dp0)%?\\([^"\r\n]+\.(?:js|cjs|mjs))"/i,
+    )?.[1];
+    if (!entry)
+      throw new Error(
+        "Unsupported CLI wrapper; select the native executable or Node entrypoint",
+      );
+    const script = resolve(dirname(path), entry);
+    if (!existsSync(script))
+      throw new Error("CLI wrapper entrypoint is missing");
+    const localNode = join(dirname(path), "node.exe");
+    return {
+      executable: file(localNode) ? localNode : process.execPath,
+      args: [script],
+      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    };
+  }
+  if (/\.(cjs|mjs|js)$/i.test(path))
+    return {
+      executable: process.execPath,
+      args: [path],
+      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    };
+  return { executable: path, args: [] as string[], env };
+}
+export function spawnCli(
+  executable: string,
+  args: readonly string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+) {
+  if (isRemotePath(options.cwd)) {
+    throw new Error(
+      "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型，避免自动在服务器启动 AI CLI",
+    );
+  }
+  // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
+  // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.
+  const env = childProxyEnv(options.env ?? process.env);
+  const launch = resolveLaunch(executable, env);
+  const child = spawn(launch.executable, [...launch.args, ...args], {
+    shell: false,
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: launch.env,
+    ...(options.cwd ? { cwd: options.cwd } : {}),
+  });
+  child.stderr.resume();
+  return child;
+}

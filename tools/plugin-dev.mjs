@@ -1,5 +1,7 @@
-import { readPluginDescription } from "../modera-app/core/packages/plugin-build/dist/package-description.mjs";
-import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
+import { linkDevelopmentDependencies } from "../packages/plugin-build/src/development-dependencies.mjs";
+import { readPluginDescription } from "../packages/plugin-build/dist/package-description.mjs";
+import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -30,8 +32,7 @@ export function resolvePlugin(plugin, host) {
   const directory = existsSync(join(resolve(plugin), "package.json"))
     ? resolve(plugin)
     : pluginSourceDirectory(
-        process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
-          join(dirname(host), "plugins"),
+        process.env.PAL_PLUGIN_SOURCES_DIR || join(host, "plugins"),
         plugin,
       );
   if (!existsSync(join(directory, "package.json")))
@@ -49,9 +50,7 @@ export function developmentComposition(config, id) {
 }
 
 export async function resolveAllDevelopmentPlugins(host) {
-  const root =
-    process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
-    join(dirname(host), "plugins");
+  const root = process.env.PAL_PLUGIN_SOURCES_DIR || join(host, "plugins");
   const entries = await readdir(root, { withFileTypes: true });
   const plugins = [];
   const ids = new Set();
@@ -76,20 +75,20 @@ export async function resolveAllDevelopmentPlugins(host) {
 export function isPluginSourceChange(file) {
   return Boolean(
     file &&
-    !file.endsWith(".tsbuildinfo") &&
-    !file
-      .split(/[\\/]/)
-      .some((part) =>
-        [
-          ".git",
-          "node_modules",
-          "dist",
-          "release",
-          ".test-cache",
-          "artifacts",
-          ".cache",
-        ].includes(part),
-      ),
+      !file.endsWith(".tsbuildinfo") &&
+      !file
+        .split(/[\\/]/)
+        .some((part) =>
+          [
+            ".git",
+            "node_modules",
+            "dist",
+            "release",
+            ".test-cache",
+            "artifacts",
+            ".cache",
+          ].includes(part),
+        ),
   );
 }
 
@@ -172,8 +171,8 @@ export async function startPluginDev(
   }
   const npm = process.env.npm_execpath;
   if (!npm || !existsSync(npm)) throw new Error("Start through npm run dev");
-  const app = join(host, "modera-app");
-  if (!existsSync(join(app, "node_modules")))
+  const app = join(host, "apps/desktop");
+  if (!existsSync(join(host, "node_modules")))
     throw new Error(`Run npm run setup in ${host} first`);
   const activeProcesses = new Set();
   const changedLockfiles = new Map();
@@ -279,7 +278,12 @@ export async function startPluginDev(
     const missingDependencies = (
       await Promise.all(
         selected.map(async (item) => {
-          if (existsSync(join(item.directory, "node_modules"))) return null;
+          if (
+            resolve(item.directory).startsWith(join(host, "plugins") + "/") ||
+            resolve(item.directory).startsWith(join(host, "plugins") + "\\") ||
+            existsSync(join(item.directory, "node_modules"))
+          )
+            return null;
           const manifest = JSON.parse(
             await readFile(join(item.directory, "package.json"), "utf8"),
           );
@@ -328,26 +332,26 @@ export async function startPluginDev(
       await writeFile(lockfile, original);
     changedLockfiles.clear();
   }
-  const { parse, stringify } = await import(
-    new URL("../modera-app/node_modules/yaml/dist/index.js", import.meta.url)
-  );
+  const { parse, stringify } = createRequire(import.meta.url)("yaml");
   const config = selected.reduce(
     (current, item) =>
       developmentComposition(current, item.id, { selectAgent: !all }),
-    parse(await readFile(join(app, "core/config/default.yml"), "utf8")),
+    parse(await readFile(join(app, "config/default.yml"), "utf8")),
   );
-  const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
+  const { prepareBundledPlugins, bundledSkillCatalog } = await import(
+    "./bundled-plugins.mjs"
+  );
   const internal = await prepareBundledPlugins();
   const { corePluginDirectories } = await import(
     new URL(
-      "../modera-app/core/tools/distribution/core-selection.mjs",
+      "../apps/desktop/tools/distribution/core-selection.mjs",
       import.meta.url,
     )
   );
   const names = await corePluginDirectories(
-    join(app, "core/config/default.yml"),
+    join(app, "config/default.yml"),
     internal,
-    ["pal.find-skills"],
+    (await bundledSkillCatalog()).map((skill) => skill.id),
   );
   const replacing = new Set(selected.map((item) => item.id));
   const core = [];
@@ -364,9 +368,9 @@ export async function startPluginDev(
   const buildCache = await readPluginBuildCache(buildCacheFile);
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
-    fallback: process.env.MODERA_DATA_DIR
-      ? resolve(process.env.MODERA_DATA_DIR)
-      : join(homedir(), ".modera"),
+    fallback: process.env.PAL_DATA_DIR
+      ? resolve(process.env.PAL_DATA_DIR)
+      : join(homedir(), ".pal"),
     freshRoot: join(app, "artifacts", "test-profiles"),
   });
   const plugins = join(session, "plugins");
@@ -399,16 +403,17 @@ export async function startPluginDev(
   const dirty = new Map(targets.map((item) => [item, 0]));
   const env = {
     ...process.env,
-    MODERA_DATA_DIR: dataDir,
-    MODERA_DEFAULT_CONFIG: configFile,
-    MODERA_TRUSTED_CORE_PLUGINS_DIR: plugins,
+    PAL_DATA_DIR: dataDir,
+    PAL_DEFAULT_CONFIG: configFile,
+    PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
   };
   let child,
     stopping = false,
     startupReported = false,
     timer,
     busy = false,
-    pending = false;
+    pending = false,
+    sharedDirty = false;
   const stop = async () => {
     if (!child || child.exitCode !== null || child.signalCode !== null) return;
     const current = child;
@@ -423,12 +428,19 @@ export async function startPluginDev(
     }
     busy = true;
     try {
+      if (sharedDirty) {
+        sharedDirty = false;
+        await run(host, ["run", "dev:prepare"]);
+      }
       const changes = [...dirty];
       const status = new Map();
       await runPluginTasks(
         changes,
         async ([item]) => {
-          const fingerprint = await pluginBuildFingerprint(item.directory);
+          const fingerprint = await pluginBuildFingerprint(item.directory, [
+            join(host, "package-lock.json"),
+            join(app, "artifacts/dev-asset-state.json"),
+          ]);
           const outputs = buildCache.plugins[resolve(item.directory)]
             ? await pluginBuildOutputs(item.directory)
             : null;
@@ -478,12 +490,11 @@ export async function startPluginDev(
             throw new Error("Invalid development target");
           await rm(item.target, { recursive: true, force: true });
           await copy(item.directory, item.target);
-          if (existsSync(join(item.directory, "node_modules")))
-            await symlink(
-              join(item.directory, "node_modules"),
-              join(item.target, "node_modules"),
-              process.platform === "win32" ? "junction" : "dir",
-            );
+          await linkDevelopmentDependencies(
+            item.directory,
+            host,
+            join(item.target, "node_modules"),
+          );
           if (dirty.get(item) === revision) dirty.delete(item);
         },
         concurrency,
@@ -495,7 +506,7 @@ export async function startPluginDev(
         );
       }
       console.log(
-        `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nModera data: ${dataDir}`,
+        `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
       );
       child = spawn(
         process.execPath,
@@ -551,6 +562,27 @@ export async function startPluginDev(
       schedule();
     }),
   );
+  const sharedChanged = (_event, file) => {
+    if (!isPluginSourceChange(file)) return;
+    sharedDirty = true;
+    for (const item of targets) {
+      const revision = revisions.get(item) + 1;
+      revisions.set(item, revision);
+      dirty.set(item, revision);
+    }
+    schedule();
+  };
+  for (const name of [
+    "contracts",
+    "plugin-sdk",
+    "plugin-build",
+    "plugin-host",
+    "ui",
+  ])
+    watchers.push(
+      watch(join(host, "packages", name), { recursive: true }, sharedChanged),
+    );
+  watchers.push(watch(join(host, "package-lock.json"), sharedChanged));
   await new Promise((done) => {
     const close = async () => {
       if (stopping) return;

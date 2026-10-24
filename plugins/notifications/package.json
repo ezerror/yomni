@@ -1,0 +1,36 @@
+{
+  "name": "@pal-plugin/notifications",
+  "version": "0.1.1",
+  "type": "module",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin notifications"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "vitest": "^3.2.7"
+  },
+  "license": "MIT",
+  "pal": {
+    "id": "pal.notifications",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Publish agent messages to the system notification center.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/notifications"
+  }
+}

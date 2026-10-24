@@ -1,17 +1,22 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  symlinkSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { developmentPluginDirectories } from "./development-plugin-selection.mjs";
 import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
 } from "./dev-user-directory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const host = join(root, "modera-app");
+const host = join(root, "apps/desktop");
 let pluginDir;
-const config = join(host, "core", "config", "default.yml");
+const config = join(host, "config", "default.yml");
 const [command, ...rawArgs] = process.argv.slice(2);
 let forwarded = rawArgs;
 const pluginOption = forwarded.findIndex(
@@ -52,10 +57,10 @@ if (userDirectory.userDir !== undefined && command !== "dev")
   );
 forwarded = userDirectory.args;
 if (userDirectory.userDir !== undefined) {
-  process.env.MODERA_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
+  process.env.PAL_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
     freshRoot: join(host, "artifacts", "test-profiles"),
   });
-  process.stdout.write(`Modera data: ${process.env.MODERA_DATA_DIR}\n`);
+  process.stdout.write(`PAL data: ${process.env.PAL_DATA_DIR}\n`);
 }
 const npmCli = process.env.npm_execpath;
 
@@ -137,8 +142,8 @@ function hostArgs(command) {
 function firstPartyEnv(overrides = {}) {
   return {
     ...process.env,
-    MODERA_DEFAULT_CONFIG: config,
-    MODERA_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
+    PAL_DEFAULT_CONFIG: config,
+    PAL_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
     ...overrides,
   };
 }
@@ -167,21 +172,23 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-async function prepareCorePlugins(parent, includeExamples = false) {
+async function prepareCorePlugins(parent) {
   const { corePluginDirectories } = await import(
     new URL(
-      "../modera-app/core/tools/distribution/core-selection.mjs",
+      "../apps/desktop/tools/distribution/core-selection.mjs",
       import.meta.url,
     )
   );
-  const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
+  const { prepareBundledPlugins, bundledSkillCatalog } = await import(
+    "./bundled-plugins.mjs"
+  );
   pluginDir ??= await prepareBundledPlugins();
-  const core = await corePluginDirectories(config, pluginDir, [
-    "pal.find-skills",
-  ]);
-  const selected = includeExamples
-    ? developmentPluginDirectories(core, pluginDir)
-    : core;
+  const core = await corePluginDirectories(
+    config,
+    pluginDir,
+    (await bundledSkillCatalog()).map((skill) => skill.id),
+  );
+  const selected = core;
   const destination = join(parent, "plugins");
   mkdirSync(destination, { recursive: true });
   for (const name of selected) {
@@ -198,24 +205,25 @@ async function prepareCorePlugins(parent, includeExamples = false) {
 switch (command) {
   case "setup":
     if (forwarded.length) throw new Error("setup takes no arguments");
-    ensureUi();
     if (process.platform === "win32") {
       // better-sqlite3 v13 bundles a Windows binary, but npm still invokes
       // node-gyp implicitly during npm ci. Install it without scripts, then
       // run the actual setup scripts needed by the other native packages.
-      run(host, "ci", "--ignore-scripts");
-      run(host, "rebuild", "electron", "esbuild", "node-pty");
+      run(root, "ci", "--ignore-scripts");
+      run(root, "rebuild", "electron", "esbuild", "node-pty");
+      run(root, "run", "postinstall", "--if-present");
       verifyNativeDependencies(host, true);
-      run(host, "run", "build:devkit");
     } else {
-      run(host, "ci");
+      run(root, "ci");
     }
+    ensureUi();
+    run(host, "run", "build:devkit");
     break;
   case "dev": {
     if (forwarded.includes("--plugins-dir")) {
       await runDevWithEnv(
         host,
-        { ...process.env, MODERA_DEFAULT_CONFIG: config },
+        { ...process.env, PAL_DEFAULT_CONFIG: config },
         "run",
         "dev",
         "--",
@@ -227,12 +235,11 @@ switch (command) {
     mkdirSync(profiles, { recursive: true });
     const corePlugins = await prepareCorePlugins(
       mkdtempSync(join(profiles, "core-")),
-      true,
     );
-    process.stdout.write(`Modera plugins: ${corePlugins}\n`);
+    process.stdout.write(`PAL plugins: ${corePlugins}\n`);
     await runDevWithEnv(
       host,
-      firstPartyEnv({ MODERA_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
+      firstPartyEnv({ PAL_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
       "run",
       "dev",
       "--",
@@ -255,14 +262,14 @@ switch (command) {
     const profiles = join(host, "artifacts", "test-profiles");
     mkdirSync(profiles, { recursive: true });
     const dataDir = mkdtempSync(join(profiles, "profile-"));
-    const freshPlugins = await prepareCorePlugins(dataDir, true);
-    process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
-    process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
+    const freshPlugins = await prepareCorePlugins(dataDir);
+    process.stdout.write(`Fresh PAL data: ${dataDir}\n`);
+    process.stdout.write(`Fresh PAL plugins: ${freshPlugins}\n`);
     await runDevWithEnv(
       host,
       firstPartyEnv({
-        MODERA_DATA_DIR: dataDir,
-        MODERA_TRUSTED_CORE_PLUGINS_DIR: freshPlugins,
+        PAL_DATA_DIR: dataDir,
+        PAL_TRUSTED_CORE_PLUGINS_DIR: freshPlugins,
       }),
       "run",
       "dev",
@@ -282,7 +289,7 @@ switch (command) {
     break;
   case "package:plugins":
     throw new Error(
-      "Plugins are packaged in their independent repositories. Use npm run sync:plugins -- <name> to update a bundled package.",
+      "Use npm run pack --workspace @pal-plugin/<name> to package a plugin; npm run sync:plugins -- <name> updates its bundled package.",
     );
   default:
     throw new Error(`Unknown workspace command: ${command ?? ""}`);

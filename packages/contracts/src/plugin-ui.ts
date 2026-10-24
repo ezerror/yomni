@@ -1,0 +1,414 @@
+import type { PluginPermission, ToolContext } from "./plugins";
+
+/** Explicit opt-in ceiling; individual contributions keep smaller defaults. */
+export const PLUGIN_UI_MAX_EXPLICIT_CHARS = 32 * 1024 * 1024;
+/** An action string is JSON-escaped again inside its transport envelope. */
+export const PLUGIN_UI_MAX_TRANSPORT_CHARS =
+  2 * PLUGIN_UI_MAX_EXPLICIT_CHARS + 16384;
+
+/** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
+export type PluginUiNode =
+  | {
+      type: "configuration-link";
+      label: string;
+      value?: string;
+      action: string;
+      icon?: "branch" | "environment";
+    }
+  | {
+      type: "toggle";
+      label: string;
+      checked: boolean;
+      action: string;
+      disabled?: boolean;
+      description?: string;
+    }
+  | {
+      type: "table";
+      caption?: string;
+      columns: readonly string[];
+      rows: readonly (readonly string[])[];
+    }
+  | { type: "skill-import"; label: string; path: string }
+  | {
+      type: "conversation-link";
+      label: string;
+      sessionId: string;
+      messageId?: string;
+    }
+  | {
+      type: "status";
+      label: string;
+      state: "pending" | "running" | "done";
+      detail?: string;
+    }
+  | {
+      type: "link";
+      label: string;
+      url: string;
+      description?: string;
+      icon?: string;
+    }
+  | {
+      type: "result-list";
+      query?: string;
+      queryLabel?: string;
+      limitLabel?: string;
+      countLabel?: string;
+      items: readonly {
+        title: string;
+        url: string;
+        description?: string;
+        icon?: string;
+      }[];
+    }
+  | {
+      type: "choice-form";
+      readonly selected?: readonly number[];
+      readonly readOnly?: boolean;
+      readonly responseText?: string;
+      action: string;
+      options: readonly string[];
+      multiple: boolean;
+      label: string;
+      placeholder: string;
+      maxLength: number;
+    }
+  | {
+      type: "console";
+      cwd: string;
+      command: string;
+      description?: string;
+      output: string;
+      status?: string;
+    }
+  | { type: "code"; text: string }
+  | {
+      /** Read-only prose or extracted page content. Rendered as text, never HTML. */
+      type: "document";
+      text: string;
+      previewText?: string;
+      label?: string;
+      meta?: string;
+      expandLabel?: string;
+      collapseLabel?: string;
+    }
+  | {
+      /** Indeterminate progress for a live plugin operation. */
+      type: "progress";
+      label: string;
+      description?: string;
+    }
+  | {
+      type: "diff";
+      before: string;
+      after: string;
+      startLine?: number;
+      truncated?: boolean;
+    }
+  | { type: "text"; text: string; tone?: "muted" | "success" }
+  | { type: "stack" | "row"; children: readonly PluginUiNode[] }
+  | {
+      type: "button";
+      label: string;
+      action: string;
+      value?: string;
+      icon?: "circle" | "progress" | "check" | "trash";
+      quiet?: boolean;
+    }
+  | {
+      type: "form";
+      initialValue?: string;
+      /** Opaque plugin data returned with text as a JSON envelope on submission. */
+      context?: string;
+      label: string;
+      placeholder: string;
+      action: string;
+      maxLength: number;
+      multiline?: boolean;
+      submitIcon?: "plus" | "send";
+    }
+  | {
+      type: "select";
+      label: string;
+      action: string;
+      /** Opaque plugin context returned with the selected option. */
+      context?: string;
+      value: string;
+      options: readonly { label: string; value: string }[];
+    }
+  | { type: "open-slot"; label: string; target: string };
+
+export interface PluginUiView {
+  /** Read-only content presence for a host-owned conversation workbench empty state. */
+  conversationView?: {
+    hasContent: boolean;
+    workspaceKey?: string;
+    composerDrafts?: readonly {
+      id: string;
+      revision: number;
+      reference: import("./composer").ComposerContextReference;
+      consumedReferences?: readonly import("./composer").ComposerConsumedReference[];
+    }[];
+    followupContexts?: readonly {
+      sessionId: string;
+      messageId: string;
+      reference: import("./composer").ComposerContextReference;
+    }[];
+  };
+  /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
+  audioInput?: {
+    ready: boolean;
+    realtime?: boolean;
+    optimize?: boolean;
+    preparing?: boolean;
+    error?: string;
+    /** Current preparation stage; totals are optional for indeterminate work. */
+    progress?: { label: string; completed?: number; total?: number };
+  };
+  /** Hide the inner heading when the tool summary already carries the title. */
+  header?: boolean;
+  /** Opt in to the host's bounded scrolling result body. */
+  scroll?: boolean;
+  /** JSON state for a plugin-owned frontend, never host capabilities. */
+  data?: unknown;
+  /** Opt in to owner invalidations for a live result (static history does not refresh). */
+  live?: boolean;
+  /** Hide an inline plugin surface while it has no content to show. */
+  hidden?: boolean;
+  width?: "normal" | "wide";
+  /** Isolated local document for composer/overlay extension points. No access to host DOM. */
+  surface?: { html: string; width?: number; height?: number };
+  title: string;
+  badge?: string;
+  children: readonly PluginUiNode[];
+}
+export interface PluginUiDescriptor {
+  readonly requiredPermissions?: readonly PluginPermission[];
+  /** Opt-in centered overlay immediately above the conversation composer. */
+  beforeComposerLayout?: "floating";
+  /** Same-owner callable commands available through the isolated frontend bridge. */
+  capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
+  commands?: readonly string[];
+  /** Independent command payload and execution bounds. */
+  commandLimits?: {
+    readonly maxInputChars?: number | undefined;
+    readonly maxResultChars?: number | undefined;
+    readonly maxResultValues?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+  };
+  /** Opt-in project binding. Omitted scope preserves the opening conversation. */
+  scope?: "project" | "conversation";
+  /** Opt-in to lazy workspace restoration. Unsupported panels require manual reopening. */
+  restoreVersion?: number;
+  /** Input/time bounds for actual UI actions; defaults are 4000 chars/5s. */
+  actionLimits?: {
+    readonly maxValueChars: number;
+    readonly timeoutMs?: number | undefined;
+  };
+  /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
+  viewLimits?: { readonly maxChars: number; readonly maxValues: number };
+  /** Host-owned microphone control routed to a same-owner composer action. */
+  audioInput?: { contributionId: string; prepareCommand?: string };
+  /** Full application workbench; its frontend owns optional sidebar and main content. */
+  workbench?: {
+    title: string;
+    icon?:
+      | "box"
+      | "calendar"
+      | "clock"
+      | "files"
+      | "network"
+      | "waypoints"
+      | "kanban";
+    order?: number;
+    locales?: import("./localization").MetadataLocales;
+  };
+  /** Opt-in alternate view of the current native conversation. Workbench frontend only.
+   * The host owns the view switch and passes the same project/session identity. */
+  conversationView?: {
+    title: string;
+    placement?: "conversation" | "workbench";
+    canvasOnly?: boolean;
+    materials?: boolean;
+    materialDropAction?: string;
+    sessionMountAction?: string;
+    nativeRequests?: boolean;
+    nativeComposer?: boolean;
+    draftCommitAction?: string;
+    draftStageAction?: string;
+    followupStageAction?: string;
+    draftReferencesAction?: string;
+    roleTasks?: boolean;
+    locales?: import("./localization").MetadataLocales;
+  };
+  /** Panel launcher for an embedded conversation stage owned by this plugin. */
+  stageId?: string;
+  /** Plugin-owned immersive conversation presentation. */
+  stage?: {
+    title: string;
+    /** Sandboxed DOM stage with host composer overlay and optional docking. */
+    embedded?: boolean;
+    image?: string;
+    /** Safe space around the floating composer for plugin-owned controls. */
+    composerLayout?: { width: number; compactBottom: number };
+    composerTheme?: {
+      light: {
+        surface: string;
+        text: string;
+        muted: string;
+        border: string;
+        accent: string;
+      };
+      dark: {
+        surface: string;
+        text: string;
+        muted: string;
+        border: string;
+        accent: string;
+      };
+    };
+    locales?: import("./localization").MetadataLocales;
+  };
+  /** Key from manifest.frontends. Omit for portable declarative components. */
+  frontend?: string;
+  /** Named host React module. Available only to trusted bundled plugins. */
+  hostRenderer?: string;
+  /** Opt-in to rendering this provider's resource as a message attachment. */
+  messagePresentation?: boolean;
+  /** Opt-in action shown in the empty sidebar launcher. */
+  launcher?: {
+    image?: string;
+    /** Each launcher activation may create a fresh resource with an instanceKey. */
+    multiple?: boolean;
+    title: string;
+    description?: string;
+    locales?: import("./localization").MetadataLocales;
+    icon?: "globe" | "terminal" | "file" | "box" | "folder" | "git-diff";
+    /** File-oriented panels can use the current content title for a file icon. */
+    contentIcon?: "file";
+    /** Default entry when this empty dock region is opened. Lower order wins. */
+    defaultRegion?: "right" | "bottom";
+    defaultOrder?: number;
+  };
+  id: string;
+  owner: string;
+  slot:
+    | "pal.window.overlay"
+    | "pal.conversation.composer"
+    | "pal.conversation.composer.dock"
+    | "pal.sidebar.footer.action"
+    | "pal.settings.general.item"
+    | "pal.settings.theme.item"
+    | "pal.composer.environment"
+    | "pal.conversation.before-composer"
+    | "pal.conversation.header"
+    | "pal.conversation.stage"
+    | "pal.tool.result"
+    | "pal.tool.approval"
+    | "pal.ui.panel"
+    | "pal.ui.workbench";
+  /** Capability routing, not a dependency on a particular plugin ID. */
+  accepts?: "web" | "file";
+  /** Persist page cookies in an owner-specific browser session. */
+  persistentSession?: boolean;
+  /** Explicit native grants; the guest never receives Electron objects. */
+  nativeCapabilities?: readonly ("web-preview" | "terminal")[];
+  toolNames?: readonly string[];
+  icon?: "checklist" | "box";
+}
+export interface PluginUiRequest {
+  /** Stable for one mounted view; omitted for one-shot UI requests. */
+  mountId?: string;
+  /** Host-selected presentation; does not grant additional authority. */
+  presentation?: "message";
+  /** Project-scoped workbench requests use an empty sessionId, without creating a conversation. */
+  projectId?: string;
+  resource?: string;
+  toolCallId?: string;
+  approvalId?: string;
+  id: string;
+  sessionId: string;
+  locale: string;
+  tool?: { name: string; input: unknown; result?: string };
+  action?: { id: string; value?: string };
+}
+/** Opaque provider-owned content, rendered outside the message's Markdown. */
+export interface PluginMessageAttachment {
+  readonly owner: string;
+  readonly id: string;
+  readonly resource: string;
+}
+/** Props passed directly to a trusted plugin's React tool renderer. */
+export interface PluginToolRendererProps {
+  call: { id: string; name: string; input: unknown };
+  result?: string;
+  state: "running" | "done" | "failed" | "interrupted";
+  title: string;
+  locale: "zh" | "en";
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  /** Business snapshot from the contribution; React owns its presentation. */
+  data?: unknown;
+  busy?: boolean;
+  error?: string;
+  /** Uses the contribution's declared actions and the current tool/session binding. */
+  act?(action: string, value?: string): Promise<boolean>;
+  openSlot?(id: string): void;
+}
+export interface PluginUiContribution
+  extends Omit<PluginUiDescriptor, "owner"> {
+  /** Same-owner callable commands admitted by this surface. */
+  capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
+  commands?: readonly string[];
+  requiredPermissions: readonly PluginPermission[];
+  actions?: readonly string[];
+  /** Actions that return a view without changing shared plugin state. Skip broadcast invalidation. */
+  readOnlyActions?: readonly string[];
+  /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
+  roleTasks?: {
+    catalog(
+      request: PluginUiRequest,
+      context: ToolContext,
+    ): Promise<readonly { id: string; name: string; description: string }[]>;
+    start(
+      input: {
+        workspaceKey: string;
+        roleId: string;
+        content: string;
+        selection: import("./models").ModelSelection;
+        attachmentIds?: readonly string[];
+        contextMode?: "compiled";
+        contextInput?: string;
+      },
+      request: PluginUiRequest,
+      context: ToolContext,
+    ): Promise<import("./plugin-surface").NativeConversationReceipt>;
+  };
+  /** Real-time PTY binding; requires panel + terminal native capability. */
+  bindTerminal?(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): import("./terminal").PluginTerminalPort;
+  render(
+    request: PluginUiRequest,
+    context: ToolContext,
+    execution?: import("./plugins").PluginCommandExecution,
+  ): Promise<PluginUiView>;
+  act?(
+    action: { id: string; value?: string },
+    context: ToolContext,
+    request: PluginUiRequest,
+  ): Promise<void>;
+  /** Called when a mounted view is hidden, removed, or changes binding. */
+  unmount?(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): void | Promise<void>;
+}
+export interface PluginUiChange {
+  /** Host-only development code replacement; invalidates compiled renderer modules. */
+  codeChanged?: boolean;
+  owner?: string;
+  sessionId?: string;
+}

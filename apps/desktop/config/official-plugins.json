@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "id": "pal.browser",
+      "directory": "browser",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/browser"
+    },
+    {
+      "id": "pal.default-agent",
+      "directory": "default-agent",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/default-agent"
+    },
+    {
+      "id": "pal.file-manager",
+      "directory": "file-manager",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/file-manager"
+    },
+    {
+      "id": "pal.filesystem",
+      "directory": "filesystem",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/filesystem"
+    },
+    {
+      "id": "pal.git",
+      "directory": "git",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/git"
+    },
+    {
+      "id": "pal.imagegen",
+      "directory": "imagegen",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/imagegen"
+    },
+    {
+      "id": "pal.interaction",
+      "directory": "interaction",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/interaction"
+    },
+    {
+      "id": "pal.notifications",
+      "directory": "notifications",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/notifications"
+    },
+    {
+      "id": "pal.pets",
+      "directory": "pets",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/pets"
+    },
+    {
+      "id": "pal.prompt-manager",
+      "directory": "prompt-manager",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/prompt-manager"
+    },
+    {
+      "id": "pal.search",
+      "directory": "search",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/search"
+    },
+    {
+      "id": "pal.terminal",
+      "directory": "terminal",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/terminal"
+    },
+    {
+      "id": "pal.todo",
+      "directory": "todo",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/todo"
+    },
+    {
+      "id": "pal.usage",
+      "directory": "usage",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/usage"
+    },
+    {
+      "id": "pal.voice-input",
+      "directory": "voice-input",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/voice-input"
+    },
+    {
+      "id": "pal.websearch",
+      "directory": "websearch",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/websearch"
+    }
+  ]
+}

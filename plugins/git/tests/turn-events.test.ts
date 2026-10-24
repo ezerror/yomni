@@ -1,0 +1,105 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ServiceHandle } from "@pal/plugin-sdk";
+import { WorkspaceChangeReview } from "../src/run-changes";
+
+describe("recorded turn changes", () => {
+  it("merges tool writes without scanning the workspace", async () => {
+    const storage = await mkdtemp(join(tmpdir(), "pal-git-events-"));
+    try {
+      const queue: unknown[] = [];
+      let wake: (() => void) | undefined;
+      let closed = false;
+      const push = (value: unknown) => {
+        queue.push(value);
+        wake?.();
+      };
+      const stream: AsyncIterableIterator<unknown> = {
+        [Symbol.asyncIterator]() {
+          return this;
+        },
+        async next() {
+          while (!queue.length && !closed)
+            await new Promise<void>((resolve) => (wake = resolve));
+          wake = undefined;
+          return queue.length
+            ? { done: false, value: queue.shift() }
+            : { done: true, value: undefined };
+        },
+        async return() {
+          closed = true;
+          wake?.();
+          return { done: true, value: undefined };
+        },
+      };
+      const service = {
+        subscribe: () => stream,
+        call: async (_method: string, input: unknown) => {
+          push({ type: "barrier", ...(input as object) });
+          return true;
+        },
+      } as unknown as ServiceHandle;
+      const review = new WorkspaceChangeReview(storage);
+      const signal = new AbortController().signal;
+      const context = {
+        projectId: "project",
+        sessionId: "session",
+        runId: "run",
+        workspacePath: join(storage, "missing-workspace"),
+        signal,
+        lifetimeSignal: signal,
+      };
+      let updates = 0;
+      const capture = review.beginEvents(context, service, () => updates++);
+      push({
+        type: "preview",
+        runId: "run",
+        toolCallId: "write-1",
+        path: "a.ts",
+        added: 4,
+        removed: 0,
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(review.activeReview("session")?.pending).toMatchObject([
+        { path: "a.ts", added: 4, removed: 0 },
+      ]);
+      push({
+        type: "change",
+        runId: "run",
+        toolCallId: "write-1",
+        path: "a.ts",
+        before: "old\n",
+        after: "middle\n",
+      });
+      push({
+        type: "change",
+        runId: "run",
+        path: "a.ts",
+        before: "middle\n",
+        after: "final\n",
+      });
+      push({
+        type: "change",
+        runId: "run",
+        path: "a.ts",
+        before: "final\nexternal\n",
+        after: "FINAL\nexternal\n",
+      });
+      const summary = await capture.finish(signal);
+      expect(summary?.files).toHaveLength(1);
+      expect(summary?.files[0]?.path).toBe("a.ts");
+      expect(summary?.incomplete).toBe(true);
+      expect(updates).toBeGreaterThan(0);
+      const saved = await review.load(context, "run");
+      expect(saved.pending).toEqual([]);
+      expect(saved.files[0]).toMatchObject({
+        before: "old\n",
+        after: "final\n",
+      });
+    } finally {
+      await rm(storage, { recursive: true, force: true });
+    }
+  });
+});

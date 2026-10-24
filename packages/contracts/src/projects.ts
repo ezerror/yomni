@@ -1,0 +1,31 @@
+export interface Project {
+  readonly id: string;
+  readonly name: string;
+  readonly path: string;
+  readonly source: "builtin" | "local" | "ssh";
+}
+export interface ProjectSnapshot {
+  readonly activeId: string;
+  readonly items: readonly Project[];
+}
+
+/** Public contracts implemented by the built-in project catalog plugin. */
+export const PROJECT_CATALOG_CONTRACT = {
+  contract: "pal.projects.catalog",
+  apiVersion: 1,
+} as const;
+export const PROJECT_OPERATIONS_CONTRACT = {
+  contract: "pal.projects.operations",
+  apiVersion: 1,
+} as const;
+export interface ProjectCatalogEvent {
+  readonly revision: number;
+  readonly snapshot: ProjectSnapshot;
+}
+
+export interface ConversationWorkspace {
+  readonly projectId: string;
+  readonly sessionId?: string;
+  readonly path?: string;
+  readonly source: "project" | "session" | "task";
+}

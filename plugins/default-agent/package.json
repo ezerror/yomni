@@ -1,0 +1,44 @@
+{
+  "name": "@pal-plugin/default-agent",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "Default conversation, context management and tool orchestration runtime.",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin default-agent",
+    "test": "node tools/test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "@pal/plugin-host": "0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "pal": {
+    "id": "pal.default-agent",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/default-agent"
+  }
+}

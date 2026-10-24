@@ -1,0 +1,345 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile, stat, open, rm } from "node:fs/promises";
+import { basename, join, relative, resolve } from "node:path";
+import type {
+  Attachment,
+  AttachmentExtraction,
+  BrowserAnnotationMetadata,
+  ToolImage,
+} from "@pal/contracts";
+import {
+  attachmentTextRevision,
+  extractAttachmentText,
+} from "./attachment-text";
+import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { readExactFile } from "../infrastructure/read-exact-file";
+
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const types: Record<string, string> = {
+  zip: "application/zip",
+  md: "text/markdown",
+  json: "application/json",
+  txt: "text/plain",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  pdf: "application/pdf",
+  csv: "text/csv",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+export interface MaterialScope {
+  owner: string;
+  projectId: string;
+}
+export class AttachmentService {
+  private extracted = new Map<string, AttachmentExtraction>();
+  constructor(
+    private readonly root: string,
+    private readonly extractor: (
+      metadata: Attachment,
+      bytes: Buffer,
+      signal?: AbortSignal,
+    ) => Promise<AttachmentExtraction> = extractAttachmentText,
+  ) {}
+  async uploadMany(
+    files: readonly {
+      name: string;
+      bytes: Uint8Array;
+      previewText?: string | undefined;
+    }[],
+  ): Promise<Attachment[]> {
+    return this.collectBatch(files, (file) =>
+      this.upload(file.name, file.bytes, file.previewText),
+    );
+  }
+
+  async uploadMaterials(
+    scope: MaterialScope,
+    files: readonly { name: string; bytes: Uint8Array }[],
+  ): Promise<Attachment[]> {
+    this.validateMaterialScope(scope);
+    return this.collectBatch(files, async (file) => {
+      const attachment = await this.upload(file.name, file.bytes);
+      try {
+        await writeJson(
+          join(this.root, attachment.id, "material-source.json"),
+          { version: 1, ...scope },
+        );
+        return attachment;
+      } catch (cause) {
+        await this.remove([attachment.id]);
+        throw cause;
+      }
+    });
+  }
+  async resolveMaterials(
+    scope: MaterialScope,
+    ids: readonly string[],
+  ): Promise<Attachment[]> {
+    this.validateMaterialScope(scope);
+    if (ids.length > 8 || new Set(ids).size !== ids.length)
+      throw new Error("Choose at most 8 different materials");
+    return Promise.all(
+      ids.map(async (id) => {
+        const { path: _path, ...metadata } = await this.get(id);
+        const source = await readJson<{
+          version: number;
+          owner: string;
+          projectId: string;
+        } | null>(join(this.root, id, "material-source.json"), null);
+        if (
+          source?.version !== 1 ||
+          source.owner !== scope.owner ||
+          source.projectId !== scope.projectId
+        )
+          throw new Error("Material outside source scope");
+        return metadata;
+      }),
+    );
+  }
+  async extractMaterial(
+    scope: MaterialScope,
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<AttachmentExtraction> {
+    await this.resolveMaterials(scope, [id]);
+    const result = await this.extract(id, signal);
+    await this.resolveMaterials(scope, [id]);
+    return result;
+  }
+  private validateMaterialScope(scope: MaterialScope): void {
+    if (
+      ![scope.owner, scope.projectId].every(
+        (value) =>
+          typeof value === "string" &&
+          value.length > 0 &&
+          value.length <= 200 &&
+          !/[\x00-\x1f]/.test(value),
+      )
+    )
+      throw new Error("Invalid material scope");
+  }
+
+  async importFiles(paths: readonly string[]): Promise<Attachment[]> {
+    return this.collectBatch(paths, (path) => this.importFile(path));
+  }
+
+  private async collectBatch<T>(
+    items: readonly T[],
+    create: (item: T) => Promise<Attachment>,
+  ): Promise<Attachment[]> {
+    if (items.length > 8) throw new Error("Choose at most 8 files");
+    const uploaded: Attachment[] = [];
+    try {
+      for (const item of items) uploaded.push(await create(item));
+      return uploaded;
+    } catch (error) {
+      try {
+        await this.remove(uploaded.map((item) => item.id));
+      } catch (cleanupError) {
+        console.warn("[Attachment batch rollback]", cleanupError);
+      }
+      throw error;
+    }
+  }
+  async remove(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
+      const directory = resolve(this.root, id);
+      if (relative(resolve(this.root), directory) !== id)
+        throw new Error("Invalid attachment path");
+      await rm(directory, { recursive: true, force: true });
+      for (const key of this.extracted.keys())
+        if (key.startsWith(`${id}:`)) this.extracted.delete(key);
+    }
+  }
+  async upload(
+    name: string,
+    bytes: Uint8Array,
+    previewText?: string,
+    browserAnnotation?: BrowserAnnotationMetadata,
+  ): Promise<Attachment> {
+    if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
+      throw new Error("Invalid attachment filename");
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES)
+      throw new Error("Attachment exceeds 25 MB");
+    const attachment = {
+      id: randomUUID(),
+      name,
+      size: bytes.byteLength,
+      ...(previewText ? { previewText: previewText.trim().slice(0, 120) } : {}),
+      ...(browserAnnotation ? { browserAnnotation } : {}),
+      mimeType:
+        types[name.split(".").pop()!.toLowerCase()] ??
+        "application/octet-stream",
+    };
+    const directory = join(this.root, attachment.id);
+    await mkdir(directory, { recursive: true });
+    try {
+      await writeFile(join(directory, "data"), bytes, { flag: "wx" });
+      await writeJson(join(directory, "metadata.json"), attachment);
+      return attachment;
+    } catch (error) {
+      await rm(directory, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  async importFile(path: string): Promise<Attachment> {
+    const file = await open(path, "r");
+    try {
+      const info = await file.stat();
+      if (!info.isFile() || info.size > MAX_ATTACHMENT_BYTES)
+        throw new Error("Choose a file of at most 25 MB");
+      const buffer = await readExactFile(
+        file,
+        info.size,
+        "Attachment changed while reading",
+      );
+      return this.upload(basename(path), buffer);
+    } finally {
+      await file.close();
+    }
+  }
+  async clone(id: string): Promise<Attachment> {
+    const original = await this.get(id);
+    const file = await open(original.path, "r");
+    try {
+      const buffer = await readExactFile(
+        file,
+        original.size,
+        "Attachment changed while cloning",
+      );
+      return this.upload(
+        original.name,
+        buffer,
+        original.previewText,
+        original.browserAnnotation,
+      );
+    } finally {
+      await file.close();
+    }
+  }
+  async get(id: string): Promise<Attachment & { path: string }> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
+    const directory = join(this.root, id);
+    const metadata = await readJson<Attachment | null>(
+      join(directory, "metadata.json"),
+      null,
+    );
+    if (!metadata || metadata.id !== id)
+      throw new Error("Attachment unavailable");
+    const path = join(directory, "data");
+    const info = await stat(path);
+    if (
+      !info.isFile() ||
+      info.size !== metadata.size ||
+      info.size > MAX_ATTACHMENT_BYTES
+    )
+      throw new Error("Attachment data changed");
+    return { ...metadata, path };
+  }
+  async resolve(ids: readonly string[] = []): Promise<Attachment[]> {
+    if (ids.length > 8 || new Set(ids).size !== ids.length)
+      throw new Error("Choose at most 8 different attachments");
+    return Promise.all(
+      ids.map(async (id) => {
+        const { path: _path, ...metadata } = await this.get(id);
+        return metadata;
+      }),
+    );
+  }
+  async image(id: string): Promise<ToolImage> {
+    const file = await this.get(id);
+    if (file.mimeType !== "image/png" && file.mimeType !== "image/jpeg")
+      throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
+    const handle = await open(file.path, "r");
+    try {
+      const info = await handle.stat();
+      if (
+        !info.isFile() ||
+        info.size !== file.size ||
+        info.size > MAX_ATTACHMENT_BYTES
+      )
+        throw new Error("Attachment data changed");
+      const bytes = await readExactFile(
+        handle,
+        file.size,
+        "Attachment changed while reading image",
+      );
+      return { mimeType: file.mimeType, data: bytes.toString("base64") };
+    } finally {
+      await handle.close();
+    }
+  }
+  async extract(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<AttachmentExtraction> {
+    signal?.throwIfAborted();
+    const { path, ...metadata } = await this.get(id);
+    const file = await open(path, "r");
+    try {
+      const info = await file.stat();
+      if (
+        !info.isFile() ||
+        info.size !== metadata.size ||
+        info.size > MAX_ATTACHMENT_BYTES
+      )
+        throw new Error("Attachment data changed");
+      const bytes = await readExactFile(
+        file,
+        metadata.size,
+        "Attachment changed while extracting text",
+      );
+      const key = `${id}:${metadata.mimeType}:${attachmentTextRevision(bytes)}`;
+      let result = this.extracted.get(key);
+      this.extracted.delete(key);
+      signal?.throwIfAborted();
+      if (!result) result = await this.extractor(metadata, bytes, signal);
+      signal?.throwIfAborted();
+      this.extracted.set(key, result);
+      while (this.extracted.size > 4)
+        this.extracted.delete(this.extracted.keys().next().value!);
+      return structuredClone({ ...result, attachment: metadata });
+    } finally {
+      await file.close();
+    }
+  }
+  async read(id: string, offset = 0, signal?: AbortSignal): Promise<unknown> {
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new Error("Invalid attachment text offset");
+    const item = await this.get(id);
+    if (item.mimeType.startsWith("image/"))
+      throw new Error(
+        "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
+      );
+    const result = await this.extract(id, signal);
+    if (
+      offset > 0 &&
+      /[\uDC00-\uDFFF]/.test(result.text[offset] ?? "") &&
+      /[\uD800-\uDBFF]/.test(result.text[offset - 1]!)
+    )
+      throw new Error("Attachment offset splits a Unicode character");
+    let end = Math.min(offset + 16_000, result.text.length);
+    if (
+      end > offset &&
+      /[\uD800-\uDBFF]/.test(result.text[end - 1]!) &&
+      /[\uDC00-\uDFFF]/.test(result.text[end] ?? "")
+    )
+      end--;
+    return {
+      ...item,
+      content: result.text.slice(offset, end),
+      offset,
+      offsetUnit: "utf16-code-units",
+      nextOffset: end < result.text.length ? end : null,
+      revision: result.revision,
+      format: result.format,
+      truncated: result.truncated,
+      ...(result.pages !== undefined ? { pages: result.pages } : {}),
+      warnings: result.warnings,
+    };
+  }
+}

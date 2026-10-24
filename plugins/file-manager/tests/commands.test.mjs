@@ -1,0 +1,557 @@
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import * as nodeFs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+
+const require = createRequire(import.meta.url);
+const activate = (...args) => {
+  const entry = require.resolve("../dist/index.cjs");
+  delete require.cache[entry];
+  return require(entry).activate(...args);
+};
+test("provides and consumes are the single source of command metadata", () =>
+  fixture(async ({ contributions }) => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+    );
+    assert.equal(manifest.permissions, undefined);
+    assert.equal(manifest.promptSections[0].mode, "static");
+    assert.equal(manifest.extensions, undefined);
+    assert.deepEqual(
+      manifest.declarations.consumes.commands.map((c) => c.id),
+      [
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.start",
+        "pal.process.read",
+        "pal.process.release",
+        "pal.files.open",
+        "pal.host.browser.open",
+        "pal.terminal.open",
+        "pal.files.add-to-chat",
+        "pal.files.save-as",
+        "pal.dialog.alert",
+        "pal.dialog.confirm",
+        "pal.dialog.prompt",
+        "pal.host.interaction.close",
+        "pal.host.interaction.list",
+        "pal.host.interaction.respond",
+        "pal.host.interaction.action",
+        "pal.toast.show",
+        "pal.frontend.context",
+      ],
+    );
+    assert.equal(manifest.declarations.consumes.host, undefined);
+    assert.deepEqual(
+      contributions.commands.map(({ run, ...metadata }) => metadata),
+      manifest.declarations.provides.commands,
+    );
+  }));
+
+test("directory references display and read the referenced directory instead of the project root", () =>
+  fixture(async ({ a, b, run, contributions, lifetime }) => {
+    await writeFile(join(a, "project.txt"), "project");
+    await writeFile(join(b, "referenced.txt"), "reference");
+    const resource = JSON.stringify({ path: b });
+    const context = { workspacePath: a, signal: lifetime.signal };
+    const view = await contributions.ui[0].render(
+      { resource, locale: "en" },
+      context,
+    );
+    assert.equal(view.data.rootName, "b");
+    assert.equal(view.data.allowPluginMenu, false);
+    assert.deepEqual(
+      view.data.rootEntries.map((entry) => entry.name),
+      ["referenced.txt"],
+    );
+    assert.equal(view.data.resourceError, undefined);
+    const listing = await run(
+      "list",
+      { path: "" },
+      a,
+      lifetime.signal,
+      resource,
+    );
+    assert.equal(listing.root, b);
+    assert.deepEqual(
+      listing.result.entries.map((entry) => entry.name),
+      ["referenced.txt"],
+    );
+    const file = await run(
+      "read",
+      { path: "referenced.txt" },
+      a,
+      lifetime.signal,
+      resource,
+    );
+    assert.equal(file.result.content, "reference");
+    await assert.rejects(
+      run(
+        "create",
+        { path: "new.txt", kind: "file" },
+        a,
+        lifetime.signal,
+        resource,
+      ),
+    );
+  }));
+
+async function fixture(operation) {
+  const directory = await mkdtemp(join(tmpdir(), "pal-file-commands-"));
+  const a = join(directory, "a"),
+    b = join(directory, "b");
+  await mkdir(a);
+  await mkdir(b);
+  const lifetime = new AbortController();
+  const opened = [];
+  const contributions = await activate({
+    panels: { open: async (...args) => opened.push(args) },
+    pluginId: "pal.file-manager",
+    signal: lifetime.signal,
+  });
+  const commands = new Map(
+    contributions.commands.map((command) => [command.id, command]),
+  );
+  const processes = new Map();
+  let releases = 0;
+  const hostFile = async (id, input) => {
+    if (id === "pal.process.start") {
+      const key = String(processes.size + releases);
+      const pending = promisify(execFile)(input.executable, input.args, {
+        cwd: input.cwd,
+        windowsHide: true,
+        timeout: input.timeoutMs,
+      }).then(
+        (r) => ({ code: 0, ...r }),
+        (e) => ({
+          code: e.code,
+          stdout: e.stdout ?? "",
+          stderr: e.stderr ?? "",
+        }),
+      );
+      processes.set(key, pending);
+      return { processId: key };
+    }
+    if (id === "pal.process.read") {
+      const result = await processes.get(input.processId);
+      return {
+        status: "exited",
+        nextCursor: 1,
+        hasMore: false,
+        exit: { code: result.code },
+        chunks: [
+          { stream: "stdout", data: result.stdout },
+          { stream: "stderr", data: result.stderr },
+        ],
+      };
+    }
+    if (id === "pal.process.release") {
+      processes.delete(input.processId);
+      releases++;
+      return;
+    }
+
+    if (id !== "pal.fs.read" && id !== "pal.fs.write")
+      throw new Error("Unexpected command: " + id);
+    const { path, operation } = input;
+    if (id === "pal.fs.read") {
+      if (operation === "realpath") return nodeFs.realpath(path);
+      if (operation === "stat" || operation === "lstat") {
+        const i = await nodeFs[operation](path);
+        return {
+          size: i.size,
+          mtimeMs: i.mtimeMs,
+          mode: i.mode,
+          file: i.isFile(),
+          directory: i.isDirectory(),
+          symlink: i.isSymbolicLink(),
+        };
+      }
+      if (operation === "list")
+        return (await nodeFs.readdir(path, { withFileTypes: true })).map(
+          (i) => ({
+            name: i.name,
+            file: i.isFile(),
+            directory: i.isDirectory(),
+            symlink: i.isSymbolicLink(),
+          }),
+        );
+      if (operation === "preview") {
+        const info = await nodeFs.stat(path);
+        return {
+          url: "http://127.0.0.1:1234/opaque",
+          mimeType: "application/octet-stream",
+          size: info.size,
+          version: `${info.mtimeMs}:${info.size}`,
+        };
+      }
+      if (operation === "readChunk") {
+        const handle = await nodeFs.open(path, "r");
+        try {
+          const info = await handle.stat();
+          const version = `${info.mtimeMs}:${info.size}`;
+          if (input.expectedVersion && input.expectedVersion !== version)
+            throw new Error("File changed");
+          const buffer = Buffer.alloc(
+            Math.min(input.length, Math.max(0, info.size - input.offset)),
+          );
+          const { bytesRead } = await handle.read(
+            buffer,
+            0,
+            buffer.length,
+            input.offset,
+          );
+          return {
+            content: buffer.subarray(0, bytesRead).toString("base64"),
+            version,
+            size: info.size,
+            nextOffset: input.offset + bytesRead,
+            eof: input.offset + bytesRead >= info.size,
+          };
+        } finally {
+          await handle.close();
+        }
+      }
+      const bytes = await nodeFs.readFile(path);
+      return {
+        content: bytes.toString(
+          input.encoding === "base64" ? "base64" : "utf8",
+        ),
+      };
+    }
+    if (operation === "mkdir") return nodeFs.mkdir(path);
+    if (operation === "create")
+      return nodeFs.writeFile(path, "", { flag: "wx" });
+    if (operation === "rename") return nodeFs.rename(path, input.target);
+    if (operation === "remove")
+      return nodeFs.rm(path, {
+        recursive: (await nodeFs.stat(path)).isDirectory(),
+      });
+    const info = await nodeFs.stat(path);
+    if (input.expectedVersion !== `${info.mtimeMs}:${info.size}`)
+      throw new Error("文件已被其他程序修改");
+    await nodeFs.writeFile(path, input.content);
+    const next = await nodeFs.stat(path);
+    return { version: `${next.mtimeMs}:${next.size}` };
+  };
+  for (const panel of contributions.ui) {
+    const render = panel.render;
+    panel.render = (request, context) =>
+      render(request, context, {
+        request,
+        context,
+        command: { execute: hostFile },
+      });
+  }
+  const run = (name, input, root = a, signal = lifetime.signal, resource) =>
+    commands.get(`pal.file-manager.${name}`).run(input, {
+      context: {
+        projectId: root === a ? "a" : "b",
+        sessionId: "session",
+        workspacePath: root,
+        runId: "ui",
+        signal,
+      },
+      request: {
+        id: "pal.file-manager.panel",
+        sessionId: "session",
+        locale: "en",
+        ...(resource ? { resource } : {}),
+      },
+      command: { execute: hostFile },
+    });
+  try {
+    await operation({
+      a,
+      b,
+      run,
+      contributions,
+      lifetime,
+      opened,
+      processes,
+      releases: () => releases,
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("registers owner-bound commands and one following panel without legacy act", () =>
+  fixture(async ({ contributions }) => {
+    assert.equal(contributions.commands.length, 16);
+    assert.deepEqual(contributions.slots, [
+      {
+        id: "pal.file-manager.ui.file.menu",
+        version: 1,
+        kind: { id: "pal.ui.file.menu", version: 1 },
+      },
+    ]);
+    assert.ok(
+      contributions.commands.every(
+        (command) =>
+          command.id.startsWith("pal.file-manager.") &&
+          typeof command.run === "function",
+      ),
+    );
+    const panel = contributions.ui[0];
+    assert.equal(panel.slot, "pal.ui.panel");
+    assert.equal(panel.scope, "project");
+    assert.equal(panel.act, undefined);
+    assert.equal(panel.commands.length, contributions.commands.length - 1 + 3);
+  }));
+
+test("creates, reads, saves with version checking, renames and deletes", () =>
+  fixture(async ({ a, run }) => {
+    await run("create", { path: "file.txt", kind: "file" });
+    const opened = (await run("read", { path: "file.txt" })).result;
+    await run("save", {
+      path: "file.txt",
+      content: "hello",
+      version: opened.version,
+    });
+    assert.equal(await readFile(join(a, "file.txt"), "utf8"), "hello");
+    await assert.rejects(
+      run("save", {
+        path: "file.txt",
+        content: "stale",
+        version: opened.version,
+      }),
+      /其他程序修改/,
+    );
+    await run("rename", { path: "file.txt", target: "renamed.txt" });
+    assert.equal(
+      (await run("list", { path: "" })).result.entries[0].path,
+      "renamed.txt",
+    );
+    await run("delete", { path: "renamed.txt" });
+    assert.deepEqual((await run("list", { path: "" })).result.entries, []);
+  }));
+
+test("keeps concurrent workspace data separate and rejects path escape", () =>
+  fixture(async ({ a, b, run }) => {
+    await writeFile(join(a, "same.txt"), "A");
+    await writeFile(join(b, "same.txt"), "B");
+    const [one, two] = await Promise.all([
+      run("read", { path: "same.txt" }, a),
+      run("read", { path: "same.txt" }, b),
+    ]);
+    assert.equal(one.result.content, "A");
+    assert.equal(two.result.content, "B");
+    await assert.rejects(run("read", { path: "../b/same.txt" }), /项目范围/);
+    await assert.rejects(run("read", { path: ".git/config" }), /不允许访问/);
+  }));
+
+test("revoked requests cannot mutate files or return search results", () =>
+  fixture(async ({ a, run }) => {
+    const old = new AbortController();
+    old.abort(new Error("Old directory revoked"));
+    await assert.rejects(
+      run("create", { path: "old.txt", kind: "file" }, a, old.signal),
+      /revoked/,
+    );
+    await assert.rejects(
+      run("search", { query: "txt" }, a, old.signal),
+      /revoked/,
+    );
+    assert.deepEqual((await run("list", { path: "" })).result.entries, []);
+  }));
+
+test("external resource panels cannot write into the current workspace", () =>
+  fixture(async ({ a, b, run }) => {
+    await writeFile(join(b, "outside.txt"), "outside");
+    await assert.rejects(
+      run(
+        "create",
+        { path: "new.txt", kind: "file" },
+        a,
+        undefined,
+        JSON.stringify({ path: join(b, "outside.txt") }),
+      ),
+      /只读预览/,
+    );
+    assert.equal(await readFile(join(b, "outside.txt"), "utf8"), "outside");
+  }));
+
+test("relative directory references are resolved once and stay within their own subtree", () =>
+  fixture(async ({ a, run, contributions, lifetime }) => {
+    await mkdir(join(a, "nested"));
+    await writeFile(join(a, "nested", "inside.txt"), "inside");
+    const resource = JSON.stringify({ path: "nested" });
+    const view = await contributions.ui[0].render(
+      { resource, locale: "en" },
+      { workspacePath: a, signal: lifetime.signal },
+    );
+    assert.equal(view.data.rootName, "nested");
+    assert.equal(view.data.menuBasePath, "nested");
+    assert.equal(view.data.resourceError, undefined);
+    assert.deepEqual(
+      view.data.rootEntries.map((entry) => entry.name),
+      ["inside.txt"],
+    );
+    assert.equal(
+      (await run("read", { path: "inside.txt" }, a, lifetime.signal, resource))
+        .result.content,
+      "inside",
+    );
+  }));
+
+test("publishes read-only commands for composition without legacy command stubs", () =>
+  fixture(async ({ contributions }) => {
+    for (const command of contributions.commands) {
+      const name = command.id.split(".").at(-1);
+      assert.equal(
+        command.visibility,
+        ["list", "search", "read", "reveal"].includes(name)
+          ? "public"
+          : "private",
+      );
+      assert.equal(command.surfaceOnly, undefined);
+      assert.equal(command.execute, undefined);
+    }
+  }));
+
+test("registers the file capability provider and reveals the exact resource in its own panel", () =>
+  fixture(async ({ contributions, run, opened, a, lifetime }) => {
+    assert.deepEqual(contributions.providers, [
+      {
+        id: "pal.file-manager.panel",
+        capability: "pal.files.open",
+        version: 1,
+        title: "File Manager",
+        command: "pal.file-manager.reveal",
+      },
+    ]);
+    const path = join(a, "exact.txt");
+    assert.deepEqual(await run("reveal", { path }), {
+      opened: false,
+      fileManagerTarget: path,
+    });
+    assert.equal(opened.length, 0);
+    lifetime.abort();
+    await assert.rejects(run("reveal", { path }));
+    assert.equal(opened.length, 0);
+  }));
+
+test("Git status uses request processes, handles nested roots and releases failures", () =>
+  fixture(async ({ a, run, processes, releases }) => {
+    await assert.rejects(run("git-status", {}));
+    assert.equal(processes.size, 0);
+    const failedReleases = releases();
+    execFileSync("git", ["init", "-q"], { cwd: a, windowsHide: true });
+    await mkdir(join(a, "nested"));
+    await writeFile(join(a, "nested", "hello world.js"), "hello");
+    await writeFile(join(a, "outside.js"), "outside");
+    const result = await run("git-status", {}, join(a, "nested"));
+    assert.deepEqual(result.result.entries, [
+      { path: "hello world.js", status: "untracked" },
+    ]);
+    assert.equal(processes.size, 0);
+    assert.equal(releases(), failedReleases + 2);
+  }));
+
+test("media and documents use resource URLs instead of reading bytes as text", () =>
+  fixture(async ({ a, run }) => {
+    for (const name of [
+      "clip.mp4",
+      "sound.mp3",
+      "picture.svg",
+      "report.pdf",
+      "notes.docx",
+      "slides.pptx",
+      "table.xlsx",
+    ]) {
+      await writeFile(join(a, name), Buffer.from([0, 1, 2]));
+      const { result } = await run("read", { path: name });
+      assert.equal(result.source, "http://127.0.0.1:1234/opaque");
+      assert.equal(result.readOnly, true);
+      assert.equal(result.content, "");
+      await assert.rejects(
+        run("save", {
+          path: name,
+          content: "overwrite",
+          version: result.version,
+        }),
+        /仅支持预览/,
+      );
+      assert.deepEqual(await readFile(join(a, name)), Buffer.from([0, 1, 2]));
+    }
+  }));
+
+test("opens and saves text above the old 2 MiB limit", () =>
+  fixture(async ({ a, run }) => {
+    const content = "a".repeat(3 * 1024 * 1024);
+    await writeFile(join(a, "medium.txt"), content);
+    const { result } = await run("read", { path: "medium.txt" });
+    assert.equal(result.content, content);
+    assert.equal(result.readOnly, undefined);
+    await run("save", {
+      path: "medium.txt",
+      content: content + "end",
+      version: result.version,
+    });
+    assert.equal(
+      (await readFile(join(a, "medium.txt"), "utf8")).length,
+      content.length + 3,
+    );
+  }));
+
+test("pages large UTF-8 text without breaking characters and rejects partial saves", () =>
+  fixture(async ({ a, run }) => {
+    const content = "中".repeat(4 * 1024 * 1024);
+    await writeFile(join(a, "large.txt"), content);
+    const { result: first } = await run("read", { path: "large.txt" });
+    assert.equal(first.readOnly, true);
+    assert.ok(first.content.length < content.length);
+    assert.ok(!first.content.includes("�"));
+    const { result: next } = await run("read", {
+      path: "large.txt",
+      offset: first.textPage.nextOffset,
+      version: first.version,
+    });
+    assert.ok(!next.content.includes("�"));
+    assert.equal(
+      first.content + next.content,
+      content.slice(0, first.content.length + next.content.length),
+    );
+    await assert.rejects(
+      run("save", {
+        path: "large.txt",
+        content: first.content,
+        version: first.version,
+      }),
+      /分页只读/,
+    );
+    await writeFile(join(a, "large.txt"), "changed");
+    await assert.rejects(
+      run("read", {
+        path: "large.txt",
+        offset: first.textPage.nextOffset,
+        version: first.version,
+      }),
+      /changed/,
+    );
+  }));
+
+test("defers large resource text outside the serialized initial view and shows binary as unsupported", () =>
+  fixture(async ({ a, run, contributions, lifetime }) => {
+    await writeFile(join(a, "deferred.txt"), "a".repeat(6 * 1024 * 1024));
+    const view = await contributions.ui[0].render(
+      {
+        resource: JSON.stringify({ path: join(a, "deferred.txt") }),
+        locale: "zh",
+      },
+      { workspacePath: a, signal: lifetime.signal },
+    );
+    assert.equal(view.data.resourceFile.deferred, true);
+    assert.equal(view.data.resourceFile.content, "");
+    await writeFile(join(a, "unknown.bin"), Buffer.from([1, 0, 2]));
+    const { result } = await run("read", { path: "unknown.bin" });
+    assert.equal(result.previewKind, "unsupported");
+    assert.equal(result.readOnly, true);
+  }));

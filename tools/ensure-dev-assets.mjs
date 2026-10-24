@@ -6,8 +6,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const app = join(workspace, "modera-app");
-const ui = join(workspace, "modera-ui");
+const app = join(workspace, "apps/desktop");
+const ui = join(workspace, "packages/ui");
 const stateFile = join(app, "artifacts", "dev-asset-state.json");
 
 export async function inputFingerprint(root, inputs) {
@@ -63,12 +63,11 @@ export async function ensureDevAssets() {
         "src",
         "scripts",
         "package.json",
-        "package-lock.json",
+        "../../package-lock.json",
         "tsconfig.json",
       ],
       outputs: ["dist/index.js", "dist/index.d.ts", "dist/styles.css"],
       build: () => {
-        if (!existsSync(join(ui, "node_modules", "typescript"))) run(ui, "ci");
         run(ui, "run", "build");
       },
     },
@@ -76,23 +75,23 @@ export async function ensureDevAssets() {
       name: "devkit",
       root: app,
       inputs: [
-        "core/packages/contracts/src",
-        "core/packages/plugin-sdk/src",
-        "core/packages/plugin-build/src",
-        "core/packages/plugin-host/src",
-        "core/apps/desktop/src/main/plugins",
-        "core/tools/plugin-build/build-devkit.mjs",
-        "core/tools/plugin-build/build.d.mts",
+        "../../packages/contracts/src",
+        "../../packages/plugin-sdk/src",
+        "../../packages/plugin-build/src",
+        "../../packages/plugin-host/src",
+        "src/main/plugins",
+        "tools/plugin-build/build-devkit.mjs",
+        "tools/plugin-build/build.d.mts",
         "package.json",
-        "package-lock.json",
+        "../../package-lock.json",
         "tsconfig.json",
         "LICENSE",
       ],
       outputs: [
-        "core/packages/contracts/dist/index.js",
-        "core/packages/plugin-sdk/dist/index.js",
-        "core/packages/plugin-build/dist/build.mjs",
-        "core/packages/plugin-build/dist/package-parser.cjs",
+        "../../packages/contracts/dist/index.js",
+        "../../packages/plugin-sdk/dist/index.js",
+        "../../packages/plugin-build/dist/build.mjs",
+        "../../packages/plugin-build/dist/package-parser.cjs",
         "artifacts/devkit-state.json",
       ],
       build: () => run(app, "run", "build:devkit"),

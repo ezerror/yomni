@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { inputFingerprint } from "./ensure-dev-assets.mjs";
 
 test("development input fingerprint changes when nested sources change", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-dev-assets-"));
+  const root = await mkdtemp(join(tmpdir(), "pal-dev-assets-"));
   try {
     await mkdir(join(root, "src", "nested"), { recursive: true });
     const file = join(root, "src", "nested", "entry.ts");

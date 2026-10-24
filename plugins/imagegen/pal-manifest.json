@@ -1,0 +1,310 @@
+{
+  "title": "Image generation",
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
+  "author": "PAL",
+  "icon": "camera",
+  "locales": {
+    "zh-CN": {
+      "name": "图片生成",
+      "description": "独立选择 OpenAI API 或 Codex CLI，在当前对话中生成和编辑图片。"
+    }
+  },
+  "extensions": [
+    "pal.ui.settings"
+  ],
+  "configScope": "global",
+  "config": {
+    "model": {
+      "type": "string",
+      "default": "gpt-image-1.5",
+      "title": "Image model",
+      "maxLength": 100
+    },
+    "provider": {
+      "type": "string",
+      "default": "openai",
+      "title": "Image provider"
+    },
+    "connectionId": {
+      "type": "string",
+      "default": "",
+      "title": "Codex connection",
+      "maxLength": 100
+    },
+    "cliModel": {
+      "type": "string",
+      "default": "",
+      "title": "Codex model",
+      "maxLength": 100
+    }
+  },
+  "settings": {
+    "title": "Image generation",
+    "frontend": "settings",
+    "locales": {
+      "zh-CN": {
+        "title": "图片生成"
+      }
+    }
+  },
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
+    }
+  },
+  "skills": [
+    {
+      "id": "pal.imagegen",
+      "name": "Image generation",
+      "description": "Create or edit images with OpenAI, preserving requested reference content."
+    }
+  ],
+  "tools": [
+    {
+      "id": "image_generate",
+      "title": "Generate image",
+      "description": "Generate one image, or edit authorized project images. Images are saved under generated-images and returned inline. Paid operation: no automatic retries. Configure the independent image model and credential in settings.",
+      "requiredPermissions": [
+        "pal.network.fetch",
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.models.generate",
+        "pal.storage.read"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "1024x1024",
+              "1536x1024",
+              "1024x1536"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        }
+      },
+      "presentation": {
+        "icon": "camera",
+        "tone": "violet",
+        "kind": "file",
+        "targets": [
+          "prompt"
+        ]
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "生成图片"
+        }
+      }
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.imagegen.generate",
+          "title": "Generate image",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.network.fetch",
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.storage.read",
+            "pal.models.generate"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000
+              },
+              "references": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "size": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "1024x1024",
+                  "1536x1024",
+                  "1024x1536"
+                ]
+              },
+              "quality": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.imagegen.status",
+          "title": "status",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.models.generate"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {},
+            "required": []
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.save",
+          "title": "saveCredential",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.write",
+            "pal.storage.read",
+            "pal.models.generate"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.clear",
+          "title": "clearCredential",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.write",
+            "pal.storage.read",
+            "pal.models.generate"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {},
+            "required": []
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.host.connections.list",
+          "reason": "使用通用宿主连接任务与受控资源能力"
+        },
+        {
+          "id": "pal.host.connections.run",
+          "reason": "使用通用宿主连接任务与受控资源能力"
+        },
+        {
+          "id": "pal.host.resources.read-image",
+          "reason": "使用通用宿主连接任务与受控资源能力"
+        },
+        {
+          "id": "pal.host.resources.save-image",
+          "reason": "使用通用宿主连接任务与受控资源能力"
+        },
+        {
+          "id": "pal.host.resources.prepare-image-output",
+          "reason": "付费请求前校验输出目录"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "pal.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
+    "pal.plugin.declarations": 1,
+    "pal.command.settings": 1,
+    "pal.context.localData": 1,
+    "pal.context.localData.getSecret": 1,
+    "pal.context.localData.setSecret": 1,
+    "pal.context.localData.deleteSecret": 1,
+    "pal.connections.tasks": 1,
+    "pal.resources.images": 1
+  },
+  "promptSections": [
+    {
+      "id": "pal.imagegen.tool-guidance",
+      "description": "Image generation tool usage guidance",
+      "mode": "static",
+      "text": "For image creation or editing, read skillId pal.imagegen and use image_generate. The configured image provider is independent of the chat model (OpenAI API or Codex CLI). Never automatically retry. References must be authorized project-relative images or attachment:<id> from this conversation.",
+      "when": {
+        "anyToolAvailable": [
+          "image_generate"
+        ]
+      }
+    }
+  ]
+}

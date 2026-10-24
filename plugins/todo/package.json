@@ -1,0 +1,42 @@
+{
+  "name": "@pal-plugin/todo",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "按会话维护任务清单与完成进度。",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin todo"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "@types/react": "^19.2.17",
+    "react": "^19.1.1",
+    "vitest": "^3.2.7"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "pal": {
+    "id": "pal.todo",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/todo"
+  }
+}

@@ -1,0 +1,140 @@
+import type { PluginCommandDeclaration } from "@pal/contracts";
+import manifest from "../pal-manifest.json";
+import {
+  declaredTool,
+  definePlugin,
+  type PluginModule,
+  type ToolContext,
+} from "@pal/plugin-sdk";
+import { readWorkspace } from "./read";
+import { WorkspaceWriter } from "./write";
+import { registerPresentation } from "./ui";
+import { workspaceMentions } from "./composer";
+import { withFileCommands } from "./files";
+import { FileChangeEvents } from "./change-events";
+import { StreamingFilePreview } from "./stream-preview";
+
+export const activate: PluginModule["activate"] = async (host) => {
+  const changeEvents = new FileChangeEvents(
+    (context) =>
+      host.serviceEvents?.hasSubscribers(
+        "pal.filesystem.changes",
+        "applied",
+        context,
+      ) ?? false,
+  );
+  const streamingPreview = new StreamingFilePreview();
+  const writer = new WorkspaceWriter(
+    undefined,
+    async (context) => {
+      const values = (await host.config?.read(context.projectId))?.values;
+      return {
+        autoFormat: values?.autoFormat === true,
+        fuzzyMatching: values?.fuzzyMatching === true,
+      };
+    },
+    (context, changes) => changeEvents.publish(context, changes),
+  );
+  host.signal.addEventListener("abort", () => writer.clear(), { once: true });
+  const client = (context: ToolContext) => {
+    const commands = host.command?.(context);
+    if (!commands) throw new Error("Host command client unavailable");
+    return commands;
+  };
+  const registered = await definePlugin((pal) => {
+    for (const definition of manifest.declarations.provides.commands.filter(
+      (c) => !c.id.includes(".presentation."),
+    )) {
+      pal.command.register({
+        ...(definition as PluginCommandDeclaration),
+        requiredPermissions: definition.requiredPermissions,
+        inputSchema: definition.inputSchema,
+        run: (input, execution) =>
+          withFileCommands(execution.command, async () => {
+            const action = definition.id.slice("pal.filesystem.".length);
+            if (action === "read")
+              return readWorkspace(input, execution.context, host.resourcePath);
+            return writer.execute(
+              action as "create" | "edit" | "copy",
+              input,
+              execution.context,
+            );
+          }),
+      });
+    }
+    registerPresentation(pal);
+  }).activate(host);
+  const actions = [
+    ["filesystem_read", "read"],
+    ["filesystem_create", "create"],
+    ["filesystem_replace_edit", "edit"],
+    ["filesystem_copy", "copy"],
+  ] as const;
+  return {
+    ...registered,
+    services: { "pal.filesystem.changes": changeEvents.service },
+    composer: [
+      {
+        ...workspaceMentions,
+        search: (request, context) =>
+          withFileCommands(client(context), () =>
+            workspaceMentions.search!(request, context),
+          ),
+        resolve: (request, context) =>
+          withFileCommands(client(context), () =>
+            workspaceMentions.resolve!(request, context),
+          ),
+      },
+    ],
+    tools: actions.map(([id, action]) => ({
+      definition: declaredTool(manifest, id),
+      isAvailable: () => true,
+      ...(action === "create" || action === "edit"
+        ? {
+            observeInputDelta: (delta: string, context: ToolContext) => {
+              const preview = streamingPreview.accept(action, delta, context);
+              if (preview?.path)
+                changeEvents.publishPreview(context, {
+                  path: preview.path,
+                  added: preview.added,
+                  removed: preview.removed,
+                });
+              return preview;
+            },
+            clearInputPreview: (context: ToolContext) => {
+              streamingPreview.clear(context);
+              changeEvents.publishPreview(context);
+            },
+          }
+        : {}),
+      ...(action === "read"
+        ? {}
+        : {
+            prepare: async (raw: unknown, context: ToolContext) => {
+              streamingPreview.clear(context);
+              await context.reportProgress?.("正在校验文件改动");
+              const input = raw as Record<string, unknown>;
+              const key = action === "copy" ? "phase" : "mode";
+              const preview = (await client(context).execute(
+                `pal.filesystem.${action}`,
+                { ...input, [key]: "preview" },
+              )) as { previewId: string };
+              await context.reportProgress?.("文件改动已准备，等待执行");
+              return {
+                input: {
+                  ...input,
+                  [key]: "apply",
+                  previewId: preview.previewId,
+                },
+                preview,
+                dispose: () => writer.discard(preview.previewId),
+              };
+            },
+          }),
+      execute: async (input: unknown, context: ToolContext) => {
+        if (action !== "read") await context.reportProgress?.("正在写入文件");
+        return client(context).execute(`pal.filesystem.${action}`, input);
+      },
+    })),
+  };
+};

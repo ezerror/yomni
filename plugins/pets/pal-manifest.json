@@ -1,0 +1,215 @@
+{
+  "title": "Desktop Pets",
+  "activationScope": "global",
+  "configScope": "global",
+  "author": "PAL",
+  "category": "personalization",
+  "icon": "paw-print",
+  "permissions": [
+    "pal.desktop.windows",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.network.fetch",
+    "pal.runs.observe"
+  ],
+  "extensions": [
+    "pal.ui.settings"
+  ],
+  "settings": {
+    "title": "Desktop pets",
+    "frontend": "pets",
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "桌面宠物"
+      }
+    }
+  },
+  "frontends": {
+    "pets": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "桌面宠物",
+      "description": "导入 Codex 宠物资源，在桌面显示可拖动、跟随鼠标和响应任务状态的宠物。"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.pets.show",
+          "title": "显示宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          },
+          "accountMenu": {
+            "title": "Show pet",
+            "locales": {
+              "zh-CN": {
+                "title": "显示宠物"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.pets.snapshot",
+          "title": "读取宠物列表",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.storage.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.pets.import",
+          "title": "导入宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "id": "pal.pets.select",
+          "title": "选择宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "id": "pal.pets.hide",
+          "title": "隐藏宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.pets.remove",
+          "title": "移除宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.toast.show",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.close",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.list",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.respond",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.host.interaction.action",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "pal.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "pal.plugin.declarations": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.command.settings": 1,
+    "pal.command.accountMenu": 1,
+    "pal.context.desktopWindows": 1,
+    "pal.frontend.toast": 1
+  }
+}

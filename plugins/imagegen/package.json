@@ -1,0 +1,42 @@
+{
+  "name": "@pal-plugin/imagegen",
+  "version": "0.1.2",
+  "type": "module",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin imagegen",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "typescript": "^5.9.2",
+    "@pal/agent-host": "0.1.0",
+    "@pal/plugin-host": "0.1.0",
+    "vitest": "^3.2.7"
+  },
+  "pal": {
+    "id": "pal.imagegen",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Generate and edit images independently of the chat model using OpenAI API or Codex CLI.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/imagegen"
+  }
+}

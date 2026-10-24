@@ -1,0 +1,93 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { expect, it } from "vitest";
+import { ConnectionService } from "../src/main/connections/connection-service";
+import { ConnectionStore } from "../src/main/connections/connection-store";
+import { CodexAdapter } from "../src/main/connections/adapters/codex-adapter";
+import type { AgentRpc } from "../src/main/connections/transport/stdio-rpc";
+
+it("separates CLI account ownership, persists model capabilities and isolates managed homes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-connections-unit-"));
+  const homes: (string | undefined)[] = [];
+  const methods: string[] = [];
+  const adapter = {
+    id: "codex",
+    connect: async (_: unknown, home?: string): Promise<AgentRpc> => {
+      homes.push(home);
+      return {
+        request: async <T>(method: string) => {
+          methods.push(method);
+          if (method === "account/read")
+            return {
+              account: { type: "chatgpt", email: "fixture@example.test" },
+              requiresOpenaiAuth: true,
+            } as T;
+          if (method === "model/list")
+            return {
+              data: [
+                {
+                  model: "fixture",
+                  displayName: "Fixture",
+                  supportedReasoningEfforts: [
+                    { reasoningEffort: "low" },
+                    { reasoningEffort: "high" },
+                  ],
+                },
+              ],
+              nextCursor: null,
+            } as T;
+          return {} as T;
+        },
+        notify() {},
+        reply() {},
+        reject() {},
+        subscribe: () => () => {},
+        close() {},
+      };
+    },
+  };
+  try {
+    const store = new ConnectionStore(root);
+    const service = new ConnectionService(store, async () => {}, [
+      new CodexAdapter(root, async () => {}, adapter.connect),
+    ]);
+    const cli = await store.save({
+      name: "Local",
+      adapterId: "codex",
+      executable: "codex",
+      authentication: "cli",
+      models: ["fixture"],
+      enabled: true,
+    });
+    await service.inspect(cli.id);
+    expect(homes[0]).toBeUndefined();
+    await expect(service.logout(cli.id)).rejects.toThrow("externally");
+    expect(methods).not.toContain("account/logout");
+    const managed = await store.save({
+      ...cli,
+      id: undefined,
+      name: "Managed",
+      authentication: "isolated-cli",
+    });
+    await service.inspect(managed.id);
+    expect(homes[1]).toBe(join(root, "cli-homes", managed.id));
+    await service.logout(managed.id);
+    expect(methods).toContain("account/logout");
+    const reopened = new ConnectionService(
+      new ConnectionStore(root),
+      async () => {},
+      [new CodexAdapter(root, async () => {}, adapter.connect)],
+    );
+    const profiles = await reopened.profiles();
+    expect(profiles[0]?.modelConfigurations?.fixture?.reasoningEfforts).toEqual(
+      ["low", "high"],
+    );
+    expect(JSON.stringify(profiles)).not.toContain("accessToken");
+    await expect(
+      store.save({ ...cli, authentication: "isolated-cli" }),
+    ).rejects.toThrow("ownership");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,37 @@
+{
+  "name": "@pal/plugin-build",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone PAL plugin compiler; does not execute plugin code.",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "pal-plugin-build": "./dist/build.mjs",
+    "pal-plugin": "./dist/package.mjs",
+    "pal-plugin-dev": "./dist/dev.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/build.d.mts",
+      "default": "./dist/build.mjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@pal/contracts": "0.1.0",
+    "esbuild": "0.25.12",
+    "typescript": "^5.9.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ezerror/pal.git",
+    "directory": "packages/plugin-build"
+  }
+}

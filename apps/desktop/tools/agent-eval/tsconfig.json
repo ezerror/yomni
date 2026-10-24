@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["./scenarios.ts", "./live.ts", "./coding.ts"]
+}

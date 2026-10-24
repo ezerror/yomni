@@ -1,4 +1,4 @@
-import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
+import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp } from "node:fs/promises";
@@ -6,7 +6,7 @@ import { watch, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const host = join(root, "modera-app");
+const host = join(root, "apps/desktop");
 const args = process.argv.slice(2),
   selected = [];
 const forwarded = [];
@@ -53,13 +53,13 @@ const core = await prepareBundledPlugins(
 );
 const env = {
   ...process.env,
-  MODERA_DATA_DIR: profile,
-  MODERA_DEV_SESSION_ID: randomUUID(),
-  MODERA_DEV_BRIDGE_DIR: join(artifacts, "dev-bridge"),
-  MODERA_DEFAULT_CONFIG: join(host, "core/config/default.yml"),
-  MODERA_TRUSTED_CORE_PLUGINS_DIR: core,
+  PAL_DATA_DIR: profile,
+  PAL_DEV_SESSION_ID: randomUUID(),
+  PAL_DEV_BRIDGE_DIR: join(artifacts, "dev-bridge"),
+  PAL_DEFAULT_CONFIG: join(host, "config/default.yml"),
+  PAL_TRUSTED_CORE_PLUGINS_DIR: core,
 };
-console.log(`Modera 开发数据：${profile}`);
+console.log(`PAL 开发数据：${profile}`);
 const desktop = run(
   host,
   [npm, "run", "dev", "--", "--plugins-dir", core, ...forwarded],
@@ -69,15 +69,14 @@ for (const name of selected) {
   const directory = existsSync(resolve(name, "package.json"))
     ? resolve(name)
     : pluginSourceDirectory(
-        process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
-          resolve(root, "../plugins"),
+        process.env.PAL_PLUGIN_SOURCES_DIR || join(root, "plugins"),
         name,
       );
   // Separate processes own their SDK junctions and can survive host restarts.
   run(
     directory,
     [
-      join(host, "core/packages/plugin-build/dist/dev-live.mjs"),
+      join(root, "packages/plugin-build/dist/dev-live.mjs"),
       directory,
       "--host",
       root,
@@ -108,7 +107,7 @@ async function buildSdk() {
   }
 }
 const watchers = ["contracts", "plugin-sdk", "plugin-build"].map((name) =>
-  watch(join(host, "core/packages", name, "src"), { recursive: true }, () => {
+  watch(join(root, "packages", name, "src"), { recursive: true }, () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => void buildSdk(), 300);
   }),
@@ -120,7 +119,7 @@ function close() {
   clearTimeout(debounce);
   watchers.forEach((w) => w.close());
   for (const child of children) {
-    if (child.connected) child.send({ type: "modera-dev-stop" });
+    if (child.connected) child.send({ type: "pal-dev-stop" });
     else child.kill("SIGTERM");
   }
 }

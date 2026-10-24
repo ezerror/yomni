@@ -1,0 +1,27 @@
+{
+  "title": "Default Agent",
+  "activationScope": "global",
+  "locales": {
+    "zh-CN": {
+      "name": "Agent 运行时",
+      "description": "默认会话、上下文管理与工具编排运行时。"
+    }
+  },
+  "permissions": [],
+  "provides": {
+    "pal.default-agent.runtime": {
+      "contract": "pal.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "contributions": [
+    "promptPolicy",
+    "services"
+  ],
+  "requiresHost": {
+    "pal.plugin.promptSections": 1,
+    "pal.plugin.declarations": 1
+  },
+  "declarations": {}
+}

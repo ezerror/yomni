@@ -1,2 +1,0 @@
-import { AgentContextUsage, useUi } from "@modera/ui";
-export default function AgentContextUsagePreview() { const en = useUi().locale === "en"; return <div className="demo-inline sample-agent-context-preview"><AgentContextUsage locale={en ? "en" : "zh"} context={{ inputTokens: 30500, inputBudget: 566000, outputTokens: 689, usage: { inputTokens: 14500, outputTokens: 689, cacheReadTokens: 11400 } }} /></div>; }

@@ -91,9 +91,9 @@ test("development enablement preserves explicit service bindings for every plugi
 });
 
 test("independent plugin names, ids and paths resolve to the same repository", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-dev-test-"));
+  const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
   try {
-    const host = join(root, "modera"),
+    const host = root,
       plugin = join(root, "plugins/pal-fixture-board");
     await mkdir(plugin, { recursive: true });
     await writePluginPackage(plugin, { id: "pal.fixture-board" });
@@ -172,13 +172,13 @@ test("development enables the exact plugin without rewriting other IDs or the so
 });
 
 test("all plugins include optional local repositories, skip non-plugin directories and preserve the default agent", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-dev-all-"));
+  const root = await mkdtemp(join(tmpdir(), "pal-dev-all-"));
   try {
-    const host = join(root, "modera");
+    const host = root;
     for (const name of ["pets", "pi-agent", "filesystem"]) {
       const directory = join(root, "plugins", `plugin-${name}`);
       await mkdir(directory, { recursive: true });
-      await writePluginPackage(directory, { id: `modera.${name}` });
+      await writePluginPackage(directory, { id: `pal.${name}` });
     }
     await mkdir(join(root, "plugins", "plugin-empty"));
     await mkdir(join(root, "plugins", ".abandoned"));
@@ -194,7 +194,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     assert.deepEqual(
       result.plugins.map((item) => item.id),
-      ["modera.filesystem", "modera.pets", "modera.pi-agent"],
+      ["pal.filesystem", "pal.pets", "pal.pi-agent"],
     );
     const config = {
       profiles: {
@@ -220,10 +220,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
       composed.profiles.default.services.host.agent.provider,
       "pal.default-agent",
     );
-    assert.equal(
-      composed.profiles.default.plugins["modera.pets"].enabled,
-      true,
-    );
+    assert.equal(composed.profiles.default.plugins["pal.pets"].enabled, true);
     assert.deepEqual(composed.profiles.default.plugins["example.unrelated"], {
       enabled: true,
     });
@@ -233,7 +230,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     const duplicate = join(root, "plugins", "plugin-duplicate");
     await mkdir(duplicate);
-    await writePluginPackage(duplicate, { id: "modera.pets" });
+    await writePluginPackage(duplicate, { id: "pal.pets" });
     await assert.rejects(
       resolveAllDevelopmentPlugins(host),
       /duplicate plugin ID/,
@@ -245,7 +242,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
 
 test("plugin screenshots and generated caches do not restart development", () => {
   for (const name of [
-    ".test-cache/modera-desktop/settings.png",
+    ".test-cache/pal-desktop/settings.png",
     "dist/index.cjs",
     "upstream/node_modules/a.js",
     "upstream/tsconfig.app.tsbuildinfo",
@@ -264,7 +261,7 @@ test("plugin screenshots and generated caches do not restart development", () =>
 test("PAL file-manager identity resolves to its independent repository", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
   try {
-    const host = join(root, "modera");
+    const host = root;
     const plugin = join(root, "plugins/plugin-file-manager");
     await mkdir(plugin, { recursive: true });
     await writePluginPackage(plugin, { id: "pal.file-manager" });

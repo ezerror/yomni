@@ -21,7 +21,7 @@ function npm(args, cwd) {
 }
 const packed = npm(
   ["pack", "--json", "--pack-destination", target],
-  path.join(root, "modera-ui"),
+  path.join(root, "packages/ui"),
 );
 await writeFile(path.join(target, "pack-output.json"), packed);
 // prepack output can precede JSON; locate the final array.
@@ -35,7 +35,7 @@ await writeFile(
       private: true,
       type: "module",
       dependencies: {
-        "@modera/ui": `file:${tarball.replaceAll("\\", "/")}`,
+        "@pal/ui": `file:${tarball.replaceAll("\\", "/")}`,
         react: "^19.3.0",
         "react-dom": "^19.3.0",
       },
@@ -54,21 +54,21 @@ await writeFile(
 import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToString} from 'react-dom/server';
-import {UiProvider,Button} from '@modera/ui';
-import {TokenActivity} from '@modera/ui/agent';
-import {catalog} from '@modera/ui/catalog';
+import {UiProvider,Button} from '@pal/ui';
+import {TokenActivity} from '@pal/ui/agent';
+import {catalog} from '@pal/ui/catalog';
 const html=renderToString(createElement(UiProvider,null,createElement(Button,null,'Independent'),createElement(TokenActivity,{days:[],endDate:'2026-09-23'})));
 assert.ok(html.includes('Independent')&&html.includes('Token 活动'));
 assert.ok(catalog.length>=7);
-assert.ok(readFileSync(import.meta.resolve('@modera/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
+assert.ok(readFileSync(import.meta.resolve('@pal/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
 console.log('PASS: installed packed package, React SSR, public exports, CSS, catalog.');
 `,
 );
 // Use URL for cross-platform stylesheet reads.
 let verify = await readFile(path.join(target, "verify.mjs"), "utf8");
 verify = verify.replace(
-  "import.meta.resolve('@modera/ui/styles.css').replace('file:///','')",
-  "new URL(import.meta.resolve('@modera/ui/styles.css'))",
+  "import.meta.resolve('@pal/ui/styles.css').replace('file:///','')",
+  "new URL(import.meta.resolve('@pal/ui/styles.css'))",
 );
 await writeFile(path.join(target, "verify.mjs"), verify);
 const output = execFileSync(process.execPath, ["verify.mjs"], {

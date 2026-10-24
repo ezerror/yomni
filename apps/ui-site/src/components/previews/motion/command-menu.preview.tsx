@@ -1,0 +1,15 @@
+import { useState } from "react";
+import { Button, CommandMenuDialog, useUi } from "@pal/ui";
+
+export default function CommandMenuPreview() {
+  const [open, setOpen] = useState(false);
+  const [last, setLast] = useState("");
+  const en = useUi().locale === "en";
+  return <div className="demo-inline"><Button onClick={() => setOpen(true)}>{en ? "Open command menu" : "打开命令菜单"}</Button>{last && <p>{last}</p>}
+    <CommandMenuDialog open={open} onOpenChange={setOpen} title={en ? "Command menu" : "命令菜单"} placeholder={en ? "Search commands…" : "搜索命令…"} emptyLabel={en ? "No matching commands" : "没有匹配的命令"} suggestions={["new"]} suggestionsLabel={en ? "Recent" : "最近使用"} selectLabel={en ? "Select" : "选择"} closeLabel={en ? "Close" : "关闭"} tabsLabel={en ? "Command categories" : "命令类别"} tabsHintLabel={en ? "Tabs" : "分类"} tabs={[{ id: "all", label: en ? "All" : "全部" }, { id: "actions", label: en ? "Actions" : "操作", kind: "action" }, { id: "navigation", label: en ? "Go to" : "前往", kind: "navigation" }]} items={[
+      { id: "new", label: en ? "New conversation" : "新对话", group: en ? "Actions" : "操作", kind: "action", keywords: ["new", "chat"], shortcut: "Ctrl+N" },
+      { id: "settings", label: en ? "Settings" : "设置", group: en ? "Go to" : "导航", kind: "navigation", keywords: ["preferences"] },
+      { id: "plugins", label: en ? "Plugins" : "插件", group: en ? "Go to" : "导航", kind: "navigation", keywords: ["extensions"] },
+    ]} onSelect={item => setLast(item.label)} />
+  </div>;
+}

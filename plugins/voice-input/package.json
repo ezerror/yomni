@@ -1,0 +1,40 @@
+{
+  "name": "@pal-plugin/voice-input",
+  "version": "0.1.1",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin voice-input",
+    "test": "node tools/test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  },
+  "pal": {
+    "id": "pal.voice-input",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "description": "Offline speech recognition with an on-demand SenseVoice CPU model.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/voice-input"
+  }
+}

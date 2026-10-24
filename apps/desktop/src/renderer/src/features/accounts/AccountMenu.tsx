@@ -1,0 +1,306 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
+import { useEffect, useState } from "react";
+import { Menu, type MenuItem, type Appearance } from "@pal/ui";
+import { Settings, Palette, LogOut, PawPrint } from "@pal/ui/icons";
+import {
+  localizeMetadata,
+  type UserAccount,
+  type PluginCommandDescriptor,
+} from "@pal/contracts";
+import { useTranslation } from "react-i18next";
+import { UserAvatar } from "./UserAvatar";
+import { accountError } from "./account-ui";
+import {
+  readThemePreferences,
+  saveThemePreferences,
+  themeAppearance,
+  resolvedThemeMode,
+  THEME_CHANGE_EVENT,
+  isAvailableThemePlugin,
+} from "../../app/theme";
+import { codexThemePresets } from "../../app/codex-themes";
+import { preferenceKey } from "../../app/preference-storage";
+import type { SettingsSection } from "../settings/SettingsPage";
+import "./accounts.css";
+
+export function AccountMenu({
+  projectId,
+  sessionId = "",
+  onSettings,
+  expanded = false,
+}: {
+  projectId: string;
+  sessionId?: string;
+  onSettings: (section: SettingsSection) => void;
+  expanded?: boolean;
+}) {
+  const { i18n } = useTranslation("core");
+  const label = (zh: string, en: string) =>
+    i18n.language.startsWith("zh") ? zh : en;
+  const [user, setUser] = useState<UserAccount | null>(null);
+  const [commands, setCommands] = useState<readonly PluginCommandDescriptor[]>(
+    [],
+  );
+  const [themes, setThemes] = useState<{ id: string; title: string }[]>([]);
+  const [preferences, setPreferences] = useState(readThemePreferences);
+  const [error, setError] = useState("");
+  const [zoom, setZoom] = useState(() =>
+    Number(localStorage.getItem("pal.zoom") ?? "1"),
+  );
+  useEffect(() => {
+    let alive = true;
+    const update = (state: import("@pal/contracts").AccountSession) =>
+      alive && setUser(state.user);
+    const unsubscribe = window.pal.userAccounts.onChanged(update);
+    void window.pal.userAccounts
+      .session()
+      .then(update)
+      .catch((error) => alive && setError(accountError(error)));
+    const changed = () => setPreferences(readThemePreferences());
+    window.addEventListener(THEME_CHANGE_EVENT, changed);
+    const zoom = Number(localStorage.getItem("pal.zoom") ?? "1");
+    void window.pal.app
+      .setZoom(Number.isFinite(zoom) ? Math.min(1.5, Math.max(0.8, zoom)) : 1)
+      .catch(console.warn);
+    return () => {
+      alive = false;
+      unsubscribe();
+      window.removeEventListener(THEME_CHANGE_EVENT, changed);
+    };
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    let generation = 0;
+    const refresh = async () => {
+      const version = ++generation;
+      try {
+        const [items, snapshot] = await Promise.all([
+          window.pal.plugins.commandList(projectId),
+          readPluginCatalog(projectId),
+        ]);
+        if (!alive || version !== generation) return;
+        setCommands(items.filter((item) => item.accountMenu));
+        setThemes(
+          snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
+            id: `plugin:${item.manifest.id}`,
+            title: localizeMetadata(item.manifest, i18n.language).name,
+          })),
+        );
+      } catch (error) {
+        if (alive && version === generation) {
+          setCommands([]);
+          setError(accountError(error));
+        }
+      }
+    };
+    void refresh();
+    const unsubscribe = window.pal.plugins.onUiChanged(() => void refresh());
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [projectId, i18n.language]);
+  const patchAppearance = (patch: Partial<Appearance>) => {
+    const current = readThemePreferences();
+    saveThemePreferences({
+      ...current,
+      ...(resolvedThemeMode(current.mode) === "dark"
+        ? { darkAppearance: { ...themeAppearance(current), ...patch } }
+        : { lightAppearance: { ...themeAppearance(current), ...patch } }),
+    });
+  };
+  const mode = resolvedThemeMode(preferences.mode);
+  const appearance = themeAppearance(preferences);
+  const themeOptions = [
+    { id: "pal", title: "PAL" },
+    ...Object.entries(codexThemePresets)
+      .filter(([, preset]) => preset[mode])
+      .map(([id, preset]) => ({ id: `codex:${id}`, title: preset.label })),
+    ...themes,
+  ];
+  const appearanceItems: MenuItem[] = [
+    {
+      label: label("语言", "Language"),
+      children: ["zh-CN", "en"].map((locale) => ({
+        label: locale === "en" ? "English" : "简体中文",
+        checked: i18n.language.startsWith(locale.slice(0, 2)),
+        onSelect: () => {
+          localStorage.setItem(preferenceKey("locale"), locale);
+          void i18n.changeLanguage(locale);
+        },
+      })),
+    },
+    {
+      label: label("明暗模式", "Color mode"),
+      children: (["system", "light", "dark"] as const).map((value, index) => ({
+        label: [
+          label("跟随系统", "System"),
+          label("浅色", "Light"),
+          label("深色", "Dark"),
+        ][index]!,
+        checked: preferences.mode === value,
+        onSelect: () =>
+          saveThemePreferences({ ...readThemePreferences(), mode: value }),
+      })),
+    },
+    {
+      label: label("主题", "Theme"),
+      children: themeOptions.map((theme) => ({
+        label: theme.title,
+        checked:
+          (mode === "dark"
+            ? preferences.darkThemeId
+            : preferences.lightThemeId) === theme.id,
+        onSelect: () => {
+          const current = readThemePreferences();
+          saveThemePreferences({
+            ...current,
+            ...(mode === "dark"
+              ? {
+                  darkThemeId: theme.id,
+                  darkAppearance: undefined,
+                  darkAccent: undefined,
+                }
+              : {
+                  lightThemeId: theme.id,
+                  lightAppearance: undefined,
+                  lightAccent: undefined,
+                }),
+          });
+        },
+      })),
+    },
+    {
+      label: label("字体风格", "Font"),
+      children: (["system", "noto", "yahei"] as const).map((font, index) => ({
+        label: [
+          label("系统字体", "System"),
+          "Noto Sans",
+          label("微软雅黑", "Microsoft YaHei"),
+        ][index]!,
+        checked: appearance.typography.uiFont === font,
+        onSelect: () =>
+          patchAppearance({
+            typography: {
+              ...appearance.typography,
+              uiFont: font,
+              contentFont: "ui",
+            },
+          }),
+      })),
+    },
+    {
+      label: label("文字大小", "Text size"),
+      children: [12, 14, 16, 18, 20].map((size) => ({
+        label: `${size} px`,
+        checked: appearance.typography.uiSize === size,
+        onSelect: () =>
+          patchAppearance({
+            typography: {
+              ...appearance.typography,
+              uiSize: size,
+              contentSize: size,
+            },
+          }),
+      })),
+    },
+    {
+      label: label("界面缩放", "Zoom"),
+      children: [0.8, 0.9, 1, 1.1, 1.25, 1.5].map((factor) => ({
+        label: `${Math.round(factor * 100)}%`,
+        checked: zoom === factor,
+        onSelect: () => {
+          void window.pal.app
+            .setZoom(factor)
+            .then(() => {
+              localStorage.setItem("pal.zoom", String(factor));
+              setZoom(factor);
+            })
+            .catch((error) => setError(accountError(error)));
+        },
+      })),
+    },
+    {
+      label: label("内容宽度", "Content width"),
+      children: [
+        {
+          label: label("自动", "Automatic"),
+          checked: appearance.conversationWidthMode === "auto",
+          onSelect: () => patchAppearance({ conversationWidthMode: "auto" }),
+        },
+        ...[640, 800, 1000, 1200].map((width) => ({
+          label: `${width} px`,
+          checked:
+            appearance.conversationWidthMode === "fixed" &&
+            appearance.conversationWidth === width,
+          onSelect: () =>
+            patchAppearance({
+              conversationWidth: width,
+              conversationWidthMode: "fixed",
+            }),
+        })),
+      ],
+    },
+  ];
+  const items: MenuItem[] = [
+    {
+      label: label("设置", "Settings"),
+      icon: Settings,
+      shortcut: "Ctrl+,",
+      onSelect: () => onSettings("general"),
+    },
+    ...commands.map((command) => ({
+      label: localizeMetadata(command.accountMenu!, i18n.language).title,
+      icon: PawPrint,
+      onSelect: () => {
+        void window.pal.plugins
+          .commandExecute({ id: command.id, projectId, sessionId })
+          .catch((error) => setError(accountError(error)));
+      },
+    })),
+    {
+      label: label("外观", "Appearance"),
+      icon: Palette,
+      children: appearanceItems,
+    },
+    {
+      label: label("退出登录", "Sign out"),
+      icon: LogOut,
+      separatorBefore: true,
+      onSelect: () => {
+        void window.pal.userAccounts
+          .logout()
+          .catch((error) => setError(accountError(error)));
+      },
+    },
+  ];
+  return (
+    <div
+      className={`account-menu-entry${expanded ? " account-menu-expanded" : ""}`}
+    >
+      <Menu
+        className="account-menu"
+        label={label("账户菜单", "Account menu")}
+        popupPlacement="above-start"
+        triggerContent={
+          <>
+            <UserAvatar user={user} />
+            {expanded && (
+              <span className="account-menu-name">{user?.username}</span>
+            )}
+          </>
+        }
+        items={items}
+      />
+      {error && (
+        <p
+          role="alert"
+          className="account-menu-error"
+          onClick={() => setError("")}
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,148 @@
+import type {
+  PluginCommandContribution,
+  PluginContext,
+  PluginContributions,
+  PluginModule,
+  PluginUiContribution,
+  PluginKindDefinition,
+  PluginSlotDefinition,
+  PluginSlotContribution,
+  PluginPermissionDefinition,
+} from "@pal/contracts";
+import { withPalRegistration } from "./pal-binding";
+
+/** A callable command uses the same contract in registration and host dispatch. */
+export type RegisteredCommand = Pick<
+  PluginCommandContribution,
+  "id" | "title" | "visibility" | "readOnly" | "accountMenu"
+> &
+  Required<
+    Pick<
+      PluginCommandContribution,
+      "requiredPermissions" | "inputSchema" | "run"
+    >
+  >;
+
+export interface PluginRegistration {
+  readonly context: PluginContext;
+  readonly permissions: {
+    define(permission: PluginPermissionDefinition): void;
+  };
+  readonly command: { register(command: RegisteredCommand): void };
+  readonly providers: {
+    define(
+      capability: import("@pal/contracts").PluginCapabilityDefinition,
+    ): void;
+    register(
+      provider: import("@pal/contracts").PluginProviderContribution,
+    ): void;
+  };
+  readonly kinds: { define(kind: PluginKindDefinition): void };
+  readonly slots: {
+    define(slot: PluginSlotDefinition): void;
+    contribute(contribution: PluginSlotContribution): void;
+  };
+  readonly ui: {
+    register(
+      contribution: Omit<PluginUiContribution, "slot"> & {
+        slot: PluginUiContribution["slot"];
+      },
+    ): void;
+  };
+}
+
+/** Registration is activation-owned; the host publishes and validates the collected entries. */
+export function definePlugin(
+  setup: (
+    pal: PluginRegistration,
+  ) => void | PluginContributions | Promise<void | PluginContributions>,
+): PluginModule {
+  return {
+    async activate(context) {
+      const commands: PluginCommandContribution[] = [];
+      const capabilities: import("@pal/contracts").PluginCapabilityDefinition[] =
+        [];
+      const providers: import("@pal/contracts").PluginProviderContribution[] =
+        [];
+      const permissions: PluginPermissionDefinition[] = [];
+      const ui: PluginUiContribution[] = [];
+      const kinds: PluginKindDefinition[] = [];
+      const slots: PluginSlotDefinition[] = [];
+      const slotContributions: PluginSlotContribution[] = [];
+      let extras: PluginContributions | void;
+      let collecting = true;
+      const check = () => {
+        if (!collecting)
+          throw new Error("Registration is only allowed during activation");
+      };
+      try {
+        const registration: PluginRegistration = {
+          context,
+          permissions: {
+            define(permission) {
+              check();
+              permissions.push(permission);
+            },
+          },
+          providers: {
+            define(value) {
+              check();
+              capabilities.push(value);
+            },
+            register(value) {
+              check();
+              providers.push(value);
+            },
+          },
+          command: {
+            register(command) {
+              check();
+              commands.push({ ...command });
+            },
+          },
+          kinds: {
+            define(kind) {
+              check();
+              kinds.push(kind);
+            },
+          },
+          slots: {
+            define(slot) {
+              check();
+              slots.push(slot);
+            },
+            contribute(contribution) {
+              check();
+              slotContributions.push(contribution);
+            },
+          },
+          ui: {
+            register(contribution) {
+              check();
+              ui.push(contribution);
+            },
+          },
+        };
+        extras = await withPalRegistration(context, registration, () =>
+          setup(registration),
+        );
+      } finally {
+        collecting = false;
+      }
+      return {
+        ...extras,
+        permissions: [...(extras?.permissions ?? []), ...permissions],
+        capabilities: [...(extras?.capabilities ?? []), ...capabilities],
+        providers: [...(extras?.providers ?? []), ...providers],
+        commands: [...(extras?.commands ?? []), ...commands],
+        ui: [...(extras?.ui ?? []), ...ui],
+        kinds: [...(extras?.kinds ?? []), ...kinds],
+        slots: [...(extras?.slots ?? []), ...slots],
+        slotContributions: [
+          ...(extras?.slotContributions ?? []),
+          ...slotContributions,
+        ],
+      } satisfies PluginContributions;
+    },
+  };
+}

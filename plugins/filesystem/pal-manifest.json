@@ -1,0 +1,698 @@
+{
+  "title": "Filesystem",
+  "workspaceTargets": ["local", "ssh"],
+  "activationScope": "scoped",
+  "provides": {
+    "pal.filesystem.changes": {
+      "contract": "pal.filesystem.changes",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "author": "PAL",
+  "category": "files",
+  "icon": "folder",
+  "hostRenderers": {
+    "write-result": {
+      "entry": "write-result.js",
+      "root": "dist/ui"
+    }
+  },
+  "tools": [
+    {
+      "id": "filesystem_read",
+      "description": "Read local text/directories, images (PNG/JPEG/GIF/WebP/BMP), PDF, Word (DOCX/DOC), spreadsheets (XLSX/XLS/XLSB/XLSM/ODS/CSV), and presentations (PPTX/PPT). Images return bounded visual data; GIF returns first frame. Documents extract plain text, not layout or OCR; legacy DOC/PPT recovery is incomplete. Use startLine/maxLines for text and documents; directory offset for listing; large plain text uses byte cursor/nextCursor. Carry version on continuation to reject changed files. Media <=32 MiB; text output bounded. Optional endLine selects an inclusive range; reversed ranges are swapped. Directories are sorted and versioned, with offset paging (maximum 50000 entries). Paths support ~ and absolute/project-relative paths.",
+      "locales": {
+        "en": {
+          "title": "Read file or directory"
+        },
+        "zh-CN": {
+          "title": "读取文件或目录",
+          "description": "读取文本、目录、图片及 PDF/Office 文档；支持分页和按行读取，文档提取正文，图片返回视觉数据。"
+        }
+      },
+      "concurrency": "independent-read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "cursor": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "encoding": {
+            "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+            "enum": [
+              "utf8",
+              "utf16le",
+              "utf16be",
+              "gb18030",
+              "big5",
+              "shift_jis",
+              "euc-kr",
+              "windows-1252"
+            ]
+          },
+          "maxLines": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "startLine": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
+          }
+        },
+        "required": ["path"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "file",
+        "kind": "file",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "项",
+            "labelEn": "items",
+            "path": "entries"
+          },
+          {
+            "format": "chars",
+            "label": "字符",
+            "labelEn": "chars",
+            "path": "text"
+          },
+          {
+            "format": "chars",
+            "label": "字符",
+            "labelEn": "chars",
+            "path": "content"
+          }
+        ],
+        "targets": ["path"],
+        "tone": "blue"
+      },
+      "requiredPermissions": ["pal.fs.read"],
+      "title": "读取文件或目录"
+    },
+    {
+      "id": "filesystem_create",
+      "description": "Create a local text file, creating parent directories only when applied. Existing files require overwrite=true and retain encoding/BOM. Optional autoFormat runs before the actual output is previewed. The host obtains approval in this call; changed files are rejected. Maximum 2 MiB. Paths support ~ and absolute/project-relative paths.",
+      "locales": {
+        "en": {
+          "title": "Create file"
+        },
+        "zh-CN": {
+          "title": "创建文件",
+          "description": "创建 UTF-8 文件，宿主在一次调用内预览并审批后写入；覆盖需显式指定。"
+        }
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 2097152,
+            "type": "string"
+          },
+          "encoding": {
+            "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+            "enum": [
+              "utf8",
+              "utf16le",
+              "utf16be",
+              "gb18030",
+              "big5",
+              "shift_jis",
+              "euc-kr",
+              "windows-1252"
+            ]
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "path": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["path", "content"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "file",
+        "kind": "edit",
+        "metrics": [
+          {
+            "format": "number",
+            "label": "字节",
+            "labelEn": "bytes",
+            "path": "bytes"
+          }
+        ],
+        "targets": ["path"],
+        "tone": "teal"
+      },
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+      "title": "创建文件"
+    },
+    {
+      "id": "filesystem_replace_edit",
+      "description": "Replace local text preserving encoding/BOM and untouched newlines. LF/CRLF matching and copied line-number prefixes are supported. Multiple matches require occurrence (1-based). Optional fuzzyMatching enables whitespace recovery, uniform space-indentation repair for Python/YAML/Makefile, and bounded fuzzy matching (similarity >0.85 without discarding indentation). Ambiguity is rejected. Optional formatting runs before approval. The host previews the actual output and approves within this call; stale files and no-op edits are rejected.",
+      "locales": {
+        "en": {
+          "title": "Replace file text"
+        },
+        "zh-CN": {
+          "title": "替换文件文本",
+          "description": "替换文件文本，保留编码及未修改换行；可选空白、缩进和模糊匹配，先预览实际内容再审批，歧义或冲突时拒绝写入。"
+        }
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "encoding": {
+            "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+            "enum": [
+              "utf8",
+              "utf16le",
+              "utf16be",
+              "gb18030",
+              "big5",
+              "shift_jis",
+              "euc-kr",
+              "windows-1252"
+            ]
+          },
+          "occurrence": {
+            "maximum": 2097152,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "path": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "replaceContent": {
+            "maxLength": 2097152,
+            "type": "string"
+          },
+          "searchContent": {
+            "maxLength": 2097152,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["path", "searchContent", "replaceContent"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "edit",
+        "kind": "edit",
+        "metrics": [
+          {
+            "format": "number",
+            "label": "字节",
+            "labelEn": "bytes",
+            "path": "bytes"
+          }
+        ],
+        "targets": ["path"],
+        "tone": "amber"
+      },
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+      "title": "替换文件文本"
+    },
+    {
+      "id": "filesystem_copy",
+      "title": "复制或剪切文件行",
+      "description": "Copy/cut an inclusive source line range to a target without retyping its content. mode=insert (default) inserts before targetLine, position=after inserts after it, and omitted targetLine appends. mode=replace requires targetLine and targetEndLine. deleteSource=true cuts the source range. Coordinates refer to files BEFORE this operation. Reversed ranges are swapped and end lines clamped. Same-file overlapping cuts and no-op operations are rejected. New targets inherit source encoding/BOM; existing targets keep encoding/BOM, untouched newlines and trailing-newline state. Pasted lines adopt target newlines. The host previews ALL changed files and obtains approval in this call. Both source and target are checked for conflicts. Cross-file cuts stage both outputs and attempt rollback on failure; they are not a filesystem-wide atomic transaction. Files and outputs must be at most 2 MiB. Optional formatting is completed before preview; reread after formatted operations. Paths support ~ and absolute/project-relative paths.",
+      "locales": {
+        "en": {
+          "title": "Copy or cut file lines"
+        },
+        "zh-CN": {
+          "title": "复制或剪切文件行",
+          "description": "按行号复制或剪切文本，支持插入、替换及同文件搬移；同时预览源和目标改动，审批后检查冲突并应用。"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "sourceFilePath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "sourceStartLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sourceEndLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["insert", "replace"]
+          },
+          "targetLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targetEndLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "position": {
+            "type": "string",
+            "enum": ["before", "after"]
+          },
+          "deleteSource": {
+            "type": "boolean"
+          },
+          "encoding": {
+            "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+            "enum": [
+              "utf8",
+              "utf16le",
+              "utf16be",
+              "gb18030",
+              "big5",
+              "shift_jis",
+              "euc-kr",
+              "windows-1252"
+            ]
+          }
+        },
+        "required": ["path", "sourceFilePath", "sourceStartLine"]
+      },
+      "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+      "presentation": {
+        "icon": "file",
+        "kind": "edit",
+        "targets": ["sourceFilePath", "path"],
+        "tone": "teal"
+      }
+    }
+  ],
+  "locales": {
+    "en": {
+      "description": "Read local files, preview and apply file creation, text replacement and line copy/cut operations."
+    },
+    "zh-CN": {
+      "name": "文件系统"
+    }
+  },
+  "configScope": "scoped",
+  "config": {
+    "fuzzyMatching": {
+      "default": false,
+      "type": "boolean",
+      "title": "Allow whitespace, indentation and fuzzy recovery",
+      "locales": {
+        "zh-CN": {
+          "title": "允许空白、缩进和保守模糊匹配"
+        }
+      }
+    },
+    "autoFormat": {
+      "default": false,
+      "type": "boolean",
+      "title": "Format edited files",
+      "locales": {
+        "zh-CN": {
+          "title": "编辑后自动格式化"
+        }
+      }
+    }
+  },
+  "contributions": ["composer", "services"],
+  "promptSections": [
+    {
+      "id": "pal.filesystem.tool-guidance",
+      "description": "Filesystem tool usage guidance",
+      "mode": "static",
+      "text": "Read relevant files before editing. Prefer filesystem_copy when the desired text already exists on disk; its line coordinates refer to the files before the operation. Inspect every changed file in the approval preview. Use absolute paths outside the project; relative paths resolve from the current project, ~ expands to the user home directory. Carry returned versions on read continuation, reread after formatting, and avoid unrelated changes.",
+      "when": {
+        "anyToolAvailable": [
+          "filesystem_read",
+          "filesystem_create",
+          "filesystem_replace_edit",
+          "filesystem_copy"
+        ]
+      }
+    }
+  ],
+  "requiresHost": {
+    "pal.command.dispatch": 1,
+    "pal.command.callable": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 8,
+    "pal.plugin.slots": 1,
+    "pal.context.command": 1,
+    "pal.context.services": 1,
+    "pal.context.serviceEvents": 1,
+    "pal.command.execute": 1,
+    "pal.plugin.hostPanel": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.filesystem.read",
+          "title": "读取文件或目录",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "maxLength": 200,
+                "type": "string"
+              },
+              "cursor": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "maxLines": {
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "startLine": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "endLine": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.filesystem.create",
+          "title": "创建文件",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "maxLength": 2097152,
+                "type": "string"
+              },
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "overwrite": {
+                "type": "boolean"
+              },
+              "path": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "content"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.filesystem.edit",
+          "title": "替换文件文本",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "occurrence": {
+                "maximum": 2097152,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replaceContent": {
+                "maxLength": 2097152,
+                "type": "string"
+              },
+              "searchContent": {
+                "maxLength": 2097152,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "searchContent", "replaceContent"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.filesystem.copy",
+          "title": "复制或剪切文件行",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "sourceFilePath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "sourceStartLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sourceEndLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "targetLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "targetEndLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "position": {
+                "type": "string",
+                "enum": ["before", "after"]
+              },
+              "deleteSource": {
+                "type": "boolean"
+              },
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "sourceFilePath", "sourceStartLine"]
+          }
+        },
+        {
+          "id": "pal.filesystem.presentation.read",
+          "title": "读取文件变更展示",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.fs.read",
+          "reason": "读取文件、目录、版本快照及分页内容"
+        },
+        {
+          "id": "pal.fs.write",
+          "reason": "提交经审批的版本化文件变更"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.filesystem.approval",
+          "target": {
+            "slot": "pal.app-tools.ui.tool.approval",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "filesystem_create",
+              "filesystem_replace_edit",
+              "filesystem_copy"
+            ],
+            "component": {
+              "module": "write-result",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": ["pal.filesystem.presentation.read"]
+        },
+        {
+          "id": "pal.filesystem.result",
+          "target": {
+            "slot": "pal.app-tools.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "filesystem_create",
+              "filesystem_replace_edit",
+              "filesystem_copy"
+            ],
+            "component": {
+              "module": "write-result",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": ["pal.filesystem.presentation.read"]
+        }
+      ]
+    }
+  }
+}

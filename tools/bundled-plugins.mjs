@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const app = join(workspace, "modera-app");
-export const packageRoot = join(app, "core/plugin-packages");
+const app = join(workspace, "apps/desktop");
+export const packageRoot = join(app, "plugin-packages");
 const require = createRequire(join(app, "package.json"));
 let api;
 export async function packageApi() {
@@ -15,7 +15,7 @@ export async function packageApi() {
     await require("esbuild").build({
       stdin: {
         contents:
-          'export * from "./core/apps/desktop/src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./core/apps/desktop/src/main/plugins/packages/inspect-package";',
+          'export * from "./src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./src/main/plugins/packages/inspect-package"; export { readBundledSkillCatalog } from "./src/main/plugins/bundled-skill-catalog";',
         resolveDir: app,
         loader: "ts",
       },
@@ -30,6 +30,9 @@ export async function packageApi() {
     api = require(output);
   }
   return api;
+}
+export async function bundledSkillCatalog(directory = join(app, "skills")) {
+  return (await packageApi()).readBundledSkillCatalog(directory);
 }
 export function inventoryRuntime(lock, ids) {
   const selected = ids
@@ -67,7 +70,7 @@ export async function syncBundledPlugin(directory, source) {
   const pkg = JSON.parse(
     await readFile(join(directory, "package.json"), "utf8"),
   );
-  const tools = join(app, "core/packages/plugin-build/dist");
+  const tools = join(workspace, "packages/plugin-build/dist");
   const out = join(app, "release/plugin-npm");
   await mkdir(out, { recursive: true });
   execFileSync(
@@ -78,7 +81,7 @@ export async function syncBundledPlugin(directory, source) {
   const compiler = join(app, "artifacts/package-tools/prepare.cjs");
   await mkdir(dirname(compiler), { recursive: true });
   await require("esbuild").build({
-    entryPoints: [join(app, "core/tools/plugin-build/prepare-offline.ts")],
+    entryPoints: [join(app, "tools/plugin-build/prepare-offline.ts")],
     outfile: compiler,
     bundle: true,
     platform: "node",
@@ -149,13 +152,37 @@ if (
           execFileSync("git", ["-C", directory, ...args], {
             encoding: "utf8",
           }).trim();
-      const repository = git(["remote"]).split("\n").includes("origin")
-        ? git(["remote", "get-url", "origin"])
-        : `local:${relative(workspace, git(["rev-parse", "--show-toplevel"])).replaceAll("\\", "/")}`;
+      const repository = git(["remote", "get-url", "origin"]);
+      const sourceRoot = git(["rev-parse", "--show-toplevel"]);
+      if (
+        resolve(sourceRoot) !== workspace ||
+        !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/pal(?:\.git)?$/.test(
+          repository,
+        )
+      )
+        throw new Error(
+          "Bundled plugin sources must belong to the ezerror/pal monorepo",
+        );
       const source = {
-        repository,
+        repository: "https://github.com/ezerror/pal.git",
+        directory: relative(workspace, directory).replaceAll("\\", "/"),
         commit: git(["rev-parse", "HEAD"]),
-        dirty: !!git(["status", "--porcelain"]),
+        // Generated lock/archive changes do not alter the plugin's source inputs.
+        dirty: !!git([
+          "status",
+          "--porcelain",
+          "--",
+          ...[
+            relative(workspace, directory).replaceAll("\\", "/"),
+            "packages",
+            "tools",
+            "apps/desktop/src",
+            "apps/desktop/tools",
+            "apps/desktop/config",
+            "package.json",
+            "package-lock.json",
+          ].map((path) => `:(top)${path}`),
+        ]),
       };
       console.log(await syncBundledPlugin(directory, source));
     }

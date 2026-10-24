@@ -1,0 +1,215 @@
+import {
+  physicalPath,
+  isRemotePath,
+  resolve,
+} from "@pal/plugin-sdk/workspace-path";
+import type {
+  AgentEvent,
+  AgentRuntime,
+  ModelRequest,
+  StartRunInput,
+} from "@pal/contracts";
+import type { RuntimePorts } from "../adapter";
+import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
+import { EventQueue } from "../transport/event-queue";
+import {
+  initializeAcp,
+  selectAcpModel,
+  selectAcpReasoning,
+  type AcpSession,
+} from "./acp-session";
+import { acpTool } from "./tool-events";
+import { imageInput } from "./image-input";
+import { fileInput } from "./file-input";
+import { pathToFileURL } from "@pal/plugin-sdk/workspace-path";
+import { sessionInput } from "./session-input";
+import { acpMcpServers } from "./acp-mcp";
+import { AcpClient } from "./acp-client";
+
+export class AcpRuntime implements AgentRuntime {
+  constructor(
+    private readonly connect: (cwd?: string) => AgentRpc,
+    private readonly ports: RuntimePorts,
+    private readonly selection: StartRunInput["selection"],
+  ) {}
+  async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
+    request.signal.throwIfAborted();
+    const rpc = this.connect(request.workspacePath);
+    const queue = new EventQueue<RpcMessage>();
+    let sessionId = "";
+    let streaming = false;
+    let configuration: Partial<AcpSession> = {};
+    const client = new AcpClient(
+      request.workspacePath ?? process.cwd(),
+      this.ports,
+      request,
+    );
+    const unsubscribe = rpc.subscribe((message) => {
+      if (
+        message.method === "session/update" &&
+        message.params?.update?.sessionUpdate === "config_option_update"
+      )
+        configuration = { configOptions: message.params.update.configOptions };
+      if (message.method === "connection/closed")
+        queue.fail(new Error(String(message.params?.message)));
+      else if (message.id !== undefined && message.method && !streaming)
+        rpc.reject(message.id, "Session setup cannot request client actions");
+      else if (streaming) queue.push(message);
+    });
+    const abort = () => {
+      if (sessionId) rpc.notify("session/cancel", { sessionId });
+      rpc.close();
+    };
+    request.signal.addEventListener("abort", abort, { once: true });
+    try {
+      const handshake = await initializeAcp(rpc, true);
+      const stored = await this.ports.load(request.sessionId);
+      // Never replay a turn whose result may already have produced side effects.
+      if (stored?.pending) sessionInput(request, stored);
+      const binding =
+        handshake.agentCapabilities?.loadSession ||
+        handshake.agentCapabilities?.sessionCapabilities?.resume
+          ? stored
+          : undefined;
+      const input = sessionInput(request, binding);
+      const images = await imageInput(request, this.ports, binding);
+      const files = await fileInput(request, this.ports, binding);
+      if (
+        images.length &&
+        !handshake.agentCapabilities?.promptCapabilities?.image
+      )
+        throw new Error("This ACP CLI does not support images");
+      const params = {
+        cwd: physicalPath(request.workspacePath) ?? process.cwd(),
+        mcpServers: acpMcpServers(
+          handshake,
+          (await this.ports.mcpServers?.()) ?? [],
+          physicalPath(request.workspacePath) ?? process.cwd(),
+        ),
+      };
+      let session: AcpSession;
+      if (binding) {
+        sessionId = binding.threadId;
+        session = {
+          ...((binding.adapterState as Partial<AcpSession>) ?? {}),
+          ...(await rpc.request<AcpSession>(
+            handshake.agentCapabilities?.sessionCapabilities?.resume
+              ? "session/resume"
+              : "session/load",
+            {
+              ...params,
+              sessionId,
+            },
+          )),
+          sessionId,
+        };
+      } else {
+        session = await rpc.request<AcpSession>("session/new", params);
+        sessionId = session.sessionId;
+      }
+      session = { ...session, ...configuration };
+      if (!sessionId) throw new Error("ACP did not return a session ID");
+      session = await selectAcpModel(rpc, session, this.selection.model);
+      await selectAcpReasoning(rpc, session, this.selection.cliReasoning);
+      request.signal.throwIfAborted();
+      await this.ports.save(request.sessionId, {
+        adapterState: { configOptions: session.configOptions },
+        threadId: sessionId,
+        lastMessageId: input.lastMessageId,
+        pending: true,
+      });
+      streaming = true;
+      void rpc
+        .request<{ stopReason: string }>(
+          "session/prompt",
+          {
+            sessionId,
+            prompt: [
+              { type: "text", text: input.text },
+              ...images.map((image) => ({
+                type: "image",
+                data: image.data,
+                mimeType: image.mimeType,
+              })),
+              ...files.map((file) => ({
+                type: "resource_link",
+                uri: pathToFileURL(
+                  isRemotePath(request.workspacePath)
+                    ? resolve(request.workspacePath, file.path)
+                    : file.path,
+                ).href,
+                name: file.name,
+                mimeType: file.mimeType,
+                size: file.size,
+              })),
+            ],
+          },
+          30 * 60_000,
+        )
+        .then(
+          (result) =>
+            queue.push({ method: "pal/completed", params: result }),
+          (error) => queue.fail(error),
+        );
+      while (true) {
+        const message = await queue.take(request.signal);
+        const params = message.params ?? {};
+        if (params.sessionId && params.sessionId !== sessionId) {
+          if (message.id !== undefined)
+            rpc.reject(message.id, "Unknown session");
+          continue;
+        }
+        if (message.id !== undefined && message.method) {
+          if (client.accepts(message)) {
+            // A wait request must not block a subsequent kill request.
+            void client.handle(rpc, message, sessionId);
+            continue;
+          }
+          if (message.method === "session/request_permission") {
+            const options: Array<{ optionId: string; kind: string }> =
+              params.options ?? [];
+            const allowed =
+              request.workspaceGuard === "allow" ||
+              (await this.ports.approve(params.toolCall, request));
+            const option = options.find(
+              (o) => o.kind === (allowed ? "allow_once" : "reject_once"),
+            );
+            rpc.reply(message.id, {
+              outcome: option
+                ? { outcome: "selected", optionId: option.optionId }
+                : { outcome: "cancelled" },
+            });
+          } else rpc.reject(message.id, "Client capability is not supported");
+          continue;
+        }
+        if (message.method === "session/update") {
+          const update = params.update;
+          const tool = update ? acpTool(update) : undefined;
+          if (tool) yield tool;
+          if (update?.content?.type === "text") {
+            if (update.sessionUpdate === "agent_message_chunk")
+              yield { type: "text-delta", text: update.content.text };
+            if (update.sessionUpdate === "agent_thought_chunk")
+              yield { type: "thinking-delta", text: update.content.text };
+          }
+        }
+        if (message.method === "pal/completed") {
+          if (params.stopReason !== "end_turn")
+            throw new Error(`ACP turn ended: ${params.stopReason}`);
+          await this.ports.save(request.sessionId, {
+            adapterState: { configOptions: session.configOptions },
+            threadId: sessionId,
+            lastMessageId: input.lastMessageId,
+          });
+          yield { type: "completed" };
+          return;
+        }
+      }
+    } finally {
+      client.close();
+      request.signal.removeEventListener("abort", abort);
+      unsubscribe();
+      rpc.close();
+    }
+  }
+}

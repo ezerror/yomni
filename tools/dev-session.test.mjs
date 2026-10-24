@@ -10,18 +10,19 @@ import { setTimeout as delay } from "node:timers/promises";
 
 test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK and closes live children", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-dev-session-"));
-  const host = join(root, "modera");
-  const app = join(host, "modera-app");
-  const plugin = join(root, "plugins/pal-fixture");
+  const host = join(root, "pal");
+  const app = join(host, "apps/desktop");
+  const plugin = join(host, "plugins/fixture");
   let child;
   let logs = "";
   try {
     for (const path of [
+      app,
       join(host, "tools"),
-      join(app, "core/packages/plugin-build/dist"),
-      join(app, "core/packages/plugin-build/src"),
-      join(app, "core/packages/plugin-sdk/src"),
-      join(app, "core/packages/contracts/src"),
+      join(host, "packages/plugin-build/dist"),
+      join(host, "packages/plugin-build/src"),
+      join(host, "packages/plugin-sdk/src"),
+      join(host, "packages/contracts/src"),
       plugin,
     ])
       await mkdir(path, { recursive: true });
@@ -31,10 +32,10 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
     );
     await cp(
       new URL(
-        "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs",
+        "../packages/plugin-build/src/plugin-source-directory.mjs",
         import.meta.url,
       ),
-      join(app, "core/packages/plugin-build/src/plugin-source-directory.mjs"),
+      join(host, "packages/plugin-build/src/plugin-source-directory.mjs"),
     );
     await writePluginPackage(plugin, { id: "pal.fixture" });
     await writeFile(
@@ -46,13 +47,13 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
       npm,
       `
       const args=process.argv.slice(2); const name=args[1];
-      if(name==='dev') { console.log(JSON.stringify({kind:'desktop',pid:process.pid,data:process.env.MODERA_DATA_DIR,bridge:process.env.MODERA_DEV_BRIDGE_DIR,plugins:process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000); }
+      if(name==='dev') { console.log(JSON.stringify({kind:'desktop',pid:process.pid,data:process.env.PAL_DATA_DIR,bridge:process.env.PAL_DEV_BRIDGE_DIR,plugins:process.env.PAL_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000); }
       else console.log(JSON.stringify({kind:name}));
     `,
     );
     await writeFile(
-      join(app, "core/packages/plugin-build/dist/dev-live.mjs"),
-      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.MODERA_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='modera-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
+      join(host, "packages/plugin-build/dist/dev-live.mjs"),
+      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.PAL_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='pal-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
     );
     const entry = pathToFileURL(join(host, "tools/dev-session.mjs")).href;
     child = spawn(
@@ -94,7 +95,7 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
     assert.equal(bundle.cache, join(desktop.data, "core-plugins"));
     assert.equal(desktop.bridge, join(app, "artifacts/dev-bridge"));
     await writeFile(
-      join(app, "core/packages/contracts/src/changed.ts"),
+      join(host, "packages/contracts/src/changed.ts"),
       "export {};\n",
     );
     await wait(

@@ -1,0 +1,3 @@
+import { useState } from "react";
+import { ConversationList, useUi } from "@pal/ui";
+export default function ConversationListPreview() { const [active, setActive] = useState("one"); const en = useUi().locale === "en"; return <div className="sample-chat-conversation-preview"><ConversationList activeId={active} onSelect={setActive} groups={[{ label: en ? "Today" : "今天", items: [{ id: "one", title: en ? "Plan a release" : "规划发布" }, { id: "two", title: en ? "Review settings" : "检查设置页面" }] }, { label: en ? "Yesterday" : "昨天", items: [{ id: "three", title: en ? "Design the workspace" : "设计工作台" }] }]} /></div>; }

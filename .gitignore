@@ -1,7 +1,11 @@
-/modera-docs/
-/node_modules/
-/artifacts/
-/.tmp/
+**/node_modules/
+**/dist/
+**/out/
+**/coverage/
+**/artifacts/
+**/release/
+/plugins/*/vendor/
+.tmp/
 *.log
 .env
 .env.*

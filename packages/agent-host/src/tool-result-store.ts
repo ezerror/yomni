@@ -1,0 +1,180 @@
+import { randomUUID } from "node:crypto";
+import { serializeToolResult } from "./tool-result";
+import type { ToolContext, ToolDefinition } from "@pal/contracts";
+
+export const resultReadDefinition: ToolDefinition = {
+  id: "tool_result_read",
+  title: "读取工具完整结果",
+  description:
+    "Read a retained oversized tool result by resultRef. Returns a fragment of the original JSON or plain text. Offsets and lengths are UTF-16 characters. Use nextOffset until hasMore is false. References expire and are scoped to the current conversation and project.",
+  requiredPermissions: [],
+  concurrency: "independent-read",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["resultRef"],
+    properties: {
+      resultRef: { type: "string" },
+      offset: { type: "integer", minimum: 0 },
+      length: { type: "integer", minimum: 1, maximum: 3000 },
+    },
+  },
+};
+
+interface Entry {
+  text: string;
+  sessionId: string;
+  projectId: string | undefined;
+  expires: number;
+  available: (context: ToolContext) => boolean;
+}
+
+/** Bounded, ephemeral retention; never stores image bytes or writes secrets to disk. */
+export class ToolResultStore {
+  format(
+    value: unknown,
+    context: ToolContext,
+    available: Entry["available"],
+    maxBytes?: number,
+    format?: "text",
+  ): string {
+    if (format === "text" && typeof value !== "string")
+      throw new Error("INVALID_TEXT_TOOL_RESULT");
+    const serialized =
+      format === "text" ? (value as string) : (JSON.stringify(value) ?? "null");
+    const byteLimit =
+      maxBytes === undefined ? undefined : Math.max(768, Math.floor(maxBytes));
+    if (
+      serialized.length <= 24000 &&
+      (byteLimit === undefined ||
+        Buffer.byteLength(serialized, "utf8") <= byteLimit)
+    )
+      return serialized;
+    // Leave room for the reference envelope without displacing the structured preview.
+    const preview =
+      format === "text"
+        ? serializeToolResult(
+            {
+              truncated: true,
+              originalCharacters: serialized.length,
+              preview: serialized,
+              message:
+                "Incomplete instructions. Read the full result using resultRef before following this skill.",
+            },
+            byteLimit === undefined ? 24000 : Math.min(24000, byteLimit - 256),
+            byteLimit !== undefined,
+          )
+        : byteLimit === undefined
+          ? serializeToolResult(value)
+          : serializeToolResult(value, Math.min(24000, byteLimit - 256), true);
+    const resultRef = this.put(serialized, context, available);
+    return JSON.stringify({
+      ...JSON.parse(preview),
+      ...(resultRef
+        ? { resultRef, readTool: resultReadDefinition.id }
+        : {
+            retention:
+              "Result exceeds retention capacity; narrow the original query.",
+          }),
+    });
+  }
+  private readonly entries = new Map<string, Entry>();
+  private size = 0;
+  constructor(
+    private readonly maxCharacters = 8_000_000,
+    private readonly ttlMs = 30 * 60_000,
+  ) {}
+  private remove(id: string, item: Entry) {
+    this.entries.delete(id);
+    this.size -= item.text.length;
+  }
+  private prune() {
+    for (const [id, item] of this.entries)
+      if (Date.now() >= item.expires) this.remove(id, item);
+  }
+  has(context: ToolContext): boolean {
+    this.prune();
+    return [...this.entries.values()].some((item) =>
+      this.allowed(item, context),
+    );
+  }
+  private allowed(item: Entry, context: ToolContext) {
+    return (
+      item.sessionId === context.sessionId &&
+      item.projectId === context.projectId &&
+      item.available(context)
+    );
+  }
+  put(
+    text: string,
+    context: ToolContext,
+    available: Entry["available"],
+  ): string | undefined {
+    this.prune();
+    if (text.length > this.maxCharacters) return undefined;
+    while (
+      this.size + text.length > this.maxCharacters ||
+      this.entries.size >= 64
+    ) {
+      const [id, item] = this.entries.entries().next().value!;
+      this.remove(id, item);
+    }
+    const id = randomUUID();
+    this.entries.set(id, {
+      text,
+      sessionId: context.sessionId,
+      projectId: context.projectId,
+      expires: Date.now() + this.ttlMs,
+      available,
+    });
+    this.size += text.length;
+    return id;
+  }
+  read(input: unknown, context: ToolContext, maxBytes?: number): unknown {
+    this.prune();
+    context.signal.throwIfAborted();
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new Error("INVALID_RESULT_READ_INPUT");
+    const data = input as Record<string, unknown>;
+    const { resultRef, offset = 0, length = 3000 } = data;
+    if (
+      Object.keys(data).some(
+        (key) => !["resultRef", "offset", "length"].includes(key),
+      ) ||
+      typeof resultRef !== "string" ||
+      typeof offset !== "number" ||
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      typeof length !== "number" ||
+      !Number.isSafeInteger(length) ||
+      length < 1 ||
+      length > 3000
+    )
+      throw new Error("INVALID_RESULT_READ_INPUT");
+    const item = this.entries.get(resultRef);
+    if (!item || !this.allowed(item, context))
+      throw new Error("RESULT_REFERENCE_UNAVAILABLE");
+    if (offset > item.text.length)
+      throw new Error("RESULT_OFFSET_OUT_OF_RANGE");
+    let end = Math.min(item.text.length, offset + length);
+    const page = () => ({
+      resultRef,
+      offset,
+      nextOffset: end,
+      hasMore: end < item.text.length,
+      totalCharacters: item.text.length,
+      content: item.text.slice(offset, end),
+    });
+    if (maxBytes !== undefined) {
+      // Page offsets reflect the actual returned text; never truncate an envelope.
+      while (
+        Buffer.byteLength(JSON.stringify(page()), "utf8") >
+        Math.max(768, maxBytes)
+      ) {
+        if (end <= offset + 1) throw new Error("RESULT_PAGE_BUDGET_TOO_SMALL");
+        end = offset + Math.floor((end - offset) / 2);
+      }
+    }
+    return page();
+  }
+}

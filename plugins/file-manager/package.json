@@ -1,0 +1,64 @@
+{
+  "name": "@pal-plugin/file-manager",
+  "version": "0.3.3",
+  "type": "module",
+  "description": "Browse and edit project files in a hierarchical side panel.",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
+    "pack": "pal-plugin pack .",
+    "release": "npm publish",
+    "dev": "node ../../tools/workspace.mjs dev --plugin file-manager",
+    "pretest": "npm run build",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@pierre/diffs": "1.5.2",
+    "@pierre/theme": "2.0.0",
+    "@pierre/theming": "1.0.1",
+    "@types/react-dom": "^19.1.9",
+    "lucide-react": "^1.17.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "4.5.0",
+    "typescript": "^5.9.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "ignore": "^7.0.5",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.4.299"
+  },
+  "license": "MIT",
+  "palBuild": {
+    "frontendAliases": {
+      "shiki": "./ui/editor/shiki-runtime.ts",
+      "@pierre/theming/themes": "./ui/editor/review-themes.ts"
+    }
+  },
+  "pal": {
+    "id": "pal.file-manager",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/file-manager"
+  }
+}

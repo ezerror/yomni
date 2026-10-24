@@ -1,0 +1,295 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { PanelResizeHandle } from "@pal/ui";
+import { usePanels } from "./PanelProvider";
+import {
+  regionForPane,
+  visibleExpandedPane,
+  type DockRegion,
+} from "./dock-layout";
+import {
+  rightRegionDragAction,
+  rightRegionBounds,
+  RIGHT_PANEL_MIN_WIDTH,
+  MAIN_CONTENT_MIN_WIDTH,
+  PANEL_RESIZER_WIDTH,
+  rightRegionDragWidth,
+  visibleExpandedRegion,
+} from "./dock-region-resize";
+import { DockTreeView } from "./DockTreeView";
+import { PersistentTabContent } from "./PersistentTabContent";
+import { useBottomPanelToggle } from "./use-bottom-panel-toggle";
+import "./panels.css";
+
+export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
+  useBottomPanelToggle();
+  const panels = usePanels();
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const rightRatio = panels.layout.rightRatio ?? 0.4;
+  const bottomRatio = panels.layout.bottomRatio ?? 0.35;
+  const requestedExpanded = panels.layout.expandedRegion ?? null;
+  const setRightRatio = (next: React.SetStateAction<number>) =>
+    panels.geometry({
+      rightRatio: typeof next === "function" ? next(rightRatio) : next,
+    });
+  const setBottomRatio = (next: React.SetStateAction<number>) =>
+    panels.geometry({
+      bottomRatio: typeof next === "function" ? next(bottomRatio) : next,
+    });
+  const setExpanded = (next: React.SetStateAction<DockRegion | null>) =>
+    panels.geometry({
+      expandedRegion:
+        typeof next === "function" ? next(requestedExpanded) : next,
+    });
+  const expandedPane = visibleExpandedPane(panels.layout);
+  const expanded = expandedPane
+    ? regionForPane(panels.layout, expandedPane)!
+    : visibleExpandedRegion(panels.layout, requestedExpanded);
+  useEffect(() => {
+    if (panels.layout.expandedPane && !expandedPane)
+      panels.geometry({ expandedPane: null });
+  }, [panels.layout.expandedPane, expandedPane]);
+  useEffect(() => {
+    if (
+      requestedExpanded &&
+      !expanded &&
+      !(requestedExpanded === "right" && panels.rightAutoHidden)
+    )
+      setExpanded(null);
+  }, [requestedExpanded, expanded, panels.rightAutoHidden]);
+  const [resizing, setResizing] = useState<DockRegion | null>(null);
+  const [rightDragWidth, setRightDragWidth] = useState<number | null>(null);
+  const upperRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
+  const rightVisible =
+    panels.layout.visible.right &&
+    !!panels.layout.regions.right &&
+    !(expandedPane && expanded === "bottom");
+  const bottomVisible =
+    panels.layout.visible.bottom &&
+    !!panels.layout.regions.bottom &&
+    (expanded === null || expanded === "bottom");
+  const resizeRegion = (
+    region: DockRegion,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    stopDrag.current?.();
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const pointerId = event.pointerId;
+    handle.setPointerCapture(pointerId);
+    const upper = upperRef.current!;
+    const layout = layoutRef.current!;
+    const upperRect = upper.getBoundingClientRect();
+    const layoutRect = layout.getBoundingClientRect();
+    const rightBounds = rightRegionBounds(upperRect.width);
+    let nextSize =
+      region === "right"
+        ? upperRect.width * rightRatio
+        : layoutRect.height * bottomRatio;
+    let requestedSize = nextSize;
+    let moved = false;
+    const draw = () => {
+      if (region === "right")
+        setRightDragWidth(rightRegionDragWidth(requestedSize, upperRect.width));
+      else setBottomRatio(nextSize / layoutRect.height);
+    };
+    setResizing(region);
+    const update = (move: PointerEvent) => {
+      if (move.pointerId !== pointerId) return;
+      moved = true;
+      requestedSize = upperRect.right - move.clientX;
+      nextSize =
+        region === "right"
+          ? Math.max(
+              rightBounds.minimum,
+              Math.min(rightBounds.maximum, upperRect.right - move.clientX),
+            )
+          : Math.max(
+              Math.min(180, layoutRect.height * 0.4),
+              Math.min(
+                layoutRect.height * 0.72,
+                layoutRect.bottom - move.clientY,
+              ),
+            );
+      draw();
+    };
+    const done = (event?: Event) => {
+      if (event instanceof PointerEvent && event.pointerId !== pointerId)
+        return;
+      if (handle.hasPointerCapture(pointerId))
+        handle.releasePointerCapture(pointerId);
+      if (region === "right") {
+        const action = rightRegionDragAction(requestedSize, upperRect.width);
+        if (moved && event?.type === "pointerup") {
+          setExpanded(action === "expand" ? "right" : null);
+          if (action === "hide") panels.toggleRegion("right");
+        }
+        if (!moved || action === "resize")
+          setRightRatio(nextSize / upperRect.width);
+        else setRightRatio(rightRatio);
+      } else setBottomRatio(nextSize / layoutRect.height);
+      setResizing(null);
+      setRightDragWidth(null);
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("pointerup", done);
+      window.removeEventListener("pointercancel", done);
+      window.removeEventListener("blur", done);
+      stopDrag.current = null;
+    };
+    stopDrag.current = done;
+    window.addEventListener("pointermove", update);
+    window.addEventListener("pointerup", done);
+    window.addEventListener("pointercancel", done);
+    window.addEventListener("blur", done, { once: true });
+  };
+  return (
+    <div
+      ref={layoutRef}
+      className="panel-workspace-layout panel-layout"
+      data-resize-region={resizing ?? undefined}
+      data-right-visible={rightVisible || undefined}
+      data-expanded-pane={!!expandedPane || undefined}
+    >
+      <div ref={upperRef} className="panel-upper">
+        <div
+          className="panel-main-column"
+          style={{
+            display:
+              expanded === "right" && rightDragWidth === null
+                ? "none"
+                : undefined,
+          }}
+        >
+          <div
+            className="panel-primary"
+            style={{
+              display:
+                expanded === "bottom" ||
+                (expanded === "right" && rightDragWidth === null)
+                  ? "none"
+                  : undefined,
+            }}
+          >
+            {children}
+          </div>
+          {bottomVisible && (
+            <>
+              <PanelResizeHandle
+                className="panel-region-resize panel-region-resize-bottom"
+                role="separator"
+                tabIndex={0}
+                aria-label={zh ? "调整底部面板高度" : "Resize bottom panel"}
+                aria-orientation="horizontal"
+                style={{ display: expanded === "bottom" ? "none" : undefined }}
+                onPointerDown={(event) => resizeRegion("bottom", event)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setBottomRatio((value) =>
+                      Math.max(
+                        0.15,
+                        Math.min(
+                          0.72,
+                          value + (event.key === "ArrowUp" ? 0.02 : -0.02),
+                        ),
+                      ),
+                    );
+                  }
+                }}
+              />
+              <div
+                className="panel-region panel-region-bottom"
+                style={{ height: expanded ? "100%" : `${bottomRatio * 100}%` }}
+              >
+                <DockTreeView
+                  node={panels.layout.regions.bottom!}
+                  region="bottom"
+                />
+              </div>
+            </>
+          )}
+        </div>
+        {panels.layout.regions.right && (
+          <>
+            <PanelResizeHandle
+              className="panel-region-resize"
+              role="separator"
+              tabIndex={0}
+              aria-label={zh ? "调整面板宽度" : "Resize panel"}
+              aria-orientation="vertical"
+              style={{
+                display:
+                  expanded === "right" && rightDragWidth === null
+                    ? "none"
+                    : undefined,
+                flexBasis: rightVisible ? 8 : 0,
+                overflow: rightVisible ? "visible" : "hidden",
+              }}
+              inert={!rightVisible}
+              onPointerDown={(event) => resizeRegion("right", event)}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  const available =
+                    upperRef.current!.getBoundingClientRect().width;
+                  const bounds = rightRegionBounds(available);
+                  setRightRatio((value) =>
+                    Math.max(
+                      bounds.minimum / available,
+                      Math.min(
+                        bounds.maximum / available,
+                        value + (event.key === "ArrowLeft" ? 0.02 : -0.02),
+                      ),
+                    ),
+                  );
+                }
+              }}
+            />
+            <div
+              className="panel-region panel-region-right panel-dock"
+              inert={!rightVisible || rightDragWidth === 0}
+              data-hidden={!rightVisible || rightDragWidth === 0 || undefined}
+              style={{
+                width: !rightVisible
+                  ? 0
+                  : rightDragWidth !== null
+                    ? `${rightDragWidth}px`
+                    : expanded === "right"
+                      ? "100%"
+                      : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px))), ${rightRatio * 100}%, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
+              }}
+            >
+              <DockTreeView
+                node={panels.layout.regions.right!}
+                region="right"
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {panels.retained
+        .filter(
+          ({ workspaceKey, tab }) =>
+            !tab.stageId || workspaceKey === panels.workspaceKey,
+        )
+        .map(({ workspaceKey, tab }) => (
+          <PersistentTabContent
+            key={`${workspaceKey}:${tab.key}:${tab.instance ?? ""}`}
+            workspaceKey={workspaceKey}
+            tab={tab}
+            layoutRevision={panels.layout}
+          />
+        ))}
+    </div>
+  );
+}

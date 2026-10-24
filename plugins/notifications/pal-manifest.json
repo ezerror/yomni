@@ -1,0 +1,97 @@
+{
+  "title": "Notifications",
+  "activationScope": "global",
+  "extensions": [],
+  "author": "PAL",
+  "category": "productivity",
+  "icon": "bell",
+  "tools": [
+    {
+      "id": "notifications_manage",
+      "title": "Notifications",
+      "description": "Publish a plain-text message to the system notification center. Use only for meaningful background results, not routine progress.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ]
+      },
+      "requiredPermissions": [
+        "pal.notifications.show"
+      ]
+    }
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "通知",
+      "description": "向系统消息中心发布重要任务结果。"
+    }
+  },
+  "requiresHost": {
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
+    "pal.plugin.declarations": 2,
+    "pal.context.public": 1,
+    "pal.notification.publish": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.notifications.publish",
+          "title": "发布通知",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.notifications.show"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ]
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.notification.publish",
+          "reason": "将重要任务结果发布到现有消息中心"
+        },
+        {
+          "id": "pal.notification.update",
+          "reason": "将重要任务结果发布到现有消息中心"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,73 @@
+import { modelEfforts, modelDefaultEffort } from "@pal/model-catalog";
+import { preferenceKey, readPreference } from "./preference-storage";
+import { useEffect, useState } from "react";
+import type { ModelProfile, ModelSelection } from "@pal/contracts";
+const key = preferenceKey("modelSelection");
+export function readModelSelection(): ModelSelection {
+  try {
+    const value = JSON.parse(readPreference("modelSelection") || "null");
+    if (
+      value &&
+      typeof value.profileId === "string" &&
+      typeof value.model === "string" &&
+      ["none", "minimal", "low", "medium", "high", "xhigh"].includes(
+        value.reasoningEffort,
+      )
+    )
+      return value;
+  } catch {
+    /* Invalid/stale preference falls back to available profiles. */
+  }
+  return { profileId: "", model: "", reasoningEffort: "none" };
+}
+export function reconcileModel(
+  value: ModelSelection,
+  profiles: readonly ModelProfile[],
+): ModelSelection {
+  const profile = profiles.find((p) => p.id === value.profileId) ?? profiles[0];
+  if (!profile) return value;
+  const retained =
+    profile.id === value.profileId && profile.models.includes(value.model);
+  const model = retained
+    ? value.model
+    : profile.models.includes(profile.defaultModel)
+      ? profile.defaultModel
+      : (profile.models[0] ?? "");
+  const reasoningEffort = modelEfforts(profile, model).includes(
+    value.reasoningEffort,
+  )
+    ? value.reasoningEffort
+    : modelDefaultEffort(profile, model);
+  const cliReasoning =
+    retained &&
+    profile.connection?.kind === "agent" &&
+    profile.modelConfigurations?.[model]?.cliReasoningOptions?.some(
+      (option) => option.id === value.cliReasoning,
+    )
+      ? value.cliReasoning
+      : undefined;
+  return retained &&
+    reasoningEffort === value.reasoningEffort &&
+    cliReasoning === value.cliReasoning
+    ? value
+    : {
+        profileId: profile.id,
+        model,
+        reasoningEffort,
+        ...(cliReasoning ? { cliReasoning } : {}),
+      };
+}
+export function useGlobalModel(profiles: readonly ModelProfile[]) {
+  const [selection, setSelection] = useState(readModelSelection);
+  useEffect(() => {
+    setSelection((value) => reconcileModel(value, profiles));
+  }, [profiles]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(selection));
+    } catch {
+      /* Session state still works without storage. */
+    }
+  }, [selection]);
+  return [selection, setSelection] as const;
+}

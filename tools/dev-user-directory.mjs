@@ -39,7 +39,7 @@ export function prepareDevUserDirectory(userDir, { fallback, freshRoot }) {
     return mkdtempSync(join(freshRoot, "profile-"));
   }
   const directory =
-    userDir === "default" ? join(homedir(), ".modera") : (userDir ?? fallback);
+    userDir === "default" ? join(homedir(), ".pal") : (userDir ?? fallback);
   mkdirSync(directory, { recursive: true });
   return directory;
 }

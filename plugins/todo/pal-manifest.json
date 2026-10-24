@@ -1,0 +1,260 @@
+{
+  "title": "TODO",
+  "activationScope": "scoped",
+  "author": "PAL",
+  "category": "tasks",
+  "icon": "tasks",
+  "extensions": [
+    "pal.conversation.before-composer"
+  ],
+  "hostRenderers": {
+    "todo-result": {
+      "entry": "todo-result.js",
+      "root": "dist/ui"
+    },
+    "todo-panel": {
+      "entry": "todo-panel.js",
+      "root": "dist/ui"
+    },
+    "todo-presentation": {
+      "root": "dist/ui",
+      "entry": "todo-presentation.js"
+    }
+  },
+  "tools": [
+    {
+      "id": "todo_manage",
+      "description": "Manage conversation TODOs: get/add/update/delete. For multiple new tasks, call add ONCE with content as a JSON string array (one task per element). Update/delete accepts todoId string or array; batch updates share content/status. Every action returns the full list. Use real returned IDs; never invent IDs. A batch is validated and saved atomically.",
+      "locales": {
+        "en": {
+          "title": "Manage tasks"
+        },
+        "zh-CN": {
+          "description": "管理当前会话待办。多个任务用 content 数组一次新增；todoId 数组可批量更新、删除。整批校验后一次保存，返回完整列表。"
+        }
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "get",
+              "add",
+              "update",
+              "delete"
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "inProgress",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "todoId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "list",
+        "kind": "tasks",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "项任务",
+            "labelEn": "tasks",
+            "path": "todos"
+          }
+        ],
+        "targets": [
+          "action"
+        ],
+        "tone": "teal"
+      },
+      "requiredPermissions": [
+        "pal.storage.read",
+        "pal.storage.write"
+      ],
+      "title": "管理任务清单"
+    }
+  ],
+  "locales": {
+    "en": {
+      "description": "Manage conversation tasks with atomic batch operations and a live panel."
+    },
+    "zh-CN": {
+      "name": "待办清单"
+    }
+  },
+  "requiresHost": {
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
+    "pal.plugin.slots": 1,
+    "pal.plugin.declarations": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.todo.manage",
+          "title": "管理任务清单",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "get",
+                  "add",
+                  "update",
+                  "delete"
+                ]
+              },
+              "content": {
+                "oneOf": [
+                  {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "inProgress",
+                  "completed",
+                  "cancelled"
+                ]
+              },
+              "todoId": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.todo.panel",
+          "slot": "pal.conversation.before-composer",
+          "description": "当前会话待办摘要"
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.todo.result",
+          "target": {
+            "slot": "pal.app-tools.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "todo_manage"
+            ],
+            "component": {
+              "module": "todo-presentation",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ],
+      "commands": [
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "promptSections": [
+    {
+      "id": "pal.todo.tool-guidance",
+      "description": "TODO tool usage guidance",
+      "mode": "static",
+      "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
+      "when": {
+        "anyToolAvailable": [
+          "todo_manage"
+        ]
+      }
+    }
+  ]
+}

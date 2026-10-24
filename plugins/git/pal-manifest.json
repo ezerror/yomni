@@ -1,0 +1,262 @@
+{
+  "title": "Change Review",
+  "workspaceTargets": ["local", "ssh"],
+  "activationScope": "scoped",
+  "extensions": ["pal.ui.panel", "pal.conversation.before-composer"],
+  "author": "PAL",
+  "category": "development",
+  "icon": "git-branch",
+  "tools": [],
+  "locales": {
+    "zh-CN": {
+      "name": "变更审查",
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
+    },
+    "zh": {
+      "name": "变更审查",
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
+    }
+  },
+  "contributions": ["runChanges"],
+  "consumes": {
+    "fileChanges": {
+      "contract": "pal.filesystem.changes",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true
+    }
+  },
+  "hostRenderers": {
+    "review": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    },
+    "indicator": {
+      "root": "dist/ui",
+      "entry": "indicator-host.js"
+    }
+  },
+  "requiresHost": {
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.command.execute": 1,
+    "pal.plugin.hostPanel": 1,
+    "pal.plugin.hostPanel.workspace": 1,
+    "pal.plugin.declarations": 1,
+    "pal.extension.ui.panel": 1,
+    "pal.plugin.files.commands": 3,
+    "pal.plugin.process.commands": 2,
+    "pal.plugin.runChanges.commands": 1,
+    "pal.frontend.command.isAvailable": 1,
+    "pal.host.files.navigation": 1,
+    "pal.plugin.hostPanel.message": 2,
+    "pal.context.panels": 1,
+    "pal.context.services": 1,
+    "pal.extension.conversation.before-composer": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.git.review.load",
+          "title": "读取变更审查",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["kind"]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.patch",
+          "title": "生成当前文件补丁",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["kind"]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": ["path"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.preview",
+          "title": "预览轮次文件差异",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": ["runId", "path"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.open",
+          "title": "打开轮次变更审查",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": ["runId"],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.git.panel",
+          "slot": "pal.ui.panel",
+          "messagePresentation": true,
+          "description": "变更审查面板，固定打开时的项目、会话和轮次"
+        },
+        {
+          "id": "pal.git.indicator",
+          "slot": "pal.conversation.before-composer",
+          "description": "当前轮次的文件改动提示"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.fs.read",
+          "reason": "读取授权范围内的工作区文件与目录元数据"
+        },
+        {
+          "id": "pal.process.start",
+          "reason": "运行有界的 Git 查询"
+        },
+        {
+          "id": "pal.process.read",
+          "reason": "读取 Git 输出，包括图片原始字节"
+        },
+        {
+          "id": "pal.process.release",
+          "reason": "查询完成或失败后释放 Git 进程与输出缓存"
+        },
+        {
+          "id": "pal.clipboard.write",
+          "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
+        },
+        {
+          "id": "pal.files.open",
+          "reason": "通过宿主默认文件查看器打开审查文件，不绑定文件管理器插件"
+        },
+        {
+          "id": "pal.toast.show",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.close",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.list",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.respond",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.host.interaction.action",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  }
+}

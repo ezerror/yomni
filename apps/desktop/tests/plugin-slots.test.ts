@@ -1,0 +1,548 @@
+import { describe, expect, it } from "vitest";
+import type {
+  PluginSlotContribution,
+  PluginSlotSnapshot,
+} from "@pal/contracts";
+import {
+  KindRegistry,
+  schema,
+} from "../../../packages/plugin-host/src/slots/kind-registry";
+import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
+import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
+import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
+import {
+  resolveMenuInput,
+  createSlotsApi,
+} from "../../../packages/plugin-sdk/src/slots";
+
+const context = { file: { relativePath: "docs/a.ts" } };
+const contribution = (
+  target: PluginSlotContribution["target"] = { slot: "files.menu", version: 1 },
+): PluginSlotContribution => ({
+  id: "review.inspect-entry",
+  target,
+  commands: ["review.inspect"],
+  content: {
+    title: "Inspect",
+    command: "review.inspect",
+    input: { path: { from: "context", path: "file.relativePath" } },
+  },
+});
+function fixture() {
+  const enabled = new Set(["files", "review"]);
+  const available = (owner: string) => enabled.has(owner);
+  const registry = new SlotRegistry(available);
+  const commands = new CommandRegistry(available);
+  const lifetime = new AbortController();
+  const instances = new SlotInstanceService(registry, commands);
+  const source = {
+    key: "panel-a",
+    owner: "files",
+    context: {
+      projectId: "a",
+      sessionId: "s",
+      workspacePath: "/a",
+      runId: "ui",
+      signal: lifetime.signal,
+    },
+    request: {
+      id: "files.panel",
+      sessionId: "s",
+      locale: "en",
+      resource: "source-ui-resource",
+    },
+  };
+  registry.register(
+    "files",
+    [],
+    [
+      {
+        id: "files.menu",
+        version: 1,
+        kind: { id: "pal.ui.file.menu", version: 1 },
+      },
+    ],
+    [],
+  );
+  commands.register(
+    "review",
+    [
+      {
+        id: "review.inspect",
+        title: "Inspect",
+        readOnly: true,
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+        run: (input, execution) => ({
+          input,
+          workspace: execution.context.workspacePath,
+          resource: execution.request.resource ?? null,
+        }),
+      },
+    ],
+    lifetime.signal,
+  );
+  const register = (value = contribution()) =>
+    registry.register("review", [], [], [value]);
+  const call = (input: Parameters<SlotInstanceService["call"]>[1]) =>
+    instances.call(
+      source,
+      input,
+      async () => "export default function Widget() {}",
+    );
+  const mount = async () =>
+    (await call({ operation: "mount", slot: "files.menu", context })) as {
+      id: string;
+      snapshot: PluginSlotSnapshot;
+    };
+  return {
+    registry,
+    commands,
+    instances,
+    source,
+    call,
+    mount,
+    register,
+    enabled,
+    lifetime,
+  };
+}
+
+describe("kind contracts", () => {
+  it("composes diamond contracts without prefix inference and permits new object fields", () => {
+    const kinds = new KindRegistry();
+    kinds.register("demo", [
+      {
+        id: "demo.base",
+        version: 1,
+        mode: "data",
+        contextSchema: schema({ project: { type: "string" } }, ["project"]),
+      },
+      {
+        id: "demo.left",
+        version: 1,
+        extends: [{ id: "demo.base", version: 1 }],
+      },
+      {
+        id: "demo.right",
+        version: 1,
+        extends: [{ id: "demo.base", version: 1 }],
+      },
+      {
+        id: "demo.child",
+        version: 1,
+        extends: [
+          { id: "demo.left", version: 1 },
+          { id: "demo.right", version: 1 },
+        ],
+        contextSchema: schema({ file: { type: "string" } }, ["file"]),
+      },
+      { id: "demo.base.other", version: 1, mode: "data" },
+    ]);
+    const kind = kinds.resolve({ id: "demo.child", version: 1 })!;
+    expect(kind.context({ project: "p", file: "a" })).toBe(true);
+    expect(kind.context({ project: "p", file: "a", extra: true })).toBe(false);
+    expect(kind.ancestors.size).toBe(4);
+    expect(
+      kinds
+        .resolve({ id: "demo.base.other", version: 1 })
+        ?.ancestors.has("demo.base@1"),
+    ).toBe(false);
+  });
+  it("rejects cycles, conflicting fields and modes atomically", () => {
+    const kinds = new KindRegistry();
+    expect(() =>
+      kinds.register("demo", [
+        { id: "demo.a", version: 1, extends: [{ id: "demo.b", version: 1 }] },
+        { id: "demo.b", version: 1, extends: [{ id: "demo.a", version: 1 }] },
+      ]),
+    ).toThrow("Cyclic");
+    expect(kinds.resolve({ id: "demo.a", version: 1 })).toBeUndefined();
+    kinds.register("demo", [
+      {
+        id: "demo.a",
+        version: 1,
+        mode: "data",
+        contextSchema: schema({ value: { type: "string" } }),
+      },
+    ]);
+    expect(() =>
+      kinds.register("demo", [
+        {
+          id: "demo.b",
+          version: 1,
+          extends: [{ id: "demo.a", version: 1 }],
+          contextSchema: schema({ value: { type: "number" } }),
+        },
+      ]),
+    ).toThrow("Conflicting");
+    expect(() =>
+      kinds.register("demo", [
+        {
+          id: "demo.ui",
+          version: 1,
+          mode: "ui",
+          extends: [{ id: "demo.a", version: 1 }],
+        },
+      ]),
+    ).toThrow("modes");
+    expect(() =>
+      kinds.register("other", [{ id: "pal.ui.menu", version: 1 }]),
+    ).toThrow("namespace");
+  });
+});
+
+describe("unified slots", () => {
+  it.each(["slot", "kind"])(
+    "matches by %s and executes under the contributor identity in the bound workspace",
+    async (mode) => {
+      const f = fixture();
+      f.register(
+        contribution(
+          mode === "slot"
+            ? { slot: "files.menu", version: 1 }
+            : { kind: "pal.ui.menu", version: 1 },
+        ),
+      );
+      const mounted = await f.mount(),
+        item = mounted.snapshot.contributions[0]!;
+      expect(mounted.snapshot.mode).toBe("data");
+      expect(mounted.snapshot.contributions).toHaveLength(1);
+      expect(
+        await f.call({
+          operation: "invoke",
+          mount: mounted.id,
+          handle: item.handle,
+          command: "review.inspect",
+          input: { path: "docs/a.ts" },
+        }),
+      ).toEqual({
+        input: { path: "docs/a.ts" },
+        workspace: "/a",
+        resource: null,
+      });
+      await expect(
+        f.call({
+          operation: "invoke",
+          mount: mounted.id,
+          handle: item.handle,
+          command: "review.private",
+          input: {},
+        }),
+      ).rejects.toThrow("not admitted");
+      f.lifetime.abort();
+    },
+  );
+  it("allows direct public command references without a forwarding command, but never grants foreign private access", async () => {
+    const f = fixture();
+    f.commands.register(
+      "files",
+      [
+        {
+          id: "files.read",
+          title: "Read",
+          visibility: "public",
+          readOnly: true,
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          run: () => "public file",
+        },
+        {
+          id: "files.private",
+          title: "Private",
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          run: () => "private file",
+        },
+      ],
+      f.lifetime.signal,
+    );
+    f.register({
+      ...contribution(),
+      commands: ["files.read", "files.private"],
+    });
+    const mounted = await f.mount(),
+      handle = mounted.snapshot.contributions[0]!.handle;
+    expect(
+      await f.call({
+        operation: "invoke",
+        mount: mounted.id,
+        handle,
+        command: "files.read",
+        input: {},
+      }),
+    ).toBe("public file");
+    await expect(
+      f.call({
+        operation: "invoke",
+        mount: mounted.id,
+        handle,
+        command: "files.private",
+        input: {},
+      }),
+    ).rejects.toThrow("unavailable");
+    f.lifetime.abort();
+  });
+  it("keeps instance contexts separate and rejects old handles on update and dispose", async () => {
+    const f = fixture();
+    f.register();
+    const a = await f.mount(),
+      b = await f.mount();
+    await f.call({
+      operation: "update",
+      mount: a.id,
+      context: { file: { relativePath: "b.ts" } },
+    });
+    await expect(
+      f.call({
+        operation: "invoke",
+        mount: a.id,
+        handle: a.snapshot.contributions[0]!.handle,
+        command: "review.inspect",
+        input: {},
+      }),
+    ).rejects.toThrow("Stale");
+    expect(
+      (
+        (await f.call({
+          operation: "snapshot",
+          mount: b.id,
+        })) as PluginSlotSnapshot
+      ).context,
+    ).toEqual(context);
+    await expect(
+      f.instances.call(
+        { ...f.source, key: "another-panel" },
+        { operation: "snapshot", mount: b.id },
+        async () => "",
+      ),
+    ).rejects.toThrow("unavailable");
+    await f.call({ operation: "dispose", mount: a.id });
+    await expect(
+      f.call({ operation: "snapshot", mount: a.id }),
+    ).rejects.toThrow("unavailable");
+    f.lifetime.abort();
+    await expect(
+      f.call({ operation: "snapshot", mount: b.id }),
+    ).rejects.toThrow();
+  });
+  it("removes disabled contributors and restores entries with new handles", async () => {
+    const f = fixture();
+    const remove = f.register();
+    const mounted = await f.mount();
+    f.enabled.delete("review");
+    expect(
+      (
+        (await f.call({
+          operation: "snapshot",
+          mount: mounted.id,
+        })) as PluginSlotSnapshot
+      ).contributions,
+    ).toEqual([]);
+    f.enabled.add("review");
+    const next = (await f.call({
+      operation: "snapshot",
+      mount: mounted.id,
+    })) as PluginSlotSnapshot;
+    expect(next.contributions[0]!.handle).not.toBe(
+      mounted.snapshot.contributions[0]!.handle,
+    );
+    remove();
+    expect(
+      (
+        (await f.call({
+          operation: "snapshot",
+          mount: mounted.id,
+        })) as PluginSlotSnapshot
+      ).contributions,
+    ).toHaveLength(0);
+    f.lifetime.abort();
+  });
+  it("keeps pending dependencies without blocking their provider and diagnoses invalid pending content", async () => {
+    const f = fixture();
+    f.registry.register(
+      "review",
+      [],
+      [],
+      [
+        {
+          id: "review.pending",
+          target: { slot: "files.later", version: 1 },
+          content: { wrong: true },
+        },
+      ],
+    );
+    f.registry.register(
+      "files",
+      [],
+      [
+        {
+          id: "files.later",
+          version: 1,
+          kind: { id: "pal.ui.file.menu", version: 1 },
+        },
+      ],
+      [],
+    );
+    const result = f.registry.resolve("files", "files.later", context, "a");
+    expect(result.matches).toHaveLength(0);
+    expect(result.diagnostics).toHaveLength(1);
+  });
+  it("loads UI modules only from the contributing owner and rejects module loads for data slots", async () => {
+    const f = fixture();
+    f.register();
+    const data = await f.mount();
+    await expect(
+      f.call({
+        operation: "module",
+        mount: data.id,
+        handle: data.snapshot.contributions[0]!.handle,
+      }),
+    ).rejects.toThrow("Data");
+    f.registry.register(
+      "files",
+      [],
+      [
+        {
+          id: "files.widgets",
+          version: 1,
+          kind: { id: "pal.ui.floating-widget", version: 1 },
+        },
+      ],
+      [],
+    );
+    f.registry.register(
+      "review",
+      [],
+      [],
+      [
+        {
+          id: "review.ball",
+          target: { slot: "files.widgets", version: 1 },
+          content: {
+            component: { module: "floating", export: "default" },
+            props: { label: "Inspect" },
+          },
+        },
+      ],
+    );
+    const ui = (await f.call({
+      operation: "mount",
+      slot: "files.widgets",
+      context: {},
+    })) as { id: string; snapshot: PluginSlotSnapshot };
+    const loads: string[] = [];
+    expect(
+      await f.instances.call(
+        f.source,
+        {
+          operation: "module",
+          mount: ui.id,
+          handle: ui.snapshot.contributions[0]!.handle,
+        },
+        async (owner, module) => {
+          loads.push(`${owner}:${module}`);
+          return "component source";
+        },
+      ),
+    ).toEqual({ source: "component source", export: "default" });
+    expect(loads).toEqual(["review:floating"]);
+    f.lifetime.abort();
+  });
+  it("cancels running actions when the instance context changes", async () => {
+    const f = fixture();
+    let finish!: (value: string) => void;
+    let signal!: AbortSignal;
+    f.commands.register(
+      "review",
+      [
+        {
+          id: "review.slow",
+          title: "Slow",
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          run: (_, execution) => {
+            signal = execution.context.signal;
+            return new Promise((resolve) => {
+              finish = resolve;
+            });
+          },
+        },
+      ],
+      f.lifetime.signal,
+    );
+    f.registry.register(
+      "review",
+      [],
+      [],
+      [
+        {
+          id: "review.slow-entry",
+          target: { slot: "files.menu", version: 1 },
+          content: { title: "Slow", command: "review.slow", input: {} },
+          commands: ["review.slow"],
+        },
+      ],
+    );
+    const mounted = await f.mount();
+    const pending = f.call({
+      operation: "invoke",
+      mount: mounted.id,
+      handle: mounted.snapshot.contributions[0]!.handle,
+      command: "review.slow",
+      input: {},
+    });
+    const rejected = expect(pending).rejects.toThrow("Slot context changed");
+    await f.call({
+      operation: "update",
+      mount: mounted.id,
+      context: { file: { relativePath: "other.ts" } },
+    });
+    await rejected;
+    expect(signal.aborted).toBe(true);
+    finish("late");
+    f.lifetime.abort();
+  });
+  it("adapts ordinary menu data and rejects prototype paths", () => {
+    expect(
+      resolveMenuInput(
+        {
+          path: { from: "context", path: "file.relativePath" },
+          fixed: { from: "value", value: 3 },
+        },
+        context,
+      ),
+    ).toEqual({ path: "docs/a.ts", fixed: 3 });
+    expect(() =>
+      resolveMenuInput(
+        { path: { from: "context", path: "file.constructor" } },
+        context,
+      ),
+    ).toThrow();
+  });
+  it("subscribes through the shared client and cleans up subscriptions on disposal", async () => {
+    const f = fixture();
+    const listeners = new Set<() => void>();
+    const api = createSlotsApi(f.call, (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    });
+    const mount = await api.mount({ slot: "files.menu", context });
+    const snapshots: PluginSlotSnapshot[] = [];
+    mount.subscribe((value) => snapshots.push(value));
+    f.register();
+    for (const listener of listeners) listener();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(snapshots.at(-1)?.contributions).toHaveLength(1);
+    let disposed = false;
+    mount.onDispose(() => {
+      disposed = true;
+    });
+    await mount.dispose();
+    expect(listeners.size).toBe(0);
+    expect(disposed).toBe(true);
+    f.lifetime.abort();
+  });
+});

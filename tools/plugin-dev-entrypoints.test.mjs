@@ -1,103 +1,95 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
   mkdir,
-  readFile,
   readdir,
+  readFile,
   rm,
   writeFile,
+  symlink,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-const plugins = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../plugins",
-);
-test("independent development entrypoints resolve the host and forward arguments", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-dev-entrypoints-"));
+const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const cli = join(workspace, "packages/plugin-build/src/dev.mjs");
+test("external compiler CLI resolves the requested host and forwards development arguments", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-dev-entrypoints-"));
   try {
-    await mkdir(join(root, "tools"));
+    const host = join(root, "host"),
+      plugin = join(root, "external");
+    await mkdir(join(host, "tools"), { recursive: true });
+    await mkdir(plugin);
+    const linkedCompiler = join(root, "linked-compiler");
+    await symlink(
+      dirname(cli),
+      linkedCompiler,
+      process.platform === "win32" ? "junction" : "dir",
+    );
     await writeFile(
-      join(root, "tools/plugin-dev.mjs"),
+      join(host, "tools/plugin-dev.mjs"),
       "export async function startPluginDev(plugin, host, options) { console.log(JSON.stringify({ plugin, host, args: options.args })); }",
     );
-    const directories = (await readdir(plugins)).filter(
-      (name) =>
-        /^pal-/.test(name) &&
-        existsSync(join(plugins, name, "package.json")),
-    );
-    assert.ok(directories.length > 0);
-    const run = (name, args, extra = {}) =>
-      spawnSync(
-        process.execPath,
-        [
-          join(
-            plugins,
-            name,
-            "tools/pal-dev.mjs",
-          ),
-          ...args,
-        ],
-        {
-          cwd: join(plugins, name),
-          encoding: "utf8",
-          windowsHide: true,
-          env: {
-            ...Object.fromEntries(
-              Object.entries(process.env).filter(
-                ([key]) => key.toLowerCase() !== "npm_config_host",
-              ),
-            ),
-            PAL_HOST_WORKSPACE: root,
-            ...extra,
-          },
+    for (const [args, extra] of [
+      [["--host", host, "--forward"], {}],
+      [["--forward"], { PAL_HOST_WORKSPACE: host }],
+      [["--forward"], { npm_config_host: host }],
+      [[host, "--forward"], { npm_config_host: "true" }],
+    ]) {
+      const result = spawnSync(process.execPath, [cli, ...args], {
+        cwd: plugin,
+        encoding: "utf8",
+        windowsHide: true,
+        env: {
+          ...process.env,
+          PAL_HOST_WORKSPACE: "",
+          npm_config_host: "",
+          ...extra,
         },
-      );
-    for (const name of directories) {
-      const pkg = JSON.parse(
-        await readFile(join(plugins, name, "package.json"), "utf8"),
-      );
-      if (!pkg.scripts?.dev) continue;
-      assert.equal(
-        pkg.scripts.dev,
-        "node tools/pal-dev.mjs",
-        name,
-      );
-      const result = run(name, ["--forward"]);
-      assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+      });
+      assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(JSON.parse(result.stdout), {
-        plugin: join(plugins, name),
-        host: root,
+        plugin,
+        host,
         args: ["--forward"],
       });
     }
-    const name = directories.find((name) =>
-      existsSync(join(plugins, name, "tools/pal-dev.mjs")),
+    const invalid = spawnSync(process.execPath, [cli, "--host"], {
+      cwd: plugin,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /--host requires a workspace path/);
+    const linked = spawnSync(
+      process.execPath,
+      [join(linkedCompiler, "dev.mjs"), "--host", host],
+      {
+        cwd: plugin,
+        encoding: "utf8",
+        windowsHide: true,
+      },
     );
-    for (const [args, env] of [
-      [["--host", root, "--forward"], {}],
-      [["--forward"], { npm_config_host: root }],
-      [[root, "--forward"], { npm_config_host: "true" }],
-    ]) {
-      const result = run(name, args, env);
-      assert.equal(result.status, 0, result.stderr);
-      assert.deepEqual(JSON.parse(result.stdout).args, ["--forward"]);
-      assert.equal(JSON.parse(result.stdout).host, root);
-    }
-    for (const [args, env] of [
-      [["--host"], {}],
-      [[], { npm_config_host: "true" }],
-    ]) {
-      const result = run(name, args, env);
-      assert.notEqual(result.status, 0);
-      assert.match(result.stderr, /--host requires a workspace path/);
-    }
+    assert.equal(linked.status, 0, linked.stderr);
+    assert.equal(JSON.parse(linked.stdout).plugin, plugin);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("built-in plugins use the shared workspace developer entry", async () => {
+  const plugins = join(workspace, "plugins");
+  for (const entry of await readdir(plugins, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const pkg = JSON.parse(
+      await readFile(join(plugins, entry.name, "package.json"), "utf8"),
+    );
+    assert.equal(
+      pkg.scripts.dev,
+      `node ../../tools/workspace.mjs dev --plugin ${entry.name}`,
+    );
   }
 });

@@ -1,0 +1,53 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "baseUrl": ".",
+    "paths": {
+      "@pal/contracts": ["../../packages/contracts/src/index.ts"],
+      "@pal/model-catalog": ["../../packages/model-catalog/src/index.ts"],
+      "@pal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
+      "@pal/plugin-host": ["../../packages/plugin-host/src/index.ts"],
+      "@desktop/*": ["src/renderer/*"],
+      "@pal/agent-host": ["../../packages/agent-host/src/index.ts"],
+      "@pal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+    },
+    "types": ["node"]
+  },
+  "include": [
+    "electron.vite.config.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "tests/**/*.ts",
+    "../../packages/contracts/src/**/*.ts",
+    "../../packages/contracts/src/**/*.tsx",
+    "../../packages/plugin-sdk/src/**/*.ts",
+    "../../packages/plugin-sdk/src/**/*.tsx",
+    "../../packages/plugin-host/src/**/*.ts",
+    "../../packages/plugin-host/src/**/*.tsx",
+    "../../packages/agent-host/src/**/*.ts",
+    "../../packages/agent-host/src/**/*.tsx",
+    "../../packages/model-catalog/src/**/*.ts",
+    "../../packages/model-catalog/src/**/*.tsx"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "**/vendor",
+    "../../packages/create-pal-plugin/template/**"
+  ]
+}

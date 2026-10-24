@@ -1,0 +1,44 @@
+{
+  "name": "@pal-plugin/pets",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Import Codex pet resources and display an interactive desktop companion.",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
+    "release": "npm publish",
+    "pretest": "npm run build",
+    "dev": "node ../../tools/workspace.mjs dev --plugin pets"
+  },
+  "devDependencies": {
+    "@pal/contracts": "0.1.0",
+    "@pal/plugin-build": "0.1.0",
+    "@pal/plugin-sdk": "0.1.0",
+    "@pal/ui": "0.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "typescript": "^5.9.2"
+  },
+  "pal": {
+    "id": "pal.pets",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/pets"
+  }
+}

@@ -1,0 +1,292 @@
+import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { releaseRemoteAttachments } from "./protocols/remote-attachments";
+import type {
+  AgentConnectionInput,
+  AgentRuntime,
+  ModelProfile,
+  StartRunInput,
+  ToolContext,
+} from "@pal/contracts";
+import type { RuntimePorts, ConnectionAdapter } from "./adapter";
+import { ConnectionStore } from "./connection-store";
+import { discoverClis } from "./discovery";
+import { createAdapters } from "./adapters/registry";
+import { runConnectionTask } from "./connection-task-runner";
+import type { ConnectionTaskInput } from "@pal/contracts";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { writeJson } from "../infrastructure/atomic-json";
+
+export class ConnectionService {
+  approvalMode: () => import("@pal/contracts").ApprovalMode = () => "ask";
+  private readonly registry = new Map<string, ConnectionAdapter>();
+  image: RuntimePorts["image"];
+  file: RuntimePorts["file"];
+  mcpServers: RuntimePorts["mcpServers"];
+  approve: (input: unknown, context: ToolContext) => Promise<boolean> =
+    async () => false;
+  constructor(
+    readonly store: ConnectionStore,
+    openUrl: (url: string) => Promise<void>,
+    adapters?: readonly ConnectionAdapter[],
+  ) {
+    for (const adapter of adapters ?? createAdapters(store.root, openUrl))
+      this.register(adapter);
+  }
+  discover() {
+    return discoverClis(this.adapters());
+  }
+  register(adapter: ConnectionAdapter) {
+    if (this.registry.has(adapter.descriptor.id))
+      throw new Error("Duplicate connection adapter");
+    this.registry.set(adapter.descriptor.id, adapter);
+  }
+  adapters() {
+    return [...this.registry.values()].map((a) => a.descriptor);
+  }
+  private adapter(id: string) {
+    const adapter = this.registry.get(id);
+    if (!adapter) throw new Error("Unsupported connection adapter");
+    return adapter;
+  }
+  save(input: AgentConnectionInput) {
+    const { capabilities } = this.adapter(input.adapterId).descriptor;
+    if (input.authentication === "isolated-cli" && !capabilities.isolatedLogin)
+      throw new Error("This CLI manages its own account");
+    return this.store.save(input);
+  }
+  async inspect(id: string) {
+    const connection = await this.store.get(id);
+    const result = await this.adapter(connection.adapterId).inspect(connection);
+    await this.store.saveMetadata(id, result);
+    return result;
+  }
+  async login(id: string) {
+    const connection = await this.store.get(id);
+    const adapter = this.adapter(connection.adapterId);
+    if (connection.authentication !== "isolated-cli" || !adapter.login)
+      throw new Error("CLI account is managed externally");
+    await adapter.login(connection);
+  }
+  async modelOptions(id: string, model: string) {
+    const connection = await this.store.get(id);
+    if (!connection.models.includes(model))
+      throw new Error("CLI model is disabled");
+    const cached = (await this.store.metadata(id))?.models.find(
+      (item) => item.id === model,
+    );
+    if (cached?.reasoningOptions) return cached;
+    const info = await this.adapter(connection.adapterId).inspect({
+      ...connection,
+      models: [model],
+    });
+    await this.store.saveMetadata(id, info);
+    return (
+      info.models.find((item) => item.id === model) ?? {
+        id: model,
+        name: model,
+        reasoningEfforts: [],
+      }
+    );
+  }
+  async logout(id: string) {
+    const connection = await this.store.get(id);
+    const adapter = this.adapter(connection.adapterId);
+    if (connection.authentication !== "isolated-cli" || !adapter.logout)
+      throw new Error("CLI account is managed externally");
+    await adapter.logout(connection);
+  }
+  async cancelLogin(id: string) {
+    const connection = await this.store.get(id);
+    await this.adapter(connection.adapterId).cancelLogin?.(id);
+  }
+  async profiles(): Promise<ModelProfile[]> {
+    return Promise.all(
+      (await this.store.list()).map(async (c) => {
+        const info = await this.store.metadata(c.id);
+        return {
+          id: c.id,
+          name: c.name,
+          enabled: c.enabled,
+          updatedAt: c.updatedAt,
+          connection: {
+            kind: "agent" as const,
+            adapterId: c.adapterId,
+            instanceId: c.id,
+          },
+          providerId: this.adapter(c.adapterId).descriptor.providerId,
+          protocol: "openai-chat" as const,
+          baseUrl: "",
+          hasApiKey: false,
+          models: c.models,
+          defaultModel: c.models[0] ?? "",
+          modelConfigurations: Object.fromEntries(
+            c.models.map((model) => {
+              const metadata = info?.models.find((m) => m.id === model);
+              return [
+                model,
+                {
+                  reasoningEfforts: metadata?.reasoningEfforts ?? [],
+                  cliReasoningOptions: metadata?.reasoningOptions ?? [],
+                  cliImages: metadata?.images ?? false,
+                  cliFiles: true,
+                },
+              ];
+            }),
+          ),
+        };
+      }),
+    );
+  }
+  async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {
+    if (isRemotePath(input.workspacePath))
+      throw new Error("SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型");
+    const connection = await this.store.get(id);
+    if (
+      !connection.enabled ||
+      !connection.models.includes(input.selection.model)
+    )
+      throw new Error("CLI model is disabled");
+    const runtime = this.adapter(connection.adapterId).runtime(
+      connection,
+      input,
+      {
+        ...(this.image ? { image: this.image } : {}),
+        ...(this.file ? { file: this.file } : {}),
+        ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
+        load: (session) => this.store.loadBinding(id, session),
+        save: (session, binding) =>
+          this.store.saveBinding(id, session, binding),
+        approve: (params, context) => this.approve(params, context),
+        approvalMode: () => this.approvalMode(),
+      },
+    );
+    return {
+      async *run(request) {
+        if (isRemotePath(request.workspacePath))
+          throw new Error(
+            "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型",
+          );
+        try {
+          yield* runtime.run(request);
+        } finally {
+          await releaseRemoteAttachments(request);
+        }
+      },
+    };
+  }
+  close() {
+    for (const adapter of this.registry.values()) adapter.close?.();
+  }
+  async taskConnections() {
+    return (await this.store.list())
+      .filter((c) => c.enabled && c.adapterId === "codex")
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        models: c.models,
+        capabilities: ["pal.connection.image-generation"],
+      }));
+  }
+  async runTask(
+    input: ConnectionTaskInput,
+    context: ToolContext,
+    attachment?: (id: string, context: ToolContext) => Promise<Buffer>,
+    owner?: string,
+  ) {
+    if (input.capability !== "pal.connection.image-generation")
+      throw new Error("Connection capability unavailable");
+    if (!input.connectionId)
+      throw new Error(
+        "CODEX_IMAGE_NOT_CONFIGURED: choose a Codex connection in Image generation settings / 请在生图设置中选择 Codex 连接",
+      );
+    const connection = await this.store.get(input.connectionId);
+    const model = input.model || connection.models[0];
+    if (
+      !connection.enabled ||
+      connection.adapterId !== "codex" ||
+      !model ||
+      !connection.models.includes(model)
+    )
+      throw new Error("CODEX_IMAGE_CONNECTION_DISABLED");
+    const jobPath = join(
+      this.store.root,
+      "connection-jobs",
+      `${randomUUID()}.json`,
+    );
+    let trace = {
+      connectionId: connection.id,
+      model,
+      sessionId: context.sessionId,
+      toolCallId: context.toolCallId ?? "",
+      phase: "preparing",
+      threadId: "",
+      turnId: "",
+      detail: "",
+      updatedAt: new Date().toISOString(),
+    };
+    const progress = async (
+      phase: string,
+      threadId: string,
+      turnId: string,
+      detail?: string,
+    ) => {
+      trace = {
+        ...trace,
+        phase,
+        threadId,
+        turnId,
+        detail: detail ?? trace.detail,
+        updatedAt: new Date().toISOString(),
+      };
+      await writeJson(jobPath, trace);
+    };
+    await progress("preparing", "", "");
+    try {
+      const result = await runConnectionTask(
+        input,
+        context,
+        async (references) =>
+          this.adapter("codex").runtime(
+            connection,
+            {
+              projectId: context.projectId ?? "",
+              sessionId:
+                context.sessionId as import("@pal/contracts").SessionId,
+              content: input.content,
+              selection: {
+                profileId: connection.id,
+                model,
+                reasoningEffort: "medium",
+              },
+            },
+            {
+              imageTask: { references, progress },
+              load: async () => undefined,
+              save: async () => {},
+              approve: async () => false,
+              approvalMode: () => "ask",
+            },
+          ),
+        attachment,
+        owner,
+      );
+      await progress("completed", trace.threadId, trace.turnId);
+      return result;
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Codex CLI request failed";
+      const previous = trace.detail;
+      const phase = trace.phase;
+      await progress(
+        context.signal.aborted ? "cancelled" : "failed",
+        trace.threadId,
+        trace.turnId,
+        message.slice(0, 1000),
+      );
+      throw new Error(
+        `${message}\nCodex 阶段: ${phase}; 任务: ${trace.threadId || "尚未创建"}${previous ? `; CLI 错误: ${previous}` : ""}`,
+      );
+    }
+  }
+}

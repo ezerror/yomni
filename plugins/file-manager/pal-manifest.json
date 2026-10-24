@@ -1,0 +1,621 @@
+{
+  "title": "File Manager",
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
+  "activationScope": "scoped",
+  "author": "PAL",
+  "category": "files",
+  "icon": "folder",
+  "locales": {
+    "zh-CN": {
+      "name": "文件管理器",
+      "description": "在层级侧边栏中浏览、预览和编辑项目文件。"
+    }
+  },
+  "requiresHost": {
+    "pal.plugin.providers.approval": 1,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.command.execute": 1,
+    "pal.extension.ui.panel": 1,
+    "pal.plugin.slots": 1,
+    "pal.plugin.hostPanel": 1,
+    "pal.plugin.hostPanel.workspace": 1,
+    "pal.plugin.declarations": 1,
+    "pal.plugin.files.commands": 7,
+    "pal.plugin.providers": 1,
+    "pal.plugin.process.commands": 2
+  },
+  "hostRenderers": {
+    "manager": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.file-manager.list",
+          "title": "list",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.search",
+          "title": "search",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.watch",
+          "title": "Watch file changes",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.sync",
+          "title": "Check open file versions",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "paths": {
+                "type": "array",
+                "maxItems": 256,
+                "items": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              }
+            },
+            "required": [
+              "paths"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.read",
+          "title": "read",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.save",
+          "title": "save",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 10485760
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path",
+              "content",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.create",
+          "title": "create",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "directory"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.rename",
+          "title": "rename",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "target": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path",
+              "target"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.delete",
+          "title": "delete",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.open",
+          "title": "open",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "opener": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "path",
+              "opener"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.reveal",
+          "title": "Open in File Manager",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "column": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "endLine": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "endColumn": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.git-status",
+          "title": "读取文件 Git 状态",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.follow-link",
+          "title": "Open linked file",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "href": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "multiple": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "href",
+              "multiple"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.default-application",
+          "title": "Default application",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.file-manager.context-action",
+          "title": "File context action",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write",
+            "pal.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "action"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "action": {
+                "enum": [
+                  "paths",
+                  "applications",
+                  "open-with",
+                  "choose-app",
+                  "reveal",
+                  "terminal",
+                  "chat",
+                  "paste"
+                ]
+              },
+              "application": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "target": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "move": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.file-manager.save-as",
+          "title": "Save file as",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "version"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 10485760
+              }
+            }
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.file-manager.ui.file.menu",
+          "version": 1,
+          "kind": {
+            "id": "pal.ui.file.menu",
+            "version": 1
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.file-manager.panel",
+          "slot": "pal.ui.panel",
+          "description": "右侧文件树、文本编辑与图片预览；普通打开跟随项目，引用保持原目标"
+        }
+      ],
+      "providers": [
+        {
+          "id": "pal.file-manager.panel",
+          "capability": "pal.files.open",
+          "version": 1,
+          "title": "File Manager",
+          "command": "pal.file-manager.reveal"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "pal.fs.read",
+          "reason": "读取授权范围内的目录、文件和内容版本，监听文件变化"
+        },
+        {
+          "id": "pal.fs.write",
+          "reason": "创建、保存、重命名和删除授权范围内的文件"
+        },
+        {
+          "id": "pal.process.start",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "pal.process.read",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "pal.process.release",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "pal.files.open",
+          "reason": "Markdown 本地链接交给默认文件打开提供者"
+        },
+        {
+          "id": "pal.host.browser.open",
+          "reason": "Markdown 网页链接交给默认浏览器提供者",
+          "optional": true
+        },
+        {
+          "id": "pal.terminal.open",
+          "optional": true,
+          "reason": "在选中文件所在目录打开集成终端"
+        },
+        {
+          "id": "pal.files.add-to-chat",
+          "reason": "将选中的文件引用添加到当前聊天草稿"
+        },
+        {
+          "id": "pal.files.save-as",
+          "reason": "Save a file to a destination selected in the system save dialog"
+        },
+        {
+          "id": "pal.dialog.alert",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.dialog.confirm",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.dialog.prompt",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.host.interaction.close",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.host.interaction.list",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.host.interaction.respond",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.host.interaction.action",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.toast.show",
+          "reason": "保存文件成功后显示短暂反馈"
+        },
+        {
+          "id": "pal.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "promptSections": [
+    {
+      "id": "pal.file-manager.file-references",
+      "description": "正文文件引用格式约定",
+      "mode": "static",
+      "text": "在正文中引用真实文件时，优先使用可点击的 Markdown 命名链接：[简短文件名或准确描述](绝对路径)。引用具体代码或规则且已核实位置时，可在目标路径内附上一基行号，例如 [仓库规则](D:/project/AGENTS.md:150)；不要编造路径或行号，不提供行号范围。含空格的路径使用尖括号包裹，例如 [项目说明](<D:/My Project/README.md:3>)。不要用反引号包裹整个链接，也不要在链接标签或目标内放反引号；文件链接不使用 file://、vscode:// 或 https:// URI。正文保留简短准确的名称，不手动添加文件图标或行号标签，界面会自动展示；不要为一两个文件制作路径表格或重复罗列同一个文件。分支名、命令、变量和确需逐字说明的路径仍用行内代码，不把它们当成文件链接；只有需要展示图片时使用 ![描述](图片绝对路径)。用户明确要求原始路径、纯文本、代码或特定格式时遵循用户要求。"
+    }
+  ]
+}

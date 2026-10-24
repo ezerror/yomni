@@ -1,0 +1,15 @@
+import { publicDialogStyles } from "@pal/ui/public-dialog-styles";
+import { i18n } from "../../i18n";
+import { useEffect } from "react";
+import { mountPublicInteractions } from "@pal/plugin-sdk/public-interaction-view";
+export function PublicInteractions() {
+  useEffect(
+    () =>
+      mountPublicInteractions(window.pal.publicHost, document.body, {
+        dialogStyles: publicDialogStyles,
+        locale: () => i18n.language,
+      }),
+    [],
+  );
+  return null;
+}

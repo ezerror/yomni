@@ -1,15 +1,15 @@
-import { inspectInstaller } from "../modera-app/core/tools/distribution/installer-inventory.mjs";
-import { selectBundledPlugins } from "../modera-app/core/tools/distribution/bundled-product.mjs";
+import { inspectInstaller } from "../apps/desktop/tools/distribution/installer-inventory.mjs";
+import { selectBundledPlugins } from "../apps/desktop/tools/distribution/bundled-product.mjs";
+import { bundledSkillCatalog } from "./bundled-plugins.mjs";
 import { createHash } from "node:crypto";
 import { readFile, mkdir, cp, writeFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { join, resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const host = join(root, "modera-app");
+const host = join(root, "apps/desktop");
 const exec = promisify(execFile);
 const require = createRequire(join(host, "package.json"));
 export function releaseNotes(text, version) {
@@ -45,13 +45,10 @@ export async function releaseApi() {
   await mkdir(join(host, "artifacts/app-release-api"), { recursive: true });
   await require("esbuild").build({
     entryPoints: {
-      "app-release": join(
-        host,
-        "core/apps/desktop/src/main/updates/app-release.ts",
-      ),
+      "app-release": join(host, "src/main/updates/app-release.ts"),
       "host-capabilities": join(
         host,
-        "core/packages/contracts/src/host-capabilities.ts",
+        "../../packages/contracts/src/host-capabilities.ts",
       ),
     },
     outdir: join(host, "artifacts/app-release-api"),
@@ -75,7 +72,7 @@ export async function createReleaseMetadata({
   expectedLock,
   publishedAt = new Date().toISOString(),
 }) {
-  const filename = `Modera-Setup-${version}-x64.exe`;
+  const filename = `PAL-Setup-${version}-x64.exe`;
   if (basename(installer) !== filename)
     throw new Error("Installer filename/version mismatch");
   const bytes = await readFile(installer);
@@ -88,7 +85,7 @@ export async function createReleaseMetadata({
   const api = await releaseApi();
   return api.parseAppRelease({
     format: 1,
-    repository: "modera-ai/modera-releases",
+    repository: "ezerror/pal",
     channel: "stable",
     version,
     publishedAt,
@@ -99,7 +96,7 @@ export async function createReleaseMetadata({
       {
         platform: "win32-x64",
         filename,
-        url: `https://github.com/modera-ai/modera-releases/releases/download/v${version}/${filename}`,
+        url: `https://github.com/ezerror/pal/releases/download/v${version}/${filename}`,
         sha256: createHash("sha256").update(bytes).digest("hex"),
         bytes: bytes.length,
       },
@@ -150,12 +147,8 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       windowsHide: true,
     })
   ).stdout.trim();
-  const gh =
-    process.env.MODERA_GH_COMMAND ||
-    (existsSync(resolve(root, "../tools/gh.exe"))
-      ? resolve(root, "../tools/gh.exe")
-      : "gh");
-  let distributionBranch = "main";
+  const gh = process.env.PAL_GH_COMMAND || "gh";
+  const distributionTarget = source;
   if (publish) {
     if (dirty)
       throw new Error(
@@ -172,7 +165,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       })
     ).stdout.trim();
     if (
-      !/^(https:\/\/github\.com\/|git@github\.com:)modera-ai\/modera(?:\.git)?$/.test(
+      !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/pal(?:\.git)?$/.test(
         origin,
       )
     )
@@ -181,11 +174,9 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     try {
       const latest = JSON.parse(
         (
-          await exec(
-            gh,
-            ["api", "repos/modera-ai/modera-releases/releases/latest"],
-            { windowsHide: true },
-          )
+          await exec(gh, ["api", "repos/ezerror/pal/releases/latest"], {
+            windowsHide: true,
+          })
         ).stdout,
       );
       if (
@@ -205,11 +196,9 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ).stdout.trim();
     const remote = JSON.parse(
       (
-        await exec(
-          gh,
-          ["api", `repos/modera-ai/modera/git/ref/heads/${branch}`],
-          { windowsHide: true },
-        )
+        await exec(gh, ["api", `repos/ezerror/pal/git/ref/heads/${branch}`], {
+          windowsHide: true,
+        })
       ).stdout,
     ).object.sha;
     if (source !== remote)
@@ -220,7 +209,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ? await readFile(resolve(noteFile), "utf8")
     : releaseNotes(
         await readFile(
-          resolve(root, "../modera-docs/releases/modera/RELEASE_NOTES_ZH.md"),
+          resolve(root, "docs/releases/pal/RELEASE_NOTES_ZH.md"),
           "utf8",
         ),
         version,
@@ -240,7 +229,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     else await run(root, "run", "check:release");
     await run(root, "run", "package:desktop");
     const products = (await readdir(join(host, "release")))
-      .filter((name) => name.startsWith("modera-") && !before.has(name))
+      .filter((name) => name.startsWith("pal-") && !before.has(name))
       .sort()
       .reverse();
     let product;
@@ -269,18 +258,22 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       host,
       "release",
       outputs[0],
-      `Modera-Setup-${version}-x64.exe`,
+      `PAL-Setup-${version}-x64.exe`,
     );
   }
   installer = resolve(installer);
   const lock = JSON.parse(
-    await readFile(join(host, "core/plugin-packages/lock.json"), "utf8"),
+    await readFile(join(host, "plugin-packages/lock.json"), "utf8"),
   );
   const { parse } = require("yaml");
   const config = parse(
-    await readFile(join(host, "core/config/default.yml"), "utf8"),
+    await readFile(join(host, "config/default.yml"), "utf8"),
   );
-  const expectedLock = selectBundledPlugins(lock, config);
+  const expectedLock = selectBundledPlugins(
+    lock,
+    config,
+    (await bundledSkillCatalog()).map((skill) => skill.id),
+  );
   const selected = expectedLock.plugins;
   const metadata = await createReleaseMetadata({
     installer,
@@ -308,7 +301,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
           id: item.id,
           source: item.source,
         })),
-        repository: "modera-ai/modera-releases",
+        repository: "ezerror/pal",
       },
       null,
       2,
@@ -328,57 +321,6 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       throw new Error(
         "Source changed during the release build; local output was preserved, nothing was published",
       );
-    let distribution;
-    try {
-      distribution = JSON.parse(
-        (
-          await exec(gh, ["api", "repos/modera-ai/modera-releases"], {
-            windowsHide: true,
-          })
-        ).stdout,
-      );
-    } catch (error) {
-      if (!String(error.stderr).includes("404")) throw error;
-      await exec(
-        gh,
-        [
-          "repo",
-          "create",
-          "modera-ai/modera-releases",
-          "--public",
-          "--description",
-          "Official Modera desktop installers and update metadata",
-        ],
-        { windowsHide: true },
-      );
-      await exec(
-        gh,
-        [
-          "api",
-          "repos/modera-ai/modera-releases/contents/.gitkeep",
-          "--method",
-          "PUT",
-          "-f",
-          "message=chore: initialize distribution repository",
-          "-f",
-          "content=",
-        ],
-        { windowsHide: true },
-      );
-      distribution = JSON.parse(
-        (
-          await exec(gh, ["api", "repos/modera-ai/modera-releases"], {
-            windowsHide: true,
-          })
-        ).stdout,
-      );
-    }
-    if (distribution.private)
-      throw new Error(
-        "The distribution repository must be public for anonymous client updates",
-      );
-    distributionBranch = distribution.default_branch;
-
     await exec(
       gh,
       [
@@ -389,11 +331,11 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         join(output, "app-release.json"),
         join(output, "provenance.json"),
         "--repo",
-        "modera-ai/modera-releases",
+        "ezerror/pal",
         "--target",
-        distributionBranch,
+        distributionTarget,
         "--title",
-        `Modera v${version}`,
+        `PAL v${version}`,
         "--notes-file",
         join(output, "release-notes.md"),
         "--draft",
@@ -403,15 +345,14 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     const published = releaseDraft(
       JSON.parse(
         (
-          await exec(
-            gh,
-            ["api", "repos/modera-ai/modera-releases/releases?per_page=100"],
-            { windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
-          )
+          await exec(gh, ["api", "repos/ezerror/pal/releases?per_page=100"], {
+            windowsHide: true,
+            maxBuffer: 4 * 1024 * 1024,
+          })
         ).stdout,
       ),
       `v${version}`,
-      distributionBranch,
+      distributionTarget,
     );
     const asset = published.assets.find(
       (item) => item.name === metadata.assets[0].filename,
@@ -439,7 +380,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         "edit",
         `v${version}`,
         "--repo",
-        "modera-ai/modera-releases",
+        "ezerror/pal",
         "--draft=false",
         "--latest",
       ],

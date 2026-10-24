@@ -1,0 +1,664 @@
+:root {
+  color-scheme: light dark;
+  --review-page: var(--mu-page, #fff);
+  --review-card: var(--mu-card, #f8f9fb);
+  --review-ink: var(--mu-ink, #242831);
+  --review-muted: var(--mu-muted, #747b87);
+  --review-line: var(--mu-line, #e3e6eb);
+  --review-soft: var(--mu-soft, #f0f3f7);
+  --review-accent: var(--mu-accent, #6d64cd);
+  font:
+    12px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei UI",
+    sans-serif;
+  color: var(--review-ink);
+  background: var(--review-page);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:hover:not(:disabled),
+button[aria-pressed="true"] {
+  background: var(--review-soft);
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--review-accent);
+  outline-offset: 1px;
+}
+svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+button svg {
+  vertical-align: middle;
+}
+.review-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.review-toolbar {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--review-line);
+  flex-wrap: wrap;
+}
+.review-heading,
+.review-tools,
+.review-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review-heading strong {
+  font-weight: 600;
+}
+.review-heading small {
+  color: var(--review-muted);
+}
+.added {
+  color: #248354;
+}
+.removed {
+  color: #c34e54;
+}
+[data-theme="dark"] .added {
+  color: #6bc798;
+}
+[data-theme="dark"] .removed {
+  color: #ec8990;
+}
+.review-total {
+  gap: 4px;
+  font:
+    13px ui-monospace,
+    Consolas,
+    monospace;
+  white-space: nowrap;
+}
+.review-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-layout.with-tree {
+  grid-template-columns: minmax(0, 1fr) min(
+      var(--review-navigation-width, 240px),
+      50%
+    );
+}
+.review-main {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.review-section {
+  flex: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--review-line);
+}
+.review-section .review-diff {
+  min-height: 90px;
+}
+.review-path-directory {
+  color: var(--review-muted);
+}
+.review-branch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--review-line);
+}
+.review-preview {
+  width: 100%;
+  height: 420px;
+  border: 0;
+  background: white;
+}
+.review-rendered {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-rendered.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.review-rendered > :nth-child(2) {
+  border-left: 1px solid var(--review-line);
+}
+.review-markdown {
+  padding: 16px 20px;
+  overflow: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--review-page);
+  color: var(--review-ink);
+}
+.review-markdown > :first-child {
+  margin-top: 0;
+}
+.review-markdown h1,
+.review-markdown h2 {
+  border-bottom: 1px solid var(--review-line);
+  padding-bottom: 6px;
+}
+.review-markdown pre {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--review-soft);
+  overflow: auto;
+}
+.review-markdown code {
+  font-family: ui-monospace, Consolas, monospace;
+}
+.review-markdown :not(pre) > code {
+  background: var(--review-soft);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.review-markdown table {
+  border-collapse: collapse;
+  display: block;
+  overflow: auto;
+}
+.review-markdown th,
+.review-markdown td {
+  border: 1px solid var(--review-line);
+  padding: 6px 10px;
+}
+.review-markdown blockquote {
+  border-left: 3px solid var(--review-line);
+  padding-left: 12px;
+  color: var(--review-muted);
+  margin-left: 0;
+}
+.review-preview-link {
+  color: var(--review-accent);
+}
+.review-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+.review-file-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--review-line);
+}
+.review-file-heading > span:first-of-type {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-file-heading > .review-total {
+  margin-inline-start: auto;
+}
+.review-file-heading button {
+  padding: 4px;
+}
+.review-status {
+  font-size: 10px;
+  color: var(--review-muted);
+  white-space: nowrap;
+}
+.review-columns {
+  display: flex;
+  background: var(--review-card);
+  border-bottom: 1px solid var(--review-line);
+  color: var(--review-muted);
+  font-size: 11px;
+}
+.review-columns span {
+  flex: 1;
+  padding: 5px 12px;
+}
+.review-columns span + span {
+  border-left: 1px solid var(--review-line);
+}
+.review-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.review-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-top: 1px solid var(--review-line);
+  color: var(--review-muted);
+  font-size: 11px;
+}
+.review-pagination button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+}
+.review-files {
+  min-width: 0;
+  overflow: auto;
+  border-left: 1px solid var(--review-line);
+  padding: 8px 4px;
+}
+.review-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 8px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--review-line);
+  border-radius: 7px;
+  color: var(--review-muted);
+}
+.review-search input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.code-icon {
+  color: #8b78c9;
+}
+.json-icon,
+.package-icon {
+  color: #b58b4a;
+}
+.text-icon {
+  color: #5a9bcb;
+}
+.folder-icon {
+  color: var(--review-muted);
+}
+.review-empty {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--review-muted);
+}
+.review-empty > svg {
+  width: 28px;
+  height: 28px;
+  opacity: 0.5;
+}
+.review-notice {
+  padding: 8px 12px;
+  margin: 0;
+  color: var(--review-muted);
+  border-bottom: 1px solid var(--review-line);
+  overflow-wrap: anywhere;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 480px) {
+  .review-layout.with-tree {
+    grid-template-columns: minmax(0, 1fr) 160px;
+  }
+  .review-heading small,
+  .review-status {
+    display: none;
+  }
+}
+
+.review-image-preview {
+  display: grid;
+  min-height: 180px;
+}
+.review-image-preview.split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.review-image-preview > div {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+.review-image-preview > div + div {
+  border-left: 1px solid var(--review-line);
+}
+.review-image-preview img {
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+/* A continuous overview scroll; only the selected-file mode owns a code viewport. */
+.review-overview .review-section .review-diff {
+  max-height: none;
+  overflow: visible;
+}
+.review-single .review-main {
+  overflow: auto;
+}
+.review-single .review-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.review-single .review-section .review-diff {
+  max-height: none;
+  min-height: 0;
+}
+.review-toolbar {
+  padding: 7px 12px;
+}
+.review-columns {
+  color: var(--review-muted);
+  font-size: 11px;
+}
+
+.review-files {
+  position: relative;
+}
+.review-navigation-resize {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 8px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.review-navigation-resize:hover,
+.review-navigation-resize:focus-visible {
+  background: color-mix(in srgb, var(--review-accent) 35%, transparent);
+  outline: none;
+}
+
+/* Two compact control islands, leaving the document as the main surface. */
+.review-toolbar {
+  min-height: 54px;
+  padding: 8px 10px;
+  background: var(--review-page);
+}
+.review-heading {
+  min-height: 34px;
+  padding: 3px 8px;
+  border: 1px solid var(--review-line);
+  border-radius: 999px;
+  background: var(--review-page);
+  box-shadow: 0 2px 8px #00000005;
+}
+.review-heading {
+  gap: 8px;
+  font-size: 12px;
+}
+.review-heading strong {
+  font-weight: 400;
+}
+.review-file-heading {
+  min-height: 36px;
+  padding: 6px 4px 6px 12px;
+}
+
+.review-tool-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--review-line);
+}
+
+/* Review-only sizing: do not change the shared file navigation component. */
+.review-app {
+  font-size: 13px;
+}
+.review-heading {
+  font-size: 13px;
+}
+.review-toolbar {
+  height: 48px;
+  min-height: 48px;
+  flex: 0 0 48px;
+  padding: 6px 8px;
+  flex-wrap: nowrap;
+}
+.review-heading {
+  height: 32px;
+  min-height: 32px;
+  padding-block: 2px;
+  box-shadow: none;
+}
+.review-heading {
+  gap: 6px;
+  /* Match the 2px vertical inset; the hover radius stays concentric with the shell. */
+  padding-inline: 2px 8px;
+}
+.review-app svg {
+  width: 16px;
+  height: 16px;
+}
+.review-file-heading {
+  gap: 8px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.review-file-collapse {
+  opacity: 0;
+  width: 24px;
+  height: 24px;
+}
+.review-file-heading:hover .review-file-collapse,
+.review-file-heading .review-file-collapse:focus-visible {
+  opacity: 1;
+}
+.review-files {
+  padding: 6px;
+}
+
+/* Icon buttons own their alignment instead of relying on the inline SVG baseline. */
+.review-file-heading > svg {
+  display: block;
+}
+.review-file-heading > button {
+  width: 24px;
+  height: 24px;
+}
+.review-file-heading > span {
+  line-height: 20px;
+}
+.review-file-heading button svg,
+.review-tools svg {
+  display: block;
+}
+
+/* Whole-file additions/deletions share one continuous gutter and code surface. */
+.review-app {
+  --review-inserted: #e6f4e8;
+  --review-deleted: #ffebe9;
+}
+.review-app[data-theme="dark"] {
+  --review-inserted: #183526;
+  --review-deleted: #432525;
+}
+
+/* Shared Menu owns popup rows, checks, submenus and dismissal. Only triggers are local. */
+.review-scope-menu > .mu-menu-trigger,
+.review-branch-menu > .mu-menu-trigger {
+  position: static;
+  opacity: 1;
+  transform: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+  width: auto;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+}
+.review-scope-menu,
+.review-branch-menu {
+  flex: none;
+}
+.review-scope-menu > .mu-menu-trigger:hover,
+.review-scope-menu > .mu-menu-trigger[aria-expanded="true"] {
+  background: var(--review-soft);
+}
+.review-branch-menu > .mu-menu-trigger {
+  width: auto;
+  min-height: 28px;
+  padding: 0 8px;
+}
+.review-branch-search {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--review-line);
+  border-radius: 7px;
+  background: transparent;
+}
+.review-app[data-theme="light"] {
+  color-scheme: light;
+}
+.review-app[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+.review-file-heading.collapsible {
+  cursor: pointer;
+}
+.review-file-heading .review-file-collapse:hover,
+.review-file-heading .review-file-collapse:active {
+  background: transparent;
+}
+
+/* Diffs owns code layout, gutters, highlights and hunk expansion inside its ShadowRoot. */
+.review-diff > diffs-container {
+  display: block;
+  min-width: 0;
+}
+.review-files {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.review-files .review-search {
+  flex: none;
+}
+.review-files .mu-pierre-file-tree {
+  flex: 1;
+  min-height: 0;
+}
+.review-source-fallback {
+  display: grid;
+  min-width: 0;
+}
+.review-source-fallback.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.review-source-fallback > * {
+  min-width: 0;
+}
+
+.review-main-content {
+  min-width: 0;
+}
+
+.review-viewports {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.review-retained {
+  position: absolute;
+  inset: 0;
+}
+.review-retained > .review-layout {
+  height: 100%;
+}
+
+.review-hover-preview {
+  max-height: min(400px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--mu-ink);
+  background: var(--mu-page);
+}
+.review-hover-preview > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--review-line);
+  background: var(--review-card);
+  font-size: 13px;
+}
+.review-hover-path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-hover-counts {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  font:
+    12px ui-monospace,
+    Consolas,
+    monospace;
+}
+.review-hover-added {
+  color: light-dark(#248354, #6bc798);
+}
+.review-hover-removed {
+  color: light-dark(#c34e54, #ec8990);
+}
+.review-hover-body {
+  flex: 1;
+  min-height: 0;
+  max-height: min(360px, calc(100vh - 76px));
+  overflow: auto;
+}
+.review-hover-body > p {
+  padding: 12px;
+  color: var(--review-muted);
+}

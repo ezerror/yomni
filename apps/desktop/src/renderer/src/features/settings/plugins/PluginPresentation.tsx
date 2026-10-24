@@ -1,0 +1,200 @@
+import type { ReactNode } from "react";
+import type {
+  PluginManifest,
+  PluginStatus,
+  ToolDefinition,
+  SkillDefinition,
+} from "@pal/contracts";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, FileText } from "@pal/ui/icons";
+import { ToolIcon } from "../../chat/ToolIcon";
+import { ExtensionIcon } from "./ExtensionVisuals";
+import { PluginCapabilities } from "./PluginCapabilities";
+import { PluginAccessCatalog } from "./PluginAccessCatalog";
+import { ExtensionPoints } from "./ExtensionPoints";
+import { Button } from "@pal/ui";
+
+export function PluginPresentation({
+  manifest,
+  onBack,
+  backLabel,
+  actions,
+  installed,
+  status,
+}: {
+  manifest: PluginManifest;
+  onBack(): void;
+  backLabel?: string;
+  actions?: ReactNode;
+  installed?: readonly PluginStatus[] | undefined;
+  status?: PluginStatus | undefined;
+}) {
+  const { t } = useTranslation("core");
+  return (
+    <>
+      <Button variant="quiet" className="extension-back" onClick={onBack}>
+        <ArrowLeft size={16} />
+        {backLabel ?? t("extensions.back")}
+      </Button>
+      <ExtensionIcon
+        icon={manifest.icon}
+        kind={manifest.kind === "skill" ? "skill" : "plugin"}
+        large
+        bare={Boolean(manifest.icon?.startsWith("data:image/"))}
+      />
+      <header className="extension-detail-heading">
+        <div>
+          <h1>{manifest.name}</h1>
+          <p>{manifest.description}</p>
+        </div>
+        <div className="plugin-detail-actions">{actions}</div>
+      </header>
+      {manifest.banner && (
+        <img
+          className="plugin-banner"
+          src={manifest.banner}
+          alt={manifest.name}
+        />
+      )}
+      <ExtensionPoints manifest={manifest} />
+      <PluginAccessCatalog
+        manifest={manifest}
+        installed={installed}
+        status={status}
+      />
+      <details className="plugin-technical-declarations">
+        <summary>
+          {t("plugins.technicalDeclarations", { defaultValue: "技术声明" })}
+        </summary>
+        <PluginCapabilities manifest={manifest} />
+      </details>
+    </>
+  );
+}
+
+export function PluginInformation({
+  manifest,
+  tools = manifest.tools ?? [],
+  skills = manifest.skills ?? [],
+  source,
+}: {
+  manifest: PluginManifest;
+  tools?: readonly ToolDefinition[];
+  skills?: readonly SkillDefinition[];
+  source?: string;
+}) {
+  const { t } = useTranslation("core");
+  return (
+    <>
+      <section>
+        <h2>
+          SKILL <small>{skills.length}</small>
+        </h2>
+        {skills.length ? (
+          skills.map((entry) => (
+            <div className="capability-row" key={entry.id}>
+              <FileText size={19} />
+              <div>
+                <strong>{entry.name}</strong>
+                <p>{entry.description}</p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="extension-empty">{t("extensions.noSkills")}</p>
+        )}
+      </section>
+      <section>
+        <h2>
+          TOOL <small>{tools.length}</small>
+        </h2>
+        {tools.length ? (
+          tools.map((tool) => (
+            <details className="capability-row tool-capability" key={tool.id}>
+              <summary>
+                <ToolIcon name={tool.presentation?.icon} size={17} />
+                <div>
+                  <strong>{tool.title}</strong>
+                  <small>{tool.id}</small>
+                </div>
+              </summary>
+              <p>{tool.description}</p>
+              <pre>{JSON.stringify(tool.inputSchema, null, 2)}</pre>
+            </details>
+          ))
+        ) : (
+          <p className="extension-empty">{t("extensions.noTools")}</p>
+        )}
+      </section>
+      <section>
+        <h2>{t("extensions.information")}</h2>
+        {manifest.declarations && (
+          <>
+            <h3>提供的能力</h3>
+            <ul>
+              {manifest.declarations.provides?.capabilities?.map(
+                (capability) => (
+                  <li key={`${capability.id}@${capability.version}`}>
+                    {capability.title} · v{capability.version}
+                  </li>
+                ),
+              )}
+              {manifest.declarations.provides?.providers?.map((provider) => (
+                <li key={provider.id}>
+                  {provider.title} · {provider.capability} v{provider.version}
+                </li>
+              ))}
+              {manifest.declarations.provides?.commands?.map((command) => (
+                <li key={command.id}>
+                  {command.title} · <code>{command.id}</code>
+                </li>
+              ))}
+              {manifest.declarations.provides?.ui?.map((ui) => (
+                <li key={ui.id}>
+                  {ui.description ?? ui.id} · {ui.slot}
+                </li>
+              ))}
+              {manifest.declarations.provides?.slots?.map((slot) => (
+                <li key={slot.id}>
+                  插槽 <code>{slot.id}</code> · {slot.kind.id}
+                </li>
+              ))}
+            </ul>
+            <h3>使用的能力</h3>
+            <ul>
+              {manifest.declarations.consumes?.capabilities?.map(
+                (capability) => (
+                  <li key={`${capability.id}@${capability.version}`}>
+                    <code>{capability.id}</code> · v{capability.version} ·{" "}
+                    {capability.reason}
+                  </li>
+                ),
+              )}
+              {manifest.declarations.consumes?.commands?.map((command) => (
+                <li key={command.id}>
+                  <code>{command.id}</code> · {command.reason}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <dl className="extension-metadata">
+          <dt>ID</dt>
+          <dd>{manifest.id}</dd>
+          <dt>{t("extensions.author")}</dt>
+          <dd>{manifest.author ?? "—"}</dd>
+          <dt>{t("extensions.version")}</dt>
+          <dd>{manifest.version}</dd>
+          {source && (
+            <>
+              <dt>{t("extensions.source")}</dt>
+              <dd>{source}</dd>
+            </>
+          )}
+          <dt>{t("extensions.permissions")}</dt>
+          <dd>{manifest.permissions.join(", ") || "—"}</dd>
+        </dl>
+      </section>
+    </>
+  );
+}

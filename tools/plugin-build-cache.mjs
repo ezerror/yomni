@@ -1,4 +1,4 @@
-import { readPluginDescription } from "../modera-app/core/packages/plugin-build/dist/package-description.mjs";
+import { readPluginDescription } from "../packages/plugin-build/dist/package-description.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -43,12 +43,16 @@ async function sourceFiles(directory) {
   return files;
 }
 
-export async function pluginBuildFingerprint(directory) {
+export async function pluginBuildFingerprint(directory, sharedInputs = []) {
   const hash = createHash("sha256");
   for (const file of (await sourceFiles(directory)).sort()) {
     hash.update(file);
     const path = join(directory, file);
     hash.update(existsSync(path) ? await readFile(path) : "<deleted>");
+  }
+  for (const input of sharedInputs) {
+    hash.update(resolve(input));
+    hash.update(await readFile(input));
   }
   return hash.digest("hex");
 }
@@ -84,9 +88,9 @@ export function cachedPluginBuild(directory, fingerprint, outputs, cache) {
   const entry = cache.plugins?.[resolve(directory)];
   return Boolean(
     outputs &&
-    entry?.fingerprint === fingerprint &&
-    entry.outputs?.length &&
-    entry.outputs.every((file) => existsSync(join(directory, file))),
+      entry?.fingerprint === fingerprint &&
+      entry.outputs?.length &&
+      entry.outputs.every((file) => existsSync(join(directory, file))),
   );
 }
 

@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import type { AgentEvent, ModelRequest } from "@pal/contracts";
+import { AcpRuntime } from "../src/main/connections/protocols/acp-runtime";
+import type {
+  RuntimePorts,
+  ThreadBinding,
+} from "../src/main/connections/adapter";
+import type {
+  AgentRpc,
+  RpcMessage,
+} from "../src/main/connections/transport/stdio-rpc";
+
+class AcpFixture implements AgentRpc {
+  listeners = new Set<(message: RpcMessage) => void>();
+  calls: Array<{ method: string; params: any }> = [];
+  replies: any[] = [];
+  closed = false;
+  resume = true;
+  permission = false;
+  wait = false;
+  finish: ((result: any) => void) | undefined;
+  emit(message: RpcMessage) {
+    this.listeners.forEach((listener) => listener(message));
+  }
+  async request<T = any>(method: string, params: any): Promise<T> {
+    this.calls.push({ method, params });
+    if (method === "initialize")
+      return {
+        protocolVersion: 1,
+        agentCapabilities: { loadSession: this.resume },
+      } as T;
+    if (method === "session/new") return { sessionId: "remote-session" } as T;
+    if (method === "session/load") this.chunk("old replay");
+    if (method === "session/prompt") {
+      if (this.permission || this.wait)
+        return new Promise((resolve) => {
+          this.finish = resolve;
+          if (this.permission)
+            this.emit({
+              id: 9,
+              method: "session/request_permission",
+              params: {
+                sessionId: "remote-session",
+                toolCall: { title: "write a file" },
+                options: [
+                  { optionId: "yes", kind: "allow_once" },
+                  { optionId: "no", kind: "reject_once" },
+                ],
+              },
+            });
+        });
+      this.chunk("new answer");
+      return { stopReason: "end_turn" } as T;
+    }
+    return {} as T;
+  }
+  chunk(text: string) {
+    this.emit({
+      method: "session/update",
+      params: {
+        sessionId: "remote-session",
+        update: {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text },
+        },
+      },
+    });
+  }
+  notify(method: string, params: unknown) {
+    this.calls.push({ method, params });
+  }
+  reply(id: string | number, result: unknown) {
+    this.replies.push({ id, result });
+    this.finish?.({ stopReason: "end_turn" });
+  }
+  reject() {}
+  subscribe(listener: (message: RpcMessage) => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  close() {
+    this.closed = true;
+    this.finish?.({ stopReason: "cancelled" });
+  }
+}
+const selection = {
+  profileId: "profile",
+  model: "live-model",
+  reasoningEffort: "none" as const,
+};
+function request(signal = new AbortController().signal): ModelRequest {
+  return {
+    sessionId: "chat" as ModelRequest["sessionId"],
+    runId: "run" as ModelRequest["runId"],
+    tools: [],
+    signal,
+    messages: [
+      { id: "old", role: "user", content: "old question", createdAt: "" },
+      { id: "new", role: "user", content: "new question", createdAt: "" },
+    ],
+  };
+}
+function setup(rpc: AcpFixture, binding?: ThreadBinding, allow = false) {
+  const saved: ThreadBinding[] = [];
+  const ports: RuntimePorts = {
+    load: async () => binding,
+    save: async (_, value) => {
+      saved.push(value);
+    },
+    approve: async () => allow,
+  };
+  return { runtime: new AcpRuntime(() => rpc, ports, selection), saved };
+}
+async function collect(runtime: AcpRuntime, input = request()) {
+  const events: AgentEvent[] = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  return events;
+}
+describe("ACP adapter lifecycle", () => {
+  it("resumes without displaying replay, selects model, persists completion", async () => {
+    const rpc = new AcpFixture();
+    const { runtime, saved } = setup(rpc, {
+      threadId: "remote-session",
+      lastMessageId: "old",
+    });
+    const events = await collect(runtime);
+    expect(events).toEqual([
+      { type: "text-delta", text: "new answer" },
+      { type: "completed" },
+    ]);
+    expect(
+      rpc.calls.find((c) => c.method === "session/prompt")?.params.prompt[0]
+        .text,
+    ).toBe("new question");
+    expect(
+      rpc.calls.find((c) => c.method === "session/set_model")?.params.modelId,
+    ).toBe("live-model");
+    expect(saved.map((s) => Boolean(s.pending))).toEqual([true, false]);
+    expect(rpc.closed).toBe(true);
+  });
+  it("uses full conversation when the server cannot load sessions", async () => {
+    const rpc = new AcpFixture();
+    rpc.resume = false;
+    await collect(
+      setup(rpc, { threadId: "old-session", lastMessageId: "old" }).runtime,
+    );
+    expect(rpc.calls.some((c) => c.method === "session/load")).toBe(false);
+    expect(
+      rpc.calls.find((c) => c.method === "session/prompt")?.params.prompt[0]
+        .text,
+    ).toContain("old question");
+  });
+  it.each([true, false])(
+    "returns only the user's one-time permission decision (%s)",
+    async (allow) => {
+      const rpc = new AcpFixture();
+      rpc.permission = true;
+      await collect(setup(rpc, undefined, allow).runtime);
+      expect(rpc.replies[0].result.outcome).toEqual({
+        outcome: "selected",
+        optionId: allow ? "yes" : "no",
+      });
+    },
+  );
+  it("uses the confirmed canvas allow mode for an Agent permission request", async () => {
+    const rpc = new AcpFixture();
+    rpc.permission = true;
+    await collect(setup(rpc, undefined, false).runtime, {
+      ...request(),
+      workspaceGuard: "allow",
+    });
+    expect(rpc.replies[0].result.outcome).toEqual({
+      outcome: "selected",
+      optionId: "yes",
+    });
+  });
+  it("does not replay an unconfirmed turn", async () => {
+    const rpc = new AcpFixture();
+    await expect(
+      collect(
+        setup(rpc, {
+          threadId: "remote-session",
+          lastMessageId: "old",
+          pending: true,
+        }).runtime,
+      ),
+    ).rejects.toThrow("unconfirmed");
+    expect(rpc.calls.some((c) => c.method === "session/prompt")).toBe(false);
+    expect(rpc.closed).toBe(true);
+  });
+  it("cancels a waiting prompt and releases the connection", async () => {
+    const rpc = new AcpFixture();
+    rpc.wait = true;
+    const controller = new AbortController();
+    const promise = collect(setup(rpc).runtime, request(controller.signal));
+    const rejected = expect(promise).rejects.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort();
+    await rejected;
+    expect(rpc.calls.some((c) => c.method === "session/cancel")).toBe(true);
+    expect(rpc.closed).toBe(true);
+  });
+});

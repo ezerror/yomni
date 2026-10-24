@@ -1,5 +1,8 @@
-import type { PluginInstallationRuntime } from "../modera-app/core/apps/desktop/src/main/plugins/packages/offline-installation";
+import type { PluginInstallationRuntime } from "../apps/desktop/src/main/plugins/packages/offline-installation";
 export const packageRoot: string;
+export function bundledSkillCatalog(
+  directory?: string,
+): Promise<{ id: string; path: string }[]>;
 export function inventoryRuntime(
   lock: { plugins: PluginInstallationRuntime[] },
   ids?: readonly string[],
@@ -9,5 +12,5 @@ export function prepareBundledPlugins(
   cache?: string,
 ): Promise<string>;
 export function packageApi(): Promise<
-  typeof import("../modera-app/core/apps/desktop/src/main/plugins/bundled-plugin-packages")
+  typeof import("../apps/desktop/src/main/plugins/bundled-plugin-packages")
 >;
