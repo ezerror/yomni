@@ -18,8 +18,8 @@ export interface PopoverMorphProps {
   className?: string;
   /** Align the popup's start edge with the trigger instead of opening beside it. */
   align?: "start" | "end";
-  /** Position above the trigger using the measured popup height. */
-  placement?: "above-start";
+  /** Position above the trigger using the measured popup size. */
+  placement?: "above-start" | "above-end";
 }
 
 /** A portal that grows from its trigger or a pointer position. */
@@ -47,7 +47,7 @@ export function PopoverMorph({
   useLayoutEffect(() => {
     if (
       !open ||
-      placement !== "above-start" ||
+      !placement ||
       !(anchor instanceof HTMLElement) ||
       !panel.current
     )
@@ -55,9 +55,13 @@ export function PopoverMorph({
     const popup = panel.current;
     const position = () => {
       const bounds = anchor.getBoundingClientRect();
+      const preferredLeft =
+        placement === "above-end"
+          ? bounds.right - popup.offsetWidth
+          : bounds.left;
       const left = Math.max(
         8,
-        Math.min(bounds.left, window.innerWidth - popup.offsetWidth - 8),
+        Math.min(preferredLeft, window.innerWidth - popup.offsetWidth - 8),
       );
       const preferred = bounds.top - popup.offsetHeight - 6;
       const top = Math.max(
@@ -117,19 +121,25 @@ export function PopoverMorph({
   const x =
     (align === "start" ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
   const y = bounds ? bounds.bottom + 6 : (pointer?.y ?? 0);
-  const left =
-    placement === "above-start"
-      ? (measured?.left ?? bounds?.left ?? 8)
-      : Math.max(8, Math.min(x, window.innerWidth - 260));
-  const top =
-    placement === "above-start"
-      ? (measured?.top ?? bounds?.top ?? 8)
-      : Math.max(8, Math.min(y, window.innerHeight - 320));
+  const left = placement
+    ? (measured?.left ?? bounds?.left ?? 8)
+    : Math.max(8, Math.min(x, window.innerWidth - 260));
+  const top = placement
+    ? (measured?.top ?? bounds?.top ?? 8)
+    : Math.max(8, Math.min(y, window.innerHeight - 320));
   const portalHost =
     anchor instanceof HTMLElement
       ? (anchor.closest('[role="dialog"], [role="alertdialog"]') ??
-        anchor.closest(".mu-scope") ?? document.body)
+        anchor.closest(".mu-scope") ??
+        document.body)
       : (document.querySelector(".mu-scope") ?? document.body);
+  const collapsedClip = placement
+    ? placement === "above-end"
+      ? "inset(92% 0 0 92% round 12px)"
+      : "inset(92% 92% 0 0 round 12px)"
+    : align === "start"
+      ? "inset(0 92% 92% 0 round 12px)"
+      : "inset(0 0 92% 92% round 12px)";
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -140,7 +150,13 @@ export function PopoverMorph({
           style={{
             left,
             top,
-            transformOrigin: align === "start" ? "top left" : "top right",
+            transformOrigin: placement
+              ? placement === "above-end"
+                ? "bottom right"
+                : "bottom left"
+              : align === "start"
+                ? "top left"
+                : "top right",
           }}
           initial={
             reduced || intensity === 0
@@ -148,10 +164,7 @@ export function PopoverMorph({
               : {
                   opacity: 0,
                   scale: 1 - offset(0.06),
-                  clipPath:
-                    align === "start"
-                      ? "inset(0 92% 92% 0 round 12px)"
-                      : "inset(0 0 92% 92% round 12px)",
+                  clipPath: collapsedClip,
                 }
           }
           animate={{
@@ -166,10 +179,7 @@ export function PopoverMorph({
               : {
                   opacity: 0,
                   scale: 1 - offset(0.04),
-                  clipPath:
-                    align === "start"
-                      ? "inset(0 92% 92% 0 round 12px)"
-                      : "inset(0 0 92% 92% round 12px)",
+                  clipPath: collapsedClip,
                 }
           }
           transition={{ duration: duration(0.22), ease: [0.2, 0.8, 0.2, 1] }}

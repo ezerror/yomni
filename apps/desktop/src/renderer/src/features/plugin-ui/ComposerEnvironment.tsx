@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, PopoverMorph, Tooltip } from "@pal/ui";
+import { Button, MenuSurface, PopoverMorph, Tooltip } from "@pal/ui";
 import { Settings } from "@pal/ui/icons";
 import type { PluginUiDescriptor, PluginUiView } from "@pal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
@@ -113,16 +113,16 @@ export function ComposerEnvironment({
         open={open}
         onOpenChange={setOpen}
         anchor={anchor.current}
+        placement="above-end"
         className="composer-environment-popover"
       >
-        <div
+        <MenuSurface
           className="composer-environment"
           style={{
             boxSizing: "border-box",
             width: "100%",
             maxHeight: "65vh",
             overflowY: "auto",
-            padding: 12,
           }}
         >
           <strong>
@@ -175,7 +175,7 @@ export function ComposerEnvironment({
               )}
             </section>
           ))}
-        </div>
+        </MenuSurface>
       </PopoverMorph>
     </>
   );

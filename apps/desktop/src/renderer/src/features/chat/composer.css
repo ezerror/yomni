@@ -504,8 +504,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 8px 8px 4px;
-
-
 }
 .attachment-chip {
   display: inline-flex;
@@ -1209,7 +1207,10 @@
 .composer-environment-popover {
   width: 264px;
   max-width: calc(100vw - 16px);
-  translate: -100% calc(-100% - 40px);
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .composer-project-bar {
@@ -1237,16 +1238,16 @@
 }
 .composer-environment > strong {
   display: block;
-  margin-bottom: 6px;
+  margin: 4px 8px 5px;
   color: var(--mu-muted);
   font-size: 11px;
   font-weight: 400;
 }
 .composer-environment .mu-toggle-row {
-  min-height: 32px;
+  min-height: 30px;
   margin: 0;
   border: 0;
-  padding: 6px 8px;
+  padding: 5px 8px;
   background: transparent;
 }
 .composer-environment .mu-toggle-row label {
@@ -1254,7 +1255,7 @@
   font-weight: 400;
 }
 .composer-environment .plugin-view {
-  gap: 4px;
+  gap: 1px;
 }
 
 .composer-environment .mu-switch {
@@ -1354,11 +1355,25 @@
 
 @container prompt-input (max-width: 620px) {
   .approval-mode-menu > summary > span,
-  .approval-mode-menu > summary > svg:last-child { display: none; }
-  .approval-mode-menu > summary { padding-inline: 5px; min-width: 28px; justify-content: center; }
-  .context-usage > button > span { display: none; }
-  .context-usage > button { border-color: transparent; background: transparent; padding-inline: 3px; }
+  .approval-mode-menu > summary > svg:last-child {
+    display: none;
+  }
+  .approval-mode-menu > summary {
+    padding-inline: 5px;
+    min-width: 28px;
+    justify-content: center;
+  }
+  .context-usage > button > span {
+    display: none;
+  }
+  .context-usage > button {
+    border-color: transparent;
+    background: transparent;
+    padding-inline: 3px;
+  }
 }
 @container prompt-input (max-width: 460px) {
-  .composer-mode-chip > span { display: none; }
+  .composer-mode-chip > span {
+    display: none;
+  }
 }

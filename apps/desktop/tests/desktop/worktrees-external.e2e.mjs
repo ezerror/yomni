@@ -149,15 +149,38 @@ try {
     .click();
   await page.getByText("新建工作树", { exact: true }).waitFor();
   await page.waitForTimeout(400);
-  await page.screenshot({
-    path: resolve("artifacts/worktrees-environment.png"),
-  });
+  const triggerBounds = await page
+    .locator(".composer-project-bar")
+    .getByRole("button", { name: "配置本地环境" })
+    .boundingBox();
+  const menuBounds = await page
+    .locator(".composer-environment-popover")
+    .boundingBox();
+  assert.ok(triggerBounds && menuBounds);
+  assert.ok(
+    Math.abs(
+      menuBounds.x + menuBounds.width - triggerBounds.x - triggerBounds.width,
+    ) < 4,
+  );
+  assert.ok(
+    Math.abs(triggerBounds.y - menuBounds.y - menuBounds.height - 6) < 4,
+  );
+  assert.equal(await page.getByText("环境 · 无环境").count(), 0);
   await page
     .locator(".composer-environment")
     .getByText("分支", { exact: true })
     .click();
   await page.getByRole("button", { name: /当前分支/ }).click();
   await page.locator(".composer-environment").getByRole("switch").click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.composer-environment [role="switch"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-environment.png"),
+  });
   await page
     .locator(".composer-project-bar")
     .getByRole("button", { name: "配置本地环境" })
