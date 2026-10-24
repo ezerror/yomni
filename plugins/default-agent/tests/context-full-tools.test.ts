@@ -6,7 +6,7 @@ const pluginManifest = (id: string) => {
   const root =
     process.env.PAL_PLUGINS_DIR ??
     fileURLToPath(new URL("../../", import.meta.url));
-  return readPluginManifest(resolve(root, `pal-${id}`));
+  return readPluginManifest(resolve(root, id));
 };
 
 // A plugin's manifest lives in its package.json.pal and its independent declaration, not in its source: the host

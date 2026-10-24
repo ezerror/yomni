@@ -51,6 +51,18 @@ it("refreshes plugin context per round without persisting it, and binds current 
     tools: [],
     messages: [
       {
+        id: "previous-user",
+        role: "user",
+        content: "earlier question",
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: "previous-assistant",
+        role: "assistant",
+        content: "earlier answer",
+        createdAt: new Date().toISOString(),
+      },
+      {
         id: "user",
         role: "user",
         content: "remember this",
@@ -62,6 +74,9 @@ it("refreshes plugin context per round without persisting it, and binds current 
   }
   expect(snapshots).toHaveLength(2);
   expect(JSON.stringify(snapshots[0])).toContain("unique historical memory");
+  expect(snapshots[0].at(-3)?.id).toBe("previous-assistant");
+  expect(snapshots[0].at(-2)?.id).toBe("plugin-context");
+  expect(snapshots[0].at(-1)?.id).toBe("user");
   expect(JSON.stringify(snapshots[1])).not.toContain(
     "unique historical memory",
   );
