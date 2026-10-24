@@ -125,12 +125,18 @@ export function ComposerEnvironment({
             overflowY: "auto",
           }}
         >
-          <strong>
-            {(items.length === 1 && views[items[0]!.id]?.title) ||
-              (i18n.language.startsWith("zh")
-                ? "配置本地环境"
-                : "Configure local environment")}
-          </strong>
+          {!items.some((item) =>
+            views[item.id]?.children.some(
+              (node) => node.type === "choice-list",
+            ),
+          ) && (
+            <strong>
+              {(items.length === 1 && views[items[0]!.id]?.title) ||
+                (i18n.language.startsWith("zh")
+                  ? "配置本地环境"
+                  : "Configure local environment")}
+            </strong>
+          )}
           {error && <p role="alert">{error}</p>}
           {items.map((item) => (
             <section

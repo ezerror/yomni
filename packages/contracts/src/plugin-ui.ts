@@ -9,6 +9,18 @@ export const PLUGIN_UI_MAX_TRANSPORT_CHARS =
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
   | {
+      type: "choice-list";
+      title: string;
+      backAction: string;
+      searchPlaceholder: string;
+      action: string;
+      selectedValue: string;
+      groups: readonly {
+        label?: string;
+        options: readonly { label: string; value: string; icon?: "branch" }[];
+      }[];
+    }
+  | {
       type: "configuration-link";
       label: string;
       value?: string;

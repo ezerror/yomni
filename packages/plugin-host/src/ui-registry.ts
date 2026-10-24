@@ -14,6 +14,36 @@ const node: z.ZodType<unknown> = z.lazy(() =>
   z.union([
     z
       .object({
+        type: z.literal("choice-list"),
+        title: text,
+        backAction: text,
+        searchPlaceholder: text,
+        action: text,
+        selectedValue: text,
+        groups: z
+          .array(
+            z
+              .object({
+                label: text.optional(),
+                options: z
+                  .array(
+                    z
+                      .object({
+                        label: text,
+                        value: text,
+                        icon: z.literal("branch").optional(),
+                      })
+                      .strict(),
+                  )
+                  .max(500),
+              })
+              .strict(),
+          )
+          .max(20),
+      })
+      .strict(),
+    z
+      .object({
         type: z.literal("configuration-link"),
         label: text,
         value: text.optional(),

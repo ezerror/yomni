@@ -61,23 +61,44 @@ function MenuIcon({ icon }: { icon: unknown }) {
 }
 const MenuIconColumn = createContext(false);
 function hasMenuIcons(children: ReactNode): boolean {
-  return Children.toArray(children).some(child => {
-    if (!isValidElement<{ icon?: ReactNode; children?: ReactNode; items?: readonly MenuItem[] }>(child)) return false;
+  return Children.toArray(children).some((child) => {
+    if (
+      !isValidElement<{
+        icon?: ReactNode;
+        children?: ReactNode;
+        items?: readonly MenuItem[];
+      }>(child)
+    )
+      return false;
     if (child.type === MenuPanel || child.type === MenuSurface) return false;
     if (child.type === MenuAction) return child.props.icon != null;
-    if (child.type === MenuItems) return !!child.props.items?.some(item => item.icon != null);
+    if (child.type === MenuItems)
+      return !!child.props.items?.some((item) => item.icon != null);
     return hasMenuIcons(child.props.children);
   });
 }
-function useMenuIcons(panel: { current: HTMLDivElement | null }, children: ReactNode): boolean {
+function useMenuIcons(
+  panel: { current: HTMLDivElement | null },
+  children: ReactNode,
+): boolean {
   const [icons, setIcons] = useState(() => hasMenuIcons(children));
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
-    const measure = () => setIcons(Array.from(node.querySelectorAll('[data-menu-icon="true"]')).some(icon => icon.closest(".mu-menu-panel,.mu-menu-submenu") === node));
+    const measure = () =>
+      setIcons(
+        Array.from(node.querySelectorAll('[data-menu-icon="true"]')).some(
+          (icon) => icon.closest(".mu-menu-panel,.mu-menu-submenu") === node,
+        ),
+      );
     measure();
     const observer = new MutationObserver(measure);
-    observer.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-menu-icon"] });
+    observer.observe(node, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-menu-icon"],
+    });
     return () => observer.disconnect();
   }, [children]);
   return icons;
@@ -97,24 +118,51 @@ export function MenuPanel({
   return (
     <div
       ref={panel}
-      style={{ "--mu-menu-icon-display": icons ? "inline-flex" : "none" } as CSSProperties}
+      style={
+        {
+          "--mu-menu-icon-display": icons ? "inline-flex" : "none",
+        } as CSSProperties
+      }
       className={cx("mu-menu-panel", className)}
       inert={!present}
       aria-hidden={!present || undefined}
       role={present ? "menu" : undefined}
       aria-label={label}
     >
-      <MenuIconColumn.Provider value={icons}>{children}</MenuIconColumn.Provider>
+      <MenuIconColumn.Provider value={icons}>
+        {children}
+      </MenuIconColumn.Provider>
     </div>
   );
 }
 function MenuIconSlot({ children }: { children?: ReactNode }) {
-  return <span className="mu-menu-icon-slot" data-menu-icon={Children.toArray(children).length > 0 ? "true" : undefined} aria-hidden="true" style={{ display: "var(--mu-menu-icon-display, inline-flex)", alignItems: "center", justifyContent: "center", flex: "0 0 16px", width: 16, minWidth: 16, maxWidth: 16, height: 16 }}>{children}</span>;
+  return (
+    <span
+      className="mu-menu-icon-slot"
+      data-menu-icon={
+        Children.toArray(children).length > 0 ? "true" : undefined
+      }
+      aria-hidden="true"
+      style={{
+        display: "var(--mu-menu-icon-display, inline-flex)",
+        alignItems: "center",
+        justifyContent: "center",
+        flex: "0 0 16px",
+        width: 16,
+        minWidth: 16,
+        maxWidth: 16,
+        height: 16,
+      }}
+    >
+      {children}
+    </span>
+  );
 }
 export function MenuAction({
   children,
   icon,
   shortcut,
+  trailing,
   danger,
   disabled,
   onSelect,
@@ -124,6 +172,7 @@ export function MenuAction({
   children: ReactNode;
   icon?: ReactNode;
   shortcut?: string;
+  trailing?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   onSelect?: () => void;
@@ -144,6 +193,7 @@ export function MenuAction({
         <MenuIconSlot>{icon}</MenuIconSlot>
         <span>{children}</span>
         {shortcut && <kbd>{shortcut}</kbd>}
+        {trailing}
       </button>
     </div>
   );
@@ -204,20 +254,24 @@ function Submenu({
       className="mu-menu-submenu"
       role="menu"
       aria-label={label}
-      style={{
-        "--mu-menu-icon-display": icons ? "inline-flex" : "none",
-        ...position,
-        overflow: scrollable ? "auto" : "visible",
-        ...(width !== undefined
-          ? {
-              width: Math.max(160, width),
-              minWidth: 0,
-              boxSizing: "border-box",
-            }
-          : {}),
-      } as CSSProperties}
+      style={
+        {
+          "--mu-menu-icon-display": icons ? "inline-flex" : "none",
+          ...position,
+          overflow: scrollable ? "auto" : "visible",
+          ...(width !== undefined
+            ? {
+                width: Math.max(160, width),
+                minWidth: 0,
+                boxSizing: "border-box",
+              }
+            : {}),
+        } as CSSProperties
+      }
     >
-      <MenuIconColumn.Provider value={icons}>{children}</MenuIconColumn.Provider>
+      <MenuIconColumn.Provider value={icons}>
+        {children}
+      </MenuIconColumn.Provider>
     </div>
   );
 }
@@ -246,7 +300,9 @@ export function MenuItems({
         ?.focus({ preventScroll: true });
   }, [autoFocus]);
   return (
-    <MenuIconColumn.Provider value={inheritedIcons || items.some(item => item.icon != null)}>
+    <MenuIconColumn.Provider
+      value={inheritedIcons || items.some((item) => item.icon != null)}
+    >
       {items.map((item, index) => (
         <div
           className="mu-menu-entry"
@@ -288,7 +344,9 @@ export function MenuItems({
               }
             }}
           >
-            <MenuIconSlot>{item.icon != null ? <MenuIcon icon={item.icon} /> : null}</MenuIconSlot>
+            <MenuIconSlot>
+              {item.icon != null ? <MenuIcon icon={item.icon} /> : null}
+            </MenuIconSlot>
             <span>{item.label}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.checked && <Check size={15} />}

@@ -54,6 +54,8 @@ await exec("git", [
 await writeFile(join(project, "seed.txt"), "seed\n");
 await exec("git", ["-C", project, "add", "."]);
 await exec("git", ["-C", project, "commit", "-m", "seed"]);
+await exec("git", ["-C", project, "branch", "feature/slash"]);
+await exec("git", ["-C", project, "update-ref", "refs/remotes/origin/main", "HEAD"]);
 const bundled = bundledPluginPath("");
 for (const item of await readdir(bundled, { withFileTypes: true })) {
   if (item.isDirectory() || item.isSymbolicLink())
@@ -170,7 +172,18 @@ try {
     .locator(".composer-environment")
     .getByText("分支", { exact: true })
     .click();
-  await page.getByRole("button", { name: /当前分支/ }).click();
+  const branchPicker = page.locator(".composer-environment .plugin-choice-list");
+  await branchPicker.getByPlaceholder("搜索分支...").fill("origin");
+  assert.equal(await branchPicker.getByRole("button", { name: "main", exact: true }).count(), 0);
+  assert.equal(await branchPicker.getByRole("button", { name: "origin/main" }).count(), 1);
+  await branchPicker.getByPlaceholder("搜索分支...").fill("");
+  assert.equal(await branchPicker.getByText("本地分支").count(), 1);
+  assert.equal(await branchPicker.locator(".plugin-choice-group").filter({ hasText: "本地分支" }).getByRole("button", { name: "feature/slash" }).count(), 1);
+  await page.screenshot({ path: resolve("artifacts/worktrees-branch-picker.png") });
+  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"));
+  await page.screenshot({ path: resolve("artifacts/worktrees-branch-picker-dark.png") });
+  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"));
+  await branchPicker.getByRole("button", { name: "main", exact: true }).click();
   await page.locator(".composer-environment").getByRole("switch").click();
   await page.waitForFunction(
     () =>

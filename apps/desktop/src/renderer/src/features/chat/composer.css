@@ -1353,6 +1353,159 @@
   background: var(--mu-soft);
 }
 
+/* Compact, theme-neutral composer configuration surface. */
+.composer-environment-popover {
+  --mu-popup-surface: color-mix(in srgb, var(--mu-page) 94%, var(--mu-ink));
+  --mu-popup-hover: color-mix(
+    in srgb,
+    var(--mu-ink) 9%,
+    var(--mu-popup-surface)
+  );
+  border: 1px solid color-mix(in srgb, var(--mu-line) 75%, transparent);
+  border-radius: 16px;
+  background: var(--mu-popup-surface);
+  box-shadow: 0 12px 32px #00000024;
+}
+.composer-environment {
+  padding: 7px !important;
+  background: transparent !important;
+  font-size: 13px;
+}
+.composer-environment > strong {
+  margin: 5px 10px 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.composer-environment .plugin-view {
+  gap: 2px;
+  font-size: 13px;
+}
+.composer-environment .mu-toggle-row {
+  min-height: 32px;
+  padding: 3px 10px;
+  border-radius: 8px;
+}
+.composer-environment .mu-toggle-row label {
+  font-size: 13px;
+  color: var(--mu-ink);
+}
+.composer-environment .mu-toggle-row:hover {
+  background: var(--mu-popup-hover);
+}
+.composer-environment .mu-switch,
+.composer-environment .mu-switch[data-state="checked"] {
+  scale: 1;
+  background: color-mix(
+    in srgb,
+    var(--mu-ink) 72%,
+    var(--mu-popup-surface)
+  ) !important;
+  box-shadow: none;
+}
+.composer-environment .mu-menu-item {
+  min-height: 32px;
+  padding: 4px 10px;
+  gap: 10px;
+  font-size: 13px;
+}
+.composer-environment .mu-menu-item:hover,
+.composer-environment .mu-menu-item:focus-visible {
+  background: var(--mu-popup-hover);
+}
+.composer-environment .mu-menu-item svg {
+  color: var(--mu-ink);
+  stroke-width: 1.6;
+}
+.composer-environment .mu-menu-item kbd {
+  font: inherit;
+  font-size: 13px;
+  color: var(--mu-muted);
+}
+.composer-environment .mu-menu-item > svg:last-child {
+  color: var(--mu-muted);
+}
+.composer-environment .plugin-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.composer-environment .plugin-choice-back,
+.composer-environment .plugin-choice-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mu-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.composer-environment .plugin-choice-back {
+  min-height: 32px;
+  padding: 3px 10px;
+  color: var(--mu-muted);
+}
+.composer-environment .plugin-choice-back:hover,
+.composer-environment .plugin-choice-option:hover,
+.composer-environment .plugin-choice-option:focus-visible {
+  background: var(--mu-popup-hover);
+}
+.composer-environment .plugin-choice-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  color: var(--mu-muted);
+}
+.composer-environment .plugin-choice-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--mu-ink);
+  font: inherit;
+}
+.composer-environment .plugin-choice-search input::placeholder {
+  color: var(--mu-muted);
+}
+.composer-environment .plugin-choice-groups {
+  max-height: min(300px, 40vh);
+  overflow-y: auto;
+}
+.composer-environment .plugin-choice-group + .plugin-choice-group {
+  border-top: 1px solid var(--mu-line);
+  margin-top: 5px;
+  padding-top: 5px;
+}
+.composer-environment .plugin-choice-group-label {
+  padding: 4px 10px 2px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.composer-environment .plugin-choice-option {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+.composer-environment .plugin-choice-option > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-environment .plugin-choice-option svg {
+  flex: none;
+  stroke-width: 1.6;
+}
+.composer-environment .plugin-choice-empty {
+  padding: 8px 10px;
+  color: var(--mu-muted);
+}
+
 @container prompt-input (max-width: 620px) {
   .approval-mode-menu > summary > span,
   .approval-mode-menu > summary > svg:last-child {

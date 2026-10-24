@@ -24,6 +24,8 @@ import {
   Trash2,
   Send,
   GitBranch,
+  ChevronLeft,
+  ChevronRight,
   Settings,
 } from "@pal/ui/icons";
 import type { PluginUiNode } from "@pal/contracts";
@@ -46,6 +48,10 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
     <div className="plugin-view">
       {nodes.map((node, index) => {
         switch (node.type) {
+          case "choice-list":
+            return (
+              <PluginChoiceList key={index} node={node} busy={busy} act={act} />
+            );
           case "configuration-link":
             return (
               <MenuAction
@@ -57,7 +63,8 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     <Settings size={14} />
                   )
                 }
-                shortcut={`${node.value ?? ""} ›`}
+                shortcut={node.value ?? ""}
+                trailing={<ChevronRight size={14} aria-hidden />}
                 disabled={busy}
                 onSelect={() => {
                   void act(node.action);
@@ -124,7 +131,6 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-
                     onClick={(event) => {
                       if (
                         !event.ctrlKey &&
@@ -349,7 +355,6 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     node.quiet ? "plugin-icon-action" : "plugin-action"
                   }
                   aria-label={node.label}
-
                   disabled={busy}
                   onClick={() => void act(node.action, node.value)}
                 >
@@ -360,6 +365,81 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
           }
         }
       })}
+    </div>
+  );
+}
+function PluginChoiceList({
+  node,
+  busy,
+  act,
+}: {
+  node: Extract<PluginUiNode, { type: "choice-list" }>;
+  busy: boolean;
+  act: Props["act"];
+}) {
+  const [query, setQuery] = useState("");
+  const groups = node.groups
+    .map((group) => ({
+      ...group,
+      options: group.options.filter((option) =>
+        option.label
+          .toLocaleLowerCase()
+          .includes(query.trim().toLocaleLowerCase()),
+      ),
+    }))
+    .filter((group) => group.options.length);
+  return (
+    <div className="plugin-choice-list">
+      <button
+        className="plugin-choice-back"
+        type="button"
+        disabled={busy}
+        onClick={() => void act(node.backAction)}
+      >
+        <ChevronLeft size={15} aria-hidden />
+        {node.title}
+      </button>
+      <label className="plugin-choice-search">
+        <Search size={15} aria-hidden />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={node.searchPlaceholder}
+          aria-label={node.searchPlaceholder}
+        />
+      </label>
+      <div className="plugin-choice-groups">
+        {groups.map((group, groupIndex) => (
+          <div className="plugin-choice-group" key={groupIndex}>
+            {group.label && (
+              <div className="plugin-choice-group-label">{group.label}</div>
+            )}
+            {group.options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className="plugin-choice-option"
+                aria-current={
+                  option.value === node.selectedValue ? "true" : undefined
+                }
+                disabled={busy}
+                onClick={() => void act(node.action, option.value)}
+              >
+                {option.icon === "branch" && (
+                  <GitBranch size={15} aria-hidden />
+                )}
+                <span>{option.label}</span>
+                {option.value === node.selectedValue && (
+                  <Check size={15} aria-hidden />
+                )}
+              </button>
+            ))}
+          </div>
+        ))}
+        {groups.length === 0 && (
+          <div className="plugin-choice-empty">{node.searchPlaceholder}</div>
+        )}
+      </div>
     </div>
   );
 }
@@ -410,7 +490,6 @@ function PluginResultList({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-
                 onClick={(event) => {
                   if (
                     !event.ctrlKey &&
@@ -467,7 +546,6 @@ function PluginDocument({
             <button
               type="button"
               aria-label={chinese ? "复制" : "Copy"}
-
               onClick={() =>
                 void navigator.clipboard.writeText(node.text).then(() => {
                   setCopied(true);
@@ -613,7 +691,6 @@ function PluginForm({
         <Button
           type="submit"
           aria-label={node.label}
-
           disabled={busy || !value.trim()}
         >
           {node.submitIcon === "send" ? <Send size={14} /> : node.label}
