@@ -221,6 +221,19 @@ it("reviews local npm builds through the same plan and retains the selected byte
   ).toBe("local");
   expect(f.plugins.list("").plugins[0]?.package?.source).toBe("local");
 }, 30_000);
+it("reports local package preparation immediately and cancels before installation", async () => {
+  const item = npmFixture("example.cancel-import");
+  const f = await setup([]);
+  const file = join(f.root, "selected.tgz");
+  await writeFile(file, item.bytes);
+  const importing = f.market.importFile(file);
+  expect(f.market.packagePreparation()).toEqual({ phase: "checking" });
+  f.market.cancelPackagePreparation();
+  expect(f.market.packagePreparation()).toEqual({ phase: "cancelling" });
+  await expect(importing).rejects.toThrow();
+  expect(f.market.packagePreparation()).toBeNull();
+  expect(f.plugins.packageCandidates()).toEqual([]);
+}, 30_000);
 it("keeps locally imported packages out of the registry catalog", async () => {
   const item = npmFixture("example.local-only");
   const f = await setup([]);

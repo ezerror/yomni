@@ -71,6 +71,51 @@
 .extension-add-menu button:hover {
   background: light-dark(#f3f3f5, var(--surface-hover));
 }
+.plugin-package-preparation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0 4px;
+  color: var(--mu-ink);
+}
+.plugin-package-preparation svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mu-accent);
+}
+.plugin-package-preparation small {
+  display: block;
+  margin-top: 4px;
+  color: var(--mu-muted);
+}
+.mu-dialog.plugin-install-review {
+  width: min(580px, calc(100vw - 32px));
+}
+.plugin-install-review .mu-dialog-body {
+  gap: 12px;
+}
+.plugin-install-review .mu-dialog-section {
+  padding: 14px 16px;
+}
+.plugin-install-review .plugin-install-package-name {
+  margin: 0;
+  color: var(--mu-muted);
+}
+.plugin-install-review .plugin-install-summary {
+  margin: 8px 0 0;
+  color: var(--mu-muted);
+}
+.plugin-install-details {
+  margin-top: 10px;
+}
+.plugin-install-details summary {
+  cursor: pointer;
+  color: var(--mu-ink);
+  font-size: 12px;
+}
+.plugin-install-details[open] summary {
+  margin-bottom: 12px;
+}
 .extension-toolbar {
   margin-top: 30px;
   flex-wrap: wrap;

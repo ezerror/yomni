@@ -33,6 +33,10 @@ export interface PluginInstallProgress {
   total: number;
   error?: string;
 }
+export interface PluginPackagePreparation {
+  phase: "checking" | "preparing" | "cancelling";
+  packageName?: string;
+}
 export interface PluginMarketSnapshot {
   installations?: PluginInstallProgress[];
   source: PluginMarketSource;
@@ -71,6 +75,8 @@ export interface PluginInstallPlan {
 }
 export interface PluginMarketApi {
   installationProgress(): Promise<PluginInstallProgress[]>;
+  packagePreparation(): Promise<PluginPackagePreparation | null>;
+  cancelPackagePreparation(): Promise<HostResult<void>>;
   planInstall(
     id: string,
     digest: string,

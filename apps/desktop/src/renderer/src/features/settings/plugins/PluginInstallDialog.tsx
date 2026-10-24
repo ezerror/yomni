@@ -32,8 +32,9 @@ export function PluginInstallDialog({
     <Dialog
       open
       size="wide"
+      className="plugin-install-review"
       icon={<Download size={21} />}
-      title={zh ? "确认插件与依赖安装" : "Review plugin installation"}
+      title={zh ? "确认安装与授权" : "Review installation and access"}
       onOpenChange={(open) => {
         if (!open && !busy) onCancel();
       }}
@@ -56,8 +57,8 @@ export function PluginInstallDialog({
     >
       <p>
         {zh
-          ? "必需依赖已包含在清单中，可选依赖不会自动安装。确认后统一授权；启用主插件时会启用已授权的必需依赖。"
-          : "Required dependencies are included; optional dependencies are skipped. Confirmation approves this complete set. Enabling the plugin also enables its approved required dependencies."}
+          ? `将安装 ${plan.items.filter((item) => item.action !== "reuse").length} 个插件。确认后统一授权；启用主插件时会启用已授权的必需依赖。`
+          : `Install ${plan.items.filter((item) => item.action !== "reuse").length} plugin(s). Confirmation approves their access; enabling the main plugin also enables approved required dependencies.`}
       </p>
       {plan.items.some(
         (item) => item.reviewRequired && !item.manifest.lightweight,
@@ -75,16 +76,58 @@ export function PluginInstallDialog({
             key={manifest.id}
             title={`${manifest.name} · ${manifest.version} · ${actions[item.action]}`}
           >
-            <p>
+            <p className="plugin-install-package-name">
               <code>{item.entry?.packageName ?? manifest.name}</code>
             </p>
-            <ExtensionPoints manifest={manifest} />
-            <PluginAccessCatalog
-              manifest={manifest}
-              installed={installed}
-              available={plan.items.map((planned) => planned.manifest)}
-              compact
-            />
+            <p className="plugin-install-summary">
+              {zh
+                ? item.reviewRequired
+                  ? `宿主权限：${
+                      item.permissions.length
+                        ? item.permissions
+                            .slice(0, 3)
+                            .map((permission) => t(`trust.${permission}`))
+                            .join("、")
+                        : "无"
+                    }${item.permissions.length > 3 ? ` 等 ${item.permissions.length} 项` : ""}`
+                  : "复用已有授权"
+                : item.reviewRequired
+                  ? `Host access: ${
+                      item.permissions.length
+                        ? item.permissions
+                            .slice(0, 3)
+                            .map((permission) => t(`trust.${permission}`))
+                            .join(", ")
+                        : "none"
+                    }${item.permissions.length > 3 ? ` and ${item.permissions.length - 3} more` : ""}`
+                  : "Existing approval"}
+            </p>
+            <details className="plugin-install-details">
+              <summary>
+                {zh
+                  ? "查看能力与权限详情"
+                  : "Review capabilities and permissions"}
+              </summary>
+              <ExtensionPoints manifest={manifest} />
+              <PluginAccessCatalog
+                manifest={manifest}
+                installed={installed}
+                available={plan.items.map((planned) => planned.manifest)}
+                compact
+              />
+              <ul className="plugin-trust-permissions">
+                {item.permissions.length ? (
+                  item.permissions.map((permission) => (
+                    <li key={permission}>
+                      <span>{t(`trust.${permission}`)}</span>
+                      <code>{permission}</code>
+                    </li>
+                  ))
+                ) : (
+                  <li>{zh ? "不申请额外权限" : "No additional permissions"}</li>
+                )}
+              </ul>
+            </details>
             {plan.dependencyBuilds?.find(
               (build) => build.pluginId === item.manifest.id,
             ) && (
@@ -105,26 +148,6 @@ export function PluginInstallDialog({
                 </ul>
               </DialogNotice>
             )}
-            <ul className="plugin-trust-permissions">
-              {item.permissions.length ? (
-                item.permissions.map((permission) => (
-                  <li key={permission}>
-                    <span>{t(`trust.${permission}`)}</span>
-                    <code>{permission}</code>
-                  </li>
-                ))
-              ) : (
-                <li>
-                  {zh
-                    ? item.reviewRequired
-                      ? "不申请额外权限"
-                      : "复用已有授权"
-                    : item.reviewRequired
-                      ? "No additional permissions"
-                      : "Existing approval reused"}
-                </li>
-              )}
-            </ul>
             {(manifest.hostInjection ||
               Object.keys(manifest.hostRenderers ?? {}).length > 0) &&
               item.reviewRequired && (

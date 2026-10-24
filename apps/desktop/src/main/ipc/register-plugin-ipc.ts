@@ -32,6 +32,12 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:market:installation-progress", () =>
     marketService().installationProgress(),
   );
+  ipcMain.handle("plugins:market:package-preparation", () =>
+    marketService().packagePreparation(),
+  );
+  ipcMain.handle("plugins:market:cancel-package-preparation", () =>
+    hostIpcResult(() => marketService().cancelPackagePreparation()),
+  );
   ipcMain.handle("plugins:market:snapshot", (_event, value: unknown) =>
     marketService().snapshot(z.boolean().optional().parse(value)),
   );

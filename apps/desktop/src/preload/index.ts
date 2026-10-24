@@ -394,6 +394,10 @@ const api: DesktopApi = {
     market: {
       installationProgress: () =>
         ipcRenderer.invoke("plugins:market:installation-progress"),
+      packagePreparation: () =>
+        ipcRenderer.invoke("plugins:market:package-preparation"),
+      cancelPackagePreparation: () =>
+        ipcRenderer.invoke("plugins:market:cancel-package-preparation"),
       addPackage: (selector) =>
         ipcRenderer.invoke("plugins:market:add-package", selector),
       cancelPending: () => ipcRenderer.invoke("plugins:market:cancel-pending"),

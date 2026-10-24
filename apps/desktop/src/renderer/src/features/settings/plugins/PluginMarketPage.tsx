@@ -20,6 +20,10 @@ import {
 import { usePluginSettings } from "./usePluginSettings";
 import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginInstallDialog } from "./PluginInstallDialog";
+import {
+  PluginPackagePreparationDialog,
+  usePluginPackagePreparation,
+} from "./PluginPackagePreparation";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginOperationNotice } from "./PluginOperationNotice";
@@ -71,6 +75,7 @@ export function PluginMarketPage({
   const [selected, setSelected] = useState<PluginMarketEntry>();
   const [uninstallId, setUninstallId] = useState<string>();
   const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
+  const packagePreparation = usePluginPackagePreparation();
   const [installingId, setInstallingId] = useState<string>();
   const categoryLabel = (value?: string) => {
     const labels: Record<string, string> = {
@@ -395,6 +400,13 @@ export function PluginMarketPage({
         }}
         onViewInstalled={() => onInstalled()}
       />
+      {packagePreparation.pending && (
+        <PluginPackagePreparationDialog
+          progress={packagePreparation.progress}
+          cancel={packagePreparation.cancel}
+          zh={zh}
+        />
+      )}
       {installPlan && (
         <PluginInstallDialog
           installed={installed.plugins}
@@ -456,20 +468,20 @@ export function PluginMarketPage({
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() =>
+            onClick={() => {
+              setAddingRepository(false);
               void perform(async () => {
                 const ids = await newlyInstalledPlugins(
                   async () => {
-                    const plan = await pluginMarketApi.importPackage();
+                    const plan = await packagePreparation.importPackage();
                     if (plan) setInstallPlan(plan);
                   },
                   () => readPluginCatalog(null),
                 );
-                setAddingRepository(false);
                 await refresh(false);
                 if (ids[0]) onInstalled(ids[0], true);
-              })
-            }
+              });
+            }}
           >
             {zh ? "导入本地插件包" : "Import local package"}
           </Button>

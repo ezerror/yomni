@@ -20,6 +20,10 @@ import { PluginDetail } from "./PluginDetail";
 import { McpDetail } from "./McpDetail";
 import type { PluginManifest, PluginInstallPlan } from "@pal/contracts";
 import { PluginInstallDialog } from "./PluginInstallDialog";
+import {
+  PluginPackagePreparationDialog,
+  usePluginPackagePreparation,
+} from "./PluginPackagePreparation";
 import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
@@ -128,6 +132,7 @@ function InstalledPluginsPage({
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
   const [localInstallPlan, setLocalInstallPlan] = useState<PluginInstallPlan>();
+  const packagePreparation = usePluginPackagePreparation();
   const [uninstallError, setUninstallError] = useState("");
   const [reimportId, setReimportId] = useState<string>();
   const [reimportError, setReimportError] = useState("");
@@ -270,7 +275,7 @@ function InstalledPluginsPage({
                   variant="quiet"
                   onClick={() => {
                     setAdding(false);
-                    importPlugin(() => pluginMarketApi.importPackage());
+                    importPlugin(packagePreparation.importPackage);
                   }}
                 >
                   {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
@@ -315,6 +320,13 @@ function InstalledPluginsPage({
         locale={i18n.language}
         onClose={clearError}
       />
+      {packagePreparation.pending && (
+        <PluginPackagePreparationDialog
+          progress={packagePreparation.progress}
+          cancel={packagePreparation.cancel}
+          zh={i18n.language.startsWith("zh")}
+        />
+      )}
       {localInstallPlan && (
         <PluginInstallDialog
           installed={snapshot.plugins}

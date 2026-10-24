@@ -42,6 +42,9 @@ export const pluginMarketApi = {
   checkUpdates: () => unwrap(window.pal.plugins.market.checkUpdates()),
   cancelPending: () => unwrap(window.pal.plugins.market.cancelPending()),
   importPackage: () => unwrap(window.pal.plugins.market.importPackage()),
+  packagePreparation: () => window.pal.plugins.market.packagePreparation(),
+  cancelPackagePreparation: () =>
+    unwrap(window.pal.plugins.market.cancelPackagePreparation()),
   versions: (...args: Parameters<Market["versions"]>) =>
     unwrap(window.pal.plugins.market.versions(...args)),
   configure: (...args: Parameters<Market["configure"]>) =>

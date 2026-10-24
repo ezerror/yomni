@@ -191,6 +191,13 @@ export class PluginMarket {
   private refreshing: Promise<void> | undefined;
   private readonly catalog: NpmPluginCatalog;
   private readonly installations = new Map<string, PluginInstallProgress>();
+  private packagePreparationState:
+    | {
+        controller: AbortController;
+        phase: "checking" | "preparing" | "cancelling";
+        packageName: string | undefined;
+      }
+    | undefined;
   private lifetime = new AbortController();
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly plans = new Map<
@@ -276,6 +283,21 @@ export class PluginMarket {
   }
   installationProgress() {
     return [...this.installations.values()].map((value) => ({ ...value }));
+  }
+  packagePreparation() {
+    const state = this.packagePreparationState;
+    return state
+      ? {
+          phase: state.phase,
+          ...(state.packageName ? { packageName: state.packageName } : {}),
+        }
+      : null;
+  }
+  cancelPackagePreparation() {
+    const state = this.packagePreparationState;
+    if (!state) return;
+    state.phase = "cancelling";
+    state.controller.abort();
   }
   async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
     if (
@@ -396,9 +418,9 @@ export class PluginMarket {
   }
   private async createPlan(
     root: PluginMarketEntry,
+    signal = this.signal(),
   ): Promise<PluginInstallPlan> {
-    const signal = this.signal(),
-      account = this.plugins.publicCapabilities.accountSignal,
+    const account = this.plugins.publicCapabilities.accountSignal,
       entries = [
         root,
         ...this.entries.filter((item) => item.manifest.id !== root.manifest.id),
@@ -467,6 +489,7 @@ export class PluginMarket {
       );
       if (blocked.length) builds.set(item.manifest.id, blocked);
     }
+    signal.throwIfAborted();
     const plan = {
       ...(builds.size
         ? {
@@ -733,112 +756,137 @@ export class PluginMarket {
     });
   }
   async importFile(file: string) {
-    return this.exclusive(async () => {
-      const signal = this.signal(),
-        account = this.plugins.publicCapabilities.accountSignal,
-        metadata = await lstat(file);
-      if (
-        !metadata.isFile() ||
-        metadata.isSymbolicLink() ||
-        metadata.size > 512 * 1024 * 1024
-      )
-        throw new Error("Invalid plugin archive");
-      await mkdir(this.root, { recursive: true });
-      const staging = await mkdtemp(join(resolve(this.root), ".import-"));
-      try {
-        let installation: Awaited<ReturnType<typeof readPluginInstallation>>;
-        if (file.endsWith(".pal.tgz")) {
-          const sha256 = packageDigest(await readFile(file)),
-            inspection = join(staging, "offline");
-          await extractRegularArchive(file, inspection);
-          const receipt = await readFile(join(inspection, "receipt.json"));
-          if (receipt.length > 24 * 1024 * 1024)
-            throw new Error("Invalid offline receipt");
-          const generation = packageDigest(receipt),
-            directory = join(this.root, "installations", generation);
-          const exists = await lstat(directory).catch((error) => {
-            if (error.code !== "ENOENT") throw error;
-          });
-          installation = exists
-            ? await readPluginInstallation(directory, generation)
-            : await importOfflineInstallation(
-                file,
-                { sha256, generation },
-                join(this.root, "installations"),
-              );
-        } else {
-          const bytes = await readFile(file),
-            digest = packageDigest(bytes);
-          const inspected = await inspectNpmTarball(
-            file,
-            digest,
-            join(staging, "package"),
-          );
-          const downloads = join(this.root, "downloads");
-          await mkdir(downloads, { recursive: true });
-          const cached = join(downloads, digest + ".tgz");
-          try {
-            await writeFile(cached, bytes, { flag: "wx" });
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-          }
-          // The normal catalog archive boundary verifies the cached bytes again.
-          await this.catalog.archive(digest);
-          return await this.createPlan({
-            packageName: inspected.package.name,
-            registry: this.source.registry,
-            integrity:
-              "sha512-" + createHash("sha512").update(bytes).digest("base64"),
-            manifest: inspected.manifest,
-            url: "pal-local:" + digest,
-            sha256: digest,
-            bytes: bytes.length,
-            minHostVersion: "0.0.0",
-            platforms: ["any"],
-            notes: "",
-          });
-        }
-        if (
-          !installation.ready ||
-          hostCompatibilityIssues(installation.manifest).length
-        )
-          throw new Error(
-            "Plugin requires a compatible publisher-prepared package",
-          );
+    if (this.packagePreparationState)
+      throw new Error("Plugin package preparation already in progress");
+    const preparation = {
+      controller: new AbortController(),
+      phase: "checking" as "checking" | "preparing" | "cancelling",
+      packageName: undefined as string | undefined,
+    };
+    this.packagePreparationState = preparation;
+    try {
+      return await this.exclusive(async () => {
+        const signal = AbortSignal.any([
+            this.signal(),
+            preparation.controller.signal,
+          ]),
+          account = this.plugins.publicCapabilities.accountSignal,
+          metadata = await lstat(file);
         signal.throwIfAborted();
-        if (account !== this.plugins.publicCapabilities.accountSignal)
-          throw new Error("Installation account changed");
-        const item: Prepared = {
-          folder: await realpath(
-            join(
-              installation.directory,
-              "node_modules",
-              installation.receipt.packageName,
+        if (
+          !metadata.isFile() ||
+          metadata.isSymbolicLink() ||
+          metadata.size > 512 * 1024 * 1024
+        )
+          throw new Error("Invalid plugin archive");
+        await mkdir(this.root, { recursive: true });
+        const staging = await mkdtemp(join(resolve(this.root), ".import-"));
+        try {
+          let installation: Awaited<ReturnType<typeof readPluginInstallation>>;
+          if (file.endsWith(".pal.tgz")) {
+            const sha256 = packageDigest(await readFile(file)),
+              inspection = join(staging, "offline");
+            await extractRegularArchive(file, inspection);
+            const receipt = await readFile(join(inspection, "receipt.json"));
+            if (receipt.length > 24 * 1024 * 1024)
+              throw new Error("Invalid offline receipt");
+            const generation = packageDigest(receipt),
+              directory = join(this.root, "installations", generation);
+            const exists = await lstat(directory).catch((error) => {
+              if (error.code !== "ENOENT") throw error;
+            });
+            installation = exists
+              ? await readPluginInstallation(directory, generation)
+              : await importOfflineInstallation(
+                  file,
+                  { sha256, generation },
+                  join(this.root, "installations"),
+                );
+          } else {
+            const bytes = await readFile(file),
+              digest = packageDigest(bytes);
+            const inspected = await inspectNpmTarball(
+              file,
+              digest,
+              join(staging, "package"),
+            );
+            signal.throwIfAborted();
+            preparation.packageName = inspected.package.name;
+            preparation.phase = "preparing";
+            const downloads = join(this.root, "downloads");
+            await mkdir(downloads, { recursive: true });
+            const cached = join(downloads, digest + ".tgz");
+            try {
+              await writeFile(cached, bytes, { flag: "wx" });
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== "EEXIST")
+                throw error;
+            }
+            // The normal catalog archive boundary verifies the cached bytes again.
+            await this.catalog.archive(digest);
+            return await this.createPlan(
+              {
+                packageName: inspected.package.name,
+                registry: this.source.registry,
+                integrity:
+                  "sha512-" +
+                  createHash("sha512").update(bytes).digest("base64"),
+                manifest: inspected.manifest,
+                url: "pal-local:" + digest,
+                sha256: digest,
+                bytes: bytes.length,
+                minHostVersion: "0.0.0",
+                platforms: ["any"],
+                notes: "",
+              },
+              signal,
+            );
+          }
+          if (
+            !installation.ready ||
+            hostCompatibilityIssues(installation.manifest).length
+          )
+            throw new Error(
+              "Plugin requires a compatible publisher-prepared package",
+            );
+          signal.throwIfAborted();
+          if (account !== this.plugins.publicCapabilities.accountSignal)
+            throw new Error("Installation account changed");
+          const item: Prepared = {
+            folder: await realpath(
+              join(
+                installation.directory,
+                "node_modules",
+                installation.receipt.packageName,
+              ),
             ),
-          ),
-          manifest: installation.manifest,
-          record: {
-            digest: installation.generation,
-            archiveSha256: installation.receipt.npmSha256,
-            version: installation.receipt.version,
-            installedAt: new Date().toISOString(),
-            source: "local",
-            packageName: installation.receipt.packageName,
-          },
-        };
-        await this.plugins.installPackage(item.folder, item.record, signal);
-        await this.history(item).catch((cause) =>
-          console.warn("[Plugin history]", cause),
-        );
-      } catch (cause) {
-        throw this.failure(cause);
-      } finally {
-        const path = relative(resolve(this.root), staging);
-        if (!path || path.startsWith("..") || isAbsolute(path))
-          throw new Error("Unsafe import cleanup");
-        await rm(staging, { recursive: true, force: true });
-      }
-    });
+            manifest: installation.manifest,
+            record: {
+              digest: installation.generation,
+              archiveSha256: installation.receipt.npmSha256,
+              version: installation.receipt.version,
+              installedAt: new Date().toISOString(),
+              source: "local",
+              packageName: installation.receipt.packageName,
+            },
+          };
+          await this.plugins.installPackage(item.folder, item.record, signal);
+          await this.history(item).catch((cause) =>
+            console.warn("[Plugin history]", cause),
+          );
+        } catch (cause) {
+          throw this.failure(cause);
+        } finally {
+          const path = relative(resolve(this.root), staging);
+          if (!path || path.startsWith("..") || isAbsolute(path))
+            throw new Error("Unsafe import cleanup");
+          await rm(staging, { recursive: true, force: true });
+        }
+      });
+    } finally {
+      if (this.packagePreparationState === preparation)
+        this.packagePreparationState = undefined;
+    }
   }
   private async pending(): Promise<Pending[]> {
     return pendingSchema.parse(
