@@ -30,6 +30,7 @@ export * from "./localization";
 export * from "./session";
 export * from "./run-changes";
 export * from "./projects";
+export * from "./workspace-resources";
 
 export * from "./web-pages";
 

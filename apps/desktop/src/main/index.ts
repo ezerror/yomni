@@ -76,6 +76,8 @@ import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-sto
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
+import { WorkspaceResourceService } from "./services/workspace-resource-service";
+import { workspaceResourcesSource } from "./plugins/embedded/workspace-resources";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
 import { projectsSource } from "./plugins/embedded/projects";
 import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
@@ -410,6 +412,12 @@ app.whenReady().then(async () => {
       historyIndex,
     ),
   );
+  const workspaceResources = new WorkspaceResourceService(
+    join(dataPath, "workspace-resources.json"), projects, conversations,
+  );
+  await workspaceResources.initialize();
+  conversations.setWorkspaceResourceResolver((projectId, resourceId, path) =>
+    workspaceResources.resolveBinding(projectId, resourceId, path));
   // A new process cannot own an execution stack persisted by its predecessor.
   // Reconcile status only; tool checkpoints retain any uncertain side effects.
   await conversations.interruptActiveRuns();
@@ -491,6 +499,7 @@ app.whenReady().then(async () => {
       models,
       embeddedSources: [
         conversationData.source,
+        workspaceResourcesSource(workspaceResources),
         toolPresentationSource,
         projectsSource(projects, {
           listOpeners: (id) => plugins.listOpeners(id),
@@ -935,24 +944,18 @@ app.whenReady().then(async () => {
       .catch((error) => console.warn("Notification settlement failed", error));
   };
   registerSurfaces(surfaces);
+  const runtimeWorkspace = async (projectId: string, sessionId: string) => {
+    const workspace = await conversationWorkspace(projects, conversations, projectId, sessionId);
+    if (workspace.source === "task" && !workspace.path)
+      throw new Error("Task workspace was released; this conversation cannot run again");
+    return workspace.path ?? projects.ensureWorkspace(projectId, await conversations.workspaceSession(sessionId, projectId));
+  };
   const terminals = new TerminalService(
     surfaces,
     plugins,
-    async (id, sessionId) => {
-      const task = await conversations.scheduledWorkspace(sessionId, id);
-      if (task?.released)
-        throw new Error(
-          "Task workspace was released; this conversation cannot run again",
-        );
-      return (
-        task?.path ??
-        projects.workspacePath(
-          id,
-          await conversations.workspaceSession(sessionId, id),
-        )!
-      );
-    },
+    runtimeWorkspace,
   );
+  workspaceResources.setTerminalGuard((sessionId) => terminals.hasSessionBinding(sessionId));
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
   webPages = registerWebPreview(surfaces, attachments);
@@ -1027,20 +1030,7 @@ app.whenReady().then(async () => {
     },
     undefined,
     executor,
-    async (id, sessionId) => {
-      const task = await conversations.scheduledWorkspace(sessionId, id);
-      if (task?.released)
-        throw new Error(
-          "Task workspace was released; this conversation cannot run again",
-        );
-      return (
-        task?.path ??
-        projects.ensureWorkspace(
-          id,
-          await conversations.workspaceSession(sessionId, id),
-        )
-      );
-    },
+    runtimeWorkspace,
     attachments,
     (request) => plugins.collectContext(request),
     (request) => plugins.collectPromptSections(request),

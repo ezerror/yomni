@@ -181,7 +181,7 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
   };
   /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens the host plugin detail page. */
   openSettings(page?: string): Promise<void>;
-  /** User navigation only; host validates the destination belongs to this surface's project. */
+  /** User navigation from a panel or workbench; the host validates project scope. */
   openConversation(sessionId: string): Promise<void>;
   /** Focus a saved native message. "select" follows an already open detail panel without opening it. */
   focusConversationMessage(

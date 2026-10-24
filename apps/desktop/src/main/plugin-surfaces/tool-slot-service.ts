@@ -10,6 +10,7 @@ import type { ToolExecutor } from "@pal/agent-host";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
+import { conversationWorkspace } from "../services/conversation-workspace";
 import type { ApprovalService } from "../tools/approval-service";
 import { toolUiState } from "../ipc/tool-ui-state";
 
@@ -167,6 +168,8 @@ export class ToolSlotService {
     if (!conversation || conversation.deletedAt)
       throw new Error("Conversation unavailable");
     const project = this.projects.get(conversation.projectId);
+    if (project.id !== conversation.projectId)
+      throw new Error("Tool presentation scope changed");
     let call, result: string | undefined;
     let pendingApproval = false;
     if (binding.phase === "approval") {
@@ -209,18 +212,9 @@ export class ToolSlotService {
               message.role === "tool" && message.toolCallId === binding.callId,
           )?.content ?? completed?.content;
     }
-    const workspacePath = conversation.scheduledSource?.workspace?.released
-      ? undefined
-      : (conversation.scheduledSource?.workspace?.path ??
-        (project.id !== "independent"
-          ? this.projects.workspacePath(project.id)!
-          : await this.projects.ensureWorkspace(
-              project.id,
-              await this.conversations.workspaceSession(
-                conversation.id,
-                project.id,
-              ),
-            )));
+    const workspacePath = (await conversationWorkspace(
+      this.projects, this.conversations, project.id, conversation.id,
+    )).path;
     signal.throwIfAborted();
     const request: PluginUiRequest = {
       id: `pal.app-tools.ui.tool.${binding.phase}`,

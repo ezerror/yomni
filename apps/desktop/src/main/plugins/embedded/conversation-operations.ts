@@ -164,7 +164,7 @@ export function conversationOperationsSource(ports: {
             source: projectPath ? "project" : "session",
             ...(projectPath ? { path: projectPath } : {}),
           };
-        await session(
+        const found = await session(
           { id: value.sessionId, projectId: value.projectId },
           context,
         );
@@ -178,7 +178,7 @@ export function conversationOperationsSource(ports: {
         );
         const path = task?.released
           ? undefined
-          : (task?.path ??
+          : (task?.path ?? found.workspaceBinding?.path ??
             ((await projects.call(
               "workspacePath",
               { id: value.projectId, sessionId: workspaceSession },
@@ -191,7 +191,8 @@ export function conversationOperationsSource(ports: {
         return {
           projectId: value.projectId,
           sessionId: value.sessionId,
-          source: task ? "task" : projectPath ? "project" : "session",
+          source: task ? "task" : found.workspaceBinding ? "resource" : projectPath ? "project" : "session",
+          ...(found.workspaceBinding && !task ? { resourceId: found.workspaceBinding.resourceId } : {}),
           ...(path ? { path } : {}),
         };
       }),

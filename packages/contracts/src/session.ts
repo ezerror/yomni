@@ -110,6 +110,11 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
+  /** Host-owned workspace resource selected for this conversation. */
+  readonly workspaceBinding?: {
+    readonly resourceId: string;
+    readonly path: string;
+  };
   readonly goal?: {
     readonly objective: string;
     readonly status: "active" | "paused" | "complete" | "budget-limited";

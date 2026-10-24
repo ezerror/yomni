@@ -685,7 +685,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      entry.slot !== "pal.ui.workbench" ||
+      (entry.slot !== "pal.ui.workbench" && entry.slot !== "pal.ui.panel") ||
       entry.visible === false
     )
       throw new Error("Native conversation workbench unavailable");
@@ -2410,12 +2410,12 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      entry.slot !== "pal.ui.workbench" ||
+      (entry.slot !== "pal.ui.workbench" && entry.slot !== "pal.ui.panel") ||
       !this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .some((item) => item.id === entry.request.id)
     )
-      throw new Error("Workbench unavailable");
+      throw new Error("Conversation navigation unavailable");
     const conversation = await this.conversations.get(
       sessionId as import("@pal/contracts").SessionId,
     );
@@ -2423,17 +2423,18 @@ export class SurfaceService {
       throw new Error("Conversation unavailable");
     if (
       conversation.projectId !== entry.projectId &&
-      (conversation.projectId === "independent"
-        ? !this.plugins.canSchedule(entry.owner, entry.projectId)
-        : !this.plugins.canSchedule(entry.owner, conversation.projectId) ||
-          !this.plugins
-            .uiList(conversation.projectId, conversation.id)
-            .some(
-              (item) =>
-                item.id === entry.request.id && item.owner === entry.owner,
-            ))
+      (entry.slot !== "pal.ui.workbench" ||
+        (conversation.projectId === "independent"
+          ? !this.plugins.canSchedule(entry.owner, entry.projectId)
+          : !this.plugins.canSchedule(entry.owner, conversation.projectId) ||
+            !this.plugins
+              .uiList(conversation.projectId, conversation.id)
+              .some(
+                (item) =>
+                  item.id === entry.request.id && item.owner === entry.owner,
+              )))
     )
-      throw new Error("Conversation outside workbench scope");
+      throw new Error("Conversation outside surface scope");
     entry.parent.webContents.send("surfaces:open-conversation", {
       projectId: conversation.projectId,
       sessionId,

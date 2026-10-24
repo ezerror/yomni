@@ -2,6 +2,12 @@ import { expect, test, vi } from "vitest";
 import { conversationWorkspace } from "../src/main/services/conversation-workspace";
 import type { ConversationService } from "../src/main/services/conversation-service";
 
+type MockConversation = {
+  id: string;
+  projectId: string;
+  scheduledSource?: { workspace: { path: string; released?: boolean } };
+};
+
 function setup() {
   const projects = {
     get: vi.fn((id) => ({
@@ -19,16 +25,18 @@ function setup() {
     ),
   };
   const conversations = {
-    get: vi.fn(async () => ({ id: "session", projectId: "project" })),
+    get: vi.fn(async (): Promise<MockConversation | null> => ({
+      id: "session",
+      projectId: "project",
+    })),
     workspaceSession: vi.fn(async () => "parent"),
-    scheduledWorkspace: vi.fn(async () => undefined),
   };
   const read = (project = "project", session?: string) =>
     conversationWorkspace(
       projects,
       conversations as unknown as Pick<
         ConversationService,
-        "get" | "workspaceSession" | "scheduledWorkspace"
+        "get" | "workspaceSession"
       >,
       project,
       session,
@@ -57,19 +65,22 @@ test("workspace projection distinguishes project, inherited independent and task
     source: "session",
     path: "session/parent",
   });
-  f.conversations.scheduledWorkspace.mockResolvedValue({
-    path: "task/worktree",
-  } as never);
+  f.conversations.get.mockResolvedValue({
+    id: "session",
+    projectId: "independent",
+    scheduledSource: { workspace: { path: "task/worktree" } },
+  });
   expect(await f.read("independent", "session")).toEqual({
     projectId: "independent",
     sessionId: "session",
     source: "task",
     path: "task/worktree",
   });
-  f.conversations.scheduledWorkspace.mockResolvedValue({
-    path: "task/worktree",
-    released: true,
-  } as never);
+  f.conversations.get.mockResolvedValue({
+    id: "session",
+    projectId: "independent",
+    scheduledSource: { workspace: { path: "task/worktree", released: true } },
+  });
   expect(await f.read("independent", "session")).toEqual({
     projectId: "independent",
     sessionId: "session",

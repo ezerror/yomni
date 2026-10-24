@@ -86,6 +86,8 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.plugins.manage": 1,
   "pal.permission.history.read": 1,
   "pal.permission.history.write": 1,
+  "pal.permission.app-workspaces.read": 1,
+  "pal.permission.app-workspaces.write": 1,
   "pal.permission.runs.observe": 1,
   "pal.permission.tools.intercept": 1,
   "pal.permission.notifications.show": 1,

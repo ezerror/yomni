@@ -183,6 +183,7 @@ export class JsonConversationRepository implements ConversationRepository {
         ? { delegationSource: conversation.delegationSource }
         : {}),
       projectId: conversation.projectId,
+      ...(conversation.workspaceBinding ? { workspaceBinding: conversation.workspaceBinding } : {}),
       ...(conversation.run
         ? {
             run: {

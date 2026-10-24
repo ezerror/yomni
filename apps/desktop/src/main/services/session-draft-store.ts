@@ -20,6 +20,10 @@ export class SessionDraftStore {
     this.drafts.delete(id);
   }
 
+  forProject(projectId: string): readonly Conversation[] {
+    return [...this.drafts.values()].filter((draft) => draft.projectId === projectId);
+  }
+
   discardProject(projectId: string): void {
     for (const [id, draft] of this.drafts)
       if (draft.projectId === projectId) this.drafts.delete(id);

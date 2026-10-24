@@ -203,6 +203,7 @@ export class RunStartService {
           updatedAt: now,
         },
         queued?.id,
+        current?.workspaceBinding?.resourceId ?? null,
       );
       stage("prepare.conversation.begin");
     } catch (error) {

@@ -13,6 +13,9 @@ export class TerminalService {
     Surface,
     { id: string; port: PluginTerminalPort; dispose: () => void }
   >();
+  hasSessionBinding(sessionId: string): boolean {
+    return [...this.bindings.keys()].some((surface) => surface.request.sessionId === sessionId);
+  }
   constructor(
     private surfaces: SurfaceService,
     private plugins: PluginService,

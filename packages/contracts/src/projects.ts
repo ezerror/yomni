@@ -27,5 +27,6 @@ export interface ConversationWorkspace {
   readonly projectId: string;
   readonly sessionId?: string;
   readonly path?: string;
-  readonly source: "project" | "session" | "task";
+  readonly resourceId?: string;
+  readonly source: "project" | "session" | "task" | "resource";
 }

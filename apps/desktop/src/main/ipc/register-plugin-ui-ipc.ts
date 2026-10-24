@@ -17,6 +17,7 @@ import type { SessionId } from "@pal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
+import { conversationWorkspace } from "../services/conversation-workspace";
 import type { ApprovalService } from "../tools/approval-service";
 import type { ToolExecutor } from "@pal/agent-host";
 import type { WebPreviewService } from "../web-preview/web-preview-service";
@@ -252,7 +253,6 @@ export function registerPluginUiIpc(
     event.sender.once("destroyed", destroyed);
     try {
       const project = projects.get(value.projectId);
-      let taskWorkspacePath: string | undefined;
       if (value.sessionId) {
         const conversation = await conversations.get(
           value.sessionId as SessionId,
@@ -267,11 +267,9 @@ export function registerPluginUiIpc(
           throw new Error(
             "Task workspace was released; this conversation cannot use its composer",
           );
-        taskWorkspacePath = conversation.scheduledSource?.workspace?.path;
       }
       const workspacePath =
-        taskWorkspacePath ??
-        projects.workspacePath(project.id, value.sessionId);
+        (await conversationWorkspace(projects, conversations, project.id, value.sessionId)).path;
       const result = await plugins.composerCall(
         value.id,
         value.operation,
@@ -519,7 +517,7 @@ export function registerPluginUiIpc(
       }
       const workspacePath = projectPanel
         ? await plugins.configurationDirectory(project.id, request.sessionId)
-        : projects.workspacePath(project.id);
+        : (await conversationWorkspace(projects, conversations, project.id, request.sessionId || undefined)).path;
       return {
         request: request as import("@pal/contracts").PluginUiRequest,
         context: {
@@ -583,17 +581,7 @@ export function registerPluginUiIpc(
         projectId: project.id,
         ...(!conversation.scheduledSource?.workspace?.released
           ? {
-              workspacePath:
-                conversation.scheduledSource?.workspace?.path ??
-                (project.id !== "independent"
-                  ? projects.workspacePath(project.id)!
-                  : await projects.ensureWorkspace(
-                      project.id,
-                      await conversations.workspaceSession(
-                        conversation.id,
-                        project.id,
-                      ),
-                    )),
+              workspacePath: (await conversationWorkspace(projects, conversations, project.id, conversation.id)).path,
             }
           : {}),
         runId: "user-interface",

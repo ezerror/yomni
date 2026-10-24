@@ -6,10 +6,8 @@ import { HostError } from "../infrastructure/host-error";
 /** Read the same host-bound directory sources used by run startup, without creating directories. */
 export async function conversationWorkspace(
   projects: Pick<ProjectService, "get" | "workspacePath">,
-  conversations: Pick<
-    ConversationService,
-    "get" | "workspaceSession" | "scheduledWorkspace"
-  >,
+  conversations: Pick<ConversationService, "get" | "workspaceSession"> &
+    Partial<Pick<ConversationService, "resolveWorkspaceResource">>,
   projectId: string,
   sessionId?: string,
 ): Promise<ConversationWorkspace> {
@@ -30,14 +28,20 @@ export async function conversationWorkspace(
       "Conversation workspace unavailable in this project",
       false,
     );
-  const task = await conversations.scheduledWorkspace(sessionId, projectId);
-  const workspaceSession = await conversations.workspaceSession(
-    sessionId,
-    projectId,
-  );
+  const task = conversation.scheduledSource?.workspace;
+  const workspaceSession = projectId === "independent"
+    ? await conversations.workspaceSession(sessionId, projectId)
+    : sessionId;
+  if (!task && conversation.workspaceBinding && !conversations.resolveWorkspaceResource)
+    throw new Error("Workspace resource resolver unavailable");
+  const boundPath = !task && conversation.workspaceBinding
+    ? await conversations.resolveWorkspaceResource!(
+        projectId, conversation.workspaceBinding.resourceId, conversation.workspaceBinding.path,
+      )
+    : undefined;
   const path = task?.released
     ? undefined
-    : (task?.path ?? projects.workspacePath(projectId, workspaceSession));
+    : (task?.path ?? boundPath ?? projects.workspacePath(projectId, workspaceSession));
   const current = await conversations.get(sessionId as SessionId);
   if (!current || current.projectId !== projectId)
     throw new HostError(
@@ -49,7 +53,8 @@ export async function conversationWorkspace(
   return {
     projectId,
     sessionId,
-    source: task ? "task" : projectId === "independent" ? "session" : "project",
+    source: task ? "task" : conversation.workspaceBinding ? "resource" : projectId === "independent" ? "session" : "project",
+    ...(conversation.workspaceBinding && !task ? { resourceId: conversation.workspaceBinding.resourceId } : {}),
     ...(path ? { path } : {}),
   };
 }

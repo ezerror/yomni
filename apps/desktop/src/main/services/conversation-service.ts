@@ -51,6 +51,16 @@ export type UnstartedRunReconciliation =
   | "conflict";
 
 export class ConversationService {
+  private workspaceResourcePath?: (projectId: string, resourceId: string, savedPath: string) => Promise<string>;
+
+  setWorkspaceResourceResolver(resolve: (projectId: string, resourceId: string, savedPath: string) => Promise<string>): void {
+    this.workspaceResourcePath = resolve;
+  }
+
+  resolveWorkspaceResource(projectId: string, resourceId: string, savedPath: string): Promise<string> {
+    if (!this.workspaceResourcePath) throw new Error("Workspace resource resolver unavailable");
+    return this.workspaceResourcePath(projectId, resourceId, savedPath);
+  }
   private readonly changedListeners = new Set<
     (change: ConversationCatalogEvent) => void
   >();
@@ -525,6 +535,42 @@ export class ConversationService {
     return conversation?.scheduledSource?.workspace;
   }
 
+  setWorkspaceBinding(
+    id: SessionId,
+    projectId: string,
+    binding?: NonNullable<Conversation["workspaceBinding"]>,
+  ): Promise<Conversation> {
+    return this.serialize(id, async () => {
+      const stored = await this.repository.get(id);
+      const current = stored ?? this.drafts.get(id);
+      if (!current || current.projectId !== projectId)
+        throw new HostError("NOT_FOUND", "conversation-workspace", "对话不存在", false);
+      if (current.scheduledSource || current.delegationSource || current.delegateExecution)
+        throw new HostError("INVALID_STATE", "conversation-workspace", "此对话的工作区由任务管理", false);
+      if (
+        (current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status)) ||
+        current.toolExecution ||
+        current.pendingInputs?.length
+      )
+        throw new HostError("CONFLICT", "conversation-workspace", "请等待当前任务结束并处理待发送消息后切换工作区", true);
+      const { workspaceBinding: _previous, ...rest } = current;
+      const next = { ...rest, ...(binding ? { workspaceBinding: binding } : {}), updatedAt: new Date().toISOString() };
+      if (stored) await this.save(next);
+      else this.drafts.add(next);
+      return next;
+    });
+  }
+
+  async workspaceUsers(projectId: string, resourceId: string): Promise<readonly ConversationSummary[]> {
+    const persisted = (await this.repository.list()).filter(
+      (item) => !item.deletedAt && item.projectId === projectId && item.workspaceBinding?.resourceId === resourceId,
+    );
+    const drafts = this.drafts.forProject(projectId).filter(
+      (item) => item.workspaceBinding?.resourceId === resourceId,
+    );
+    return [...persisted, ...drafts];
+  }
+
   async listRuns(): Promise<readonly RunSnapshot[]> {
     return (await this.repository.list()).flatMap((conversation) =>
       conversation.run && !conversation.deletedAt
@@ -585,6 +631,7 @@ export class ConversationService {
     message: ChatMessage,
     run: RunLifecycle,
     queuedMessageId?: string,
+    expectedWorkspaceResourceId?: string | null,
   ): Promise<Conversation> {
     return this.serialize(id, async () => {
       const persisted = await this.repository.get(id);
@@ -592,6 +639,9 @@ export class ConversationService {
       if (stored && stored.projectId !== projectId)
         throw new Error("对话不属于该项目");
       if (stored?.deletedAt) throw new Error("对话已删除");
+      if (expectedWorkspaceResourceId !== undefined &&
+        (stored?.workspaceBinding?.resourceId ?? null) !== expectedWorkspaceResourceId)
+        throw new HostError("CONFLICT", "conversation-workspace", "对话工作区已改变，请重新发送", true);
       if (
         stored?.run &&
         ["starting", "running", "pause-requested", "paused"].includes(
