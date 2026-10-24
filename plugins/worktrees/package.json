@@ -5,7 +5,7 @@
   "description": "Git worktree management with measured parallel and sparse checkout.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.22.2"
+    "node": ">=22.21.1"
   },
   "exports": "./dist/index.cjs",
   "files": [
