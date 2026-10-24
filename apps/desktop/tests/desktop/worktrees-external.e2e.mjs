@@ -205,6 +205,15 @@ try {
         ?.getAttribute("aria-checked") === "true",
   );
   await page.waitForFunction(() => !document.querySelector('.composer-environment [role="switch"]')?.hasAttribute("disabled"));
+  const switchStyle = await page.locator(".composer-environment .mu-switch").evaluate((element) => {
+    const style = getComputedStyle(element);
+    const thumb = element.querySelector(".mu-switch-thumb");
+    return { width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height, radius: style.borderRadius, thumbRadius: thumb ? getComputedStyle(thumb).borderRadius : "" };
+  });
+  assert.equal(switchStyle.width, 36);
+  assert.equal(switchStyle.height, 20);
+  assert.equal(switchStyle.radius, "999px");
+  assert.equal(switchStyle.thumbRadius, "50%");
   await page.screenshot({
     path: resolve("artifacts/worktrees-environment.png"),
   });

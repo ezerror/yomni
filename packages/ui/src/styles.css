@@ -355,7 +355,7 @@
 .mu-choice-leading-icon{display:grid;place-items:center;flex:none;width:16px;height:16px;color:var(--mu-muted)}.mu-choice-leading-icon .mu-model-brand-icon{width:16px;height:16px}
 .mu-model-brand-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;object-fit:contain}.mu-model-brand-icon-fallback{border:1px solid var(--mu-line);background:var(--mu-soft);color:var(--mu-muted)}[data-theme=dark] .mu-model-brand-icon-monochrome{filter:brightness(0) invert(.88)}
 @media (pointer: coarse) {
-  .mu-menu-popover .mu-menu-item, .mu-menu-surface button { min-height: 44px; }
+  .mu-menu-popover .mu-menu-item, .mu-menu-surface button:not(.mu-switch) { min-height: 44px; }
 }
 
 .mu-panel-dock-launcher-list{width:min(320px,calc(100% - 32px));gap:2px;min-height:0;overflow-y:auto;justify-content:safe center;outline:none}

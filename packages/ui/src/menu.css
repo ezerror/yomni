@@ -30,7 +30,7 @@
 
 .mu-menu-surface { box-sizing: border-box; padding: 4px; color: var(--mu-ink); font-family: var(--mu-font, inherit); font-size: 13px; }
 
-.mu-menu-surface button { min-height: 28px; font: inherit; font-size: 13px; border-radius: 7px; }
+.mu-menu-surface button:not(.mu-switch) { min-height: 28px; font: inherit; font-size: 13px; border-radius: 7px; }
 .mu-menu-popover { --mu-menu-shadow: 0 6px 18px #00000013, 0 2px 5px #00000009; box-shadow: var(--mu-menu-shadow); }
 
 @media (pointer: coarse) { .mu-menu-popover .mu-menu-item { min-height: 44px; } }
