@@ -24,6 +24,7 @@ export * from "./menu.js";
 export * from "./command-menu.js";
 export * from "./scroll-area.js";
 export * from "./model-selector.js";
+export * from "./model-select.js";
 export * from "./agent-activity.js";
 export * from "./agent-disclosure.js";
 export * from "./agent-context-usage.js";

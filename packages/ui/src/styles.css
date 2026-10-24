@@ -351,6 +351,7 @@
 .mu-model-selector-popover.mu-menu-surface button { min-height: 28px; padding: 5px 9px; gap: 10px; font-size: 13px; line-height: 18px; }
 .mu-model-selector-popover.mu-menu-surface { background: var(--mu-popup-surface); }
 .mu-model-selector-popover.mu-menu-surface button:hover { background: var(--mu-popup-hover); }
+.mu-model-select-option{display:flex;align-items:center;gap:9px;min-width:0}.mu-model-select-option>span:last-child{min-width:0}.mu-model-select-option strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-model-select-icon{display:grid;place-items:center;flex:none;width:20px;height:20px;color:var(--mu-accent)}.mu-model-select-icon svg{width:16px;height:16px}
 @media (pointer: coarse) {
   .mu-menu-popover .mu-menu-item, .mu-menu-surface button { min-height: 44px; }
 }
