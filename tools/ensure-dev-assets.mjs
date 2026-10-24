@@ -85,7 +85,6 @@ export async function ensureDevAssets() {
         "package.json",
         "../../package-lock.json",
         "tsconfig.json",
-        "LICENSE",
       ],
       outputs: [
         "../../packages/contracts/dist/index.js",

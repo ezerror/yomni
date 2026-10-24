@@ -1,5 +1,4 @@
-import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -123,11 +122,3 @@ it("uses directory fallback metadata and rejects oversized skills", async () => 
   }
 });
 
-it("vendors the pinned upstream find-skills resource unchanged", async () => {
-  const source = await readFile(
-    new URL("../skills/find-skills/SKILL.md", import.meta.url),
-  );
-  expect(createHash("sha256").update(source).digest("hex")).toBe(
-    "c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f",
-  );
-});

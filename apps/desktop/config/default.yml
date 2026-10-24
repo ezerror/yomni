@@ -23,7 +23,6 @@ profiles:
       pal.websearch: { enabled: true }
       pal.browser: { enabled: true }
       pal.git: { enabled: true }
-      pal.find-skills: { enabled: true }
       pal.notifications: { enabled: true }
   minimal:
     plugins: {}

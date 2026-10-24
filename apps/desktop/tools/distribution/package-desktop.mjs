@@ -116,7 +116,6 @@ for (const profile of Object.values(composition.profiles))
   for (const id of Object.keys(profile.plugins ?? {}))
     if (!bundledIds.has(id)) delete profile.plugins[id];
 await writeFile(join(resources, "config/default.yml"), stringify(composition));
-await cp(join(root, "LICENSE"), join(resources, "LICENSE"));
 const hasNotices = await access(join(root, "third-party")).then(
   () => true,
   () => false,
@@ -261,7 +260,6 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     icon: join(root, "assets/pal.ico"),
     extraResource: [
       join(root, "assets/pal.ico"),
-      join(resources, "LICENSE"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugins"),
       join(resources, "skills"),

@@ -157,11 +157,6 @@ process.stdout.write(
   "Built contracts, plugin-sdk and plugin-build distribution packages.\n",
 );
 
-// Each distributable package carries the license of this source repository.
-for (const name of [...names, "plugin-build"]) {
-  const target = join(packages, name, "dist");
-  await cp(join(root, "LICENSE"), join(target, "LICENSE"));
-}
 await cp(join(tool, "src/package.mjs"), join(tool, "dist/package.mjs"));
 await cp(
   join(tool, "src/requirements.mjs"),

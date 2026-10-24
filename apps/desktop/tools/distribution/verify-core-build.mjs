@@ -32,7 +32,6 @@ for (const path of [
   "apps/desktop/tools",
   "apps/desktop/plugin-packages",
   "apps/desktop/market-source.json",
-  "apps/desktop/LICENSE",
   "apps/desktop/package.json",
   "apps/desktop/tsconfig.json",
   "apps/desktop/tsconfig.core.json",

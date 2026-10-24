@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(workspace, "apps/desktop");
@@ -49,13 +49,40 @@ export function inventoryRuntime(lock, ids) {
     throw new Error("Mixed target runtime inventory");
   return { platform, arch, modules };
 }
+/** Source checkouts generate offline packages locally; Git stores only their lock. */
+export async function ensureBundledArchives(lock, ids) {
+  const selected = lock.plugins.filter((item) => !ids || ids.includes(item.id));
+  const missing = [];
+  for (const item of selected) {
+    try {
+      await access(join(packageRoot, item.package));
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      missing.push(item.directory);
+    }
+  }
+  if (!missing.length) return;
+  console.log(`Building missing bundled packages: ${missing.join(", ")}`);
+  const npm = process.env.npm_execpath;
+  if (!npm) throw new Error("Run npm run build:plugins to generate bundled packages.");
+  const run = (args) => execFileSync(process.execPath, args, {
+    cwd: workspace,
+    stdio: "inherit",
+    env: process.env,
+    windowsHide: true,
+  });
+  run([npm, "run", "dev:prepare"]);
+  // The sync subprocess verifies only after all missing entries are available.
+  run([fileURLToPath(import.meta.url), "sync", ...missing]);
+}
 /** Tooling verifies the recorded target without claiming to execute it on this Node runtime. */
 export async function prepareBundledPlugins(
   ids,
   cache = join(app, "artifacts/bundled-plugins"),
 ) {
-  const { readBundledPluginLock, unpackBundledPlugins } = await packageApi(),
-    lock = await readBundledPluginLock(packageRoot),
+  const { readBundledPluginLock, unpackBundledPlugins } = await packageApi();
+  await ensureBundledArchives(await readBundledPluginLock(packageRoot), ids);
+  const lock = await readBundledPluginLock(packageRoot),
     host = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
   return unpackBundledPlugins(
     packageRoot,
@@ -133,7 +160,7 @@ export async function syncBundledPlugin(directory, source) {
   await writeFile(pending, JSON.stringify(next, null, 2) + "\n");
   await rename(pending, join(packageRoot, "lock.json"));
   if (old && old.package !== entry.package)
-    await rm(join(packageRoot, old.package));
+    await rm(join(packageRoot, old.package), { force: true });
   return entry;
 }
 if (

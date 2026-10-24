@@ -15,7 +15,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/browser",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -33,7 +33,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -51,7 +51,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/file-manager",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -69,7 +69,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/filesystem",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/git",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -105,7 +105,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/imagegen",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/interaction",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -141,7 +141,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/notifications",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -159,7 +159,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/pets",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -177,7 +177,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/prompt-manager",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -195,7 +195,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/search",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -213,7 +213,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/terminal",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -231,7 +231,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/todo",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -249,7 +249,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/usage",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -267,7 +267,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/voice-input",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     },
@@ -285,7 +285,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",
-        "commit": "d2a94b7d3e80ee75da0eb71f5860806aa2c8cac8",
+        "commit": "34c561916a7ae363d1a27aa082dd1bccd591e3d1",
         "dirty": false
       }
     }
