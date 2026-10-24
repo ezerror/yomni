@@ -5,7 +5,7 @@ import { Check, ChevronsUpDown, Search, X } from "./icons.js";
 import { cx, useUi } from "./provider.js";
 
 export interface ChoiceOption { value: string; label: string; description?: string; content?: ReactNode; group?: string; keywords?: readonly string[]; disabled?: boolean; }
-type SharedProps = { size?: "small" | "medium" | "large"; label: string; options: readonly ChoiceOption[]; placeholder?: string; emptyText?: string; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; className?: string; filter?: (option: ChoiceOption, query: string) => boolean };
+type SharedProps = { size?: "small" | "medium" | "large"; label: string; options: readonly ChoiceOption[]; placeholder?: string; emptyText?: string; leadingIcon?: ReactNode; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; className?: string; filter?: (option: ChoiceOption, query: string) => boolean };
 export interface ComboboxProps extends Partial<SharedProps> { value?: string; defaultValue?: string; onValueChange?: (value: string) => void; children?: ReactNode; }
 export interface MultiSelectProps extends Partial<SharedProps> { value?: readonly string[]; defaultValue?: readonly string[]; onValueChange?: (value: string[]) => void; children?: ReactNode; }
 
@@ -14,7 +14,7 @@ function defaultFilter(option: ChoiceOption, query: string) {
   return text.includes(query.trim().toLocaleLowerCase());
 }
 
-function ChoicePicker({ size = "medium", label, options, placeholder, emptyText, disabled, open: openProp, defaultOpen = false, onOpenChange, className, filter = defaultFilter, value, onValueChange, multiple }: SharedProps & { value: string | readonly string[]; onValueChange: (value: string | string[]) => void; multiple: boolean }) {
+function ChoicePicker({ size = "medium", label, options, placeholder, emptyText, leadingIcon, disabled, open: openProp, defaultOpen = false, onOpenChange, className, filter = defaultFilter, value, onValueChange, multiple }: SharedProps & { value: string | readonly string[]; onValueChange: (value: string | string[]) => void; multiple: boolean }) {
   const { portal, locale } = useUi();
   const id = useId();
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ function ChoicePicker({ size = "medium", label, options, placeholder, emptyText,
       <label htmlFor={`${id}-input`}>{label}</label>
       <Popover.Anchor asChild><div className={cx("mu-choice-trigger", selectedLabel && "mu-choice-has-value")} onClick={() => { if (!disabled) { inputRef.current?.focus(); setOpen(true); } }}>
         {multiple && values.map((item) => { const option = options.find((candidate) => candidate.value === item); return <span className="mu-choice-chip" key={item}>{option?.label ?? item}<button type="button" aria-label={`${locale === "en" ? "Remove" : "移除"} ${option?.label ?? item}`} disabled={disabled} onClick={(event) => { event.stopPropagation(); onValueChange(values.filter((candidate) => candidate !== item)); }}><X size={12} /></button></span>; })}
-        {!multiple && <Search className="mu-choice-search" size={15} aria-hidden="true" />}
+        {!multiple && <span className="mu-choice-leading-icon" aria-hidden="true">{leadingIcon && !query ? leadingIcon : <Search className="mu-choice-search" size={15} />}</span>}
         <input ref={inputRef} id={`${id}-input`} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open && enabled[active] ? `${id}-option-${enabled[active].value}` : undefined} disabled={disabled} value={shown} placeholder={values.length && multiple ? "" : selectedLabel ?? placeholder} onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); }} onKeyDown={keyDown} />
         <ChevronsUpDown className="mu-choice-chevron" size={15} aria-hidden="true" />
       </div></Popover.Anchor>

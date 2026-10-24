@@ -81,7 +81,8 @@
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",
-    "build": "node scripts/build-scrollbar-shadow-styles.mjs && tsc -p tsconfig.json && node scripts/build.mjs",
+    "build:brand-icons": "node scripts/build-model-brand-assets.mjs",
+    "build": "npm run build:brand-icons && node scripts/build-scrollbar-shadow-styles.mjs && tsc -p tsconfig.json && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs && node scripts/check-icons.mjs",
     "prepack": "npm run build"
@@ -98,6 +99,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.34.0",
+    "katex": "^0.16.47",
     "lucide-react": "^1.17.0",
     "motion": "^11.18.2",
     "radix-ui": "^1.6.7",
@@ -106,10 +108,10 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "tailwind-merge": "^3.4.0",
-    "katex": "^0.16.47"
+    "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
+    "@lobehub/icons-static-svg": "^1.98.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

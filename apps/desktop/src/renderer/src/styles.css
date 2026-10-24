@@ -745,19 +745,6 @@ body:has(.native-workbench) {
   color: var(--text-muted);
   font-size: 12px;
 }
-.model-brand-icon {
-  display: inline-flex !important;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 50%;
-}
-.model-brand-icon-fallback {
-  border: 1px solid #dbe2ea;
-  background: var(--surface-hover);
-  color: var(--text-muted);
-}
 .spin {
   animation: rotate 1s linear infinite;
 }
@@ -876,9 +863,4 @@ body:has(.native-workbench) {
 
 :root[data-theme="dark"] .new-button:hover {
   background: var(--accent-soft);
-}
-
-/* Only the known monochrome assets receive a light-ink variant. */
-:root[data-theme="dark"] .model-brand-icon-monochrome {
-  filter: brightness(0) invert(0.88);
 }

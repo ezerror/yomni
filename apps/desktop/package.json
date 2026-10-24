@@ -47,7 +47,6 @@
     "@earendil-works/pi-ai": "^1.1.0",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "@lobehub/icons-static-svg": "^1.95.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@pal/ui": "0.1.0",
     "ajv": "^8.20.0",
@@ -95,10 +94,10 @@
     "jszip": "3.10.1",
     "patch-package": "8.0.1",
     "prettier": "^3.9.6",
+    "puppeteer-core": "25.10.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.4",
-    "vitest": "^3.2.4",
-    "puppeteer-core": "25.10.0"
+    "vitest": "^3.2.4"
   },
   "productName": "PAL",
   "license": "GPL-3.0-only",
