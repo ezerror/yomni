@@ -11,9 +11,9 @@
   --mu-page: #ffffff;
   --mu-font: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mu-control-height: 37px;
-  --mu-switch-width: 42px;
-  --mu-switch-height: 24px;
-  --mu-switch-thumb-size: 16px;
+  --mu-switch-width: 36px;
+  --mu-switch-height: 20px;
+  --mu-switch-thumb-size: 14px;
   --mu-switch-thumb: #ffffff;
   --mu-z-popup: 30;
   color-scheme: light;

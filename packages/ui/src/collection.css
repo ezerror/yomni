@@ -184,7 +184,7 @@
 }
 .mu-manage-item-compact > .mu-switch {
   flex: none;
-  min-height: 24px;
+  min-height: var(--mu-switch-height);
   margin-block: 10px;
 }
 .mu-manage-item-compact > .mu-switch::before {

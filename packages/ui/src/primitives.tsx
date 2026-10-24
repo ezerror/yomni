@@ -160,7 +160,7 @@ export function Switch({ label, checked, onCheckedChange, disabled, id: givenId,
   const reduced = useReducedMotion();
   const autoId = useId(), id = givenId ?? autoId;
   const control = <RSwitch.Root id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} className="mu-switch" onPointerDown={() => setPressed(true)} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)} onBlur={() => setPressed(false)}>
-    <RSwitch.Thumb asChild><motion.span className="mu-switch-thumb" animate={{ scaleX: pressed && !disabled && !reduced ? 1.18 : 1, x: checked ? 18 : 0 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 650, damping: 40, mass: .7 }} /></RSwitch.Thumb>
+    <RSwitch.Thumb asChild><motion.span className="mu-switch-thumb" animate={{ scaleX: pressed && !disabled && !reduced ? 1.18 : 1, x: checked ? 16 : 0 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 650, damping: 40, mass: .7 }} /></RSwitch.Thumb>
   </RSwitch.Root>;
   return showLabel ? <span className="mu-switch-with-label">{control}<label htmlFor={id}>{label}</label></span> : control;
 }

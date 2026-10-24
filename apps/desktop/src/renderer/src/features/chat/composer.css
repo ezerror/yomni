@@ -1385,7 +1385,7 @@
   color: var(--mu-ink);
 }
 .composer-environment .mu-toggle-row:hover {
-  background: var(--mu-popup-hover);
+  background: transparent;
 }
 .composer-environment .mu-menu-item {
   min-height: 32px;
