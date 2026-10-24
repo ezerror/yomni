@@ -1,6 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type {
@@ -9,7 +8,7 @@ import type {
   SessionId,
 } from "@pal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
-import { WorkspaceResourceService } from "../src/main/services/workspace-resource-service";
+import { WorkspaceBindingService } from "../src/main/services/workspace-binding-service";
 import { conversationWorkspace } from "../src/main/services/conversation-workspace";
 import type { ProjectService } from "../src/main/projects/project-service";
 
@@ -21,23 +20,12 @@ afterEach(async () => {
       .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
-const git = (path: string, ...args: string[]) =>
-  execFileSync("git", ["-C", path, ...args], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
 
-it("binds a registered worktree to the run workspace and protects it until the conversation releases it", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-workspace-resource-"));
+it("binds a provider-owned directory and protects occupied conversations without registering Git resources", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-workspace-binding-"));
   temporary.push(root);
-  const source = join(root, "source");
   const checkout = join(root, "checkout");
-  git(root, "init", source);
-  git(source, "config", "user.name", "Workspace test");
-  git(source, "config", "user.email", "workspace@example.invalid");
-  git(source, "commit", "--allow-empty", "-m", "initial");
-  git(source, "worktree", "add", "--detach", checkout, "HEAD");
-
+  await mkdir(checkout);
   const sessionId = "815701af-5b87-4d4e-a2bb-3596f386c115" as SessionId;
   const stored = new Map<SessionId, Conversation>([
     [
@@ -65,44 +53,33 @@ it("binds a registered worktree to the run workspace and protects it until the c
     get: () => ({
       id: "project",
       name: "Project",
-      path: source,
+      path: root,
       source: "local",
     }),
-    workspacePath: () => source,
+    workspacePath: () => root,
   } as unknown as ProjectService;
-  const resources = new WorkspaceResourceService(
-    join(root, "resources.json"),
-    projects,
-    conversations,
-  );
-  await resources.initialize();
+  const bindings = new WorkspaceBindingService(projects, conversations);
   conversations.setWorkspaceResourceResolver((projectId, id, path) =>
-    resources.resolveBinding(projectId, id, path),
+    bindings.resolveBinding(projectId, id, path),
   );
+  const resource = { resourceId: "plugin-tree-1", path: checkout };
 
-  const resource = await resources.register(
-    { projectId: "project", path: checkout, label: "Feature" },
-    "plugin.example",
-  );
-  expect(resource.status).toBe("ready");
-  expect(
-    (
-      await resources.register(
-        { projectId: "project", path: checkout, label: "Feature" },
-        "plugin.example",
-      )
-    ).id,
-  ).toBe(resource.id);
-  await resources.bind("project", sessionId, resource.id);
+  await bindings.bind("project", sessionId, resource);
   expect(
     await conversationWorkspace(projects, conversations, "project", sessionId),
   ).toMatchObject({
     source: "resource",
     path: checkout,
-    resourceId: resource.id,
+    resourceId: resource.resourceId,
+  });
+  expect(
+    await bindings.snapshot("project", [checkout], sessionId),
+  ).toMatchObject({
+    current: resource,
+    usage: [{ sessions: [sessionId], busy: false }],
   });
   await expect(
-    resources.prepareRemoval("project", resource.id, "plugin.example"),
+    bindings.prepareRemoval("project", checkout, "plugin.example"),
   ).rejects.toThrow(/仍有对话使用/);
   stored.set(sessionId, {
     ...stored.get(sessionId)!,
@@ -115,21 +92,26 @@ it("binds a registered worktree to the run workspace and protects it until the c
       updatedAt: "2026-10-25T00:00:00Z",
     },
   });
-  await expect(resources.bind("project", sessionId)).rejects.toThrow(
+  await expect(bindings.bind("project", sessionId)).rejects.toThrow(
     /当前任务结束/,
   );
   const { run: _finished, ...idle } = stored.get(sessionId)!;
   stored.set(sessionId, idle);
-  resources.setTerminalGuard((id) => id === sessionId);
-  await expect(resources.bind("project", sessionId)).rejects.toThrow(
+  bindings.setTerminalGuard((id) => id === sessionId);
+  await expect(bindings.bind("project", sessionId)).rejects.toThrow(
     /关闭此对话的终端/,
   );
-  resources.setTerminalGuard(() => false);
-  await resources.bind("project", sessionId);
-  await resources.prepareRemoval("project", resource.id, "plugin.example");
+  bindings.setTerminalGuard(() => false);
+  await bindings.bind("project", sessionId);
+  await bindings.prepareRemoval("project", checkout, "plugin.example");
+  await expect(bindings.bind("project", sessionId, resource)).rejects.toThrow(
+    /正在移除/,
+  );
   await expect(
-    resources.bind("project", sessionId, resource.id),
-  ).rejects.toThrow(/正在移除/);
-  await resources.finishRemoval("project", resource.id, "plugin.example");
-  expect(await resources.list("project")).toEqual([]);
+    bindings.finishRemoval("project", checkout, "another.plugin"),
+  ).rejects.toThrow(/移除状态已改变/);
+  await bindings.finishRemoval("project", checkout, "plugin.example");
+  expect(
+    (await bindings.snapshot("project", [checkout])).usage[0]?.sessions,
+  ).toEqual([]);
 });

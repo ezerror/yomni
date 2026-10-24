@@ -1,29 +1,22 @@
 import { z } from "zod";
 import {
-  WORKSPACE_RESOURCE_CONTRACT,
+  WORKSPACE_BINDING_CONTRACT,
   type PluginAccessDefinition,
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
 } from "@pal/contracts";
 import type { PluginSource } from "@pal/plugin-host";
-import type { WorkspaceResourceService } from "../../services/workspace-resource-service";
+import type { WorkspaceBindingService } from "../../services/workspace-binding-service";
 
 const OWNER = "pal.app-workspaces";
 const READ = `${OWNER}.read`;
 const WRITE = `${OWNER}.write`;
 const project = z.string().min(1).max(80);
-const id = z.string().uuid();
-const resource = z.object({ projectId: project, id }).strict();
-const register = z
-  .object({
-    projectId: project,
-    path: z.string().min(1).max(4096),
-    label: z.string().trim().min(1).max(80),
-  })
-  .strict();
-const binding = z
-  .object({ projectId: project, sessionId: id, resourceId: id.nullable() })
+const session = z.string().uuid();
+const path = z.string().min(1).max(4096);
+const resource = z
+  .object({ resourceId: z.string().min(1).max(160), path })
   .strict();
 const selectedProject = (value: string, context: ServiceCallContext) => {
   if (context.projectId && context.projectId !== value)
@@ -35,31 +28,30 @@ const method = (
   call: PluginServiceMethod["call"],
 ): PluginServiceMethod => ({
   requiredPermissions: [permission],
-  timeoutMs: 120000,
+  timeoutMs: 60000,
   call,
 });
 
-/** Built-in provider of the same public resource contract used by plugins. */
-export function workspaceResourcesSource(
-  workspaces: WorkspaceResourceService,
+/** Built-in conversation binding provider, independent of resource owners. */
+export function workspaceBindingsSource(
+  bindings: WorkspaceBindingService,
 ): PluginSource {
   const permissions: readonly PluginPermissionDefinition[] = [
     {
       id: READ,
-      title: "读取工作区资源",
-      description: "查询项目工作区、使用情况及变化",
+      title: "读取工作区占用",
+      description: "查询对话使用的工作目录",
       scope: "project",
     },
     {
       id: WRITE,
-      title: "管理工作区资源",
-      description: "登记工作区并绑定对话",
+      title: "切换对话工作区",
+      description: "绑定对话工作区并协调移除",
       scope: "project",
     },
   ];
-  const readMethods = ["list", "get"];
+  const readMethods = ["snapshot"];
   const writeMethods = [
-    "register",
     "bind",
     "createConversation",
     "prepareRemoval",
@@ -67,39 +59,43 @@ export function workspaceResourcesSource(
     "cancelRemoval",
   ];
   const access: PluginAccessDefinition[] = [
-    ...readMethods.map((operation): PluginAccessDefinition => ({
-      id: `${OWNER}.${operation}`,
-      title: operation,
-      description: `Workspace resource: ${operation}`,
-      effect: "read",
-      scope: "project",
-      target: {
-        kind: "service-method",
-        contract: WORKSPACE_RESOURCE_CONTRACT.contract,
-        operation,
-      },
-    })),
-    ...writeMethods.map((operation): PluginAccessDefinition => ({
-      id: `${OWNER}.${operation}`,
-      title: operation,
-      description: `Workspace resource: ${operation}`,
-      effect: "write",
-      scope: "project",
-      target: {
-        kind: "service-method",
-        contract: WORKSPACE_RESOURCE_CONTRACT.contract,
-        operation,
-      },
-    })),
+    ...readMethods.map(
+      (operation): PluginAccessDefinition => ({
+        id: `${OWNER}.${operation}`,
+        title: operation,
+        description: `Conversation workspace: ${operation}`,
+        effect: "read",
+        scope: "project",
+        target: {
+          kind: "service-method",
+          contract: WORKSPACE_BINDING_CONTRACT.contract,
+          operation,
+        },
+      }),
+    ),
+    ...writeMethods.map(
+      (operation): PluginAccessDefinition => ({
+        id: `${OWNER}.${operation}`,
+        title: operation,
+        description: `Conversation workspace: ${operation}`,
+        effect: "write",
+        scope: "project",
+        target: {
+          kind: "service-method",
+          contract: WORKSPACE_BINDING_CONTRACT.contract,
+          operation,
+        },
+      }),
+    ),
     {
       id: `${OWNER}.changed`,
-      title: "工作区资源变化",
-      description: "订阅工作区登记和绑定变化",
+      title: "对话工作区变化",
+      description: "订阅对话绑定变化",
       effect: "observe",
       scope: "project",
       target: {
         kind: "service-event",
-        contract: WORKSPACE_RESOURCE_CONTRACT.contract,
+        contract: WORKSPACE_BINDING_CONTRACT.contract,
         operation: "changed",
       },
     },
@@ -107,7 +103,7 @@ export function workspaceResourcesSource(
   return {
     manifest: {
       id: OWNER,
-      name: "Workspaces",
+      name: "Conversation workspaces",
       apiVersion: 1,
       version: "1.0.0",
       main: "embedded",
@@ -116,7 +112,7 @@ export function workspaceResourcesSource(
       permissions: [READ, WRITE],
       contributions: ["permissions"],
       declarations: { provides: { permissions, access } },
-      provides: { [`${OWNER}.resources`]: WORKSPACE_RESOURCE_CONTRACT },
+      provides: { [`${OWNER}.bindings`]: WORKSPACE_BINDING_CONTRACT },
     },
     async load() {
       return {
@@ -124,76 +120,87 @@ export function workspaceResourcesSource(
           return {
             permissions,
             services: {
-              [`${OWNER}.resources`]: {
-                ...WORKSPACE_RESOURCE_CONTRACT,
+              [`${OWNER}.bindings`]: {
+                ...WORKSPACE_BINDING_CONTRACT,
                 methods: {
-                  list: method(READ, async (raw, context) => {
+                  snapshot: method(READ, async (raw, context) => {
                     const value = z
-                      .object({ projectId: project })
+                      .object({
+                        projectId: project,
+                        paths: z.array(path).max(256),
+                        sessionId: session.optional(),
+                      })
                       .strict()
                       .parse(raw);
-                    return workspaces.list(
-                      selectedProject(value.projectId, context),
-                    );
-                  }),
-                  get: method(READ, async (raw, context) => {
-                    const value = resource.parse(raw);
-                    return workspaces.get(
-                      selectedProject(value.projectId, context),
-                      value.id,
-                    );
-                  }),
-                  register: method(WRITE, async (raw, context) => {
-                    const value = register.parse(raw);
                     selectedProject(value.projectId, context);
-                    return workspaces.register(value, context.caller);
+                    return bindings.snapshot(
+                      value.projectId,
+                      value.paths,
+                      value.sessionId,
+                    );
                   }),
                   bind: method(WRITE, async (raw, context) => {
-                    const value = binding.parse(raw);
+                    const value = z
+                      .object({
+                        projectId: project,
+                        sessionId: session,
+                        resource: resource.nullable(),
+                      })
+                      .strict()
+                      .parse(raw);
                     selectedProject(value.projectId, context);
                     if (
                       context.sessionId &&
                       context.sessionId !== value.sessionId
                     )
                       throw new Error("Conversation scope mismatch");
-                    return workspaces.bind(
+                    return bindings.bind(
                       value.projectId,
                       value.sessionId,
-                      value.resourceId ?? undefined,
+                      value.resource ?? undefined,
                     );
                   }),
                   createConversation: method(WRITE, async (raw, context) => {
                     const value = z
-                      .object({ projectId: project, resourceId: id })
+                      .object({ projectId: project, resource })
                       .strict()
                       .parse(raw);
                     selectedProject(value.projectId, context);
-                    return workspaces.createConversation(
+                    return bindings.createConversation(
                       value.projectId,
-                      value.resourceId,
+                      value.resource,
                     );
                   }),
                   prepareRemoval: method(WRITE, async (raw, context) => {
-                    const value = resource.parse(raw);
-                    return workspaces.prepareRemoval(
+                    const value = z
+                      .object({ projectId: project, path })
+                      .strict()
+                      .parse(raw);
+                    return bindings.prepareRemoval(
                       selectedProject(value.projectId, context),
-                      value.id,
+                      value.path,
                       context.caller,
                     );
                   }),
                   finishRemoval: method(WRITE, async (raw, context) => {
-                    const value = resource.parse(raw);
-                    return workspaces.finishRemoval(
+                    const value = z
+                      .object({ projectId: project, path })
+                      .strict()
+                      .parse(raw);
+                    return bindings.finishRemoval(
                       selectedProject(value.projectId, context),
-                      value.id,
+                      value.path,
                       context.caller,
                     );
                   }),
                   cancelRemoval: method(WRITE, async (raw, context) => {
-                    const value = resource.parse(raw);
-                    return workspaces.cancelRemoval(
+                    const value = z
+                      .object({ projectId: project, path })
+                      .strict()
+                      .parse(raw);
+                    return bindings.cancelRemoval(
                       selectedProject(value.projectId, context),
-                      value.id,
+                      value.path,
                       context.caller,
                     );
                   }),
@@ -203,7 +210,7 @@ export function workspaceResourcesSource(
                     requiredPermissions: [READ],
                     timeoutMs: 60000,
                     subscribe(emit, context) {
-                      return workspaces.onChanged((projectId) => {
+                      return bindings.onChanged((projectId) => {
                         if (
                           !context.signal.aborted &&
                           (!context.projectId ||

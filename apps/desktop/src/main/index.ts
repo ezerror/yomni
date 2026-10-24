@@ -76,8 +76,8 @@ import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-sto
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
-import { WorkspaceResourceService } from "./services/workspace-resource-service";
-import { workspaceResourcesSource } from "./plugins/embedded/workspace-resources";
+import { WorkspaceBindingService } from "./services/workspace-binding-service";
+import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
 import { projectsSource } from "./plugins/embedded/projects";
 import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
@@ -412,12 +412,9 @@ app.whenReady().then(async () => {
       historyIndex,
     ),
   );
-  const workspaceResources = new WorkspaceResourceService(
-    join(dataPath, "workspace-resources.json"), projects, conversations,
-  );
-  await workspaceResources.initialize();
+  const workspaceBindings = new WorkspaceBindingService(projects, conversations);
   conversations.setWorkspaceResourceResolver((projectId, resourceId, path) =>
-    workspaceResources.resolveBinding(projectId, resourceId, path));
+    workspaceBindings.resolveBinding(projectId, resourceId, path));
   // A new process cannot own an execution stack persisted by its predecessor.
   // Reconcile status only; tool checkpoints retain any uncertain side effects.
   await conversations.interruptActiveRuns();
@@ -499,7 +496,7 @@ app.whenReady().then(async () => {
       models,
       embeddedSources: [
         conversationData.source,
-        workspaceResourcesSource(workspaceResources),
+        workspaceBindingsSource(workspaceBindings),
         toolPresentationSource,
         projectsSource(projects, {
           listOpeners: (id) => plugins.listOpeners(id),
@@ -955,7 +952,7 @@ app.whenReady().then(async () => {
     plugins,
     runtimeWorkspace,
   );
-  workspaceResources.setTerminalGuard((sessionId) => terminals.hasSessionBinding(sessionId));
+  workspaceBindings.setTerminalGuard((sessionId) => terminals.hasSessionBinding(sessionId));
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
   webPages = registerWebPreview(surfaces, attachments);

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { editedMessageContent } from "../../shared/edited-message-content";
 import { displayMessageContent } from "../../shared/conversation-identity";
 import {
@@ -567,6 +568,21 @@ export class ConversationService {
     );
     const drafts = this.drafts.forProject(projectId).filter(
       (item) => item.workspaceBinding?.resourceId === resourceId,
+    );
+    return [...persisted, ...drafts];
+  }
+
+  async workspaceUsersByPath(projectId: string, path: string): Promise<readonly ConversationSummary[]> {
+    const samePath = (value?: string) => value !== undefined && (
+      process.platform === "win32"
+        ? resolve(value).toLowerCase() === resolve(path).toLowerCase()
+        : resolve(value) === resolve(path)
+    );
+    const persisted = (await this.repository.list()).filter(
+      (item) => !item.deletedAt && item.projectId === projectId && samePath(item.workspaceBinding?.path),
+    );
+    const drafts = this.drafts.forProject(projectId).filter(
+      (item) => samePath(item.workspaceBinding?.path),
     );
     return [...persisted, ...drafts];
   }
