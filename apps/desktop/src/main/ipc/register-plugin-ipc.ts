@@ -54,6 +54,9 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:market:cancel-pending", () =>
     hostIpcResult(() => marketService().cancelPending()),
   );
+  ipcMain.handle("plugins:market:apply-pending-now", () =>
+    hostIpcResult(() => marketService().applyPendingNow()),
+  );
   ipcMain.handle("plugins:market:check-updates", () =>
     hostIpcResult(() => marketService().checkUpdates()),
   );

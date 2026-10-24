@@ -330,26 +330,94 @@ it("keeps the selected installation after a failed update and rolls back a stopp
   ).rejects.toThrow();
   expect(await readFile(join(f.root, "prefs.json"), "utf8")).toBe(before);
 }, 120_000);
-it("stages an active update and applies the verified dependency tree with the registry offline", async () => {
+it("replaces an active plugin immediately and restores its enabled state", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.plugins.setEnabled("example.market", null, true);
+  const previous = f.plugins.packageCandidates()[0]!;
+  const next = npmFixture("example.market", { version: "2.0.0" });
+  f.registry.published.set(next.pkg.name, next);
+  const plan = await f.select();
+  expect(plan.restartRequired).toBe(false);
+  await f.market.confirmInstall(plan.token);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("2.0.0");
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+  expect((await f.market.snapshot()).pendingUpdates).toEqual([]);
+  await f.market.rollback("example.market", previous.digest!);
+  expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+}, 90_000);
+it("restores the running version if an active update fails after teardown", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
   await f.plugins.setEnabled("example.market", null, true);
   const next = npmFixture("example.market", { version: "2.0.0" });
   f.registry.published.set(next.pkg.name, next);
-  const plan = await f.select();
-  expect(plan.restartRequired).toBe(true);
-  await f.market.confirmInstall(plan.token);
+  const original = GrantLedger.prototype.grant;
+  vi.spyOn(GrantLedger.prototype, "grant").mockImplementation(async function (
+    this: GrantLedger,
+    id,
+    manifest,
+  ) {
+    if (manifest.version === "2.0.0") throw new Error("fixture grant failure");
+    return original.call(this, id, manifest);
+  });
+  await expect(
+    f.market.confirmInstall((await f.select()).token),
+  ).rejects.toThrow();
   expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+}, 90_000);
+it("restarts active dependency consumers after a grouped update", async () => {
+  const firstDependency = npmFixture("example.dep");
+  const firstRoot = npmFixture("example.root", {
+    dependencies: [{ id: "example.dep", version: "1.0.0" }],
+  });
+  const f = await setup([firstRoot, firstDependency]);
+  await f.market.confirmInstall((await f.select("example.root")).token);
+  await f.plugins.setEnabled("example.root", null, true);
+  const nextDependency = npmFixture("example.dep", { version: "2.0.0" });
+  const nextRoot = npmFixture("example.root", {
+    version: "2.0.0",
+    dependencies: [{ id: "example.dep", version: "2.0.0" }],
+  });
+  f.registry.published.set(nextDependency.pkg.name, nextDependency);
+  f.registry.published.set(nextRoot.pkg.name, nextRoot);
+  await f.market.confirmInstall((await f.select("example.root")).token);
+  const active = f.plugins
+    .list("")
+    .plugins.filter((item) =>
+      ["example.root", "example.dep"].includes(item.manifest.id),
+    );
+  expect(active).toHaveLength(2);
+  expect(
+    active.every(
+      (item) => item.manifest.version === "2.0.0" && item.state === "active",
+    ),
+  ).toBe(true);
+}, 90_000);
+it("applies prepared automatic updates immediately while offline", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.plugins.setEnabled("example.market", null, true);
+  await f.market.configure({
+    registry: "https://registry.example/",
+    packages: [npmFixture().pkg.name],
+    autoUpdate: true,
+  });
+  const next = npmFixture("example.market", { version: "2.0.0" });
+  f.registry.published.set(next.pkg.name, next);
+  await f.market.checkUpdates();
   expect((await f.market.snapshot()).pendingUpdates).toEqual([
     { id: "example.market", version: "2.0.0" },
   ]);
-  await f.plugins.setEnabled("example.market", null, false);
   f.registry.setOffline(true);
   const requests = f.registry.requests.length;
-  await f.market.applyPending();
-  expect(await f.market.snapshot()).toMatchObject({ pendingUpdates: [] });
+  await f.market.applyPendingNow();
   expect(f.registry.requests.length).toBe(requests);
   expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("2.0.0");
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+  expect((await f.market.snapshot()).pendingUpdates).toEqual([]);
 }, 90_000);
 it("reviews a dependency group once and rejects partial installation when a member needs blocked scripts", async () => {
   const dep = npmFixture("example.dep");
@@ -416,7 +484,12 @@ it("rejects changed queued declarations while retaining the running version", as
   await f.plugins.setEnabled("example.market", null, true);
   const next = npmFixture("example.market", { version: "2.0.0" });
   f.registry.published.set(next.pkg.name, next);
-  await f.market.confirmInstall((await f.select()).token);
+  await f.market.configure({
+    registry: "https://registry.example/",
+    packages: [npmFixture().pkg.name],
+    autoUpdate: true,
+  });
+  await f.market.checkUpdates();
   const pending = JSON.parse(
     await readFile(join(f.root, "market/pending.json"), "utf8"),
   );
@@ -432,9 +505,9 @@ it("rejects changed queued declarations while retaining the running version", as
       permissions: ["pal.fs.write"],
     }),
   );
-  await f.plugins.setEnabled("example.market", null, false);
-  await f.market.applyPending();
+  await expect(f.market.applyPendingNow()).rejects.toThrow();
   expect(f.plugins.packageCandidates()[0]?.manifest.version).toBe("1.0.0");
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
   expect((await f.market.snapshot()).pendingUpdates).toHaveLength(1);
 }, 90_000);
 it("does not automatically grant a permission increase", async () => {

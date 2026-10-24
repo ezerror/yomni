@@ -502,12 +502,7 @@ export class PluginMarket {
       token: randomUUID(),
       rootId: root.manifest.id,
       items,
-      restartRequired: items.some(
-        (item) =>
-          item.action !== "reuse" &&
-          installed.find((current) => current.manifest.id === item.manifest.id)
-            ?.active === true,
-      ),
+      restartRequired: false,
     };
     for (const [token, item] of this.plans)
       if (item.expires < Date.now() || item.account.aborted)
@@ -661,31 +656,12 @@ export class PluginMarket {
             ),
           this.plugins.installationBindings(),
         );
-        if (saved.plan.restartRequired)
-          await this.saveReviewedPending(
-            [
-              ...pending,
-              {
-                id: randomUUID(),
-                root,
-                entries,
-                prepared,
-                approvals,
-                baseline: this.baseline(ids),
-                ids: [...ids],
-                automatic: false,
-              },
-            ],
-            pending,
-            signal,
-          );
-        else
-          await this.plugins.installPackages(
-            prepared,
-            approvals,
-            saved.fingerprint,
-            signal,
-          );
+        await this.plugins.installPackages(
+          prepared,
+          approvals,
+          saved.fingerprint,
+          signal,
+        );
         for (const item of prepared)
           await this.history(item).catch((cause) =>
             console.warn("[Plugin history]", cause),
@@ -1098,6 +1074,18 @@ export class PluginMarket {
       }
     }
     await this.savePending(retained);
+  }
+  applyPendingNow() {
+    return this.exclusive(async () => {
+      await this.applyPending();
+      if ((await this.pending()).length)
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-install",
+          "部分更新未能应用，旧版本仍可使用。请检查插件状态后重试 / Some updates could not be applied; the previous versions remain available",
+          false,
+        );
+    });
   }
   async checkUpdates() {
     if (!this.source.autoUpdate) return;

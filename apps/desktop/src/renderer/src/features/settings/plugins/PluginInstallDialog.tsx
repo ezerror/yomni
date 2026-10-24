@@ -160,11 +160,19 @@ export function PluginInstallDialog({
           </DialogSection>
         );
       })}
-      {plan.restartRequired && (
+      {plan.items.some(
+        (item) =>
+          item.action !== "reuse" &&
+          installed.some(
+            (current) =>
+              current.manifest.id === item.manifest.id &&
+              current.state === "active",
+          ),
+      ) && (
         <DialogNotice>
           {zh
-            ? "涉及正在运行的插件，整个安装组将在下次启动时生效。"
-            : "Running plugins are involved; the complete set will apply on the next launch."}
+            ? "更新会立即生效；涉及的插件将短暂停止，正在执行的插件任务会取消。"
+            : "The update applies now. Affected plugins will briefly stop, and their running tasks will be cancelled."}
         </DialogNotice>
       )}
       <DialogNotice tone="warning">{t("trust.warning")}</DialogNotice>

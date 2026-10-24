@@ -401,6 +401,8 @@ const api: DesktopApi = {
       addPackage: (selector) =>
         ipcRenderer.invoke("plugins:market:add-package", selector),
       cancelPending: () => ipcRenderer.invoke("plugins:market:cancel-pending"),
+      applyPendingNow: () =>
+        ipcRenderer.invoke("plugins:market:apply-pending-now"),
       checkUpdates: () => ipcRenderer.invoke("plugins:market:check-updates"),
       snapshot: (refresh) =>
         ipcRenderer.invoke("plugins:market:snapshot", refresh),

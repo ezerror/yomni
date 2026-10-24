@@ -189,6 +189,8 @@ export class PluginService {
     }
   >();
   private readonly pendingUninstallRefresh = new Set<string>();
+  // Startup replays prepared packages before the first runtime activation.
+  private activationReady = false;
   scheduling:
     | import("../services/scheduled-run-host").ScheduledRunHostApi
     | undefined;
@@ -1521,6 +1523,7 @@ export class PluginService {
     await profileStartup("plugins.composition", () => this.refresh());
     await profileStartup("plugins.before-activate", () => beforeActivate?.());
     await profileStartup("plugins.activation", () => this.reconcile());
+    this.activationReady = true;
     this.runtime.skills.setContextFilter((id, context) =>
       this.skillVisible(id, context.projectId, context.sessionId),
     );
@@ -2646,6 +2649,12 @@ export class PluginService {
       const requested = new Map(
         [...this.snapshot].map(([scope, composition]) => [scope, composition]),
       );
+      const activeBefore = new Set(
+        this.runtime
+          .list()
+          .filter((item) => item.state === "active")
+          .map((item) => item.manifest.id),
+      );
       const affected = new Set(approvals.map((manifest) => manifest.id));
       const future = new Map(
         [...this.sources.values()].map((source) => [
@@ -2686,16 +2695,6 @@ export class PluginService {
               `Required service binding incompatible: ${manifest.id}.${alias}`,
             );
         }
-      // Preflight every target before removing any runtime entry.
-      for (const item of packages) {
-        const source = await localPluginSource(item.folder, undefined);
-        if (
-          this.packageCandidates().find(
-            (current) => current.manifest.id === source.manifest.id,
-          )?.active
-        )
-          throw new Error("Running package requires a queued installation");
-      }
       const changed = new Set<string>();
       try {
         for (const item of packages) {
@@ -2728,10 +2727,21 @@ export class PluginService {
           }
         }
         await this.refresh();
+        if (this.activationReady) await this.reconcile(false);
+        const inactive = [...activeBefore].filter(
+          (id) =>
+            this.runtime.list().find((item) => item.manifest.id === id)
+              ?.state !== "active",
+        );
+        if (inactive.length)
+          throw new Error(
+            `Updated plugin activation failed: ${inactive.join(", ")}`,
+          );
         signal?.throwIfAborted();
         await writeJson(this.file, this.prefs);
         signal?.throwIfAborted();
         this.notify();
+        for (const id of changed) this.notify({ owner: id, codeChanged: true });
       } catch (cause) {
         for (const id of changed) {
           await this.runtime.remove(id);
@@ -2751,6 +2761,8 @@ export class PluginService {
           else await rm(path, { force: true });
         }
         await this.refresh();
+        if (this.activationReady) await this.reconcile(false);
+        this.notify();
         throw cause;
       }
     });
@@ -2830,13 +2842,6 @@ export class PluginService {
     if (previousSource && !previous?.package && previousOrigin !== "bundled")
       throw new Error(
         "同名插件已由目录导入安装，请先在已安装列表中移除后再试 / This plugin is a directory import; it cannot be replaced by a market package",
-      );
-    if (
-      this.runtime.list().find((item) => item.manifest.id === id)?.state ===
-      "active"
-    )
-      throw new Error(
-        "请先在所有项目中停用此插件，再更新或回退 / Disable the plugin in all scopes before updating",
       );
     if (
       previousSource &&

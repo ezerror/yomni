@@ -71,6 +71,7 @@ export interface PluginInstallPlan {
   token: string;
   rootId: string;
   items: PluginInstallPlanItem[];
+  /** Kept for existing clients; reviewed package updates apply in the current process. */
   restartRequired: boolean;
 }
 export interface PluginMarketApi {
@@ -87,6 +88,7 @@ export interface PluginMarketApi {
   addPackage(selector: string): Promise<HostResult<void>>;
   checkUpdates(): Promise<HostResult<void>>;
   cancelPending(): Promise<HostResult<void>>;
+  applyPendingNow(): Promise<HostResult<void>>;
   configure(source: PluginMarketSource): Promise<HostResult<void>>;
   importPackage(): Promise<HostResult<PluginInstallPlan | undefined>>;
   rollback(id: string, digest: string): Promise<HostResult<void>>;

@@ -234,14 +234,6 @@ export function PluginMarketPage({
       setHistory(await pluginMarketApi.versions(entry.manifest.id));
       const next = await window.pal.plugins.market.snapshot();
       setCatalog(next);
-      if (next.pendingUpdates?.some((item) => item.id === entry.manifest.id)) {
-        setNotice(
-          zh
-            ? "更新已下载，重启后生效。"
-            : "Update downloaded; restart to apply.",
-        );
-        return;
-      }
       if (!find(entry.manifest.id)) {
         onInstalled(entry.manifest.id, true);
       } else {
@@ -351,8 +343,8 @@ export function PluginMarketPage({
       description={
         updates
           ? zh
-            ? "检查插件新版本，查看待生效的更新。"
-            : "Check for new versions and updates awaiting restart."
+            ? "检查插件新版本，查看已准备好的更新。"
+            : "Check for new versions and prepared updates."
           : zh
             ? "按需添加能力，让工作台保持轻巧。"
             : "Add the capabilities you need."
@@ -570,24 +562,40 @@ export function PluginMarketPage({
                 </strong>
                 <p>
                   {zh
-                    ? "下次启动时生效，无需重复下载。"
-                    : "Applied on next launch. No further download needed."}
+                    ? "可立即应用，无需重复下载；运行中的插件任务会取消。"
+                    : "Ready to apply now without downloading again. Running plugin tasks will be cancelled."}
                 </p>
               </div>
             </div>
-            <Button
-              variant="quiet"
-              size="small"
-              disabled={busy}
-              onClick={() =>
-                void perform(async () => {
-                  await pluginMarketApi.cancelPending();
-                  setCatalog(await window.pal.plugins.market.snapshot());
-                })
-              }
-            >
-              {zh ? "取消全部" : "Cancel all"}
-            </Button>
+            <div className="market-header-actions">
+              <Button
+                variant="primary"
+                size="small"
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await pluginMarketApi.applyPendingNow();
+                    setCatalog(await window.pal.plugins.market.snapshot());
+                    setNotice(zh ? "插件已更新。" : "Plugins updated.");
+                  })
+                }
+              >
+                {zh ? "立即应用" : "Apply now"}
+              </Button>
+              <Button
+                variant="quiet"
+                size="small"
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await pluginMarketApi.cancelPending();
+                    setCatalog(await window.pal.plugins.market.snapshot());
+                  })
+                }
+              >
+                {zh ? "取消全部" : "Cancel all"}
+              </Button>
+            </div>
           </div>
           <details className="market-pending-details">
             <summary>{zh ? "查看更新详情" : "View update details"}</summary>
@@ -742,8 +750,8 @@ export function PluginMarketPage({
           <div className="market-results-label">
             {updates
               ? zh
-                ? `${entries.length} 个可下载更新 · ${pendingUpdates.length} 个待重启生效`
-                : `${entries.length} available updates · ${pendingUpdates.length} awaiting restart`
+                ? `${entries.length} 个可下载更新 · ${pendingUpdates.length} 个待应用`
+                : `${entries.length} available updates · ${pendingUpdates.length} ready to apply`
               : zh
                 ? `${entries.length} 个插件`
                 : `${entries.length} plugins`}
