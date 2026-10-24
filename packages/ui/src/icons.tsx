@@ -77,6 +77,7 @@ import { FolderOpenIcon as FolderOpenGlyph } from "@phosphor-icons/react/dist/cs
 import { FolderPlusIcon as FolderPlusGlyph } from "@phosphor-icons/react/dist/csr/FolderPlus";
 import { GaugeIcon as GaugeGlyph } from "@phosphor-icons/react/dist/csr/Gauge";
 import { GitBranchIcon as GitBranchGlyph } from "@phosphor-icons/react/dist/csr/GitBranch";
+import { GitForkIcon as GitForkGlyph } from "@phosphor-icons/react/dist/csr/GitFork";
 import { GlobeIcon as GlobeGlyph } from "@phosphor-icons/react/dist/csr/Globe";
 import { GlobeIcon as Globe2Glyph } from "@phosphor-icons/react/dist/csr/Globe";
 import { DotsSixIcon as GripGlyph } from "@phosphor-icons/react/dist/csr/DotsSix";
@@ -314,6 +315,7 @@ export const FolderOpen = createIcon(FolderOpenGlyph, "folder-open");
 export const FolderPlus = createIcon(FolderPlusGlyph, "folder-plus");
 export const Gauge = createIcon(GaugeGlyph, "gauge");
 export const GitBranch = createIcon(GitBranchGlyph, "git-branch");
+export const GitFork = createIcon(GitForkGlyph, "git-fork");
 export const Globe = createIcon(GlobeGlyph, "globe");
 export const Globe2 = createIcon(Globe2Glyph, "globe2");
 export const Grip = createIcon(GripGlyph, "grip");

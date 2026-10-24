@@ -24,6 +24,7 @@ import {
   Trash2,
   Send,
   GitBranch,
+  GitFork,
   ChevronLeft,
   ChevronRight,
   Settings,
@@ -78,6 +79,9 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
               <ToggleRow
                 key={index}
                 label={node.label}
+                icon={
+                  node.icon === "worktree" ? <GitFork size={15} /> : undefined
+                }
                 checked={node.checked}
                 description={node.description}
                 disabled={busy || !!node.disabled}

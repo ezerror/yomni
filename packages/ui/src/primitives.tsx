@@ -164,8 +164,8 @@ export function Switch({ label, checked, onCheckedChange, disabled, id: givenId,
   </RSwitch.Root>;
   return showLabel ? <span className="mu-switch-with-label">{control}<label htmlFor={id}>{label}</label></span> : control;
 }
-export interface ToggleRowProps extends SwitchProps { description?: ReactNode; className?: string; }
-export function ToggleRow({ label, description, className, ...props }: ToggleRowProps) {
+export interface ToggleRowProps extends SwitchProps { description?: ReactNode; icon?: ReactNode; className?: string; }
+export function ToggleRow({ label, description, icon, className, ...props }: ToggleRowProps) {
   const auto = useId(), id = props.id ?? auto;
-  return <div className={cx("mu-toggle-row", className)}><div><label htmlFor={id}>{label}</label>{description && <small>{description}</small>}</div><Switch {...props} id={id} label={label} /></div>;
+  return <div className={cx("mu-toggle-row", className)}><div>{icon ? <span className="mu-toggle-row-label-with-icon"><span className="mu-toggle-row-icon" aria-hidden>{icon}</span><label htmlFor={id}>{label}</label></span> : <label htmlFor={id}>{label}</label>}{description && <small>{description}</small>}</div><Switch {...props} id={id} label={label} /></div>;
 }

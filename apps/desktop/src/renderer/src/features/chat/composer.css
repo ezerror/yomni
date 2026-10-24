@@ -1258,11 +1258,6 @@
   gap: 1px;
 }
 
-.composer-environment .mu-switch {
-  scale: 0.72;
-  transform-origin: right center;
-}
-
 .composer-environment-popover:has(.plugin-select) {
   width: 320px;
 }
@@ -1392,20 +1387,10 @@
 .composer-environment .mu-toggle-row:hover {
   background: var(--mu-popup-hover);
 }
-.composer-environment .mu-switch,
-.composer-environment .mu-switch[data-state="checked"] {
-  scale: 1;
-  background: color-mix(
-    in srgb,
-    var(--mu-ink) 72%,
-    var(--mu-popup-surface)
-  ) !important;
-  box-shadow: none;
-}
 .composer-environment .mu-menu-item {
   min-height: 32px;
   padding: 4px 10px;
-  gap: 10px;
+  gap: 7px;
   font-size: 13px;
 }
 .composer-environment .mu-menu-item:hover,

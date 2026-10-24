@@ -59,6 +59,7 @@ const node: z.ZodType<unknown> = z.lazy(() =>
         action: text,
         disabled: z.boolean().optional(),
         description: text.optional(),
+        icon: z.literal("worktree").optional(),
       })
       .strict(),
     z

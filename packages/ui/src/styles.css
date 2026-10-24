@@ -382,3 +382,4 @@
 .mu-input-suggestion-copy mark { background: transparent; color: var(--mu-accent); font-weight: 600; }
 
 .mu-tabs-stretch .mu-tabs-scroll,.mu-tabs-stretch .mu-tabs-list{width:100%}.mu-tabs-stretch .mu-tabs-item{flex:1;min-width:0}.mu-tabs-stretch .mu-tabs-trigger{width:100%}.mu-tabs-neutral .mu-tabs-indicator{background:var(--mu-page);box-shadow:0 1px 3px #0000000a}.mu-tabs-neutral .mu-tabs-active-label{color:var(--mu-ink);gap:inherit}.mu-tabs-neutral .mu-tabs-list{border:1px solid var(--mu-line)}
+.mu-toggle-row-label-with-icon{display:inline-flex;align-items:center;gap:7px;min-width:0}.mu-toggle-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;color:var(--mu-muted)}.mu-toggle-row-icon svg{width:15px;height:15px;stroke-width:1.5}

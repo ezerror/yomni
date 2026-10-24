@@ -34,6 +34,7 @@ export type PluginUiNode =
       action: string;
       disabled?: boolean;
       description?: string;
+      icon?: "worktree";
     }
   | {
       type: "table";
