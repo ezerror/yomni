@@ -121,4 +121,3 @@ it("uses directory fallback metadata and rejects oversized skills", async () => 
     await rm(root, { recursive: true, force: true });
   }
 });
-
