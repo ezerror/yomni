@@ -11,7 +11,7 @@ export interface PluginPermissionDefinition {
   readonly description: string;
   readonly scope: "filesystem" | "project" | "global";
 }
-export type PluginCommandDeclaration = Omit<PluginCommandContribution, "run">;
+export type PluginCommandDeclaration = Omit<PluginCommandContribution, "run" | "resolveAccountMenu">;
 
 /** Describes an operation offered by any provider, including built-in providers. */
 export interface PluginAccessDefinition {

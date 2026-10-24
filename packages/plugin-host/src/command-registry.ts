@@ -16,6 +16,15 @@ import {
 } from "./command-dispatcher";
 import { z } from "zod";
 
+const accountMenuSchema = z
+  .object({
+    title: z.string().min(1).max(120),
+    locales: z
+      .record(z.object({ title: z.string().max(120).optional() }).strict())
+      .optional(),
+  })
+  .strict();
+
 /** Copy declaration data without cloning or freezing plugin handler functions. */
 function snapshotCommand(
   command: PluginCommandContribution,
@@ -24,7 +33,7 @@ function snapshotCommand(
     throw new Error("Invalid plugin command");
   if ("execute" in command)
     throw new Error("Command execute is not supported; register run");
-  const { run, ...metadata } = command;
+  const { run, resolveAccountMenu, ...metadata } = command;
   const copy = structuredClone(metadata);
   const visited = new WeakSet<object>();
   const freeze = (value: unknown): void => {
@@ -37,6 +46,7 @@ function snapshotCommand(
   return Object.freeze({
     ...copy,
     run,
+    ...(resolveAccountMenu ? { resolveAccountMenu } : {}),
   });
 }
 
@@ -96,17 +106,13 @@ export class CommandRegistry {
     const ids = new Set<string>();
     const schemas = new Map<PluginCommandContribution, ValidateFunction>();
     for (const command of definitions) {
-      if (command?.accountMenu)
-        z.object({
-          title: z.string().min(1).max(120),
-          locales: z
-            .record(
-              z.object({ title: z.string().max(120).optional() }).strict(),
-            )
-            .optional(),
-        })
-          .strict()
-          .parse(command.accountMenu);
+      if (command?.accountMenu) accountMenuSchema.parse(command.accountMenu);
+      if (
+        command.resolveAccountMenu !== undefined &&
+        (!command.accountMenu ||
+          typeof command.resolveAccountMenu !== "function")
+      )
+        throw new Error("Account menu resolver requires menu metadata");
       if (
         !command ||
         typeof command.id !== "string" ||
@@ -167,17 +173,27 @@ export class CommandRegistry {
           !entry.signal.aborted &&
           this.available(entry.owner, projectId),
       )
-      .map(({ owner, command }) => ({
-        id: command.id,
-        owner,
-        title: command.title,
-        ...(command.accountMenu
-          ? { accountMenu: structuredClone(command.accountMenu) }
-          : {}),
-        keywords: command.keywords ?? [],
-        ...(command.category ? { category: command.category } : {}),
-        ...(command.kind ? { kind: command.kind } : {}),
-      }));
+      .map(({ owner, command }) => {
+        let accountMenu = command.accountMenu!;
+        if (command.resolveAccountMenu) {
+          try {
+            const resolved = command.resolveAccountMenu({ projectId });
+            accountMenuSchema.parse(resolved);
+            accountMenu = resolved;
+          } catch (error) {
+            console.warn("Plugin account menu label unavailable", error);
+          }
+        }
+        return {
+          id: command.id,
+          owner,
+          title: command.title,
+          accountMenu: structuredClone(accountMenu),
+          keywords: command.keywords ?? [],
+          ...(command.category ? { category: command.category } : {}),
+          ...(command.kind ? { kind: command.kind } : {}),
+        };
+      });
   }
 
   /** Host menu entry point; authority still comes from the live registration. */

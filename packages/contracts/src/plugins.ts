@@ -436,6 +436,9 @@ export interface PluginCommandContribution {
     readonly title: string;
     readonly locales?: import("./localization").MetadataLocales;
   };
+  /** Resolve current menu text from plugin state when the host lists commands. */
+  readonly resolveAccountMenu?: (context: { readonly projectId: string }) =>
+    NonNullable<PluginCommandContribution["accountMenu"]>;
   /** Must be prefixed by the owning plugin id and a dot. */
   readonly id: string;
   readonly title: string;

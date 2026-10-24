@@ -88,10 +88,10 @@ export function AccountMenu({
         .then((snapshot) => {
           if (!alive || version !== generation) return;
           setThemes(
-          snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
-            id: `plugin:${item.manifest.id}`,
-            title: localizeMetadata(item.manifest, i18n.language).name,
-          })),
+            snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
+              id: `plugin:${item.manifest.id}`,
+              title: localizeMetadata(item.manifest, i18n.language).name,
+            })),
           );
         })
         .catch((error) => {

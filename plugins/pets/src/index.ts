@@ -149,6 +149,11 @@ const plugin = definePlugin(async () => {
     for (const definition of manifest.declarations.provides.commands) {
       pal.command.register({
         ...(definition as PluginCommandDeclaration),
+        ...(definition.id === "pal.pets.show" ? {
+          resolveAccountMenu: () => petWindow
+            ? { title: "Hide pet", locales: { "zh-CN": { title: "隐藏宠物" } } }
+            : definition.accountMenu!,
+        } : {}),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
         run: (raw, execution) =>

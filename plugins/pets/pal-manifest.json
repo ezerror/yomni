@@ -226,6 +226,7 @@
     "pal.command.dispatch": 1,
     "pal.command.settings": 1,
     "pal.command.accountMenu": 1,
+    "pal.command.accountMenu.dynamic": 1,
     "pal.context.desktopWindows": 1,
     "pal.frontend.toast": 1
   }

@@ -420,6 +420,23 @@ describe("plugin command registry", () => {
       ),
     ).toThrow();
   });
+  it("resolves account menu text from any registered plugin without changing its declaration", () => {
+    const registry = new CommandRegistry(() => true);
+    let active = false;
+    registry.register("demo", [{
+      id: "demo.toggle",
+      title: "Toggle",
+      accountMenu: { title: "Enable" },
+      resolveAccountMenu: ({ projectId }) => ({ title: active ? `Disable ${projectId}` : "Enable" }),
+      run() {},
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+    }], new AbortController().signal);
+    expect(registry.list("work")[0]?.accountMenu?.title).toBe("Enable");
+    active = true;
+    expect(registry.list("work")[0]?.accountMenu?.title).toBe("Disable work");
+    expect(registry.list("other")[0]?.accountMenu?.title).toBe("Disable other");
+  });
   it("lists only available commands and removes them on disposal", async () => {
     const execute = vi.fn();
     const registry = new CommandRegistry(

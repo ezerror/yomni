@@ -57,6 +57,7 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   const commands = module!.commands!;
   const command = commands.find((c) => c.id === "pal.pets.show")!;
   assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
+  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "显示宠物");
   assert.ok(module!.settings && "commands" in module!.settings);
   assert.equal("act" in module!.settings!, false);
   const act = (id: string, value?: string) =>
@@ -82,9 +83,11 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   assert.equal(Buffer.from(preview.chunk, "base64").length, image.length);
   assert.ok(JSON.stringify(preview).length < 100000);
   assert.equal((await act("select", id)).selectedId, id);
+  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "隐藏宠物");
   assert.equal(received.version, 2);
   assert.match(received.spritesheetDataUrl, /^data:image\/png;base64,/);
   await act("hide");
+  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "显示宠物");
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
   assert.equal((await act("snapshot")).selectedId, id);

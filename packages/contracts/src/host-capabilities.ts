@@ -18,6 +18,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.webPreview.pageTools": 1,
   "pal.command.settings": 1,
   "pal.command.accountMenu": 1,
+  "pal.command.accountMenu.dynamic": 1,
   "pal.plugin.process.commands": 2,
   "pal.plugin.runChanges.commands": 1,
   "pal.context.command": 1,

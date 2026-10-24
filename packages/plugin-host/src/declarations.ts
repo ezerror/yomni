@@ -21,7 +21,7 @@ function canonical(value: unknown): string {
     );
   return JSON.stringify(value ?? null);
 }
-/** Metadata comes from the packaged manifest; handlers are the only runtime addition. */
+/** Metadata comes from the packaged manifest; handlers are runtime additions. */
 export function validateDeclarations(
   manifest: PluginManifest,
   contributions: PluginContributions | void,
@@ -72,7 +72,7 @@ export function validateDeclarations(
     [
       provides?.commands ?? [],
       (contributions?.commands ?? []).map(
-        ({ run: _run, ...metadata }) => metadata,
+        ({ run: _run, resolveAccountMenu: _resolveAccountMenu, ...metadata }) => metadata,
       ),
       "commands",
     ],

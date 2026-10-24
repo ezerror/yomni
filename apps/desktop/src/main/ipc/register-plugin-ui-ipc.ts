@@ -368,20 +368,7 @@ export function registerPluginUiIpc(
     )
       throw new Error("Host renderer required");
     const value = await uiScope(input);
-    const commands = plugins.commandList(value.projectId, value.sessionId);
-    if (!commands.some((command) => command.id === "pal.pets.show")) return commands;
-    try {
-      const state = await plugins.settingsCommand(
-        "pal.pets", value.projectId, "pal.pets.snapshot", {},
-        { signal: AbortSignal.timeout(3000), locale: "en" },
-      ) as { enabled?: boolean };
-      if (!state?.enabled) return commands;
-      return commands.map((command) => command.id === "pal.pets.show"
-        ? { ...command, accountMenu: { title: "Hide pet", locales: { "zh-CN": { title: "隐藏宠物" } } } }
-        : command);
-    } catch {
-      return commands;
-    }
+    return plugins.commandList(value.projectId, value.sessionId);
   });
   ipcMain.handle("plugins:command-execute", async (event, input: unknown) => {
     if (

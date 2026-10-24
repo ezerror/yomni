@@ -146,11 +146,11 @@
       }
     },
     {
-      "sha256": "5f65eaa436593289fdcd7bb11a174b457ca6511fc9db9a822f22c3a1672d1a2f",
-      "generation": "d291ab01d3f49eac5264078ea4ab01ffb090512d8c901fe2be79b0cd8d4c98eb",
+      "sha256": "28ff856df39b49aa7d5364f25910d7f57d0bd95e47cacc3a7c7138b341715a81",
+      "generation": "80673a590546a37e34b3c4911f788b28d831751f256e8babc5eb95fbc9603266",
       "id": "pal.pets",
-      "version": "0.3.4",
-      "package": "pal.pets-0.3.4-win32-x64-136-d291ab01d3f4.pal.tgz",
+      "version": "0.3.5",
+      "package": "pal.pets-0.3.5-win32-x64-136-80673a590546.pal.tgz",
       "packageName": "@pal-plugin/pets",
       "platform": "win32",
       "arch": "x64",
@@ -159,7 +159,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/pets",
-        "commit": "288a8c77173bd8878222badec10aab40574aa73b",
+        "commit": "5fa70cb75ff4747a18d04b826f193dd2ec2b24b0",
         "dirty": true
       }
     },

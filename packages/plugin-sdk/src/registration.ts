@@ -14,7 +14,7 @@ import { withPalRegistration } from "./pal-binding";
 /** A callable command uses the same contract in registration and host dispatch. */
 export type RegisteredCommand = Pick<
   PluginCommandContribution,
-  "id" | "title" | "visibility" | "readOnly" | "accountMenu"
+  "id" | "title" | "visibility" | "readOnly" | "accountMenu" | "resolveAccountMenu"
 > &
   Required<
     Pick<

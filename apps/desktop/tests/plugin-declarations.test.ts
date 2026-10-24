@@ -195,7 +195,8 @@ it("publishes no declared commands when another contribution is undeclared", asy
   }
 });
 it("activates declared commands, executes them and revokes them on disable", async () => {
-  const execute = vi.fn();
+  let active = false;
+  const execute = vi.fn(() => { active = !active; });
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -229,6 +230,7 @@ it("activates declared commands, executes them and revokes them on disable", asy
             requiredPermissions: [],
             inputSchema: { type: "object" },
             accountMenu: { title: "Run" },
+            resolveAccountMenu: () => ({ title: active ? "Stop" : "Run" }),
           },
         ],
       }),
@@ -238,8 +240,10 @@ it("activates declared commands, executes them and revokes them on disable", asy
     await runtime.reconcile(new Set([manifest.id]));
     expect(runtime.list()[0]?.state).toBe("active");
     expect(runtime.commands.list("p")).toHaveLength(1);
+    expect(runtime.commands.list("p")[0]?.accountMenu?.title).toBe("Run");
     await runtime.commands.execute(manifest.id + ".run", "p", "s");
     expect(execute).toHaveBeenCalledOnce();
+    expect(runtime.commands.list("p")[0]?.accountMenu?.title).toBe("Stop");
     await runtime.reconcile(new Set());
     expect(runtime.commands.list("p")).toEqual([]);
     await expect(
