@@ -1,5 +1,6 @@
 import {
   mkdir,
+  open,
   readFile,
   readdir,
   rename,
@@ -7,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   importPet,
   readBounded,
@@ -17,11 +18,15 @@ import {
   type AnimationState,
 } from "./import.ts";
 
-export type PetMetadata = Omit<ImportedPet, "bytes" | "animations" | "stills"> & {
+export type PetMetadata = Omit<ImportedPet, "bytes" | "animations" | "stills" | "lookFrames" | "lookStills"> & {
   id: string;
   createdAt: string;
   animationStates?: AnimationState[];
   stillStates?: AnimationState[];
+  lookFrameCount?: number;
+  lookStillCount?: number;
+  builtin?: boolean;
+  builtinDigest?: string;
 };
 export type PetSelection = { selectedId: string | null; enabled: boolean };
 
@@ -72,10 +77,12 @@ export class PetStore {
         !data.animationStates.includes("idle") ||
         data.animationStates.some((state: string) => !animationStates.includes(state as AnimationState))))
       throw new Error("宠物状态动画记录损坏");
+    if (data.lookFrameCount !== undefined && data.lookFrameCount !== 16) throw new Error("追视动画记录损坏");
+    if (data.lookStillCount !== undefined && (data.lookStillCount !== 16 || data.lookFrameCount !== 16)) throw new Error("追视静帧记录损坏");
     return data;
   }
 
-  async import(input: string, options?: ImportOptions): Promise<PetMetadata> {
+  async import(input: string, options?: ImportOptions, builtinDigest?: string): Promise<PetMetadata> {
     const pet = await importPet(input, options),
       id = randomUUID();
     options?.signal?.throwIfAborted();
@@ -88,8 +95,12 @@ export class PetStore {
       ...(pet.version === 3 ? {
         animationStates: Object.keys(pet.animations ?? {}) as AnimationState[],
         stillStates: Object.keys(pet.stills ?? {}) as AnimationState[],
+        ...(pet.lookFrames ? { lookFrameCount: pet.lookFrames.length } : {}),
+        ...(pet.lookStills ? { lookStillCount: pet.lookStills.length } : {}),
+        ...(pet.tracking ? { tracking: pet.tracking } : {}),
       } : {}),
       createdAt: new Date().toISOString(),
+      ...(builtinDigest ? { builtin: true, builtinDigest } : {}),
     };
     await mkdir(this.root, { recursive: true });
     const staging = path.join(this.root, `.${id}`);
@@ -100,6 +111,10 @@ export class PetStore {
         await writeFile(path.join(staging, `animation-${state}`), bytes);
       for (const [state, bytes] of Object.entries(pet.stills ?? {}))
         await writeFile(path.join(staging, `still-${state}`), bytes);
+      for (const [index, bytes] of (pet.lookFrames ?? []).entries())
+        await writeFile(path.join(staging, `look-${index}`), bytes);
+      for (const [index, bytes] of (pet.lookStills ?? []).entries())
+        await writeFile(path.join(staging, `look-still-${index}`), bytes);
       await writeFile(
         path.join(staging, "metadata.json"),
         JSON.stringify(metadata, null, 2),
@@ -112,7 +127,81 @@ export class PetStore {
     return metadata;
   }
 
-  async get(id: string): Promise<PetMetadata & { bytes: Buffer; animations?: Partial<Record<AnimationState, Buffer>>; stills?: Partial<Record<AnimationState, Buffer>> }> {
+  async ensureBuiltin(archive: string, name: string, legacyNames: readonly string[] = []): Promise<PetMetadata> {
+    const digest = createHash("sha256").update(await readBounded(archive, 40 * 1024 * 1024)).digest("hex");
+    const pets = await this.list();
+    const existing = pets.find((pet) => pet.name === name && pet.builtin)
+      ?? pets.find((pet) => pet.name === name)
+      ?? pets.find((pet) => pet.builtin && legacyNames.includes(pet.name));
+    const finish = async (current: PetMetadata): Promise<PetMetadata> => {
+      for (const legacy of pets) {
+        if (legacy.id === current.id || !legacy.builtin || !legacyNames.includes(legacy.name)) continue;
+        if ((await this.readSelection()).selectedId === legacy.id) await this.select(current.id);
+        await rm(this.directory(legacy.id), { recursive: true, force: true });
+      }
+      await this.removeBuiltinDuplicates(current, pets);
+      return current;
+    };
+    if (existing?.builtinDigest === digest && existing.name === name) {
+      return finish(existing);
+    }
+    if (existing && !existing.builtinDigest && existing.name === name) {
+      if (!existing.builtin) {
+        existing.builtin = true;
+      }
+      existing.builtinDigest = digest;
+      await writeFile(path.join(this.directory(existing.id), "metadata.json"), JSON.stringify(existing, null, 2));
+      return finish(existing);
+    }
+    const installed = await this.import(archive, undefined, digest);
+    if (existing) {
+      if ((await this.readSelection()).selectedId === existing.id) await this.select(installed.id);
+      await rm(this.directory(existing.id), { recursive: true, force: true });
+    }
+    return finish(installed);
+  }
+
+  private async removeBuiltinDuplicates(builtin: PetMetadata, pets: PetMetadata[]): Promise<void> {
+    const original = await readBounded(path.join(this.directory(builtin.id), "sprite"), 20 * 1024 * 1024);
+    for (const pet of pets) {
+      if (pet.id === builtin.id || pet.builtin || pet.name !== builtin.name || pet.version !== builtin.version) continue;
+      try {
+        const candidate = await readBounded(path.join(this.directory(pet.id), "sprite"), 20 * 1024 * 1024);
+        if (!candidate.equals(original)) continue;
+        if ((await this.readSelection()).selectedId === pet.id) await this.select(builtin.id);
+        await rm(this.directory(pet.id), { recursive: true, force: true });
+      } catch {
+        /* Preserve an incomplete user pet instead of deleting it. */
+      }
+    }
+  }
+
+  async preview(id: string, offset = 0, animated = false): Promise<{ kind: "image" | "spritesheet"; mimeType: string; chunk: string; nextOffset: number | null }> {
+    const pet = await this.metadata(id);
+    const base = this.directory(id);
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("无效的预览位置");
+    const file = path.join(base, pet.version === 3 && !animated && pet.stillStates?.includes("idle") ? "still-idle" : "sprite");
+    const handle = await open(file, "r");
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 20 * 1024 * 1024 || offset >= info.size)
+        throw new Error("宠物预览资源无效");
+      const buffer = Buffer.alloc(Math.min(60_000, info.size - offset));
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+      if (bytesRead !== buffer.length) throw new Error("宠物预览读取失败");
+      const next = offset + bytesRead;
+      return {
+        kind: pet.version === 3 ? "image" : "spritesheet",
+        mimeType: pet.mimeType,
+        chunk: buffer.toString("base64"),
+        nextOffset: next < info.size ? next : null,
+      };
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async get(id: string): Promise<PetMetadata & { bytes: Buffer; animations?: Partial<Record<AnimationState, Buffer>>; stills?: Partial<Record<AnimationState, Buffer>>; lookFrames?: Buffer[]; lookStills?: Buffer[] }> {
     const metadata = await this.metadata(id);
     const animations: Partial<Record<AnimationState, Buffer>> = {};
     const stills: Partial<Record<AnimationState, Buffer>> = {};
@@ -120,9 +209,11 @@ export class PetStore {
       animations[state] = await readBounded(path.join(this.directory(id), `animation-${state}`), 20 * 1024 * 1024);
     for (const state of metadata.stillStates ?? [])
       stills[state] = await readBounded(path.join(this.directory(id), `still-${state}`), 20 * 1024 * 1024);
+    const lookFrames = metadata.lookFrameCount === 16 ? await Promise.all(Array.from({ length: 16 }, (_, index) => readBounded(path.join(this.directory(id), `look-${index}`), 20 * 1024 * 1024))) : undefined;
+    const lookStills = metadata.lookStillCount === 16 ? await Promise.all(Array.from({ length: 16 }, (_, index) => readBounded(path.join(this.directory(id), `look-still-${index}`), 20 * 1024 * 1024))) : undefined;
     return {
       ...metadata,
-      ...(metadata.version === 3 ? { animations, stills } : {}),
+      ...(metadata.version === 3 ? { animations, stills, lookFrames, lookStills } : {}),
       bytes: await readBounded(
         path.join(this.directory(id), "sprite"),
         20 * 1024 * 1024,
@@ -131,6 +222,7 @@ export class PetStore {
   }
 
   async remove(id: string): Promise<void> {
+    if ((await this.metadata(id)).builtin) throw new Error("内置宠物不能移除");
     const directory = this.directory(id);
     if ((await this.readSelection()).selectedId === id) await this.select(null);
     await rm(directory, { recursive: true, force: true });
@@ -153,7 +245,15 @@ export class PetStore {
 
   async select(id: string | null): Promise<PetSelection> {
     if (id !== null) await this.metadata(id);
-    const selection = { selectedId: id, enabled: id !== null };
+    return this.writeSelection({ selectedId: id, enabled: id !== null });
+  }
+
+  async setEnabled(enabled: boolean): Promise<PetSelection> {
+    const previous = await this.readSelection();
+    return this.writeSelection({ selectedId: previous.selectedId, enabled: enabled && previous.selectedId !== null });
+  }
+
+  private async writeSelection(selection: PetSelection): Promise<PetSelection> {
     await mkdir(this.root, { recursive: true });
     const temp = path.join(this.root, `.selection-${randomUUID()}.json`);
     try {

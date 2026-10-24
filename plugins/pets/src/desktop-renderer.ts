@@ -1,4 +1,5 @@
 type Activity = "idle" | "running" | "waiting" | "failed" | "review";
+type Tracking = { sampleMs: number; nearRadiusPx: number; relativeRadius: number; farAxisPx: number | null };
 
 export function lookDirection(x: number, y: number): number {
   return ((Math.round(Math.atan2(x, -y) / (Math.PI / 8)) % 16) + 16) % 16;
@@ -30,6 +31,9 @@ function startPet(
         version: 1 | 2 | 3;
         spritesheetDataUrl?: string;
         animationSet?: Record<string, { animatedSrc: string; stillSrc?: string }>;
+        lookFrameSet?: string[];
+        lookStillFrameSet?: string[];
+        tracking?: Tracking;
       }) => void,
     ): void;
     onPointer(listener: (point: { x: number; y: number }) => void): void;
@@ -47,8 +51,15 @@ function startPet(
   const counts = [6, 8, 8, 4, 5, 8, 6, 6, 6];
   let image: HTMLImageElement | undefined;
   let animationSet: Record<string, { animatedSrc: string; stillSrc?: string }> = {};
+  let lookFrameSet: string[] = [];
+  let lookStillFrameSet: string[] = [];
+  let tracking: Tracking = { sampleMs: 80, nearRadiusPx: 40, relativeRadius: 0.38, farAxisPx: 200 };
   let motion = "";
   let motionTimer: ReturnType<typeof setTimeout> | undefined;
+  let introTimer: ReturnType<typeof setTimeout> | undefined;
+  let intro = false;
+  let interactionMotion: string | undefined;
+  let lastSampleAt = 0;
   let version = 1,
     generation = 0,
     frame = 0,
@@ -66,12 +77,41 @@ function startPet(
   let alpha: Uint8ClampedArray | undefined;
   const setMotion = (next: string) => {
     if (version !== 3) return;
+    if (next.startsWith("look:") && lookFrameSet.length === 16) {
+      const index = Number(next.slice(5));
+      const src = reduced.matches ? lookStillFrameSet[index] ?? lookFrameSet[index] : lookFrameSet[index];
+      if (src && (motion !== next || sprite.src !== src)) {
+        motion = next;
+        sprite.src = src;
+      }
+      return;
+    }
     const selected = animationSet[next] ?? animationSet[next === "runningLeft" || next === "runningRight" ? "running" : "idle"] ?? animationSet.idle;
     const src = reduced.matches ? selected?.stillSrc ?? animationSet.idle?.stillSrc ?? selected?.animatedSrc : selected?.animatedSrc;
     if (src && (motion !== next || sprite.src !== src)) {
       motion = next;
       sprite.src = src;
     }
+  };
+  const refreshMotion = () => {
+    if (version !== 3 || !image) return;
+    if (dragged || pressed && dragged) return;
+    if (interactionMotion) { setMotion(interactionMotion); return; }
+    // Task activity must remain visible while the host keeps sampling the cursor.
+    if (activity !== "idle") { setMotion(activity); return; }
+    if (pointer && hit(pointer)) { setMotion(animationSet.jumping ? "jumping" : activity); return; }
+    if (intro && activity === "idle") { setMotion("waving"); return; }
+    if (pointer && lookFrameSet.length === 16) {
+      const rect = canvas.getBoundingClientRect();
+      const x = pointer.x - rect.left - rect.width / 2;
+      const y = pointer.y - rect.top - rect.height / 2;
+      const near = Math.max(tracking.nearRadiusPx, Math.min(rect.width, rect.height) * tracking.relativeRadius);
+      if (Math.hypot(x, y) >= near && (tracking.farAxisPx === null || Math.abs(x) <= tracking.farAxisPx && Math.abs(y) <= tracking.farAxisPx)) {
+        setMotion(`look:${direction(x, y)}`);
+        return;
+      }
+    }
+    setMotion(activity);
   };
   const setInteractive = (value: boolean) => {
     if (interactive !== value) {
@@ -122,7 +162,7 @@ function startPet(
   };
   const updateLook = () => {
     if (!image || pressed || temporary || activity !== "idle") return;
-    if (version === 3) { setMotion("idle"); return; }
+    if (version === 3) { refreshMotion(); return; }
     if (version !== 2 || !pointer) {
       setRow(0);
       return;
@@ -138,7 +178,7 @@ function startPet(
   };
   const duration = () => durationForFrame(row, frame);
   const tick = (now: number) => {
-    if (version === 3 && pointer && image && !document.hidden) paint();
+    if (version === 3) { requestAnimationFrame(tick); return; }
     if (image && !document.hidden && row < 9 && !reduced.matches) {
       if (version === 3) { requestAnimationFrame(tick); return; }
       if (!deadline) deadline = now + duration();
@@ -171,13 +211,19 @@ function startPet(
         image = next;
         version = 3;
         animationSet = data.animationSet!;
+        lookFrameSet = data.lookFrameSet?.length === 16 ? data.lookFrameSet : [];
+        lookStillFrameSet = data.lookStillFrameSet?.length === 16 ? data.lookStillFrameSet : [];
+        tracking = data.tracking ?? { sampleMs: 80, nearRadiusPx: 40, relativeRadius: 0.38, farAxisPx: 200 };
         canvas.style.opacity = "0";
         sprite.hidden = false;
         sprite.setAttribute("aria-label", data.name);
         document.title = data.name;
         motion = "";
-        setMotion(activity);
+        clearTimeout(introTimer);
+        intro = !!animationSet.waving && activity === "idle" && !reduced.matches;
+        if (intro) introTimer = setTimeout(() => { intro = false; refreshMotion(); }, 2600);
         paint();
+        refreshMotion();
         bridge.send({ type: "ready" });
       };
       next.onerror = () => {
@@ -224,8 +270,14 @@ function startPet(
   });
   bridge.onPointer((point) => {
     pointer = point;
-    updateLook();
     setInteractive(!!pressed || hit(point));
+    if (version === 3) {
+      const now = Date.now();
+      if (now - lastSampleAt >= tracking.sampleMs || motion === "") {
+        lastSampleAt = now;
+        refreshMotion();
+      }
+    } else updateLook();
   });
   bridge.onActivity((next) => {
     clearTimeout(terminalTimer);
@@ -233,9 +285,11 @@ function startPet(
     temporary = false;
     if (version === 3) {
       clearTimeout(motionTimer);
-      if (!dragged) setMotion(next);
+      interactionMotion = undefined;
+      if (next !== "idle") { intro = false; clearTimeout(introTimer); }
+      refreshMotion();
       if (next === "failed" || next === "review")
-        terminalTimer = setTimeout(() => { activity = "idle"; if (!dragged) setMotion("idle"); }, 6000);
+        terminalTimer = setTimeout(() => { activity = "idle"; refreshMotion(); }, 6000);
       return;
     }
     if (!dragged) {
@@ -271,10 +325,11 @@ function startPet(
         const next = nextClickRow === 3 ? "waving" : "jumping";
         nextClickRow = nextClickRow === 3 ? 4 : 3;
         if (animationSet[next]) {
+          interactionMotion = next;
           setMotion(next);
-          motionTimer = setTimeout(() => setMotion(activity), 2200);
-        } else setMotion(activity);
-      } else setMotion(activity);
+          motionTimer = setTimeout(() => { interactionMotion = undefined; refreshMotion(); }, 2200);
+        } else refreshMotion();
+      } else refreshMotion();
       setInteractive(!!pointer && hit(pointer));
       return;
     }
@@ -334,6 +389,8 @@ function startPet(
   window.addEventListener("blur", () => finishDrag());
   window.addEventListener("beforeunload", () => {
     clearTimeout(terminalTimer);
+    clearTimeout(introTimer);
+    clearTimeout(motionTimer);
     finishDrag();
     setInteractive(false);
   });
@@ -343,7 +400,7 @@ function startPet(
     bridge.send({ type: "hide" });
   });
   reduced.addEventListener("change", () => {
-    if (version === 3) { motion = ""; setMotion(activity); return; }
+    if (version === 3) { motion = ""; refreshMotion(); return; }
     temporary = false;
     row = rowForActivity(activity);
     frame = 0;

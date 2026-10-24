@@ -79,6 +79,23 @@
           }
         },
         {
+          "id": "pal.pets.preview",
+          "title": "预览宠物",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "offset": { "type": "integer", "minimum": 0, "maximum": 20971520 },
+              "animated": { "type": "boolean" }
+            },
+            "required": ["id"]
+          }
+        },
+        {
           "id": "pal.pets.import",
           "title": "导入宠物",
           "visibility": "private",

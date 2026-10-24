@@ -1,12 +1,13 @@
 {
   "name": "@pal-plugin/pets",
-  "version": "0.1.1",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "description": "Import Codex pet resources and display an interactive desktop companion.",
   "files": [
     "pal-manifest.json",
-    "dist"
+    "dist",
+    "builtin"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
@@ -23,11 +24,15 @@
     "@pal/plugin-sdk": "0.1.0",
     "@pal/ui": "0.1.0",
     "@types/node": "^22.0.0",
+    "@types/yauzl": "^3.4.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "yauzl": "^3.4.0"
   },
   "pal": {
     "id": "pal.pets",

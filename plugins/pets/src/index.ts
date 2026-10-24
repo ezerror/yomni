@@ -7,11 +7,14 @@ import type {
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";
+import path from "node:path";
 
 const plugin = definePlugin(async () => {
   const store = new PetStore(pal.storagePath);
   let petWindow: PluginDesktopWindow | undefined;
   let failure = "";
+  const builtinReady = store.ensureBuiltin(path.resolve(__dirname, "../builtin/xiaoju.palpet"), "小橘", ["AnyPal · MiniMax H3 追视动作包"])
+    .catch(() => { failure = "内置宠物安装失败，请重新安装宠物插件。"; });
   let pending = Promise.resolve();
   const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = pending.then(() => {
@@ -24,15 +27,18 @@ const plugin = definePlugin(async () => {
     );
     return result;
   };
-  const snapshot = async () => ({
-    pets: await store.list(),
-    ...(await store.readSelection()),
-    error: failure || undefined,
-  });
+  const snapshot = async () => {
+    await builtinReady;
+    return {
+      pets: await store.list(),
+      ...(await store.readSelection()),
+      error: failure || undefined,
+    };
+  };
   const hide = async () => {
     await petWindow?.close();
     petWindow = undefined;
-    await store.select(null);
+    await store.setEnabled(false);
   };
   const show = async (id: string, requestSignal = pal.signal) => {
     const signal = AbortSignal.any([pal.signal, requestSignal]);
@@ -95,7 +101,12 @@ const plugin = definePlugin(async () => {
         name: pet.name,
         version: pet.version,
         ...(pet.version === 3
-          ? { animationSet }
+          ? {
+              animationSet,
+              lookFrameSet: pet.lookFrames?.map(dataUrl),
+              lookStillFrameSet: pet.lookStills?.map(dataUrl),
+              tracking: pet.tracking,
+            }
           : {
               spritesheetDataUrl: `data:${pet.mimeType};base64,${pet.bytes.toString("base64")}`,
             }),
@@ -109,7 +120,7 @@ const plugin = definePlugin(async () => {
       release();
       await opened.close();
       if (petWindow === opened) petWindow = undefined;
-      await store.select(null);
+      await store.setEnabled(false);
       throw error;
     } finally {
       clearTimeout(timeout);
@@ -118,6 +129,7 @@ const plugin = definePlugin(async () => {
   };
   const restoration = setTimeout(() => {
     void enqueue(async () => {
+      await builtinReady;
       const saved = await store.readSelection();
       if (saved.enabled && saved.selectedId) await show(saved.selectedId);
     }).catch((error) => {
@@ -141,20 +153,28 @@ const plugin = definePlugin(async () => {
         inputSchema: definition.inputSchema,
         run: (raw, execution) =>
           enqueue(async () => {
+            await builtinReady;
             const signal = AbortSignal.any([
               pal.signal,
               execution.context.signal,
             ]);
             signal.throwIfAborted();
             const action = definition.id.slice("pal.pets.".length);
-            const input = raw as { id?: string; source?: string };
+            const input = raw as { id?: string; source?: string; offset?: number; animated?: boolean };
             try {
               if (action === "snapshot") return await snapshot();
+              if (action === "preview") {
+                if (typeof input.id !== "string") throw new Error("宠物操作需要文字参数。");
+                return await store.preview(input.id, input.offset, input.animated);
+              }
               if (action === "show") {
                 const selected = await store.readSelection();
-                const id = selected.selectedId ?? (await store.list())[0]?.id;
-                if (!id) throw new Error("请先在桌面宠物设置中导入一个宠物。");
-                await show(id, signal);
+                if (selected.enabled) await hide();
+                else {
+                  const id = selected.selectedId ?? (await store.list())[0]?.id;
+                  if (!id) throw new Error("请先在桌面宠物设置中导入一个宠物。");
+                  await show(id, signal);
+                }
               } else if (action === "import") {
                 if (typeof input.source !== "string")
                   throw new Error("宠物操作需要文字参数。");

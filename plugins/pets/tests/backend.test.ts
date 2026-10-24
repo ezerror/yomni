@@ -72,20 +72,33 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
       } as any,
     ) as Promise<any>;
   const imported = await act("import", file);
-  assert.equal(imported.pets.length, 1);
-  const id = imported.pets[0].id;
+  assert.equal(imported.pets.length, 2);
+  assert.equal(imported.pets.filter((pet: any) => pet.builtin).length, 1);
+  const id = imported.pets.find((pet: any) => !pet.builtin)!.id;
+  const preview = await act("preview", id);
+  assert.equal(preview.kind, "spritesheet");
+  assert.equal(preview.mimeType, "image/png");
+  assert.equal(preview.nextOffset, null);
+  assert.equal(Buffer.from(preview.chunk, "base64").length, image.length);
+  assert.ok(JSON.stringify(preview).length < 100000);
   assert.equal((await act("select", id)).selectedId, id);
   assert.equal(received.version, 2);
   assert.match(received.spritesheetDataUrl, /^data:image\/png;base64,/);
   await act("hide");
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
+  assert.equal((await act("snapshot")).selectedId, id);
   await command.run!({}, {
     context: { signal: controller.signal },
     request: { id: "account-menu", locale: "zh-CN" },
   } as any);
   assert.equal((await act("snapshot")).enabled, true);
-  await act("hide");
+  await command.run!({}, {
+    context: { signal: controller.signal },
+    request: { id: "account-menu", locale: "zh-CN" },
+  } as any);
+  assert.equal((await act("snapshot")).enabled, false);
+  assert.equal((await act("snapshot")).selectedId, id);
   assert.equal(closed, 2);
   await assert.rejects(act("import", "https://example.com/pet.png"), /权限/);
   await assert.rejects(
@@ -96,7 +109,8 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     /文字参数/,
   );
   await act("remove", id);
-  assert.equal((await act("snapshot")).pets.length, 0);
+  assert.equal((await act("snapshot")).pets.length, 1);
+  await assert.rejects(act("remove", imported.pets.find((pet: any) => pet.builtin)!.id), /内置/);
   // Drain deferred restoration before removing this isolated store.
   await new Promise((resolve) => setTimeout(resolve, 5));
 });

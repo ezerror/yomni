@@ -20,16 +20,16 @@
       }
     },
     {
-      "sha256": "311c1fd603f31849d09889e6f2b93ce014b0e5bcb21126dee5bfba37db70ad75",
-      "generation": "32d7b040e94acd829d4287d577f9d5ec8aa4e389a461e2724daa0d9097cb1cba",
       "id": "pal.default-agent",
       "version": "0.1.1",
+      "directory": "default-agent",
       "package": "pal.default-agent-0.1.1-win32-x64-136-32d7b040e94a.pal.tgz",
       "packageName": "@pal-plugin/default-agent",
+      "sha256": "311c1fd603f31849d09889e6f2b93ce014b0e5bcb21126dee5bfba37db70ad75",
+      "generation": "32d7b040e94acd829d4287d577f9d5ec8aa4e389a461e2724daa0d9097cb1cba",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "default-agent",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
@@ -146,21 +146,21 @@
       }
     },
     {
+      "sha256": "5f65eaa436593289fdcd7bb11a174b457ca6511fc9db9a822f22c3a1672d1a2f",
+      "generation": "d291ab01d3f49eac5264078ea4ab01ffb090512d8c901fe2be79b0cd8d4c98eb",
       "id": "pal.pets",
-      "version": "0.1.1",
-      "directory": "pets",
-      "package": "pal.pets-0.1.1-win32-x64-136-ae43c52c7285.pal.tgz",
+      "version": "0.3.4",
+      "package": "pal.pets-0.3.4-win32-x64-136-d291ab01d3f4.pal.tgz",
       "packageName": "@pal-plugin/pets",
-      "sha256": "f39bd95a11df3feb3dab8649964a07940f7f2ef5a7b2142118c89a829bd910fc",
-      "generation": "ae43c52c7285a96e785e2a0a37c4140e02b2a69f45ade59044ada73de6194b87",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "pets",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/pets",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "288a8c77173bd8878222badec10aab40574aa73b",
+        "dirty": true
       }
     },
     {
@@ -272,16 +272,16 @@
       }
     },
     {
-      "sha256": "de2a03cfa287d978726fb9f7bc862db718c7a4e2088c382905fb46c8f9357e48",
-      "generation": "068a26669f5df93f207e5c280387c335af6d2c1966aa8066221c8cbc5a0d6c29",
       "id": "pal.websearch",
       "version": "0.1.2",
+      "directory": "websearch",
       "package": "pal.websearch-0.1.2-win32-x64-136-068a26669f5d.pal.tgz",
       "packageName": "@pal-plugin/websearch",
+      "sha256": "de2a03cfa287d978726fb9f7bc862db718c7a4e2088c382905fb46c8f9357e48",
+      "generation": "068a26669f5df93f207e5c280387c335af6d2c1966aa8066221c8cbc5a0d6c29",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "websearch",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",

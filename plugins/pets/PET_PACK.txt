@@ -1,0 +1,28 @@
+PAL pet package v1
+==================
+
+A .palpet file is a ZIP archive. It contains one pet.json and the PNG/WebP
+assets referenced by that manifest. Files may be at the archive root or under
+one enclosing directory. Asset paths are relative to pet.json.
+
+The manifest has these PAL fields:
+
+  "format": "pal.pet"
+  "formatVersion": 1
+
+For animated pets, provide displayName and animationSet.idle. Other supported
+states are running, waiting, review, failed, waving, jumping, running-left,
+running-right, look-left, and look-right. Each state has an animated WebP and
+an optional still WebP. lookFrameSet and lookStillFrameSet can contain sixteen
+WebPs in clockwise direction order. Optional tracking controls pointer follow.
+
+For Codex spritesheet pets, use pet.json and spritesheet.webp/png with
+spriteVersionNumber 1 or 2. A ZIP with an ordinary Codex pet.json also imports.
+Existing loose Codex directories, manifests, spritesheets, and install links
+remain supported.
+
+Create a package:
+  python tools/build-pet-pack.py PATH_TO_PET_DIRECTORY output.palpet
+
+The .palpet file is a pet resource package. The .tgz produced by npm pack is
+the PAL plugin installer; it can contain the built-in .palpet.

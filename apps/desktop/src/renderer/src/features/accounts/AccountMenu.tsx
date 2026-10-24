@@ -47,6 +47,7 @@ export function AccountMenu({
   const [zoom, setZoom] = useState(() =>
     Number(localStorage.getItem("pal.zoom") ?? "1"),
   );
+  const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => {
     let alive = true;
     const update = (state: import("@pal/contracts").AccountSession) =>
@@ -71,27 +72,31 @@ export function AccountMenu({
   useEffect(() => {
     let alive = true;
     let generation = 0;
-    const refresh = async () => {
+    const refresh = () => {
       const version = ++generation;
-      try {
-        const [items, snapshot] = await Promise.all([
-          window.pal.plugins.commandList(projectId),
-          readPluginCatalog(projectId),
-        ]);
-        if (!alive || version !== generation) return;
-        setCommands(items.filter((item) => item.accountMenu));
-        setThemes(
+      void window.pal.plugins.commandList(projectId)
+        .then((items) => {
+          if (alive && version === generation) setCommands(items.filter((item) => item.accountMenu));
+        })
+        .catch((error) => {
+          if (alive && version === generation) {
+            setCommands([]);
+            setError(accountError(error));
+          }
+        });
+      void readPluginCatalog(projectId)
+        .then((snapshot) => {
+          if (!alive || version !== generation) return;
+          setThemes(
           snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
             id: `plugin:${item.manifest.id}`,
             title: localizeMetadata(item.manifest, i18n.language).name,
           })),
-        );
-      } catch (error) {
-        if (alive && version === generation) {
-          setCommands([]);
-          setError(accountError(error));
-        }
-      }
+          );
+        })
+        .catch((error) => {
+          if (alive && version === generation) setError(accountError(error));
+        });
     };
     void refresh();
     const unsubscribe = window.pal.plugins.onUiChanged(() => void refresh());
@@ -99,7 +104,7 @@ export function AccountMenu({
       alive = false;
       unsubscribe();
     };
-  }, [projectId, i18n.language]);
+  }, [projectId, i18n.language, menuRevision]);
   const patchAppearance = (patch: Partial<Appearance>) => {
     const current = readThemePreferences();
     saveThemePreferences({
@@ -255,6 +260,7 @@ export function AccountMenu({
       onSelect: () => {
         void window.pal.plugins
           .commandExecute({ id: command.id, projectId, sessionId })
+          .then(() => setMenuRevision((current) => current + 1))
           .catch((error) => setError(accountError(error)));
       },
     })),
@@ -280,6 +286,7 @@ export function AccountMenu({
     >
       <Menu
         className="account-menu"
+        onOpenChange={(open) => { if (open) setMenuRevision((current) => current + 1); }}
         label={label("账户菜单", "Account menu")}
         popupPlacement="above-start"
         triggerContent={

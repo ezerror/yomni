@@ -108,6 +108,27 @@ test("state animation manifest imports, persists and rejects escaped assets", as
   }));
   await assert.rejects(importPet(pack), /目录/);
 });
+
+test("complete Qoder-style action pack retains directional animations and tracking", async (t) => {
+  const root = await fixture(t);
+  const pack = path.join(root, "complete");
+  await mkdir(pack);
+  for (const name of ["idle", "running-left", "running-right", "look-left", "look-right", ...Array.from({ length: 16 }, (_, index) => `look${index}`)])
+    await writeFile(path.join(pack, `${name}.webp`), animationWebp());
+  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
+    displayName: "Complete",
+    animationSet: Object.fromEntries(["idle", "running-left", "running-right", "look-left", "look-right"].map((name) => [name, { animated: `${name}.webp` }])),
+    lookFrameSet: Array.from({ length: 16 }, (_, index) => `look${index}.webp`),
+    tracking: { sampleMs: 80, nearRadiusPx: 24, relativeRadius: 0.1, farAxisPx: null },
+  }));
+  const store = new PetStore(path.join(root, "store"));
+  const saved = await store.import(pack);
+  const restored = await store.get(saved.id);
+  assert.deepEqual(saved.animationStates, ["idle", "runningLeft", "runningRight", "lookLeft", "lookRight"]);
+  assert.equal(restored.lookFrames?.length, 16);
+  assert.equal(restored.lookFrames?.[15]?.toString("hex"), animationWebp().toString("hex"));
+  assert.equal(restored.tracking?.farAxisPx, null);
+});
 test("rejects invalid manifests, traversal, symlink escape, oversized files", async (t) => {
   const root = await fixture(t),
     pack = path.join(root, "pack");
@@ -238,6 +259,67 @@ test("store imports copies, persists selection, deletes safely and rejects inval
     enabled: false,
   });
   assert.deepEqual(await store.list(), []);
+});
+
+test("PAL package imports all actions and built-in installation is idempotent", async (t) => {
+  const archive = path.resolve("builtin/xiaoju.palpet");
+  const pet = await importPet(archive);
+  assert.equal(pet.name, "小橘");
+  assert.equal(pet.version, 3);
+  assert.equal(Object.keys(pet.animations ?? {}).length, 11);
+  assert.equal(pet.lookFrames?.length, 16);
+  const root = await fixture(t);
+  const store = new PetStore(path.join(root, "store"));
+  const first = await store.ensureBuiltin(archive, pet.name);
+  const second = await store.ensureBuiltin(archive, pet.name);
+  assert.equal(first.id, second.id);
+  assert.equal((await store.list()).length, 1);
+  const duplicate = await store.import(archive);
+  await store.select(duplicate.id);
+  await store.ensureBuiltin(archive, pet.name);
+  assert.equal((await store.list()).length, 1);
+  assert.equal((await store.readSelection()).selectedId, first.id);
+  const preview = await store.preview(first.id);
+  assert.equal(preview.kind, "image");
+  assert.equal(preview.nextOffset, null);
+  assert.ok(JSON.stringify(preview).length < 100000);
+  const animatedPreview = await store.preview(first.id, 0, true);
+  assert.equal(animatedPreview.nextOffset, 60000);
+  assert.ok(JSON.stringify(animatedPreview).length < 100000);
+  await assert.rejects(store.remove(first.id), /内置/);
+  await store.select(first.id);
+  await writeFile(path.join(root, "store", first.id, "metadata.json"), JSON.stringify({ ...first, builtinDigest: "outdated" }));
+  const upgraded = await store.ensureBuiltin(archive, pet.name);
+  assert.notEqual(upgraded.id, first.id);
+  assert.equal((await store.readSelection()).selectedId, upgraded.id);
+  assert.equal((await store.list()).length, 1);
+  const legacyName = "AnyPal · MiniMax H3 追视动作包";
+  await writeFile(path.join(root, "store", upgraded.id, "metadata.json"), JSON.stringify({ ...upgraded, name: legacyName, builtinDigest: "older-package" }));
+  const renamed = await store.ensureBuiltin(archive, "小橘", [legacyName]);
+  assert.equal(renamed.name, "小橘");
+  assert.notEqual(renamed.id, upgraded.id);
+  assert.equal((await store.readSelection()).selectedId, renamed.id);
+  assert.equal((await store.list()).length, 1);
+});
+
+test("large Codex spritesheet previews stay below the settings response limit", async (t) => {
+  const root = await fixture(t);
+  const bytes = Buffer.alloc(130_000);
+  png().copy(bytes);
+  const source = path.join(root, "large.png");
+  await writeFile(source, bytes);
+  const store = new PetStore(path.join(root, "store"));
+  const pet = await store.import(source);
+  const parts: Buffer[] = [];
+  let offset = 0;
+  for (;;) {
+    const preview = await store.preview(pet.id, offset);
+    assert.ok(JSON.stringify(preview).length < 100000);
+    parts.push(Buffer.from(preview.chunk, "base64"));
+    if (preview.nextOffset === null) break;
+    offset = preview.nextOffset;
+  }
+  assert.deepEqual(Buffer.concat(parts), bytes);
 });
 
 test("metadata limits and empty inputs reject before import", async (t) => {
