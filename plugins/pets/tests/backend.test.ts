@@ -91,6 +91,8 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
   assert.equal((await act("snapshot")).selectedId, id);
+  // A saved enabled flag can outlive its window after a failed restore.
+  await writeFile(path.join(root, "store", "selection.json"), JSON.stringify({ selectedId: id, enabled: true }));
   await command.run!({}, {
     context: { signal: controller.signal },
     request: { id: "account-menu", locale: "zh-CN" },

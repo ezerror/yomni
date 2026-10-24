@@ -1,6 +1,6 @@
 {
   "name": "@pal-plugin/pets",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "private": true,
   "type": "module",
   "description": "Import Codex pet resources and display an interactive desktop companion.",

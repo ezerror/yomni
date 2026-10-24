@@ -174,7 +174,7 @@ const plugin = definePlugin(async () => {
               }
               if (action === "show") {
                 const selected = await store.readSelection();
-                if (selected.enabled) await hide();
+                if (petWindow) await hide();
                 else {
                   const id = selected.selectedId ?? (await store.list())[0]?.id;
                   if (!id) throw new Error("请先在桌面宠物设置中导入一个宠物。");
