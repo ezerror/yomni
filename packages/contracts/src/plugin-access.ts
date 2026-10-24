@@ -208,6 +208,15 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
+    "pal.models.background",
+    "Use models for background work",
+    "后台使用模型",
+    "Use configured API models while the plugin is active",
+    "插件运行期间使用已配置的 API 模型",
+    "execute",
+    "global",
+  ],
+  [
     "pal.audio.record",
     "Record audio",
     "录制音频",

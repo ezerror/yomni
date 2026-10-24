@@ -21,6 +21,7 @@ export type PluginPermission =
   | "pal.runs.schedule"
   | "pal.runs.delegate"
   | "pal.models.generate"
+  | "pal.models.background"
   | "pal.audio.record"
   | "pal.fs.read"
   | "pal.fs.write"
@@ -594,6 +595,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Host-owned model catalog and revocable background transport. */
+  readonly models?: import("./plugin-models").PluginBackgroundModelsApi;
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
   command?(context?: ToolContext): {

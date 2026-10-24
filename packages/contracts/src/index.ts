@@ -13,6 +13,7 @@ export * from "./plugin-local-data";
 export * from "./mcp";
 export * from "./tool-settings";
 export * from "./models";
+export * from "./plugin-models";
 export * from "./model-configuration";
 export * from "./vendor-accounts";
 export * from "./plugins";

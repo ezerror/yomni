@@ -24,6 +24,8 @@ import { serviceAgentFactory } from "@pal/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
+import { PluginBackgroundModels } from "../services/plugin-background-models";
+import type { ModelProfileService } from "../services/model-profile-service";
 import {
   mkdir,
   readFile,
@@ -97,6 +99,8 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  /** Shared configured models; plugins only receive a permission-gated lease. */
+  readonly models?: ModelProfileService;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
   readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
@@ -1117,6 +1121,24 @@ export class PluginService {
         },
       }),
       [
+        ...(options.models
+          ? [
+              {
+                context: (entry: import("@pal/plugin-host").PluginRuntimeEntry) => {
+                  if (!entry.source.manifest.permissions.includes("pal.models.background"))
+                    return {};
+                  const background = new PluginBackgroundModels(options.models!);
+                  return {
+                    models: {
+                      list: () => background.list(),
+                      lease: (modelId: string) =>
+                        background.lease(modelId, entry.controller!.signal),
+                    },
+                  };
+                },
+              },
+            ]
+          : []),
         {
           context: (entry) => ({
             command: backendCommandClient({

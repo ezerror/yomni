@@ -92,6 +92,8 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.runs.schedule": 1,
   "pal.permission.runs.delegate": 1,
   "pal.permission.models.generate": 1,
+  "pal.permission.models.background": 1,
+  "pal.context.models": 1,
   "pal.permission.audio.record": 1,
   "pal.permission.process.spawn": 1,
   "pal.permission.network.fetch": 1,

@@ -488,6 +488,7 @@ app.whenReady().then(async () => {
     registry,
     [],
     {
+      models,
       embeddedSources: [
         conversationData.source,
         toolPresentationSource,
