@@ -134,7 +134,9 @@ interface Props {
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
-  readonly projectSelector?: React.ReactNode;
+  readonly projectSelector?: (
+    variant: "inline" | "composer",
+  ) => React.ReactNode;
   readonly sourceTarget?:
     | { sessionId: string; messageId: string; key: number }
     | undefined;
@@ -3071,7 +3073,7 @@ export function ChatWorkspace({
             {!workbenchView && !conversation && (
               <div className="composer-project-bar">
                 <div className="composer-project-bar-project">
-                  {projectSelector}
+                  {projectSelector?.("composer")}
                 </div>
                 <ComposerEnvironment
                   projectId={projectId}

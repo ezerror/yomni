@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Folder, Plus, X, Search } from "@pal/ui/icons";
+import { Check, ChevronDown, Folder, Plus, X, Search } from "@pal/ui/icons";
 import { InlineChoiceTrigger, PopoverMorph, MenuSurface } from "@pal/ui";
 import type { ProjectSnapshot } from "@pal/contracts";
 import { useTranslation } from "react-i18next";
@@ -8,12 +8,14 @@ import { projectLabel } from "./project-label";
 
 /** Shares the sidebar's project state and selection operation. */
 export function ComposerProjectPicker({
+  variant = "composer",
   snapshot,
   busy,
   perform,
   onSelectProject,
   onProjectAdded,
 }: {
+  variant?: "inline" | "composer";
   snapshot: ProjectSnapshot;
   busy: boolean;
   perform: (action: () => Promise<void>) => Promise<void>;
@@ -30,20 +32,43 @@ export function ComposerProjectPicker({
   const independent = snapshot.activeId === "independent";
   return (
     <div className="composer-project-picker">
-      <InlineChoiceTrigger
-        buttonRef={trigger}
-        disabled={busy}
-        label={t("project.conversationLocation")}
-        popup="dialog"
-        open={open}
-        onOpenChange={setOpen}
-      >
-        {independent
-          ? t("project.choose")
-          : active
-            ? projectLabel(active, t)
-            : t("project.choose")}
-      </InlineChoiceTrigger>
+      {variant === "inline" ? (
+        <InlineChoiceTrigger
+          buttonRef={trigger}
+          disabled={busy}
+          label={t("project.conversationLocation")}
+          popup="dialog"
+          open={open}
+          onOpenChange={setOpen}
+        >
+          {independent
+            ? t("project.choose")
+            : active
+              ? projectLabel(active, t)
+              : t("project.choose")}
+        </InlineChoiceTrigger>
+      ) : (
+        <button
+          ref={trigger}
+          type="button"
+          className="composer-project-trigger"
+          disabled={busy}
+          aria-label={t("project.conversationLocation")}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Folder size={16} />
+          <span>
+            {independent
+              ? t("project.choose")
+              : active
+                ? projectLabel(active, t)
+                : t("project.choose")}
+          </span>
+          <ChevronDown size={14} />
+        </button>
+      )}
       <PopoverMorph
         open={open}
         onOpenChange={setOpen}

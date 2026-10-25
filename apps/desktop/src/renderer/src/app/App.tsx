@@ -203,15 +203,16 @@ export function App(): React.JSX.Element {
           })();
         }}
         navigation={navigation}
-        projectSelector={
+        projectSelector={(variant) => (
           <ComposerProjectPicker
+            variant={variant}
             onProjectAdded={setScope}
-            snapshot={projects.snapshot}
+            snapshot={projects.snapshot!}
             busy={projects.busy}
             perform={projects.perform}
             onSelectProject={changeScope}
           />
-        }
+        )}
         picker={(renderConversations, onNew, conversationItems) => (
           <ProjectPicker
             conversations={conversationItems}
@@ -262,7 +263,7 @@ function ProjectApp({
     onNew: (id: string) => void,
     items: readonly import("@pal/contracts").ConversationSummary[],
   ) => React.ReactNode;
-  projectSelector: React.ReactNode;
+  projectSelector: (variant: "inline" | "composer") => React.ReactNode;
   navigation?:
     | {
         projectId?: string;

@@ -59,7 +59,7 @@ export function ConversationWelcome({
   className?: string;
   icon: ReactNode;
   title: string;
-  projectSelector?: ReactNode;
+  projectSelector?: ((variant: "inline" | "composer") => ReactNode) | undefined;
   projectId: string;
   sessionId?: string | undefined;
   draftGeneration: number;
@@ -174,7 +174,7 @@ export function ConversationWelcome({
           {projectSelector && (
             <>
               {zh ? "在" : "In"}
-              {projectSelector}
+              {projectSelector("inline")}
             </>
           )}
           {executorEnabled && (
