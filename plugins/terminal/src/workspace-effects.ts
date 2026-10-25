@@ -1,4 +1,4 @@
-import type { PluginContributions } from "@pal/plugin-sdk";
+import type { PluginContributions } from "@anypal/plugin-sdk";
 import { isReadonlyShellCommand } from "./readonly-shell-command";
 
 export function terminalWorkspaceEffects(id: string, input: unknown): boolean {

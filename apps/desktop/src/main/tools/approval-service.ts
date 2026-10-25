@@ -8,7 +8,7 @@ import type {
   ToolCall,
   ToolContext,
   ApprovalMode,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** The UI can only resolve existing requests; request arguments never come back from the UI. */
 export class ApprovalService {

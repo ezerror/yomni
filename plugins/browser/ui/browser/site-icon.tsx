@@ -1,5 +1,5 @@
 import React, { useState, type ReactNode } from "react";
-import { Globe } from "@pal/ui/icons";
+import { Globe } from "@anypal/ui/icons";
 import { faviconUrl } from "../../src/data/favicon";
 
 /** Share favicon validation and the same failed-image fallback across browser surfaces. */

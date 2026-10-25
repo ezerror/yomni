@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { RecoveryBudgetPort } from "@pal/contracts";
+import type { RecoveryBudgetPort } from "@anypal/contracts";
 
 /** Retry only before a response stream is handed to the adapter. Never replay tools. */
 export async function fetchModel(

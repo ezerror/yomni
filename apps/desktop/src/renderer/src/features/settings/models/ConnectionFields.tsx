@@ -1,9 +1,9 @@
 import type {
   AgentConnectionInput,
   ConnectionAdapterDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
-import { Input, Select, Switch, Textarea } from "@pal/ui";
+import { Input, Select, Switch, Textarea } from "@anypal/ui";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { CliDiscovery } from "./CliDiscovery";
 export function ConnectionFields({

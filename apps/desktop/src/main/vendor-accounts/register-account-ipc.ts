@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
-import type { VendorLoginEvent } from "@pal/contracts";
+import type { VendorLoginEvent } from "@anypal/contracts";
 import { AccountService } from "./account-service";
 
 const id = z.string().uuid();

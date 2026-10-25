@@ -2,7 +2,7 @@ import { bufferRunEvents } from "./run-event-buffer";
 import { subscribeRuns } from "./run-subscription";
 import { runApi } from "../../app/run-api";
 import { useEffect, useState } from "react";
-import type { RunId, RunMetrics, ToolCall, ChatMessage } from "@pal/contracts";
+import type { RunId, RunMetrics, ToolCall, ChatMessage } from "@anypal/contracts";
 
 export interface StreamState {
   readonly awaitingChildren?: boolean;
@@ -40,7 +40,7 @@ export function useRunStreams(
   useEffect(() => {
     let alive = true;
 
-    const applyEvent = (event: import("@pal/contracts").RunEvent) => {
+    const applyEvent = (event: import("@anypal/contracts").RunEvent) => {
       if (sessionId && event.sessionId !== sessionId) return;
       if (event.type === "run.started")
         void window.pal.runs

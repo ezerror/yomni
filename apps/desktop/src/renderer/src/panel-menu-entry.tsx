@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { PanelMenuRequest } from "@pal/contracts";
+import type { PanelMenuRequest } from "@anypal/contracts";
 import { PanelMenuContent } from "./features/plugin-ui/PanelMenuContent";
-import "@pal/ui/styles.css";
+import "@anypal/ui/styles.css";
 import "./panel-menu-entry.css";
 
 type State = { id: number; request: PanelMenuRequest | null };

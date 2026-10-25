@@ -31,8 +31,8 @@ const resultSchema = z.object({
     .max(10),
 });
 export function searchView(
-  request: import("@pal/plugin-sdk").PluginUiRequest,
-): import("@pal/plugin-sdk").PluginUiView {
+  request: import("@anypal/plugin-sdk").PluginUiRequest,
+): import("@anypal/plugin-sdk").PluginUiView {
   const zh = request.locale.startsWith("zh");
   const title = zh ? "网络搜索" : "Web search";
   const parsed = readResult(request.tool?.result, title, zh, {

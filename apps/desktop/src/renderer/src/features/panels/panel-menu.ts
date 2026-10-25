@@ -1,5 +1,5 @@
-import type { PanelMenuRequest } from "@pal/contracts";
-import { readUiThemeTokens } from "@pal/ui/provider";
+import type { PanelMenuRequest } from "@anypal/contracts";
+import { readUiThemeTokens } from "@anypal/ui/provider";
 
 export function showPanelMenu(
   request: PanelMenuRequest,

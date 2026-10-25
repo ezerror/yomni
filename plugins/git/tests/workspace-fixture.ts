@@ -1,5 +1,5 @@
-import * as fs from "@pal/plugin-sdk/workspace-fs";
-import { execFile } from "@pal/plugin-sdk/workspace-process";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
+import { execFile } from "@anypal/plugin-sdk/workspace-process";
 import { randomUUID } from "node:crypto";
 const processes = new Map<string, Promise<Buffer>>();
 export const workspaceFixture = {

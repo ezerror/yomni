@@ -1,11 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { catalog } from "@pal/ui/catalog";
+import { catalog } from "@anypal/ui/catalog";
 import { fileURLToPath } from "node:url";
 const registry = JSON.stringify(
   {
     version: "0.1.0",
-    package: "@pal/ui",
+    package: "@anypal/ui",
     status: "local-candidate",
     components: catalog,
   },
@@ -15,7 +15,7 @@ const registry = JSON.stringify(
 const llms =
   "# PAL UI\n\nLocal React component library.\n\n- Components: /#/components\n- Sample: /#/sample\n- Catalog: /registry.json\n\nDo not import product runtime into UI. Tokens and public APIs are the customization boundary.\n";
 export default defineConfig({
-  optimizeDeps: { exclude: ["@pal/ui"] },
+  optimizeDeps: { exclude: ["@anypal/ui"] },
   plugins: [
     react(),
     {
@@ -53,6 +53,6 @@ export default defineConfig({
     },
   },
   resolve: {
-    dedupe: ["react", "react-dom", "@pal/ui"],
+    dedupe: ["react", "react-dom", "@anypal/ui"],
   },
 });

@@ -1,12 +1,12 @@
 import { PluginPresentation, PluginInformation } from "./PluginPresentation";
 import { useTranslation } from "react-i18next";
-import type { PluginStatus } from "@pal/contracts";
+import type { PluginStatus } from "@anypal/contracts";
 import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { ToolOverrides } from "./ToolOverrides";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
-import { Button, DialogNotice } from "@pal/ui";
+import { Button, DialogNotice } from "@anypal/ui";
 import { PluginFileAccess } from "./PluginFileAccess";
 
 interface Props {

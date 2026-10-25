@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/filesystem",
+  "name": "@anypal/plugin-filesystem",
   "version": "0.4.2",
   "type": "module",
   "description": "读取本地文件，预览并应用文件创建、文本替换及按行复制或剪切。",
@@ -23,16 +23,16 @@
     "access": "public"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@types/react": "^19.2.17",
     "react": "^19.1.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "vitest": "^3.2.7",
-    "@pal/plugin-host": "0.1.0",
-    "@pal/agent-host": "0.1.0"
+    "@anypal/plugin-host": "0.1.0",
+    "@anypal/agent-host": "0.1.0"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",

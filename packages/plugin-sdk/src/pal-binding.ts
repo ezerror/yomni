@@ -3,7 +3,7 @@ import type {
   PluginContext,
   PluginContributions,
   PluginModule,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { PluginRegistration } from "./registration";
 
 interface Binding {

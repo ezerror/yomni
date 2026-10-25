@@ -1,4 +1,4 @@
-import { Box, File, FileDiff, Folder, Globe, Terminal } from "@pal/ui/icons";
+import { Box, File, FileDiff, Folder, Globe, Terminal } from "@anypal/ui/icons";
 
 /** Shared public launcher icon names, independent of plugin identity. */
 const icons = {

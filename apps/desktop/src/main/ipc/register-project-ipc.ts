@@ -1,6 +1,6 @@
 import { dialog, ipcMain } from "electron";
 import { z } from "zod";
-import type { Project } from "@pal/contracts";
+import type { Project } from "@anypal/contracts";
 import { hostIpcResult } from "./host-ipc-result";
 
 const idSchema = z.string().min(1).max(80);

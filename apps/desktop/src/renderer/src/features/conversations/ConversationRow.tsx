@@ -12,14 +12,14 @@ import {
   Eye,
   EyeOff,
   MessageSquare,
-} from "@pal/ui/icons";
-import { Menu, type MenuItem } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { Menu, type MenuItem } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
-import type { ConversationSummary } from "@pal/contracts";
+import type { ConversationSummary } from "@anypal/contracts";
 import { ConversationTitle } from "./ConversationTitle";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
-import type { BackgroundTask, BackgroundTaskFailure } from "@pal/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@anypal/contracts";
 
 export type ConversationAction =
   | "pin"

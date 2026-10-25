@@ -28,7 +28,7 @@ for (const directory of [...packages].sort()) {
   if (!files.length) files = (await readdir(join(directory, "dist")).catch(() => [])).filter(name => /^(license|copying|notice)(\.|$)/i.test(name)).map(name => `dist/${name}`);
   chunks.push(`\n===== ${pkg.name}@${pkg.version} (${pkg.license ?? "see license"}) =====\n`);
   if (!files.length) {
-    try { chunks.push(await readFile(pkg.name === "@pal/ui" ? "LICENSE" : `vendor/${pkg.name.replaceAll("/", "-")}-LICENSE.txt`, "utf8")); }
+    try { chunks.push(await readFile(pkg.name === "@anypal/ui" ? "LICENSE" : `vendor/${pkg.name.replaceAll("/", "-")}-LICENSE.txt`, "utf8")); }
     catch { missing.push({ name: pkg.name, repository: pkg.repository }); }
   }
   for (const file of files) chunks.push(await readFile(join(directory, file), "utf8"));

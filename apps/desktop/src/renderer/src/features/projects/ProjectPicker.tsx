@@ -12,7 +12,7 @@ import { conversationStatusIds } from "../conversations/conversation-status";
 import { SshConnectionsDialog } from "./SshConnectionsDialog";
 import { useConversationActivity } from "../conversations/useConversationActivity";
 import { useConversationUnread } from "../conversations/conversation-read-state";
-import { SidebarReveal } from "@pal/ui";
+import { SidebarReveal } from "@anypal/ui";
 import { useSidebarLayout } from "../../app/sidebar-preferences";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -24,21 +24,21 @@ import {
   ArrowDownUp,
   Pencil,
   X,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import {
   AnimatedSidebarGroup,
   Menu,
   MenuAction,
   MenuPanel,
   PopoverMorph,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
 interface Props {
-  conversations?: readonly import("@pal/contracts").ConversationSummary[];
+  conversations?: readonly import("@anypal/contracts").ConversationSummary[];
   revealKey?: number | undefined;
   renderConversations?:
     | ((

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "@pal/ui/icons";
-import { Button, CatalogCard, CollectionToolbar, CardGrid, Dialog, DialogNotice, DialogSection, Input, ManageItem, ManageList, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@pal/ui";
-import { Form, FormItem, SettingsPage } from "@pal/ui/settings";
+import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "@anypal/ui/icons";
+import { Button, CatalogCard, CollectionToolbar, CardGrid, Dialog, DialogNotice, DialogSection, Input, ManageItem, ManageList, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@anypal/ui";
+import { Form, FormItem, SettingsPage } from "@anypal/ui/settings";
 import PluginDetailSample from "./PluginDetailSample";
 import PluginTrustSample, { roomPlugin } from "./PluginTrustSample";
 

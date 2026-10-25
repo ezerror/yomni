@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { mkdir, writeFile } from "node:fs/promises";
 import { AgentLoop } from "./runtime";
-import { type ModelAdapter } from "@pal/contracts";
+import { type ModelAdapter } from "@anypal/contracts";
 import { OpenAiChatAdapter } from "../../src/main/model/openai-chat-adapter";
 import type {
   ChatMessage,

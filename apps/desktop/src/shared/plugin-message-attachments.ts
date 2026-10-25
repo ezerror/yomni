@@ -2,7 +2,7 @@ import type {
   ChatMessage,
   PluginMessageAttachment,
   RunChangesSummary,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export function attachmentsFromChanges(
   changes: readonly RunChangesSummary[],

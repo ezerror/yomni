@@ -2,13 +2,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
-import type { PluginContext, PluginModule, ToolContext } from "@pal/contracts";
+import type { PluginContext, PluginModule, ToolContext } from "@anypal/contracts";
 import { CommandRegistry } from "../../../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../../../packages/plugin-host/src/permission-registry";
 import { FileCommandService } from "../../../src/main/plugins/files/file-command-service";
 import { FileTransactions } from "../../../src/main/plugins/files/file-transactions";
 import { readFileChunk } from "../../../src/main/plugins/files/file-preview-service";
-import * as fs from "@pal/plugin-sdk/workspace-fs";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
 
 // Test assembly only. No plugin source import and no runtime/product registration.
 const services: FileCommandService[] = [];

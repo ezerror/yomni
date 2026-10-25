@@ -18,13 +18,13 @@
     "exactOptionalPropertyTypes": true,
     "baseUrl": ".",
     "paths": {
-      "@pal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@pal/model-catalog": ["../../packages/model-catalog/src/index.ts"],
-      "@pal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
-      "@pal/plugin-host": ["../../packages/plugin-host/src/index.ts"],
+      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
+      "@anypal/model-catalog": ["../../packages/model-catalog/src/index.ts"],
+      "@anypal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
+      "@anypal/plugin-host": ["../../packages/plugin-host/src/index.ts"],
       "@desktop/*": ["src/renderer/*"],
-      "@pal/agent-host": ["../../packages/agent-host/src/index.ts"],
-      "@pal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+      "@anypal/agent-host": ["../../packages/agent-host/src/index.ts"],
+      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
     },
     "types": ["node"]
   },

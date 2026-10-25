@@ -69,7 +69,7 @@ await writeFile(
 await build({
   stdin: {
     contents:
-      'import { pal } from "@pal/plugin-sdk"; window.importedPal = pal; pal.ready();',
+      'import { pal } from "@anypal/plugin-sdk"; window.importedPal = pal; pal.ready();',
     resolveDir: process.cwd(),
     loader: "js",
   },

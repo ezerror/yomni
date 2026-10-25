@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { CredentialStore, MutableModels } from "@earendil-works/pi-ai";
-import type { VendorLoginEvent } from "@pal/contracts";
+import type { VendorLoginEvent } from "@anypal/contracts";
 import { AccountStore } from "../src/main/vendor-accounts/account-store";
 import { AccountService } from "../src/main/vendor-accounts/account-service";
 

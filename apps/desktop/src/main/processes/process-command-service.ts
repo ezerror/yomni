@@ -7,15 +7,15 @@ import {
   type ProcessReadResult,
   type ToolContext,
   type PluginTerminalPort,
-} from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
-import { realpath, stat } from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
+import { realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
 import {
   relative,
   isAbsolute,
   isRemotePath,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import {
   startProcess,
   type ProcessHandle,

@@ -1,4 +1,4 @@
-import type { McpServerConfig } from "@pal/contracts";
+import type { McpServerConfig } from "@anypal/contracts";
 import type { AcpHandshake } from "./acp-session";
 import { resolve } from "node:path";
 

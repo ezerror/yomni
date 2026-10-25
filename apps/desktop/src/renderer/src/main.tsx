@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { CloseApplicationDialog } from "./app/CloseApplicationDialog";
 import "./i18n";
 import "./styles.css";
-import "@pal/ui/scroll-area.css";
+import "@anypal/ui/scroll-area.css";
 import { initializeTheme } from "./app/theme";
 import { AccountGate } from "./features/accounts/AccountGate";
 import { mountBrowserGuests } from "./features/plugin-ui/browser-guest-host";

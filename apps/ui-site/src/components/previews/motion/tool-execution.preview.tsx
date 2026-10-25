@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Globe, Search, SquareTerminal } from "@pal/ui/icons";
-import { Button, ToolExecution, type ToolExecutionState } from "@pal/ui";
+import { Globe, Search, SquareTerminal } from "@anypal/ui/icons";
+import { Button, ToolExecution, type ToolExecutionState } from "@anypal/ui";
 
 export default function ToolExecutionPreview() {
   const [state, setState] = useState<ToolExecutionState>("done");

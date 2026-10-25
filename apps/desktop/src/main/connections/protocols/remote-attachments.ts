@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readFile as readLocalFile } from "node:fs/promises";
-import { chmod, mkdtemp, rm, writeFile } from "@pal/plugin-sdk/workspace-fs";
+import { chmod, mkdtemp, rm, writeFile } from "@anypal/plugin-sdk/workspace-fs";
 import {
   isRemotePath,
   remotePath,
   workspaceUri,
   join,
   basename,
-} from "@pal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@pal/contracts";
+} from "@anypal/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@anypal/contracts";
 
 const directories = new Map<string, Promise<string>>();
 /** Transfer only attachments explicitly selected for this run, never a local credential directory. */

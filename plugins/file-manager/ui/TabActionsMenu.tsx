@@ -1,6 +1,6 @@
 import React from "react";
-import { MenuAction, MenuPanel, PopoverMorph } from "@pal/ui";
-import { resolveLocale } from "@pal/contracts";
+import { MenuAction, MenuPanel, PopoverMorph } from "@anypal/ui";
+import { resolveLocale } from "@anypal/contracts";
 const messages = {
   en: {
     title: "Tab actions",

@@ -5,12 +5,12 @@ import type {
   RunEvent,
   SessionEvent,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   SessionEventJournal,
   type SessionEventStore,
-} from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
+} from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { RunService } from "./fixtures/default-agent";
 

@@ -1,5 +1,5 @@
-import { UserRound } from "@pal/ui/icons";
-import type { UserAccount } from "@pal/contracts";
+import { UserRound } from "@anypal/ui/icons";
+import type { UserAccount } from "@anypal/contracts";
 export function UserAvatar({ user }: { user: UserAccount | null }) {
   return (
     <span className="user-avatar">

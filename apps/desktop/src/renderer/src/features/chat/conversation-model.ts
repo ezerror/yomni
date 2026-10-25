@@ -1,4 +1,4 @@
-import type { Conversation, ModelSelection } from "@pal/contracts";
+import type { Conversation, ModelSelection } from "@anypal/contracts";
 import { readWorkbenchModel, writeWorkbenchModel } from "./workbench-model";
 
 export const conversationModelKey = (projectId: string, sessionId: string) =>

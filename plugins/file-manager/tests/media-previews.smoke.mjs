@@ -37,7 +37,7 @@ const bundle = await build({
 const css =
   (await readFile(resolve(root, "ui/style.css"), "utf8")) +
   (await readFile(
-    require.resolve("@pal/ui/styles.css"),
+    require.resolve("@anypal/ui/styles.css"),
     "utf8",
   ));
 const server = createServer((request, response) => {

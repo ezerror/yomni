@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import type { PluginModule } from "@pal/contracts";
+import type { PluginModule } from "@anypal/contracts";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 

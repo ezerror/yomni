@@ -1,12 +1,12 @@
 {
-  "name": "@pal/agent-host",
+  "name": "@anypal/agent-host",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-host": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
     "ajv": "^8.20.0"
   }
 }

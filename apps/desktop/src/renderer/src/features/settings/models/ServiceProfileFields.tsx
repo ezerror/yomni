@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "@pal/ui/icons";
+import { Eye, EyeOff } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { MODEL_PROVIDER_PRESETS } from "@pal/model-catalog";
-import type { ModelProtocol } from "@pal/contracts";
-import { Button, DialogInset, Input, Select, ToggleRow } from "@pal/ui";
-import { Form, FormItem } from "@pal/ui/settings";
+import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
+import type { ModelProtocol } from "@anypal/contracts";
+import { Button, DialogInset, Input, Select, ToggleRow } from "@anypal/ui";
+import { Form, FormItem } from "@anypal/ui/settings";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import type { useServiceProfileForm } from "./useServiceProfileForm";

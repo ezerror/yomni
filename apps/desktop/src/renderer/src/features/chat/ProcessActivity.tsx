@@ -2,8 +2,8 @@ import {
   AgentActivity,
   type AgentActivityProps,
   type AgentActivityItem,
-} from "@pal/ui";
-import type { ChatMessage, ToolDefinition } from "@pal/contracts";
+} from "@anypal/ui";
+import type { ChatMessage, ToolDefinition } from "@anypal/contracts";
 import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 

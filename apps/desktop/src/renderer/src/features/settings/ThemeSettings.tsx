@@ -1,14 +1,14 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TypographySettings, Button, ColorPicker, Select } from "@pal/ui";
+import { TypographySettings, Button, ColorPicker, Select } from "@anypal/ui";
 import {
   Form,
   FormItem,
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@pal/ui/settings";
+} from "@anypal/ui/settings";
 import {
   defaultThemePreferences,
   isAvailableThemePlugin,

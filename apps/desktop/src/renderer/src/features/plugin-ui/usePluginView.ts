@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginUiRequest, PluginUiView } from "@pal/contracts";
+import type { PluginUiRequest, PluginUiView } from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 

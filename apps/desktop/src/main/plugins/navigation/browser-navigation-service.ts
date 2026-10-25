@@ -1,8 +1,8 @@
 import {
   BROWSER_OPEN_CAPABILITY,
   normalizeBrowserUrl,
-} from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
 export function registerBrowserNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
   const allowed = [{ id: "pal.host.browser.open", version: 1 }];

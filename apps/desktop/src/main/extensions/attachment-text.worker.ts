@@ -1,6 +1,6 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { extractAttachmentText } from "./attachment-text";
-import type { Attachment } from "@pal/contracts";
+import type { Attachment } from "@anypal/contracts";
 
 const { metadata, bytes } = workerData as {
   metadata: Attachment;

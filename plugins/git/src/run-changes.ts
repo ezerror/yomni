@@ -5,7 +5,7 @@ import {
   readFile as workspaceReadFile,
 } from "./adapters/host";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join, isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { dirname, join, isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
   RunChangedFile,
@@ -13,7 +13,7 @@ import type {
   RunChangesSummary,
   ServiceHandle,
   ToolContext,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import {
   reviewOptions,

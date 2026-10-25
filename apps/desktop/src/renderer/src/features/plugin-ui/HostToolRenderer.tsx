@@ -1,12 +1,12 @@
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
-import { AgentResultProvider } from "@pal/ui";
+import { AgentResultProvider } from "@anypal/ui";
 import { ToolResultLink } from "../panels/PreviewLink";
-import "@pal/ui/styles.css";
+import "@anypal/ui/styles.css";
 import type {
   PluginToolRendererProps,
   PluginUiDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 
 type Renderer = React.ComponentType<PluginToolRendererProps>;

@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "@pal/contracts";
+import type { ToolDefinition } from "@anypal/contracts";
 
 /**
  * Reads tool metadata from the package's independent PAL declaration.
@@ -10,7 +10,7 @@ import type { ToolDefinition } from "@pal/contracts";
  *
  * ```ts
  * import manifest from "../pal-manifest.json";
- * import { declaredTool } from "@pal/plugin-sdk";
+ * import { declaredTool } from "@anypal/plugin-sdk";
  *
  * const definition = declaredTool(manifest, "todo_manage");
  * ```

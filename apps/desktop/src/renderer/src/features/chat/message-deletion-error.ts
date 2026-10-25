@@ -1,4 +1,4 @@
-import { RemoteHostError } from "@pal/contracts";
+import { RemoteHostError } from "@anypal/contracts";
 
 /** Expected deletion failures cross IPC by code/source, independent of message text. */
 export function messageDeletionErrorKey(cause: unknown): string {

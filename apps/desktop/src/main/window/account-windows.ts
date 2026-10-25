@@ -1,5 +1,5 @@
 import type { BrowserWindow, WebContents } from "electron";
-import type { AccountSession } from "@pal/contracts";
+import type { AccountSession } from "@anypal/contracts";
 
 /** Authentication has its own native frame; workspace geometry is never resized. */
 export class AccountWindows {

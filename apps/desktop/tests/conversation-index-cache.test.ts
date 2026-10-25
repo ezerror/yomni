@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import * as atomic from "../src/main/infrastructure/atomic-json";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 it("shares one index read across concurrent lists and updates the cached snapshot only after saves", async () => {

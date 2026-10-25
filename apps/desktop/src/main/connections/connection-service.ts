@@ -1,4 +1,4 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { releaseRemoteAttachments } from "./protocols/remote-attachments";
 import type {
   AgentConnectionInput,
@@ -6,19 +6,19 @@ import type {
   ModelProfile,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { discoverClis } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 import { runConnectionTask } from "./connection-task-runner";
-import type { ConnectionTaskInput } from "@pal/contracts";
+import type { ConnectionTaskInput } from "@anypal/contracts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeJson } from "../infrastructure/atomic-json";
 
 export class ConnectionService {
-  approvalMode: () => import("@pal/contracts").ApprovalMode = () => "ask";
+  approvalMode: () => import("@anypal/contracts").ApprovalMode = () => "ask";
   private readonly registry = new Map<string, ConnectionAdapter>();
   image: RuntimePorts["image"];
   file: RuntimePorts["file"];
@@ -252,7 +252,7 @@ export class ConnectionService {
             {
               projectId: context.projectId ?? "",
               sessionId:
-                context.sessionId as import("@pal/contracts").SessionId,
+                context.sessionId as import("@anypal/contracts").SessionId,
               content: input.content,
               selection: {
                 profileId: connection.id,

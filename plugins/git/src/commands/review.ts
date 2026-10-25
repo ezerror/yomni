@@ -1,5 +1,5 @@
 import { createTwoFilesPatch } from "diff";
-import type { PluginCommandExecution } from "@pal/plugin-sdk";
+import type { PluginCommandExecution } from "@anypal/plugin-sdk";
 import { withCommands } from "../adapters/host";
 import {
   WorkspaceChangeReview,

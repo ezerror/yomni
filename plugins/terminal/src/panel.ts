@@ -2,12 +2,12 @@ import manifest from "../pal-manifest.json";
 import {
   operationErrorDetail,
   type PluginCommandDeclaration,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type {
   PluginRegistration,
   PluginUiRequest,
   ToolContext,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import type { TerminalControl } from "./control";
 
 /** One registration source; stream output remains on the existing PTY port. */

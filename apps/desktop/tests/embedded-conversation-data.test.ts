@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PluginRuntime } from "@pal/plugin-host";
+import { PluginRuntime } from "@anypal/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   ServiceHandle,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { conversationDataSource } from "../src/main/plugins/embedded/conversation-data";
 import type { ConversationService } from "../src/main/services/conversation-service";
 

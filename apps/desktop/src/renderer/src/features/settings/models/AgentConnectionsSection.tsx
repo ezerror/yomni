@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Terminal, Pencil, Trash2 } from "@pal/ui/icons";
+import { Terminal, Pencil, Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { AgentConnection } from "@pal/contracts";
+import type { AgentConnection } from "@anypal/contracts";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
-import { Button, ManageItem } from "@pal/ui";
+import { Button, ManageItem } from "@anypal/ui";
 
 export function AgentConnectionsSection({
   onChanged,

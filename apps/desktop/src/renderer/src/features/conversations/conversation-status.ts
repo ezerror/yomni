@@ -1,4 +1,4 @@
-import type { BackgroundTask, BackgroundTaskFailure } from "@pal/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@anypal/contracts";
 
 export function conversationStatusIds(
   unread: ReadonlySet<string>,

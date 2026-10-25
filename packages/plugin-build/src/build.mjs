@@ -73,7 +73,7 @@ export async function buildCandidate(sources) {
     ...pkg?.peerDependencies,
   });
   const declared = new Set(runtimeDependencies);
-  const sdkName = ["@pal/plugin-sdk"].find(
+  const sdkName = ["@anypal/plugin-sdk"].find(
     (name) =>
       declared.has(name) || Object.hasOwn(pkg.devDependencies ?? {}, name),
   );
@@ -293,24 +293,24 @@ async function buildFrontend(
     Object.keys(
       await import(
         pathToFileURL(
-          specifier.startsWith("@pal/ui")
+          specifier.startsWith("@anypal/ui")
             ? join(
-                dirname(pluginRequire.resolve("@pal/ui/styles.css")),
-                specifier === "@pal/ui"
+                dirname(pluginRequire.resolve("@anypal/ui/styles.css")),
+                specifier === "@anypal/ui"
                   ? "index.js"
-                  : `${specifier.slice("@pal/ui/".length)}.js`,
+                  : `${specifier.slice("@anypal/ui/".length)}.js`,
               )
             : pluginRequire.resolve(specifier),
         ).href
       ),
     ).filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
   const reactExports = hostEntries.size ? await names("react") : [];
-  const uiExports = hostEntries.size ? await names("@pal/ui") : [];
+  const uiExports = hostEntries.size ? await names("@anypal/ui") : [];
   const toolUiExports = hostEntries.size
-    ? await names("@pal/ui/tool-execution")
+    ? await names("@anypal/ui/tool-execution")
     : [];
   const markdownExports = hostEntries.size
-    ? await names("@pal/ui/markdown")
+    ? await names("@anypal/ui/markdown")
     : [];
   const hostImports = {
     name: "trusted-host-react-imports",
@@ -318,7 +318,7 @@ async function buildFrontend(
       builder.onResolve(
         {
           filter:
-            /^(react|@pal\/ui(?:\/(?:tool-execution|markdown(?:\.css)?))?)$/,
+            /^(react|@anypal\/ui(?:\/(?:tool-execution|markdown(?:\.css)?))?)$/,
         },
         (args) => ({ path: args.path, namespace: "host-react" }),
       );
@@ -326,11 +326,11 @@ async function buildFrontend(
         contents:
           args.path === "react"
             ? `const React = globalThis.__palTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
-            : args.path === "@pal/ui/markdown.css"
+            : args.path === "@anypal/ui/markdown.css"
               ? `export default globalThis.__palTrustedRenderer.uiMarkdownCss;`
-              : args.path === "@pal/ui/markdown"
+              : args.path === "@anypal/ui/markdown"
                 ? `const UI = globalThis.__palTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-                : args.path === "@pal/ui/tool-execution"
+                : args.path === "@anypal/ui/tool-execution"
                   ? `const UI = globalThis.__palTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                   : `const UI = globalThis.__palTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
         loader: "js",
@@ -546,10 +546,10 @@ export async function buildPlugin(directory) {
     let result;
     try {
       result = await build({
-        ...(declared.has("@pal/plugin-sdk")
+        ...(declared.has("@anypal/plugin-sdk")
           ? {
               stdin: {
-                contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify("@pal/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
+                contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify("@anypal/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
                 resolveDir: root,
                 sourcefile: "pal-plugin-entry.ts",
                 loader: "ts",
@@ -565,7 +565,7 @@ export async function buildPlugin(directory) {
         // PAL's identity binding belongs to this activation's entry, not a
         // cached SDK module shared across separately loaded plugin instances.
         external: runtimeDependencies.filter(
-          (name) => !["@pal/plugin-sdk"].includes(name),
+          (name) => !["@anypal/plugin-sdk"].includes(name),
         ),
         metafile: true,
         plugins: [dependencyCheck],

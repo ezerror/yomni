@@ -1,4 +1,4 @@
-import { definePlugin, type PluginModule } from "@pal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { aggregate, type UsageRecord } from "./statistics";
 import { UsageStore } from "./store";
 import manifest from "../pal-manifest.json";

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import {
   groupTurns,
   isLiveFinalAnswer,

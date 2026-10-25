@@ -11,17 +11,17 @@ import type {
   RunId,
   SessionEvent,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   ModelStreamInterruptedError,
   type ModelAdapter,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   SessionEventJournal,
   ToolExecutor,
   ToolRegistry,
   type SessionEventStore,
-} from "@pal/agent-host";
+} from "@anypal/agent-host";
 import { RunService } from "./fixtures/default-agent";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { openAiMessages } from "../src/main/model/tool-wire";

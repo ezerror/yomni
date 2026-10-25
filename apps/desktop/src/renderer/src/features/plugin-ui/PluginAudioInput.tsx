@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "@pal/ui";
+import { Tooltip } from "@anypal/ui";
 import {
   CircleAlert,
   Download,
@@ -8,12 +8,12 @@ import {
   Mic,
   Square,
   X,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import type {
   PluginUiDescriptor,
   ComposerEdit,
   ComposerRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";
 import { captureAudio } from "./audio-recording";

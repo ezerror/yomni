@@ -1,5 +1,5 @@
-import { ChatSidebarFooterExtensions } from "@pal/ui";
-import { SettingsExtensionItems } from "@pal/ui/settings";
+import { ChatSidebarFooterExtensions } from "@anypal/ui";
+import { SettingsExtensionItems } from "@anypal/ui/settings";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginUiProvider } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";

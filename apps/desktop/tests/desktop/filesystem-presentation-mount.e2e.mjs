@@ -27,7 +27,7 @@ const harness = await build({
     contents: `
   import * as React from "react";
   import { createRoot } from "react-dom/client";
-  import { UiProvider } from "@pal/ui";
+  import { UiProvider } from "@anypal/ui";
   import { loadTrustedComponent } from "./src/renderer/src/features/plugin-ui/trusted-renderer-module";
   const Component = await loadTrustedComponent(await (await fetch("/component.js")).text());
   const shadow = document.getElementById("panel").attachShadow({mode:"open"});

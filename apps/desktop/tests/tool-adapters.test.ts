@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { ModelRequest } from "@pal/contracts";
+import type { ModelRequest } from "@anypal/contracts";
 import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { pal } from "@pal/plugin-sdk";
+import { pal } from "@anypal/plugin-sdk";
 import {
   Button,
   Checkbox,
@@ -15,9 +15,9 @@ import {
   PopoverMorph,
   Tooltip,
   type CollectionColumn,
-} from "@pal/ui";
-import { FileTreeView } from "@pal/ui/files";
-import { Form, SettingsDisclosure, SettingsPage } from "@pal/ui/settings";
+} from "@anypal/ui";
+import { FileTreeView } from "@anypal/ui/files";
+import { Form, SettingsDisclosure, SettingsPage } from "@anypal/ui/settings";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";

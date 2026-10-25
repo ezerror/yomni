@@ -1,4 +1,4 @@
-import { MessageScroller, useUi } from "@pal/ui";
+import { MessageScroller, useUi } from "@anypal/ui";
 
 export default function MessageScrollerPreview() {
   const { locale } = useUi();

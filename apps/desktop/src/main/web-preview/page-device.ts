@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 import { GuestPageView, type PageView } from "./guest-page-view";
-import type { WebPreviewCommand } from "@pal/contracts";
+import type { WebPreviewCommand } from "@anypal/contracts";
 
 type DeviceCommand = Extract<WebPreviewCommand, { type: "device" }>;
 /** Electron's device APIs require an initialized RenderWidgetHostView, not merely a live WebContents. */

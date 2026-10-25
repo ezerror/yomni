@@ -6,9 +6,9 @@ import {
   open,
   lstat,
   unlink,
-} from "@pal/plugin-sdk/workspace-fs";
-import { join } from "@pal/plugin-sdk/workspace-path";
-import type { ToolContext } from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk/workspace-fs";
+import { join } from "@anypal/plugin-sdk/workspace-path";
+import type { ToolContext } from "@anypal/plugin-sdk";
 
 const limit = 4 * 1024 * 1024;
 const logName = /^[a-f0-9]{24}-[a-f0-9-]{36}\.log$/;

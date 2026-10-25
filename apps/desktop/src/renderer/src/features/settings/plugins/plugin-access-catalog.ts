@@ -4,7 +4,7 @@ import {
   type PluginAccessDefinition,
   type PluginManifest,
   type PluginStatus,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export type AccessEffect = PluginAccessDefinition["effect"] | "unspecified";
 export type AccessState =

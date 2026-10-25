@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { AgentPluginRuntime, ToolRegistry } from "@pal/agent-host";
-import { parsePluginManifest } from "@pal/plugin-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
 import { PromptSectionRegistry } from "../../../packages/agent-host/src/prompt-section-registry";
 import type {
   PromptSectionContribution,
   PromptSectionDeclaration,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const base = {
   apiVersion: 1,

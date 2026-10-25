@@ -4,7 +4,7 @@ import type {
   Conversation,
   SessionId,
   RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { planMessageDeletion } from "../src/main/services/message-deletion";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { deletionHistory } from "../src/main/services/message-deletion";

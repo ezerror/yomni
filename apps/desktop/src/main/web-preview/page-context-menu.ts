@@ -8,7 +8,7 @@ import {
 import type {
   WebPreviewContextAction,
   WebPreviewContextMenu,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { webUrl } from "./policy";
 interface BoundMenu {
   view: WebPreviewContextMenu;

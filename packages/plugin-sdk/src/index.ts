@@ -1,4 +1,4 @@
-export { AGENT_RUNTIME_CONTRACT } from "@pal/contracts";
+export { AGENT_RUNTIME_CONTRACT } from "@anypal/contracts";
 export { pal } from "./pal";
 /** Build-entry plumbing; plugin authors import pal, never invoke this binder. */
 export { bindPluginModule as __bindPluginModule } from "./pal-binding";
@@ -7,38 +7,38 @@ export type { PluginRegistration, RegisteredCommand } from "./registration";
 export type {
   PluginCommandExecution,
   PluginFrontendContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   ToolHookContribution,
   ToolHookRequest,
   ToolHookResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export {
   promptBlockKey,
   serializePromptDocument,
   PROMPT_GUIDANCE_HEADING,
   PROMPT_PROJECT_HEADING,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   PromptDocumentBlock,
   PromptDocumentEdit,
   PromptDocumentEditor,
   PluginPromptDocumentsApi,
-} from "@pal/contracts";
-export type { Attachment, AttachmentExtraction } from "@pal/contracts";
+} from "@anypal/contracts";
+export type { Attachment, AttachmentExtraction } from "@anypal/contracts";
 export type {
   PluginTerminalPort,
   TerminalAttachment,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   RunChangedFile,
   RunChangesSummary,
   RunChangesContext,
   RunChangesCapture,
   RunChangesContribution,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   ComposerContribution,
   ComposerContributionDescriptor,
@@ -47,7 +47,7 @@ export type {
   ComposerSearchResult,
   ComposerResolvedContext,
   ComposerEdit,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   ScheduledRunTarget,
   ScheduledRunResult,
@@ -57,17 +57,17 @@ export type {
   ScheduledTaskSource,
   ScheduledTaskWorkspace,
   ScheduledRoleOptions,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   DelegateDefinition,
   DelegationSource,
   DelegationSnapshot,
-} from "@pal/contracts";
-export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@pal/contracts";
+} from "@anypal/contracts";
+export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@anypal/contracts";
 export type {
   ProjectDatabaseRequest,
   ProjectDatabaseResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   AgentRuntime,
   AgentRuntimeFactory,
@@ -81,7 +81,7 @@ export type {
   RecoveryBudgetPort,
   AgentPluginContributions,
   AgentPluginContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   RevisionCommand,
   PluginRevision,
@@ -147,13 +147,13 @@ export type {
   PromptSection,
   PromptSectionContribution,
   PromptSectionRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export type {
   WebPagesApi,
   WebPageCommand,
   WebPageInfo,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export { declaredTools, declaredTool } from "./declared";
 export { readTarget } from "./paths";
@@ -165,17 +165,17 @@ export type {
   NotificationTarget,
   NotificationInteraction,
   NotificationActionValues,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export type {
   PluginDesktopActivity,
   PluginDesktopWindowOptions,
   PluginDesktopWindow,
   PluginDesktopWindowsApi,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export { createPublicCapabilities } from "./public-capabilities";
-export type { ProcessSnapshot, ProcessReadResult } from "@pal/contracts";
+export type { ProcessSnapshot, ProcessReadResult } from "@anypal/contracts";
 export type {
   PublicCapabilitiesApi,
   PublicInteractionsApi,
@@ -183,4 +183,4 @@ export type {
   TaskContext,
   TaskSnapshot,
   TaskHandle,
-} from "@pal/contracts";
+} from "@anypal/contracts";

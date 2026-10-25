@@ -12,6 +12,7 @@ profiles:
             service: pal.default-agent.runtime,
           }
     plugins:
+      pal.agents: { enabled: true }
       pal.default-agent: { enabled: true }
       pal.interaction: { enabled: true }
       pal.memory: { enabled: true }

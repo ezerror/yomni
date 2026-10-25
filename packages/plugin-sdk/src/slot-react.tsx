@@ -4,7 +4,7 @@ import type {
   PluginSlotMount,
   PluginSlotItem,
   PluginSlotSnapshot,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 class SlotBoundary extends React.Component<
   { children: React.ReactNode },
   { error: boolean }

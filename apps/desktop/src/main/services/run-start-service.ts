@@ -5,7 +5,7 @@ import type {
   StartRunInput,
   ConversationExecutionBinding,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import type { RunCheckpointService } from "./run-checkpoint-service";
@@ -20,7 +20,7 @@ export interface PreparedRunStart {
   readonly input: StartRunInput;
   readonly executionBinding?: ConversationExecutionBinding;
   readonly independentSource?: NonNullable<
-    import("@pal/contracts").Conversation["scheduledSource"]
+    import("@anypal/contracts").Conversation["scheduledSource"]
   >;
   readonly delegateDurationMs?: number;
   readonly runId: RunId;

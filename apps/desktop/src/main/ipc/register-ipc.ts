@@ -19,7 +19,7 @@ import { z } from "zod";
 import { conversationWorkspace } from "../services/conversation-workspace";
 import type { AppShellCall } from "../plugins/embedded/app-shell";
 import type { ProjectService } from "../projects/project-service";
-import type { RunId, SessionId, StartRunInput } from "@pal/contracts";
+import type { RunId, SessionId, StartRunInput } from "@anypal/contracts";
 import type { ConversationService } from "../services/conversation-service";
 import type { ModelProfileService } from "../services/model-profile-service";
 import type { RunService } from "../services/run-service";

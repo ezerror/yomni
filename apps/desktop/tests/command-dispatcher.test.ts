@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   PluginCommandContribution,
   PluginPermission,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 
 const context = () => ({

@@ -1,4 +1,4 @@
-import type { ToolContext } from "@pal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk";
 
 interface ToolInputPreview {
   path?: string;

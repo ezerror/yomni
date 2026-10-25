@@ -1,5 +1,5 @@
 import type { WebContents } from "electron";
-import type { PluginTerminalPort } from "@pal/contracts";
+import type { PluginTerminalPort } from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type {
   Surface,

@@ -1,12 +1,12 @@
 import { MarkdownImage, isLocalImage } from "./MarkdownImage";
 import { memo, useEffect, useState, useRef, type ReactElement } from "react";
-import { MarkdownView, type MarkdownComponents } from "@pal/ui/markdown";
+import { MarkdownView, type MarkdownComponents } from "@anypal/ui/markdown";
 import { defaultUrlTransform } from "react-markdown";
 import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
 import { InlineFileCode } from "./InlineFileCode";
-import { parseFileReference } from "@pal/ui/files";
+import { parseFileReference } from "@anypal/ui/files";
 const components = {
   a: PreviewLink,
   pre: MarkdownCode,

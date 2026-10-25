@@ -1,7 +1,7 @@
 import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
-import { Plus, Search } from "@pal/ui/icons";
+import { Plus, Search } from "@anypal/ui/icons";
 import {
   Button,
   Dialog,
@@ -10,10 +10,10 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@pal/ui";
-import { SettingsPage } from "@pal/ui/settings";
+} from "@anypal/ui";
+import { SettingsPage } from "@anypal/ui/settings";
 import { useTranslation } from "react-i18next";
-import type { ModelProfile } from "@pal/contracts";
+import type { ModelProfile } from "@anypal/contracts";
 import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { VendorAccountsSection } from "./VendorAccountsSection";

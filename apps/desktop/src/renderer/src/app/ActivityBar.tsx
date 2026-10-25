@@ -1,7 +1,7 @@
-import { Tooltip } from "@pal/ui";
+import { Tooltip } from "@anypal/ui";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
-import { Home, Settings } from "@pal/ui/icons";
-import type { PluginUiDescriptor } from "@pal/contracts";
+import { Home, Settings } from "@anypal/ui/icons";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";

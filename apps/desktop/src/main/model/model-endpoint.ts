@@ -1,10 +1,10 @@
-import type { DiscoverModelsInput, ModelProtocol } from "@pal/contracts";
+import type { DiscoverModelsInput, ModelProtocol } from "@anypal/contracts";
 import {
   completionEndpoint,
   mergeChatModels,
   modelsEndpoint,
   validateModelHeaders,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 
 export interface ModelEndpoint {
   readonly protocol: ModelProtocol;

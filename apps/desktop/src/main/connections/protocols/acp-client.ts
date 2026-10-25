@@ -1,4 +1,4 @@
-import type { ModelRequest } from "@pal/contracts";
+import type { ModelRequest } from "@anypal/contracts";
 import type { RuntimePorts } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { AcpFiles } from "./acp-files";

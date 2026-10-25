@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BrowserWindow } from "electron";
 import { z } from "zod";
-import { resolveLocale, type ProviderDelegationGrant } from "@pal/contracts";
+import { resolveLocale, type ProviderDelegationGrant } from "@anypal/contracts";
 import { approvalMessages } from "./provider-approval-messages";
 import type {
   ProviderApprovalLease,
   ProviderDelegationRequest,
-} from "@pal/plugin-host";
+} from "@anypal/plugin-host";
 import type { PublicCapabilityService } from "../../public-capabilities/public-capability-service";
 import { readJson, writeJson } from "../../infrastructure/atomic-json";
 

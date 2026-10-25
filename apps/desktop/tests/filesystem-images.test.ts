@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { deflateSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { builtPlugin } from "./built-plugin";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import {
   openAiMessages,
   anthropicMessages,

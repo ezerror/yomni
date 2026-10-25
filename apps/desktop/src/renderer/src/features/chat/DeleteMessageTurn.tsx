@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "@pal/ui/icons";
-import { unwrapHostResult, type SessionId } from "@pal/contracts";
+import { Trash2 } from "@anypal/ui/icons";
+import { unwrapHostResult, type SessionId } from "@anypal/contracts";
 import { messageDeletionErrorKey } from "./message-deletion-error";
 
 export interface MessageDeletionContext {

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { resolveHeaderVariables } from "@pal/model-catalog";
+import { resolveHeaderVariables } from "@anypal/model-catalog";
 it("resolves aliases and omits context headers outside conversations", () => {
   const headers = {
     "X-Session": "app-{{session_id}}-${conversation_id}",

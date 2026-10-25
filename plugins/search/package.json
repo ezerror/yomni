@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/search",
+  "name": "@anypal/plugin-search",
   "version": "0.2.1",
   "type": "module",
   "description": "文件名、glob、文本和正则检索，支持分页。",
@@ -15,11 +15,11 @@
     "dev": "node ../../tools/workspace.mjs dev --plugin search"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
     "vitest": "^3.2.7",
-    "@pal/plugin-host": "0.1.0"
+    "@anypal/plugin-host": "0.1.0"
   },
   "publishConfig": {
     "access": "public"

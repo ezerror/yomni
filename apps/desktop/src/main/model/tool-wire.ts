@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 
 /** OpenAI chat tool messages accept text; images follow the complete tool-result group. */
 export function openAiMessages(

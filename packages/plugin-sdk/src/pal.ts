@@ -1,4 +1,4 @@
-import type { PluginContext, PublicCapabilitiesApi } from "@pal/contracts";
+import type { PluginContext, PublicCapabilitiesApi } from "@anypal/contracts";
 import type { PluginRegistration } from "./registration";
 import { bindPalCallbacks, currentPalBinding } from "./pal-binding";
 

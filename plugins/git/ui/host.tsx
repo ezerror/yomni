@@ -1,7 +1,7 @@
 // @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
-import capsuleCss from "@pal/ui/capsule-toolbar.css";
+import capsuleCss from "@anypal/ui/capsule-toolbar.css";
 import React from "react";
-import { UiProvider } from "@pal/ui";
+import { UiProvider } from "@anypal/ui";
 import App from "./index";
 import { HighlightPool } from "./HighlightPool";
 import { ReviewHoverPreview } from "./ReviewHoverPreview";
@@ -11,13 +11,13 @@ import cardCss from "./turn-changes.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
-import tooltipCss from "@pal/ui/tooltip.css";
+import tooltipCss from "@anypal/ui/tooltip.css";
 // @ts-expect-error CSS is embedded into the panel ShadowRoot.
-import scrollbarCss from "@pal/ui/scroll-area.css";
+import scrollbarCss from "@anypal/ui/scroll-area.css";
 // @ts-expect-error Shared menu CSS is embedded into the panel ShadowRoot.
-import menuCss from "@pal/ui/menu.css";
+import menuCss from "@anypal/ui/menu.css";
 // @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
-import markdownCss from "@pal/ui/markdown.css";
+import markdownCss from "@anypal/ui/markdown.css";
 export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   const colors = props.snapshot.theme?.colors;
   const message = props.snapshot.slot === "message";

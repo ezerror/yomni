@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ChatMessage, Conversation, SessionId } from "@pal/contracts";
+import type { ChatMessage, Conversation, SessionId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 const user = (id: string, content = id): ChatMessage => ({
@@ -140,7 +140,7 @@ it("does not fold pending instructions into an unrelated new run", async () => {
   const { service, id } = await fixture();
   await service.beginRun(id, "p", user("new-turn"), {
     version: 1,
-    runId: "new-run" as import("@pal/contracts").RunId,
+    runId: "new-run" as import("@anypal/contracts").RunId,
     status: "starting",
     phase: "model",
     startedAt: "now",

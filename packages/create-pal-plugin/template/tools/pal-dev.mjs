@@ -11,7 +11,7 @@ if (index >= 0) args.splice(index, 2);
 const require = createRequire(import.meta.url);
 const { startPluginDev } = await import(
   pathToFileURL(
-    resolve(dirname(require.resolve("@pal/plugin-build")), "dev.mjs"),
+    resolve(dirname(require.resolve("@anypal/plugin-build")), "dev.mjs"),
   )
 );
 await startPluginDev(process.cwd(), host, { args });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parsePluginPackage } from "@pal/plugin-host";
+import { parsePluginPackage } from "@anypal/plugin-host";
 
 /** Test data builder; writes only the formal npm protocol, never an old manifest. */
 export function pluginPackageFiles(

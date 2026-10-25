@@ -1,10 +1,10 @@
-import { realpath, stat } from "@pal/plugin-sdk/workspace-fs";
-import { isAbsolute } from "@pal/plugin-sdk/workspace-path";
+import { realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
+import { isAbsolute } from "@anypal/plugin-sdk/workspace-path";
 import type {
   ScheduledTaskSource,
   ScheduledTaskWorkspace,
   PluginSchedulingApi,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 
 export interface ScheduledWorkspaceRequest {

@@ -1,7 +1,7 @@
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { PluginService } from "../plugin-service";
 import { EXECUTOR_READ } from "./executors";
-import { EXECUTOR_CATALOG_CONTRACT } from "@pal/contracts";
+import { EXECUTOR_CATALOG_CONTRACT } from "@anypal/contracts";
 import {
   CONVERSATION_READ,
   CONVERSATION_WRITE,

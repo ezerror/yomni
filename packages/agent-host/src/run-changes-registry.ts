@@ -3,8 +3,8 @@ import type {
   RunChangesContext,
   RunChangesContribution,
   RunChangesSummary,
-} from "@pal/contracts";
-import { cancellable } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import { cancellable } from "@anypal/plugin-host";
 
 /** Optional presentation providers cannot fail or delay a run indefinitely. */
 export class RunChangesRegistry {

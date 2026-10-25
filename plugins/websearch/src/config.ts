@@ -1,5 +1,5 @@
-import { systemProxy } from "@pal/plugin-sdk/browser";
-import type { PluginConfigField, PluginContext } from "@pal/plugin-sdk";
+import { systemProxy } from "@anypal/plugin-sdk/browser";
+import type { PluginConfigField, PluginContext } from "@anypal/plugin-sdk";
 export const config: Record<string, PluginConfigField> = {
   proxyEnabled: {
     type: "boolean",

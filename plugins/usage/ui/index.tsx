@@ -15,13 +15,13 @@ import {
   UiProvider,
   UsageRankList,
   UsageStat,
-} from "@pal/ui";
-import { TokenActivity } from "@pal/ui/agent";
-import { SettingsPage } from "@pal/ui/settings";
-import "@pal/ui/styles.css";
+} from "@anypal/ui";
+import { TokenActivity } from "@anypal/ui/agent";
+import { SettingsPage } from "@anypal/ui/settings";
+import "@anypal/ui/styles.css";
 import "./usage-extra.css";
-import { mountPlugin, usePluginSnapshot } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
 
 interface Day {
   date: string;

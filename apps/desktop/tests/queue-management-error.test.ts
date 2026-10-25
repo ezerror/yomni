@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { RemoteHostError } from "@pal/contracts";
+import { RemoteHostError } from "@anypal/contracts";
 import { queueManagementErrorKey } from "../src/renderer/src/features/chat/queue-management-error";
 
 it.each([

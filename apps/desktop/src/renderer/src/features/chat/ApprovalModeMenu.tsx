@@ -1,13 +1,13 @@
-import { MenuSurface, Tooltip } from "@pal/ui";
+import { MenuSurface, Tooltip } from "@anypal/ui";
 import {
   Check,
   ChevronDown,
   Hand,
   ShieldAlert,
   ShieldCheck,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useEffect, useRef } from "react";
-import type { ApprovalMode } from "@pal/contracts";
+import type { ApprovalMode } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { useApprovalMode } from "../settings/useApprovalMode";
 import { FullAccessConfirmation } from "../settings/FullAccessConfirmation";

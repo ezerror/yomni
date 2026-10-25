@@ -1,4 +1,4 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import {

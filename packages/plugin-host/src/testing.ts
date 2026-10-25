@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 import { parsePluginPackage, parsePluginNpmPackage } from "./plugin-package";
 
 /**

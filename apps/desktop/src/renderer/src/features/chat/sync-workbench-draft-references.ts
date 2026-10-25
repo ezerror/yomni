@@ -4,7 +4,7 @@ import type {
   NativeComposerDraftBinding,
   PluginUiRequest,
   PluginUiView,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const referenceSchema = z
   .object({

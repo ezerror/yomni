@@ -5,8 +5,8 @@ import {
   AskUserQuestions,
   TodoList,
   type AskUserAnswer,
-} from "@pal/ui";
-import "@pal/ui/styles.css";
+} from "@anypal/ui";
+import "@anypal/ui/styles.css";
 
 function Preview() {
   const [answers, setAnswers] = useState<Record<string, AskUserAnswer>>();

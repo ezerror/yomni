@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, MenuSurface, PopoverMorph, Tooltip } from "@pal/ui";
-import { Settings } from "@pal/ui/icons";
-import type { PluginUiDescriptor, PluginUiView } from "@pal/contracts";
+import { Button, MenuSurface, PopoverMorph, Tooltip } from "@anypal/ui";
+import { Settings } from "@anypal/ui/icons";
+import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";
 

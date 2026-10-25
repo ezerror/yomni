@@ -1,10 +1,10 @@
-import { isAbsolute, relative, resolve } from "@pal/plugin-sdk/workspace-path";
+import { isAbsolute, relative, resolve } from "@anypal/plugin-sdk/workspace-path";
 import { realpath, execute } from "./adapters/host";
 import type {
   ToolContext,
   ProcessSnapshot,
   ProcessReadResult,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 
 async function runGit(
   cwd: string,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage, SessionId, StartRunInput } from "@pal/contracts";
+import type { ChatMessage, SessionId, StartRunInput } from "@anypal/contracts";
 import { RunStartService } from "../src/main/services/run-start-service";
 import { RunRegistry } from "../src/main/services/run-registry";
 

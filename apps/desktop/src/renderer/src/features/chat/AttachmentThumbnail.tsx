@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Attachment } from "@pal/contracts";
+import type { Attachment } from "@anypal/contracts";
 
 export function AttachmentThumbnail({ file }: { file: Attachment }) {
   const [source, setSource] = useState<string | null>(null);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Download, Lightbulb, PanelRight } from "@pal/ui/icons";
+import { Check, Copy, Download, Lightbulb, PanelRight } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { MessageMarkdown } from "./MessageMarkdown";
 import { downloadMessage } from "./message-export";

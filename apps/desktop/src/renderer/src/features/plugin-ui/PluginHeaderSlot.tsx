@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Box, ListChecks } from "@pal/ui/icons";
-import type { PluginUiDescriptor } from "@pal/contracts";
+import { Box, ListChecks } from "@anypal/ui/icons";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";

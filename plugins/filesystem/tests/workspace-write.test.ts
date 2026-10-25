@@ -12,12 +12,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WorkspaceWriter } from "../src/write";
 import { activateForTest as activate } from "./command-fixture";
-import { readPluginManifest } from "@pal/plugin-host/testing";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 
-import { ToolRegistry } from "@pal/agent-host";
-import { ToolExecutor } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor } from "@anypal/agent-host";
 
 async function fixture(
   run: (

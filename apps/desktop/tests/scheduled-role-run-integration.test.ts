@@ -1,5 +1,5 @@
 import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
-import type { PluginUiRequest, ToolContext } from "@pal/contracts";
+import type { PluginUiRequest, ToolContext } from "@anypal/contracts";
 import { expect, test, vi } from "vitest";
 import { mkdir, mkdtemp, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,13 +12,13 @@ import type {
   SessionEvent,
   SessionId,
   StartRunInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   AgentPluginRuntime,
   SessionEventJournal,
   ToolExecutor,
   ToolRegistry,
-} from "@pal/agent-host";
+} from "@anypal/agent-host";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 import { ScheduledWorkspaceService } from "../src/main/services/scheduled-workspace-service";
@@ -360,7 +360,7 @@ async function harness(
     snapshot: (...args) => service.scheduledRunSnapshot(...args),
   };
   // Exercise the internal RunService port directly; there is no plugin SDK injection.
-  const api: import("@pal/contracts").PluginSchedulingApi = {
+  const api: import("@anypal/contracts").PluginSchedulingApi = {
     ...backend,
     prepare: (target, title, fresh, source) =>
       backend.prepare!(

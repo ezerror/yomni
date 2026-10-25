@@ -13,8 +13,8 @@ import {
   type PluginServiceMethod,
   type ServiceCallContext,
   type SessionId,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { ConversationService } from "../../services/conversation-service";
 import type { AttachmentService } from "../../extensions/attachment-service";
 import type { HistoryIndexClient } from "../../infrastructure/history-index-client";

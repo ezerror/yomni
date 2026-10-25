@@ -6,7 +6,7 @@ import type {
   AttachmentExtraction,
   BrowserAnnotationMetadata,
   ToolImage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   attachmentTextRevision,
   extractAttachmentText,

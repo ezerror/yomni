@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Plus } from "@pal/ui/icons";
+import { Plus } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { AgentModel } from "@pal/contracts";
+import type { AgentModel } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 
 export function ConnectionModels({

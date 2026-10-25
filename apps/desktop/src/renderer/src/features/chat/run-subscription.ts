@@ -1,4 +1,4 @@
-import type { RunEvent, RunSnapshot } from "@pal/contracts";
+import type { RunEvent, RunSnapshot } from "@anypal/contracts";
 
 /** Subscribe before reading; replay only events newer than the host snapshot. */
 export function subscribeRuns(

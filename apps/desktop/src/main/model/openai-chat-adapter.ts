@@ -4,18 +4,18 @@ import {
   ModelRequestFailedError,
   ModelStreamInterruptedError,
   isContextLimit,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type {
   ChatMessage,
   ReasoningEffort,
   TokenUsage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
-} from "@pal/contracts";
-import { completionEndpoint } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import { completionEndpoint } from "@anypal/model-catalog";
 import { openAiMessages, ToolArguments } from "./tool-wire";
 
 export interface OpenAiChatAdapterOptions {

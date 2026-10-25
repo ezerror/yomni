@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/memory",
+  "name": "@anypal/plugin-memory",
   "version": "0.1.6",
   "type": "module",
   "description": "Project memory powered by the open source Hindsight engine",
@@ -30,10 +30,10 @@
     "@vectorize-io/hindsight-client": "1.1.0"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@playwright/test": "^1.64.1",
     "@types/node": "^24.3.0",
     "@types/react": "^19.3.0",

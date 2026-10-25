@@ -1,5 +1,5 @@
 import { prepareConversationExecution } from "./conversation-execution";
-import type { AgentRuntimeFactory } from "@pal/contracts";
+import type { AgentRuntimeFactory } from "@anypal/contracts";
 import { randomUUID } from "node:crypto";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type {
@@ -10,8 +10,8 @@ import type {
   RunSnapshot,
   StartRunInput,
   StartedRun,
-} from "@pal/contracts";
-import { SessionEventJournal, type ToolExecutor } from "@pal/agent-host";
+} from "@anypal/contracts";
+import { SessionEventJournal, type ToolExecutor } from "@anypal/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import { RunLiveState } from "./run-live-state";
@@ -45,8 +45,8 @@ export type RunEventSink = (event: RunEvent) => void;
 export class RunService {
   resolveExecutor?: import("./conversation-execution").ResolveConversationExecutor;
   executorAvailable?: (
-    reference: import("@pal/contracts").ConversationExecutorRef,
-    context: import("@pal/contracts").ToolContext,
+    reference: import("@anypal/contracts").ConversationExecutorRef,
+    context: import("@anypal/contracts").ToolContext,
   ) => boolean;
   private updatingApplication = false;
   async hasUnsettledWork(): Promise<boolean> {
@@ -87,13 +87,13 @@ export class RunService {
   private readonly registry = new RunRegistry();
   private workspacePreparation?: {
     plan(
-      context: import("@pal/contracts").ToolContext,
+      context: import("@anypal/contracts").ToolContext,
     ): Promise<
       { id: string; title: string; completedTitle: string } | undefined
     >;
     prepare(
       id: string,
-      context: import("@pal/contracts").ToolContext,
+      context: import("@anypal/contracts").ToolContext,
       report: (update: { label: string; detail?: string }) => Promise<void>,
     ): Promise<{ resourceId: string; path: string }>;
     bind(
@@ -128,7 +128,7 @@ export class RunService {
   async bindScheduledSource(
     sessionId: SessionId,
     source: NonNullable<
-      import("@pal/contracts").Conversation["scheduledSource"]
+      import("@anypal/contracts").Conversation["scheduledSource"]
     >,
   ): Promise<void> {
     const token = this.registry.reserve(
@@ -151,47 +151,47 @@ export class RunService {
     }
   }
   async inspectScheduledTarget(
-    target: import("@pal/contracts").ScheduledRunTarget,
+    target: import("@anypal/contracts").ScheduledRunTarget,
     runId?: string,
     owner?: string,
-  ): ReturnType<import("@pal/contracts").PluginSchedulingApi["inspect"]> {
+  ): ReturnType<import("@anypal/contracts").PluginSchedulingApi["inspect"]> {
     return this.scheduling.inspect(target, runId, owner);
   }
   stopScheduledRun(
     owner: string,
-    target: import("@pal/contracts").ScheduledRunTarget,
+    target: import("@anypal/contracts").ScheduledRunTarget,
     runId: string,
   ): Promise<void> {
     return this.scheduling.stop(target, runId, owner);
   }
   scheduledRunResult(
     owner: string,
-    target: import("@pal/contracts").ScheduledRunTarget,
+    target: import("@anypal/contracts").ScheduledRunTarget,
     runId: string,
-  ): Promise<import("@pal/contracts").ScheduledRunResult> {
+  ): Promise<import("@anypal/contracts").ScheduledRunResult> {
     return this.scheduling.result(target, runId, owner);
   }
   scheduledRunSnapshot(
     owner: string,
-    target: import("@pal/contracts").ScheduledRunTarget,
+    target: import("@anypal/contracts").ScheduledRunTarget,
     runId: string,
-  ): Promise<import("@pal/contracts").ScheduledRunSnapshot> {
+  ): Promise<import("@anypal/contracts").ScheduledRunSnapshot> {
     return this.scheduling.snapshot(target, runId, owner);
   }
   scheduledTaskWorkspace(
     owner: string,
-    target: import("@pal/contracts").ScheduledRunTarget,
-  ): Promise<import("@pal/contracts").ScheduledTaskWorkspace | undefined> {
+    target: import("@anypal/contracts").ScheduledRunTarget,
+  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined> {
     return this.scheduling.workspace(target, owner);
   }
 
   async startScheduledRole(
     owner: string,
-    targetInput: import("@pal/contracts").ScheduledRunTarget,
-    roleInput: import("@pal/contracts").DelegateDefinition,
+    targetInput: import("@anypal/contracts").ScheduledRunTarget,
+    roleInput: import("@anypal/contracts").DelegateDefinition,
     prompt: string,
     signal: AbortSignal,
-    optionsInput?: import("@pal/contracts").ScheduledRoleOptions,
+    optionsInput?: import("@anypal/contracts").ScheduledRoleOptions,
   ): Promise<StartedRun> {
     const target = structuredClone(targetInput);
     const role = structuredClone(roleInput);
@@ -387,7 +387,7 @@ export class RunService {
   }
   async continueScheduledRole(
     owner: string,
-    targetInput: import("@pal/contracts").ScheduledRunTarget,
+    targetInput: import("@anypal/contracts").ScheduledRunTarget,
     previousRunId: string,
     prompt: string,
     signal: AbortSignal,
@@ -457,8 +457,8 @@ export class RunService {
     }
   }
   captureScheduledTarget(
-    context: import("@pal/contracts").ToolContext,
-  ): import("@pal/contracts").ScheduledRunTarget {
+    context: import("@anypal/contracts").ToolContext,
+  ): import("@anypal/contracts").ScheduledRunTarget {
     return this.scheduling.capture(context);
   }
   startSessionCleanupReplay(): Promise<void> {
@@ -475,11 +475,11 @@ export class RunService {
   }
   async requestObservation(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
-    selection: import("@pal/contracts").ModelSelection,
+    context: import("@anypal/contracts").ToolContext,
+    selection: import("@anypal/contracts").ModelSelection,
     deliver: (
-      event: import("@pal/contracts").CompletedRunObservation,
-      generate: import("@pal/contracts").ObservationGenerator,
+      event: import("@anypal/contracts").CompletedRunObservation,
+      generate: import("@anypal/contracts").ObservationGenerator,
       signal: AbortSignal,
     ) => Promise<"done" | "retry">,
   ): Promise<void> {
@@ -561,11 +561,11 @@ export class RunService {
       sessionId: string,
     ) => string | undefined | Promise<string | undefined> = () => undefined,
     private readonly attachments?: RunAttachmentPort,
-    private readonly collectContext?: import("@pal/contracts").AgentRuntimeDependencies["collectContext"],
-    private readonly collectPromptSections?: import("@pal/contracts").AgentRuntimeDependencies["collectPromptSections"],
+    private readonly collectContext?: import("@anypal/contracts").AgentRuntimeDependencies["collectContext"],
+    private readonly collectPromptSections?: import("@anypal/contracts").AgentRuntimeDependencies["collectPromptSections"],
     private readonly observeRun?: (
-      event: import("@pal/contracts").CompletedRunObservation,
-      generate: import("@pal/contracts").ObservationGenerator,
+      event: import("@anypal/contracts").CompletedRunObservation,
+      generate: import("@anypal/contracts").ObservationGenerator,
       signal?: AbortSignal,
     ) => Promise<void | "done" | "retry">,
     sessionCleanup?: SessionCleanupDelivery,
@@ -574,7 +574,7 @@ export class RunService {
         "AGENT_UNAVAILABLE: configure an enabled Agent runtime provider",
       );
     },
-    beginChanges?: import("@pal/contracts").BeginRunChanges,
+    beginChanges?: import("@anypal/contracts").BeginRunChanges,
     canDelegate: (owner: string, projectId: string) => boolean = () => false,
     private readonly canStartScheduledRole: (
       owner: string,
@@ -735,7 +735,7 @@ export class RunService {
         !input.contextMode &&
         !input.workspaceGuard
       ) {
-        const context: import("@pal/contracts").ToolContext = {
+        const context: import("@anypal/contracts").ToolContext = {
           projectId: input.projectId,
           sessionId: input.sessionId,
           runId: "workspace-setup",
@@ -772,7 +772,7 @@ export class RunService {
     input: StartRunInput,
     _token: symbol,
     plan: { id: string; title: string; completedTitle: string },
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ): Promise<StartedRun> {
     const { attachments } = await this.runInputs.prepare(input);
     const runId = randomUUID() as RunId;
@@ -824,7 +824,7 @@ export class RunService {
     runId: RunId,
     message: ChatMessage,
     providerId: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ): Promise<void> {
     const pending = this.pendingPreparations.get(runId);
     if (!pending || !this.workspacePreparation) return;
@@ -915,7 +915,7 @@ export class RunService {
     input: StartRunInput,
     runId: RunId,
     complete: boolean,
-  ): Promise<import("@pal/contracts").Conversation["goal"]> {
+  ): Promise<import("@anypal/contracts").Conversation["goal"]> {
     if (input.executionMode !== "goal") return undefined;
     try {
       const before = await this.conversations.get(input.sessionId);
@@ -951,7 +951,7 @@ export class RunService {
   private async continueGoal(
     input: StartRunInput,
     runId: RunId,
-    goal: import("@pal/contracts").Conversation["goal"],
+    goal: import("@anypal/contracts").Conversation["goal"],
   ): Promise<void> {
     if (input.executionMode !== "goal") return;
     try {

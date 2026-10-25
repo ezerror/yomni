@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appearancePresets } from "@pal/ui";
+import { appearancePresets } from "@anypal/ui";
 import {
   readThemePreferences,
   themeAppearance,

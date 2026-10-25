@@ -19,7 +19,7 @@ import type {
   ConversationSummary,
   ModelSelection,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
 export function useConversations(
@@ -264,10 +264,10 @@ export function useConversations(
     content: string,
     selection: ModelSelection,
     attachmentIds: readonly string[] = [],
-    contextMode?: import("@pal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@pal/contracts").NativeComposerDraftBinding,
-    executionMode: import("@pal/contracts").StartRunInput["executionMode"] = "default",
+    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
+    executionMode: import("@anypal/contracts").StartRunInput["executionMode"] = "default",
     hidden = false,
     workspace?: {
       path?: string | undefined;

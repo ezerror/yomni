@@ -5,7 +5,7 @@ import type {
   PluginSlotSnapshot,
   PluginUiRequest,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { CommandRegistry } from "../command-registry";
 import type { SlotRegistry, SlotMatch } from "./slot-registry";
 interface Source {

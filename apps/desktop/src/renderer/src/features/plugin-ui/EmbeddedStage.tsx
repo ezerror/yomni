@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ConversationStagePresentation } from "@pal/contracts";
+import type { ConversationStagePresentation } from "@anypal/contracts";
 import { usePanels } from "../panels/PanelProvider";
 
 /** Opaque-origin presentation only. No preload, DOM access or generic action/IPC forwarding. */

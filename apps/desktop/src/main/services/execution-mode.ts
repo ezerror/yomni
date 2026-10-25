@@ -5,7 +5,7 @@ import type {
   ToolCall,
   ToolContext,
   ToolDefinition,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const PLAN_READ_TOOLS = new Set([
   "filesystem_read",

@@ -1,4 +1,4 @@
-import type { ProcessSnapshot, ProcessReadResult } from "@pal/plugin-sdk";
+import type { ProcessSnapshot, ProcessReadResult } from "@anypal/plugin-sdk";
 import { stripVTControlCharacters } from "node:util";
 import { spawnCommand } from "./shell";
 export interface CommandResult {

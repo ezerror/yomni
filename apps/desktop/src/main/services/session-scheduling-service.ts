@@ -4,7 +4,7 @@ import type {
   ScheduledRunTarget,
   SessionId,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { HostError } from "../infrastructure/host-error";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
@@ -95,7 +95,7 @@ export class SessionSchedulingService {
   }
 
   private assertSource(
-    conversation: import("@pal/contracts").Conversation,
+    conversation: import("@anypal/contracts").Conversation,
     target: ScheduledRunTarget,
     owner: string,
   ): void {
@@ -147,7 +147,7 @@ export class SessionSchedulingService {
     target: ScheduledRunTarget,
     runId: string,
     owner: string,
-  ): Promise<import("@pal/contracts").ScheduledRunSnapshot> {
+  ): Promise<import("@anypal/contracts").ScheduledRunSnapshot> {
     target = structuredClone(target);
     const conversation = await this.owned(target, owner);
     if (conversation.run?.runId !== runId)
@@ -214,7 +214,7 @@ export class SessionSchedulingService {
     target: ScheduledRunTarget,
     runId: string,
     owner: string,
-  ): Promise<import("@pal/contracts").ScheduledRunResult> {
+  ): Promise<import("@anypal/contracts").ScheduledRunResult> {
     target = structuredClone(target);
     const conversation = await this.owned(target, owner);
     const run = conversation.run;

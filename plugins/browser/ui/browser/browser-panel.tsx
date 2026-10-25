@@ -1,4 +1,4 @@
-import { readUiThemeTokens } from "@pal/ui/provider";
+import { readUiThemeTokens } from "@anypal/ui/provider";
 import React, {
   useCallback,
   useEffect,
@@ -19,11 +19,11 @@ import {
   Star,
   X,
   Folder,
-} from "@pal/ui/icons";
-import { Input, Tooltip, CapsuleGroup, CapsuleButton } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { Input, Tooltip, CapsuleGroup, CapsuleButton } from "@anypal/ui";
 import { CameraIcon as Camera } from "@phosphor-icons/react/dist/csr/Camera";
 import { CaretDoubleRightIcon as ChevronsRight } from "@phosphor-icons/react/dist/csr/CaretDoubleRight";
-import type { PanelMenuRequest, WebPreviewCommand } from "@pal/contracts";
+import type { PanelMenuRequest, WebPreviewCommand } from "@anypal/contracts";
 import {
   bookmarkTree,
   type Bookmark,

@@ -1,16 +1,16 @@
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { activate } from "../src";
-import { readPluginManifest } from "@pal/plugin-host/testing";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { Questions, normalizeQuestion } from "../src/questions";
-import { ToolExecutor } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { parsePluginManifest } from "@pal/plugin-host";
-import type { ToolContext } from "@pal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import type { ToolContext } from "@anypal/contracts";
 
 function createRuntime(
   registry: ToolRegistry,
@@ -18,7 +18,7 @@ function createRuntime(
   storage: (id: string) => Promise<string>,
 ): PluginRuntime {
   let runtime: PluginRuntime;
-  const commands: import("@pal/plugin-host").PluginRuntimeExtension = {
+  const commands: import("@anypal/plugin-host").PluginRuntimeExtension = {
     context(entry) {
       return {
         command(scope) {

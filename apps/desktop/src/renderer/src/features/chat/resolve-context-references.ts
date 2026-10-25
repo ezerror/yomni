@@ -1,7 +1,7 @@
 import type {
   ComposerContextReference,
   ComposerConsumedReference,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export async function resolveContextReferences(
   content: string,

@@ -1,13 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import type { ModelSelection } from "@pal/contracts";
+import type { ModelSelection } from "@anypal/contracts";
 import { WorkbenchExecutionSettings } from "../src/renderer/src/features/chat/WorkbenchExecutionSettings";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "zh" } }),
 }));
-vi.mock("@pal/ui", async () => {
+vi.mock("@anypal/ui", async () => {
   const { createElement } = await import("react");
   return {
     ChatToolbarButton: (props: {

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ModelCard, ModelCardSection } from "@pal/ui";
+import { ModelCard, ModelCardSection } from "@anypal/ui";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";

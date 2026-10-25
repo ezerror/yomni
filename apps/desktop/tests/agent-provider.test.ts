@@ -15,10 +15,10 @@ import {
   type RunId,
   type ServiceBinding,
   type SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry, serviceAgentFactory } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry, serviceAgentFactory } from "@anypal/agent-host";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
 const input = (): ModelRequest => ({
@@ -108,7 +108,7 @@ it("pins a running provider and supports a second loop by changing only the bind
     );
     // Supply only the published contracts; the fixture must not depend on an
     // npm install or resolve SDK sources through the host workspace.
-    const contracts = join(example, "node_modules/@pal/contracts");
+    const contracts = join(example, "node_modules/@anypal/contracts");
     await mkdir(contracts, { recursive: true });
     await cp(resolve("../../packages/contracts/dist"), join(contracts, "dist"), {
       recursive: true,

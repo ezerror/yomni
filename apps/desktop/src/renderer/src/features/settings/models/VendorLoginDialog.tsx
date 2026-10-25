@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, LoaderCircle } from "@pal/ui/icons";
-import { Button, Dialog, DialogNotice, Input, Select } from "@pal/ui";
+import { Check, ExternalLink, LoaderCircle } from "@anypal/ui/icons";
+import { Button, Dialog, DialogNotice, Input, Select } from "@anypal/ui";
 import type {
   VendorAccountProvider,
   VendorLoginEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export function VendorLoginDialog({
   vendor,

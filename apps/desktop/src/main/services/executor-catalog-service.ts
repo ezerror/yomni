@@ -4,7 +4,7 @@ import type {
   ConversationExecutorDefinition,
   ConversationExecutorRef,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const id = z.string().min(1).max(64);
 const item = z

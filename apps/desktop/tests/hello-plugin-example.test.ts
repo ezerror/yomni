@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
 
 it("the no-build hello example imports through the standard loader and shares tool/UI state", async () => {

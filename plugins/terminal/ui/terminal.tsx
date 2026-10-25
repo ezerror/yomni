@@ -9,9 +9,9 @@ import React from "react";
 import css from "./terminal.css";
 // @ts-expect-error Host renderer bundles CSS as text.
 import xtermCss from "@xterm/xterm/css/xterm.css";
-import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
-import type { TerminalOutputEvent, TerminalExitEvent } from "@pal/plugin-sdk";
-import { operationErrorDetail } from "@pal/contracts";
+import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@anypal/contracts";
+import type { TerminalOutputEvent, TerminalExitEvent } from "@anypal/plugin-sdk";
+import { operationErrorDetail } from "@anypal/contracts";
 
 function terminalTheme(theme: PluginSurfaceSnapshot["theme"]) {
   const light = theme?.mode === "light";

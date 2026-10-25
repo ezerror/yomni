@@ -13,8 +13,8 @@ import {
   Settings2,
   Sparkles,
   Trash2,
-} from "@pal/ui/icons";
-import { PalLogo } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { PalLogo } from "@anypal/ui";
 import lucaIcon from "./assets/luca.png";
 import WebResult from "../../../plugins/websearch/ui/web-result";
 import {
@@ -55,7 +55,7 @@ import {
   ScrollArea,
   useUi,
   type Locale,
-} from "@pal/ui";
+} from "@anypal/ui";
 
 type Stage =
   | "thinking"

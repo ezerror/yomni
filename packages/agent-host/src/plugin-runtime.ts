@@ -1,4 +1,4 @@
-import { PluginRuntime } from "@pal/plugin-host";
+import { PluginRuntime } from "@anypal/plugin-host";
 import { ToolRegistry } from "./tool-registry";
 import { AgentContributions } from "./agent-contributions";
 import type {
@@ -8,7 +8,7 @@ import type {
   PluginContext,
   ToolContext,
   PluginUiChange,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export class AgentPluginRuntime extends PluginRuntime {
   protected override withToolContext<T>(
@@ -30,7 +30,7 @@ export class AgentPluginRuntime extends PluginRuntime {
       signal: AbortSignal,
     ) => NonNullable<PluginContext["localData"]>,
     panels?: (id: string) => PluginPanelsApi,
-    extensions: readonly import("@pal/plugin-host").PluginRuntimeExtension[] = [],
+    extensions: readonly import("@anypal/plugin-host").PluginRuntimeExtension[] = [],
   ) {
     let runtime: PluginRuntime;
     const agent = new AgentContributions(

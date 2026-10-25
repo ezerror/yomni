@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@pal/contracts";
+import type { AgentEvent } from "@anypal/contracts";
 type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
 export function codexTool(
   method: string,

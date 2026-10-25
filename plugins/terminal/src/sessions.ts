@@ -1,11 +1,11 @@
 import manifest from "../pal-manifest.json";
-import { declaredTool } from "@pal/plugin-sdk";
+import { declaredTool } from "@anypal/plugin-sdk";
 import { randomUUID } from "node:crypto";
 import type {
   PluginContext,
   ToolContext,
   ToolDefinition,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { runCommand, type CommandResult } from "./process";
 import { TerminalLogs, type LogWriter } from "./logs";
 

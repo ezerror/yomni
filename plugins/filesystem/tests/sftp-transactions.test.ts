@@ -3,12 +3,12 @@ import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { it, expect } from "vitest";
-import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { WorkspaceWriter } from "../src/write";
 
 async function fixture(

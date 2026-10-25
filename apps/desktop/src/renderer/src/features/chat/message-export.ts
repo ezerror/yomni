@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { displayMessageContent } from "../../../../shared/conversation-identity";
 
 /** Export visible message content only; do not disclose internal reasoning or paths. */

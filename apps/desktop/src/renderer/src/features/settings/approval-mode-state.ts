@@ -1,4 +1,4 @@
-import type { ApprovalMode } from "@pal/contracts";
+import type { ApprovalMode } from "@anypal/contracts";
 
 /** Permission mode belongs to the application, not an individual composer. */
 export class ApprovalModeState {

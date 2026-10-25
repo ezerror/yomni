@@ -9,8 +9,8 @@ import { expect, it } from "vitest";
 import { pluginManifest } from "./plugin-manifest";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 const manifest = pluginManifest("filesystem");
 
 it("passes package resources through the runtime to an independently loaded worker plugin", async () => {

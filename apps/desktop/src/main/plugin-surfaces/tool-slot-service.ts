@@ -1,12 +1,12 @@
-import { cancellable } from "@pal/plugin-host";
+import { cancellable } from "@anypal/plugin-host";
 import type { ToolSlotReply } from "../../shared/tool-slot-transport";
 import { randomUUID } from "node:crypto";
 import type {
   PluginSlotRequest,
   PluginUiRequest,
   SessionId,
-} from "@pal/contracts";
-import type { ToolExecutor } from "@pal/agent-host";
+} from "@anypal/contracts";
+import type { ToolExecutor } from "@anypal/agent-host";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";

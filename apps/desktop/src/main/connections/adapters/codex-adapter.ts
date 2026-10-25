@@ -1,12 +1,12 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
   ConnectionInspection,
   StartRunInput,
-} from "@pal/contracts";
-import { REASONING_EFFORTS } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import { REASONING_EFFORTS } from "@anypal/model-catalog";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";

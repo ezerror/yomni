@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
-import type { PluginContext, ToolContext, StartRunInput } from "@pal/contracts";
-import { EXECUTOR_SOURCE_SLOT } from "@pal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import type { PluginContext, ToolContext, StartRunInput } from "@anypal/contracts";
+import { EXECUTOR_SOURCE_SLOT } from "@anypal/contracts";
 import {
   executorSource,
   EXECUTOR_OWNER,

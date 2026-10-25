@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@pal/contracts";
+import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@anypal/contracts";
 import type {
   PluginUiContribution,
   PluginUiDescriptor,
   PluginUiRequest,
   PluginUiView,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { cancellable } from "./lifecycle";
 
 const text = z.string().max(4000);
@@ -782,7 +782,7 @@ export class UiRegistry {
           "pal.storage.write",
         ].every((permission) =>
           contribution.requiredPermissions.includes(
-            permission as import("@pal/contracts").PluginPermission,
+            permission as import("@anypal/contracts").PluginPermission,
           ),
         )
       )
@@ -1010,7 +1010,7 @@ export class UiRegistry {
   bindTerminal(
     request: PluginUiRequest,
     context: ToolContext,
-  ): import("@pal/contracts").PluginTerminalPort {
+  ): import("@anypal/contracts").PluginTerminalPort {
     const entry = this.entries.get(request.id);
     const check = () => {
       context.signal.throwIfAborted();
@@ -1160,7 +1160,7 @@ export class UiRegistry {
       NonNullable<PluginUiContribution["roleTasks"]>["start"]
     >[0],
     context: ToolContext,
-  ): Promise<import("@pal/contracts").NativeConversationReceipt> {
+  ): Promise<import("@anypal/contracts").NativeConversationReceipt> {
     const selected = z
       .object({
         workspaceKey: z.string().min(1).max(200),

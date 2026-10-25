@@ -3,7 +3,7 @@ import type {
   PluginNpmPackage,
   PluginPackageDeclaration,
   ValidatedPluginPackage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   parsePluginManifest,
   pluginPackageDeclarationSchema,

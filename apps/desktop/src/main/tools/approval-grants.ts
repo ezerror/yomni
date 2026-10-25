@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { ToolContext, RememberedToolApproval } from "@pal/contracts";
-import type { ToolRegistry } from "@pal/agent-host";
+import type { ToolContext, RememberedToolApproval } from "@anypal/contracts";
+import type { ToolRegistry } from "@anypal/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 
 type Grant = RememberedToolApproval & { key: string };

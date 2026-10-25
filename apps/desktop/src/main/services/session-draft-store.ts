@@ -1,4 +1,4 @@
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 
 /** Uncommitted new conversations live only in memory until their first message. */
 export class SessionDraftStore {

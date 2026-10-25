@@ -1,4 +1,4 @@
-import type { DesktopApi } from "@pal/contracts";
+import type { DesktopApi } from "@anypal/contracts";
 
 type ReadCatalog = DesktopApi["plugins"]["list"];
 

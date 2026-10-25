@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { X } from "@pal/ui/icons";
-import type { Attachment } from "@pal/contracts";
+import { X } from "@anypal/ui/icons";
+import type { Attachment } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 
 export function AttachmentImagePreview({

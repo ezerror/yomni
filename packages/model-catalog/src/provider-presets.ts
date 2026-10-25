@@ -1,4 +1,4 @@
-import type { ModelProtocol } from "@pal/contracts";
+import type { ModelProtocol } from "@anypal/contracts";
 
 /** Connection defaults only. Model identities and metadata belong to the catalog. */
 export interface ModelProviderPreset {

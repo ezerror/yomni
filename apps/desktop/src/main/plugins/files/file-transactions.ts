@@ -1,13 +1,13 @@
-import type { FileSnapshotResult } from "@pal/contracts";
+import type { FileSnapshotResult } from "@anypal/contracts";
 import { createHash, randomUUID } from "node:crypto";
-import * as fs from "@pal/plugin-sdk/workspace-fs";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
 import {
   dirname,
   basename,
   join,
   isRemotePath,
-} from "@pal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@pal/plugin-sdk/workspace-transport";
+} from "@anypal/plugin-sdk/workspace-path";
+import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 
 const LIMIT = 2 * 1024 * 1024;
 const digest = (bytes: Buffer) =>

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { runApi } from "../../app/run-api";
 import { PluginUiProvider, usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ConversationMessages } from "./ConversationMessages";
 import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
-import { Square, LoaderCircle } from "@pal/ui/icons";
+import { Square, LoaderCircle } from "@anypal/ui/icons";
 import { ToolApprovals } from "./ToolApprovals";
-import { AgentIdentity, Button, MessageScroller, Tooltip } from "@pal/ui";
+import { AgentIdentity, Button, MessageScroller, Tooltip } from "@anypal/ui";
 import { conversationAgentIdentity } from "./agent-identity";
 
 export function ChildConversationPanel({ sessionId }: { sessionId: string }) {

@@ -1,4 +1,4 @@
-import { Input } from "@pal/ui";
+import { Input } from "@anypal/ui";
 
 const CONTEXT_PRESETS = [
   32000, 64000, 128000, 200000, 256000, 500000, 1000000, 2000000,

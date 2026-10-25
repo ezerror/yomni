@@ -1,8 +1,8 @@
 import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { readJson, writeJson } from "./atomic-json";
 import { join } from "node:path";
-import type { SessionEvent, SessionId } from "@pal/contracts";
-import type { SessionEventStore } from "@pal/agent-host";
+import type { SessionEvent, SessionId } from "@anypal/contracts";
+import type { SessionEventStore } from "@anypal/agent-host";
 
 export class JsonlSessionEventStore implements SessionEventStore {
   private readonly queues = new Map<SessionId, Promise<void>>();

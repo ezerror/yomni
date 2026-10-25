@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import type { ModelConfiguration } from "@pal/contracts";
-import { REASONING_EFFORTS } from "@pal/model-catalog";
-import { Input, Select } from "@pal/ui";
-import { ReasoningEffortControl } from "@pal/ui/agent";
+import type { ModelConfiguration } from "@anypal/contracts";
+import { REASONING_EFFORTS } from "@anypal/model-catalog";
+import { Input, Select } from "@anypal/ui";
+import { ReasoningEffortControl } from "@anypal/ui/agent";
 
 export function ModelConfigurationFields({
   value,

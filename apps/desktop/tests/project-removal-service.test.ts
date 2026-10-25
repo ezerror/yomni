@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { ProjectService } from "../src/main/projects/project-service";
 import { ProjectRemovalService } from "../src/main/services/project-removal-service";
 

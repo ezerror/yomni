@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import type { PluginUiContribution } from "@pal/contracts";
+import type { PluginUiContribution } from "@anypal/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
 it("discovers independent environment plugins without composer commands and dispatches each owner's actions", async () => {

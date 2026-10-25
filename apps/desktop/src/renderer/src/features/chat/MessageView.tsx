@@ -1,10 +1,10 @@
 import { MessageMarkdown } from "./MessageMarkdown";
-import { Tooltip } from "@pal/ui";
+import { Tooltip } from "@anypal/ui";
 import {
   ChatAttachments,
   ChatMessageSurface,
   AgentReasoning,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import {
@@ -25,9 +25,9 @@ import {
   Quote,
   RotateCcw,
   TextCursorInput,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { formatTokens } from "./RunStatistics";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
@@ -85,7 +85,7 @@ export const MessageView = memo(function MessageView({
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
   const [previewImage, setPreviewImage] = useState<
-    import("@pal/contracts").Attachment | null
+    import("@anypal/contracts").Attachment | null
   >(null);
   const contentElement = useRef<HTMLDivElement>(null);
   const [passage, setPassage] = useState<{

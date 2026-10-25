@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { samePluginApproval, type PluginManifest } from "@pal/contracts";
+import { samePluginApproval, type PluginManifest } from "@anypal/contracts";
 import { localPluginSource } from "./local-plugin-source";
 import { developmentPackageDigest } from "./packages/development-package";
 import type { PluginService } from "./plugin-service";

@@ -1,4 +1,4 @@
-import type { BrowserGuestSnapshot } from "@pal/contracts";
+import type { BrowserGuestSnapshot } from "@anypal/contracts";
 
 /** One stable DOM element per guest. React tab switches and ownership transfers never reparent it. */
 export function mountBrowserGuests(): () => void {

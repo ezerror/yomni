@@ -1,6 +1,6 @@
 import { activate } from "../src";
 import { fileCommandTestHost } from "./test-host";
-import type { PluginContext } from "@pal/contracts";
+import type { PluginContext } from "@anypal/contracts";
 
 export async function activateForTest(
   options: Partial<PluginContext> & {

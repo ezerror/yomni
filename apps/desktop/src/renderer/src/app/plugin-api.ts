@@ -2,7 +2,7 @@ import {
   unwrapHostResult,
   type DesktopApi,
   type HostResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 type Plugins = DesktopApi["plugins"];
 type Market = Plugins["market"];

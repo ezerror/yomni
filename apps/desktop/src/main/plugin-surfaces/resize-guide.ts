@@ -1,5 +1,5 @@
 import { BrowserWindow, WebContentsView } from "electron";
-import type { PluginResizeGuideBounds } from "@pal/contracts";
+import type { PluginResizeGuideBounds } from "@anypal/contracts";
 
 const GUIDE_WIDTH = 16;
 const html = `<!doctype html>

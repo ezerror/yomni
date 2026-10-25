@@ -11,7 +11,7 @@ const result = await build({
     contents: `
     import React, {useState} from "react";
     import {createRoot} from "react-dom/client";
-    import {Menu} from "@pal/ui";
+    import {Menu} from "@anypal/ui";
     import {FileActionsMenu} from ${JSON.stringify(plugin + "/ui/FileActionsMenu.tsx")};
     function App() {
       const [anchor,setAnchor] = useState(null);

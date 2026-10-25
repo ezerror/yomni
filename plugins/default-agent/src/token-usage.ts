@@ -1,4 +1,4 @@
-import type { TokenUsage } from "@pal/contracts";
+import type { TokenUsage } from "@anypal/contracts";
 
 export function addUsage(
   current: TokenUsage | undefined,

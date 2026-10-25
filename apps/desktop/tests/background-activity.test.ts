@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import type { PluginContext } from "@pal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import type { PluginContext } from "@anypal/contracts";
 it("reports live managed tasks, removes settled tasks, and cancels on disable", async () => {
   let host!: PluginContext;
   const changed = vi.fn();

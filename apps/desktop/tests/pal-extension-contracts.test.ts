@@ -13,8 +13,8 @@ import {
   CONNECTION_TASK_COMMAND_DEFINITIONS,
   PUBLIC_COMMAND_DEFINITIONS,
   FRONTEND_COMMAND_DEFINITIONS,
-} from "@pal/contracts";
-import { parsePluginManifest } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import { parsePluginManifest } from "@anypal/plugin-host";
 import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
 import { scanPluginDirectories } from "../src/main/plugins/plugin-directory";
 

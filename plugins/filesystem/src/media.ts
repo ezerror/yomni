@@ -1,7 +1,7 @@
 import { open } from "./files";
 import { Worker } from "node:worker_threads";
-import { extname, join } from "@pal/plugin-sdk/workspace-path";
-import type { ToolContext } from "@pal/plugin-sdk";
+import { extname, join } from "@anypal/plugin-sdk/workspace-path";
+import type { ToolContext } from "@anypal/plugin-sdk";
 import { readOptions } from "./read-options";
 
 export const mediaExtensions = new Set([

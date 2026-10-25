@@ -1,4 +1,4 @@
-import { declaredTool, type PluginModule, type PluginCommandContribution, type ToolContext } from "@pal/plugin-sdk";
+import { declaredTool, type PluginModule, type PluginCommandContribution, type ToolContext } from "@anypal/plugin-sdk";
 import { resolve } from "node:path";
 import manifest from "../pal-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError, type ViewEntry } from "./worktrees";

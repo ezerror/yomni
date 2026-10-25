@@ -3,8 +3,8 @@ import { childPath } from "./skill-package";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { open, readFile, realpath } from "node:fs/promises";
-import type { ToolContext, McpServerConfig } from "@pal/contracts";
-import type { ToolRegistry } from "@pal/agent-host";
+import type { ToolContext, McpServerConfig } from "@anypal/contracts";
+import type { ToolRegistry } from "@anypal/agent-host";
 import type { ConversationService } from "../services/conversation-service";
 import type { PluginService } from "../plugins/plugin-service";
 import type { McpService } from "../mcp/mcp-service";
@@ -381,7 +381,7 @@ export class ExtensionTools {
   }
   private async checkAttachment(id: string, context: ToolContext) {
     const conversation = await this.conversations.get(
-      context.sessionId as import("@pal/contracts").SessionId,
+      context.sessionId as import("@anypal/contracts").SessionId,
     );
     if (
       !conversation ||

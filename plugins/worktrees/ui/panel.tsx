@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import type { PluginSurfaceSnapshot } from "@pal/contracts";
-import { Button, Input, Textarea, Select, Dialog, UiProvider, Tooltip } from "@pal/ui";
+import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import { Button, Input, Textarea, Select, Dialog, UiProvider, Tooltip } from "@anypal/ui";
 import type { PanelData } from "../src/index";
 import type { Mode } from "../src/worktrees";
 

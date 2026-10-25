@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
 import {
   reportOperationError,

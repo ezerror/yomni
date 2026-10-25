@@ -4,7 +4,7 @@ import type {
   ModelProfile,
   ModelRequest,
   StartRunInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ModelRuntimeFactory } from "../src/main/model/model-runtime-factory";
 
 const input = {

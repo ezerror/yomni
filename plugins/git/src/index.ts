@@ -1,4 +1,4 @@
-import { definePlugin, type PluginModule } from "@pal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { withCommands } from "./adapters/host";
 import { ReviewCommands, type ReviewInput } from "./commands/review";

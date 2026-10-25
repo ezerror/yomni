@@ -6,7 +6,7 @@ import {
   type WebContents,
 } from "electron";
 import { join } from "node:path";
-import type { NotificationRecord } from "@pal/contracts";
+import type { NotificationRecord } from "@anypal/contracts";
 import { z } from "zod";
 import type { NotificationService } from "./notification-service";
 import { notificationDelivery } from "./notification-policy";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PluginFrontendApi } from "@pal/contracts";
+import type { PluginFrontendApi } from "@anypal/contracts";
 
 export type DefaultApp = { name: string; icon?: string };
 type CachedIcon = { application?: DefaultApp; expires: number };

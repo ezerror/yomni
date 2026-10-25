@@ -5,7 +5,7 @@ import type {
   PluginHistoryApi,
   SessionId,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { HistoryIndexPage } from "../infrastructure/history-index-repository";
 import { redactHistory as redact } from "./history-redaction";
@@ -438,7 +438,7 @@ export class PluginHistoryService implements PluginHistoryApi {
   private async exportConversation(
     command: Extract<HistoryCommand, { action: "conversation" }>,
     context: ToolContext,
-  ): Promise<import("@pal/contracts").HistoryConversationPage> {
+  ): Promise<import("@anypal/contracts").HistoryConversationPage> {
     const source = await this.conversations.get(command.sessionId as SessionId);
     context.signal.throwIfAborted();
     if (!source || source.deletedAt || source.projectId !== context.projectId)
@@ -468,7 +468,7 @@ export class PluginHistoryService implements PluginHistoryApi {
       );
     let index = cursor?.index ?? 0,
       offset = cursor?.offset ?? 0;
-    const messages: import("@pal/contracts").HistoryConversationPage["messages"][number][] =
+    const messages: import("@anypal/contracts").HistoryConversationPage["messages"][number][] =
       [];
     let budget = 0;
     for (

@@ -1,4 +1,4 @@
-import type { PluginContext } from "@pal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
 export function processHost(
   scope: (projectId?: string) => AbortSignal,
   createPty?: (input: any) => any,

@@ -1,12 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
-import type { RunEvent } from "@pal/contracts";
+import type { RunEvent } from "@anypal/contracts";
 import {
   DesktopActivityState,
   desktopDocument,
   validateDesktopWindow,
 } from "../src/main/desktop-windows/policy";
 import { desktopWindowsExtension } from "../src/main/plugins/desktop-windows-extension";
-import type { PluginRuntimeEntry } from "@pal/plugin-host";
+import type { PluginRuntimeEntry } from "@anypal/plugin-host";
 
 vi.mock("electron", async () => {
   const { EventEmitter } = await import("node:events");

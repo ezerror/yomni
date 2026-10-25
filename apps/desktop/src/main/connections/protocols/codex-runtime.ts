@@ -1,12 +1,12 @@
 import { stageRemoteAttachment } from "./remote-attachments";
-import { physicalPath } from "@pal/plugin-sdk/workspace-path";
+import { physicalPath } from "@anypal/plugin-sdk/workspace-path";
 import type {
   AgentEvent,
   AgentRuntime,
   ModelRequest,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { codexUsage } from "./usage";

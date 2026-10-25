@@ -1,7 +1,7 @@
 import { bookmarkView } from "./data/bookmark-view";
 import { faviconUrl } from "./data/favicon";
-import { normalizeBrowserUrl } from "@pal/contracts";
-import { definePlugin, type PluginModule } from "@pal/plugin-sdk";
+import { normalizeBrowserUrl } from "@anypal/contracts";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";

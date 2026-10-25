@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ToolImage } from "@pal/contracts";
+import type { ToolImage } from "@anypal/contracts";
 import { ImagePreview } from "./ImagePreview";
 export function GeneratedImage({
   image,

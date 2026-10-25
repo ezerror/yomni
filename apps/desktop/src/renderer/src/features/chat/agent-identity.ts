@@ -1,5 +1,5 @@
-import type { Conversation } from "@pal/contracts";
-import type { AgentIdentityProps } from "@pal/ui";
+import type { Conversation } from "@anypal/contracts";
+import type { AgentIdentityProps } from "@anypal/ui";
 
 export function conversationAgentIdentity(
   conversation: Conversation | null | undefined,

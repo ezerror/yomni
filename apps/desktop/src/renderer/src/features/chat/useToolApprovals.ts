@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ToolApprovalRequest } from "@pal/contracts";
+import type { ToolApprovalRequest } from "@anypal/contracts";
 export function useToolApprovals() {
   const [requests, setRequests] = useState<readonly ToolApprovalRequest[]>([]);
   const [error, setError] = useState("");

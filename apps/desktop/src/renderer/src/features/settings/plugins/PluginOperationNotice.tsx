@@ -1,5 +1,5 @@
-import { RemoteHostError, operationErrorNotice } from "@pal/contracts";
-import { Button, Dialog } from "@pal/ui";
+import { RemoteHostError, operationErrorNotice } from "@anypal/contracts";
+import { Button, Dialog } from "@anypal/ui";
 
 export function pluginOperationNotice(cause: unknown, locale: string) {
   const zh = locale.startsWith("zh");

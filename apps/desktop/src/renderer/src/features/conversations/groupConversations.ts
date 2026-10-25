@@ -1,4 +1,4 @@
-import type { ConversationSummary } from "@pal/contracts";
+import type { ConversationSummary } from "@anypal/contracts";
 
 export type ConversationGroup =
   "pinned" | "today" | "yesterday" | "week" | "older";

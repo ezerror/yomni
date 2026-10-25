@@ -3,8 +3,8 @@ import {
   validateModelBudget,
   validateModelHeaders,
   REASONING_EFFORTS,
-} from "@pal/model-catalog";
-import type { ModelProfile, SaveModelProfileInput } from "@pal/contracts";
+} from "@anypal/model-catalog";
+import type { ModelProfile, SaveModelProfileInput } from "@anypal/contracts";
 import { readJson, writeJson } from "./atomic-json";
 
 interface StoredModelProfile extends Omit<ModelProfile, "hasApiKey"> {

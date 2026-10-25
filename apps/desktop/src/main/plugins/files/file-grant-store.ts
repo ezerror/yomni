@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import * as fs from "@pal/plugin-sdk/workspace-fs";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
 import { readJson, writeJson } from "../../infrastructure/atomic-json";
 export interface FileGrant {
   id: string;

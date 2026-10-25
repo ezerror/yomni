@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select } from "@pal/ui";
-import { Form, FormItem, SettingsPanel } from "@pal/ui/settings";
-import type { NetworkProxyMode, NetworkProxySettings } from "@pal/contracts";
+import { Button, Input, Select } from "@anypal/ui";
+import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
+import type { NetworkProxyMode, NetworkProxySettings } from "@anypal/contracts";
 
 const DEFAULT_BYPASS = "localhost,127.0.0.1,::1,<local>";
 

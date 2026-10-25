@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
-import type { PluginModule } from "@pal/contracts";
+import type { PluginModule } from "@anypal/contracts";
 
 /** Uses the plugin's ordinary Node dependency tree. No host path injection. */
 export async function loadNodePlugin(

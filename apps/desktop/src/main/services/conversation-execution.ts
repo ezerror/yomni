@@ -4,7 +4,7 @@ import type {
   ConversationExecutorRef,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { DelegationService } from "./delegation-service";
 export type ResolveConversationExecutor = (
   reference: ConversationExecutorRef,

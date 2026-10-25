@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readPluginManifest } from "@pal/plugin-host/testing";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const pluginManifest = (id: string) => {
@@ -19,7 +19,7 @@ const terminal = pluginManifest("terminal");
 const todo = pluginManifest("todo");
 const interaction = pluginManifest("interaction");
 import { ContextManager, estimateContext } from "../src/context-manager";
-import type { ChatMessage, RunId, SessionId } from "@pal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 
 const tools = [
   browser,

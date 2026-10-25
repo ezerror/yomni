@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { AccountSession } from "@pal/contracts";
+import type { AccountSession } from "@anypal/contracts";
 import { accountError } from "./account-ui";
 import { LoginCard } from "./LoginCard";
 import "./accounts.css";

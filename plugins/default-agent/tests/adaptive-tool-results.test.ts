@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
-import type { RunId, SessionId } from "@pal/contracts";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { estimateContext } from "../src/context-manager";
 
 const context = {

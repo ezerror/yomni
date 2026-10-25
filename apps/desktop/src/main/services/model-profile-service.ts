@@ -3,7 +3,7 @@ import type {
   DiscoverModelsInput,
   ModelProfile,
   SaveModelProfileInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   HttpModelEndpoint,
   type ModelEndpointAdapter,
@@ -12,11 +12,11 @@ import { ModelCatalogService } from "./model-catalog-service";
 import {
   resolveHeaderVariables,
   withCatalogBudgets,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
 import { ModelRuntimeFactory } from "../model/model-runtime-factory";
 import type { AccountService } from "../vendor-accounts/account-service";
-import type { ModelAdapter, StartRunInput } from "@pal/contracts";
+import type { ModelAdapter, StartRunInput } from "@anypal/contracts";
 
 export class ModelProfileService {
   private readonly runtime = new ModelRuntimeFactory(() => this.accounts);

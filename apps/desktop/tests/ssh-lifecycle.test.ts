@@ -9,8 +9,8 @@ import { openChannel } from "../src/main/ssh/ssh-operation";
 import { SshService } from "../src/main/ssh/ssh-service";
 import { withOptionalRemoteOperations } from "../src/main/infrastructure/optional-remote-operations";
 import { PluginService } from "../src/main/plugins/plugin-service";
-import { ToolRegistry } from "@pal/agent-host";
-import type { PluginSource } from "@pal/plugin-host";
+import { ToolRegistry } from "@anypal/agent-host";
+import type { PluginSource } from "@anypal/plugin-host";
 
 const state = vi.hoisted(() => ({ clients: [] as any[] }));
 vi.mock("ssh2", () => ({

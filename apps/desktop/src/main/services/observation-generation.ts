@@ -3,7 +3,7 @@ import type {
   ModelAdapter,
   ModelRequest,
   ObservationGenerator,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Background observations generate text only; they must never execute tools. */
 export function observationGenerator(

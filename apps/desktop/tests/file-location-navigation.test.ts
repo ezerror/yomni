@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
-import type { PluginRuntime } from "@pal/plugin-host";
+import type { PluginRuntime } from "@anypal/plugin-host";
 it("normalizes only the path and forwards file positions to any provider", async () => {
   let command: any;
   const execute = vi.fn(async (..._args: unknown[]) => ({ opened: true }));

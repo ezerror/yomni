@@ -5,7 +5,7 @@ import type {
   ToolContribution,
   WebPageCommand,
   WebPageInfo,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { definitions } from "./definitions";
 import { startPageUrl } from "./start-page";
 import {

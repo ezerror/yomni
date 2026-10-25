@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import type { ModelRequest } from "@pal/contracts";
+import type { ModelRequest } from "@anypal/contracts";
 import type {
   AgentRpc,
   RpcMessage,

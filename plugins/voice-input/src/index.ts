@@ -1,5 +1,5 @@
 import manifest from "../pal-manifest.json";
-import { definePlugin } from "@pal/plugin-sdk";
+import { definePlugin } from "@anypal/plugin-sdk";
 import type {
   ToolContext,
   PluginUiRequest,
@@ -8,9 +8,9 @@ import type {
   ComposerEdit,
   PluginCommandExecution,
   PluginCommandDeclaration,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { join } from "node:path";
-import type { PluginModule } from "@pal/plugin-sdk";
+import type { PluginModule } from "@anypal/plugin-sdk";
 import {
   SpeechBackend,
   installationError,

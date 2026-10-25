@@ -10,7 +10,7 @@ import type {
   VendorAccount,
   VendorLoginEvent,
   VendorModel,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AccountStore } from "./account-store";
 
 type Login = {

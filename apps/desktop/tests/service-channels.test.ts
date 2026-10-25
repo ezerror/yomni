@@ -3,7 +3,7 @@ import {
   ServiceRegistry,
   SERVICE_CALL_TIMEOUT_MS,
 } from "../../../packages/plugin-host/src/service-registry";
-import type { PluginService, ServiceCallContext } from "@pal/contracts";
+import type { PluginService, ServiceCallContext } from "@anypal/contracts";
 
 function setup(service: PluginService, consumerSignal?: AbortSignal) {
   const operations = new Set<AbortController>();

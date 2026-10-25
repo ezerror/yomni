@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RunId, SessionId } from "@pal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
 
 afterEach(() => vi.unstubAllGlobals());

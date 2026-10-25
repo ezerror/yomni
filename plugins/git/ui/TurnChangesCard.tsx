@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { Button } from "@pal/ui";
+import { Button } from "@anypal/ui";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
   RunChangesSummary,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { reviewTranslator } from "../src/i18n";
 import { TurnChangePreview } from "./TurnChangePreview";
 import { useReviewController } from "./use-review-controller";

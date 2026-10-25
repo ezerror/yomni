@@ -1,4 +1,4 @@
-import { parsePluginPackage } from "@pal/plugin-host";
+import { parsePluginPackage } from "@anypal/plugin-host";
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";

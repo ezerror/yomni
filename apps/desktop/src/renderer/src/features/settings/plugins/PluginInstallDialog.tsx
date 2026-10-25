@@ -1,11 +1,11 @@
-import { Download } from "@pal/ui/icons";
+import { Download } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
   type PluginInstallPlan,
   type PluginStatus,
-} from "@pal/contracts";
-import { Button, Dialog, DialogNotice, DialogSection } from "@pal/ui";
+} from "@anypal/contracts";
+import { Button, Dialog, DialogNotice, DialogSection } from "@anypal/ui";
 import { ExtensionPoints } from "./ExtensionPoints";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 export function PluginInstallDialog({

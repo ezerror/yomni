@@ -3,11 +3,11 @@ import type {
   ContextCheckpoint,
   ToolDefinition,
   TokenUsage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ModelAdapter, ModelRequest } from "./agent-loop";
 
-import type { ContextOptions } from "@pal/contracts";
-export type { ContextOptions } from "@pal/contracts";
+import type { ContextOptions } from "@anypal/contracts";
+export type { ContextOptions } from "@anypal/contracts";
 
 const MIN_RECOVERY_INPUT_BUDGET = 4096;
 

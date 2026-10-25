@@ -1,4 +1,4 @@
-import type { ModelSelection, RunId, SessionId } from "@pal/contracts";
+import type { ModelSelection, RunId, SessionId } from "@anypal/contracts";
 
 export interface ActiveRun {
   readonly selection: ModelSelection;

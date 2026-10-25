@@ -3,11 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Conversation, RunId, SessionId } from "@pal/contracts";
+import type { Conversation, RunId, SessionId } from "@anypal/contracts";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { JsonlSessionEventStore } from "../src/main/infrastructure/jsonl-session-event-store";
-import { SessionEventJournal } from "@pal/agent-host";
+import { SessionEventJournal } from "@anypal/agent-host";
 
 it("erases conversation payloads and streaming drafts while retaining durable cleanup and late-write protection", async () => {
   const root = await mkdtemp(join(tmpdir(), "conversation-erasure-"));

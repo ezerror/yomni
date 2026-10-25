@@ -1,4 +1,4 @@
-import type { PluginUiView } from "@pal/contracts";
+import type { PluginUiView } from "@anypal/contracts";
 
 /** Calls are streamed before execution starts and before their results are persisted.
  * These are normal UI states, not errors to forward to success-only plugin renderers. */

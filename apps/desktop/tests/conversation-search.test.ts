@@ -3,7 +3,7 @@ import type {
   Conversation,
   ConversationSummary,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { searchConversations } from "../src/main/services/conversation-search";
 
 const summary = (

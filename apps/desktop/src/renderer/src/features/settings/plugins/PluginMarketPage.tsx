@@ -8,7 +8,7 @@ import {
   Search,
   Check,
   Trash2,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
@@ -16,7 +16,7 @@ import {
   type PluginMarketEntry,
   type PluginPackageRecord,
   type PluginInstallPlan,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { usePluginSettings } from "./usePluginSettings";
 import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginInstallDialog } from "./PluginInstallDialog";
@@ -36,8 +36,8 @@ import {
   Dialog,
   DialogNotice,
   Input,
-} from "@pal/ui";
-import { Form, FormItem, SettingsPage } from "@pal/ui/settings";
+} from "@anypal/ui";
+import { Form, FormItem, SettingsPage } from "@anypal/ui/settings";
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginPackageRecord, PluginStatus } from "@pal/contracts";
-import { Button, DialogNotice } from "@pal/ui";
+import type { PluginPackageRecord, PluginStatus } from "@anypal/contracts";
+import { Button, DialogNotice } from "@anypal/ui";
 import { pluginMarketApi } from "../../../app/plugin-api";
 
 export function PluginPackageHistory({

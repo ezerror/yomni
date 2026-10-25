@@ -3,7 +3,7 @@ import type {
   ModelAdapter,
   ModelRequest,
   ToolImage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { RunAttachmentPort } from "../services/run-attachment-port";
 
 /** Read only host-persisted metadata; renderer attachment objects are not authoritative. */

@@ -4,7 +4,7 @@ import type {
   SessionId,
   WorkspaceBindingSnapshot,
   WorkspaceUse,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "./conversation-service";
 import { HostError } from "../infrastructure/host-error";

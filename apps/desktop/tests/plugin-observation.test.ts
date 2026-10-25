@@ -1,8 +1,8 @@
 import { it, expect, vi } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
-import type { PluginContributions, PluginPermission } from "@pal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
+import type { PluginContributions, PluginPermission } from "@anypal/contracts";
 
 const event = {
   projectId: "a",

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import type { ChatMessage, RunId } from "@pal/contracts";
+import type { ChatMessage, RunId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 

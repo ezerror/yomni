@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolCall } from "@pal/contracts";
+import type { ChatMessage, ToolCall } from "@anypal/contracts";
 import { GeneratedImage } from "./GeneratedImage";
 import { ImageGenerationFrame } from "./ImageGenerationFrame";
 import {

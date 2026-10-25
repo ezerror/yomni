@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { ScheduledContextManifest } from "@pal/contracts";
+import type { ScheduledContextManifest } from "@anypal/contracts";
 
 const sourceSchema = z
   .object({

@@ -7,7 +7,7 @@ import type {
   PluginPermission,
   PluginService,
   ServiceCallContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const service = (
   options: {

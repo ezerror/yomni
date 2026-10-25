@@ -1,0 +1,375 @@
+{
+  "title": "Agents",
+  "author": "PAL",
+  "activationScope": "global",
+  "category": "productivity",
+  "icon": "box",
+  "permissions": ["pal.storage.read", "pal.storage.write", "pal.runs.delegate"],
+  "extensions": ["pal.ui.settings"],
+  "locales": {
+    "zh-CN": {
+      "name": "智能体",
+      "description": "管理个人和项目智能体，选择团队并委派独立子任务。"
+    }
+  },
+  "requiresHost": {
+    "pal.conversations.executors": 1,
+    "pal.runs.delegate.roles": 1,
+    "pal.conversations.executors.settings": 1,
+    "pal.conversations.executors.identity": 1,
+    "pal.context.delegation.options": 1
+  },
+  "tools": [
+    {
+      "id": "agent_roles",
+      "title": "查看团队成员",
+      "description": "Read the frozen team member catalog for this conversation. Choose a team in a new conversation before delegating.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "agent_spawn",
+      "title": "委派子任务",
+      "description": "Start an independent child with a role returned by agent_roles. Maximum four concurrent children. Prefer background for independent tasks. Child reports are delivered by the host; never fabricate their results.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "mode": {
+            "enum": ["foreground", "background"]
+          }
+        },
+        "required": ["roleId", "task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "agent_list",
+      "title": "查看子任务",
+      "description": "Read child statuses in this conversation.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "agent_wait",
+      "title": "等待子任务",
+      "description": "Wait until any selected child settles, up to 60 seconds. Results arrive through the host.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          }
+        },
+        "required": ["ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "agent_stop",
+      "title": "停止子任务",
+      "description": "Cancel a child owned by this conversation.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.agents.list",
+          "title": "智能体目录",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.agents.resolve",
+          "title": "智能体目录",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": ["id"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.agents.settings.read",
+          "title": "读取智能体设置",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read", "pal.runs.delegate"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.agents.settings.save",
+          "title": "保存智能体设置",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.runs.delegate",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scope": {
+                "enum": ["personal", "project"]
+              },
+              "profile": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "kind": {
+                    "enum": ["agent", "team"]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32000
+                  },
+                  "icon": {
+                    "enum": [
+                      "bot",
+                      "code",
+                      "compass",
+                      "book",
+                      "sparkles",
+                      "users"
+                    ]
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                    },
+                    "maxItems": 32,
+                    "uniqueItems": true
+                  },
+                  "tools": {
+                    "anyOf": [
+                      {
+                        "const": "inherit"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "maxItems": 256,
+                        "uniqueItems": true
+                      }
+                    ]
+                  },
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "profileId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "reasoningEffort": {
+                        "enum": [
+                          "none",
+                          "minimal",
+                          "low",
+                          "medium",
+                          "high",
+                          "xhigh"
+                        ]
+                      },
+                      "cliReasoning": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["profileId", "model", "reasoningEffort"],
+                    "additionalProperties": false
+                  },
+                  "limits": {
+                    "type": "object",
+                    "properties": {
+                      "maxSteps": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "maxTokens": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "maxDurationMs": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "description",
+                  "kind",
+                  "prompt",
+                  "members",
+                  "archived"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["revision", "scope", "profile"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.agents.settings.mutate",
+          "title": "调整智能体配置",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.runs.delegate",
+            "pal.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scope": {
+                "enum": ["personal", "project"]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "operation": {
+                "enum": ["copy", "archive", "override", "reset"]
+              }
+            },
+            "required": ["revision", "scope", "id", "operation"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.agents.source",
+          "target": {
+            "slot": "pal.app-executors.sources",
+            "version": 1
+          },
+          "content": {
+            "title": "智能体",
+            "list": "pal.agents.list",
+            "resolve": "pal.agents.resolve",
+            "settings": true
+          },
+          "commands": ["pal.agents.list", "pal.agents.resolve"]
+        }
+      ]
+    }
+  },
+  "settings": {
+    "title": "智能体",
+    "frontend": "settings",
+    "width": "wide",
+    "waitForReady": true
+  },
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import type {
   PluginSurfaceBounds,
   PluginSurfaceTheme,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export function frontendBounds(
   element: HTMLElement,

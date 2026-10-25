@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { readBundledPluginLock } from "./bundled-plugin-packages";
 import { inspectPluginPackage } from "./packages/inspect-package";
-import { minimumHostVersion } from "@pal/contracts";
+import { minimumHostVersion } from "@anypal/contracts";
 
 /** Shipped packages are prepared at build time; startup checks declarations/runtime only. */
 export async function productPluginRoot(

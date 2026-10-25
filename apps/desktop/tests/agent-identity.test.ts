@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Conversation } from "@pal/contracts";
+import type { Conversation } from "@anypal/contracts";
 import { conversationAgentIdentity } from "../src/renderer/src/features/chat/agent-identity";
 import { delegationResultId } from "../src/renderer/src/features/chat/delegation-result";
 

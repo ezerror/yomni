@@ -6,12 +6,8 @@ import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { setupAdministrator, accountPage } from "./account-pages.mjs";
 
-// A plugin path is explicit: this acceptance suite never modifies the user's installation.
-const plugin = process.env.PAL_EXECUTOR_PLUGIN;
-if (!plugin)
-  throw new Error(
-    "Set PAL_EXECUTOR_PLUGIN to the independently built agent plugin",
-  );
+// Use the shipped plugin by default; explicit overrides support external compatibility checks.
+const plugin = process.env.PAL_EXECUTOR_PLUGIN || resolve("artifacts/product-plugins/agents");
 const data = await mkdtemp(join(tmpdir(), "pal-executors-"));
 const artifacts = resolve("artifacts/desktop", `executors-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });

@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import type { ModelCatalogSnapshot } from "@pal/contracts";
+import type { ModelCatalogSnapshot } from "@anypal/contracts";
 
 type CatalogState = {
   catalog: ModelCatalogSnapshot | null;

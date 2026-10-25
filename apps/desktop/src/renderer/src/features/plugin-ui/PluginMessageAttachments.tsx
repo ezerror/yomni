@@ -1,4 +1,4 @@
-import { type PluginMessageAttachment } from "@pal/contracts";
+import { type PluginMessageAttachment } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { usePluginUi } from "./PluginUiProvider";

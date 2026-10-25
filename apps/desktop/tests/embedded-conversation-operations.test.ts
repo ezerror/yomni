@@ -3,7 +3,7 @@ import {
   EXECUTOR_OWNER,
 } from "../src/main/plugins/embedded/executors";
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import {
   CONVERSATION_CATALOG_CONTRACT,
   CONVERSATION_OPERATIONS_CONTRACT,
@@ -11,7 +11,7 @@ import {
   type ConversationCatalogEvent,
   type PluginContext,
   type SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   CONVERSATION_READ,
   CONVERSATION_OWNER,

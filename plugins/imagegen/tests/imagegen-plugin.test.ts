@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
-import type { PluginContext, PluginCommandExecution } from "@pal/contracts";
+import type { PluginContext, PluginCommandExecution } from "@anypal/contracts";
 import { activate } from "../src/index";
 import declaration from "../pal-manifest.json";
 import packageJson from "../package.json";
-import { AgentPluginRuntime, ToolRegistry } from "@pal/agent-host";
-import { parsePluginManifest, parsePluginPackage } from "@pal/plugin-host";
-import { CONNECTION_TASK_COMMAND_DEFINITIONS } from "@pal/contracts";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { parsePluginManifest, parsePluginPackage } from "@anypal/plugin-host";
+import { CONNECTION_TASK_COMMAND_DEFINITIONS } from "@anypal/contracts";
 const manifest = parsePluginPackage(packageJson, declaration).manifest;
 
 const context = {

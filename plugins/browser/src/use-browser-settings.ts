@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useSettings } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
+import { useSettings } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
 
 /** Settings own their action channel; transient failures belong in the public toast. */
 export function useBrowserSettings() {

@@ -11,7 +11,7 @@
  *      the test or the feature only works because the plugin happens to live in
  *      this repository.
  *   2. Nothing in `plugins/` may import from `apps/desktop/src/`. A plugin may depend on the
- *      published substrate packages (`packages/`, `@pal/*`), never on the
+ *      published substrate packages (`packages/`, `@anypal/*`), never on the
  *      application's internals.
  *
  * Only import specifiers are inspected, and they are resolved to absolute paths

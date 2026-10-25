@@ -1,4 +1,4 @@
-import { CapsuleGroup, CapsuleButton } from "@pal/ui";
+import { CapsuleGroup, CapsuleButton } from "@anypal/ui";
 import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
@@ -13,8 +13,8 @@ import React, {
 } from "react";
 import { RetainedReview } from "./RetainedReview";
 import { ReviewDiff } from "./diff/ReviewDiff";
-import { Tooltip } from "@pal/ui/tooltip";
-import "@pal/ui/tooltip.css";
+import { Tooltip } from "@anypal/ui/tooltip";
+import "@anypal/ui/tooltip.css";
 import {
   ReviewScopeMenu,
   ReviewOptionsMenu,
@@ -34,13 +34,13 @@ import { ImageIcon as Image } from "@phosphor-icons/react/dist/csr/Image";
 import {
   FileNavigationTree,
   PierreFileIcon as FileTypeIcon,
-} from "@pal/ui/files";
+} from "@anypal/ui/files";
 import type {
   PanelWorkspaceApi,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@pal/contracts";
-import type { RunChangedFile } from "@pal/plugin-sdk";
+} from "@anypal/contracts";
+import type { RunChangedFile } from "@anypal/plugin-sdk";
 import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
 import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
 import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";

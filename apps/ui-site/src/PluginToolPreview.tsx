@@ -12,7 +12,7 @@ import webSource from "../../../plugins/websearch/ui/web-result.tsx?raw";
 import writeSource from "../../../plugins/filesystem/ui/write-result.tsx?raw";
 import todoSource from "../../../plugins/todo/ui/todo-result.tsx?raw";
 import type { Fixture } from "./ToolGalleryData";
-import type { ToolExecutionState } from "@pal/ui";
+import type { ToolExecutionState } from "@anypal/ui";
 
 export const pluginRenderers: Record<
   string,

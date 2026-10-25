@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { DesktopApi } from "@pal/contracts";
+import type { DesktopApi } from "@anypal/contracts";
 
 declare global {
   interface Window {

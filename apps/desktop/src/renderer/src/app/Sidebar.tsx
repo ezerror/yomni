@@ -5,8 +5,8 @@ import {
   AnimatedSidebarContent,
   AnimatedSidebarHeader,
   Tooltip,
-} from "@pal/ui";
-import { MessageSquarePlus, Search } from "@pal/ui/icons";
+} from "@anypal/ui";
+import { MessageSquarePlus, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
@@ -24,7 +24,7 @@ interface Props extends ConversationListProps {
   readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
   readonly footer?: React.ReactNode;
-  readonly onAttention: (id: import("@pal/contracts").SessionId) => void;
+  readonly onAttention: (id: import("@anypal/contracts").SessionId) => void;
   readonly projects: React.ReactNode;
   readonly settingsOpen: boolean;
   readonly onNew: () => void;
@@ -192,7 +192,7 @@ export function Sidebar({
               sessionId={sessionId}
               openConversation={async (id) => {
                 if (!items.some((item) => item.id === id)) return false;
-                onSelect(id as import("@pal/contracts").SessionId);
+                onSelect(id as import("@anypal/contracts").SessionId);
                 return true;
               }}
             />

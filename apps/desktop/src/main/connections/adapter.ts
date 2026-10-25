@@ -5,7 +5,7 @@ import type {
   ConnectionInspection,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export interface ThreadBinding {
   /** Last turn whose completion was confirmed and persisted by PAL. */
@@ -25,13 +25,13 @@ export interface RuntimePorts {
       detail?: string,
     ) => Promise<void>;
   };
-  approvalMode?(): import("@pal/contracts").ApprovalMode;
+  approvalMode?(): import("@anypal/contracts").ApprovalMode;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(
     id: string,
   ): Promise<{ path: string; mimeType: string; name: string; size: number }>;
   mcpServers?(): Promise<
-    readonly import("@pal/contracts").McpServerConfig[]
+    readonly import("@anypal/contracts").McpServerConfig[]
   >;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;

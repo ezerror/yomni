@@ -4,8 +4,8 @@ import { validateDeclarations } from "../../../packages/plugin-host/src/declarat
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
-import type { PluginContext } from "@pal/contracts";
-import { FILE_COMMAND_DEFINITIONS } from "@pal/contracts";
+import type { PluginContext } from "@anypal/contracts";
+import { FILE_COMMAND_DEFINITIONS } from "@anypal/contracts";
 import { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { lightweightModule } from "../../../packages/plugin-host/src/lightweight";
 

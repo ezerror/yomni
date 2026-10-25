@@ -1,5 +1,5 @@
 import { reviewTranslator, dictionaries } from "./i18n";
-import type { PluginRegistration } from "@pal/plugin-sdk";
+import type { PluginRegistration } from "@anypal/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
 import type { WorkspaceChangeReview } from "./run-changes";
 import manifest from "../pal-manifest.json";

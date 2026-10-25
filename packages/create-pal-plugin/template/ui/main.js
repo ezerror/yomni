@@ -1,4 +1,4 @@
-import { pal } from "@pal/plugin-sdk";
+import { pal } from "@anypal/plugin-sdk";
 async function render() {
   const state = await pal.snapshot();
   document.querySelector("#message").textContent =

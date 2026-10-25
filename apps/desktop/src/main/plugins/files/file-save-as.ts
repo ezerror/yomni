@@ -2,12 +2,12 @@ import { BrowserWindow, dialog } from "electron";
 import * as local from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import * as workspace from "@pal/plugin-sdk/workspace-fs";
+import * as workspace from "@anypal/plugin-sdk/workspace-fs";
 import {
   basename as sourceName,
   isRemotePath,
-} from "@pal/plugin-sdk/workspace-path";
-import type { PluginCommandExecution } from "@pal/contracts";
+} from "@anypal/plugin-sdk/workspace-path";
+import type { PluginCommandExecution } from "@anypal/contracts";
 
 type Input = { path: string; expectedVersion: string; content?: string };
 const identity = (info: Awaited<ReturnType<typeof local.stat>>) =>

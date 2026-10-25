@@ -1,8 +1,8 @@
-import type { Attachment, StartRunInput } from "@pal/contracts";
+import type { Attachment, StartRunInput } from "@anypal/contracts";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
-import { modelEfforts } from "@pal/model-catalog";
+import { modelEfforts } from "@anypal/model-catalog";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 const directImageTypes = new Set(["image/png", "image/jpeg"]);

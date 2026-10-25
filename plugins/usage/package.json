@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/usage",
+  "name": "@anypal/plugin-usage",
   "version": "0.2.2",
   "type": "module",
   "description": "Track provider-reported token usage and activity locally.",
@@ -16,10 +16,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@types/react-dom": "^19.1.9",
     "lucide-react": "^1.17.0",

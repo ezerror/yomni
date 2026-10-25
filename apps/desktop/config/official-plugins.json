@@ -2,6 +2,12 @@
   "format": 1,
   "plugins": [
     {
+      "id": "pal.agents",
+      "directory": "agents",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/agents"
+    },
+    {
       "id": "pal.browser",
       "directory": "browser",
       "repository": "ezerror/pal",

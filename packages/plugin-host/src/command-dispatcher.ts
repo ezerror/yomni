@@ -3,7 +3,7 @@ import type {
   PluginPermission,
   PluginUiRequest,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ValidateFunction } from "ajv";
 import { cancellable } from "./lifecycle";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -25,7 +25,7 @@ export interface ProviderCall {
 }
 export interface CommandCall {
   readonly provider?: ProviderCall;
-  readonly task?: import("@pal/contracts").TaskContext | undefined;
+  readonly task?: import("@anypal/contracts").TaskContext | undefined;
   readonly awaitSettlement?: boolean | undefined;
   readonly hostCaller?: boolean;
   readonly acceptResult?: (result: unknown) => void;

@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 
 it("loads contract plugins from disk, preserves bindings through enable writes and switches after restart", async () => {

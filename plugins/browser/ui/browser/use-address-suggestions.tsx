@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Globe, Search, Star } from "@pal/ui/icons";
-import type { InputSuggestion } from "@pal/ui";
+import { Globe, Search, Star } from "@anypal/ui/icons";
+import type { InputSuggestion } from "@anypal/ui";
 import { SiteIcon, siteIconUrl } from "./site-icon";
 import type { Bookmark } from "./types";
 import type { BrowserDataCall } from "../../src/browser-import-dialog";

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage, RunId, SessionId } from "@pal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 import { RunStreamProjector } from "../src/main/services/run-stream-projector";
 
 const sessionId = "session" as SessionId;

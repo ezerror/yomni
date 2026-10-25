@@ -2,7 +2,7 @@ import {
   operationErrorDetail,
   operationErrorNotice,
   resolveLocale,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 const messages = {
   zh: {
     conflict: "文件已被外部修改，本次未保存。你的修改已保留。",

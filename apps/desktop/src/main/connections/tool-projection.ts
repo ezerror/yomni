@@ -5,7 +5,7 @@ import type {
   RunId,
   SessionId,
   ToolCall,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 type ExternalToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
 /** External tool results are evidence, never jobs in PAL's tool execution/recovery queue. */
 export class CliToolProjection {

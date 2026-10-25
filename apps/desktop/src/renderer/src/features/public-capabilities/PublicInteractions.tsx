@@ -1,7 +1,7 @@
-import { publicDialogStyles } from "@pal/ui/public-dialog-styles";
+import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
 import { useEffect } from "react";
-import { mountPublicInteractions } from "@pal/plugin-sdk/public-interaction-view";
+import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
 export function PublicInteractions() {
   useEffect(
     () =>

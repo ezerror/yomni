@@ -5,8 +5,8 @@ import {
   type PluginManifest,
   type PluginConfigSnapshot,
   type PluginConfigValues,
-} from "@pal/contracts";
-import { Button, DialogNotice, Input, Select, Switch } from "@pal/ui";
+} from "@anypal/contracts";
+import { Button, DialogNotice, Input, Select, Switch } from "@anypal/ui";
 import { pluginApi } from "../../../app/plugin-api";
 
 export function PluginConfigForm({

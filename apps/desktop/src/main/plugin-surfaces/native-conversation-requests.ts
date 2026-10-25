@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   NativeConversationRequest,
   NativeConversationReceipt,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 interface Pending {
   parentId: number;

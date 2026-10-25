@@ -16,7 +16,7 @@ import type {
   ChatMessage,
   ModelRequest,
   RunEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   completeCodexImage,
   codexGeneratedReferences,

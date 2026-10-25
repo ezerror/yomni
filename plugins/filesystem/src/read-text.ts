@@ -1,6 +1,6 @@
 import { open } from "./files";
 
-import type { ToolContext } from "@pal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk";
 import { readOptions } from "./read-options";
 import {
   decodeText,

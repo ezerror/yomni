@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 it("persists idempotent bookmarks without changing model history and serializes edits", async () => {

@@ -1,4 +1,4 @@
-import { readFile } from "@pal/plugin-sdk/workspace-fs";
+import { readFile } from "@anypal/plugin-sdk/workspace-fs";
 import { writeAtomicText } from "./atomic-file";
 
 export async function readJson<T>(path: string, fallback: T): Promise<T> {

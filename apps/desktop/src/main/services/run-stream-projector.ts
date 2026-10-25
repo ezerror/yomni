@@ -4,7 +4,7 @@ import type {
   RunEvent,
   RunId,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import { RunMetricsTracker } from "./run-metrics";
 

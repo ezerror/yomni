@@ -6,9 +6,9 @@ import {
   ModelStreamInterruptedError,
   type ModelAdapter,
   type ModelRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import type {
   ChatMessage,
   ContextCheckpoint,

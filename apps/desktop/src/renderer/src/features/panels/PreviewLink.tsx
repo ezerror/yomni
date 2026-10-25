@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
-import { WebsiteFavicon } from "@pal/ui";
-import { FileReference, parseFileReference } from "@pal/ui/files";
+import { WebsiteFavicon } from "@anypal/ui";
+import { FileReference, parseFileReference } from "@anypal/ui/files";
 import { usePanels } from "./PanelProvider";
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */
 export function PreviewLink({

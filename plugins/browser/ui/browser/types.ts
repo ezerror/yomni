@@ -3,7 +3,7 @@ import type {
   PanelWorkspaceApi,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export interface BrowserApi extends Pick<
   PluginFrontendApi,
   "command" | "webPreview" | "toast" | "dialog" | "snapshot" | "onChanged"

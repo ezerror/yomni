@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import { registerResourceCommands } from "../src/main/plugins/commands/resource-commands";
 import { configureImageArtifacts } from "../src/main/infrastructure/image-artifacts";
 vi.mock("electron", () => ({

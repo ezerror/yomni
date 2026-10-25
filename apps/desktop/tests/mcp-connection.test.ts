@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { McpConnection } from "../src/main/mcp/mcp-connection";
 
 it("discovers and invokes HTTP MCP tools, and revokes them on disconnect", async () => {

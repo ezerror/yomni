@@ -1,11 +1,11 @@
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool, type PluginModule } from "@pal/plugin-sdk";
+import { definePlugin, declaredTool, type PluginModule } from "@anypal/plugin-sdk";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");
 const approvalDefinition = declaredTool(manifest, "approve_plan");
 export const activate: PluginModule["activate"] = async (host) => {
   const questions = new Questions(host);
-  const tools: import("@pal/plugin-sdk").ToolContribution[] = [
+  const tools: import("@anypal/plugin-sdk").ToolContribution[] = [
     {
       definition: approvalDefinition,
       async prepare(input) {

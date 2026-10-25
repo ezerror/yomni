@@ -1,4 +1,4 @@
-import type { ToolApprovalRequest } from "@pal/contracts";
+import type { ToolApprovalRequest } from "@anypal/contracts";
 import { ToolPresentationSlot } from "./ToolPresentationSlot";
 /** The host owns approval buttons; registered contributions only supply content. */
 export function PluginApproval({

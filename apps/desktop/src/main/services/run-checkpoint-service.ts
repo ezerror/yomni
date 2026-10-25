@@ -3,7 +3,7 @@ import type {
   PendingRunObservation,
   RunId,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 
 export interface PendingTerminal {

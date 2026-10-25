@@ -10,9 +10,9 @@ import {
   FRONTEND_COMMAND_DEFINITIONS,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { configSchema } from "./config";
-import { PLUGIN_API_VERSION, type PluginManifest } from "@pal/contracts";
+import { PLUGIN_API_VERSION, type PluginManifest } from "@anypal/contracts";
 
 // The provider is resolved by the runtime; consumers may request another
 // plugin's declared permission without claiming ownership of its namespace.

@@ -13,7 +13,7 @@ test("retired experimental themes are absent from every shipped inventory", () =
     const id = `pal.${name}`;
     assert.ok(!official.some((plugin) => plugin.id === id));
     assert.ok(!bundled.some((plugin) => plugin.id === id));
-    assert.ok(!market.includes(`@pal-plugin/${name}`));
+    assert.ok(!market.includes(`@anypal/plugin-${name}`));
     assert.ok(!packages.some((file) => file.startsWith(`${id}-`)));
   }
 });

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginRevision, PluginStatus } from "@pal/contracts";
+import type { PluginRevision, PluginStatus } from "@anypal/contracts";
 import { PluginRevisionPreview } from "./PluginRevisionPreview";
-import { Button, DialogNotice } from "@pal/ui";
+import { Button, DialogNotice } from "@anypal/ui";
 import { pluginRevisionApi } from "../../../app/plugin-api";
 
 export function PluginRevisionHistory({

@@ -3,10 +3,10 @@ import {
   rename,
   unlink,
   writeFile,
-} from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/plugin-sdk/workspace-fs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { dirname } from "@pal/plugin-sdk/workspace-path";
+import { dirname } from "@anypal/plugin-sdk/workspace-path";
 
 /** Replace a text file without truncating the previous version on a failed write. */
 export async function writeAtomicText(

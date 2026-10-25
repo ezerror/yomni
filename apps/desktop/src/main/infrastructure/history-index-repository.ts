@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
-import type { Conversation } from "@pal/contracts";
+import type { Conversation } from "@anypal/contracts";
 import { redactHistory } from "../services/history-redaction";
 
 export interface HistoryIndexPage {

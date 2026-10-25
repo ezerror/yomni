@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { ExtensionTools } from "../src/main/extensions/extension-tools";
 
 it("selects discovery capabilities from the available catalog without requiring a named skill", () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { AgentTaskButton } from "@pal/ui";
-import type { Conversation, SessionId, ToolCall } from "@pal/contracts";
+import { AgentTaskButton } from "@anypal/ui";
+import type { Conversation, SessionId, ToolCall } from "@anypal/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { useToolLabel } from "../plugin-ui/useToolLabel";

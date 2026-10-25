@@ -1,0 +1,43 @@
+{
+  "name": "@anypal/plugin-agents",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Reusable assistants and host-managed agent teams.",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev": "node ../../tools/workspace.mjs dev --plugin agents"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.9",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "typescript": "^5.9.2"
+  },
+  "pal": {
+    "id": "pal.agents",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/agents"
+  }
+}

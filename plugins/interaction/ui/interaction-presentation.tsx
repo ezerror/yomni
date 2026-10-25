@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { localizeMetadata, type ToolDefinition } from "@pal/contracts";
+import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
 import QuestionResult from "./question-result";
 import PlanApproval from "./plan-approval";
 import manifest from "../pal-manifest.json";

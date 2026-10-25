@@ -1,4 +1,4 @@
-import type { PluginRuntimeExtension } from "@pal/plugin-host";
+import type { PluginRuntimeExtension } from "@anypal/plugin-host";
 import type { DesktopWindowService } from "../desktop-windows/desktop-window-service";
 
 export function desktopWindowsExtension(

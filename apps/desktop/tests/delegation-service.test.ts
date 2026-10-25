@@ -4,7 +4,7 @@ import type {
   RunId,
   SessionId,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { RunRegistry } from "../src/main/services/run-registry";
 import { DelegationService } from "../src/main/services/delegation-service";

@@ -4,7 +4,7 @@ import {
   mergeChatModels,
   modelsEndpoint,
   MODEL_PROVIDER_PRESETS,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 
 describe("model catalog", () => {
   it("contains broad provider presets without duplicating execution logic", () => {

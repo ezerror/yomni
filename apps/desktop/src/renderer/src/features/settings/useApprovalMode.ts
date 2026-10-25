@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { ApprovalMode } from "@pal/contracts";
+import type { ApprovalMode } from "@anypal/contracts";
 import { approvalModeState } from "./approval-mode-state";
 
 const eventName = "pal.approval-mode-changed";

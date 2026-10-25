@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { pal } from "@pal/plugin-sdk";
-import type { PluginSurfaceSnapshot } from "@pal/contracts";
+import { pal } from "@anypal/plugin-sdk";
+import type { PluginSurfaceSnapshot } from "@anypal/contracts";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import {
   Switch,
   Tooltip,
   UiProvider,
-} from "@pal/ui";
+} from "@anypal/ui";
 import {
   Brain,
   RefreshCw,
@@ -20,9 +20,9 @@ import {
   Settings,
   Trash2,
   FileText,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import type { MemoryConfig, MemoryRow, MemoryView } from "../src/types";
-import "@pal/ui/styles.css";
+import "@anypal/ui/styles.css";
 import "./style.css";
 
 type Action = (id: string, value?: string) => Promise<boolean | void>;

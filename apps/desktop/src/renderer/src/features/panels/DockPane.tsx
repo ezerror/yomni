@@ -1,9 +1,9 @@
 import { useTabReorder } from "./use-tab-reorder";
 import { showPanelMenu, showPanelTabList } from "./panel-menu";
-import { localizeMetadata } from "@pal/contracts";
+import { localizeMetadata } from "@anypal/contracts";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Maximize2, Minimize2, Plus } from "@pal/ui/icons";
+import { ChevronDown, Maximize2, Minimize2, Plus } from "@anypal/ui/icons";
 import {
   PanelDockLauncherItem,
   PanelDockAction,
@@ -15,7 +15,7 @@ import {
   PanelTabStrip,
   PanelDockToolbar,
   Tooltip,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
 import { panelIcon } from "./panel-icons";

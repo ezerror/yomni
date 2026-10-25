@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MarkdownCode as SharedMarkdownCode, MarkdownTable, codeText } from "@pal/ui/markdown";
+import { MarkdownCode as SharedMarkdownCode, MarkdownTable, codeText } from "@anypal/ui/markdown";
 import { useTranslation } from "react-i18next";
 import { MermaidDiagram } from "./MermaidDiagram";
 

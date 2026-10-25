@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle } from "@pal/ui/icons";
-import { Button, Dialog } from "@pal/ui";
+import { LoaderCircle } from "@anypal/ui/icons";
+import { Button, Dialog } from "@anypal/ui";
 import type {
   PluginInstallPlan,
   PluginPackagePreparation,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { pluginMarketApi } from "../../../app/plugin-api";
 
 export function usePluginPackagePreparation() {

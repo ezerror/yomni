@@ -1,4 +1,4 @@
-import type { PluginModule, ToolDefinition } from "@pal/contracts";
+import type { PluginModule, ToolDefinition } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
 import { EngineRuntime } from "./engine.ts";
 import { Memory } from "./memory.ts";

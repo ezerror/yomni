@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
-import { AgentPluginRuntime, ToolRegistry } from "@pal/agent-host";
-import type { PluginContext } from "@pal/contracts";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import type { PluginContext } from "@anypal/contracts";
 it("backend calls preserve readonly policy even when a command copies its context", async () => {
   const activation = new AbortController();
   const registry = new CommandRegistry(

@@ -2,7 +2,7 @@ import type {
   ComposerConsumedReference,
   PluginUiRequest,
   PluginUiView,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ComposerDraft } from "../../app/composer-draft-store";
 
 /** Metadata staging never branches a conversation or starts an execution. */

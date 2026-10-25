@@ -1,5 +1,5 @@
-import type { PluginModule } from "@pal/plugin-sdk";
-import { declaredTool } from "@pal/plugin-sdk";
+import type { PluginModule } from "@anypal/plugin-sdk";
+import { declaredTool } from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import pkg from "../package.json";
 export const activate: PluginModule["activate"] = async () => ({

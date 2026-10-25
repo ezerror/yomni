@@ -2,10 +2,10 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { AgentLoop } from "./fixtures/default-agent";
-import type { SessionId, RunId } from "@pal/contracts";
+import type { SessionId, RunId } from "@anypal/contracts";
 
 it("discovers a CLI install before the next model snapshot and supports instruction-driven forwarding", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-skill-cli-loop-"));

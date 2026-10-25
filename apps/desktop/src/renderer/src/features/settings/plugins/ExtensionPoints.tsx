@@ -1,11 +1,11 @@
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 import {
   PanelRight,
   PanelTop,
   LayoutTemplate,
   ShieldCheck,
   Settings,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {

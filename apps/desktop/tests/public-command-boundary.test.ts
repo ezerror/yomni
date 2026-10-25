@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { PUBLIC_COMMAND_DEFINITIONS, publicCommandId } from "@pal/contracts";
+import { PUBLIC_COMMAND_DEFINITIONS, publicCommandId } from "@anypal/contracts";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import { parsePluginManifest } from "@pal/plugin-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
 
 it("dispatches host interactions through the same declaration, permission and lifetime boundary", async () => {
   const lifetime = new AbortController();

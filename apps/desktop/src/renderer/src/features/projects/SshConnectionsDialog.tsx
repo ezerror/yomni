@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog } from "@pal/ui";
+import { Button, Dialog } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
-import type { SshProfile, SshProfileInput } from "@pal/contracts";
+import type { SshProfile, SshProfileInput } from "@anypal/contracts";
 import "./ssh-connections.css";
 
 const initial: SshProfileInput = {

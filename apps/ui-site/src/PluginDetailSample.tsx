@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "@pal/ui/icons";
-import { Button, DialogNotice, Icon, Switch, type Locale } from "@pal/ui";
+import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "@anypal/ui/icons";
+import { Button, DialogNotice, Icon, Switch, type Locale } from "@anypal/ui";
 import PluginTrustSample, { roomPlugin, type TrustPlugin } from "./PluginTrustSample";
 
 export interface PluginDetailData { id: string; name: string; description: string; kind: string; enabled: boolean; version?: string; author?: string; extensions?: readonly ("panel" | "conversation.stage")[]; permissions?: readonly string[]; origin?: string; }

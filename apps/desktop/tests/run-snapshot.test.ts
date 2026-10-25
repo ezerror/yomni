@@ -4,7 +4,7 @@ import type {
   RunSnapshot,
   SessionId,
   RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { RunLiveState } from "../src/main/services/run-live-state";
 import { subscribeRuns } from "../src/renderer/src/features/chat/run-subscription";
 const snapshot: RunSnapshot = {

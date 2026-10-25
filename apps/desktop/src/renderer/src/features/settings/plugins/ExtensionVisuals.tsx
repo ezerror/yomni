@@ -21,7 +21,7 @@ import {
   Box,
   BarChart3,
   Play,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 
 export function ExtensionIcon({
   kind,

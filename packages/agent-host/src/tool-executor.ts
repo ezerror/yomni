@@ -5,7 +5,7 @@ import type {
   ToolCall,
   ToolContext,
   ToolContribution,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ToolRegistry } from "./tool-registry";
 import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
 import {
@@ -56,9 +56,9 @@ export class ToolExecutor implements AgentToolExecutor {
       content: string;
       at: number;
       toolProvenance?: NonNullable<
-        import("@pal/contracts").ChatMessage["toolProvenance"]
+        import("@anypal/contracts").ChatMessage["toolProvenance"]
       >;
-      images?: readonly import("@pal/contracts").ToolImage[];
+      images?: readonly import("@anypal/contracts").ToolImage[];
     }
   >();
   completedCall(sessionId: string, callId: string) {
@@ -216,8 +216,8 @@ export class ToolExecutor implements AgentToolExecutor {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
     const hooks = this.registry.hooks.list(call.name, context);
-    let images: import("@pal/contracts").ToolImage[] | undefined;
-    let toolProvenance: import("@pal/contracts").ChatMessage["toolProvenance"];
+    let images: import("@anypal/contracts").ToolImage[] | undefined;
+    let toolProvenance: import("@anypal/contracts").ChatMessage["toolProvenance"];
     const finish = async (content: string) => {
       this.completed.set(key, {
         call,

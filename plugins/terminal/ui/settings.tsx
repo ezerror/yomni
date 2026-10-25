@@ -7,7 +7,7 @@ import {
   Select,
   Switch,
   UiProvider,
-} from "@pal/ui";
+} from "@anypal/ui";
 import {
   FieldRow,
   Form,
@@ -15,10 +15,10 @@ import {
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@pal/ui/settings";
-import "@pal/ui/styles.css";
-import { mountPlugin, useSettings } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
+} from "@anypal/ui/settings";
+import "@anypal/ui/styles.css";
+import { mountPlugin, useSettings } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
 
 interface Detection {
   shells: { id: string; label: string; path: string }[];

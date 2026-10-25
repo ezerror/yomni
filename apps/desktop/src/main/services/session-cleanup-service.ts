@@ -1,4 +1,4 @@
-import type { SessionDeletedEvent, SessionId } from "@pal/contracts";
+import type { SessionDeletedEvent, SessionId } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 
 export interface SessionCleanupDelivery {

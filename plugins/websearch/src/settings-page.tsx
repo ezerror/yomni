@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/csr/FolderOpen";
 import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
 import { ScanIcon as ScanSearch } from "@phosphor-icons/react/dist/csr/Scan";
-import { Button, DialogNotice, Input, Select, Switch, Textarea, UiProvider } from "@pal/ui";
-import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@pal/ui/settings";
-import { useSettings } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
+import { Button, DialogNotice, Input, Select, Switch, Textarea, UiProvider } from "@anypal/ui";
+import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@anypal/ui/settings";
+import { useSettings } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
 import { ChromeLogo, ChromiumLogo, EdgeLogo } from "./browser-logos";
 
 export function SearchSettings() {

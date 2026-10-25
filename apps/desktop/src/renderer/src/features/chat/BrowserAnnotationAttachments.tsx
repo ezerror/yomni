@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, PopoverMorph, Tooltip } from "@pal/ui";
-import { MessageSquare, Pencil, Trash2 } from "@pal/ui/icons";
-import type { Attachment } from "@pal/contracts";
+import { Button, PopoverMorph, Tooltip } from "@anypal/ui";
+import { MessageSquare, Pencil, Trash2 } from "@anypal/ui/icons";
+import type { Attachment } from "@anypal/contracts";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import "./browser-annotation-attachments.css";
 

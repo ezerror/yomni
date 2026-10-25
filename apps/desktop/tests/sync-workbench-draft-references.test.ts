@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import type {
   NativeComposerDraftBinding,
   PluginUiView,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { syncWorkbenchDraftReferences } from "../src/renderer/src/features/chat/sync-workbench-draft-references";
 
 const binding: NativeComposerDraftBinding = {
@@ -58,7 +58,7 @@ test.each([3, 4])(
   "reference sync accepts exact no-op or single-edit acknowledgement %s without executing",
   async (revision) => {
     const request = vi.fn(
-      async (_request: import("@pal/contracts").PluginUiRequest) =>
+      async (_request: import("@anypal/contracts").PluginUiRequest) =>
         reply(revision),
     );
     const result = await syncWorkbenchDraftReferences(input, {

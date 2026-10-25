@@ -1,4 +1,4 @@
-import type { RunEvent, RunSnapshot } from "@pal/contracts";
+import type { RunEvent, RunSnapshot } from "@anypal/contracts";
 
 /** Synchronous projection: snapshots and emitted deltas share a monotonic cursor. */
 export class RunLiveState {

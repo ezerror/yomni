@@ -1,12 +1,12 @@
 import { it, expect } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import type {
   PluginContext,
   PluginPermission,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 it("does not inject removed history, revision or observation request ports even with privileged permissions", async () => {
   const allowed = true;

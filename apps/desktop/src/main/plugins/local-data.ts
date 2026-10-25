@@ -1,4 +1,4 @@
-import type { PluginContext } from "@pal/contracts";
+import type { PluginContext } from "@anypal/contracts";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 export function localData(

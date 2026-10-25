@@ -4,7 +4,7 @@ import type {
   Conversation,
   RunId,
   ToolExecutionCheckpoint,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export type ToolExecutionUpdate =
   | { readonly type: "prepared"; readonly assistant: ChatMessage }

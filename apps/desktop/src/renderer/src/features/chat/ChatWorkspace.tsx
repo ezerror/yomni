@@ -33,7 +33,7 @@ import {
   ChatTopbar,
   Tooltip,
   ChatToolbarButton,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -41,9 +41,9 @@ import type {
   ChatMessage,
   ModelProfile,
   ModelSelection,
-} from "@pal/contracts";
-import { localizeMetadata, unwrapHostResult } from "@pal/contracts";
-import { modelEfforts } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import { localizeMetadata, unwrapHostResult } from "@anypal/contracts";
+import { modelEfforts } from "@anypal/model-catalog";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
@@ -80,7 +80,7 @@ import {
   X,
   Target,
   ArrowRight,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "../panels/PanelProvider";
 import { PanelLayoutControls } from "../panels/PanelLayoutControls";
@@ -115,11 +115,11 @@ interface Props {
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
-    | import("@pal/contracts").PluginUiDescriptor
+    | import("@anypal/contracts").PluginUiDescriptor
     | undefined;
   readonly workbenchBusy?: boolean;
   readonly onOpenConversation: (
-    id: import("@pal/contracts").SessionId,
+    id: import("@anypal/contracts").SessionId,
   ) => Promise<void>;
   readonly onOpenScheduledTask: (
     source: NonNullable<Conversation["scheduledSource"]>,
@@ -130,7 +130,7 @@ interface Props {
   readonly onBranch: (
     messageId: string,
     editContent?: string,
-  ) => Promise<import("@pal/contracts").SessionId | undefined>;
+  ) => Promise<import("@anypal/contracts").SessionId | undefined>;
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
@@ -149,10 +149,10 @@ interface Props {
     content: string,
     selection: ModelSelection,
     attachmentIds?: readonly string[],
-    contextMode?: import("@pal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@pal/contracts").NativeComposerDraftBinding,
-    executionMode?: import("@pal/contracts").StartRunInput["executionMode"],
+    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
+    executionMode?: import("@anypal/contracts").StartRunInput["executionMode"],
     hidden?: boolean,
     workspace?: {
       path?: string | undefined;
@@ -191,7 +191,7 @@ export function ChatWorkspace({
   const { t, i18n } = useTranslation("core");
   const [executionMode, setExecutionMode] =
     useState<
-      NonNullable<import("@pal/contracts").StartRunInput["executionMode"]>
+      NonNullable<import("@anypal/contracts").StartRunInput["executionMode"]>
     >("default");
   useEffect(() => {
     setExecutionMode(
@@ -209,7 +209,7 @@ export function ChatWorkspace({
     workspaceKey: string;
   }>();
   const [activeComposerDraft, setActiveComposerDraft] =
-    useState<import("@pal/contracts").NativeComposerDraftBinding>();
+    useState<import("@anypal/contracts").NativeComposerDraftBinding>();
   const activeComposerDraftRef = useRef(activeComposerDraft);
   activeComposerDraftRef.current = activeComposerDraft;
   const [draftComposerHost, setDraftComposerHost] = useState<{
@@ -307,7 +307,7 @@ export function ChatWorkspace({
     }
   };
   const [workspaceLocation, setWorkspaceLocation] =
-    useState<import("@pal/contracts").ConversationWorkspace>();
+    useState<import("@anypal/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
   const workspaceSessionId = activeComposerDraft ? undefined : conversation?.id;
   useEffect(() => {
@@ -390,7 +390,7 @@ export function ChatWorkspace({
   const followupContexts = useRef<
     NonNullable<
       NonNullable<
-        import("@pal/contracts").PluginUiView["conversationView"]
+        import("@anypal/contracts").PluginUiView["conversationView"]
       >["followupContexts"]
     >
   >([]);
@@ -720,7 +720,7 @@ export function ChatWorkspace({
   const pendingRef = useRef(false);
   const followupStageAttempt = useRef("");
   function followupStageKey(
-    values: readonly import("@pal/contracts").ComposerContextReference[],
+    values: readonly import("@anypal/contracts").ComposerContextReference[],
   ) {
     const source = followupDraftState.current;
     const graph = followupContexts.current.find(
@@ -747,8 +747,8 @@ export function ChatWorkspace({
     ]);
   }
   async function synchronizeDraftReferences(
-    draft: import("@pal/contracts").NativeComposerDraftBinding,
-    values: readonly import("@pal/contracts").ComposerContextReference[],
+    draft: import("@anypal/contracts").NativeComposerDraftBinding,
+    values: readonly import("@anypal/contracts").ComposerContextReference[],
   ) {
     const actionId = workbenchView?.conversationView?.draftReferencesAction;
     if (!actionId || !workbenchView) return draft;
@@ -799,7 +799,7 @@ export function ChatWorkspace({
     return binding;
   }
   async function changeReferences(
-    values: readonly import("@pal/contracts").ComposerContextReference[],
+    values: readonly import("@anypal/contracts").ComposerContextReference[],
   ) {
     if (pendingRef.current) return;
     const draft = activeComposerDraft;
@@ -998,7 +998,7 @@ export function ChatWorkspace({
           if (!workbenchView) return;
           pendingFocus.current = value;
           void onOpenConversation(
-            value.sessionId as import("@pal/contracts").SessionId,
+            value.sessionId as import("@anypal/contracts").SessionId,
           ).catch((cause) => setError(String(cause)));
           return;
         }
@@ -1207,7 +1207,7 @@ export function ChatWorkspace({
 
   async function resolveReferences(
     content: string,
-    values: readonly import("@pal/contracts").ComposerContextReference[],
+    values: readonly import("@anypal/contracts").ComposerContextReference[],
   ): Promise<string> {
     return resolveContextReferences(
       content,
@@ -1247,7 +1247,7 @@ export function ChatWorkspace({
       workbenchBinding.contributionId === workbenchView.id
     ) {
       const result = await window.pal.conversations.get(
-        sessionId as import("@pal/contracts").SessionId,
+        sessionId as import("@anypal/contracts").SessionId,
       );
       if (!result.ok) throw new Error(result.error.message);
       if (!result.value) throw new Error("Branch conversation unavailable");
@@ -1267,7 +1267,7 @@ export function ChatWorkspace({
       throw new Error("Branch draft unavailable");
   }
   const nativeRequestGuard = useRef<
-    (request: import("@pal/contracts").NativeConversationRequest) => void
+    (request: import("@anypal/contracts").NativeConversationRequest) => void
   >(() => {});
   const nativeRequestSelection = useRef(nextModel);
   nativeRequestSelection.current = nextModel;
@@ -1324,7 +1324,7 @@ export function ChatWorkspace({
   };
   const nativeRequestHandler = useRef<
     (
-      request: import("@pal/contracts").NativeConversationRequest,
+      request: import("@anypal/contracts").NativeConversationRequest,
     ) => Promise<void>
   >(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
@@ -1334,9 +1334,9 @@ export function ChatWorkspace({
     selected: ModelSelection,
     attachmentIds: readonly string[],
     fresh: boolean,
-    contextMode?: import("@pal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@pal/contracts").NativeComposerDraftBinding,
+    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
     mode = executionMode,
     hidden = false,
     workspace?: {
@@ -1405,7 +1405,7 @@ export function ChatWorkspace({
       active.workspaceKey !== scope.workspaceKey
     )
       return;
-    await onOpenConversation(sessionId as import("@pal/contracts").SessionId);
+    await onOpenConversation(sessionId as import("@anypal/contracts").SessionId);
     setDetailOpen(true);
     setFocusedNativeMessage("");
   }
@@ -1479,7 +1479,7 @@ export function ChatWorkspace({
   async function send(
     override?: string,
     timing: "after-turn" | "steer" = "after-turn",
-    modeOverride?: import("@pal/contracts").StartRunInput["executionMode"],
+    modeOverride?: import("@anypal/contracts").StartRunInput["executionMode"],
   ): Promise<void> {
     const timingTraceId = crypto.randomUUID();
     const sendAt = performance.now();
@@ -3436,7 +3436,7 @@ export function ChatWorkspace({
               onCommandMessage={async (id) => {
                 if (id !== conversation?.id)
                   await onOpenConversation(
-                    id as import("@pal/contracts").SessionId,
+                    id as import("@anypal/contracts").SessionId,
                   );
                 await onRefresh();
               }}

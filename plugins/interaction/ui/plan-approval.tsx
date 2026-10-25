@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { ToolExecution, parseToolOutput } from "@pal/ui";
-import type { PluginToolRendererProps } from "@pal/plugin-sdk";
+import { ToolExecution, parseToolOutput } from "@anypal/ui";
+import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
 
 export default function PlanApproval({
   call,

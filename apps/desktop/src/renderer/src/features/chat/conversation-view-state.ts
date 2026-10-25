@@ -1,4 +1,4 @@
-import type { ChatMessage, ConversationViewState } from "@pal/contracts";
+import type { ChatMessage, ConversationViewState } from "@anypal/contracts";
 import {
   displayMessageContent,
   displayModel,

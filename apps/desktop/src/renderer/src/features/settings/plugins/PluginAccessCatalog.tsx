@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginManifest, PluginStatus } from "@pal/contracts";
-import { Button, Input } from "@pal/ui";
+import type { PluginManifest, PluginStatus } from "@anypal/contracts";
+import { Button, Input } from "@anypal/ui";
 import {
   collectPluginAccess,
   type AccessEffect,

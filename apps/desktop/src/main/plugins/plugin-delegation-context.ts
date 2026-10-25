@@ -1,4 +1,4 @@
-import type { PluginDelegationApi } from "@pal/contracts";
+import type { PluginDelegationApi } from "@anypal/contracts";
 import type { DelegationService } from "../services/delegation-service";
 
 /** Activation may precede run-host setup; every call retains its original activation lifetime. */

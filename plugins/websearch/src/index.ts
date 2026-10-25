@@ -3,10 +3,10 @@ import {
   type PluginManifest,
   type PluginModule,
   type ToolContribution,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { SearchDiagnostics } from "./diagnostics";
-import { scanBrowsers } from "@pal/plugin-sdk/browser";
-import { BrowserDriver } from "@pal/plugin-sdk/browser";
+import { scanBrowsers } from "@anypal/plugin-sdk/browser";
+import { BrowserDriver } from "@anypal/plugin-sdk/browser";
 import { config, settings } from "./config";
 import { fetchDefinition, fetchPage } from "./fetch";
 import { searchDefinition } from "./search";

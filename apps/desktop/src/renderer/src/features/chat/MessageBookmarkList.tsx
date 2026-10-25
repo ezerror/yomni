@@ -1,4 +1,4 @@
-import type { Conversation } from "@pal/contracts";
+import type { Conversation } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 
 export function MessageBookmarkList({

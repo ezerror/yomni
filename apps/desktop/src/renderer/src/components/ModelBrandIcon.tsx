@@ -1,1 +1,1 @@
-export { ModelBrandIcon } from "@pal/ui";
+export { ModelBrandIcon } from "@anypal/ui";

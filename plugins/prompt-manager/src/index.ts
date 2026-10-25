@@ -3,7 +3,7 @@ import {
   definePlugin,
   promptBlockKey,
   type PluginModule,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { PromptStore, validateEdits } from "./store";
 import manifest from "../pal-manifest.json";
 
@@ -14,7 +14,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const execute = async (
     operation: "read" | "save",
     input: Record<string, unknown>,
-    context: import("@pal/plugin-sdk").ToolContext,
+    context: import("@anypal/plugin-sdk").ToolContext,
   ) => {
     if (input.scope !== "global" && input.scope !== "project")
       throw new Error("Invalid prompt scope");

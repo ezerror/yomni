@@ -12,9 +12,9 @@ import {
   conversationSelectionAnchorElement,
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
-import { Menu, type MenuItem } from "@pal/ui";
-import { Pin, PinOff, Eye, Archive } from "@pal/ui/icons";
-import { SidebarReveal } from "@pal/ui";
+import { Menu, type MenuItem } from "@anypal/ui";
+import { Pin, PinOff, Eye, Archive } from "@anypal/ui/icons";
+import { SidebarReveal } from "@anypal/ui";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
 import { useBackgroundTasks } from "./BackgroundTasks";
@@ -24,8 +24,8 @@ import type {
   ConversationPatch,
   ConversationSummary,
   SessionId,
-} from "@pal/contracts";
-import { ChatSidebarSection } from "@pal/ui";
+} from "@anypal/contracts";
+import { ChatSidebarSection } from "@anypal/ui";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";

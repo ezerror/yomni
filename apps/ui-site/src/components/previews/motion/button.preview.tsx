@@ -1,5 +1,5 @@
-import { ArrowRight, Download, Trash2 } from "@pal/ui/icons";
-import { Button, useUi } from "@pal/ui";
+import { ArrowRight, Download, Trash2 } from "@anypal/ui/icons";
+import { Button, useUi } from "@anypal/ui";
 
 export function ButtonPreview() {
   const en = useUi().locale === "en";

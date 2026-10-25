@@ -67,7 +67,7 @@ export function useConversationReadTracking(visibleId: string | undefined) {
   }, [visibleId]);
 }
 
-let selection: ReadonlySet<import("@pal/contracts").SessionId> = new Set();
+let selection: ReadonlySet<import("@anypal/contracts").SessionId> = new Set();
 const selectionListeners = new Set<() => void>();
 export let conversationSelectionAnchor: string | undefined;
 export let conversationSelectionAnchorElement: HTMLButtonElement | undefined;
@@ -90,10 +90,10 @@ export function useConversationSelection() {
   );
   const setSelected = (
     value:
-      | ReadonlySet<import("@pal/contracts").SessionId>
+      | ReadonlySet<import("@anypal/contracts").SessionId>
       | ((
-          previous: ReadonlySet<import("@pal/contracts").SessionId>,
-        ) => ReadonlySet<import("@pal/contracts").SessionId>),
+          previous: ReadonlySet<import("@anypal/contracts").SessionId>,
+        ) => ReadonlySet<import("@anypal/contracts").SessionId>),
   ) => {
     selection = typeof value === "function" ? value(selection) : value;
     selectionListeners.forEach((listener) => listener());

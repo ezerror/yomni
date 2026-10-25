@@ -1,4 +1,4 @@
-import { unwrapHostResult, type DesktopApi } from "@pal/contracts";
+import { unwrapHostResult, type DesktopApi } from "@anypal/contracts";
 
 type Conversations = DesktopApi["conversations"];
 

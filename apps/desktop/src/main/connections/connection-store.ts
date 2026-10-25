@@ -4,7 +4,7 @@ import type {
   AgentConnection,
   AgentConnectionInput,
   ConnectionInspection,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import type { ThreadBinding } from "./adapter";
 

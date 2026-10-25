@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { UiProvider } from "@pal/ui";
+import { UiProvider } from "@anypal/ui";
 import QuestionResult from "../../../plugins/interaction/ui/question-result";
 import TodoPanel from "../../../plugins/todo/ui/todo-panel";
 import {
   normalizeQuestion,
   type Answer,
 } from "../../../plugins/interaction/src/questions";
-import type { AskUserAnswer } from "@pal/ui";
-import "@pal/ui/styles.css";
+import type { AskUserAnswer } from "@anypal/ui";
+import "@anypal/ui/styles.css";
 
 const question = normalizeQuestion({
   questions: [

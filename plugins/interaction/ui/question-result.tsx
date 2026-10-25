@@ -5,8 +5,8 @@ import {
   parseToolOutput,
   type AskUserQuestion,
   type AskUserAnswer,
-} from "@pal/ui";
-import type { PluginToolRendererProps } from "@pal/plugin-sdk";
+} from "@anypal/ui";
+import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
 import type { Question, Answer } from "../src/questions";
 
 export default function QuestionResult({

@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@pal/ui";
+import { Button, Dialog } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
 
 export function ProjectRemoveDialog({

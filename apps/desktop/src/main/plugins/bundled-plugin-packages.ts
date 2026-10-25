@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { z } from "zod";
-import { hostCompatibilityIssues, minimumHostVersion } from "@pal/contracts";
+import { hostCompatibilityIssues, minimumHostVersion } from "@anypal/contracts";
 import {
   importOfflineInstallation,
   readPluginInstallation,

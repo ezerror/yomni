@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ArrowLeft, Wrench } from "@pal/ui/icons";
+import { ArrowLeft, Wrench } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { McpServerStatus, ConfigurationScope } from "@pal/contracts";
+import type { McpServerStatus, ConfigurationScope } from "@anypal/contracts";
 import {
   Button,
   Dialog,
@@ -10,8 +10,8 @@ import {
   Select,
   Textarea,
   Switch,
-} from "@pal/ui";
-import { Form, FormItem } from "@pal/ui/settings";
+} from "@anypal/ui";
+import { Form, FormItem } from "@anypal/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
 

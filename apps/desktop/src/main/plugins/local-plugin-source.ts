@@ -1,8 +1,8 @@
 import { profileStartup } from "../infrastructure/startup-profile";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import { lightweightModule, type PluginSource } from "@pal/plugin-host";
-import { hostCompatibilityIssues } from "@pal/contracts";
+import { lightweightModule, type PluginSource } from "@anypal/plugin-host";
+import { hostCompatibilityIssues } from "@anypal/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadNodePlugin } from "./packages/node-module";
 import { inspectPluginPackage } from "./packages/inspect-package";

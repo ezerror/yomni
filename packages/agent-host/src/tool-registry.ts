@@ -2,7 +2,7 @@ import type {
   PluginPermission,
   ToolContribution,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ToolHookRegistry } from "./tool-hook-registry";
 

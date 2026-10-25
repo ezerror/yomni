@@ -1,11 +1,11 @@
-import type { PluginCommandDeclaration } from "@pal/contracts";
+import type { PluginCommandDeclaration } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
 import {
   declaredTool,
   definePlugin,
   type PluginModule,
   type ToolContext,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { readWorkspace } from "./read";
 import { WorkspaceWriter } from "./write";
 import { registerPresentation } from "./ui";

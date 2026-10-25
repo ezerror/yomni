@@ -1,10 +1,10 @@
 import {
   RESOURCE_COMMAND_DEFINITIONS,
   type PluginCommandContribution,
-} from "@pal/contracts";
-import { open } from "@pal/plugin-sdk/workspace-fs";
-import type { PluginRuntime } from "@pal/plugin-host";
-import type { ToolContext } from "@pal/contracts";
+} from "@anypal/contracts";
+import { open } from "@anypal/plugin-sdk/workspace-fs";
+import type { PluginRuntime } from "@anypal/plugin-host";
+import type { ToolContext } from "@anypal/contracts";
 import {
   imageReferencePath,
   imageType,

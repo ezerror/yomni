@@ -1,12 +1,12 @@
 import { withWorkspaceEffects } from "./workspace-effects";
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool, declaredTools } from "@pal/plugin-sdk";
+import { definePlugin, declaredTool, declaredTools } from "@anypal/plugin-sdk";
 import type {
   PluginModule,
   ToolContext,
   ToolContribution,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { randomUUID } from "node:crypto";
 import {
   findAgentShell,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage, SessionId, StartedRun } from "@pal/contracts";
+import type { ChatMessage, SessionId, StartedRun } from "@anypal/contracts";
 import { RunQueueContinuation } from "../src/main/services/run-queue-continuation";
 import { RunRegistry } from "../src/main/services/run-registry";
 

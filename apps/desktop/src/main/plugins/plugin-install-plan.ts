@@ -4,8 +4,8 @@ import type {
   PluginMarketEntry,
   PluginInstallPlanItem,
   ServiceBindings,
-} from "@pal/contracts";
-import { hostCompatibilityIssues } from "@pal/contracts";
+} from "@anypal/contracts";
+import { hostCompatibilityIssues } from "@anypal/contracts";
 import { HostError } from "../infrastructure/host-error";
 
 export interface InstalledCandidate {

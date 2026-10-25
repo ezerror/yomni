@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
 /** Worker evidence stays in model context; its full transcript is available in the dock. */

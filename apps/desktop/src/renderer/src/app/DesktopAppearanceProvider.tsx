@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { UiProvider } from "@pal/ui";
-import "@pal/ui/styles.css";
+import { UiProvider } from "@anypal/ui";
+import "@anypal/ui/styles.css";
 import {
   readThemePreferences,
   saveThemePreferences,

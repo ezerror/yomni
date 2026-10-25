@@ -1,4 +1,4 @@
-import type { PluginContext, ToolContext } from "@pal/plugin-sdk";
+import type { PluginContext, ToolContext } from "@anypal/plugin-sdk";
 
 export interface Question {
   questions: BatchQuestion[];

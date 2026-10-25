@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PluginContext, PluginModule } from "@pal/contracts";
+import type { PluginContext, PluginModule } from "@anypal/contracts";
 import { pal } from "../../../packages/plugin-sdk/src/pal";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";

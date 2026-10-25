@@ -1,5 +1,5 @@
-import type { RecoveryBudgetPort, RecoveryKind } from "@pal/contracts";
-export type { RecoveryKind } from "@pal/contracts";
+import type { RecoveryBudgetPort, RecoveryKind } from "@anypal/contracts";
+export type { RecoveryKind } from "@anypal/contracts";
 
 /** Shared across recovery layers until a model round completes successfully. */
 export class RecoveryBudget implements RecoveryBudgetPort {

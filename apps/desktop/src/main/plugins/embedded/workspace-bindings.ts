@@ -5,8 +5,8 @@ import {
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { WorkspaceBindingService } from "../../services/workspace-binding-service";
 
 const OWNER = "pal.app-workspaces";

@@ -3,7 +3,7 @@ import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import {
   AgentPluginRuntime as PluginRuntime,
   ToolRegistry,
-} from "@pal/agent-host";
+} from "@anypal/agent-host";
 
 it("activates trusted inline modules and keeps explicit action budgets scoped to the contribution", async () => {
   const context = {

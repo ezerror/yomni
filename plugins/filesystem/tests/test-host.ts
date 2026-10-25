@@ -1,4 +1,4 @@
-import type { PluginContext, PluginModule } from "@pal/contracts";
+import type { PluginContext, PluginModule } from "@anypal/contracts";
 
 interface FileCommandTestHost {
   commands: { execute(id: string, input: unknown): Promise<unknown> };

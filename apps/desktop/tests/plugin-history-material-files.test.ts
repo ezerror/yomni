@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import JSZip from "jszip";
-import type { AttachmentExtraction } from "@pal/contracts";
+import type { AttachmentExtraction } from "@anypal/contracts";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { PluginHistoryService } from "../src/main/services/plugin-history-service";
 import { makeDocx, makePdf } from "./attachment-files";

@@ -2,7 +2,7 @@ import {
   definePlugin,
   declaredTools,
   type PluginModule,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";

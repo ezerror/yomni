@@ -54,7 +54,7 @@ const dependencies = {};
 // The renderer bundles this workspace package; it is not a host runtime dependency.
 // Resolving it from npm would fail because the UI package is local-only.
 for (const name of Object.keys(pkg.dependencies))
-  if (name !== "@pal/ui")
+  if (name !== "@anypal/ui")
     dependencies[name] = JSON.parse(
       await readFile(packageManifest(name), "utf8"),
     ).version;

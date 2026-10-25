@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ShieldCheck } from "@pal/ui/icons";
-import type { RememberedToolApproval } from "@pal/contracts";
-import { Button, Dialog, DialogNotice } from "@pal/ui";
-import { Form, FormItem } from "@pal/ui/settings";
+import { ChevronDown, ShieldCheck } from "@anypal/ui/icons";
+import type { RememberedToolApproval } from "@anypal/contracts";
+import { Button, Dialog, DialogNotice } from "@anypal/ui";
+import { Form, FormItem } from "@anypal/ui/settings";
 import { useToolLabel } from "../plugin-ui/useToolLabel";
 
 export function ToolApprovalSettings(): React.JSX.Element {

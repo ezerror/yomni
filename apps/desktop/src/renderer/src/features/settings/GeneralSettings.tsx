@@ -1,5 +1,5 @@
 import { LANGUAGE_OPTIONS } from "../../i18n";
-import { resolveLocale } from "@pal/contracts";
+import { resolveLocale } from "@anypal/contracts";
 import { DefaultProviderSettings } from "./DefaultProviderSettings";
 import { preferenceKey } from "../../app/preference-storage";
 import {
@@ -12,14 +12,14 @@ import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
 import { NetworkSettings } from "./NetworkSettings";
 import { useTranslation } from "react-i18next";
-import { Select } from "@pal/ui";
+import { Select } from "@anypal/ui";
 import {
   Form,
   FormItem,
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@pal/ui/settings";
+} from "@anypal/ui/settings";
 
 export function GeneralSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
@@ -118,7 +118,7 @@ export function GeneralSettings(): React.JSX.Element {
                 ]}
                 onValueChange={(value) =>
                   void approval.update(
-                    value as import("@pal/contracts").ApprovalMode,
+                    value as import("@anypal/contracts").ApprovalMode,
                   )
                 }
               />

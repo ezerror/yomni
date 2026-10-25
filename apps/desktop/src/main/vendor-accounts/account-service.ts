@@ -12,7 +12,7 @@ import type {
   VendorAccountProvider,
   VendorLoginEvent,
   VendorModel,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AccountStore } from "./account-store";
 import { AccountModelAdapter } from "./account-adapter";
 import { AccountLogin } from "./account-login";

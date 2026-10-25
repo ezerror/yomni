@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { PluginUiContribution } from "@pal/contracts";
+import type { PluginUiContribution } from "@anypal/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
 const request = {

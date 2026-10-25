@@ -5,7 +5,7 @@ import {
   resolveComposition,
   type CompositionDocument,
   type CompositionLayer,
-} from "@pal/plugin-host";
+} from "@anypal/plugin-host";
 
 const layer = (
   level: CompositionLayer["level"],

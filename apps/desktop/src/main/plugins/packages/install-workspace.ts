@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { parsePluginNpmPackage } from "@pal/plugin-host";
-import type { PluginNpmPackage } from "@pal/contracts";
+import { parsePluginNpmPackage } from "@anypal/plugin-host";
+import type { PluginNpmPackage } from "@anypal/contracts";
 
 export interface PluginInstallWorkspace {
   readonly plugin: PluginNpmPackage;

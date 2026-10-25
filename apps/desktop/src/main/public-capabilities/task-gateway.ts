@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { cancellable, type PluginRuntime } from "@pal/plugin-host";
-import type { TaskSnapshot, TaskSubmit } from "@pal/contracts";
+import { cancellable, type PluginRuntime } from "@anypal/plugin-host";
+import type { TaskSnapshot, TaskSubmit } from "@anypal/contracts";
 import type { PublicSource } from "./source";
 const submit = z
   .object({
@@ -32,7 +32,7 @@ export class TaskGateway {
     private readonly notify: (
       owner: string,
       label: string,
-      input: import("@pal/contracts").NotificationInput,
+      input: import("@anypal/contracts").NotificationInput,
       projectId?: string,
     ) => Promise<unknown>,
   ) {}

@@ -1,5 +1,5 @@
-import type { PluginCommandExecution } from "@pal/contracts";
-import * as fs from "@pal/plugin-sdk/workspace-fs";
+import type { PluginCommandExecution } from "@anypal/contracts";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
 import {
   basename,
   dirname,
@@ -8,7 +8,7 @@ import {
   join,
   relative,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import type { FileGrantStore } from "./file-grant-store";
 const within = (root: string, path: string) => {
   if (isRemotePath(root) !== isRemotePath(path)) return false;

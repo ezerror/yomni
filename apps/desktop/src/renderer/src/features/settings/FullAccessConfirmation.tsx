@@ -3,8 +3,8 @@ import {
   Folder,
   Globe2,
   TerminalSquare,
-} from "@pal/ui/icons";
-import { Button, Dialog } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { Button, Dialog } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
 import "./full-access-confirmation.css";
 

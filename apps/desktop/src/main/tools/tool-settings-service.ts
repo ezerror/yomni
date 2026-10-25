@@ -1,9 +1,9 @@
 import type {
   ToolSettingsSnapshot,
   ConfigurationScope,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { PluginConfigStore } from "../plugins/plugin-config-store";
-import type { ToolRegistry } from "@pal/agent-host";
+import type { ToolRegistry } from "@anypal/agent-host";
 /** Host-owned scope and user preferences; provider implementations never own global settings. */
 export class ToolSettingsService {
   constructor(

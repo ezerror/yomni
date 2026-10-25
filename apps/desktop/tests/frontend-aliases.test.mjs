@@ -23,8 +23,8 @@ it("rejects escaping paths and preserves host React/SDK imports", () => {
     "react",
     "react/jsx-runtime",
     "react-dom",
-    "@pal/ui",
-    "@pal/plugin-sdk",
+    "@anypal/ui",
+    "@anypal/plugin-sdk",
   ])
     expect(() =>
       frontendAliases(resolve("fixture"), { [name]: "./ui/shim.ts" }),

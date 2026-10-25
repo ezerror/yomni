@@ -1,4 +1,4 @@
-import type { HostResult } from "@pal/contracts";
+import type { HostResult } from "@anypal/contracts";
 import { HostError } from "../infrastructure/host-error";
 
 /** Electron discards custom Error properties on rejected invoke calls. */

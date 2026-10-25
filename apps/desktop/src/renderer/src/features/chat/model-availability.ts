@@ -1,4 +1,4 @@
-import type { ModelProfile, ModelSelection } from "@pal/contracts";
+import type { ModelProfile, ModelSelection } from "@anypal/contracts";
 
 /** Retaining a selection does not imply its model connection remains usable. */
 export function modelAvailable(

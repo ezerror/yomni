@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/todo",
+  "name": "@anypal/plugin-todo",
   "version": "0.1.1",
   "type": "module",
   "description": "按会话维护任务清单与完成进度。",
@@ -15,10 +15,10 @@
     "dev": "node ../../tools/workspace.mjs dev --plugin todo"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@types/react": "^19.2.17",
     "react": "^19.1.1",
     "vitest": "^3.2.7"

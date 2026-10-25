@@ -1,4 +1,4 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
 import {
@@ -6,9 +6,9 @@ import {
   relative,
   sep,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
-import { realpath } from "@pal/plugin-sdk/workspace-fs";
-import type { ModelRequest } from "@pal/contracts";
+} from "@anypal/plugin-sdk/workspace-path";
+import { realpath } from "@anypal/plugin-sdk/workspace-fs";
+import type { ModelRequest } from "@anypal/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import { terminateTree } from "../transport/terminate-tree";

@@ -1,17 +1,17 @@
 import { BrowserImportDialog } from "./browser-import-dialog";
 import { browserData } from "./data-command";
 import { useEffect, useState } from "react";
-import { Button, DialogNotice, Input, UiProvider } from "@pal/ui";
+import { Button, DialogNotice, Input, UiProvider } from "@anypal/ui";
 import {
   Form,
   FormItem,
   SettingsPage,
   SettingsPanel,
   SettingsBreadcrumbs,
-} from "@pal/ui/settings";
+} from "@anypal/ui/settings";
 import { DownloadIcon as Download } from "@phosphor-icons/react/dist/csr/Download";
 import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
-import { pal } from "@pal/plugin-sdk";
+import { pal } from "@anypal/plugin-sdk";
 import { useBrowserSettings } from "./use-browser-settings";
 import { BrowserManager, type ManagerKind } from "./manager-page";
 import type { Summary } from "./browser-data-types";

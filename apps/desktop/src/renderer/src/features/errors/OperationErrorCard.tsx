@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { operationErrorNotice, unwrapHostResult } from "@pal/contracts";
+import { operationErrorNotice, unwrapHostResult } from "@anypal/contracts";
 import {
   OPERATION_ERROR_EVENT,
   PROJECT_DIRECTORY_CHANGE_EVENT,

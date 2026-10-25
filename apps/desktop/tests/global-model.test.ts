@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ModelProfile, ModelSelection } from "@pal/contracts";
+import type { ModelProfile, ModelSelection } from "@anypal/contracts";
 import { reconcileModel } from "../src/renderer/src/app/useGlobalModel";
 import { modelAvailable } from "../src/renderer/src/features/chat/model-availability";
 

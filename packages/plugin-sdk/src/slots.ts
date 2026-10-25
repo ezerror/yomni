@@ -3,7 +3,7 @@ import type {
   PluginSlotSnapshot,
   PluginSlotsApi,
   PluginSlotMount,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 /** Transport-neutral client. Source identity and scope are never client arguments. */
 export function createSlotsApi(
   call: (request: PluginSlotRequest) => Promise<unknown>,

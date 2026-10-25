@@ -1,5 +1,5 @@
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { localPluginSource } from "./local-plugin-source";
 
 // This process is crash isolation for explicitly trusted Node code, not a sandbox.

@@ -15,13 +15,13 @@ import { join, dirname, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { frontendAssets } from "../../src/main/plugins/frontend-assets";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
 import { createRequire } from "node:module";
-import type { PluginModule } from "@pal/contracts";
+import type { PluginModule } from "@anypal/contracts";
 const loadPlugin = (id: string): PluginModule =>
   createRequire(join(process.cwd(), "package.json"))(
     pluginPath(id, "dist/index.cjs"),
@@ -230,7 +230,7 @@ export async function codingWorkspace(
     root,
     registry,
     collectPromptSections: (
-      request: import("@pal/contracts").PromptSectionRequest,
+      request: import("@anypal/contracts").PromptSectionRequest,
     ) => runtime.promptSections.collect(request),
     checks,
     setStage(value: number) {

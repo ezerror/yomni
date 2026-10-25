@@ -4,7 +4,7 @@ import type {
   ComposerRequest,
   PluginPermission,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { cancellable } from "./lifecycle";
 
 const id = z.string().min(1).max(200);

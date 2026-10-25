@@ -11,8 +11,8 @@ import {
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { x } from "tar";
-import { ToolRegistry } from "@pal/agent-host";
-import { parsePluginManifest } from "@pal/plugin-host";
+import { ToolRegistry } from "@anypal/agent-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { GrantLedger } from "../src/main/plugins/grant-ledger";
 import {

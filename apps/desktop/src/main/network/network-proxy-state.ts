@@ -13,7 +13,7 @@ import {
   stripProxyEnv,
   validateNetworkProxy,
   type NetworkProxySettings,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 let current: NetworkProxySettings = { mode: "system" };
 let resolvedSystem: NetworkProxySettings | undefined;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor } from "@pal/contracts";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import { collectCommands } from "../src/renderer/src/app/command-catalog";
 
 describe("command catalog", () => {

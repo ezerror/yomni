@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Conversation, ToolContext } from "@pal/contracts";
+import type { Conversation, ToolContext } from "@anypal/contracts";
 import { conversationPageContext } from "../src/main/plugin-surfaces/conversation-page-context";
 const context: ToolContext = {
   sessionId: "child",

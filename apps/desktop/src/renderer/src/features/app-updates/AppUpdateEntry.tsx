@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogNotice, Tooltip } from "@pal/ui";
-import { Download, RefreshCw } from "@pal/ui/icons";
-import { MarkdownView } from "@pal/ui/markdown";
+import { Button, Dialog, DialogNotice, Tooltip } from "@anypal/ui";
+import { Download, RefreshCw } from "@anypal/ui/icons";
+import { MarkdownView } from "@anypal/ui/markdown";
 import type { AppUpdateState } from "../../../../../../../packages/contracts/src/app-update";
 import "./app-updates.css";
 export function AppUpdateEntry() {

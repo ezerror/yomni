@@ -1,6 +1,6 @@
-import { isAbsolute, resolve } from "@pal/plugin-sdk/workspace-path";
-import { FILE_OPEN_CAPABILITY } from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
+import { isAbsolute, resolve } from "@anypal/plugin-sdk/workspace-path";
+import { FILE_OPEN_CAPABILITY } from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
 
 /** File-specific path normalization; provider selection belongs entirely to the runtime. */
 export function registerFileNavigation(runtime: PluginRuntime): void {
@@ -40,7 +40,7 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
               "pal.files",
               "pal.files.open",
               1,
-              { ...(input as import("@pal/contracts").OpenFileInput), path },
+              { ...(input as import("@anypal/contracts").OpenFileInput), path },
               execution.context,
               execution.request,
               [{ id: "pal.files.open", version: 1 }],

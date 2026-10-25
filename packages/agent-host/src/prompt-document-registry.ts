@@ -4,8 +4,8 @@ import {
   type PromptDocumentEditor,
   type PromptDocumentEdit,
   type PromptSectionRequest,
-} from "@pal/contracts";
-import { cancellable } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import { cancellable } from "@anypal/plugin-host";
 
 /** Optional editors are scope checked and fail closed to the original policy. */
 export class PromptDocumentRegistry {

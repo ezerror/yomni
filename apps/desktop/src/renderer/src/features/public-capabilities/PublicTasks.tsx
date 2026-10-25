@@ -1,8 +1,8 @@
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
 import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 import { useEffect, useState } from "react";
-import { TaskList } from "@pal/ui";
+import { TaskList } from "@anypal/ui";
 import { usePublicTasks } from "./task-store";
 import "./public-tasks.css";
 export function PublicTasks() {

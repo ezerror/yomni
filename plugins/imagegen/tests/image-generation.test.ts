@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { ToolContext } from "@pal/contracts";
+import type { ToolContext } from "@anypal/contracts";
 import { generateImage, validateImageRequest, type ImagePorts } from "../src/image-generation";
 
 const png = Buffer.from(

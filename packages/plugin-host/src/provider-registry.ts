@@ -8,7 +8,7 @@ import type {
   PluginUiRequest,
   ToolContext,
   PluginPermission,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { cancellable } from "./lifecycle";
 import { capabilitySchema, providerSchema } from "./declarations-schema";
 import type { CommandRegistry } from "./command-registry";

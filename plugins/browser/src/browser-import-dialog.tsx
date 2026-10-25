@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Button, Dialog, DialogNotice, Select, Switch } from "@pal/ui";
-import { Form, FormItem } from "@pal/ui/settings";
+import { Button, Dialog, DialogNotice, Select, Switch } from "@anypal/ui";
+import { Form, FormItem } from "@anypal/ui/settings";
 import { messages } from "../ui/browser/messages";
 export type BrowserDataCall = <T = unknown>(
   operation: string,

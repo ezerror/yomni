@@ -1,4 +1,4 @@
-import type { SessionId } from "@pal/contracts";
+import type { SessionId } from "@anypal/contracts";
 
 /** Ephemeral ownership of pending inputs; persistence remains in the conversation repository. */
 export class SessionQueueClaims {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { panelIcon } from "./panel-icons";
-import { PierreFileIcon } from "@pal/ui/files";
+import { PierreFileIcon } from "@anypal/ui/files";
 import type { PanelTab } from "./PanelProvider";
 
 export function PanelTabIcon({

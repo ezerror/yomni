@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { MarkdownView } from "@pal/ui/markdown";
+import { MarkdownView } from "@anypal/ui/markdown";
 
 export const hasRichPreview = (path: string) =>
   /\.(md|markdown|mdown|mkd|mdx|html?|ipynb)$/i.test(path);

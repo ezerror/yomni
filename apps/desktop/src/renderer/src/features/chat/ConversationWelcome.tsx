@@ -1,12 +1,12 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ConversationWelcome as Welcome, InlineChoice } from "@pal/ui";
-import { Bot, Users, Code2, Compass, BookOpen, Sparkles } from "@pal/ui/icons";
+import { ConversationWelcome as Welcome, InlineChoice } from "@anypal/ui";
+import { Bot, Users, Code2, Compass, BookOpen, Sparkles } from "@anypal/ui/icons";
 import {
   unwrapHostResult,
   type ConversationExecutorCatalog,
   type PluginUiDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { usePluginView } from "../plugin-ui/usePluginView";
 import { PluginView } from "../plugin-ui/PluginView";

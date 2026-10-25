@@ -13,8 +13,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterEach, expect, it, vi } from "vitest";
 import { AgentLoop } from "./fixtures/default-agent";
-import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
+import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { SkillInstaller } from "../src/main/extensions/skill-installer";
@@ -61,7 +61,7 @@ async function setup() {
   const context = {
     sessionId: conversation.id,
     projectId: "project",
-    runId: "run" as import("@pal/contracts").RunId,
+    runId: "run" as import("@anypal/contracts").RunId,
     signal: new AbortController().signal,
   };
   const extensions = new ExtensionTools(

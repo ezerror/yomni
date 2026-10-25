@@ -4,7 +4,7 @@ import type {
   PluginUiRequest,
   ConversationViewState,
   ComposerWorkbenchCall,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   THEME_CHANGE_EVENT,
   THEME_PACK_CHANGE_EVENT,

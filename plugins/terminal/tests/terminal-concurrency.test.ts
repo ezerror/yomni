@@ -4,7 +4,7 @@ import { runCommand, type CommandResult } from "../src/process";
 import { activate } from "../src/index";
 import { TerminalLogs } from "../src/logs";
 import { terminalFixture, executePrepared } from "./helpers/terminal-fixture";
-import type { ToolContext } from "@pal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk";
 
 const processes: { finish(): void }[] = [];
 beforeEach(() => {

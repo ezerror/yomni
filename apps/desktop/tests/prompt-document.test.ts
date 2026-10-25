@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { PromptDocumentRegistry } from "../../../packages/agent-host/src/prompt-document-registry";
-import { AgentPluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import {
   promptBlockKey,
   serializePromptDocument,
   type PluginContext,
   type PromptDocumentBlock,
   type PluginPermission,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const blocks: PromptDocumentBlock[] = [
   { owner: "agent", id: "base", kind: "base", text: "Original base" },

@@ -1,4 +1,4 @@
-import type { PluginService, ToolContext } from "@pal/plugin-sdk";
+import type { PluginService, ToolContext } from "@anypal/plugin-sdk";
 import type { FileChange } from "./write-transaction";
 
 export interface AppliedFileChange {

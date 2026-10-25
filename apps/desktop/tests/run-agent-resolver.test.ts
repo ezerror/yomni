@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentRuntime, RunId, StartRunInput } from "@pal/contracts";
+import type { AgentRuntime, RunId, StartRunInput } from "@anypal/contracts";
 import { RunAgentResolver } from "../src/main/services/run-agent-resolver";
 import { HostError } from "../src/main/infrastructure/host-error";
 
@@ -24,7 +24,7 @@ describe("RunAgentResolver", () => {
       [false, true],
     ] as const) {
       const createAgent = vi.fn(
-        (_dependencies: import("@pal/contracts").AgentRuntimeDependencies) =>
+        (_dependencies: import("@anypal/contracts").AgentRuntimeDependencies) =>
           runtime,
       );
       const resolver = new RunAgentResolver(
@@ -50,7 +50,7 @@ describe("RunAgentResolver", () => {
         },
       );
       const dependencies = createAgent.mock
-        .calls[0]![0] as unknown as import("@pal/contracts").AgentRuntimeDependencies;
+        .calls[0]![0] as unknown as import("@anypal/contracts").AgentRuntimeDependencies;
       const sections = await dependencies.collectPromptSections!({} as never);
       const policy = sections.find((section) => section.id === "selected-team");
       expect(!!policy).toBe(primary && team);

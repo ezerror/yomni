@@ -1,4 +1,4 @@
-import { resolveLocale } from "@pal/contracts";
+import { resolveLocale } from "@anypal/contracts";
 const en = {
   annotate: "Annotate page",
   annotateElement: "Select an element",

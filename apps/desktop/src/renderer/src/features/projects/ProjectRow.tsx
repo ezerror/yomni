@@ -12,15 +12,15 @@ import {
   Archive,
   EyeOff,
   ListChecks,
-} from "@pal/ui/icons";
-import { Menu, type MenuItem } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { Menu, type MenuItem } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { ProjectPreview } from "./ProjectPreview";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
 import { projectLabel } from "./project-label";
-import { unwrapHostResult } from "@pal/contracts";
+import { unwrapHostResult } from "@anypal/contracts";
 import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
 import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 

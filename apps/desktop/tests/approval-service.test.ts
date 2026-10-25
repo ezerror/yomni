@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { RunId, SessionId } from "@pal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { ApprovalService } from "../src/main/tools/approval-service";
 import { ApprovalModeStore } from "../src/main/tools/approval-mode";
 import { mkdtemp, rm } from "node:fs/promises";

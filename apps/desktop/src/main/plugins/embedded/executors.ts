@@ -4,8 +4,8 @@ import {
   type PluginKindDefinition,
   type PluginSlotDefinition,
   type ToolContext,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { ExecutorCatalogService } from "../../services/executor-catalog-service";
 export const EXECUTOR_OWNER = "pal.app-executors";
 export const EXECUTOR_READ = `${EXECUTOR_OWNER}.read`;

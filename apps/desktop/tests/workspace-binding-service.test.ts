@@ -6,7 +6,7 @@ import type {
   Conversation,
   ConversationSummary,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { WorkspaceBindingService } from "../src/main/services/workspace-binding-service";
 import { conversationWorkspace } from "../src/main/services/conversation-workspace";

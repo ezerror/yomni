@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFile } from "@pal/plugin-sdk/workspace-process";
+import { execFile } from "@anypal/plugin-sdk/workspace-process";
 import {
   mkdir,
   realpath,
@@ -10,7 +10,7 @@ import {
   chmod,
   mkdtemp,
   rm,
-} from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/plugin-sdk/workspace-fs";
 import {
   dirname,
   join,
@@ -18,10 +18,10 @@ import {
   relative,
   isAbsolute,
   isRemotePath,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
-import type { ScheduledTaskWorkspace } from "@pal/contracts";
+import type { ScheduledTaskWorkspace } from "@anypal/contracts";
 import type {
   ScheduledWorkspaceRequest,
   ScheduledWorkspaceAllocator,

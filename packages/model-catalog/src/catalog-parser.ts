@@ -1,4 +1,4 @@
-import type { CatalogModel } from "@pal/contracts";
+import type { CatalogModel } from "@anypal/contracts";
 
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -55,7 +55,7 @@ export function parseModelCatalog(document: unknown): readonly CatalogModel[] {
 
 export function validCatalogSnapshot(
   value: unknown,
-): value is import("@pal/contracts").ModelCatalogSnapshot {
+): value is import("@anypal/contracts").ModelCatalogSnapshot {
   const snapshot = object(value);
   return (
     typeof snapshot.source === "string" &&

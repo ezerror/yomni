@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { PluginContext } from "@pal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
 import { Questions } from "../src/questions";
 
 function fixture() {

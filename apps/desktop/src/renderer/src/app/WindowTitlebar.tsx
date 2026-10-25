@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, PanelLeft } from "@pal/ui/icons";
-import { IconButton } from "@pal/ui";
+import { ArrowLeft, ArrowRight, PanelLeft } from "@anypal/ui/icons";
+import { IconButton } from "@anypal/ui";
 import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
