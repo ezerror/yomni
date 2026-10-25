@@ -105,8 +105,8 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/hooks",
-        "commit": "941c89faad9bb8e5569e219e3ed392aaf39628a8",
-        "dirty": true
+        "commit": "e6b401e278d6a4568dec6ff5bdc2ce903899ab7e",
+        "dirty": false
       }
     },
     {
