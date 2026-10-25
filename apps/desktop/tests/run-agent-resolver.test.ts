@@ -17,6 +17,53 @@ const input = {
 const runtime = { async *run() {} } satisfies AgentRuntime;
 
 describe("RunAgentResolver", () => {
+  it("adds team coordination only to selected teams, including saved legacy role instructions", async () => {
+    for (const [primary, team] of [
+      [true, true],
+      [true, false],
+      [false, true],
+    ] as const) {
+      const createAgent = vi.fn(
+        (_dependencies: import("@pal/contracts").AgentRuntimeDependencies) =>
+          runtime,
+      );
+      const resolver = new RunAgentResolver(
+        undefined,
+        createAgent,
+        vi.fn() as never,
+      );
+      await resolver.resolve(
+        { id: "profile", models: ["model"] } as never,
+        input,
+        runId,
+        async () => [],
+        {
+          execution: {
+            prompt: "简单任务可直接完成。",
+            toolIds: [],
+            selection: input.selection,
+            limits: {},
+          },
+          executor: {} as never,
+          primary,
+          team,
+        },
+      );
+      const dependencies = createAgent.mock
+        .calls[0]![0] as unknown as import("@pal/contracts").AgentRuntimeDependencies;
+      const sections = await dependencies.collectPromptSections!({} as never);
+      const policy = sections.find((section) => section.id === "selected-team");
+      expect(!!policy).toBe(primary && team);
+      if (policy) {
+        expect(policy.text).toContain("actually delegate");
+        expect(policy.text).toContain("read-only member");
+        expect(policy.text).toContain(
+          "user request to work without delegation",
+        );
+      }
+      expect(dependencies.limits).toEqual({});
+    }
+  });
   it("skips change capture only for known read tools without write or command permissions", () => {
     const definitions = [
       {

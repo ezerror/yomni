@@ -87,6 +87,10 @@ const server = createServer(async (request, response) => {
       "tool_calls",
     );
   else send({ content: "团队协作已完成。" }, "stop");
+  // Three lead requests exceed the old implicit 500k lifetime cap. Child budgets remain bounded.
+  response.write(
+    `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: child ? 100 : 300000, completion_tokens: 20, total_tokens: child ? 120 : 300020 } })}\n\n`,
+  );
   response.end("data: [DONE]\n\n");
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -381,6 +385,12 @@ try {
     conversation,
   );
   assert.equal(snapshot.value.executionBinding.name, "研发团队");
+  assert.deepEqual(snapshot.value.executionBinding.execution.limits, {});
+  assert.ok(
+    requests.some((request) =>
+      JSON.stringify(request.messages).includes("actually delegate"),
+    ),
+  );
   assert.ok(
     requests.some(
       (request) =>

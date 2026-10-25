@@ -22,6 +22,7 @@ import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 import { isWorkspaceDisconnected } from "../infrastructure/optional-remote-operations";
 import { recordRunStartTiming } from "./run-start-timing";
+import { runFailureMessage } from "./run-failure-message";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -191,6 +192,7 @@ export class RunExecutionService {
               execution: delegate,
               independent,
               primary,
+              team: conversation?.executionBinding?.kind === "team",
               executor: this.delegation.scopedExecutor(
                 delegate,
                 {
@@ -400,9 +402,7 @@ export class RunExecutionService {
         ? undefined
         : timedOut
           ? abortReason.message
-          : error instanceof Error
-            ? error.message
-            : String(error);
+          : runFailureMessage(error);
       await this.terminal.stop({
         sessionId: input.sessionId,
         projectId: input.projectId,

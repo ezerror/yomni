@@ -494,7 +494,7 @@ export class DelegationService {
       prompt: definition.prompt,
       toolIds,
       selection,
-      limits: this.limits(definition.limits),
+      limits: this.limits(definition.limits, primary),
       ...(workflowTools.length ? { workflowTools } : {}),
     };
   }
@@ -537,29 +537,33 @@ export class DelegationService {
 
   private limits(
     input: DelegateDefinition["limits"],
+    primary = false,
   ): DelegateExecution["limits"] {
     if (
       input !== undefined &&
       (!input || typeof input !== "object" || Array.isArray(input))
     )
       throw new Error("Invalid subagent limits");
-    const limits = {
-      maxSteps: input?.maxSteps === undefined ? 100 : input.maxSteps,
-      maxDurationMs:
-        input?.maxDurationMs === undefined ? 600000 : input.maxDurationMs,
-      maxTokens: input?.maxTokens === undefined ? 500000 : input.maxTokens,
-    };
+    // Selected assistants have the same opt-in lifetime budgets as ordinary chats.
+    // Only delegated work receives bounded defaults; explicit limits still apply.
+    const limits: {
+      maxSteps?: number;
+      maxDurationMs?: number;
+      maxTokens?: number;
+    } = primary
+      ? {}
+      : { maxSteps: 100, maxDurationMs: 600000, maxTokens: 500000 };
     for (const [key, max] of [
       ["maxSteps", 1000],
       ["maxDurationMs", 1800000],
       ["maxTokens", 2000000],
-    ] as const)
-      if (
-        !Number.isInteger(limits[key]) ||
-        limits[key] <= 0 ||
-        limits[key] > max
-      )
+    ] as const) {
+      const value = input?.[key] === undefined ? limits[key] : input[key];
+      if (value === undefined) continue;
+      if (!Number.isInteger(value) || value <= 0 || value > max)
         throw new Error(`Invalid subagent ${key}`);
+      limits[key] = value;
+    }
     return limits;
   }
   private async childConversations(
