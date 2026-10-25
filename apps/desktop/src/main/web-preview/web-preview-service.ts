@@ -355,12 +355,16 @@ export class WebPreviewService {
   private pageSurface(page: Preview): PageContainer {
     return { ...page.owner, id: page.id };
   }
-  execute(
+  async execute(
     owner: string,
     command: import("@pal/contracts").WebPageCommand,
     context: import("@pal/contracts").ToolContext,
   ) {
-    return this.automation.execute(owner, command, context);
+    return this.automation.execute(
+      owner,
+      command,
+      await this.surfaces.pageContext(context),
+    );
   }
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();

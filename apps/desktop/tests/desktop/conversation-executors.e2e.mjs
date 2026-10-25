@@ -27,6 +27,9 @@ await cp(
   join(root, "filesystem"),
   { recursive: true },
 );
+await cp(resolve("artifacts/product-plugins/browser"), join(root, "browser"), {
+  recursive: true,
+});
 const target = join(root, "agents");
 await mkdir(target);
 for (const name of ["package.json", "pal-manifest.json", "dist"])
@@ -40,11 +43,23 @@ const answerGate = new Promise((resolve) => {
   releaseAnswer = resolve;
 });
 const server = createServer(async (request, response) => {
+  if (request.url === "/browser-fixture") {
+    response.setHeader("Content-Type", "text/html");
+    response.end(
+      "<html><title>Delegated browser</title><body><h1>Worker browser verified</h1></body></html>",
+    );
+    return;
+  }
   let raw = "";
   for await (const chunk of request) raw += chunk;
   if (request.url === "/v1/models") {
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify({ data: [{ id: "fixture-model" }] }));
+    return;
+  }
+  if (request.method !== "POST") {
+    response.writeHead(404);
+    response.end();
     return;
   }
   const body = JSON.parse(raw);
@@ -59,7 +74,7 @@ const server = createServer(async (request, response) => {
   const child = messages.some(
     (message) =>
       typeof message.content === "string" &&
-      message.content.includes("delegated worker"),
+      message.content.includes("You are a delegated worker"),
   );
   const toolReplies = messages.filter((message) => message.role === "tool");
   if (child && !toolReplies.length) {
@@ -82,9 +97,37 @@ const server = createServer(async (request, response) => {
       "tool_calls",
     );
   } else if (child) {
-    send({ content: "已读取资料，正在整理核查结果。" });
-    await answerGate;
-    send({ content: "子任务已完成：已核查测试资料。" }, "stop");
+    const actions = [
+      [
+        "browser_create",
+        { url: `http://127.0.0.1:${server.address().port}/browser-fixture` },
+      ],
+      ["browser_get_tab_content", {}],
+      ["browser_close", {}],
+    ];
+    if (toolReplies.length === 1) {
+      send({ content: "已读取资料，正在整理核查结果。" });
+      await answerGate;
+    }
+    const action = actions[toolReplies.length - 1];
+    if (action)
+      send(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: `child-browser-${toolReplies.length}`,
+              type: "function",
+              function: {
+                name: action[0],
+                arguments: JSON.stringify(action[1]),
+              },
+            },
+          ],
+        },
+        "tool_calls",
+      );
+    else send({ content: "子任务已完成：已核查测试资料。" }, "stop");
   } else if (!toolReplies.length)
     send(
       {
@@ -156,7 +199,12 @@ try {
       checkboxChecked: false,
     });
   });
-  for (const id of ["pal.default-agent", "pal.filesystem", "pal.agents"]) {
+  for (const id of [
+    "pal.default-agent",
+    "pal.filesystem",
+    "pal.browser",
+    "pal.agents",
+  ]) {
     const result = await page.evaluate(async (id) => {
       const ticket = await window.pal.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) return ticket;
@@ -277,6 +325,12 @@ try {
   await settings
     .getByRole("spinbutton", { name: "最大步数", exact: true })
     .fill("12");
+  await settings
+    .getByRole("combobox", { name: "工具范围", exact: true })
+    .click();
+  await settings
+    .getByRole("option", { name: "继承当前可用工具", exact: true })
+    .click();
   await settings.getByRole("button", { name: "保存更改", exact: true }).click();
   await expect(settings.getByRole("status")).toHaveText(
     "已保存，将在新会话中生效",
@@ -538,6 +592,17 @@ try {
       JSON.stringify(request.messages).includes("delegate-report"),
     ) || snapshot.value.messages.some((message) => message.delegationReport),
     "The host must deliver the child report",
+  );
+  assert.ok(
+    requests.some((request) =>
+      (request.messages ?? []).some(
+        (message) =>
+          message.role === "tool" &&
+          message.tool_call_id === "child-browser-2" &&
+          message.content.includes("Worker browser verified"),
+      ),
+    ),
+    "Worker must create and inspect a real browser page",
   );
   assert.deepEqual(errors, []);
   await writeFile(

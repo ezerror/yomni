@@ -1,3 +1,4 @@
+import { conversationPageContext } from "./conversation-page-context";
 import { randomUUID } from "node:crypto";
 import { stat } from "@pal/plugin-sdk/workspace-fs";
 import { isAbsolute, join } from "@pal/plugin-sdk/workspace-path";
@@ -939,6 +940,9 @@ export class SurfaceService {
     )
       throw new Error("Browser conversation scope mismatch");
     return { ...context, sessionId };
+  }
+  pageContext(context: import("@pal/contracts").ToolContext) {
+    return conversationPageContext(context, (id) => this.conversations.get(id));
   }
   async pageScope(
     owner: string,
