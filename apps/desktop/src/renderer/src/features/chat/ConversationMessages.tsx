@@ -4,7 +4,7 @@ import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb, GitBranch } from "@pal/ui/icons";
-import { Button } from "@pal/ui";
+import { Button, AgentIdentity, type AgentIdentityProps } from "@pal/ui";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, Conversation, ToolDefinition } from "@pal/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
@@ -31,6 +31,8 @@ import { ToolTimeline } from "./ToolTimeline";
 import { ConversationImages } from "./ConversationImages";
 
 export const ConversationMessages = memo(function ConversationMessages({
+  identity,
+  detail = false,
   deletion,
   bookmarks,
   onQuote,
@@ -46,6 +48,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   goal,
 }: {
   goal?: Conversation["goal"];
+  identity?: AgentIdentityProps | undefined;
+  detail?: boolean;
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
   onQuote?:
@@ -92,6 +96,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   if (!turns.length && live)
     return (
       <ProcessTurn
+        identity={identity}
+        detail={detail}
         deletion={deletion}
         bookmarks={bookmarks}
         onQuote={onQuote}
@@ -159,6 +165,8 @@ export const ConversationMessages = memo(function ConversationMessages({
             }
           >
             <ProcessTurn
+              identity={identity}
+              detail={detail}
               deletion={deletion}
               bookmarks={bookmarks}
               onQuote={onQuote}
@@ -292,6 +300,8 @@ function formatGoalDuration(
       : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 const ProcessTurn = memo(function ProcessTurn({
+  identity,
+  detail = false,
   deletion,
   bookmarks,
   onQuote,
@@ -305,6 +315,8 @@ const ProcessTurn = memo(function ProcessTurn({
   stopped: stoppedByHost = false,
   runMetrics,
 }: {
+  identity?: AgentIdentityProps | undefined;
+  detail?: boolean;
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
   onQuote?:
@@ -421,7 +433,7 @@ const ProcessTurn = memo(function ProcessTurn({
           >
             <MessageView
               message={item.message}
-              reasoningOpen={false}
+              reasoningOpen={detail}
               live={
                 item.message.id === live?.id &&
                 running &&
@@ -449,6 +461,13 @@ const ProcessTurn = memo(function ProcessTurn({
     }));
   return (
     <div className="process-turn">
+      {identity &&
+        (running || steps.some((step) => step.role === "assistant")) && (
+          <AgentIdentity
+            {...identity}
+            className="conversation-agent-identity"
+          />
+        )}
       {(processSegments.before.length > 0 ||
         (!planCall &&
           (running ||
@@ -465,8 +484,8 @@ const ProcessTurn = memo(function ProcessTurn({
                   ? "denied"
                   : "complete"
           }
-          collapseOnComplete
-          defaultOpen={running || (stopped && !final?.content)}
+          collapseOnComplete={!detail}
+          defaultOpen={detail || running || (stopped && !final?.content)}
           items={processSegments.before}
           renderItems={activityItems}
           results={results}
@@ -555,8 +574,8 @@ const ProcessTurn = memo(function ProcessTurn({
         <ProcessActivity
           label={zh ? "执行过程" : "Execution"}
           status={running ? "running" : stopped ? "denied" : "complete"}
-          collapseOnComplete
-          defaultOpen={running}
+          collapseOnComplete={!detail}
+          defaultOpen={detail || running}
           items={processSegments.after}
           renderItems={activityItems}
           results={results}

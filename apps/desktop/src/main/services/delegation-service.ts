@@ -237,6 +237,10 @@ export class DelegationService {
           typeof definition.name !== "string" ||
           !definition.name.trim() ||
           definition.name.length > 120 ||
+          (definition.icon !== undefined &&
+            !["bot", "code", "compass", "book", "sparkles", "users"].includes(
+              definition.icon,
+            )) ||
           typeof definition.prompt !== "string" ||
           definition.prompt.length > 32000 ||
           typeof task !== "string" ||
@@ -281,6 +285,7 @@ export class DelegationService {
             parentToolCallId: context.toolCallId!,
             agentId: definition.id,
             agentName: definition.name.trim(),
+            ...(definition.icon ? { agentIcon: definition.icon } : {}),
           },
           execution,
         );
@@ -393,6 +398,10 @@ export class DelegationService {
       typeof definition.name !== "string" ||
       !definition.name.trim() ||
       definition.name.length > 120 ||
+      (definition.icon !== undefined &&
+        !["bot", "code", "compass", "book", "sparkles", "users"].includes(
+          definition.icon,
+        )) ||
       typeof definition.prompt !== "string" ||
       definition.prompt.length > 32000 ||
       (definition.mode !== undefined &&

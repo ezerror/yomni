@@ -8,7 +8,8 @@ import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
 import { Square, LoaderCircle } from "@pal/ui/icons";
 import { ToolApprovals } from "./ToolApprovals";
-import { Tooltip } from "@pal/ui";
+import { AgentIdentity, Button, MessageScroller, Tooltip } from "@pal/ui";
+import { conversationAgentIdentity } from "./agent-identity";
 
 export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -23,12 +24,13 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
     if (!value?.delegationSource || value.deletedAt)
       throw new Error(t("conversation.childUnavailable"));
     setConversation(value);
+    setError("");
   }, [sessionId, t]);
-  const streams = useRunStreams(refresh);
+  const streams = useRunStreams(refresh, sessionId);
   useEffect(() => {
     let alive = true;
-    void refresh().catch((cause) => {
-      if (alive) setError(String(cause));
+    void refresh().catch(() => {
+      if (alive) setError(t("conversation.childUnavailable"));
     });
     return () => {
       alive = false;
@@ -47,12 +49,32 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
         role: "assistant" as const,
         content: stream.content,
         thinking: stream.thinking,
+        ...(stream.messagePhase ? { phase: stream.messagePhase } : {}),
         toolCalls: stream.toolCalls,
         createdAt: "",
         ...(stream.metrics ? { metrics: stream.metrics } : {}),
       }
     : undefined;
-  if (!conversation) return <p role="status">{error || "…"}</p>;
+  const zh = i18n.language.startsWith("zh");
+  if (!conversation)
+    return (
+      <div className="child-panel-empty" role="status">
+        {error || (zh ? "正在加载子任务…" : "Loading subtask…")}
+        {error && (
+          <Button
+            size="small"
+            variant="quiet"
+            onClick={() =>
+              void refresh().catch(() =>
+                setError(t("conversation.childUnavailable")),
+              )
+            }
+          >
+            {zh ? "重试" : "Retry"}
+          </Button>
+        )}
+      </div>
+    );
   return (
     <PluginUiProvider
       projectId={conversation.projectId}
@@ -61,6 +83,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
     >
       <div className="child-conversation-panel" aria-label={conversation.title}>
         <div className="child-panel-status">
+          <AgentIdentity {...conversationAgentIdentity(conversation, zh)!} />
           <span>
             {waiting
               ? i18n.language.startsWith("zh")
@@ -80,8 +103,10 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
                 aria-busy={stopping}
                 onClick={() => {
                   setStopping(true);
-                  void runApi.cancel(stream.runId!).catch((cause) => {
-                    setError(String(cause));
+                  void runApi.cancel(stream.runId!).catch(() => {
+                    setError(
+                      zh ? "停止失败，请重试" : "Could not stop; try again",
+                    );
                     setStopping(false);
                   });
                 }}
@@ -93,29 +118,53 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
                     aria-hidden="true"
                   />
                 ) : (
-                  <Square
-                    size={13}
-                    fill="currentColor"
-
-                    aria-hidden="true"
-                  />
+                  <Square size={13} fill="currentColor" aria-hidden="true" />
                 )}
               </button>
             </Tooltip>
           )}
         </div>
         {error && <p role="alert">{error}</p>}
-        <ConversationMessages
-          messages={messages}
-          live={live}
-          running={running}
-          liveResults={stream.toolResults}
-        />
-        <ToolApprovals
-          sessionId={conversation.id}
-          onPendingChange={pendingChanged}
-          onWaitingChange={setWaiting}
-        />
+        <MessageScroller
+          label={zh ? "子智能体执行过程" : "Subagent activity"}
+          busy={running}
+        >
+          <ConversationMessages
+            detail
+            messages={messages}
+            live={live}
+            running={running}
+            liveResults={stream.toolResults}
+            runMetrics={stream.metrics ?? conversation.run?.metrics}
+            stopped={
+              stream.outcome === "cancelled" ||
+              conversation.run?.status === "cancelled"
+            }
+          />
+          {running &&
+            !stream.content &&
+            !stream.thinking &&
+            !stream.toolCalls.length && (
+              <p className="waiting" role="status">
+                {zh ? "正在等待模型输出…" : "Waiting for model output…"}
+              </p>
+            )}
+          {(stream.error || conversation.run?.error) && (
+            <p role="alert">
+              {zh
+                ? "子任务未完成，已返回的内容仍保留。可在主会话中调整任务后重试。"
+                : "The subtask did not finish. Its output is preserved; adjust the task in the main conversation and retry."}
+            </p>
+          )}
+          {stream.toolProgress.size > 0 && (
+            <p role="status">{[...stream.toolProgress.values()].at(-1)}</p>
+          )}
+          <ToolApprovals
+            sessionId={conversation.id}
+            onPendingChange={pendingChanged}
+            onWaitingChange={setWaiting}
+          />
+        </MessageScroller>
       </div>
     </PluginUiProvider>
   );

@@ -259,12 +259,18 @@ describe("public conversation executor catalog", () => {
       prompt: "coordinate",
       tools: "inherit" as const,
     };
-    const member = { id: "review", name: "Review", prompt: "read" };
+    const member = {
+      id: "review",
+      name: "Review",
+      prompt: "read",
+      icon: "code" as const,
+    };
     const resolve = vi.fn(async () => ({
       owner: "any.provider",
       definition: {
         id: "team",
         name: "Team",
+        icon: "users" as const,
         kind: "team" as const,
         revision: "1",
         role,
@@ -293,6 +299,8 @@ describe("public conversation executor catalog", () => {
       { resolveExecution } as never,
       context,
     );
+    expect(binding?.icon).toBe("users");
+    expect(binding?.members[0]?.icon).toBe("code");
     member.prompt = "changed";
     expect(binding?.members[0]?.prompt).toBe("read");
     expect(resolveExecution.mock.calls[0]?.[4]).toBe(true);

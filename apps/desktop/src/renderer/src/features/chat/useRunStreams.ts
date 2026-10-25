@@ -2,12 +2,7 @@ import { bufferRunEvents } from "./run-event-buffer";
 import { subscribeRuns } from "./run-subscription";
 import { runApi } from "../../app/run-api";
 import { useEffect, useState } from "react";
-import type {
-  RunId,
-  RunMetrics,
-  ToolCall,
-  ChatMessage,
-} from "@pal/contracts";
+import type { RunId, RunMetrics, ToolCall, ChatMessage } from "@pal/contracts";
 
 export interface StreamState {
   readonly awaitingChildren?: boolean;
@@ -37,12 +32,16 @@ export const emptyStream: StreamState = {
 };
 
 /** Keep streams keyed by session so switching chats cannot mix output. */
-export function useRunStreams(onFinished: () => Promise<void>) {
+export function useRunStreams(
+  onFinished: () => Promise<void>,
+  sessionId?: string,
+) {
   const [streams, setStreams] = useState<Record<string, StreamState>>({});
   useEffect(() => {
     let alive = true;
 
     const applyEvent = (event: import("@pal/contracts").RunEvent) => {
+      if (sessionId && event.sessionId !== sessionId) return;
       if (event.type === "run.started")
         void window.pal.runs
           .timing({
@@ -258,9 +257,14 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       runApi,
       (snapshots) => {
         if (!alive) return;
+        // A scoped panel can mount mid-run. Refresh durable history after the
+        // snapshot boundary so steps committed between its initial read and this
+        // snapshot are not lost when subscribeRuns discards older deltas.
+        if (sessionId) void onFinished().catch(() => {});
         setStreams((previous) => {
           const next = { ...previous };
           for (const snapshot of snapshots) {
+            if (sessionId && snapshot.sessionId !== sessionId) continue;
             const active = [
               "starting",
               "running",
@@ -307,6 +311,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       buffer.dispose();
       off();
     };
-  }, [onFinished]);
+  }, [onFinished, sessionId]);
   return streams;
 }

@@ -61,6 +61,7 @@ export async function prepareConversationExecution(
       owner,
       name: definition.name,
       kind: definition.kind,
+      ...(definition.icon ? { icon: definition.icon } : {}),
       revision: definition.revision,
       execution,
       members,

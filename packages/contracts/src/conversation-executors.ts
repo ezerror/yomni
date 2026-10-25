@@ -47,6 +47,7 @@ export interface ConversationExecutionBinding {
   readonly owner: string;
   readonly name: string;
   readonly kind: "agent" | "team";
+  readonly icon?: import("./plugin-delegation").AgentIcon;
   readonly revision: string;
   readonly execution: DelegateExecution;
   readonly members: readonly (DelegateDefinition & {

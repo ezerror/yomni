@@ -1,3 +1,4 @@
+import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "@pal/ui/icons";
 import { AgentDisclosure } from "@pal/ui";
@@ -130,16 +131,7 @@ export function ToolTimeline({
           />
         );
         const output = parsedResult(message);
-        const childId =
-          output &&
-          typeof output === "object" &&
-          "child" in output &&
-          output.child &&
-          typeof output.child === "object" &&
-          "id" in output.child &&
-          typeof output.child.id === "string"
-            ? output.child.id
-            : undefined;
+        const childId = delegationResultId(output);
         if (
           childId &&
           definition?.requiredPermissions.includes("pal.runs.delegate") &&

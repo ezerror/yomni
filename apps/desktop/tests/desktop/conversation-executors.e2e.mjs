@@ -22,11 +22,23 @@ await cp(
   join(root, "default-agent"),
   { recursive: true },
 );
+await cp(
+  resolve("artifacts/product-plugins/filesystem"),
+  join(root, "filesystem"),
+  { recursive: true },
+);
 const target = join(root, "agents");
 await mkdir(target);
 for (const name of ["package.json", "pal-manifest.json", "dist"])
   await cp(join(plugin, name), join(target, name), { recursive: true });
 const requests = [];
+let releaseThought, releaseAnswer;
+const thoughtGate = new Promise((resolve) => {
+  releaseThought = resolve;
+});
+const answerGate = new Promise((resolve) => {
+  releaseAnswer = resolve;
+});
 const server = createServer(async (request, response) => {
   let raw = "";
   for await (const chunk of request) raw += chunk;
@@ -50,8 +62,30 @@ const server = createServer(async (request, response) => {
       message.content.includes("delegated worker"),
   );
   const toolReplies = messages.filter((message) => message.role === "tool");
-  if (child) send({ content: "子任务已完成：已核查测试资料。" }, "stop");
-  else if (!toolReplies.length)
+  if (child && !toolReplies.length) {
+    send({ reasoning_content: "正在核查测试资料的结构与完整性。" });
+    await thoughtGate;
+    send(
+      {
+        tool_calls: [
+          {
+            index: 0,
+            id: "child-read",
+            type: "function",
+            function: {
+              name: "filesystem_read",
+              arguments: JSON.stringify({ path: "." }),
+            },
+          },
+        ],
+      },
+      "tool_calls",
+    );
+  } else if (child) {
+    send({ content: "已读取资料，正在整理核查结果。" });
+    await answerGate;
+    send({ content: "子任务已完成：已核查测试资料。" }, "stop");
+  } else if (!toolReplies.length)
     send(
       {
         tool_calls: [
@@ -122,7 +156,7 @@ try {
       checkboxChecked: false,
     });
   });
-  for (const id of ["pal.default-agent", "pal.agents"]) {
+  for (const id of ["pal.default-agent", "pal.filesystem", "pal.agents"]) {
     const result = await page.evaluate(async (id) => {
       const ticket = await window.pal.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) return ticket;
@@ -361,9 +395,70 @@ try {
           .value.length,
     )
     .toBeGreaterThan(0);
+  const childEntry = page.getByRole("button", {
+    name: "查看子智能体 我的审查员",
+    exact: true,
+  });
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(async () => {
+          for (const approval of await window.pal.approvals.list())
+            await window.pal.approvals.resolve(approval.id, true);
+        });
+        return childEntry.isVisible();
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  await expect(page.locator(".conversation-agent-identity").first()).toHaveText(
+    /研发团队/,
+  );
+  await childEntry.click();
+  const panel = page.locator(".child-conversation-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".mu-agent-identity")).toHaveText(/我的审查员/);
+  await expect(panel.locator(".mu-agent-avatar")).toHaveAttribute(
+    "data-icon",
+    "book",
+  );
+  await expect(
+    panel.getByText("正在核查测试资料的结构与完整性。", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "child-thinking-dark.png") });
+  releaseThought();
+  await expect
+    .poll(
+      async () => {
+        for (const approval of await page.evaluate(() =>
+          window.pal.approvals.list(),
+        ))
+          await page.evaluate(
+            (id) => window.pal.approvals.resolve(id, true),
+            approval.id,
+          );
+        return panel
+          .getByText("已读取资料，正在整理核查结果。", { exact: true })
+          .isVisible();
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  await page.reload();
+  // Re-opening after streaming began must hydrate both prior thinking and current answer.
+  await expect(childEntry).toBeVisible({ timeout: 30000 });
+  await childEntry.click();
+  await expect(
+    panel.getByText("已读取资料，正在整理核查结果。", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("正在核查测试资料的结构与完整性。", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "child-answer-dark.png") });
+  releaseAnswer();
   const conversation = (
     await page.evaluate(() => window.pal.conversations.list("default"))
-  ).value[0].id;
+  ).value.find((item) => !item.delegationSource).id;
   await expect
     .poll(
       async () => {
@@ -385,6 +480,23 @@ try {
     conversation,
   );
   assert.equal(snapshot.value.executionBinding.name, "研发团队");
+  assert.equal(snapshot.value.executionBinding.icon, "users");
+  await expect(panel.getByText(/子任务已完成：已核查测试资料。/)).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "child-completed-dark.png") });
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "明暗模式", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "浅色", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(panel.getByText(/子任务已完成：已核查测试资料。/)).toBeVisible();
+  assert.equal(
+    await panel.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth + 1,
+    ),
+    true,
+    "The child panel must not overflow horizontally",
+  );
+  await page.screenshot({ path: join(artifacts, "child-completed-light.png") });
   assert.deepEqual(snapshot.value.executionBinding.execution.limits, {});
   assert.ok(
     requests.some((request) =>
@@ -431,6 +543,8 @@ try {
   console.error(`Acceptance artifacts: ${artifacts}; isolated data: ${data}`);
   throw error;
 } finally {
+  releaseThought();
+  releaseAnswer();
   await application?.close();
   await new Promise((resolve) => server.close(resolve));
 }

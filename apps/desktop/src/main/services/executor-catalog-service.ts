@@ -23,6 +23,9 @@ const role = z
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
     name: z.string().trim().min(1).max(120),
     prompt: z.string().max(32000),
+    icon: z
+      .enum(["bot", "code", "compass", "book", "sparkles", "users"])
+      .optional(),
     tools: z
       .union([z.literal("inherit"), z.array(z.string()).max(256)])
       .optional(),

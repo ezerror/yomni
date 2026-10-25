@@ -1,3 +1,4 @@
+import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { useStableEvent } from "./useStableEvent";
 import { conversationModel, saveConversationModel } from "./conversation-model";
@@ -2826,6 +2827,10 @@ export function ChatWorkspace({
                   />
                 )}
                 <ConversationMessages
+                  identity={conversationAgentIdentity(
+                    conversation,
+                    i18n.language.startsWith("zh"),
+                  )}
                   goal={conversation?.goal}
                   deletion={deletion}
                   bookmarks={bookmarks}

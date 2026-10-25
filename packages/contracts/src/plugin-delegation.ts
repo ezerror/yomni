@@ -3,10 +3,19 @@ import type { RunLimits } from "./agent-runtime";
 import type { ToolContext } from "./plugins";
 import type { SessionId, RunId } from "./session";
 
+export type AgentIcon =
+  | "bot"
+  | "code"
+  | "compass"
+  | "book"
+  | "sparkles"
+  | "users";
+
 /** Definitions are configuration, never an authority to grant tools or workspace access. */
 export interface DelegateDefinition {
   readonly id: string;
   readonly name: string;
+  readonly icon?: AgentIcon;
   readonly prompt: string;
   /** Foreground joins before the next model request; background joins before completion. */
   readonly mode?: "foreground" | "background";
@@ -23,6 +32,7 @@ export interface DelegationSource {
   readonly parentToolCallId: string;
   readonly agentId: string;
   readonly agentName: string;
+  readonly agentIcon?: AgentIcon;
 }
 /** Host-resolved immutable policy, persisted on a child or inside a primary execution binding. */
 export interface DelegateExecution {
