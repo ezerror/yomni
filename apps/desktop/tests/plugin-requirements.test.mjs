@@ -63,6 +63,20 @@ it("gates shared slots, history writes and same-origin service routes", () => {
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(samePluginApproval(manifest, { ...manifest, httpRoutes: [] })).toBe(false);
 });
+it("requires the interactive media overlay revision for plugins that use it", () => {
+  const manifest = {
+    apiVersion: 1,
+    id: "example.media",
+    name: "Media",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    extensions: ["pal.window.overlay"],
+    requiresHost: { "pal.extension.window.overlay": 2 },
+  };
+  expect(requiredHostCapabilities(manifest)["pal.extension.window.overlay"]).toBe(2);
+  expect(hostCompatibilityIssues(manifest, { "pal.plugin.api": 1, "pal.extension.window.overlay": 1 }))
+    .toContain("Unsupported host capability: pal.extension.window.overlay@2");
+});
 it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-requirements-"));
   try {

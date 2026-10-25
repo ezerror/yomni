@@ -41,6 +41,9 @@ it("serves bounded ephemeral documents only to the host and clears them on navig
   expect(response.headers.get("Content-Security-Policy")).toContain(
     "connect-src 'none'",
   );
+  expect(response.headers.get("Content-Security-Policy")).toContain(
+    "media-src http://127.0.0.1:*",
+  );
   mocks.handlers.get("surfaces:release-document")!(
     { sender: { ...sender, id: 2 }, senderFrame: sender.mainFrame },
     url,

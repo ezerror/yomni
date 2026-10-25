@@ -131,7 +131,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.extension.settings.theme.item": 1,
   "pal.extension.composer.environment": 1,
   "pal.extension.conversation.stage": 1,
-  "pal.extension.window.overlay": 1,
+  "pal.extension.window.overlay": 2,
   "pal.extension.tool.result": 1,
   "pal.extension.tool.approval": 1,
   "pal.extension.ui.settings": 1,

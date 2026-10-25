@@ -78,7 +78,6 @@ export function PluginDocument({
       if (event.data?.type === "pal.plugin.ready") send();
       if (
         event.data?.type !== "pal.plugin.action" ||
-        overlay ||
         latest.current.disabled
       )
         return;
@@ -124,7 +123,7 @@ export function PluginDocument({
       title={view.title || id}
       data-plugin-document={id}
       sandbox="allow-scripts"
-      tabIndex={overlay ? -1 : undefined}
+      tabIndex={overlay ? 0 : undefined}
       onLoad={send}
       src={url}
       style={{
