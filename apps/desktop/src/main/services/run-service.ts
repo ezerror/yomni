@@ -580,6 +580,10 @@ export class RunService {
       owner: string,
       projectId: string,
     ) => boolean = () => false,
+    private readonly runHooks?: Pick<
+      import("@anypal/agent-host").RunHookRegistry,
+      "beforePrompt" | "runFinished"
+    >,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -662,8 +666,13 @@ export class RunService {
         available: (binding, context) =>
           this.executorAvailable?.(binding.reference, context) ?? false,
       },
+      this.runHooks?.beforePrompt.bind(this.runHooks),
     );
-    this.terminal = new RunTerminalCommitter(this.checkpoints, this.events);
+    this.terminal = new RunTerminalCommitter(
+      this.checkpoints,
+      this.events,
+      this.runHooks?.runFinished.bind(this.runHooks),
+    );
     this.observations = new RunObservationService(
       conversations,
       models,

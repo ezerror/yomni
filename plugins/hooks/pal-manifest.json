@@ -1,0 +1,91 @@
+{
+  "title": "Lifecycle hooks",
+  "activationScope": "global",
+  "category": "automation",
+  "icon": "terminal",
+  "locales": {
+    "zh-CN": {
+      "name": "生命周期钩子",
+      "description": "为消息、工具和会话事件配置项目命令钩子。"
+    }
+  },
+  "permissions": [
+    "pal.runs.intercept",
+    "pal.runs.observe",
+    "pal.tools.intercept",
+    "pal.process.spawn",
+    "pal.storage.read",
+    "pal.storage.write"
+  ],
+  "frontends": { "settings": { "root": "dist/ui", "entry": "settings.html" } },
+  "settings": {
+    "title": "Lifecycle hooks",
+    "frontend": "settings",
+    "waitForReady": true,
+    "width": "wide",
+    "locales": { "zh-CN": { "title": "生命周期钩子" } }
+  },
+  "extensions": ["pal.ui.settings"],
+  "contributions": ["runHooks", "toolHooks"],
+  "requiresHost": {
+    "pal.plugin.runHooks": 1,
+    "pal.plugin.process.commands": 3,
+    "pal.command.callable": 1,
+    "pal.command.dispatch": 1,
+    "pal.context.command": 1,
+    "pal.plugin.declarations": 1,
+    "pal.command.settings": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.hooks.read",
+          "title": "读取钩子规则",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scope"],
+            "properties": { "scope": { "enum": ["global", "project"] } }
+          }
+        },
+        {
+          "id": "pal.hooks.save",
+          "title": "保存钩子规则",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["pal.storage.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scope", "revision", "rules"],
+            "properties": {
+              "scope": { "enum": ["global", "project"] },
+              "revision": { "type": "integer", "minimum": 0 },
+              "rules": {
+                "type": "array",
+                "maxItems": 64,
+                "items": { "type": "object" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        { "id": "pal.frontend.context", "reason": "读取设置页项目上下文" },
+        { "id": "pal.frontend.open-settings", "reason": "打开设置页" },
+        { "id": "pal.frontend.settings", "reason": "使用设置页命令" },
+        { "id": "pal.process.start", "reason": "执行钩子命令" },
+        { "id": "pal.process.write", "reason": "传递事件 JSON" },
+        { "id": "pal.process.close-stdin", "reason": "结束事件输入" },
+        { "id": "pal.process.read", "reason": "获取钩子输出" },
+        { "id": "pal.process.stop", "reason": "在超时或取消时停止钩子" }
+      ]
+    }
+  }
+}

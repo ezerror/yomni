@@ -38,6 +38,12 @@
       "sourceDirectory": "plugins/git"
     },
     {
+      "id": "pal.hooks",
+      "directory": "hooks",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/hooks"
+    },
+    {
       "id": "pal.imagegen",
       "directory": "imagegen",
       "repository": "ezerror/pal",

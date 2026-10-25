@@ -16,6 +16,7 @@ export type PluginPermission =
   | "pal.history.read"
   | "pal.history.write"
   | "pal.runs.observe"
+  | "pal.runs.intercept"
   | "pal.tools.intercept"
   | "pal.notifications.show"
   | "pal.runs.schedule"
@@ -409,6 +410,7 @@ export interface PluginContributions extends AgentPluginContributions {
   readonly slots?: readonly import("./plugin-slots").PluginSlotDefinition[];
   readonly slotContributions?: readonly import("./plugin-slots").PluginSlotContribution[];
   readonly toolHooks?: readonly import("./tool-hooks").ToolHookContribution[];
+  readonly runHooks?: readonly import("./run-hooks").RunHookContribution[];
   /** User-invoked actions shown in the host command palette. */
   readonly commands?: readonly PluginCommandContribution[];
   readonly runChanges?: import("./run-changes").RunChangesContribution;

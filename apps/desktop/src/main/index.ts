@@ -981,6 +981,21 @@ app.whenReady().then(async () => {
       )
     );
   };
+  conversations.onCreated((conversation) => {
+    void runtimeWorkspace(conversation.projectId, conversation.id)
+      .then((workspacePath) =>
+        plugins.sessionCreated({
+          projectId: conversation.projectId,
+          sessionId: conversation.id,
+          runId: `session-created:${conversation.id}`,
+          ...(workspacePath ? { workspacePath } : {}),
+          signal: new AbortController().signal,
+        }),
+      )
+      .catch((error) =>
+        console.warn("Session hook notification failed", error),
+      );
+  });
   const terminals = new TerminalService(surfaces, plugins, runtimeWorkspace);
   workspaceBindings.setTerminalGuard((sessionId) =>
     terminals.hasSessionBinding(sessionId),
@@ -1076,6 +1091,10 @@ app.whenReady().then(async () => {
     (owner, projectId) =>
       plugins.canSchedule(owner, projectId) &&
       plugins.canDelegate(owner, projectId),
+    {
+      beforePrompt: (request) => plugins.beforePrompt(request),
+      runFinished: (event) => plugins.runFinished(event),
+    },
   );
   runs.setWorkspacePreparation({
     plan: (context) => plugins.workspacePreparationPlan(context),

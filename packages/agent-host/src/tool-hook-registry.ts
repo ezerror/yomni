@@ -128,7 +128,7 @@ export async function observeToolResult(
         const request = toolHookRequest(entry, result);
         const signal = AbortSignal.any([
           request.context.signal,
-          AbortSignal.timeout(1500),
+          AbortSignal.timeout(30_000),
         ]);
         await hookAbortable(
           entry.hook.result({

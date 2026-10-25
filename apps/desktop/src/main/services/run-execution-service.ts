@@ -333,6 +333,7 @@ export class RunExecutionService {
           projectId: input.projectId,
           runId,
           message: assistantMessage,
+          ...(workspacePath ? { workspacePath } : {}),
           ...(this.observeRunEnabled &&
           startMessage &&
           profile.connection?.kind !== "agent"
@@ -408,6 +409,7 @@ export class RunExecutionService {
         projectId: input.projectId,
         runId,
         status: cancelled ? "cancelled" : "failed",
+        ...(workspacePath ? { workspacePath } : {}),
         ...(partial ? { message: partial } : {}),
         ...(terminalError ? { error: terminalError } : {}),
       });

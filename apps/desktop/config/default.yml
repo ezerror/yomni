@@ -25,6 +25,7 @@ profiles:
       pal.websearch: { enabled: true }
       pal.browser: { enabled: true }
       pal.git: { enabled: true }
+      pal.hooks: { enabled: true }
       pal.worktrees: { enabled: true }
       pal.notifications: { enabled: true }
   minimal:

@@ -162,6 +162,41 @@ it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () =
   expect(text).toContain("err");
   expect(result.exit?.code).toBe(0);
 });
+it("closes pipe stdin so a hook process can read JSON until EOF", async () => {
+  const f = await fixture();
+  const process = (await f.call("pal.process.start", {
+    mode: "pipe",
+    executable: globalThis.process.execPath,
+    env: globalThis.process.versions.electron
+      ? { ELECTRON_RUN_AS_NODE: "1" }
+      : {},
+    args: [
+      "-e",
+      "let text='';process.stdin.on('data',c=>text+=c);process.stdin.on('end',()=>process.stdout.write(JSON.parse(text).event))",
+    ],
+    cwd: f.root,
+    stdin: true,
+  })) as ProcessSnapshot;
+  await f.call("pal.process.write", {
+    processId: process.processId,
+    data: '{"event":"beforePrompt"}',
+  });
+  await f.call("pal.process.close-stdin", { processId: process.processId });
+  let cursor = 0,
+    output = "",
+    read: ProcessReadResult;
+  do {
+    read = (await f.call("pal.process.read", {
+      processId: process.processId,
+      cursor,
+      waitMs: 1000,
+    })) as ProcessReadResult;
+    cursor = read.nextCursor;
+    output += read.chunks.map((chunk) => chunk.data).join("");
+  } while (read.status !== "exited" || read.hasMore);
+  expect(output).toBe("beforePrompt");
+  expect(read.exit?.code).toBe(0);
+});
 it("rejects project/session/owner crossover and old IDs after disable/re-enable", async () => {
   const stop = vi.fn();
   const f = await fixture(async () => ({

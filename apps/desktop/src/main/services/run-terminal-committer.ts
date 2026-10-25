@@ -11,6 +11,7 @@ interface TerminalIdentity {
   readonly sessionId: SessionId;
   readonly projectId: string;
   readonly runId: RunId;
+  readonly workspacePath?: string;
 }
 
 /** Durable terminal state is authoritative; notification failures cannot turn it into a model failure. */
@@ -18,6 +19,9 @@ export class RunTerminalCommitter {
   constructor(
     private readonly checkpoints: Pick<RunCheckpointService, "persistTerminal">,
     private readonly events: Pick<RunEventPublisher, "publishCommitted">,
+    private readonly runFinished?: (
+      event: import("@anypal/contracts").RunFinishedHookEvent,
+    ) => Promise<void>,
   ) {}
 
   async complete(
@@ -52,6 +56,7 @@ export class RunTerminalCommitter {
       },
       beforeEmit || undefined,
     );
+    await this.notifyHooks(input, "completed", input.message.content);
   }
 
   async stop(
@@ -82,5 +87,37 @@ export class RunTerminalCommitter {
             message: input.error ?? "Run failed",
           },
     );
+    await this.notifyHooks(
+      input,
+      input.status,
+      input.message?.content,
+      input.error,
+    );
+  }
+
+  private async notifyHooks(
+    input: TerminalIdentity,
+    status: "completed" | "cancelled" | "failed",
+    content?: string,
+    error?: string,
+  ): Promise<void> {
+    if (!this.runFinished) return;
+    try {
+      await this.runFinished({
+        projectId: input.projectId,
+        sessionId: input.sessionId,
+        runId: input.runId,
+        status,
+        ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
+        ...(content ? { content } : {}),
+        ...(error ? { error } : {}),
+        signal: new AbortController().signal,
+      });
+    } catch (cause) {
+      console.warn(
+        "[RunTerminalCommitter] run hook notification failed",
+        cause,
+      );
+    }
   }
 }

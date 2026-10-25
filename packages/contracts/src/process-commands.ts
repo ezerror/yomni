@@ -81,6 +81,11 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
       properties: { processId: id, data: { type: "string", maxLength: 65536 } },
     },
     {
+      name: "close-stdin",
+      required: ["processId"],
+      properties: { processId: id },
+    },
+    {
       name: "resize",
       required: ["processId", "cols", "rows"],
       properties: {
