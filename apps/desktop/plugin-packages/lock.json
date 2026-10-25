@@ -20,20 +20,20 @@
       }
     },
     {
+      "sha256": "5d10ac94f78b00c0dd3670e996c07703cad7964257c044e98223933758eedf3b",
+      "generation": "848b3ab2df057cc19d1040ed87ddb0a3b92c0f0306d34c1483d7947231e9c717",
       "id": "pal.default-agent",
       "version": "0.1.1",
-      "directory": "default-agent",
-      "package": "pal.default-agent-0.1.1-win32-x64-136-32d7b040e94a.pal.tgz",
+      "package": "pal.default-agent-0.1.1-win32-x64-136-848b3ab2df05.pal.tgz",
       "packageName": "@pal-plugin/default-agent",
-      "sha256": "311c1fd603f31849d09889e6f2b93ce014b0e5bcb21126dee5bfba37db70ad75",
-      "generation": "32d7b040e94acd829d4287d577f9d5ec8aa4e389a461e2724daa0d9097cb1cba",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "default-agent",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "c63d3aa310e3dc0b8d55761495ea35f83e258e52",
+        "commit": "c98303eb80bfb580f12be85bf841b6b5eb46987d",
         "dirty": true
       }
     },

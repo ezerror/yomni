@@ -173,6 +173,28 @@ try {
   );
   assert.equal(catalog.ok, true, JSON.stringify(catalog));
   assert.equal(catalog.value.items.length, 6, JSON.stringify(catalog));
+  // Both project entry points share the application's active project.
+  const projectChoices = page.getByRole("button", {
+    name: "对话归属",
+    exact: true,
+  });
+  await expect(projectChoices).toHaveCount(2);
+  await expect(projectChoices.nth(0)).toHaveText("默认项目");
+  await expect(projectChoices.nth(1)).toHaveText("默认项目");
+  await projectChoices.nth(1).click();
+  await page
+    .getByRole("button", { name: "不在项目中工作", exact: true })
+    .click();
+  await expect(projectChoices.nth(0)).toHaveText("选择项目");
+  await expect(projectChoices.nth(1)).toHaveText("选择项目");
+  await expect(page.locator(".composer-project-options")).toHaveCount(0);
+  await projectChoices.nth(0).click();
+  await page
+    .locator(".composer-project-options:visible")
+    .getByRole("button", { name: "默认项目", exact: true })
+    .click();
+  await expect(projectChoices.nth(0)).toHaveText("默认项目");
+  await expect(projectChoices.nth(1)).toHaveText("默认项目");
   const chooser = page.getByRole("button", {
     name: "选择智能体或团队",
     exact: true,

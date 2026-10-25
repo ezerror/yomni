@@ -36,17 +36,3 @@ function optionalLimit(value: number | undefined): number {
     throw new Error("Invalid run budget");
   return value;
 }
-
-/** Compare both operation and evidence: polling that returns new state is progress. */
-export class ProgressGuard {
-  private previous = "";
-  private repeats = 0;
-
-  observe(calls: unknown, results: readonly string[]): void {
-    const fingerprint = JSON.stringify([calls, results]);
-    this.repeats = fingerprint === this.previous ? this.repeats + 1 : 0;
-    this.previous = fingerprint;
-    if (this.repeats >= 2)
-      throw new Error("Repeated tool calls without progress; run stopped");
-  }
-}

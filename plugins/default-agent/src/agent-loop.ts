@@ -9,7 +9,7 @@ import {
 import { addUsage } from "./token-usage";
 import { ModelLimitError, ModelStreamInterruptedError } from "@pal/contracts";
 import { ContinuingModel } from "./model-continuation";
-import { RunBudget, ProgressGuard, type RunLimits } from "./run-budget";
+import { RunBudget, type RunLimits } from "./run-budget";
 import type { ChatMessage, TokenUsage } from "@pal/contracts";
 import { randomUUID } from "node:crypto";
 import type { ToolCall } from "@pal/contracts";
@@ -85,7 +85,6 @@ export class AgentLoop implements AgentRuntime {
       budget.excludeSuspension(performance.now() - started);
       request.signal.throwIfAborted();
     };
-    const progress = new ProgressGuard();
     let contextRetries = 0;
     for (let step = 0; ; step++) {
       await pauseBoundary();
@@ -495,12 +494,6 @@ export class AgentLoop implements AgentRuntime {
       // Persist complete call/result groups, including cancellation results, before stopping.
       yield { type: "messages", messages: turn };
       request.signal.throwIfAborted();
-      progress.observe(
-        calls.map(({ name, input }) => ({ name, input })),
-        turn
-          .filter((message) => message.role === "tool")
-          .map((message) => message.content),
-      );
     }
   }
 }
