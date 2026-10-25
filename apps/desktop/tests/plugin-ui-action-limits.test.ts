@@ -268,6 +268,50 @@ test("dense data views use immutable opt-in budgets without widening default con
   ).toThrow("frontend panel");
 });
 
+test("declarative configuration panels explicitly admit long form submissions", async () => {
+  const registry = new UiRegistry(() => true);
+  const act = vi.fn(async () => {});
+  registry.register(
+    "example.config",
+    {
+      id: "example.config.panel",
+      slot: "pal.ui.panel",
+      scope: "project",
+      requiredPermissions: [],
+      actions: ["save"],
+      actionLimits: { maxValueChars: 40000 },
+      act,
+      render: async () => ({
+        title: "Config",
+        children: [
+          {
+            type: "form",
+            label: "Save instructions",
+            action: "save",
+            initialValue: "x".repeat(20000),
+            placeholder: "Instructions",
+            maxLength: 32000,
+            multiline: true,
+          },
+        ],
+      }),
+    },
+    context.signal,
+  );
+  const request = {
+    id: "example.config.panel",
+    sessionId: "",
+    projectId: "project",
+    locale: "en",
+  };
+  expect((await registry.request(request, context)).children).toHaveLength(1);
+  await registry.request(
+    { ...request, action: { id: "save", value: "x".repeat(20000) } },
+    context,
+  );
+  expect(act).toHaveBeenCalledOnce();
+});
+
 test("invalid action budgets and embedded-control opt-ins fail registration", () => {
   for (const actionLimits of [
     { maxValueChars: 3999 },
@@ -304,5 +348,5 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
       },
       context.signal,
     ),
-  ).toThrow("frontend panel");
+  ).toThrow("require a panel");
 });

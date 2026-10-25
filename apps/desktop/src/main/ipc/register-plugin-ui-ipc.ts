@@ -268,8 +268,14 @@ export function registerPluginUiIpc(
             "Task workspace was released; this conversation cannot use its composer",
           );
       }
-      const workspacePath =
-        (await conversationWorkspace(projects, conversations, project.id, value.sessionId)).path;
+      const workspacePath = (
+        await conversationWorkspace(
+          projects,
+          conversations,
+          project.id,
+          value.sessionId,
+        )
+      ).path;
       const result = await plugins.composerCall(
         value.id,
         value.operation,
@@ -479,6 +485,9 @@ export function registerPluginUiIpc(
           "pal.sidebar.footer.action",
           "pal.settings.general.item",
           "pal.settings.theme.item",
+          "pal.conversation.welcome.hero",
+          "pal.conversation.welcome.context",
+          "pal.conversation.welcome.body",
           "pal.conversation.composer.dock",
           "pal.window.overlay",
         ].includes(contribution.slot);
@@ -517,7 +526,14 @@ export function registerPluginUiIpc(
       }
       const workspacePath = projectPanel
         ? await plugins.configurationDirectory(project.id, request.sessionId)
-        : (await conversationWorkspace(projects, conversations, project.id, request.sessionId || undefined)).path;
+        : (
+            await conversationWorkspace(
+              projects,
+              conversations,
+              project.id,
+              request.sessionId || undefined,
+            )
+          ).path;
       return {
         request: request as import("@pal/contracts").PluginUiRequest,
         context: {
@@ -581,7 +597,14 @@ export function registerPluginUiIpc(
         projectId: project.id,
         ...(!conversation.scheduledSource?.workspace?.released
           ? {
-              workspacePath: (await conversationWorkspace(projects, conversations, project.id, conversation.id)).path,
+              workspacePath: (
+                await conversationWorkspace(
+                  projects,
+                  conversations,
+                  project.id,
+                  conversation.id,
+                )
+              ).path,
             }
           : {}),
         runId: "user-interface",

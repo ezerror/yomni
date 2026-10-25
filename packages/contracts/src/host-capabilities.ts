@@ -3,6 +3,20 @@ import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "pal.conversations.executors": 1,
+  "pal.conversation.welcome": 1,
+  "pal.ui.form.extended": 1,
+  "pal.runs.delegate.roles": 1,
+  "pal.context.delegation": 1,
+  "pal.context.delegation.options": 1,
+  "pal.context.delegation.roles": 1,
+  "pal.context.delegation.spawn": 1,
+  "pal.context.delegation.list": 1,
+  "pal.context.delegation.wait": 1,
+  "pal.context.delegation.stop": 1,
+  "pal.extension.conversation.welcome.hero": 1,
+  "pal.extension.conversation.welcome.context": 1,
+  "pal.extension.conversation.welcome.body": 1,
   ...Object.fromEntries(
     FRONTEND_COMMAND_DEFINITIONS.map((definition) => [definition.id, 1]),
   ),
@@ -173,8 +187,7 @@ export function requiredHostCapabilities(
   if (manifest.lightweight) result["pal.plugin.lightweight"] = 1;
   if (manifest.frontends && manifest.consumes)
     result["pal.frontend.services"] = 1;
-  if (manifest.httpRoutes?.length)
-    result["pal.frontend.httpRoutes"] = 1;
+  if (manifest.httpRoutes?.length) result["pal.frontend.httpRoutes"] = 1;
   for (const name of manifest.extensions ?? [])
     result[`pal.extension.${name.slice(4)}`] = 1;
   const ownPermissions = new Set(
@@ -248,6 +261,7 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 > = {
   AgentPluginContext: ["pal.context"],
   PluginContext: ["pal.context"],
+  PluginDelegationApi: ["pal.context.delegation"],
   PluginDesktopWindowsApi: ["pal.context.desktopWindows"],
   "PublicInteractionsApi.toast": ["pal.toast"],
   "PublicInteractionsApi.message": ["pal.message"],

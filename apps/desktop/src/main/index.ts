@@ -82,6 +82,9 @@ import { conversationProviderSource } from "./plugins/embedded/conversations";
 import { projectsSource } from "./plugins/embedded/projects";
 import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
 import { toolPresentationSource } from "./plugins/embedded/tool-presentation";
+import { executorSource, EXECUTOR_OWNER } from "./plugins/embedded/executors";
+import { ExecutorCatalogService } from "./services/executor-catalog-service";
+import { EXECUTOR_SOURCE_SLOT } from "@pal/contracts";
 import { HistoryIndexClient } from "./infrastructure/history-index-client";
 import { ModelCatalogService } from "./services/model-catalog-service";
 import { ModelProfileService } from "./services/model-profile-service";
@@ -499,6 +502,7 @@ app.whenReady().then(async () => {
     {
       models,
       embeddedSources: [
+        executorSource(() => executorCatalog),
         conversationData.source,
         workspaceBindingsSource(workspaceBindings),
         toolPresentationSource,
@@ -627,6 +631,19 @@ app.whenReady().then(async () => {
     },
   );
   await market.initialize();
+  const executorCatalog = new ExecutorCatalogService({
+    sources: (context) =>
+      plugins.dataSlot(EXECUTOR_OWNER, EXECUTOR_SOURCE_SLOT, context),
+    invoke: (source, operation, input, context) =>
+      plugins.invokeDataSlot(
+        EXECUTOR_OWNER,
+        EXECUTOR_SOURCE_SLOT,
+        source,
+        operation,
+        input,
+        context,
+      ),
+  });
   await plugins.initialize(() => market.applyPending());
   startupMark("plugins-initialized");
   plugins.onUiChanged(() => {
@@ -1068,6 +1085,10 @@ app.whenReady().then(async () => {
       workspaceBindings.bind(projectId, sessionId, resource),
   });
   plugins.delegation = runs.delegation;
+  runs.resolveExecutor = (reference, context) =>
+    executorCatalog.resolve(reference, context);
+  runs.executorAvailable = (reference, context) =>
+    executorCatalog.available(reference, context);
   registerIpc(
     conversations,
     models,

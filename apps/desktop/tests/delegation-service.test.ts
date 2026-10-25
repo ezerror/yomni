@@ -149,6 +149,74 @@ async function harness() {
 const definition = { id: "explorer", name: "Explorer", prompt: "Investigate" };
 
 describe("host delegation", () => {
+  it("enforces frozen team membership and keeps primary interactions separate from child authority", async () => {
+    const h = await harness();
+    const execution = await h.service.resolveExecution(
+      { ...definition, tools: "inherit" },
+      selection,
+      h.context,
+      undefined,
+      true,
+    );
+    expect(execution.toolIds).toEqual(["read", "write", "spawn", "ask"]);
+    const members = [
+      { ...definition, prompt: "Saved instructions", tools: ["read"] },
+    ];
+    h.values.set(h.parent.id, {
+      ...h.values.get(h.parent.id)!,
+      executionBinding: {
+        reference: { source: "any.source", id: "team" },
+        owner: "plugin",
+        name: "Team",
+        kind: "team",
+        revision: "1",
+        execution,
+        members,
+      },
+    });
+    expect(await h.api.roles!(h.context)).toEqual(members);
+    await expect(
+      h.api.spawn(h.context, { ...definition, id: "unconfigured" }, "task"),
+    ).rejects.toThrow("团队成员");
+    const child = await h.api.spawn(
+      h.context,
+      { ...definition, prompt: "Override instructions", tools: "inherit" },
+      "task",
+    );
+    expect(h.values.get(child.id)?.delegateExecution).toMatchObject({
+      prompt: "Saved instructions",
+      toolIds: ["read"],
+    });
+    expect(
+      h.service
+        .scopedExecutor(execution, h.context, false, true)
+        .definitions()
+        .map((tool) => tool.id),
+    ).toContain("ask");
+    expect(
+      h.service
+        .scopedExecutor(execution, h.context)
+        .definitions()
+        .map((tool) => tool.id),
+    ).not.toContain("spawn");
+  });
+
+  it("cancels a bound primary when its public source disappears", async () => {
+    const h = await harness();
+    let sourceAvailable = true;
+    h.service.trackExecutor(
+      "provider",
+      "project",
+      h.parent.id,
+      () => sourceAvailable,
+    );
+    h.service.stopUnavailable();
+    expect(h.controller.signal.aborted).toBe(false);
+    sourceAvailable = false;
+    h.service.stopUnavailable();
+    expect(h.controller.signal.aborted).toBe(true);
+  });
+
   it("recovers interrupted child runs while retaining their identity and execution snapshot", async () => {
     const h = await harness();
     const child = await h.api.spawn(

@@ -1,0 +1,75 @@
+import type {
+  ConversationExecutionBinding,
+  ConversationExecutorDefinition,
+  ConversationExecutorRef,
+  StartRunInput,
+  ToolContext,
+} from "@pal/contracts";
+import type { DelegationService } from "./delegation-service";
+export type ResolveConversationExecutor = (
+  reference: ConversationExecutorRef,
+  context: ToolContext,
+) => Promise<{ owner: string; definition: ConversationExecutorDefinition }>;
+
+export async function prepareConversationExecution(
+  input: StartRunInput,
+  stored: ConversationExecutionBinding | undefined,
+  resolve: ResolveConversationExecutor | undefined,
+  delegation: Pick<DelegationService, "resolveExecution">,
+  context: ToolContext,
+): Promise<ConversationExecutionBinding | undefined> {
+  if (stored) {
+    if (
+      input.executor &&
+      (input.executor.source !== stored.reference.source ||
+        input.executor.id !== stored.reference.id)
+    )
+      throw new Error("当前会话已绑定智能体，请新建会话后切换");
+    return stored;
+  }
+  if (!input.executor) return undefined;
+  if (!resolve) throw new Error("智能体目录暂不可用，请稍后重试");
+  const { owner, definition } = await resolve(input.executor, context);
+  if (definition.kind === "default") return undefined;
+  if (!definition.role) throw new Error("智能体配置缺少工作指令，请检查配置");
+  try {
+    const execution = await delegation.resolveExecution(
+      definition.role,
+      input.selection,
+      context,
+      undefined,
+      true,
+    );
+    const members = await Promise.all(
+      (definition.members ?? []).map(async (member) => {
+        const effective = await delegation.resolveExecution(
+          member,
+          execution.selection,
+          context,
+        );
+        return {
+          ...member,
+          tools: effective.toolIds,
+          selection: effective.selection,
+          limits: effective.limits,
+        };
+      }),
+    );
+    context.signal.throwIfAborted();
+    return {
+      reference: { ...input.executor },
+      owner,
+      name: definition.name,
+      kind: definition.kind,
+      revision: definition.revision,
+      execution,
+      members,
+    };
+  } catch (error) {
+    context.signal.throwIfAborted();
+    console.warn("Executor policy preparation failed", error);
+    throw new Error(
+      "无法启动此智能体，请检查配置的模型和工具；当前仅支持由宿主运行的 API 模型",
+    );
+  }
+}

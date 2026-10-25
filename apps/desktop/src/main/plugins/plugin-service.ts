@@ -1,3 +1,4 @@
+import { delegationContext } from "./plugin-delegation-context";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerConnectionTaskCommands } from "../connections/connection-task-commands";
 import { registerResourceCommands } from "./commands/resource-commands";
@@ -362,6 +363,64 @@ export class PluginService {
   private origins = new Map<string, "bundled" | "installed">();
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
+  }
+  /** Domain providers consume declared data slots through the same admission rules as UI mounts. */
+  dataSlot(
+    owner: string,
+    slot: string,
+    context: import("@pal/contracts").ToolContext,
+  ) {
+    return this.runtime.slots
+      .resolve(
+        owner,
+        slot,
+        { projectId: context.projectId },
+        context.projectId ?? "",
+      )
+      .matches.map((match) => ({
+        id: match.contribution.id,
+        owner: match.owner,
+        content: match.contribution.content,
+      }));
+  }
+  async invokeDataSlot(
+    owner: string,
+    slot: string,
+    source: string,
+    operation: string,
+    input: unknown,
+    context: import("@pal/contracts").ToolContext,
+  ) {
+    const match = this.runtime.slots
+      .resolve(
+        owner,
+        slot,
+        { projectId: context.projectId },
+        context.projectId ?? "",
+      )
+      .matches.find((entry) => entry.contribution.id === source);
+    const command = match?.contribution.content[operation];
+    if (
+      !match ||
+      typeof command !== "string" ||
+      !match.contribution.commands?.includes(command)
+    )
+      throw new Error("Extension operation unavailable");
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.commands.executeBound(
+        match.owner,
+        command,
+        input,
+        context,
+        {
+          id: slot,
+          ...(context.projectId ? { projectId: context.projectId } : {}),
+          sessionId: context.sessionId,
+          locale: "zh-CN",
+        },
+        match.contribution.commands!,
+      ),
+    );
   }
   private bundledSources = new Map<string, PluginSource>();
   private readonly grants: GrantLedger;
@@ -1176,6 +1235,11 @@ export class PluginService {
           : []),
         {
           context: (entry) => ({
+            delegation: delegationContext(
+              () => this.delegation,
+              entry.source.manifest.id,
+              entry.controller!.signal,
+            ),
             command: backendCommandClient({
               owner: entry.source.manifest.id,
               activation: entry.controller!.signal,

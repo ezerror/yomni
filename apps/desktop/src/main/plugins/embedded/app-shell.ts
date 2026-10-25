@@ -1,5 +1,7 @@
 import type { PluginSource } from "@pal/plugin-host";
 import type { PluginService } from "../plugin-service";
+import { EXECUTOR_READ } from "./executors";
+import { EXECUTOR_CATALOG_CONTRACT } from "@pal/contracts";
 import {
   CONVERSATION_READ,
   CONVERSATION_WRITE,
@@ -22,12 +24,14 @@ export function appShellSource(
       activationScope: "global",
       declarations: {},
       permissions: [
+        EXECUTOR_READ,
         "pal.app-projects.read",
         "pal.app-projects.write",
         CONVERSATION_READ,
         CONVERSATION_WRITE,
       ],
       consumes: {
+        executors: { ...EXECUTOR_CATALOG_CONTRACT, autoBind: true },
         projects: {
           contract: "pal.projects.catalog",
           apiVersion: 1,

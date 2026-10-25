@@ -22,6 +22,9 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  executors: {
+    list: (projectId) => ipcRenderer.invoke("executors:list", { projectId }),
+  },
   browserGuests: {
     attach: (id, contents) =>
       ipcRenderer.invoke("browser:guest-attach", { id, contents }),

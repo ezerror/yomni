@@ -15,9 +15,13 @@ const executionSchema = z
       .optional(),
   })
   .strict();
+const executorSchema = z
+  .object({ source: z.string().min(1).max(120), id: z.string().min(1).max(64) })
+  .strict();
 export type ComposerSkill = { id: string; name: string };
 export const composerSkillMarker = "\uFFFC";
 export type ComposerDraft = {
+  executor?: z.infer<typeof executorSchema> | undefined;
   input: string;
   attachments: readonly Attachment[];
   references?: readonly ComposerContextReference[];
@@ -252,6 +256,9 @@ export function readComposerDraft(key: string): ComposerDraft {
       Array.isArray(value.attachments)
     ) {
       draft = {
+        ...(executorSchema.safeParse(value.executor).success
+          ? { executor: executorSchema.parse(value.executor) }
+          : {}),
         ...(executionSchema.safeParse(value.execution).success
           ? { execution: executionSchema.parse(value.execution) }
           : {}),
@@ -306,6 +313,7 @@ export function updateComposerDraft(
   if (patch.execution !== undefined)
     patch = { ...patch, execution: executionSchema.parse(patch.execution) };
   const next = { ...readComposerDraft(key), ...patch };
+  if (next.executor) executorSchema.parse(next.executor);
   cache.set(key, next);
   listeners.get(key)?.forEach((listener) => listener());
   try {
@@ -314,7 +322,8 @@ export function updateComposerDraft(
       !next.attachments.length &&
       !next.references?.length &&
       !next.skill &&
-      !next.execution
+      !next.execution &&
+      !next.executor
     )
       localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(next));

@@ -45,6 +45,7 @@ export * from "./connections";
 export * from "./composer";
 export * from "./plugin-scheduling";
 export * from "./plugin-delegation";
+export * from "./conversation-executors";
 export * from "./plugin-database";
 export * from "./notifications";
 export * from "./network-proxy";

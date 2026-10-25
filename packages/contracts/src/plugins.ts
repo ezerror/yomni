@@ -59,6 +59,9 @@ export interface PluginManifest {
   readonly extensions?: readonly (
     | "pal.ui.panel"
     | "pal.ui.workbench"
+    | "pal.conversation.welcome.hero"
+    | "pal.conversation.welcome.context"
+    | "pal.conversation.welcome.body"
     | "pal.conversation.before-composer"
     | "pal.conversation.header"
     | "pal.conversation.composer"
@@ -437,8 +440,9 @@ export interface PluginCommandContribution {
     readonly locales?: import("./localization").MetadataLocales;
   };
   /** Resolve current menu text from plugin state when the host lists commands. */
-  readonly resolveAccountMenu?: (context: { readonly projectId: string }) =>
-    NonNullable<PluginCommandContribution["accountMenu"]>;
+  readonly resolveAccountMenu?: (context: {
+    readonly projectId: string;
+  }) => NonNullable<PluginCommandContribution["accountMenu"]>;
   /** Must be prefixed by the owning plugin id and a dot. */
   readonly id: string;
   readonly title: string;
@@ -598,6 +602,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Host-managed children; requires declared pal.runs.delegate and an active owning tool call. */
+  readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
   /** Host-owned model catalog and revocable background transport. */
   readonly models?: import("./plugin-models").PluginBackgroundModelsApi;
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;

@@ -1,3 +1,4 @@
+import { prepareConversationExecution } from "./conversation-execution";
 import type { AgentRuntimeFactory } from "@pal/contracts";
 import { randomUUID } from "node:crypto";
 import type { RunAttachmentPort } from "./run-attachment-port";
@@ -42,6 +43,11 @@ export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
 export class RunService {
+  resolveExecutor?: import("./conversation-execution").ResolveConversationExecutor;
+  executorAvailable?: (
+    reference: import("@pal/contracts").ConversationExecutorRef,
+    context: import("@pal/contracts").ToolContext,
+  ) => boolean;
   private updatingApplication = false;
   async hasUnsettledWork(): Promise<boolean> {
     return (
@@ -644,6 +650,18 @@ export class RunService {
       this.live,
       this.workspacePath,
       this.canStartScheduledRole,
+      {
+        prepare: (input, stored, context) =>
+          prepareConversationExecution(
+            input,
+            stored,
+            this.resolveExecutor,
+            this.delegation,
+            context,
+          ),
+        available: (binding, context) =>
+          this.executorAvailable?.(binding.reference, context) ?? false,
+      },
     );
     this.terminal = new RunTerminalCommitter(this.checkpoints, this.events);
     this.observations = new RunObservationService(
@@ -698,7 +716,13 @@ export class RunService {
     if (!token)
       throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
-      const current = await this.conversations.get(input.sessionId);
+      // Capture the requested root before configuration/storage awaits can change it.
+      const workspacePath =
+        input.workspacePath ??
+        (await this.workspacePath(input.projectId, input.sessionId));
+      const current = this.workspacePreparation
+        ? await this.conversations.get(input.sessionId)
+        : null;
       if (
         this.workspacePreparation &&
         current &&
@@ -711,10 +735,6 @@ export class RunService {
         !input.contextMode &&
         !input.workspaceGuard
       ) {
-        const workspacePath = await this.workspacePath(
-          input.projectId,
-          input.sessionId,
-        );
         const context: import("@pal/contracts").ToolContext = {
           projectId: input.projectId,
           sessionId: input.sessionId,
@@ -731,7 +751,11 @@ export class RunService {
             context,
           );
       }
-      const started = await this.startReserved(input, undefined, token);
+      const started = await this.startReserved(
+        { ...input, ...(workspacePath ? { workspacePath } : {}) },
+        undefined,
+        token,
+      );
       recordRunStartTiming({
         phase: "host.start.accepted",
         sessionId: input.sessionId,
@@ -1001,6 +1025,8 @@ export class RunService {
     this.assertNotUpdating();
     const prepareAt = performance.now();
     const {
+      input: preparedInput,
+      executionBinding: binding,
       runId,
       controller,
       messages,
@@ -1016,12 +1042,26 @@ export class RunService {
       authorize,
       runIdOverride,
     );
+    input = preparedInput;
     recordRunStartTiming({
       phase: "host.prepare.complete",
       sessionId: input.sessionId,
       runId,
       elapsedMs: Math.round(performance.now() - prepareAt),
     });
+    if (binding)
+      this.delegation.trackExecutor(
+        binding.owner,
+        input.projectId,
+        input.sessionId,
+        () =>
+          this.executorAvailable?.(binding.reference, {
+            projectId: input.projectId,
+            sessionId: input.sessionId,
+            runId,
+            signal: controller.signal,
+          }) ?? false,
+      );
     if (independentSource)
       this.delegation.trackIndependent(
         independentSource.owner,

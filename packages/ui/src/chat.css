@@ -1,4 +1,18 @@
 /* Shared chat surfaces. Samples supply data and assets, not alternative geometry. */
+.mu-conversation-welcome{min-width:0;gap:0;padding:24px 16px;box-sizing:border-box}
+.mu-chat-empty.mu-conversation-welcome h2{font-size:22px;font-weight:550;letter-spacing:-.02em}
+.mu-welcome-context{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px;margin-top:12px;color:var(--mu-muted);font-size:18px;line-height:1.6}
+.mu-inline-choice{background:transparent!important;border:0!important;border-radius:4px!important;display:inline-flex!important;align-items:center;gap:3px;min-width:0!important;min-height:28px!important;padding:0 3px!important;color:var(--mu-ink)!important;font:inherit!important;box-shadow:none!important}
+.mu-inline-choice>span{overflow:hidden;max-width:200px;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--mu-line);text-underline-offset:5px}
+.mu-inline-choice-popover{width:max-content;min-width:210px;max-width:min(320px,calc(100vw - 24px))}
+.mu-inline-choice-popover .mu-menu-panel{max-height:340px;overflow:auto}
+.mu-inline-choice-group{padding:8px 10px 3px;color:var(--mu-muted);font-size:11px}
+.mu-inline-choice-actions{border-top:1px solid var(--mu-line);margin-top:5px;padding-top:4px}
+.mu-inline-choice-error{margin:6px 10px;color:var(--mu-muted);font-size:12px;max-width:260px}
+.mu-welcome-body{width:100%;max-width:720px;margin-top:24px}
+.mu-welcome-body:empty{display:none}
+@media(pointer:coarse){.mu-inline-choice{min-height:44px!important}}
+@media(max-width:640px){.mu-welcome-context{font-size:16px}.mu-inline-choice>span{max-width:140px}}
 .mu-chat-topbar-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .mu-chat-app{display:flex;container-type:inline-size;min-height:560px;height:720px;padding:var(--mu-chat-outer-spacing,8px);gap:var(--mu-chat-panel-gap,12px);background:var(--mu-soft);box-sizing:border-box}
 .mu-chat-app-sidebar{flex:none;width:var(--mu-chat-sidebar-width,256px);min-width:0;overflow:hidden;border:1px solid var(--mu-line);border-radius:var(--mu-chat-panel-radius,18px);background:var(--mu-page)}

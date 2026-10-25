@@ -24,7 +24,7 @@ export interface DelegationSource {
   readonly agentId: string;
   readonly agentName: string;
 }
-/** Host-resolved immutable execution snapshot, persisted only on the child. */
+/** Host-resolved immutable policy, persisted on a child or inside a primary execution binding. */
 export interface DelegateExecution {
   /** Host-bound display metadata; absent on older task conversations. */
   readonly roleName?: string;
@@ -53,6 +53,8 @@ export interface DelegationSnapshot {
   readonly error?: string;
 }
 export interface PluginDelegationApi {
+  /** Effective team members captured when this conversation began. */
+  roles?(context: ToolContext): Promise<readonly DelegateDefinition[]>;
   /** Settings metadata only; credentials and model endpoint details are excluded. */
   options?(projectId?: string): Promise<{
     tools: readonly { id: string; title: string }[];

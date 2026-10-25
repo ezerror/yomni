@@ -10,6 +10,13 @@ export {
 } from "./model-schemas";
 
 export const startRunSchema = z.object({
+  executor: z
+    .object({
+      source: z.string().min(1).max(120),
+      id: z.string().min(1).max(64),
+    })
+    .strict()
+    .optional(),
   workspacePath: z.string().min(1).max(4096).optional(),
   workspaceGuard: z.enum(["ask", "allow"]).optional(),
   executionMode: z.enum(["default", "plan", "goal"]).optional(),

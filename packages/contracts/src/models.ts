@@ -8,7 +8,12 @@ import type {
 
 export type ModelProtocol = "openai-chat" | "anthropic-messages";
 export type ReasoningEffort =
-  "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  | "none"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh";
 
 export interface ModelRuntimeBudget {
   /** Explicit provider-documented combined input/output window; never inferred from ID. */
@@ -79,6 +84,9 @@ export interface ModelSelection {
 }
 
 export interface StartRunInput {
+  readonly executor?:
+    | import("./conversation-executors").ConversationExecutorRef
+    | undefined;
   /** User-selected behavior for this turn. Persisted with the initiating message. */
   readonly executionMode?: "default" | "plan" | "goal" | undefined;
   /** Host-selected override for a plugin-owned canvas run. */

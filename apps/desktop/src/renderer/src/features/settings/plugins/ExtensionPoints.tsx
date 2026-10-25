@@ -38,10 +38,33 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       "输入框下方",
       "Below chat input",
     ],
-    "pal.sidebar.footer.action": [PanelRight, "侧栏底部动作", "Sidebar footer action"],
-    "pal.settings.general.item": [Settings, "通用设置行", "General settings item"],
+    "pal.sidebar.footer.action": [
+      PanelRight,
+      "侧栏底部动作",
+      "Sidebar footer action",
+    ],
+    "pal.settings.general.item": [
+      Settings,
+      "通用设置行",
+      "General settings item",
+    ],
     "pal.settings.theme.item": [Settings, "主题设置行", "Theme settings item"],
     "pal.window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
+    "pal.conversation.welcome.hero": [
+      LayoutTemplate,
+      "欢迎页图案",
+      "Welcome hero",
+    ],
+    "pal.conversation.welcome.context": [
+      LayoutTemplate,
+      "欢迎页上下文",
+      "Welcome context",
+    ],
+    "pal.conversation.welcome.body": [
+      LayoutTemplate,
+      "欢迎页内容",
+      "Welcome body",
+    ],
     "pal.conversation.header": [PanelTop, "顶栏右侧", "Header actions"],
     "pal.conversation.before-composer": [
       PanelTop,

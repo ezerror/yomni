@@ -1,0 +1,55 @@
+import type {
+  DelegateDefinition,
+  DelegateExecution,
+} from "./plugin-delegation";
+
+/** A provider-owned definition, resolved again at the first-message commit boundary. */
+export interface ConversationExecutorRef {
+  readonly source: string;
+  readonly id: string;
+}
+export interface ConversationExecutorItem {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly kind: "default" | "agent" | "team";
+}
+export interface ConversationExecutorDefinition
+  extends ConversationExecutorItem {
+  readonly revision: string;
+  readonly role?: DelegateDefinition | undefined;
+  readonly members?: readonly DelegateDefinition[] | undefined;
+}
+export interface ConversationExecutorCatalog {
+  readonly items: readonly (ConversationExecutorItem & {
+    readonly reference: ConversationExecutorRef;
+  })[];
+  readonly managers: readonly {
+    readonly source: string;
+    readonly title: string;
+    readonly panelId: string;
+  }[];
+  readonly unavailable: readonly string[];
+}
+/** Host-resolved policy, committed with the first user message and retained on follow-ups. */
+export interface ConversationExecutionBinding {
+  readonly reference: ConversationExecutorRef;
+  readonly owner: string;
+  readonly name: string;
+  readonly kind: "agent" | "team";
+  readonly revision: string;
+  readonly execution: DelegateExecution;
+  readonly members: readonly (DelegateDefinition & {
+    readonly tools: readonly string[];
+  })[];
+}
+export const EXECUTOR_CATALOG_CONTRACT = {
+  contract: "pal.conversations.executors",
+  apiVersion: 1,
+} as const;
+export const EXECUTOR_SOURCE_SLOT = "pal.app-executors.sources";
+export const WELCOME_SLOTS = [
+  "pal.conversation.welcome.hero",
+  "pal.conversation.welcome.context",
+  "pal.conversation.welcome.body",
+] as const;

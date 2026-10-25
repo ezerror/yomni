@@ -15,6 +15,7 @@ export * from "./settings-workspace.js";
 export * from "./usage-charts.js";
 export * from "./charts.js";
 export * from "./chat.js";
+export * from "./conversation-welcome.js";
 export * from "./panel-dock.js";
 export * from "./capsule-toolbar.js";
 export * from "./agent-result-link.js";
@@ -47,6 +48,25 @@ export * from "./agent-file-change.js";
 export * from "./line-diff.js";
 export * from "./tooltip.js";
 export * from "./message-scroller.js";
-export { NotificationCard, NotificationStack, NotificationBanner, NotificationActions, NotificationActionButton, NotificationOptions, NotificationInputField, NotificationProgress, NotificationForm, type NotificationCardProps, type NotificationActionButtonProps, type NotificationFormProps } from "./notifications.js";
+export {
+  NotificationCard,
+  NotificationStack,
+  NotificationBanner,
+  NotificationActions,
+  NotificationActionButton,
+  NotificationOptions,
+  NotificationInputField,
+  NotificationProgress,
+  NotificationForm,
+  type NotificationCardProps,
+  type NotificationActionButtonProps,
+  type NotificationFormProps,
+} from "./notifications.js";
 
-export { Progress, TaskCard, TaskList, type ProgressProps, type TaskCardData } from "./tasks.js";
+export {
+  Progress,
+  TaskCard,
+  TaskList,
+  type ProgressProps,
+  type TaskCardData,
+} from "./tasks.js";

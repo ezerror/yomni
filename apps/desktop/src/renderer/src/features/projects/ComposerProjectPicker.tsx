@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus, X, Search } from "@pal/ui/icons";
-import { PopoverMorph, MenuSurface } from "@pal/ui";
+import { Check, Folder, Plus, X, Search } from "@pal/ui/icons";
+import { InlineChoiceTrigger, PopoverMorph, MenuSurface } from "@pal/ui";
 import type { ProjectSnapshot } from "@pal/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
@@ -30,26 +30,20 @@ export function ComposerProjectPicker({
   const independent = snapshot.activeId === "independent";
   return (
     <div className="composer-project-picker">
-      <button
-        ref={trigger}
-        type="button"
-        className="composer-project-trigger"
+      <InlineChoiceTrigger
+        buttonRef={trigger}
         disabled={busy}
-        aria-label={t("project.conversationLocation")}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        label={t("project.conversationLocation")}
+        popup="dialog"
+        open={open}
+        onOpenChange={setOpen}
       >
-        <Folder size={16} />
-        <span>
-          {independent
-            ? t("project.choose")
-            : active
-              ? projectLabel(active, t)
-              : t("project.choose")}
-        </span>
-        <ChevronDown size={14} />
-      </button>
+        {independent
+          ? t("project.choose")
+          : active
+            ? projectLabel(active, t)
+            : t("project.choose")}
+      </InlineChoiceTrigger>
       <PopoverMorph
         open={open}
         onOpenChange={setOpen}

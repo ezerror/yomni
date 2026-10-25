@@ -236,12 +236,12 @@ const node: z.ZodType<unknown> = z.lazy(() =>
     z
       .object({
         type: z.literal("form"),
-        initialValue: z.string().max(4000).optional(),
+        initialValue: z.string().max(32000).optional(),
         context: z.string().max(2000).optional(),
         label: text,
         placeholder: text,
         action: text,
-        maxLength: z.number().int().min(1).max(4000),
+        maxLength: z.number().int().min(1).max(32000),
         multiline: z.boolean().optional(),
         submitIcon: z.enum(["plus", "send"]).optional(),
       })
@@ -263,7 +263,7 @@ const node: z.ZodType<unknown> = z.lazy(() =>
               .strict(),
           )
           .min(1)
-          .max(100),
+          .max(500),
       })
       .strict()
       .refine(
@@ -510,6 +510,7 @@ export class UiRegistry {
     }
     if (contribution.actionLimits !== undefined) {
       if (
+        contribution.slot !== "pal.ui.panel" &&
         !(
           contribution.frontend &&
           ["pal.ui.workbench", "pal.ui.panel"].includes(contribution.slot)
@@ -524,7 +525,7 @@ export class UiRegistry {
         )
       )
         throw new Error(
-          "Extended action limits require a plugin frontend panel or workbench, or a trusted tool/inline renderer",
+          "Extended action limits require a panel, frontend workbench or trusted tool/inline renderer",
         );
       const limits = z
         .object({
@@ -565,6 +566,9 @@ export class UiRegistry {
         "pal.sidebar.footer.action",
         "pal.settings.general.item",
         "pal.settings.theme.item",
+        "pal.conversation.welcome.hero",
+        "pal.conversation.welcome.context",
+        "pal.conversation.welcome.body",
         "pal.composer.environment",
         "pal.conversation.stage",
         "pal.window.overlay",

@@ -18,6 +18,7 @@ import type { ModelProfileService } from "./model-profile-service";
 import { randomUUID } from "node:crypto";
 
 interface Child {
+  readonly sourceAvailable?: () => boolean;
   readonly background: boolean;
   readonly id: SessionId;
   readonly owner: string;
@@ -56,6 +57,18 @@ export class DelegationService {
 
   api(owner: string, lifetime: AbortSignal): PluginDelegationApi {
     return {
+      roles: async (context) => {
+        context = {
+          ...context,
+          signal: AbortSignal.any([context.signal, lifetime]),
+        };
+        await this.authorize(owner, context);
+        const conversation = await this.conversations.get(
+          context.sessionId as SessionId,
+        );
+        const binding = conversation?.executionBinding;
+        return binding?.owner === owner ? structuredClone(binding.members) : [];
+      },
       options: async (projectId) => {
         lifetime.throwIfAborted();
         if (!this.available(owner, projectId ?? ""))
@@ -207,6 +220,17 @@ export class DelegationService {
       .then(async () => {
         lifetime.throwIfAborted();
         const parent = await this.authorize(owner, context);
+        const binding = (await this.conversations.get(parent.sessionId))
+          ?.executionBinding;
+        if (binding) {
+          const member =
+            binding.owner === owner
+              ? binding.members.find((value) => value.id === definition.id)
+              : undefined;
+          if (!member)
+            throw new Error("当前智能体未配置此团队成员，请在新会话中选择团队");
+          definition = { ...member, mode: definition.mode ?? "background" };
+        }
         if (
           !definition ||
           !/^[a-zA-Z0-9_-]{1,64}$/.test(definition.id) ||
@@ -359,6 +383,7 @@ export class DelegationService {
     fallback: import("@pal/contracts").ModelSelection,
     context: ToolContext,
     workflow?: { owner: string; tools?: readonly string[] },
+    primary = false,
   ): Promise<DelegateExecution> {
     const definition = structuredClone(input);
     if (
@@ -397,10 +422,11 @@ export class DelegationService {
       .definitions(context)
       .filter(
         (tool) =>
-          (workflow || tool.executionKind !== "interaction") &&
-          !tool.requiredPermissions.some((permission) =>
-            forbiddenPermissions.has(permission),
-          ),
+          (primary || workflow || tool.executionKind !== "interaction") &&
+          (primary ||
+            !tool.requiredPermissions.some((permission) =>
+              forbiddenPermissions.has(permission),
+            )),
       );
     const requested = definition.tools;
     if (
@@ -473,6 +499,20 @@ export class DelegationService {
     };
   }
 
+  trackExecutor(
+    owner: string,
+    projectId: string,
+    sessionId: SessionId,
+    sourceAvailable: () => boolean,
+  ): void {
+    this.children.set(sessionId, {
+      id: sessionId,
+      owner,
+      projectId,
+      background: false,
+      sourceAvailable,
+    });
+  }
   trackIndependent(
     owner: string,
     projectId: string,
@@ -634,6 +674,7 @@ export class DelegationService {
     execution: DelegateExecution,
     context: ToolContext,
     independent = false,
+    primary = false,
   ): AgentToolExecutor {
     if (!this.executor) throw new Error("Subagent tool host unavailable");
     const base = this.executor;
@@ -651,10 +692,13 @@ export class DelegationService {
             );
             return (
               (allowed.has(tool.id) || tool.id === "tool_result_read") &&
-              (independent || tool.executionKind !== "interaction") &&
-              !tool.requiredPermissions.some((permission) =>
-                forbiddenPermissions.has(permission),
-              ) &&
+              (primary ||
+                independent ||
+                tool.executionKind !== "interaction") &&
+              (primary ||
+                !tool.requiredPermissions.some((permission) =>
+                  forbiddenPermissions.has(permission),
+                )) &&
               (!workflow ||
                 (workflow.owner
                   ? base.ownsTool(workflow.owner, tool.id)
@@ -695,9 +739,11 @@ export class DelegationService {
     for (const child of this.children.values())
       if (
         !(
-          child.parentRunId === undefined
-            ? this.independentAvailable
-            : this.available
+          child.sourceAvailable
+            ? () => child.sourceAvailable!()
+            : child.parentRunId === undefined
+              ? this.independentAvailable
+              : this.available
         )(child.owner, child.projectId)
       )
         this.runs.cancelSession(child.id);

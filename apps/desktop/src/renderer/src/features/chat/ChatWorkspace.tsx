@@ -1,3 +1,4 @@
+import { ConversationWelcome } from "./ConversationWelcome";
 import { useStableEvent } from "./useStableEvent";
 import { conversationModel, saveConversationModel } from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
@@ -26,7 +27,6 @@ import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references"
 import { nativeDetailTurn } from "./native-detail-turn";
 import {
   ChatComposerDock,
-  ChatEmptyState,
   ChatMessageList,
   MessageScroller,
   ChatTopbar,
@@ -114,7 +114,8 @@ interface Props {
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
-    import("@pal/contracts").PluginUiDescriptor | undefined;
+    | import("@pal/contracts").PluginUiDescriptor
+    | undefined;
   readonly workbenchBusy?: boolean;
   readonly onOpenConversation: (
     id: import("@pal/contracts").SessionId,
@@ -134,7 +135,8 @@ interface Props {
   readonly projectId: string;
   readonly projectSelector?: React.ReactNode;
   readonly sourceTarget?:
-    { sessionId: string; messageId: string; key: number } | undefined;
+    | { sessionId: string; messageId: string; key: number }
+    | undefined;
   readonly streams: Record<string, StreamState>;
   readonly selection: ModelSelection;
   readonly onSelection: (value: ModelSelection) => void;
@@ -490,7 +492,9 @@ export function ChatWorkspace({
     workbenchView ??
     conversationViews.find((item) => item.id === conversationViewId);
   const canvasOnly = workbenchView?.conversationView?.canvasOnly === true;
-  const roleExecution = conversation?.delegateExecution;
+  const roleExecution =
+    conversation?.executionBinding?.execution ??
+    conversation?.delegateExecution;
   const selection =
     !activeComposerDraft && roleExecution
       ? roleExecution.selection
@@ -511,39 +515,46 @@ export function ChatWorkspace({
   }, [advancedModeAvailable]);
   const nativeRoleTask =
     !!roleExecution &&
-    !conversation.delegationSource &&
-    conversation.scheduledSource?.conversationMode === "native";
+    !conversation?.delegationSource &&
+    conversation?.scheduledSource?.conversationMode === "native";
   const roleName = roleExecution?.roleName?.trim();
   const sourceLabel = nativeRoleTask
     ? roleName
       ? t("conversation.roleTaskSourceNamed", { name: roleName })
       : t("conversation.roleTaskSource")
     : t("conversation.scheduledSource");
-  const sourceBadge = conversation?.scheduledSource && (
-    <button
-      type="button"
-      className={`scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`}
-      title={sourceLabel}
-      onClick={() => {
-        const header = descriptors.find(
-          (item) =>
-            item.id === conversation.scheduledSource!.workbenchId &&
-            item.owner === conversation.scheduledSource!.owner &&
-            item.slot === "pal.conversation.header",
-        );
-        if (header) openPluginUi(header.id);
-        else onOpenScheduledTask(conversation.scheduledSource!);
-      }}
-    >
-      {nativeRoleTask ? <UserRound size={12} /> : <Clock size={12} />}
-      <span>{sourceLabel}</span>
-    </button>
+  const sourceBadge = conversation?.executionBinding ? (
+    <span className="scheduled-conversation-badge role-task-conversation-badge">
+      <UserRound size={12} />
+      <span>{conversation.executionBinding.name}</span>
+    </span>
+  ) : (
+    conversation?.scheduledSource && (
+      <button
+        type="button"
+        className={`scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`}
+        title={sourceLabel}
+        onClick={() => {
+          const header = descriptors.find(
+            (item) =>
+              item.id === conversation.scheduledSource!.workbenchId &&
+              item.owner === conversation.scheduledSource!.owner &&
+              item.slot === "pal.conversation.header",
+          );
+          if (header) openPluginUi(header.id);
+          else onOpenScheduledTask(conversation.scheduledSource!);
+        }}
+      >
+        {nativeRoleTask ? <UserRound size={12} /> : <Clock size={12} />}
+        <span>{sourceLabel}</span>
+      </button>
+    )
   );
   const taskSource =
     roleExecution &&
-    !conversation.delegationSource &&
-    conversation.scheduledSource?.conversationMode !== "native"
-      ? conversation.scheduledSource
+    !conversation?.delegationSource &&
+    conversation?.scheduledSource?.conversationMode !== "native"
+      ? conversation?.scheduledSource
       : undefined;
   const taskFrontend =
     taskSource &&
@@ -1391,9 +1402,7 @@ export function ChatWorkspace({
       active.workspaceKey !== scope.workspaceKey
     )
       return;
-    await onOpenConversation(
-      sessionId as import("@pal/contracts").SessionId,
-    );
+    await onOpenConversation(sessionId as import("@pal/contracts").SessionId);
     setDetailOpen(true);
     setFocusedNativeMessage("");
   }
@@ -2800,11 +2809,20 @@ export function ChatWorkspace({
                     />
                   )}
                 {!centered && !conversation?.messages.length && !running && (
-                  <ChatEmptyState
+                  <ConversationWelcome
                     className="empty-state"
                     icon={<AppMark />}
                     title={t("conversation.emptyTitle")}
-                    description={t("conversation.emptyDescription")}
+                    projectId={projectId}
+                    sessionId={conversation?.id}
+                    draftGeneration={draftGeneration}
+                    executorEnabled={
+                      !workbenchView &&
+                      !activeComposerDraft &&
+                      !conversation?.executionBinding
+                    }
+                    projectSelector={projectSelector}
+                    disabled={pending || running}
                   />
                 )}
                 <ConversationMessages
@@ -3028,19 +3046,25 @@ export function ChatWorkspace({
             )}
             {(centered || nativeEmpty) && (
               <>
-                <ChatEmptyState
+                <ConversationWelcome
                   className="empty-state"
                   icon={<AppMark />}
                   title={t("conversation.emptyTitle")}
-                  description={t("conversation.emptyDescription")}
+                  projectId={projectId}
+                  sessionId={conversation?.id}
+                  draftGeneration={draftGeneration}
+                  executorEnabled={
+                    !workbenchView &&
+                    !activeComposerDraft &&
+                    !conversation?.executionBinding
+                  }
+                  projectSelector={projectSelector}
+                  disabled={pending || running}
                 />
               </>
             )}
             {!workbenchView && !conversation && (
               <div className="composer-project-bar">
-                <div className="composer-project-bar-project">
-                  {projectSelector}
-                </div>
                 <ComposerEnvironment
                   projectId={projectId}
                   disabled={running || pending}

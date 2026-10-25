@@ -133,6 +133,19 @@ export function registerIpc(
     "changeQueuedInput",
   );
   conversationCall("conversations:search", "conversations", "search");
+  ipcMain.handle("executors:list", (event, input: unknown) =>
+    hostIpcResult(() => {
+      if (
+        !BrowserWindow.fromWebContents(event.sender) ||
+        event.senderFrame !== event.sender.mainFrame
+      )
+        throw new Error("Host window required");
+      const id = projectId(
+        z.object({ projectId: z.string() }).strict().parse(input).projectId,
+      );
+      return call("executors", "list", { projectId: id }, id);
+    }),
+  );
   ipcMain.handle("conversations:list", (_event, projectId: unknown) =>
     hostIpcResult(() => call("conversations", "list", { projectId })),
   );

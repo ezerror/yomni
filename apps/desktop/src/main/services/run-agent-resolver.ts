@@ -92,6 +92,7 @@ export class RunAgentResolver {
       execution: import("@pal/contracts").DelegateExecution;
       executor: import("@pal/contracts").AgentToolExecutor;
       independent?: boolean;
+      primary?: boolean;
     },
     history: readonly ChatMessage[] = [],
   ): Promise<AgentRuntime> {
@@ -183,7 +184,7 @@ export class RunAgentResolver {
                       id: "delegate-role",
                       owner: "pal.host",
                       source: delegate.independent ? "Task role" : "Subagent",
-                      text: `${delegate.independent ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further." : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools."}\n\n${delegate.execution.prompt}`,
+                      text: `${delegate.primary ? "You are the user's selected assistant. Follow the saved role instructions and tool policy for this conversation. Coordinate the configured team when needed and report the result to the user." : delegate.independent ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further." : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools."}\n\n${delegate.execution.prompt}`,
                     },
                   ]
                 : []),

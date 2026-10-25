@@ -172,6 +172,7 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  readonly executionBinding?: import("./conversation-executors").ConversationExecutionBinding;
   readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
   readonly scheduledSource?: {

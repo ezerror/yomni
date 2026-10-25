@@ -4,38 +4,9 @@
   min-width: 0;
 }
 .composer-project-picker {
-  margin: 0 14px -8px;
-  min-width: 0;
-  padding: 4px 7px 10px;
-  border-radius: 14px 14px 0 0;
-  background: var(--mu-soft);
-}
-.composer-project-trigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--mu-muted);
-  font-size: 12px;
-  line-height: 18px;
-  cursor: pointer;
-}
-.composer-project-trigger span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.composer-project-picker .composer-project-trigger {
-  font-size: 12px;
-  line-height: 18px;
-}
-.composer-project-trigger:hover {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+  min-width: 0;
 }
 .composer-project-options {
   width: 230px;

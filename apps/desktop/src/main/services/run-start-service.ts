@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { ChatMessage, RunId, StartRunInput } from "@pal/contracts";
+import type {
+  ChatMessage,
+  RunId,
+  StartRunInput,
+  ConversationExecutionBinding,
+  ToolContext,
+} from "@pal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import type { RunCheckpointService } from "./run-checkpoint-service";
@@ -11,6 +17,8 @@ import { recordRunStartTiming } from "./run-start-timing";
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
 export interface PreparedRunStart {
+  readonly input: StartRunInput;
+  readonly executionBinding?: ConversationExecutionBinding;
   readonly independentSource?: NonNullable<
     import("@pal/contracts").Conversation["scheduledSource"]
   >;
@@ -47,6 +55,17 @@ export class RunStartService {
       owner: string,
       projectId: string,
     ) => boolean = () => false,
+    private readonly executors?: {
+      prepare(
+        input: StartRunInput,
+        stored: ConversationExecutionBinding | undefined,
+        context: ToolContext,
+      ): Promise<ConversationExecutionBinding | undefined>;
+      available(
+        binding: ConversationExecutionBinding,
+        context: ToolContext,
+      ): boolean;
+    },
   ) {}
 
   async prepare(
@@ -82,6 +101,30 @@ export class RunStartService {
     stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
     stage("prepare.conversation.read");
+    let executionBinding: ConversationExecutionBinding | undefined;
+    const executorContext: ToolContext = {
+      projectId: input.projectId,
+      sessionId: input.sessionId,
+      runId: "",
+      signal: signal ?? new AbortController().signal,
+      ...(workspacePath ? { workspacePath } : {}),
+    };
+    if (input.executor || current?.executionBinding) {
+      if (
+        input.executor &&
+        !current?.executionBinding &&
+        current?.messages.length
+      )
+        throw new Error("请新建会话后选择智能体");
+      if (!this.executors) throw new Error("智能体目录暂不可用，请稍后重试");
+      executionBinding = await this.executors.prepare(
+        input,
+        current?.executionBinding,
+        executorContext,
+      );
+      if (executionBinding)
+        input = { ...input, selection: executionBinding.execution.selection };
+    }
     if (
       current?.delegateExecution &&
       !current.delegationSource &&
@@ -94,6 +137,11 @@ export class RunStartService {
         : undefined;
     const checkAuthorization = () => {
       authorize?.();
+      if (
+        executionBinding &&
+        !this.executors?.available(executionBinding, executorContext)
+      )
+        throw new Error("智能体来源已停用，请启用插件后继续");
       if (
         independentSource &&
         (current?.projectId !== input.projectId ||
@@ -205,6 +253,7 @@ export class RunStartService {
         },
         queued?.id,
         current?.workspaceBinding?.resourceId ?? null,
+        executionBinding,
       );
       stage("prepare.conversation.begin");
     } catch (error) {
@@ -244,11 +293,16 @@ export class RunStartService {
       });
       this.checkpoints.clearStart(input.sessionId, runId);
       return {
+        input,
+        ...(executionBinding ? { executionBinding } : {}),
         ...(independentSource ? { independentSource } : {}),
-        ...(conversation.delegateExecution?.limits.maxDurationMs
+        ...((
+          conversation.executionBinding?.execution ??
+          conversation.delegateExecution
+        )?.limits.maxDurationMs
           ? {
-              delegateDurationMs:
-                conversation.delegateExecution.limits.maxDurationMs,
+              delegateDurationMs: (conversation.executionBinding?.execution ??
+                conversation.delegateExecution)!.limits.maxDurationMs,
             }
           : {}),
         runId,

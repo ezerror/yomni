@@ -1,0 +1,221 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Button } from "./primitives.js";
+import { Check, ChevronDown } from "./icons.js";
+import { MenuAction, MenuPanel, MenuSurface } from "./menu.js";
+import { PopoverMorph } from "./popover-morph.js";
+import { cx } from "./provider.js";
+
+/** Slots stay ordinary React nodes; product data and plugin routing live in consumers. */
+export function ConversationWelcome({
+  icon,
+  title,
+  context,
+  hero,
+  body,
+  className,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  context?: ReactNode;
+  hero?: ReactNode;
+  body?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cx("mu-chat-empty mu-conversation-welcome", className)}>
+      {hero ?? <span className="mu-chat-empty-icon">{icon}</span>}
+      <h2>{title}</h2>
+      {context && <div className="mu-welcome-context">{context}</div>}
+      {body && <div className="mu-welcome-body">{body}</div>}
+    </section>
+  );
+}
+export interface InlineChoiceOption {
+  value: string;
+  label: string;
+  group?: string | undefined;
+  icon?: ReactNode;
+  disabled?: boolean;
+}
+export function InlineChoiceTrigger({
+  label,
+  children,
+  open,
+  disabled,
+  onOpenChange,
+  buttonRef,
+  popup = "menu",
+}: {
+  label: string;
+  children: ReactNode;
+  open: boolean;
+  disabled?: boolean | undefined;
+  onOpenChange(open: boolean): void;
+  buttonRef?: Ref<HTMLButtonElement>;
+  popup?: "menu" | "dialog";
+}) {
+  return (
+    <Button
+      ref={buttonRef}
+      variant="quiet"
+      className="mu-inline-choice"
+      aria-label={label}
+      aria-haspopup={popup}
+      aria-expanded={open}
+      disabled={disabled}
+      onClick={() => onOpenChange(!open)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          onOpenChange(true);
+        }
+      }}
+    >
+      <span>{children}</span>
+      <ChevronDown size={14} />
+    </Button>
+  );
+}
+/** Compact sentence control with grouped options, a themed portal and keyboard navigation. */
+export function InlineChoice({
+  label,
+  value,
+  options,
+  onChange,
+  actions = [],
+  disabled,
+  loading,
+  placeholder = "选择",
+  error,
+}: {
+  label: string;
+  value?: string | undefined;
+  options: readonly InlineChoiceOption[];
+  onChange(value: string): void;
+  actions?: readonly { label: string; onSelect(): void }[];
+  disabled?: boolean;
+  loading?: boolean;
+  placeholder?: string;
+  error?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const selected = options.find((option) => option.value === value);
+  useEffect(() => {
+    if (open)
+      requestAnimationFrame(() =>
+        menu.current
+          ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+          ?.focus(),
+      );
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    anchor.current?.focus();
+  };
+  return (
+    <>
+      <InlineChoiceTrigger
+        buttonRef={anchor}
+        label={label}
+        open={open}
+        disabled={disabled || loading}
+        onOpenChange={setOpen}
+      >
+        {loading ? "…" : (selected?.label ?? placeholder)}
+      </InlineChoiceTrigger>
+      <PopoverMorph
+        anchor={anchor.current}
+        open={open}
+        onOpenChange={setOpen}
+        align="start"
+        className="mu-inline-choice-popover mu-menu-popover mu-menu-dropdown"
+      >
+        <div
+          ref={menu}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              close();
+              return;
+            }
+            const buttons = [
+              ...(menu.current?.querySelectorAll<HTMLButtonElement>(
+                "button:not(:disabled)",
+              ) ?? []),
+            ];
+            const index = buttons.indexOf(
+              document.activeElement as HTMLButtonElement,
+            );
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? buttons.length - 1
+                  : event.key === "ArrowDown"
+                    ? (index + 1) % buttons.length
+                    : event.key === "ArrowUp"
+                      ? (index - 1 + buttons.length) % buttons.length
+                      : -1;
+            if (next >= 0) {
+              event.preventDefault();
+              buttons[next]?.focus();
+            }
+          }}
+        >
+          <MenuSurface>
+            <MenuPanel label={label}>
+              {error && (
+                <p className="mu-inline-choice-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {options.map((option, index) => (
+                <div key={option.value}>
+                  {option.group &&
+                    option.group !== options[index - 1]?.group && (
+                      <div className="mu-inline-choice-group">
+                        {option.group}
+                      </div>
+                    )}
+                  <MenuAction
+                    icon={option.icon}
+                    disabled={option.disabled}
+                    trailing={
+                      option.value === value ? (
+                        <Check size={14} aria-label="已选择" />
+                      ) : undefined
+                    }
+                    onSelect={() => {
+                      onChange(option.value);
+                      close();
+                    }}
+                  >
+                    {option.label}
+                  </MenuAction>
+                </div>
+              ))}
+              {actions.length > 0 && (
+                <div className="mu-inline-choice-actions">
+                  {actions.map((action) => (
+                    <MenuAction
+                      key={action.label}
+                      onSelect={() => {
+                        close();
+                        action.onSelect();
+                      }}
+                    >
+                      {action.label}
+                    </MenuAction>
+                  ))}
+                </div>
+              )}
+            </MenuPanel>
+          </MenuSurface>
+        </div>
+      </PopoverMorph>
+    </>
+  );
+}

@@ -22,6 +22,13 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly executors: {
+    list(
+      projectId: string,
+    ): Promise<
+      HostResult<import("./conversation-executors").ConversationExecutorCatalog>
+    >;
+  };
   readonly browserGuests: {
     attach(id: string, contents: number): Promise<void>;
     list(): Promise<import("./web-preview").BrowserGuestSnapshot>;

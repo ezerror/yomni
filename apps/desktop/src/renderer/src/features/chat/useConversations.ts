@@ -6,6 +6,8 @@ import {
   moveNewComposerDraft,
   removeComposerDraft,
   resetNewComposerDraft,
+  readComposerDraft,
+  composerDraftKey,
 } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
@@ -279,7 +281,18 @@ export function useConversations(
       !activeRef.current ||
       (!activeRef.current.messages.length &&
         !activeRef.current.scheduledSource);
-    if (newSession && !hidden && !draftBinding && executionMode === "default") {
+    const executor =
+      newSession && !hidden && !draftBinding
+        ? readComposerDraft(composerDraftKey(projectId, activeRef.current?.id))
+            .executor
+        : undefined;
+    if (
+      newSession &&
+      !executor &&
+      !hidden &&
+      !draftBinding &&
+      executionMode === "default"
+    ) {
       const handlers = (await window.pal.composer.list(projectId)).filter(
         (item) => item.handlesSubmit,
       );
@@ -336,6 +349,7 @@ export function useConversations(
         projectId,
         sessionId: target.id,
         content,
+        ...(executor ? { executor } : {}),
         selection,
         attachmentIds,
         ...(contextMode ? { contextMode } : {}),

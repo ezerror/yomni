@@ -154,7 +154,10 @@ export class RunExecutionService {
         elapsedMs: Math.round(performance.now() - executionAt),
       });
       const conversation = await this.conversations.get(input.sessionId);
-      const delegate = conversation?.delegateExecution;
+      const primary = !!conversation?.executionBinding;
+      const delegate =
+        conversation?.executionBinding?.execution ??
+        conversation?.delegateExecution;
       const independent =
         !!conversation?.scheduledSource && !conversation.delegationSource;
       const loop = await this.agentResolver.resolve(
@@ -187,6 +190,7 @@ export class RunExecutionService {
           ? {
               execution: delegate,
               independent,
+              primary,
               executor: this.delegation.scopedExecutor(
                 delegate,
                 {
@@ -197,6 +201,7 @@ export class RunExecutionService {
                   ...(workspacePath ? { workspacePath } : {}),
                 },
                 independent,
+                primary,
               ),
             }
           : undefined,

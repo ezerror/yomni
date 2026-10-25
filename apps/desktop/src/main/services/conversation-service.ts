@@ -488,6 +488,9 @@ export class ConversationService {
           createdAt: now,
           updatedAt: now,
           messages,
+          ...(source.executionBinding
+            ? { executionBinding: structuredClone(source.executionBinding) }
+            : {}),
           ...(source.delegateExecution &&
           !source.delegationSource &&
           source.scheduledSource?.conversationMode === "native"
@@ -784,6 +787,7 @@ export class ConversationService {
     run: RunLifecycle,
     queuedMessageId?: string,
     expectedWorkspaceResourceId?: string | null,
+    executionBinding?: import("@pal/contracts").ConversationExecutionBinding,
   ): Promise<Conversation> {
     return this.serialize(id, async () => {
       const persisted = await this.repository.get(id);
@@ -819,6 +823,12 @@ export class ConversationService {
       };
       const value: Conversation = {
         ...current,
+        ...(executionBinding
+          ? {
+              executionBinding:
+                current.executionBinding ?? structuredClone(executionBinding),
+            }
+          : {}),
         ...(message.executionMode === "goal" &&
         current.goal?.status !== "active"
           ? {
