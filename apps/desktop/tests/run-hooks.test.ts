@@ -152,6 +152,7 @@ it("denies a message before beginRun or checkpoint creation", async () => {
     { begin: vi.fn() } as never,
     async () => "C:/workspace",
     () => false,
+    undefined,
     (value) => registry.beforePrompt(value),
   );
   const input: StartRunInput = {

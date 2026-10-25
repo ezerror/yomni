@@ -2,6 +2,24 @@
   "format": 2,
   "plugins": [
     {
+      "id": "pal.agents",
+      "version": "0.1.0",
+      "directory": "agents",
+      "package": "pal.agents-0.1.0-win32-x64-136-953f8f09db1b.pal.tgz",
+      "packageName": "@anypal/plugin-agents",
+      "sha256": "64237ed384a47dfe1fb465cef5bd40e069364b49de9d4bd694518cee82d4ebc0",
+      "generation": "953f8f09db1b0803e71ceb22478b6dd3ab10bb7a46d79f5684d0d45bd7931073",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/agents",
+        "commit": "a6b6427178af498ff0b28578964851148fa98ebd",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.browser",
       "version": "0.1.2",
       "directory": "browser",
@@ -23,17 +41,17 @@
       "id": "pal.default-agent",
       "version": "0.1.1",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.1-win32-x64-136-9ac63a05b324.pal.tgz",
+      "package": "pal.default-agent-0.1.1-win32-x64-136-136d3fb72c29.pal.tgz",
       "packageName": "@anypal/plugin-default-agent",
-      "sha256": "70d75f0700edd6d603e05264e8f31248f4bce8ca0d8c670bcd90b64cb5975829",
-      "generation": "9ac63a05b32422a7cbed99eb87f55fdc4ba6fa51df762e76f1ea5bb52e280a0d",
+      "sha256": "647f37d39e9f0f434223ecb1329b9df38136a10d9636e292472719f95e183629",
+      "generation": "136d3fb72c29c57e94e4376befd710f18e04a8e09e58928c94a815dd64c04960",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "commit": "a6b6427178af498ff0b28578964851148fa98ebd",
         "dirty": true
       }
     },
