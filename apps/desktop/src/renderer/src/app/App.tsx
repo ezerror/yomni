@@ -4,7 +4,7 @@ import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { ChatApp } from "@pal/ui";
+import { ChatApp, Button } from "@pal/ui";
 import { ActivityBar } from "./ActivityBar";
 import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
@@ -1219,6 +1219,11 @@ function ProjectApp({
           {(api.error || conversations.error) && (
             <p role="alert" className="app-error">
               {api.error || conversations.error}
+              {!api.error && conversations.error && (
+                <Button onClick={() => void conversations.retryRefresh()}>
+                  {t("conversation.retryRefresh")}
+                </Button>
+              )}
             </p>
           )}
         </div>

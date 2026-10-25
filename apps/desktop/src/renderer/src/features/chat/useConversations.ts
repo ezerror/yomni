@@ -1,3 +1,5 @@
+import { coalescedRefresh } from "./coalesced-refresh";
+import { useTranslation } from "react-i18next";
 import { useWorkspaceAccount } from "../accounts/AccountGate";
 import { reconcileMessages } from "./stable-messages";
 import { saveConversationModel } from "./conversation-model";
@@ -24,6 +26,12 @@ export function useConversations(
   projectId: string,
   listProjectIds?: readonly string[],
 ) {
+  const { t } = useTranslation("core");
+  const refreshQueue = useRef(coalescedRefresh());
+  const reportError = (cause: unknown) => {
+    console.warn("Conversation refresh or selection failed", cause);
+    setError(t("conversation.refreshFailed"));
+  };
   const account = useWorkspaceAccount();
   const selectionKey = `pal:last-conversation:${JSON.stringify([account, projectId])}`;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
@@ -93,7 +101,7 @@ export function useConversations(
       localStorage.setItem(selectionKey, active.id);
     } catch {}
   }, [projectId, selectionKey, active?.id, active?.messages.length]);
-  const refresh = useCallback(async () => {
+  const refreshOnce = useCallback(async () => {
     const request = ++refreshVersion.current;
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
@@ -107,6 +115,7 @@ export function useConversations(
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
       return;
+    setError("");
     setItems(list.filter((item) => !item.delegationSource));
     if (conversation && selectionVersion.current === version) {
       conversation = {
@@ -123,13 +132,17 @@ export function useConversations(
       setActive(conversation);
     }
   }, [projectId, listProjectIds]);
+  const refresh = useCallback(
+    () => refreshQueue.current(refreshOnce),
+    [refreshOnce],
+  );
   useEffect(() => {
-    void refresh().catch((cause: unknown) => setError(String(cause)));
+    void refresh().catch((cause: unknown) => reportError(cause));
   }, [refresh]);
 
   useEffect(() => {
     const changed = () => {
-      void refresh().catch((cause: unknown) => setError(String(cause)));
+      void refresh().catch((cause: unknown) => reportError(cause));
     };
     window.addEventListener("pal.conversations-changed", changed);
     return () =>
@@ -153,7 +166,7 @@ export function useConversations(
       if (!timer)
         timer = setTimeout(() => {
           timer = undefined;
-          void refresh().catch((cause: unknown) => setError(String(cause)));
+          void refresh().catch((cause: unknown) => reportError(cause));
         }, 100);
     });
     return () => {
@@ -244,7 +257,7 @@ export function useConversations(
       setError("");
       setSelectionGeneration((value) => value + 1);
     } catch (cause) {
-      setError(String(cause));
+      reportError(cause);
     }
   }
   async function send(
@@ -321,7 +334,7 @@ export function useConversations(
             selection,
           );
         } catch (cause) {
-          setError(String(cause));
+          reportError(cause);
         }
         // Submission is accepted; failed refreshes must never cause duplicate sends.
         if (
@@ -330,10 +343,10 @@ export function useConversations(
         ) {
           moveNewComposerDraft(projectId, receipt.sessionId);
           await select(receipt.sessionId as SessionId).catch((cause: unknown) =>
-            setError(String(cause)),
+            reportError(cause),
           );
         }
-        await refresh().catch((cause: unknown) => setError(String(cause)));
+        await refresh().catch((cause: unknown) => reportError(cause));
         return receipt;
       }
     }
@@ -364,7 +377,7 @@ export function useConversations(
     try {
       saveConversationModel(target, selection);
     } catch (cause) {
-      setError(String(cause));
+      reportError(cause);
     }
     if (
       version === selectionVersion.current &&
@@ -375,7 +388,7 @@ export function useConversations(
       setActive(target);
     }
     // The run was accepted. A refresh failure must not restore an already sent request.
-    await refresh().catch((cause: unknown) => setError(String(cause)));
+    await refresh().catch((cause: unknown) => reportError(cause));
     return { sessionId: target.id, runId: started.runId };
   }
   async function ensureSession(): Promise<void> {
@@ -434,6 +447,7 @@ export function useConversations(
     draftGeneration,
     selectionGeneration,
     error,
+    retryRefresh: () => refresh().catch(reportError),
     refresh,
     newDraft,
     select,

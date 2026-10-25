@@ -104,6 +104,7 @@ export function conversationOperationsSource(ports: {
     };
     const read = (call: PluginServiceMethod["call"]): PluginServiceMethod => ({
       requiredPermissions: [CONVERSATION_READ],
+      timeoutMs: 30000,
       call,
     });
     const write = (call: PluginServiceMethod["call"]): PluginServiceMethod => ({

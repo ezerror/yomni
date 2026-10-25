@@ -149,7 +149,7 @@ async function harness() {
 const definition = { id: "explorer", name: "Explorer", prompt: "Investigate" };
 
 describe("host delegation", () => {
-  it("keeps primary budgets opt-in without removing child defaults or explicit limits", async () => {
+  it("keeps primary and child budgets opt-in while enforcing explicit limits", async () => {
     const h = await harness();
     const resolve = (
       limits: typeof definition & { limits?: unknown },
@@ -163,18 +163,14 @@ describe("host delegation", () => {
         primary,
       );
     expect((await resolve(definition, true)).limits).toEqual({});
-    expect((await resolve(definition, false)).limits).toEqual({
-      maxSteps: 100,
-      maxDurationMs: 600000,
-      maxTokens: 500000,
-    });
+    expect((await resolve(definition, false)).limits).toEqual({});
     expect(
       (await resolve({ ...definition, limits: { maxSteps: 12 } }, true)).limits,
     ).toEqual({ maxSteps: 12 });
     expect(
       (await resolve({ ...definition, limits: { maxTokens: 700000 } }, false))
         .limits,
-    ).toEqual({ maxSteps: 100, maxDurationMs: 600000, maxTokens: 700000 });
+    ).toEqual({ maxTokens: 700000 });
     for (const limits of [
       { maxTokens: 0 },
       { maxTokens: null },

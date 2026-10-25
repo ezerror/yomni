@@ -1,3 +1,7 @@
+import {
+  executorSource,
+  EXECUTOR_OWNER,
+} from "../src/main/plugins/embedded/executors";
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
 import {
@@ -94,6 +98,9 @@ it("routes the shell and external conversation observers through declared projec
     () => true,
     async () => "unused",
   );
+  runtime.add(
+    executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
+  );
   runtime.add(projectProvider);
   runtime.add(conversationProvider.source);
   runtime.add(
@@ -127,6 +134,7 @@ it("routes the shell and external conversation observers through declared projec
     },
   });
   const wanted = new Set([
+    EXECUTOR_OWNER,
     projectProvider.manifest.id,
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
@@ -149,6 +157,19 @@ it("routes the shell and external conversation observers through declared projec
       "pal.conversations.operations",
     ]);
     const read = handles!.conversations!;
+    const list = conversations.list.bind(conversations);
+    vi.spyOn(conversations, "list").mockImplementationOnce(async (projectId) => {
+      await new Promise(resolve => setTimeout(resolve, 6000));
+      return list(projectId);
+    });
+    vi.useFakeTimers();
+    try {
+      const slow = read.call("list", { projectId: "default" }, { projectId: "default" });
+      const checked = expect(slow).resolves.toEqual([initial]);
+      await vi.advanceTimersByTimeAsync(6001);
+      await checked;
+    } finally { vi.useRealTimers(); }
+
     expect(handles!.edits).toBeUndefined();
     const write = runtime.serviceHandle(
       APP_SHELL_OWNER,

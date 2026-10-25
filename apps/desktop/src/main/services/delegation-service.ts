@@ -503,7 +503,7 @@ export class DelegationService {
       prompt: definition.prompt,
       toolIds,
       selection,
-      limits: this.limits(definition.limits, primary),
+      limits: this.limits(definition.limits),
       ...(workflowTools.length ? { workflowTools } : {}),
     };
   }
@@ -546,22 +546,18 @@ export class DelegationService {
 
   private limits(
     input: DelegateDefinition["limits"],
-    primary = false,
   ): DelegateExecution["limits"] {
     if (
       input !== undefined &&
       (!input || typeof input !== "object" || Array.isArray(input))
     )
       throw new Error("Invalid subagent limits");
-    // Selected assistants have the same opt-in lifetime budgets as ordinary chats.
-    // Only delegated work receives bounded defaults; explicit limits still apply.
+    // Both primary and delegated work use explicitly configured lifetime budgets.
     const limits: {
       maxSteps?: number;
       maxDurationMs?: number;
       maxTokens?: number;
-    } = primary
-      ? {}
-      : { maxSteps: 100, maxDurationMs: 600000, maxTokens: 500000 };
+    } = {};
     for (const [key, max] of [
       ["maxSteps", 1000],
       ["maxDurationMs", 1800000],

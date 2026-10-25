@@ -164,9 +164,9 @@ const server = createServer(async (request, response) => {
       "tool_calls",
     );
   else send({ content: "团队协作已完成。" }, "stop");
-  // Three lead requests exceed the old implicit 500k lifetime cap. Child budgets remain bounded.
+  // Both lead and child exceed the former implicit 500k cumulative token cap.
   response.write(
-    `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: child ? 100 : 300000, completion_tokens: 20, total_tokens: child ? 120 : 300020 } })}\n\n`,
+    `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 300000, completion_tokens: 20, total_tokens: 300020 } })}\n\n`,
   );
   response.end("data: [DONE]\n\n");
 });
@@ -179,6 +179,7 @@ try {
     env: {
       ...process.env,
       PAL_TEST_DATA: data,
+      PAL_TEST_CONVERSATION_FAULTS: "1",
       PAL_PLUGINS_DIR: root,
       ELECTRON_RENDERER_URL: "",
     },
@@ -248,6 +249,26 @@ try {
     exact: true,
   });
   await expect(chooser).toBeEnabled();
+  await application.evaluate(({ ipcMain }) =>
+    ipcMain.emit("pal-test:fail-conversation-list"),
+  );
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("pal.conversations-changed")),
+  );
+  await expect(page.locator(".app-error")).toContainText("会话刷新失败");
+  await expect(page.locator(".app-error")).not.toContainText(
+    "Service call timed out",
+  );
+  await expect(page.locator(".app-error")).not.toContainText(
+    "pal.app-conversations",
+  );
+  await page.screenshot({
+    path: join(artifacts, "conversation-refresh-error.png"),
+  });
+  await application.evaluate(({ ipcMain }) => ipcMain.emit("pal-test:recover-conversation-list"));
+  await page.getByRole("button", { name: "重新加载会话", exact: true }).click();
+  await expect(page.locator(".app-error")).toHaveCount(0);
+
   await chooser.focus();
   await chooser.press("ArrowDown");
   await expect(

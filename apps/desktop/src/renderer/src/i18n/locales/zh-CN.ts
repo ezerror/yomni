@@ -1,4 +1,6 @@
 export const zhCN = {
+  "conversation.refreshFailed": "会话刷新失败，已显示的内容仍保留。请重试。",
+  "conversation.retryRefresh": "重新加载会话",
   "conversations.pinScope": "置顶方式",
   "conversations.pinProject": "项目内置顶",
   "conversations.pinGlobal": "全局置顶",

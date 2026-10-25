@@ -16,6 +16,7 @@ import {
 } from "../services/conversation-tombstone";
 
 export class JsonConversationRepository implements ConversationRepository {
+  private index: Promise<ConversationSummary[]> | undefined;
   private writeQueue: Promise<void> = Promise.resolve();
   private readonly generations = new Map<
     SessionId,
@@ -37,7 +38,7 @@ export class JsonConversationRepository implements ConversationRepository {
 
   async list(): Promise<readonly ConversationSummary[]> {
     const index = await this.readIndex();
-    return [...index].sort((left, right) =>
+    return structuredClone(index).sort((left, right) =>
       right.updatedAt.localeCompare(left.updatedAt),
     );
   }
@@ -136,6 +137,7 @@ export class JsonConversationRepository implements ConversationRepository {
         }
       }
       await writeJson(this.indexPath(), index);
+      this.index = Promise.resolve(index);
       await this.historyIndex?.prune(
         index.filter((item) => !item.deletedAt).map((item) => item.id),
       );
@@ -170,6 +172,7 @@ export class JsonConversationRepository implements ConversationRepository {
     );
     index.push(this.summary(conversation));
     await writeJson(this.indexPath(), index);
+    this.index = Promise.resolve(index);
     if (conversation.deletedAt) await this.purgeDeletedData(conversation);
     else {
       await this.historyIndex?.update(conversation);
@@ -183,7 +186,9 @@ export class JsonConversationRepository implements ConversationRepository {
         ? { delegationSource: conversation.delegationSource }
         : {}),
       projectId: conversation.projectId,
-      ...(conversation.workspaceBinding ? { workspaceBinding: conversation.workspaceBinding } : {}),
+      ...(conversation.workspaceBinding
+        ? { workspaceBinding: conversation.workspaceBinding }
+        : {}),
       ...(conversation.run
         ? {
             run: {
@@ -256,7 +261,17 @@ export class JsonConversationRepository implements ConversationRepository {
   }
 
   private async readIndex(): Promise<ConversationSummary[]> {
-    return readJson(this.indexPath(), []);
+    if (!this.index) {
+      const pending = readJson<ConversationSummary[]>(
+        this.indexPath(),
+        [],
+      ).catch((error) => {
+        if (this.index === pending) this.index = undefined;
+        throw error;
+      });
+      this.index = pending;
+    }
+    return this.index;
   }
 
   private indexPath(): string {
