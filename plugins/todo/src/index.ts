@@ -1,5 +1,5 @@
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool } from "@pal/plugin-sdk";
+import { definePlugin, declaredTool } from "@anypal/plugin-sdk";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import type {
   PluginModule,
   ToolDefinition,
   ToolContribution,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { todoUi } from "./ui";
 
 const definition = declaredTool(manifest, "todo_manage");

@@ -10,7 +10,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
-import type { PluginCommandExecution } from "@pal/plugin-sdk";
+import type { PluginCommandExecution } from "@anypal/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
 
 let root: string, workspace: string, storage: string;

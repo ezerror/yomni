@@ -2,7 +2,7 @@ import {
   operationErrorDetail,
   operationErrorNotice,
   resolveLocale,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const messages = {
   zh: {

@@ -6,9 +6,9 @@ import type {
   ChatMessage,
   RunId,
   StartRunInput,
-} from "@pal/contracts";
-import type { ToolExecutor } from "@pal/agent-host";
-import { resolveModelBudget } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import type { ToolExecutor } from "@anypal/agent-host";
+import { resolveModelBudget } from "@anypal/model-catalog";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import {
   withBrowserAnnotationContext,
@@ -44,7 +44,7 @@ export class RunAgentResolver {
   /** Host/network-only tools do not need a remote file-change baseline. */
   requiresWorkspaceCapture(
     name: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     input?: unknown,
   ): boolean {
     const tool = this.executor
@@ -62,7 +62,7 @@ export class RunAgentResolver {
   /** Unknown tools and commands remain barriers; declared independent reads do not. */
   isReadOnlyTool(
     name: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     input?: unknown,
   ): boolean {
     name = name.replace(/-/g, "_");
@@ -89,8 +89,8 @@ export class RunAgentResolver {
     runId: RunId,
     takeInput: NonNullable<AgentRuntimeDependencies["takeInput"]>,
     delegate?: {
-      execution: import("@pal/contracts").DelegateExecution;
-      executor: import("@pal/contracts").AgentToolExecutor;
+      execution: import("@anypal/contracts").DelegateExecution;
+      executor: import("@anypal/contracts").AgentToolExecutor;
       independent?: boolean;
     },
     history: readonly ChatMessage[] = [],
@@ -164,7 +164,7 @@ export class RunAgentResolver {
       ...(this.collectPromptSections || delegate || modeInstructions()
         ? {
             collectPromptSections: async (
-              request: import("@pal/contracts").PromptSectionRequest,
+              request: import("@anypal/contracts").PromptSectionRequest,
             ) => [
               ...((await this.collectPromptSections?.(request)) ?? []),
               ...(modeInstructions()

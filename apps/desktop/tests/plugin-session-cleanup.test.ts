@@ -1,8 +1,8 @@
 import { it, expect, vi } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
-import type { Conversation, SessionId } from "@pal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 it("retains disabled plugin cleanup, delivers the host-bound choice, and retries failures", async () => {

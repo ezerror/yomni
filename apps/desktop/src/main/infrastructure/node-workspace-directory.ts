@@ -1,9 +1,9 @@
-import { mkdir, realpath, stat } from "@pal/plugin-sdk/workspace-fs";
+import { mkdir, realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
 import {
   basename,
   join,
   isRemotePath,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import type { WorkspaceDirectoryPort } from "../projects/project-service";
 
 /** Host filesystem boundary for project-directory operations. */

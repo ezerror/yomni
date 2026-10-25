@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { FolderOpen } from "@pal/ui/icons";
-import { Button, Input, Select, Switch, type Locale } from "@pal/ui";
-import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@pal/ui/settings";
+import { FolderOpen } from "@anypal/ui/icons";
+import { Button, Input, Select, Switch, type Locale } from "@anypal/ui";
+import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@anypal/ui/settings";
 
 /** Preview state only. Shell detection, file picking and persistence belong to the host. */
 export default function TerminalSample({ locale }: { locale: Locale }) {

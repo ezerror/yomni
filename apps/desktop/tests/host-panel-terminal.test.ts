@@ -8,7 +8,7 @@ import type {
   PluginTerminalPort,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 function fixture() {
   let output!: (event: TerminalOutputEvent) => void;
   let exit!: (event: TerminalExitEvent) => void;

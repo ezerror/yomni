@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Switch } from "@pal/ui";
+import { Switch } from "@anypal/ui";
 import {
   Form,
   FormItem,
   SettingsPage,
   SettingsPanel,
-} from "@pal/ui/settings";
+} from "@anypal/ui/settings";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 export function NotificationSettings() {

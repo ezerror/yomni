@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   PLUGIN_UI_MAX_EXPLICIT_CHARS,
   PLUGIN_UI_MAX_TRANSPORT_CHARS,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export function assertUiRequestTransport(input: unknown): void {
   if ((JSON.stringify(input)?.length ?? 0) > PLUGIN_UI_MAX_TRANSPORT_CHARS)

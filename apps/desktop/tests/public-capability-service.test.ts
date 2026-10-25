@@ -12,7 +12,7 @@ vi.mock("electron", () => ({
 import { dialog, type BrowserWindow } from "electron";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { TaskService } from "../../../packages/plugin-host/src/tasks/task-service";
-import type { PluginRuntime } from "@pal/plugin-host";
+import type { PluginRuntime } from "@anypal/plugin-host";
 import {
   PublicCapabilityService,
   type PublicSource,
@@ -298,7 +298,7 @@ it("preserves the original caller chain and resource for an admitted host action
   const run = vi.fn(
     async (
       _input: unknown,
-      _execution: import("@pal/contracts").PluginCommandExecution,
+      _execution: import("@anypal/contracts").PluginCommandExecution,
     ) => undefined,
   );
   commands.register(
@@ -449,7 +449,7 @@ it("public notifications retain ownership and settle pending state when their so
       title: "Waiting",
       body: "Question",
       pending: true,
-    })) as import("@pal/contracts").NotificationRecord;
+    })) as import("@anypal/contracts").NotificationRecord;
     expect(notice).toMatchObject({
       source: source.owner,
       projectId: "a",

@@ -6,7 +6,7 @@ import type {
   PluginContext,
   PluginModule,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";

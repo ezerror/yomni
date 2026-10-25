@@ -1,4 +1,4 @@
-import type { ModelRequest } from "@pal/contracts";
+import type { ModelRequest } from "@anypal/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 
 /** Attachment IDs are resolved by the trusted host; renderer paths are never accepted. */

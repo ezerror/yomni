@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import type { PluginFrontendApi } from "@pal/contracts";
-import { PopoverMorph } from "@pal/ui";
-import { FileTreeView } from "@pal/ui/files";
+import type { PluginFrontendApi } from "@anypal/contracts";
+import { PopoverMorph } from "@anypal/ui";
+import { FileTreeView } from "@anypal/ui/files";
 type Entry = { name: string; path: string; kind: "file" | "directory" };
 type Props = {
   api: Pick<PluginFrontendApi, "command">;

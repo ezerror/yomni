@@ -1,5 +1,5 @@
-import type { ToolExecutionProps } from "@pal/ui";
-import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "@pal/ui/icons";
+import type { ToolExecutionProps } from "@anypal/ui";
+import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "@anypal/ui/icons";
 import data from "./tool-gallery-fixtures.json";
 import "./tool-gallery.css";
 

@@ -1,12 +1,12 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
-import { Menu, type MenuItem, type Appearance } from "@pal/ui";
-import { Settings, Palette, LogOut, PawPrint } from "@pal/ui/icons";
+import { Menu, type MenuItem, type Appearance } from "@anypal/ui";
+import { Settings, Palette, LogOut, PawPrint } from "@anypal/ui/icons";
 import {
   localizeMetadata,
   type UserAccount,
   type PluginCommandDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { UserAvatar } from "./UserAvatar";
 import { accountError } from "./account-ui";
@@ -50,7 +50,7 @@ export function AccountMenu({
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => {
     let alive = true;
-    const update = (state: import("@pal/contracts").AccountSession) =>
+    const update = (state: import("@anypal/contracts").AccountSession) =>
       alive && setUser(state.user);
     const unsubscribe = window.pal.userAccounts.onChanged(update);
     void window.pal.userAccounts

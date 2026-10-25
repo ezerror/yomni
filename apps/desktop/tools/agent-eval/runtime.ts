@@ -7,7 +7,7 @@ import type {
   AgentRuntimeDependencies,
   ModelRequest,
   PluginModule,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Evaluation consumes the same independently built artifact as the desktop. */
 export class AgentLoop implements AgentRuntime {

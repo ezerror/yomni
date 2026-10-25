@@ -2,7 +2,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { localSkillSource } from "../src/main/plugins/local-skill-source";
 

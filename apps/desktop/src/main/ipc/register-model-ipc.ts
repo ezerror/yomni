@@ -3,7 +3,7 @@ import { z } from "zod";
 import type {
   DiscoverModelsInput,
   SaveModelProfileInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ModelProfileService } from "../services/model-profile-service";
 import {
   discoverModelsSchema,

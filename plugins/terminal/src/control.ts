@@ -1,7 +1,7 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
-import { access } from "@pal/plugin-sdk/workspace-fs";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { access } from "@anypal/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
-import { basename } from "@pal/plugin-sdk/workspace-path";
+import { basename } from "@anypal/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { createHostPty, type HostPty } from "./host-pty";
 import type {
@@ -10,7 +10,7 @@ import type {
   PluginTerminalPort,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { terminalConfiguration, workingDirectory } from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
 

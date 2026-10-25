@@ -1,8 +1,8 @@
 import { ExtensionPoints } from "./ExtensionPoints";
-import { ShieldCheck } from "@pal/ui/icons";
-import { localizeMetadata, type PluginManifest } from "@pal/contracts";
+import { ShieldCheck } from "@anypal/ui/icons";
+import { localizeMetadata, type PluginManifest } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogNotice, DialogSection } from "@pal/ui";
+import { Button, Dialog, DialogNotice, DialogSection } from "@anypal/ui";
 
 export function PluginTrustDialog({
   manifest,

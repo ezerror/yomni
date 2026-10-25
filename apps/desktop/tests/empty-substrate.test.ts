@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { build } from "esbuild";
-import { PluginRuntime } from "@pal/plugin-host";
+import { PluginRuntime } from "@anypal/plugin-host";
 
 it("builds the complete generic runtime without Agent adapters or any Agent implementation", async () => {
   const result = await build({
     stdin: {
       contents:
-        'export { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";',
+        'export { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";',
       resolveDir: process.cwd(),
     },
     bundle: true,

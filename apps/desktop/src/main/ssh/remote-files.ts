@@ -6,7 +6,7 @@ import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 
 const LIMIT = 32 * 1024 * 1024;
 const codes: Record<number, string> = {

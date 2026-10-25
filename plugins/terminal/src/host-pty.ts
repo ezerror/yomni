@@ -2,7 +2,7 @@ import type {
   PluginContext,
   ToolContext,
   ProcessSnapshot,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 
 export interface HostPty {
   processId: string;

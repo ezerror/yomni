@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
-import { PalLogo } from "@pal/ui";
-import { X } from "@pal/ui/icons";
-import type { AccountSession } from "@pal/contracts";
+import { PalLogo } from "@anypal/ui";
+import { X } from "@anypal/ui/icons";
+import type { AccountSession } from "@anypal/contracts";
 import { accountError, useAccountLabel } from "./account-ui";
 import { LoginField } from "./LoginField";
 import {

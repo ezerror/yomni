@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { RefreshCw } from "@pal/ui/icons";
-import type { CliInstallation } from "@pal/contracts";
+import { RefreshCw } from "@anypal/ui/icons";
+import type { CliInstallation } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 export function CliDiscovery({
   adapterId,

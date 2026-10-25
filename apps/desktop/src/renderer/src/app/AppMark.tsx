@@ -1,4 +1,4 @@
-import { PalLogo } from "@pal/ui";
+import { PalLogo } from "@anypal/ui";
 
 /** Shared PAL brand mark. */
 export function AppMark(): React.JSX.Element {

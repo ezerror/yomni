@@ -300,7 +300,7 @@ describe("plugin command registry", () => {
       title: "Read",
       visibility: "private" as "private" | "public",
       readOnly: true,
-      requiredPermissions: [] as import("@pal/contracts").PluginPermission[],
+      requiredPermissions: [] as import("@anypal/contracts").PluginPermission[],
       inputSchema: {
         type: "object",
         properties: { value: { type: "string" } },

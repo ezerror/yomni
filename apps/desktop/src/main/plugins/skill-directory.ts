@@ -1,11 +1,11 @@
-import { readdir, realpath, stat } from "@pal/plugin-sdk/workspace-fs";
+import { readdir, realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
 import {
   isRemotePath,
   join,
   relative,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { localSkillSource } from "./local-skill-source";
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginSource } from "@anypal/plugin-host";
 import { isWorkspaceDisconnected } from "../infrastructure/optional-remote-operations";
 
 /** CLI installs are data-only skills, including directory symlinks used by skills CLIs. */

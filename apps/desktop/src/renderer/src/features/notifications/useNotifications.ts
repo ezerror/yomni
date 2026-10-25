@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { NotificationSnapshot } from "@pal/contracts";
+import type { NotificationSnapshot } from "@anypal/contracts";
 export function useNotifications() {
   const [snapshot, setSnapshot] = useState<NotificationSnapshot>();
   const [error, setError] = useState("");

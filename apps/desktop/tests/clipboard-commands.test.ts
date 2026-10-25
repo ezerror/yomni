@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { HOST_CAPABILITIES } from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
+import { HOST_CAPABILITIES } from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 import { registerClipboardCommands } from "../src/main/plugins/clipboard/clipboard-command-service";

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ServiceHandle } from "@pal/plugin-sdk";
+import type { ServiceHandle } from "@anypal/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
 
 describe("recorded turn changes", () => {

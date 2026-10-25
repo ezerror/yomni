@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { operationErrorDetail, operationErrorNotice } from "@pal/contracts";
+import { operationErrorDetail, operationErrorNotice } from "@anypal/contracts";
 
 describe("operation failure presentation", () => {
   it("preserves an OS failure and removes nested Electron invoke wrappers", () => {

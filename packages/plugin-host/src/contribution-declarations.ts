@@ -1,4 +1,4 @@
-import type { PluginContributions, PluginManifest } from "@pal/contracts";
+import type { PluginContributions, PluginManifest } from "@anypal/contracts";
 
 /** Check every contribution before any adapter or registry can publish it. */
 export function validateContributionDeclarations(

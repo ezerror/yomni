@@ -7,7 +7,7 @@ import {
 import { settingsStyle } from "./settings-style";
 import { pal } from "./frontend-pal";
 import { createRoot } from "react-dom/client";
-import type { PluginSurfaceSnapshot } from "@pal/contracts";
+import type { PluginSurfaceSnapshot } from "@anypal/contracts";
 
 /** React is bundled with the plugin; the PAL bridge stays internal. */
 export function mountPlugin(

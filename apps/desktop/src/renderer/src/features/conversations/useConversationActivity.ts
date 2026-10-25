@@ -32,7 +32,7 @@ function useActivitySource() {
   useEffect(() => {
     let alive = true;
     const restore = (
-      runs: readonly import("@pal/contracts").RunSnapshot[],
+      runs: readonly import("@anypal/contracts").RunSnapshot[],
     ) => {
       if (!alive) return;
       const restored: Record<string, "running" | "waiting" | "failed"> = {};

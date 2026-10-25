@@ -1,4 +1,4 @@
-import type { RunMetrics, TokenUsage } from "@pal/contracts";
+import type { RunMetrics, TokenUsage } from "@anypal/contracts";
 
 /** A display estimate, never a tokenizer or billing counter. */
 export function estimateTokens(text: string): number {

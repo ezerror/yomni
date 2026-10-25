@@ -4,7 +4,7 @@ import type {
   ConversationSummary,
   RunId,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import type { ConversationRepository } from "../src/main/services/conversation-service";
 

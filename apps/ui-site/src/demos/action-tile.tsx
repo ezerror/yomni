@@ -1,5 +1,5 @@
-import { Bookmark, Clock3 } from "@pal/ui/icons";
-import { ActionTile, useUi } from "@pal/ui";
+import { Bookmark, Clock3 } from "@anypal/ui/icons";
+import { ActionTile, useUi } from "@anypal/ui";
 
 export default function ActionTilePreview() {
   const en = useUi().locale === "en";

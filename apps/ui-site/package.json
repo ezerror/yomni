@@ -1,5 +1,5 @@
 {
-  "name": "@pal/ui-site",
+  "name": "@anypal/ui-site",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@pal/ui": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "lucide-react": "^1.17.0",
     "prettier": "^3.9.9",
     "react": "^19.3.0",

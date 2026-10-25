@@ -6,9 +6,9 @@ import {
   MessageCircle,
   Settings,
   ArrowUpRight,
-} from "@pal/ui/icons";
-import { PopoverMorph } from "@pal/ui";
-import { type ProjectSnapshot } from "@pal/contracts";
+} from "@anypal/ui/icons";
+import { PopoverMorph } from "@anypal/ui";
+import { type ProjectSnapshot } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 
 export function ProjectPreview({

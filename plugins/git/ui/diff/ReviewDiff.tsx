@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
-import { pierreThemeStyles, pierreThemeVariables } from "@pal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@anypal/ui/files";
 import { createReviewDiff, type ReviewDiffFile } from "./diff-model";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { bundledLanguages } from "./shiki-runtime";

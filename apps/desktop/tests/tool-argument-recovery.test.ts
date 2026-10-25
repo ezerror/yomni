@@ -4,7 +4,7 @@ import {
   type ToolCall,
   type RunId,
   type SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AgentLoop } from "./fixtures/default-agent";
 import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 

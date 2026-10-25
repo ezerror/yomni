@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "@pal/ui/icons";
-import { AreaChart, BarChart, Button, ColumnChart, DonutChart, Tabs, TabsList, TabsTrigger, UsageRankList, UsageStat, type Locale } from "@pal/ui";
-import { TokenActivity } from "@pal/ui/agent";
-import { SettingsPage } from "@pal/ui/settings";
+import { ChevronLeft, ChevronRight, RefreshCw } from "@anypal/ui/icons";
+import { AreaChart, BarChart, Button, ColumnChart, DonutChart, Tabs, TabsList, TabsTrigger, UsageRankList, UsageStat, type Locale } from "@anypal/ui";
+import { TokenActivity } from "@anypal/ui/agent";
+import { SettingsPage } from "@anypal/ui/settings";
 
 const end = new Date();
 end.setHours(0, 0, 0, 0);

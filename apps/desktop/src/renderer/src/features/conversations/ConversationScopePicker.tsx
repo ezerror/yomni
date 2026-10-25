@@ -4,11 +4,11 @@ import {
   Clock,
   Folder,
   MessagesSquare,
-} from "@pal/ui/icons";
-import { PopoverMorph, MenuPanel, MenuAction } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { PopoverMorph, MenuPanel, MenuAction } from "@anypal/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@pal/contracts";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { projectLabel } from "../projects/project-label";
 
 export function ConversationScopePicker({

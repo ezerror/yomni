@@ -1,4 +1,4 @@
-import { Menu, Tooltip } from "@pal/ui";
+import { Menu, Tooltip } from "@anypal/ui";
 import {
   Box,
   CalendarDays,
@@ -8,8 +8,8 @@ import {
   Waypoints,
   KanbanSquare,
   Blocks,
-} from "@pal/ui/icons";
-import { localizeMetadata, type PluginUiDescriptor } from "@pal/contracts";
+} from "@anypal/ui/icons";
+import { localizeMetadata, type PluginUiDescriptor } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import { SidebarDropIndicator } from "./SidebarDropIndicator";

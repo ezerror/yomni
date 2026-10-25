@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ipcMain, type WebContents } from "electron";
-import type { BrowserAnnotationDraft } from "@pal/contracts";
+import type { BrowserAnnotationDraft } from "@anypal/contracts";
 
 /** Acknowledge the actual draft write before consuming a captured annotation. */
 export class AnnotationDrafts {

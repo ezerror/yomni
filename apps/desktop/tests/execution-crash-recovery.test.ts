@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { ChatMessage, SessionId } from "@pal/contracts";
+import type { ChatMessage, SessionId } from "@anypal/contracts";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 
 let bundleRoot: string;

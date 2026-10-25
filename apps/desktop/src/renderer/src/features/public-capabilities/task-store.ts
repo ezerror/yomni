@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { TaskSnapshot } from "@pal/contracts";
+import type { TaskSnapshot } from "@anypal/contracts";
 let snapshot: readonly TaskSnapshot[] = [];
 const listeners = new Set<() => void>();
 let stop: (() => void) | undefined,

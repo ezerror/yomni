@@ -3,8 +3,8 @@ const fault = vi.hoisted(() => ({
   at: "",
   after: undefined as (() => Promise<void> | void) | undefined,
 }));
-vi.mock("@pal/plugin-sdk/workspace-fs", async (original) => {
-  const fs = await original<typeof import("@pal/plugin-sdk/workspace-fs")>();
+vi.mock("@anypal/plugin-sdk/workspace-fs", async (original) => {
+  const fs = await original<typeof import("@anypal/plugin-sdk/workspace-fs")>();
   return {
     ...fs,
     rename: async (from: string, to: string) => {

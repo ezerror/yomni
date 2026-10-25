@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentRuntime, RunId, StartRunInput } from "@pal/contracts";
+import type { AgentRuntime, RunId, StartRunInput } from "@anypal/contracts";
 import { RunAgentResolver } from "../src/main/services/run-agent-resolver";
 import { HostError } from "../src/main/infrastructure/host-error";
 

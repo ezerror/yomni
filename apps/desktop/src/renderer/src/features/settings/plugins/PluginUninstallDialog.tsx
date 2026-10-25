@@ -1,7 +1,7 @@
-import { Trash2 } from "@pal/ui/icons";
+import { Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { PluginStatus } from "@pal/contracts";
-import { Button, Dialog, DialogNotice } from "@pal/ui";
+import type { PluginStatus } from "@anypal/contracts";
+import { Button, Dialog, DialogNotice } from "@anypal/ui";
 
 export function PluginUninstallDialog({
   item,

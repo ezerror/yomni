@@ -1,4 +1,4 @@
-import type { ModelSelection, RunId, SessionId } from "@pal/contracts";
+import type { ModelSelection, RunId, SessionId } from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { z } from "zod";
 

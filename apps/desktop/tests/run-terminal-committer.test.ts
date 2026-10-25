@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage, RunId, SessionId } from "@pal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 import { RunTerminalCommitter } from "../src/main/services/run-terminal-committer";
 import { RunEventPublisher } from "../src/main/services/run-event-publisher";
 import { TerminalPersistenceError } from "../src/main/services/run-checkpoint-service";

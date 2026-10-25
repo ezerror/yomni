@@ -1,18 +1,18 @@
 // @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
-import capsuleCss from "@pal/ui/capsule-toolbar.css";
+import capsuleCss from "@anypal/ui/capsule-toolbar.css";
 import React from "react";
 import BrowserPanel from "./browser/browser-panel";
 import type { BrowserProps } from "./browser/types";
-import { UiProvider } from "@pal/ui";
-import { resolveLocale } from "@pal/contracts";
+import { UiProvider } from "@anypal/ui";
+import { resolveLocale } from "@anypal/contracts";
 // @ts-expect-error The host renderer embeds its styles in the panel ShadowRoot.
 import css from "./browser/style.css";
 // @ts-expect-error CSS is bundled as text for the host ShadowRoot.
 import extensionCss from "./browser/extensions.css";
 // @ts-expect-error Public UI styles are bundled as text in trusted host modules.
-import uiCss from "@pal/ui/styles.css";
+import uiCss from "@anypal/ui/styles.css";
 // @ts-expect-error Text CSS imports do not expand styles.css @import rules.
-import menuCss from "@pal/ui/menu.css";
+import menuCss from "@anypal/ui/menu.css";
 
 export default function BrowserHostPanel(props: BrowserProps) {
   const theme = props.snapshot.theme;

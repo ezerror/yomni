@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/terminal",
+  "name": "@anypal/plugin-terminal",
   "version": "0.8.3",
   "type": "module",
   "description": "执行构建、测试与 Git 命令，支持审批、取消和超时。",
@@ -18,10 +18,10 @@
     "test": "node --test tests/*.test.mjs && vitest run"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@types/node": "^24.19.1",
     "@types/react-dom": "^19.1.9",

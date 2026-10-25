@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RequestHeadersEditor } from "@pal/ui";
+import { RequestHeadersEditor } from "@anypal/ui";
 
 export default function RequestHeadersPreview() {
   const [headers, setHeaders] = useState<Record<string, string>>({ "X-Request-ID": "PAL-{{session_id}}" });

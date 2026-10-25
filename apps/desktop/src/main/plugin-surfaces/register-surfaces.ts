@@ -1,8 +1,8 @@
-import { slotRequestSchema } from "@pal/plugin-host";
+import { slotRequestSchema } from "@anypal/plugin-host";
 import {
   FRONTEND_COMMAND_DEFINITIONS,
   isFrontendCommand,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerPanelMenu } from "./panel-menu";
 import { BrowserWindow, ipcMain } from "electron";
@@ -421,7 +421,7 @@ export function registerSurfaces(service: SurfaceService): void {
         z.string().uuid().parse(id),
         composerWorkbenchCallSchema.parse(
           call,
-        ) as import("@pal/contracts").ComposerWorkbenchCall,
+        ) as import("@anypal/contracts").ComposerWorkbenchCall,
       ),
   );
   handle(
@@ -430,7 +430,7 @@ export function registerSurfaces(service: SurfaceService): void {
       const value = composerDraftBindingSchema.parse(binding);
       return service.commitComposerDraft(
         parent(event),
-        value as import("@pal/contracts").NativeComposerDraftBinding,
+        value as import("@anypal/contracts").NativeComposerDraftBinding,
         z
           .object({ sessionId: z.string().uuid(), runId: z.string().uuid() })
           .strict()
@@ -448,8 +448,8 @@ export function registerSurfaces(service: SurfaceService): void {
     service.mount(
       parent(event),
       z.union([surfaceRequestSchema, settingsRequestSchema]).parse(input) as
-        | import("@pal/contracts").PluginUiRequest
-        | import("@pal/contracts").PluginSettingsRequest,
+        | import("@anypal/contracts").PluginUiRequest
+        | import("@anypal/contracts").PluginSettingsRequest,
     ),
   );
   handle("surfaces:layout", (event, id: unknown, bounds: unknown) =>
@@ -465,7 +465,7 @@ export function registerSurfaces(service: SurfaceService): void {
       z.string().uuid().parse(id),
       surfaceRequestSchema.parse(
         input,
-      ) as import("@pal/contracts").PluginUiRequest,
+      ) as import("@anypal/contracts").PluginUiRequest,
     ),
   );
   handle("surfaces:suspend-panel", (event, id: unknown) =>

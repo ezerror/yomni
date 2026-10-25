@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { serializeToolResult } from "./tool-result";
-import type { ToolContext, ToolDefinition } from "@pal/contracts";
+import type { ToolContext, ToolDefinition } from "@anypal/contracts";
 
 export const resultReadDefinition: ToolDefinition = {
   id: "tool_result_read",

@@ -1,12 +1,12 @@
-import { pal } from "@pal/plugin-sdk";
+import { pal } from "@anypal/plugin-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Dialog, DialogNotice, Input, UiProvider } from "@pal/ui";
-import { SettingsPage } from "@pal/ui/settings";
+import { Button, Dialog, DialogNotice, Input, UiProvider } from "@anypal/ui";
+import { SettingsPage } from "@anypal/ui/settings";
 import {
   mountPlugin,
   usePluginSnapshot,
-} from "@pal/plugin-sdk/react";
-import "@pal/ui/styles.css";
+} from "@anypal/plugin-sdk/react";
+import "@anypal/ui/styles.css";
 import "./pets.css";
 
 interface Pet {

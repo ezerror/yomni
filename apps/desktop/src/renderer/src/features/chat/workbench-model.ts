@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@pal/contracts";
+import type { ModelSelection } from "@anypal/contracts";
 import { workbenchSelectionSchema } from "../../app/model-selection-schema";
 
 export const workbenchModelKey = (

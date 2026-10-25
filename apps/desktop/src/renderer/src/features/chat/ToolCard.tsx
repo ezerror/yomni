@@ -1,11 +1,11 @@
-import { ToolExecution } from "@pal/ui";
-import { AlertCircle } from "@pal/ui/icons";
+import { ToolExecution } from "@anypal/ui";
+import { AlertCircle } from "@anypal/ui/icons";
 import type {
   ChatMessage,
   ToolCall,
   ToolDefinition,
   ToolPresentation,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   parsedResult,
   toolMetric,

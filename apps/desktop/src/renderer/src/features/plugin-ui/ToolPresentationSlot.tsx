@@ -1,11 +1,11 @@
 import * as React from "react";
-import { createSlotsApi } from "@pal/plugin-sdk/slots";
+import { createSlotsApi } from "@anypal/plugin-sdk/slots";
 import type {
   PluginSlotMount,
   PluginSlotSnapshot,
   PluginSlotItem,
-} from "@pal/contracts";
-import { AgentResultProvider } from "@pal/ui";
+} from "@anypal/contracts";
+import { AgentResultProvider } from "@anypal/ui";
 import { ToolResultLink } from "../panels/PreviewLink";
 import { usePluginUi } from "./PluginUiProvider";
 import { loadTrustedComponent } from "./trusted-renderer-module";

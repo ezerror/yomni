@@ -1,7 +1,7 @@
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
-import type { PluginContext } from "@pal/contracts";
+import type { PluginContext } from "@anypal/contracts";
 
 /** Actual host resource service for built-plugin integration tests. */
 export function processCommandFixture(

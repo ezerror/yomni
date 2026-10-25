@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContribution } from "@pal/contracts";
-import { ToolRegistry } from "@pal/agent-host";
+import type { ToolContribution } from "@anypal/contracts";
+import { ToolRegistry } from "@anypal/agent-host";
 
 const tool: ToolContribution = {
   definition: {

@@ -1,4 +1,4 @@
-import type { Attachment, ToolImage } from "@pal/contracts";
+import type { Attachment, ToolImage } from "@anypal/contracts";
 
 /** Only the attachment capabilities needed by run preparation and model input. */
 export interface RunAttachmentPort {

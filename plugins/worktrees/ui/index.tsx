@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { pal } from "@pal/plugin-sdk";
-import type { PluginSurfaceSnapshot } from "@pal/contracts";
+import { pal } from "@anypal/plugin-sdk";
+import type { PluginSurfaceSnapshot } from "@anypal/contracts";
 import type { PanelData } from "../src/index";
 import { WorktreesPanel } from "./panel";
-import "@pal/ui/styles.css";
+import "@anypal/ui/styles.css";
 import "./style.css";
 
 function App() {

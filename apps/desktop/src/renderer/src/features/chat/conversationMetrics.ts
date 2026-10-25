@@ -1,4 +1,4 @@
-import type { Conversation, RunMetrics } from "@pal/contracts";
+import type { Conversation, RunMetrics } from "@anypal/contracts";
 
 export function conversationMetrics(
   conversation: Conversation | null,

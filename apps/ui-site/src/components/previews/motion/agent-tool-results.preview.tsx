@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AgentConsoleResult, AgentDiffResult, AgentDocumentResult, AgentWebResults, Tabs, TabsList, TabsTrigger } from "@pal/ui";
+import { AgentConsoleResult, AgentDiffResult, AgentDocumentResult, AgentWebResults, Tabs, TabsList, TabsTrigger } from "@anypal/ui";
 
 export default function AgentToolResultsPreview() {
   const [tab, setTab] = useState("web");

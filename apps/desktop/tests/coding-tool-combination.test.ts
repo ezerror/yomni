@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import type { RunId, SessionId } from "@pal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { AgentLoop } from "./fixtures/default-agent";
-import { ToolExecutor } from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
+import { ToolExecutor } from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
 import { codingFixtures } from "../tools/agent-eval/coding-fixtures";
 import {
   codingToolPermissions,

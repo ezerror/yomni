@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { DialogNotice } from "@pal/ui";
-import type { DesktopApi } from "@pal/contracts";
+import { DialogNotice } from "@anypal/ui";
+import type { DesktopApi } from "@anypal/contracts";
 
 type Diagnostics = Awaited<
   ReturnType<DesktopApi["plugins"]["list"]>

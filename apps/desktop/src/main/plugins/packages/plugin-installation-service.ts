@@ -38,7 +38,7 @@ export interface PluginInstallationReceipt {
   arch: string;
   modules: string;
   links: InstallationLink[];
-  manifest: import("@pal/contracts").PluginManifest;
+  manifest: import("@anypal/contracts").PluginManifest;
   lockSha256: string;
   blockedScripts: string[];
 }

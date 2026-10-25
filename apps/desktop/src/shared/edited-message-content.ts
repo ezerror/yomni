@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 
 /** Native editing changes user intent while retaining the exact original compiled evidence. */
 export function editedMessageContent(

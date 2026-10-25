@@ -4,15 +4,15 @@ import type {
   PluginStatus,
   ToolDefinition,
   SkillDefinition,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, FileText } from "@pal/ui/icons";
+import { ArrowLeft, FileText } from "@anypal/ui/icons";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { ExtensionPoints } from "./ExtensionPoints";
-import { Button } from "@pal/ui";
+import { Button } from "@anypal/ui";
 
 export function PluginPresentation({
   manifest,

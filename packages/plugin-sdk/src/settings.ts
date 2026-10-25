@@ -4,7 +4,7 @@ import { pal } from "./frontend-pal";
 import type {
   PluginConfigSnapshot,
   PluginConfigValues,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 // Configuration writes and settings commands share the page's serial queue.
 let requests: Promise<unknown> = Promise.resolve();

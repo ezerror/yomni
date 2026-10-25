@@ -10,7 +10,7 @@ import type {
   AccountSession,
   CreateUserAccount,
   UserAccount,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 
 const role = z.enum(["admin", "user"]);

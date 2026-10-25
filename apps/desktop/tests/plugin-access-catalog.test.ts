@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PluginManifest, PluginStatus } from "@pal/contracts";
-import { parsePluginManifest } from "@pal/plugin-host";
+import type { PluginManifest, PluginStatus } from "@anypal/contracts";
+import { parsePluginManifest } from "@anypal/plugin-host";
 import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
 
 const provider: PluginManifest = {

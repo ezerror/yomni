@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage, RunId, SessionId } from "@pal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 
 afterEach(() => vi.unstubAllGlobals());

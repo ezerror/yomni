@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ComposerContributionDescriptor } from "@pal/contracts";
+import type { ComposerContributionDescriptor } from "@anypal/contracts";
 
 export function useComposerCommands(
   projectId: string,

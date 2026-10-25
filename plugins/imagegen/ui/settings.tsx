@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { mountPlugin, useSettings } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
-import "@pal/ui/styles.css";
-import { Button, Input, Select, UiProvider, DialogNotice } from "@pal/ui";
+import { mountPlugin, useSettings } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
+import "@anypal/ui/styles.css";
+import { Button, Input, Select, UiProvider, DialogNotice } from "@anypal/ui";
 import {
   SettingsPage,
   SettingsPanel,
   Form,
   FormItem,
   FieldRow,
-} from "@pal/ui/settings";
+} from "@anypal/ui/settings";
 function Settings() {
   const s = useSettings({ autoSave: true });
   const [key, setKey] = useState("");

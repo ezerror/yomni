@@ -1,4 +1,4 @@
-import type { Conversation } from "@pal/contracts";
+import type { Conversation } from "@anypal/contracts";
 
 export function conversationAttachmentIds(current: Conversation): string[] {
   const messages = [

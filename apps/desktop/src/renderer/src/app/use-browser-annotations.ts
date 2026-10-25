@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { BrowserAnnotationDraft } from "@pal/contracts";
+import type { BrowserAnnotationDraft } from "@anypal/contracts";
 import {
   composerDraftKey,
   readComposerDraft,

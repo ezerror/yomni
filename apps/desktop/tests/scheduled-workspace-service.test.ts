@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { ScheduledWorkspaceService } from "../src/main/services/scheduled-workspace-service";
 

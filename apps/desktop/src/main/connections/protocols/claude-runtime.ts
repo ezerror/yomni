@@ -5,7 +5,7 @@ import type {
   AgentRuntime,
   ModelRequest,
   StartRunInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import { claudeUsage } from "./usage";

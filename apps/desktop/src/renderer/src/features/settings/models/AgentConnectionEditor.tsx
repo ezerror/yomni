@@ -4,12 +4,12 @@ import type {
   AgentConnectionInput,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
-import { Terminal, RefreshCw } from "@pal/ui/icons";
+import { Terminal, RefreshCw } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogInset, DialogNotice } from "@pal/ui";
+import { Button, Dialog, DialogInset, DialogNotice } from "@anypal/ui";
 
 export function AgentConnectionEditor({
   connection,

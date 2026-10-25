@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { PluginFrontendApi } from "@pal/contracts";
+import type { PluginFrontendApi } from "@anypal/contracts";
 import { updateTab, type FileData } from "./file-tabs";
 import { applyDiskSnapshot } from "./file-conflict";
 import type { useFileTabs } from "./use-file-tabs";

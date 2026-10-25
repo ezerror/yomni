@@ -5,8 +5,8 @@ import {
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import { z } from "zod";
 import type { ProjectService } from "../../projects/project-service";
 

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import type { ToolCall } from "@pal/contracts";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import type { ToolCall } from "@anypal/contracts";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 const context = {
   sessionId: "s",
   runId: "r",

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 
 /** Deterministic JSON so a fingerprint depends on content, not key order. */

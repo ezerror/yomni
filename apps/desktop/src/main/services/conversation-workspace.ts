@@ -1,4 +1,4 @@
-import type { ConversationWorkspace, SessionId } from "@pal/contracts";
+import type { ConversationWorkspace, SessionId } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { ProjectService } from "../projects/project-service";
 import { HostError } from "../infrastructure/host-error";

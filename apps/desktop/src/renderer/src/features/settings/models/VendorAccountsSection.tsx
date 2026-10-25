@@ -5,9 +5,9 @@ import {
   RefreshCw,
   Trash2,
   UserRound,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { VendorAccountProvider, VendorAccount } from "@pal/contracts";
+import type { VendorAccountProvider, VendorAccount } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { VendorLoginDialog } from "./VendorLoginDialog";
 import {
@@ -17,7 +17,7 @@ import {
   DialogNotice,
   IconButton,
   ManageItem,
-} from "@pal/ui";
+} from "@anypal/ui";
 import "./vendor-accounts.css";
 
 export function VendorAccountsSection({

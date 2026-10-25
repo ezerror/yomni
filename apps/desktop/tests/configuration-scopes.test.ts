@@ -9,8 +9,8 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
-import type { PluginSource } from "@pal/plugin-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
+import type { PluginSource } from "@anypal/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";
 import { setLayerEnabled } from "../src/main/plugins/composition-store";
@@ -18,7 +18,7 @@ import { ToolSettingsService } from "../src/main/tools/tool-settings-service";
 import { SkillInstaller } from "../src/main/extensions/skill-installer";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { ConversationService } from "../src/main/services/conversation-service";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {

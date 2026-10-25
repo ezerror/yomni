@@ -1,4 +1,4 @@
-import type { Conversation } from "@pal/contracts";
+import type { Conversation } from "@anypal/contracts";
 import { createHash } from "node:crypto";
 import { archiveInterruptedOutput } from "./interrupted-output";
 import { recoverToolExecution } from "./tool-execution-checkpoint";

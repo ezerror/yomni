@@ -10,17 +10,17 @@ import {
   PublicCapabilityService,
   type PublicSource,
 } from "../public-capabilities/public-capability-service";
-import { createPublicCapabilities } from "@pal/plugin-sdk/public-capabilities";
+import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
 import {
   PUBLIC_COMMAND_DEFINITIONS,
   isPublicCommand,
   publicCommandId,
   publicCommandOperation,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { BrowserWindow, clipboard, dialog } from "electron";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
-import { serviceAgentFactory } from "@pal/agent-host";
+import { serviceAgentFactory } from "@anypal/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
@@ -34,20 +34,20 @@ import {
   rename,
   rm,
   lstat,
-} from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/plugin-sdk/workspace-fs";
 import {
   dirname,
   join,
   basename,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { installationBoundary } from "./packages/installation-boundary";
 import {
   samePluginApproval,
   localizeMetadata,
   type PluginStatus,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   cancellable,
   requestedPlugins,
@@ -56,9 +56,9 @@ import {
   type CompositionLayer,
   type PluginSource,
   type ResolvedComposition,
-} from "@pal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import type { ToolRegistry } from "@pal/agent-host";
+} from "@anypal/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import type { ToolRegistry } from "@anypal/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
@@ -81,7 +81,7 @@ import {
 
 interface ImportRecord {
   skillScope?: { projectId: string; workspacePath?: string };
-  package?: import("@pal/contracts").PluginPackageRecord;
+  package?: import("@anypal/contracts").PluginPackageRecord;
   id: string;
   directory: string;
   manifest: string;
@@ -105,7 +105,7 @@ export interface PluginServiceOptions {
   readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
     path: string,
-  ) => Promise<import("@pal/contracts").Attachment>;
+  ) => Promise<import("@anypal/contracts").Attachment>;
   readonly configurationWorkspace?: (
     projectId: string,
     sessionId: string,
@@ -203,7 +203,7 @@ export class PluginService {
   attachmentBytes:
     | ((
         id: string,
-        context: import("@pal/contracts").ToolContext,
+        context: import("@anypal/contracts").ToolContext,
       ) => Promise<Buffer>)
     | undefined;
   connectionTasks?: import("../connections/connection-task-commands").ConnectionTaskPort;
@@ -228,7 +228,7 @@ export class PluginService {
   }
   cleanupSession(
     owner: string,
-    event: import("@pal/contracts").SessionDeletedEvent,
+    event: import("@anypal/contracts").SessionDeletedEvent,
     signal: AbortSignal,
   ) {
     this.processCommands?.cleanupSession(owner, event.sessionId);
@@ -244,8 +244,8 @@ export class PluginService {
     return this.runtime.cleanupSession(owner, event, signal);
   }
   observeRun(
-    event: import("@pal/contracts").CompletedRunObservation,
-    generate: import("@pal/contracts").ObservationGenerator,
+    event: import("@anypal/contracts").CompletedRunObservation,
+    generate: import("@anypal/contracts").ObservationGenerator,
     signal?: AbortSignal,
     owner?: string,
   ) {
@@ -253,7 +253,7 @@ export class PluginService {
       this.runtime.observeRun(event, generate, signal, owner),
     );
   }
-  beginRunChanges(context: import("@pal/contracts").RunChangesContext) {
+  beginRunChanges(context: import("@anypal/contracts").RunChangesContext) {
     if (isWorkspaceDisconnected(context.workspacePath))
       return Promise.resolve({ finish: async () => [], dispose() {} });
     return withOptionalRemoteOperations(async () => {
@@ -269,7 +269,7 @@ export class PluginService {
   ) {
     this.runtime.observationSchedule(items);
   }
-  collectContext(request: import("@pal/contracts").ContextRequest) {
+  collectContext(request: import("@anypal/contracts").ContextRequest) {
     return withOptionalRemoteOperations(() =>
       this.toolRegistry.withContext(request, () =>
         this.runtime.context.collect(request),
@@ -278,7 +278,7 @@ export class PluginService {
   }
   registerHostPromptSections(
     owner: string,
-    sections: readonly import("@pal/contracts").PromptSectionDeclaration[],
+    sections: readonly import("@anypal/contracts").PromptSectionDeclaration[],
   ) {
     return this.runtime.promptSections.register(
       owner,
@@ -288,14 +288,14 @@ export class PluginService {
     );
   }
   collectPromptSections(
-    request: import("@pal/contracts").PromptSectionRequest,
+    request: import("@anypal/contracts").PromptSectionRequest,
   ) {
     return withOptionalRemoteOperations(() =>
       this.preparePromptSections(request),
     );
   }
   private async preparePromptSections(
-    request: import("@pal/contracts").PromptSectionRequest,
+    request: import("@anypal/contracts").PromptSectionRequest,
   ) {
     if (request.workspacePath && request.projectId)
       this.activeSkillWorkspaces.set(request.sessionId, {
@@ -338,8 +338,8 @@ export class PluginService {
   webPages:
     | ((
         owner: string,
-        command: import("@pal/contracts").WebPageCommand,
-        context: import("@pal/contracts").ToolContext,
+        command: import("@anypal/contracts").WebPageCommand,
+        context: import("@anypal/contracts").ToolContext,
       ) => Promise<unknown>)
     | undefined;
   panels:
@@ -347,12 +347,12 @@ export class PluginService {
         owner: string,
         id: string,
         resource: string | undefined,
-        context: import("@pal/contracts").ToolContext,
+        context: import("@anypal/contracts").ToolContext,
         close?: boolean,
       ) => Promise<void>)
     | undefined;
   readonly config: PluginConfigStore;
-  async updateConfig(input: import("@pal/contracts").PluginConfigUpdate) {
+  async updateConfig(input: import("@anypal/contracts").PluginConfigUpdate) {
     await this.config.update(input);
     await this.refresh();
     this.notify({ owner: input.id });
@@ -470,7 +470,7 @@ export class PluginService {
     };
   }
   private listeners = new Set<
-    (event: import("@pal/contracts").PluginUiChange) => void
+    (event: import("@anypal/contracts").PluginUiChange) => void
   >();
   settingsList(
     projectId: string | null,
@@ -547,14 +547,14 @@ export class PluginService {
     };
   }
   onUiChanged(
-    listener: (event: import("@pal/contracts").PluginUiChange) => void,
+    listener: (event: import("@anypal/contracts").PluginUiChange) => void,
   ): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   }
-  private notify(event: import("@pal/contracts").PluginUiChange = {}): void {
+  private notify(event: import("@anypal/contracts").PluginUiChange = {}): void {
     this.delegation?.stopUnavailable();
     for (const listener of this.listeners) listener(event);
   }
@@ -571,14 +571,14 @@ export class PluginService {
       );
     return this.runtime.ui.list(projectId);
   }
-  providerCatalog(context: import("@pal/contracts").ToolContext) {
+  providerCatalog(context: import("@anypal/contracts").ToolContext) {
     return this.runtime.providers.catalog(context);
   }
   selectProvider(
     id: string,
     version: number,
     provider: string | undefined,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.runtime.providers.select(id, version, provider, context);
   }
@@ -586,10 +586,10 @@ export class PluginService {
     owner: string,
     id: string,
     version: number,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
-    allowed: readonly import("@pal/contracts").PluginCapabilityReference[],
-    budget?: readonly import("@pal/contracts").PluginPermission[],
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    allowed: readonly import("@anypal/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@anypal/contracts").PluginPermission[],
   ) {
     return this.runtime.providers.isAvailable(
       owner,
@@ -606,10 +606,10 @@ export class PluginService {
     id: string,
     version: number,
     input: unknown,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
-    allowed: readonly import("@pal/contracts").PluginCapabilityReference[],
-    budget?: readonly import("@pal/contracts").PluginPermission[],
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    allowed: readonly import("@anypal/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@anypal/contracts").PluginPermission[],
   ) {
     return this.runtime.providers.execute(
       owner,
@@ -625,8 +625,8 @@ export class PluginService {
   commandAvailable(
     owner: string,
     id: string,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
     allowed: readonly string[],
   ) {
     return this.runtime.commands.isAvailable(
@@ -640,7 +640,7 @@ export class PluginService {
   executeHostCommand(
     id: string,
     input: unknown,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     locale = "en",
   ) {
     return this.runtime.commands.executeHost(id, input, context, {
@@ -704,20 +704,20 @@ export class PluginService {
     );
   }
   bindTerminal(
-    request: import("@pal/contracts").PluginUiRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.runtime.ui.bindTerminal(request, context);
   }
   composerList(projectId: string) {
     return this.runtime.composer.list(projectId);
   }
-  workspacePreparationPlan(context: import("@pal/contracts").ToolContext) {
+  workspacePreparationPlan(context: import("@anypal/contracts").ToolContext) {
     return this.runtime.composer.workspacePlan(context);
   }
   prepareWorkspace(
     id: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     report: (update: { label: string; detail?: string }) => Promise<void>,
   ) {
     return this.toolRegistry.withContext(context, () =>
@@ -727,16 +727,16 @@ export class PluginService {
   composerCall(
     id: string,
     operation: "search" | "execute" | "resolve" | "submit",
-    request: import("@pal/contracts").ComposerRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").ComposerRequest,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.composer.call(id, operation, request, context),
     );
   }
   async uiCommand(
-    request: import("@pal/contracts").PluginUiRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
     id: string,
     input: unknown,
   ) {
@@ -758,8 +758,8 @@ export class PluginService {
     });
   }
   async uiRequest(
-    request: import("@pal/contracts").PluginUiRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.toolRegistry.withContext(context, async () => {
       try {
@@ -781,8 +781,8 @@ export class PluginService {
     });
   }
   uiUnmount(
-    request: import("@pal/contracts").PluginUiRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.ui.unmount(request, context),
@@ -790,9 +790,9 @@ export class PluginService {
   }
   toolSlotCall(
     sourceKey: string,
-    input: import("@pal/contracts").PluginSlotRequest,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
+    input: import("@anypal/contracts").PluginSlotRequest,
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
     readOnly: boolean,
   ) {
     const tool = this.toolRegistry
@@ -825,9 +825,9 @@ export class PluginService {
   slotCall(
     sourceKey: string,
     owner: string,
-    input: import("@pal/contracts").PluginSlotRequest,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
+    input: import("@anypal/contracts").PluginSlotRequest,
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.slotInstances.call(
@@ -839,21 +839,21 @@ export class PluginService {
     );
   }
   roleTaskCatalog(
-    request: import("@pal/contracts").PluginUiRequest,
-    context: import("@pal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.ui.roleTaskCatalog(request, context),
     );
   }
   async startRoleTask(
-    request: import("@pal/contracts").PluginUiRequest,
+    request: import("@anypal/contracts").PluginUiRequest,
     input: Parameters<
       NonNullable<
-        import("@pal/contracts").PluginUiContribution["roleTasks"]
+        import("@anypal/contracts").PluginUiContribution["roleTasks"]
       >["start"]
     >[0],
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.toolRegistry.withContext(context, async () => {
       try {
@@ -871,7 +871,7 @@ export class PluginService {
   readonly publicCapabilities: PublicCapabilityService;
   private readonly publicCommandSources = new AsyncLocalStorage<PublicSource>();
   commandLocale(
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ): string | undefined {
     const current = this.runtime.commands.currentContext();
     return (
@@ -883,8 +883,8 @@ export class PluginService {
   }
   publicSource(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
-    request: import("@pal/contracts").PluginUiRequest,
+    context: import("@anypal/contracts").ToolContext,
+    request: import("@anypal/contracts").PluginUiRequest,
     window: BrowserWindow | undefined,
     viewId?: string,
     allowed?: readonly string[],
@@ -937,7 +937,7 @@ export class PluginService {
   }
   registerHostCommands(
     owner: string,
-    commands: readonly import("@pal/contracts").PluginCommandContribution[],
+    commands: readonly import("@anypal/contracts").PluginCommandContribution[],
   ) {
     this.hostCommandDisposers.push(
       this.runtime.commands.register(
@@ -1152,7 +1152,7 @@ export class PluginService {
           ? [
               {
                 context: (
-                  entry: import("@pal/plugin-host").PluginRuntimeEntry,
+                  entry: import("@anypal/plugin-host").PluginRuntimeEntry,
                 ) => {
                   if (
                     !entry.source.manifest.permissions.includes(
@@ -1873,7 +1873,7 @@ export class PluginService {
     const active = this.activeSkillWorkspaces.get(sessionId);
     return active?.projectId === projectId ? active.path : undefined;
   }
-  async prepareConfiguration(context: import("@pal/contracts").ToolContext) {
+  async prepareConfiguration(context: import("@anypal/contracts").ToolContext) {
     await this.serialize(async () => {
       await this.refresh();
       await this.reconcile();
@@ -2130,12 +2130,12 @@ export class PluginService {
     );
   }
   /** Installation preflight checks explicit service bindings in every loaded scope. */
-  installationBindings(): readonly import("@pal/contracts").ServiceBindings[] {
+  installationBindings(): readonly import("@anypal/contracts").ServiceBindings[] {
     return [...this.snapshot.values()].map(
       (scope) => scope.serviceBindings ?? {},
     );
   }
-  readonly createAgent: import("@pal/contracts").AgentRuntimeFactory = (
+  readonly createAgent: import("@anypal/contracts").AgentRuntimeFactory = (
     dependencies,
   ) =>
     serviceAgentFactory(
@@ -2299,7 +2299,7 @@ export class PluginService {
       );
     return matches[0]![0];
   }
-  skillAvailable(id: string, context: import("@pal/contracts").ToolContext) {
+  skillAvailable(id: string, context: import("@anypal/contracts").ToolContext) {
     return (
       this.runtime.available(id, context.projectId) &&
       this.skillVisible(id, context.projectId, context.sessionId)
@@ -2606,9 +2606,9 @@ export class PluginService {
   installPackages(
     packages: {
       folder: string;
-      record: import("@pal/contracts").PluginPackageRecord;
+      record: import("@anypal/contracts").PluginPackageRecord;
     }[],
-    approvals: import("@pal/contracts").PluginManifest[] = [],
+    approvals: import("@anypal/contracts").PluginManifest[] = [],
     expected?: string,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -2770,7 +2770,7 @@ export class PluginService {
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
   installPackage(
     directory: string,
-    record: import("@pal/contracts").PluginPackageRecord,
+    record: import("@anypal/contracts").PluginPackageRecord,
     signal?: AbortSignal,
   ): Promise<void> {
     return this.installPackages(
@@ -2782,7 +2782,7 @@ export class PluginService {
   }
   private async installPackageNow(
     directory: string,
-    record: import("@pal/contracts").PluginPackageRecord,
+    record: import("@anypal/contracts").PluginPackageRecord,
     signal?: AbortSignal,
   ): Promise<void> {
     signal?.throwIfAborted();

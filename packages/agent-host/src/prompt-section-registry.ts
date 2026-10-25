@@ -3,7 +3,7 @@ import type {
   PromptSectionDeclaration,
   PromptSectionContribution,
   PromptSectionRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Host-owned caps: project material is background convention, not an unbounded dump. */
 const MAX_CHARS = 16000;

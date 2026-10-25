@@ -1,5 +1,5 @@
-import { PanelDockAction, Tooltip } from "@pal/ui";
-import { PanelBottom, PanelRight } from "@pal/ui/icons";
+import { PanelDockAction, Tooltip } from "@anypal/ui";
+import { PanelBottom, PanelRight } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { usePanels } from "./PanelProvider";
 import { regionForPane, visibleExpandedPane } from "./dock-layout";

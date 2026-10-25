@@ -8,7 +8,7 @@ import {
   type MenuItemConstructorOptions,
 } from "electron";
 import { join } from "node:path";
-import type { ConversationSummary } from "@pal/contracts";
+import type { ConversationSummary } from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { appIcon } from "./app-icon";
 import { taskMenuGroups } from "./task-menu";

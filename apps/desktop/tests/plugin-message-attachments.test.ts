@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { messagePluginAttachments } from "../src/shared/plugin-message-attachments";
 import { PluginMessageAttachments } from "../src/renderer/src/features/plugin-ui/PluginMessageAttachments";
 

@@ -2,12 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, lstat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Script } from "node:vm";
-import { parsePluginNpmPackage, parsePluginPackage } from "@pal/plugin-host";
+import { parsePluginNpmPackage, parsePluginPackage } from "@anypal/plugin-host";
 import { transform } from "esbuild";
 import { writeJson } from "../infrastructure/atomic-json";
 
-import type { PluginRevision, RevisionFiles } from "@pal/contracts";
-export type { PluginRevision, RevisionFiles } from "@pal/contracts";
+import type { PluginRevision, RevisionFiles } from "@anypal/contracts";
+export type { PluginRevision, RevisionFiles } from "@anypal/contracts";
 
 /** Expected revision-state failures, independent of Electron transport. */
 export class RevisionError extends Error {
@@ -141,7 +141,7 @@ export class PluginRevisionStore {
   async createPreview(id: string) {
     const artifact = await this.verifiedArtifact(id);
     const revision = await this.get(id);
-    const preview: import("@pal/contracts").RevisionPreview = {
+    const preview: import("@anypal/contracts").RevisionPreview = {
       id: randomUUID(),
       revisionId: id,
       artifactDigest: revision.artifactDigest!,
@@ -155,7 +155,7 @@ export class PluginRevisionStore {
   }
 
   async finishPreview(
-    preview: import("@pal/contracts").RevisionPreview,
+    preview: import("@anypal/contracts").RevisionPreview,
   ): Promise<void> {
     this.directory(preview.id); // Same UUID/path validation as revision IDs.
     await writeJson(
@@ -171,7 +171,7 @@ export class PluginRevisionStore {
 
   async previews(
     id: string,
-  ): Promise<import("@pal/contracts").RevisionPreview[]> {
+  ): Promise<import("@anypal/contracts").RevisionPreview[]> {
     // An absent candidate is not an empty preview history.
     await this.get(id);
     const root = join(this.directory(id), "previews");
@@ -188,7 +188,7 @@ export class PluginRevisionStore {
       results.push(
         JSON.parse(
           await readFile(join(root, name, "result.json"), "utf8"),
-        ) as import("@pal/contracts").RevisionPreview,
+        ) as import("@anypal/contracts").RevisionPreview,
       );
     }
     return results

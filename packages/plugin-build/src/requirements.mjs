@@ -4,7 +4,7 @@ import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_TYPES,
   requiredHostCapabilities,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export function inferHostRequirements(directory, manifest) {
   const requirements = requiredHostCapabilities(manifest);
   const files = ["src", "ui"].flatMap((name) =>

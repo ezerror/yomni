@@ -1,5 +1,5 @@
 {
-  "name": "@pal/plugin-build",
+  "name": "@anypal/plugin-build",
   "version": "0.1.0",
   "type": "module",
   "description": "Standalone PAL plugin compiler; does not execute plugin code.",
@@ -21,7 +21,7 @@
     "dist"
   ],
   "dependencies": {
-    "@pal/contracts": "0.1.0",
+    "@anypal/contracts": "0.1.0",
     "esbuild": "0.25.12",
     "typescript": "^5.9.2"
   },

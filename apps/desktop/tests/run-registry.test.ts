@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RunId, SessionId } from "@pal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { RunRegistry } from "../src/main/services/run-registry";
 
 const sessionId = "session" as SessionId;

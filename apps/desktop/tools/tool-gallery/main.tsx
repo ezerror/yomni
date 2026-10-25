@@ -8,7 +8,7 @@ import {
   AlignJustify,
   Sparkles,
   MessageSquare,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import "../../src/renderer/src/i18n";
 import "../../src/renderer/src/styles.css";
 import "../../src/renderer/src/features/plugin-ui/plugin-ui.css";
@@ -21,7 +21,7 @@ import {
   type ToolDefinition,
   type ChatMessage,
   type PluginUiView,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import data from ".generated/fixtures.json";
 import "./gallery.css";
 const definitions = data.definitions as ToolDefinition[];

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { FileText, Maximize2, PanelRight, Plus, Terminal } from "@pal/ui/icons";
-import { PanelDockAction, PanelDockContent, PanelDockHeader, PanelDockLauncher, PanelDockLauncherItem, PanelDockSurface, PanelDockTab, PanelDockToolbar, useUi } from "@pal/ui";
+import { FileText, Maximize2, PanelRight, Plus, Terminal } from "@anypal/ui/icons";
+import { PanelDockAction, PanelDockContent, PanelDockHeader, PanelDockLauncher, PanelDockLauncherItem, PanelDockSurface, PanelDockTab, PanelDockToolbar, useUi } from "@anypal/ui";
 
 export default function PanelDockPreview() {
   const { locale } = useUi();

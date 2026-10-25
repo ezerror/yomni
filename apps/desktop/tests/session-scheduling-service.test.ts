@@ -4,7 +4,7 @@ import type {
   RunId,
   SessionId,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { HostError } from "../src/main/infrastructure/host-error";
 import { SessionSchedulingService } from "../src/main/services/session-scheduling-service";
 import { RunRegistry } from "../src/main/services/run-registry";

@@ -5,14 +5,14 @@ import {
   ModelRequestFailedError,
   ModelStreamInterruptedError,
   isContextLimit,
-} from "@pal/contracts";
-import type { ReasoningEffort, TokenUsage } from "@pal/contracts";
+} from "@anypal/contracts";
+import type { ReasoningEffort, TokenUsage } from "@anypal/contracts";
 import type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
-} from "@pal/contracts";
-import { completionEndpoint } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import { completionEndpoint } from "@anypal/model-catalog";
 import { anthropicMessages, ToolArguments } from "./tool-wire";
 
 interface Options {

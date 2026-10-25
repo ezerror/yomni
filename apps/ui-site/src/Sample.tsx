@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { FileText, FolderOpen, Globe, Monitor, ScanSearch, Search, Shield } from "@pal/ui/icons";
-import { Button, Input, Select, Switch, Textarea, type Locale } from "@pal/ui";
-import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel, SettingsSummary } from "@pal/ui/settings";
+import { FileText, FolderOpen, Globe, Monitor, ScanSearch, Search, Shield } from "@anypal/ui/icons";
+import { Button, Input, Select, Switch, Textarea, type Locale } from "@anypal/ui";
+import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel, SettingsSummary } from "@anypal/ui/settings";
 import chromeLogo from "./assets/browser-logos/chrome.svg";
 import edgeLogo from "./assets/browser-logos/edge.svg";
 

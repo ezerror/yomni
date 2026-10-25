@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelSelection } from "@pal/contracts";
+import type { ModelSelection } from "@anypal/contracts";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
-import { ChatOverlayCard } from "@pal/ui";
+import { ChatOverlayCard } from "@anypal/ui";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({

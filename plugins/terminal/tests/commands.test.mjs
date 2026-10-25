@@ -3,7 +3,7 @@ import { processHost } from "./helpers/process-host.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
-import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 const require = createRequire(import.meta.url);
 const activate = (...args) => {
   const entry = require.resolve("../dist/index.cjs");

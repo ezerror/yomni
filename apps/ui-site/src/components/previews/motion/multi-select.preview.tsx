@@ -1,5 +1,5 @@
-import { Circle } from "@pal/ui/icons";
-import { MultiSelect, MultiSelectContent, MultiSelectEmpty, MultiSelectGroup, MultiSelectInput, MultiSelectItem, MultiSelectLabel, MultiSelectList, MultiSelectTrigger, MultiSelectValue, useUi } from "@pal/ui";
+import { Circle } from "@anypal/ui/icons";
+import { MultiSelect, MultiSelectContent, MultiSelectEmpty, MultiSelectGroup, MultiSelectInput, MultiSelectItem, MultiSelectLabel, MultiSelectList, MultiSelectTrigger, MultiSelectValue, useUi } from "@anypal/ui";
 
 export function MultiSelectPreview() {
   const en = useUi().locale === "en";

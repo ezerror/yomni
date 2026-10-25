@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { activate } from "../src/index";
-import type { PluginContext } from "@pal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
 test("optional plugin only publishes to the system; it owns no inbox or completion observer", async () => {
   const publish = vi.fn(async () => ({ id: "notice" }));
   const host = {

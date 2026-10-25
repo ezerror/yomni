@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { conversationViewState } from "../src/renderer/src/features/chat/conversation-view-state";
 import { conversationViewStateSchema } from "../src/main/plugin-surfaces/policy";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import {
   conversationActor,

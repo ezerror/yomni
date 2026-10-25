@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Wrench } from "@pal/ui/icons";
+import { Wrench } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
   type ConfigurationScope,
   type ToolSettingsSnapshot,
-} from "@pal/contracts";
-import { Button, ManageItem } from "@pal/ui";
+} from "@anypal/contracts";
+import { Button, ManageItem } from "@anypal/ui";
 
 export function ToolOverrides({
   owner,

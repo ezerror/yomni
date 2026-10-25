@@ -1,4 +1,4 @@
-import type { InteractionRecord } from "@pal/contracts";
+import type { InteractionRecord } from "@anypal/contracts";
 interface PresenterApi {
   list(): Promise<InteractionRecord[]>;
   respond(id: string, value: boolean | string | null): Promise<void>;

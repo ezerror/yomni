@@ -2,8 +2,8 @@ import type {
   PluginContext,
   ProjectCatalogEvent,
   ServiceHandle,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import { conversationDataSource } from "./conversation-data";
 import { conversationOperationsSource } from "./conversation-operations";
 

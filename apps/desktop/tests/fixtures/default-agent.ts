@@ -6,7 +6,7 @@ import type {
   AgentRuntimeFactory,
   AgentRuntime,
   PluginModule,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { RunService as HostRunService } from "../../src/main/services/run-service";
 
 // Product host tests exercise the actual independently built artifact, never a kernel fallback.
@@ -43,16 +43,16 @@ export class RunService extends HostRunService {
 
 export class AgentLoop implements AgentRuntime {
   constructor(
-    private readonly dependencies: import("@pal/contracts").AgentRuntimeDependencies,
+    private readonly dependencies: import("@anypal/contracts").AgentRuntimeDependencies,
   ) {}
-  run(request: import("@pal/contracts").ModelRequest) {
+  run(request: import("@anypal/contracts").ModelRequest) {
     return defaultAgentFactory(this.dependencies).run(request);
   }
 }
 export async function modelMessages(
-  messages: readonly import("@pal/contracts").ChatMessage[],
+  messages: readonly import("@anypal/contracts").ChatMessage[],
 ) {
-  let captured: readonly import("@pal/contracts").ChatMessage[] = [];
+  let captured: readonly import("@anypal/contracts").ChatMessage[] = [];
   for await (const event of defaultAgentFactory({
     model: {
       async *stream(request) {
@@ -63,8 +63,8 @@ export async function modelMessages(
   }).run({
     messages,
     tools: [],
-    sessionId: "probe" as import("@pal/contracts").SessionId,
-    runId: "probe" as import("@pal/contracts").RunId,
+    sessionId: "probe" as import("@anypal/contracts").SessionId,
+    runId: "probe" as import("@anypal/contracts").RunId,
     signal: new AbortController().signal,
   })) {
     /* drain */

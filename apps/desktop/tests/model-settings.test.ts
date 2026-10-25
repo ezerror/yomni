@@ -8,11 +8,11 @@ import {
   modelLabel,
   modelEfforts,
   validateModelHeaders,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 import { ModelCatalogService } from "../src/main/services/model-catalog-service";
 import { ModelProfileRepository } from "../src/main/infrastructure/model-profile-repository";
 import { ModelProfileService } from "../src/main/services/model-profile-service";
-import type { ModelProfile } from "@pal/contracts";
+import type { ModelProfile } from "@anypal/contracts";
 
 const paths: string[] = [];
 afterEach(async () => {

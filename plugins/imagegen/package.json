@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/imagegen",
+  "name": "@anypal/plugin-imagegen",
   "version": "0.1.2",
   "type": "module",
   "files": [
@@ -15,15 +15,15 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2",
-    "@pal/agent-host": "0.1.0",
-    "@pal/plugin-host": "0.1.0",
+    "@anypal/agent-host": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
     "vitest": "^3.2.7"
   },
   "pal": {

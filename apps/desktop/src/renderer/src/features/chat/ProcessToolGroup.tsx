@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import type { ChatMessage, ToolDefinition } from "@pal/contracts";
+import type { ChatMessage, ToolDefinition } from "@anypal/contracts";
 import type { ProcessItem } from "./processProjection";
 import { ToolTimeline } from "./ToolTimeline";
 

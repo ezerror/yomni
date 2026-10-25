@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Locale } from "@pal/ui";
+import type { Locale } from "@anypal/ui";
 
 const formatted = new Map<string, string>();
 const highlighted = new Map<string, string>();

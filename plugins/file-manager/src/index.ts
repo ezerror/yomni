@@ -1,4 +1,4 @@
-import type { PluginModule } from "@pal/contracts";
+import type { PluginModule } from "@anypal/contracts";
 import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
 import { copyEntry } from "./copy-entry";
 import {
@@ -13,10 +13,10 @@ import {
   TEXT_PAGE_BYTES,
 } from "./preview-formats";
 import manifest from "../pal-manifest.json";
-import { operationErrorDetail } from "@pal/contracts";
-import { spawn } from "@pal/plugin-sdk/workspace-process";
+import { operationErrorDetail } from "@anypal/contracts";
+import { spawn } from "@anypal/plugin-sdk/workspace-process";
 import { remoteTransport, withFileCommands, fileCommand } from "./files";
-import { access } from "@pal/plugin-sdk/workspace-fs";
+import { access } from "@anypal/plugin-sdk/workspace-fs";
 import {
   lstat,
   mkdir,
@@ -37,12 +37,12 @@ import {
   join,
   relative,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import {
   definePlugin,
   type PluginCommandExecution,
   type ToolContext,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import createIgnore, { type Ignore } from "ignore";
 
 const MAX_TEXT_BYTES = MAX_EDIT_BYTES;

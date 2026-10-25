@@ -1,5 +1,5 @@
-import type { ModelSelection } from "@pal/contracts";
-import { ChatComposerAccessoryDock, ChatOverlayStack } from "@pal/ui";
+import type { ModelSelection } from "@anypal/contracts";
+import { ChatComposerAccessoryDock, ChatOverlayStack } from "@anypal/ui";
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef } from "react";
 import { usePluginUi } from "./PluginUiProvider";

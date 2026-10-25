@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { readPluginManifest } from "@pal/plugin-host/testing";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 vi.mock("@vscode/ripgrep", () => {

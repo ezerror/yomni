@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { ComposerRegistry } from "../../../packages/plugin-host/src/composer-registry";
-import type { ComposerContribution } from "@pal/contracts";
+import type { ComposerContribution } from "@anypal/contracts";
 
 const command = (
   extra: Partial<ComposerContribution> = {},

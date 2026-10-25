@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import type { PanelMenuRequest } from "@pal/contracts";
+import type { PanelMenuRequest } from "@anypal/contracts";
 import { PanelMenuContent } from "./PanelMenuContent";
 import menuCss from "../../panel-menu-entry.css?inline";
 

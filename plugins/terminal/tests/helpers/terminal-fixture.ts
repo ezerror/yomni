@@ -6,7 +6,7 @@ import type {
   PluginContext,
   ToolContext,
   ToolContribution,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
 const manifest=readPluginManifest(new URL("../..",import.meta.url));
 

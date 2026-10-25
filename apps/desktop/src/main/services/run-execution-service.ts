@@ -6,7 +6,7 @@ import {
   type ChatMessage,
   type RunId,
   type StartRunInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { CliToolProjection } from "../connections/tool-projection";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
@@ -55,14 +55,14 @@ export class RunExecutionService {
       input: StartRunInput,
       runId: RunId,
       complete: boolean,
-    ) => Promise<import("@pal/contracts").Conversation["goal"]>,
+    ) => Promise<import("@anypal/contracts").Conversation["goal"]>,
     private readonly continueGoal: (
       input: StartRunInput,
       runId: RunId,
-      goal: import("@pal/contracts").Conversation["goal"],
+      goal: import("@anypal/contracts").Conversation["goal"],
     ) => Promise<void>,
     private readonly observeRunEnabled: boolean,
-    private readonly beginChanges?: import("@pal/contracts").BeginRunChanges,
+    private readonly beginChanges?: import("@anypal/contracts").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
   ) {}
 
@@ -102,7 +102,7 @@ export class RunExecutionService {
     );
     const toolProgressAt = new Map<string, number>();
     let changes:
-      | Awaited<ReturnType<import("@pal/contracts").BeginRunChanges>>
+      | Awaited<ReturnType<import("@anypal/contracts").BeginRunChanges>>
       | undefined;
     const captureController = new AbortController();
     const finishChanges = () =>

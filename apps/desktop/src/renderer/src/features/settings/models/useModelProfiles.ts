@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ModelProfile } from "@pal/contracts";
+import type { ModelProfile } from "@anypal/contracts";
 
 export function useModelProfiles() {
   const [profiles, setProfiles] = useState<readonly ModelProfile[]>([]);

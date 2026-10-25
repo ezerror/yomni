@@ -2,7 +2,7 @@ import {
   AGENT_RUNTIME_CONTRACT,
   type AgentRunInvocation,
   type PluginModule,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AgentLoop } from "./agent-loop";
 import { BASE_SYSTEM_POLICY } from "./system-prompt";
 

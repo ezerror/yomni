@@ -1,4 +1,4 @@
-import { join } from "@pal/plugin-sdk/workspace-path";
+import { join } from "@anypal/plugin-sdk/workspace-path";
 import { fileCommand, lstat, readdir, mkdir } from "./files";
 
 /** Exclusive copies never overwrite existing files or follow directory links. */

@@ -1,6 +1,6 @@
 import { useStableEvent } from "./useStableEvent";
-import { FileTypeIcon } from "@pal/ui/files";
-import { Tooltip } from "@pal/ui";
+import { FileTypeIcon } from "@anypal/ui/files";
+import { Tooltip } from "@anypal/ui";
 import {
   ChatAttachments,
   ChatToolbarButton,
@@ -9,7 +9,7 @@ import {
   PromptInputToolbar,
   PromptInputActions,
   PromptInputSubmit,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -23,9 +23,9 @@ import {
   Plus,
   Lightbulb,
   Target,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ModelProfile, ModelSelection } from "@pal/contracts";
+import type { ModelProfile, ModelSelection } from "@anypal/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { ApprovalModeMenu } from "./ApprovalModeMenu";
 import { ContextUsage } from "./ContextUsage";
@@ -159,23 +159,23 @@ interface Props {
   readonly onSkill: (
     skill: import("../../app/composer-draft-store").ComposerSkill | undefined,
   ) => void;
-  readonly references: readonly import("@pal/contracts").ComposerContextReference[];
+  readonly references: readonly import("@anypal/contracts").ComposerContextReference[];
   readonly onReferences: (
-    references: readonly import("@pal/contracts").ComposerContextReference[],
+    references: readonly import("@anypal/contracts").ComposerContextReference[],
   ) => void;
   readonly projectId: string;
   readonly sessionId?: string | undefined;
   readonly autoFocus?: boolean;
   readonly focusRequest?: number;
   readonly inputHistory?: readonly string[];
-  readonly attachments?: readonly import("@pal/contracts").Attachment[];
+  readonly attachments?: readonly import("@anypal/contracts").Attachment[];
   readonly onAttachments?: (
-    files: readonly import("@pal/contracts").Attachment[],
+    files: readonly import("@anypal/contracts").Attachment[],
   ) => void;
   readonly onAttachmentError?: (error: string) => void;
-  readonly context?: import("@pal/contracts").RunMetrics["context"];
+  readonly context?: import("@anypal/contracts").RunMetrics["context"];
   readonly liveStartedAt?: number | undefined;
-  readonly liveMetrics?: import("@pal/contracts").RunMetrics | undefined;
+  readonly liveMetrics?: import("@anypal/contracts").RunMetrics | undefined;
   readonly runKey?: string | undefined;
   readonly runActivity?: RunPanelActivity;
   readonly runOutcome?: "completed" | "cancelled" | "failed" | undefined;
@@ -192,11 +192,11 @@ interface Props {
   readonly onSend: () => void;
   readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;
   readonly executionMode: NonNullable<
-    import("@pal/contracts").StartRunInput["executionMode"]
+    import("@anypal/contracts").StartRunInput["executionMode"]
   >;
   readonly onExecutionMode: (
     mode: NonNullable<
-      import("@pal/contracts").StartRunInput["executionMode"]
+      import("@anypal/contracts").StartRunInput["executionMode"]
     >,
   ) => void;
   readonly advancedModeAvailable: boolean;
@@ -325,7 +325,7 @@ export function ChatComposer({
     setVoice(null);
   }, [projectId, sessionId]);
   const [argumentItems, setArgumentItems] = useState<
-    readonly import("@pal/contracts").ComposerCandidate[]
+    readonly import("@anypal/contracts").ComposerCandidate[]
   >([]);
   const [argumentIndex, setArgumentIndex] = useState(0);
   const argumentCommand = commandArguments
@@ -564,7 +564,7 @@ export function ChatComposer({
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [previewImage, setPreviewImage] = useState<
-    import("@pal/contracts").Attachment | null
+    import("@anypal/contracts").Attachment | null
   >(null);
   const [pasteNotice, setPasteNotice] = useState("");
   const historyIndex = useRef(-1);
@@ -587,7 +587,7 @@ export function ChatComposer({
     return () => window.clearTimeout(timer);
   }, [pasteNotice]);
   function acceptAttachments(
-    added: readonly import("@pal/contracts").Attachment[],
+    added: readonly import("@anypal/contracts").Attachment[],
   ) {
     if (attachmentsDisabled) throw new Error(t("connections.imagesOnly"));
     if (
@@ -615,7 +615,7 @@ export function ChatComposer({
       projectId: string;
       sessionId?: string;
       sourcePath: string;
-      attachment: import("@pal/contracts").Attachment;
+      attachment: import("@anypal/contracts").Attachment;
     }) => {
       if (
         value.projectId !== projectId ||

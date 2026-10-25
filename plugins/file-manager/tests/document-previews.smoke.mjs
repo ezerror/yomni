@@ -13,7 +13,7 @@ const { chromium } = createRequire(
 )("playwright");
 const { frontendRaw } = await import(
   pathToFileURL(
-    resolve(dirname(require.resolve("@pal/plugin-build")), "frontend-raw.mjs"),
+    resolve(dirname(require.resolve("@anypal/plugin-build")), "frontend-raw.mjs"),
   ).href
 );
 const built = await build({

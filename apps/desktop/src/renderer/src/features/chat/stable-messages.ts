@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 export function reconcileMessages(
   previous: readonly ChatMessage[],
   next: readonly ChatMessage[],

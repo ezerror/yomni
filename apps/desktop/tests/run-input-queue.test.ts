@@ -5,7 +5,7 @@ import type {
   Conversation,
   SessionId,
   RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 const user = (id: string, content: string): ChatMessage => ({

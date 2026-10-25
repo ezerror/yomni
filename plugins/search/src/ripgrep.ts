@@ -2,14 +2,14 @@ import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@pal/plugin-sdk/workspace-path";
-import { relative, isAbsolute } from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
+import { relative, isAbsolute } from "@anypal/plugin-sdk/workspace-path";
 import type {
   ToolContext,
   PluginCommandExecution,
   ProcessSnapshot,
   ProcessReadResult,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { readTarget } from "./adapters/target";
 
 export interface SearchInput {

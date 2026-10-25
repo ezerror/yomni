@@ -4,7 +4,7 @@ import type {
   Project,
   ProjectSnapshot,
   ProjectCatalogEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { HostError } from "../infrastructure/host-error";
 
 export interface ProjectRepository {

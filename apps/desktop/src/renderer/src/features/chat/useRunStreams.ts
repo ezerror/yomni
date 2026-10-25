@@ -7,7 +7,7 @@ import type {
   RunMetrics,
   ToolCall,
   ChatMessage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export interface StreamState {
   readonly awaitingChildren?: boolean;
@@ -42,7 +42,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
   useEffect(() => {
     let alive = true;
 
-    const applyEvent = (event: import("@pal/contracts").RunEvent) => {
+    const applyEvent = (event: import("@anypal/contracts").RunEvent) => {
       if (event.type === "run.started")
         void window.pal.runs
           .timing({

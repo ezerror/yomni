@@ -8,15 +8,15 @@ const bundle = await build({
   alias: {
     react: resolve("../../node_modules/react"),
     "react-dom": resolve("../../node_modules/react-dom"),
-    "@pal/ui": "@pal/ui",
+    "@anypal/ui": "@anypal/ui",
   },
   stdin: {
     resolveDir: process.cwd(),
     contents: `
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@pal/ui";
-import "@pal/ui/styles.css";
+import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@anypal/ui";
+import "@anypal/ui/styles.css";
 import "./src/renderer/src/features/chat/composer.css";
 import "./src/renderer/src/features/chat/messages.css";
 import {ApprovalModeMenu} from "./src/renderer/src/features/chat/ApprovalModeMenu";

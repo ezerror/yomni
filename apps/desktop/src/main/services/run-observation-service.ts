@@ -8,7 +8,7 @@ import type {
   SessionId,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { buildRunObservation } from "./run-observation";
 import { ObservationReplay } from "./observation-replay";
 import { observationGenerator } from "./observation-generation";

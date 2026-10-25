@@ -24,10 +24,13 @@ test("creates an independent package and never overwrites an existing target", a
     assert.equal(manifest.id, undefined);
     assert.equal(manifest.tools[0].id, "author_example_hello");
     assert.equal(pkg.scripts.release, "npm publish");
-    assert.ok(pkg.devDependencies["@pal/plugin-sdk"]);
+    assert.ok(pkg.devDependencies["@anypal/plugin-sdk"]);
+    for (const name of ["contracts", "plugin-sdk", "plugin-build"])
+      assert.equal(pkg.devDependencies[`@anypal/${name}`], "0.1.0");
+    await assert.rejects(readFile(join(target, "vendor")));
     assert.match(
       await readFile(join(target, "ui/main.js"), "utf8"),
-      /import \{ pal \} from "@pal\/plugin-sdk"/,
+      /import \{ pal \} from "@anypal\/plugin-sdk"/,
     );
     assert.equal(manifest.activationScope, "scoped");
     assert.equal(pkg.scripts.pack, "pal-plugin pack .");
@@ -53,7 +56,6 @@ test("creates an independent package and never overwrites an existing target", a
       }),
     );
     await assert.rejects(readFile(join(bad, "package.json")));
-    await mkdir(join(root, "empty-devkit"));
     assert.throws(() =>
       execFileSync(
         process.execPath,
@@ -66,7 +68,6 @@ test("creates an independent package and never overwrites an existing target", a
     await rm(root, { recursive: true, force: true });
   }
 });
-
 test("derives publisher namespace from the chosen GitHub repository", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-owner-"));
   try {
@@ -105,12 +106,12 @@ test("generated development launcher uses the installed SDK and explicit workspa
         }),
       /Pass --host <PAL workspace>/,
     );
-    const compiler = join(target, "node_modules/@pal/plugin-build");
+    const compiler = join(target, "node_modules/@anypal/plugin-build");
     await mkdir(join(compiler, "dist"), { recursive: true });
     await writeFile(
       join(compiler, "package.json"),
       JSON.stringify({
-        name: "@pal/plugin-build",
+        name: "@anypal/plugin-build",
         type: "module",
         exports: "./dist/build.mjs",
       }),
@@ -134,35 +135,6 @@ test("generated development launcher uses the installed SDK and explicit workspa
       host: root,
       options: { args: ["--user-dir", "profile"] },
     });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("external projects can vendor a PAL devkit without workspace dependencies", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-devkit-create-"));
-  try {
-    const devkit = join(root, "devkit");
-    await mkdir(devkit);
-    for (const part of ["contracts", "plugin-sdk", "plugin-build"])
-      await writeFile(join(devkit, `pal-${part}-0.1.0.tgz`), part);
-    const target = join(root, "my-plugin");
-    execFileSync(process.execPath, [cli, target, "--devkit", devkit], {
-      stdio: "pipe",
-    });
-    const pkg = JSON.parse(
-      await readFile(join(target, "package.json"), "utf8"),
-    );
-    for (const part of ["contracts", "plugin-sdk", "plugin-build"]) {
-      assert.equal(
-        pkg.devDependencies[`@pal/${part}`],
-        `file:vendor/pal-${part}-0.1.0.tgz`,
-      );
-      assert.equal(
-        await readFile(join(target, `vendor/pal-${part}-0.1.0.tgz`), "utf8"),
-        part,
-      );
-    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

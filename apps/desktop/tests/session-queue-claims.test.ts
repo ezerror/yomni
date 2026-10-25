@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { SessionId } from "@pal/contracts";
+import type { SessionId } from "@anypal/contracts";
 import { SessionQueueClaims } from "../src/main/services/session-queue-claims";
 
 it("owns queue claims per session until release or clear", () => {

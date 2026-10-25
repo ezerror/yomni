@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MenuPanel } from "@pal/ui";
+import { MenuPanel } from "@anypal/ui";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { SpeakerHighIcon } from "@phosphor-icons/react/dist/csr/SpeakerHigh";

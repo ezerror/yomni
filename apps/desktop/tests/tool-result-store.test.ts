@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { ToolResultStore } from "../../../packages/agent-host/src/tool-result-store";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
 const context = {
   sessionId: "s",

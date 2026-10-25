@@ -6,7 +6,7 @@ import type {
   ModelAdapter,
   ModelProfile,
   ModelRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   openAiMessages,
   anthropicMessages,

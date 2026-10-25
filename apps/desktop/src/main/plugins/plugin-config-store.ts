@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { dirname, join } from "@pal/plugin-sdk/workspace-path";
+import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
 import type {
   PluginConfigSnapshot,
   PluginConfigUpdate,
   PluginConfigValues,
   PluginManifest,
-} from "@pal/contracts";
-import { validateConfig, type CompositionLayer } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import { validateConfig, type CompositionLayer } from "@anypal/plugin-host";
 import { HostError } from "../infrastructure/host-error";
 import {
   editCompositionLayer,

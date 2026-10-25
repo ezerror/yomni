@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolCall } from "@pal/contracts";
+import type { ChatMessage, ToolCall } from "@anypal/contracts";
 export const isImageGenerationCall = (call: ToolCall) =>
   ["image_generate", "cli.imageGeneration"].includes(call.name);
 export function generatedImageResult(message?: ChatMessage) {

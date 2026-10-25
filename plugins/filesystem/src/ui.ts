@@ -1,6 +1,6 @@
-import type { PluginCommandDeclaration } from "@pal/contracts";
+import type { PluginCommandDeclaration } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
-import type { PluginRegistration } from "@pal/plugin-sdk";
+import type { PluginRegistration } from "@anypal/plugin-sdk";
 export function registerPresentation(pal: PluginRegistration) {
   for (const contribution of manifest.declarations.consumes.slots)
     pal.slots.contribute(contribution);

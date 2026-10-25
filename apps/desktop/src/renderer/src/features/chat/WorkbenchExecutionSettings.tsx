@@ -6,14 +6,14 @@ import {
   RotateCcw,
   Settings2,
   UserRound,
-} from "@pal/ui/icons";
-import { ChatToolbarButton, Dialog, DialogSection } from "@pal/ui";
+} from "@anypal/ui/icons";
+import { ChatToolbarButton, Dialog, DialogSection } from "@anypal/ui";
 import type {
   ConversationWorkspace,
   ModelProfile,
   ModelSelection,
   PluginUiRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { WorkbenchRolePicker } from "./WorkbenchRolePicker";
 

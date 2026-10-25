@@ -1,4 +1,4 @@
-import type { Conversation, ChatMessage } from "@pal/contracts";
+import type { Conversation, ChatMessage } from "@anypal/contracts";
 
 /** Preserve only a text draft, never reinterpret pending tool arguments as text. */
 export function archiveInterruptedOutput(

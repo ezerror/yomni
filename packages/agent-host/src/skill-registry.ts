@@ -1,4 +1,4 @@
-import type { SkillContribution, ToolContext } from "@pal/contracts";
+import type { SkillContribution, ToolContext } from "@anypal/contracts";
 import type { ToolRegistry } from "./tool-registry";
 import { access, readdir } from "node:fs/promises";
 import { join } from "node:path";

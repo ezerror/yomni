@@ -4,9 +4,9 @@ import type {
   PluginContributions,
   PluginManifest,
   PluginUiContribution,
-} from "@pal/contracts";
-import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
-import { AgentPluginRuntime, ToolRegistry } from "@pal/agent-host";
+} from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import { validateContributionDeclarations } from "../../../packages/plugin-host/src/contribution-declarations";
 
 const manifest: PluginManifest = {

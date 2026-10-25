@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Dialog } from "@pal/ui";
+import { Button, Dialog } from "@anypal/ui";
 import { Globe, Download, Settings, Edit, Image, Cookie } from "lucide-react";
 import type { messages } from "./messages";
 type Text = ReturnType<typeof messages>;

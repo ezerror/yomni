@@ -1,12 +1,12 @@
 import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata } from "@pal/contracts";
+import { localizeMetadata } from "@anypal/contracts";
 import type {
   DesktopApi,
   TranslationContribution,
   McpServerStatus,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { i18n } from "../../../i18n";
 
 export function usePluginSettings(

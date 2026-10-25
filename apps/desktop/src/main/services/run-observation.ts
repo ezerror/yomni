@@ -1,4 +1,4 @@
-import type { ChatMessage, CompletedRunObservation } from "@pal/contracts";
+import type { ChatMessage, CompletedRunObservation } from "@anypal/contracts";
 
 /** Only the initiating user message and subsequently persisted messages belong to this run. */
 export function buildRunObservation(

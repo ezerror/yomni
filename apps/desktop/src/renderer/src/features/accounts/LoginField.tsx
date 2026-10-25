@@ -1,5 +1,5 @@
 import { useState, type InputHTMLAttributes } from "react";
-import { Eye, EyeOff } from "@pal/ui/icons";
+import { Eye, EyeOff } from "@anypal/ui/icons";
 import { useAccountLabel } from "./account-ui";
 
 export function LoginField({

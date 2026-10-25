@@ -1,4 +1,4 @@
-import type { PluginUiDescriptor } from "@pal/contracts";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 
 /** All installed panels participate through the same public launcher metadata. */
 export function defaultPanel(

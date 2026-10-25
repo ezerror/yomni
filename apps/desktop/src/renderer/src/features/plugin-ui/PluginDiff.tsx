@@ -1,5 +1,5 @@
-import { AgentDiffResult } from "@pal/ui";
-import type { PluginUiNode } from "@pal/contracts";
+import { AgentDiffResult } from "@anypal/ui";
+import type { PluginUiNode } from "@anypal/contracts";
 export function PluginDiff({
   node,
 }: {

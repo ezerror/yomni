@@ -10,7 +10,7 @@ import {
   surfaceRequestSchema,
 } from "../src/main/plugin-surfaces/policy";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
 
 const manifest = parsePluginManifest({

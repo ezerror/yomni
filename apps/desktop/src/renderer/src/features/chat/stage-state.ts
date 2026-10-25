@@ -1,4 +1,4 @@
-import type { ConversationStageState } from "@pal/contracts";
+import type { ConversationStageState } from "@anypal/contracts";
 import type { StreamState } from "./useRunStreams";
 
 export function stageState(

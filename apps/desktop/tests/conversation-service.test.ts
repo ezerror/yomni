@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Conversation, RunId, SessionId } from "@pal/contracts";
+import type { Conversation, RunId, SessionId } from "@anypal/contracts";
 import {
   ConversationService,
   type ConversationRepository,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Credential } from "@earendil-works/pi-ai";
-import type { VendorAccount } from "@pal/contracts";
+import type { VendorAccount } from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import type { SecretCodec } from "../infrastructure/model-profile-repository";
 

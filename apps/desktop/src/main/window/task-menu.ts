@@ -1,4 +1,4 @@
-import type { ConversationSummary } from "@pal/contracts";
+import type { ConversationSummary } from "@anypal/contracts";
 
 export function taskMenuGroups(items: readonly ConversationSummary[]) {
   const visible = items.filter(

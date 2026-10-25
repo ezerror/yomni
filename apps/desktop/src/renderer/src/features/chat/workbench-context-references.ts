@@ -1,7 +1,7 @@
 import type {
   ComposerConsumedReference,
   ComposerContextReference,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Graph ownership is explicit; equal text is not evidence of equal sources. */
 export function workbenchContextReferences(

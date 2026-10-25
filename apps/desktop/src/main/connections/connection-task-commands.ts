@@ -1,13 +1,13 @@
 import {
   CONNECTION_TASK_COMMAND_DEFINITIONS,
   type PluginCommandContribution,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type {
   ConnectionTaskInput,
   ConnectionTaskResult,
   ToolContext,
-} from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
 
 export interface ConnectionTaskPort {
   list(): Promise<

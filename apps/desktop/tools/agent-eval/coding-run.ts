@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentLoop } from "./runtime";
-import { ToolExecutor } from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
+import { ToolExecutor } from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
 import type {
   ChatMessage,
   ContextCheckpoint,
@@ -9,7 +9,7 @@ import type {
   SessionId,
   TokenUsage,
 } from "../../../../packages/contracts/src/index";
-import { ModelLimitError } from "@pal/contracts";
+import { ModelLimitError } from "@anypal/contracts";
 import type { CodingFixture } from "./coding-fixtures";
 import {
   codingToolPermissions,

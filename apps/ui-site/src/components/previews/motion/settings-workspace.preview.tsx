@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Palette, SlidersHorizontal } from "@pal/ui/icons";
-import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarItem, AnimatedSidebarTrigger, SettingsWorkspace, useUi } from "@pal/ui";
+import { Palette, SlidersHorizontal } from "@anypal/ui/icons";
+import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarItem, AnimatedSidebarTrigger, SettingsWorkspace, useUi } from "@anypal/ui";
 
 export default function SettingsWorkspacePreview() {
   const [page, setPage] = useState("general");

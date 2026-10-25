@@ -5,8 +5,8 @@ import type {
   PluginManifest,
   RunEvent,
   SessionId,
-} from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { ConversationService } from "../../services/conversation-service";
 
 const OWNER = "pal.app-conversations";

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { RunMetrics } from "@pal/contracts";
+import type { RunMetrics } from "@anypal/contracts";
 import { formatTokens } from "./RunStatistics";
 
 /** Last prepared request, not cumulative billing usage. Cache is a subset of input. */

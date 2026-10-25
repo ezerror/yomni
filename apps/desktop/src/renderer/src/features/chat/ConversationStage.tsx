@@ -3,7 +3,7 @@ import type {
   ChatMessage,
   Conversation,
   PluginUiDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { ConversationMessages } from "./ConversationMessages";

@@ -5,9 +5,9 @@ import {
   ModelStreamInterruptedError,
   type ModelAdapter,
   type ModelStreamEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { RecoveryBudget } from "../src/recovery-budget";
-import type { RunId, SessionId } from "@pal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 const request = {
   sessionId: "s" as SessionId,
   runId: "r" as RunId,

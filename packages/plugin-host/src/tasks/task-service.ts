@@ -2,7 +2,7 @@ import type {
   TaskContext,
   TaskSnapshot,
   TaskProgress,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 type Entry = {
   snapshot: TaskSnapshot;
   controller: AbortController;

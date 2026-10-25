@@ -1,12 +1,12 @@
-import { CommandMenuDialog, type CommandMenuItem } from "@pal/ui";
+import { CommandMenuDialog, type CommandMenuItem } from "@anypal/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare } from "@pal/ui/icons";
+import { MessageSquare } from "@anypal/ui/icons";
 import type {
   ConversationSearchResult,
   ConversationSummary,
   PluginCommandDescriptor,
   PluginUiDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import { usePluginUi } from "../features/plugin-ui/PluginUiProvider";
 import { usePanels } from "../features/panels/PanelProvider";

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { isRemotePath, remotePath } from "@pal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@pal/plugin-sdk/workspace-transport";
+import { isRemotePath, remotePath } from "@anypal/plugin-sdk/workspace-path";
+import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 
 const optional = new AsyncLocalStorage<boolean>();
 

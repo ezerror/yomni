@@ -1,5 +1,5 @@
 import { readJson, writeJson } from "../infrastructure/atomic-json";
-import type { ApprovalMode } from "@pal/contracts";
+import type { ApprovalMode } from "@anypal/contracts";
 
 const modes = new Set<ApprovalMode>(["ask", "smart", "full"]);
 

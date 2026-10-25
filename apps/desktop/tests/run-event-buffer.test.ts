@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { RunEvent, RunId, SessionId } from "@pal/contracts";
+import type { RunEvent, RunId, SessionId } from "@anypal/contracts";
 import { bufferRunEvents } from "../src/renderer/src/features/chat/run-event-buffer";
 afterEach(() => vi.useRealTimers());
 const delta = (value: string, sessionId = "session") =>

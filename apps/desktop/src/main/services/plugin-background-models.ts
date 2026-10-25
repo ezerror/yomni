@@ -4,11 +4,11 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { resolveHeaderVariables } from "@pal/model-catalog";
+import { resolveHeaderVariables } from "@anypal/model-catalog";
 import type {
   PluginBackgroundModel,
   PluginBackgroundModelLease,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ModelProfileService } from "./model-profile-service";
 
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;

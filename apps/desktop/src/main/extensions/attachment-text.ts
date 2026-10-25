@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { fromBuffer } from "yauzl";
-import type { Attachment, AttachmentExtraction } from "@pal/contracts";
+import type { Attachment, AttachmentExtraction } from "@anypal/contracts";
 
 export const MAX_EXTRACTED_CHARS = 1_000_000;
 const MAX_PDF_PAGES = 500;

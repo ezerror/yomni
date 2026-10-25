@@ -13,7 +13,7 @@ import type {
   ModelStreamEvent,
   ReasoningEffort,
   TokenUsage,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const emptyUsage: Usage = {
   input: 0,

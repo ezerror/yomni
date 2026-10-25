@@ -1,19 +1,19 @@
-import { isRemotePath } from "@pal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import {
   lstat,
   readFile,
   realpath,
   stat,
   writeFile,
-} from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/plugin-sdk/workspace-fs";
 import {
   dirname,
   isAbsolute,
   relative,
   resolve,
   sep,
-} from "@pal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@pal/contracts";
+} from "@anypal/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@anypal/contracts";
 import type { RuntimePorts } from "../adapter";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;

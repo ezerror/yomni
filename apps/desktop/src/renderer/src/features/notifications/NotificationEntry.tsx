@@ -1,4 +1,4 @@
-import { Bell } from "@pal/ui/icons";
+import { Bell } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 import "./notifications.css";

@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { z } from "zod";
-import type { Attachment, AttachmentExtraction } from "@pal/contracts";
+import type { Attachment, AttachmentExtraction } from "@anypal/contracts";
 import { attachmentTextRevision, MAX_EXTRACTED_CHARS } from "./attachment-text";
 
 const resultSchema = z

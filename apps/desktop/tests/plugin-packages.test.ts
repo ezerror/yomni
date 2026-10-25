@@ -5,7 +5,7 @@ import { readFile, readdir, stat, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { parsePluginManifest } from "@pal/plugin-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
 
 const pluginsRoot = pluginSourcesRoot;
 const packageRoot = resolve("plugin-packages");
@@ -73,18 +73,18 @@ it("keeps plugin sources outside the host and uses the published workspace build
     expect(manifest.main).toBe("./dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.pal.id).toBe(manifest.id);
-    expect(pkg.name).toMatch(/^@pal-plugin\//);
+    expect(pkg.name).toMatch(/^@anypal\/plugin-/);
     if (pkg.scripts.build === "node tools/build.mjs") {
       expect(
         await readFile(join(root, "tools/build.mjs"), "utf8"),
         name,
-      ).toContain('from "@pal/plugin-build"');
+      ).toContain('from "@anypal/plugin-build"');
     } else {
       expect(pkg.scripts.build, name).toMatch(
         /(?:^|&&\s*)pal-plugin-build \.$/,
       );
     }
-    expect(pkg.devDependencies["@pal/plugin-build"]).toBe(compiler.version);
+    expect(pkg.devDependencies["@anypal/plugin-build"]).toBe(compiler.version);
   }
 });
 

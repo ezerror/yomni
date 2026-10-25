@@ -18,12 +18,12 @@ import {
   installedWindowsApplication,
   prepareWindowsUpdate,
 } from "./updates/windows-update";
-import { requiredHostCapabilities } from "@pal/contracts";
+import { requiredHostCapabilities } from "@anypal/contracts";
 import { registerSsh } from "./ssh/register-ssh";
-import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { startDevelopmentBridge } from "./plugins/development-bridge";
 import { configureImageArtifacts } from "./infrastructure/image-artifacts";
-import { modelEfforts } from "@pal/model-catalog";
+import { modelEfforts } from "@anypal/model-catalog";
 import {
   cliFileResolver,
   cliImageResolver,
@@ -94,8 +94,8 @@ import {
 import { RunService } from "./services/run-service";
 import { ScheduledWorkspaceService } from "./services/scheduled-workspace-service";
 import { gitTaskWorkspaceAllocator } from "./services/git-task-workspace-allocator";
-import { SessionEventJournal } from "@pal/agent-host";
-import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
+import { SessionEventJournal } from "@anypal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
 import { McpOAuth } from "./mcp/mcp-oauth";
 import { McpService } from "./mcp/mcp-service";
 import { ApprovalService } from "./tools/approval-service";
@@ -579,7 +579,7 @@ app.whenReady().then(async () => {
       configurationScopeCommitted: async (projectId, sessionId) => {
         if (projectId === "independent" && sessionId)
           await conversations.update(
-            sessionId as import("@pal/contracts").SessionId,
+            sessionId as import("@anypal/contracts").SessionId,
             {},
           );
       },
@@ -662,7 +662,7 @@ app.whenReady().then(async () => {
   plugins.attachmentBytes = async (id, context) => {
     context.signal.throwIfAborted();
     const conversation = await conversations.get(
-      context.sessionId as import("@pal/contracts").SessionId,
+      context.sessionId as import("@anypal/contracts").SessionId,
     );
     if (
       !context.projectId ||
@@ -873,7 +873,7 @@ app.whenReady().then(async () => {
       if (notice.projectId) projects.get(notice.projectId);
       if (target.type !== "settings") {
         const conversation = await conversations.get(
-          target.sessionId as import("@pal/contracts").SessionId,
+          target.sessionId as import("@anypal/contracts").SessionId,
         );
         if (
           !conversation ||
@@ -1126,7 +1126,7 @@ app.whenReady().then(async () => {
       });
       const conversation = sessionId
         ? await conversations.get(
-            parsed.sessionId as import("@pal/contracts").SessionId,
+            parsed.sessionId as import("@anypal/contracts").SessionId,
           )
         : null;
       if (
@@ -1219,7 +1219,7 @@ app.whenReady().then(async () => {
         workspace.path === projects.workspacePath(target.projectId)
       )
         throw new Error("Task worktree cannot be the shared project directory");
-      const markSource = async (id: import("@pal/contracts").SessionId) => {
+      const markSource = async (id: import("@anypal/contracts").SessionId) => {
         if (!source?.owner) return;
         const current = await conversations.get(id);
         const retainedWorkspace =
@@ -1238,7 +1238,7 @@ app.whenReady().then(async () => {
       };
       if (validated.sessionId) {
         await markSource(
-          validated.sessionId as import("@pal/contracts").SessionId,
+          validated.sessionId as import("@anypal/contracts").SessionId,
         );
         return validated;
       }
@@ -1255,7 +1255,7 @@ app.whenReady().then(async () => {
     archiveWorkspace: async (owner, target) => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
       const conversation = await conversations.get(
-        target.sessionId as import("@pal/contracts").SessionId,
+        target.sessionId as import("@anypal/contracts").SessionId,
       );
       const source = conversation?.scheduledSource;
       if (
@@ -1278,7 +1278,7 @@ app.whenReady().then(async () => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
       const source = (
         await conversations.get(
-          target.sessionId as import("@pal/contracts").SessionId,
+          target.sessionId as import("@anypal/contracts").SessionId,
         )
       )?.scheduledSource;
       if (
@@ -1310,7 +1310,7 @@ app.whenReady().then(async () => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
       const source = (
         await conversations.get(
-          target.sessionId as import("@pal/contracts").SessionId,
+          target.sessionId as import("@anypal/contracts").SessionId,
         )
       )?.scheduledSource;
       if (
@@ -1332,7 +1332,7 @@ app.whenReady().then(async () => {
         },
         workspace,
         name,
-      ) as Promise<import("@pal/contracts").ScheduledTaskWorkspace>;
+      ) as Promise<import("@anypal/contracts").ScheduledTaskWorkspace>;
     },
     inspect: (target, runId, owner) =>
       runs.inspectScheduledTarget(target, runId, owner),
@@ -1353,7 +1353,7 @@ app.whenReady().then(async () => {
         content: prompt,
       });
       const conversation = await conversations.get(
-        input.sessionId as import("@pal/contracts").SessionId,
+        input.sessionId as import("@anypal/contracts").SessionId,
       );
       if (
         !conversation ||
@@ -1369,7 +1369,7 @@ app.whenReady().then(async () => {
       signal.throwIfAborted();
       return runs.start({
         ...input,
-        sessionId: input.sessionId as import("@pal/contracts").SessionId,
+        sessionId: input.sessionId as import("@anypal/contracts").SessionId,
       });
     },
   };

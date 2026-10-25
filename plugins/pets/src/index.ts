@@ -1,9 +1,9 @@
 import manifest from "../pal-manifest.json" with { type: "json" };
-import { definePlugin, pal } from "@pal/plugin-sdk";
-import type { PluginCommandDeclaration } from "@pal/contracts";
+import { definePlugin, pal } from "@anypal/plugin-sdk";
+import type { PluginCommandDeclaration } from "@anypal/contracts";
 import type {
   PluginDesktopWindow,
-} from "@pal/plugin-sdk";
+} from "@anypal/plugin-sdk";
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";

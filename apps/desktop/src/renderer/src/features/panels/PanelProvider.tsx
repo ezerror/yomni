@@ -2,7 +2,7 @@ import type {
   PanelCheckpoint,
   PanelMetadata,
   PanelWorkspaceApi,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { useWorkspacePanels } from "./use-workspace-panels";
 import { useTranslation } from "react-i18next";
 import { useStableEvent } from "../chat/useStableEvent";
@@ -217,7 +217,7 @@ export function PanelProvider({
     const handler = (event: Event) => {
       const id = (event as CustomEvent<{ sessionId: string }>).detail.sessionId;
       void window.pal.conversations
-        .get(id as import("@pal/contracts").SessionId)
+        .get(id as import("@anypal/contracts").SessionId)
         .then((result) => {
           if (
             !alive ||

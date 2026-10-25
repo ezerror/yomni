@@ -27,7 +27,7 @@ import {
   type NetworkProxySettings,
   type NetworkProxySnapshot,
   type NetworkProxyTestResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import {
   setCurrentNetworkProxySettings,

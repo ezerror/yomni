@@ -1,12 +1,12 @@
-import { publicCommandId } from "@pal/contracts";
-import { publicDialogStyles } from "@pal/ui/public-dialog-styles";
+import { publicCommandId } from "@anypal/contracts";
+import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
 import { createHostPanelOverlay } from "./host-panel-overlay";
 import { browserPanelLayout } from "./browser-panel-layout";
-import scrollbarCss from "@pal/ui/scroll-area.css?inline";
-import { mountPublicInteractions } from "@pal/plugin-sdk/public-interaction-view";
-import { createPublicCapabilities } from "@pal/plugin-sdk/public-capabilities";
-import { createSlotsApi } from "@pal/plugin-sdk/slots";
+import scrollbarCss from "@anypal/ui/scroll-area.css?inline";
+import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
+import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
+import { createSlotsApi } from "@anypal/plugin-sdk/slots";
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +15,7 @@ import type {
   PluginSurfaceSnapshot,
   PluginUiRequest,
   PanelWorkspaceApi,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { loadRenderer } from "./HostToolRenderer";
 import { usePluginUi } from "./PluginUiProvider";
 import {
@@ -44,10 +44,10 @@ type PanelProps = {
     openSettings(page?: string): Promise<void>;
     menu: {
       show(
-        request: import("@pal/contracts").PanelMenuRequest,
+        request: import("@anypal/contracts").PanelMenuRequest,
         onAction?: (
           action: string,
-        ) => Promise<import("@pal/contracts").PanelMenuRequest | void>,
+        ) => Promise<import("@anypal/contracts").PanelMenuRequest | void>,
       ): Promise<string | null>;
       dismiss(): void;
       prepare(): Promise<void>;
@@ -243,7 +243,7 @@ export function HostPanelRenderer({
                   opened.token,
                   "web-command",
                   input,
-                )) as import("@pal/contracts").WebPreviewState,
+                )) as import("@anypal/contracts").WebPreviewState,
               capture: async () =>
                 (await window.pal.plugins.hostPanelCall(
                   opened.token,
@@ -482,7 +482,7 @@ function HostPanelInstance({
           (await call(
             "interaction.list",
             {},
-          )) as import("@pal/contracts").InteractionRecord[],
+          )) as import("@anypal/contracts").InteractionRecord[],
         respond: (id, value) =>
           call("interaction.respond", { id, value }) as Promise<void>,
         action: (id, action) =>

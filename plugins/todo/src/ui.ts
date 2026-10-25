@@ -1,4 +1,4 @@
-import type { PluginUiContribution, ToolContribution } from "@pal/plugin-sdk";
+import type { PluginUiContribution, ToolContribution } from "@anypal/plugin-sdk";
 
 type Todo = { id: string; content: string; status: string };
 const permissions = ["pal.storage.read", "pal.storage.write"] as const;

@@ -1,4 +1,4 @@
-import type { TranslationContribution } from "@pal/contracts";
+import type { TranslationContribution } from "@anypal/contracts";
 
 export interface RegisteredTranslations {
   readonly ownerPluginId: string;

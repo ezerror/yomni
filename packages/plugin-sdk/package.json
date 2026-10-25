@@ -1,5 +1,5 @@
 {
-  "name": "@pal/plugin-sdk",
+  "name": "@anypal/plugin-sdk",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -65,7 +65,7 @@
     }
   },
   "dependencies": {
-    "@pal/contracts": "0.1.0",
+    "@anypal/contracts": "0.1.0",
     "ipaddr.js": "2.2.0",
     "@types/react": "^19.2.17",
     "@types/node": "^24.3.0"

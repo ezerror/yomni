@@ -1,1 +1,1 @@
-export { lineDiff, type DiffRow } from "@pal/ui";
+export { lineDiff, type DiffRow } from "@anypal/ui";

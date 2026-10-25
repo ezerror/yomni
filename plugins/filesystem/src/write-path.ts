@@ -6,7 +6,7 @@ import {
   isRemotePath,
   workspaceUri,
   remotePath,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
 
 export function localPath(workspace: string, path: string) {

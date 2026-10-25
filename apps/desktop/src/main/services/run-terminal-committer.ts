@@ -3,7 +3,7 @@ import type {
   PendingRunObservation,
   RunId,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { RunCheckpointService } from "./run-checkpoint-service";
 import type { RunEventPublisher } from "./run-event-publisher";
 

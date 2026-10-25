@@ -6,10 +6,10 @@ import {
   FILE_COMMAND_DEFINITIONS,
   FILE_PERMISSION_DEFINITIONS,
   type PluginCommandExecution,
-} from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
-import * as fs from "@pal/plugin-sdk/workspace-fs";
-import { remoteTransport } from "@pal/plugin-sdk/workspace-transport";
+} from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
+import * as fs from "@anypal/plugin-sdk/workspace-fs";
+import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 import {
   basename,
   dirname,
@@ -18,7 +18,7 @@ import {
   join,
   relative,
   resolve,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import { readDirectoryMetadata } from "./directory-metadata";
 import { FileGrantStore } from "./file-grant-store";
 import { FileAccessPolicy } from "./file-access-policy";
@@ -43,7 +43,7 @@ export class FileCommandService {
     fingerprint: (owner: string) => string | undefined,
     private readonly importChatFile?: (
       path: string,
-    ) => Promise<import("@pal/contracts").Attachment>,
+    ) => Promise<import("@anypal/contracts").Attachment>,
   ) {
     this.grants = new FileGrantStore(file, fingerprint);
     this.policy = new FileAccessPolicy(this.grants);

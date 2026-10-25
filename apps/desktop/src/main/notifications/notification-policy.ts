@@ -1,7 +1,7 @@
 import type {
   NotificationPreferences,
   NotificationRecord,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export function notificationDelivery(
   item: NotificationRecord,
   preferences: NotificationPreferences,

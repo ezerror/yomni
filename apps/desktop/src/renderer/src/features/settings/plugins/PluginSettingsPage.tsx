@@ -1,6 +1,6 @@
 import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useState } from "react";
-import { ChevronDown, Globe2, Search } from "@pal/ui/icons";
+import { ChevronDown, Globe2, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -12,13 +12,13 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
 import { McpDetail } from "./McpDetail";
-import type { PluginManifest, PluginInstallPlan } from "@pal/contracts";
+import type { PluginManifest, PluginInstallPlan } from "@anypal/contracts";
 import { PluginInstallDialog } from "./PluginInstallDialog";
 import {
   PluginPackagePreparationDialog,
@@ -29,7 +29,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginOperationNotice } from "./PluginOperationNotice";
-import { SettingsPage } from "@pal/ui/settings";
+import { SettingsPage } from "@anypal/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import {
   pluginApi,

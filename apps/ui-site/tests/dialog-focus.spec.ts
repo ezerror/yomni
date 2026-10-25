@@ -12,7 +12,7 @@ const result = buildSync({
     contents: `
       import React, {useState} from 'react';
       import {createRoot} from 'react-dom/client';
-      import {Dialog, UiProvider} from '@pal/ui';
+      import {Dialog, UiProvider} from '@anypal/ui';
 
       function App() {
         const [open, setOpen] = useState('');

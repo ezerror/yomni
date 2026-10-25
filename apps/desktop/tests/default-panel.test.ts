@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PluginUiDescriptor } from "@pal/contracts";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import { defaultPanel } from "../src/renderer/src/features/panels/default-panel";
 
 const panel = (id: string, order: number): PluginUiDescriptor => ({

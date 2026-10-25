@@ -1,6 +1,6 @@
 import { BrowserWindow } from "electron";
-import type { PluginRuntime } from "@pal/plugin-host";
-import type { PluginCommandExecution } from "@pal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
+import type { PluginCommandExecution } from "@anypal/contracts";
 
 /** Import through the host attachment store, then stage the file in the focused composer. */
 export function registerFileChatCommand(
@@ -11,7 +11,7 @@ export function registerFileChatCommand(
   ) => Promise<string>,
   importFile?: (
     path: string,
-  ) => Promise<import("@pal/contracts").Attachment>,
+  ) => Promise<import("@anypal/contracts").Attachment>,
 ): void {
   runtime.commands.register(
     "pal.files",

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import type { ToolContext } from "@pal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk";
 export interface ImagePorts {
   prepare(context: ToolContext): Promise<void>;
   read(

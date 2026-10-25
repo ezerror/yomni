@@ -5,35 +5,35 @@
       "id": "pal.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "pal.browser-0.1.2-win32-x64-136-b883586a5fe5.pal.tgz",
-      "packageName": "@pal-plugin/browser",
-      "sha256": "9a96116c77050ef7f977cf557abbb7df35e4a5c6d57cccfacf1a28bc10f3e15b",
-      "generation": "b883586a5fe5e05816a47055d0c2de8ed7b7499d2f6daac6b70f3edf02fb3856",
+      "package": "pal.browser-0.1.2-win32-x64-136-620d53e334ec.pal.tgz",
+      "packageName": "@anypal/plugin-browser",
+      "sha256": "48ed2e9a941ce76eb2e997ec86dead856c68d2249a85a589755fb6c94407bad5",
+      "generation": "620d53e334eced68d2ad654b7f87b12135291b3557b41ff48c37a52c00411f69",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/browser",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.default-agent",
       "version": "0.1.1",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.1-win32-x64-136-32d7b040e94a.pal.tgz",
-      "packageName": "@pal-plugin/default-agent",
-      "sha256": "311c1fd603f31849d09889e6f2b93ce014b0e5bcb21126dee5bfba37db70ad75",
-      "generation": "32d7b040e94acd829d4287d577f9d5ec8aa4e389a461e2724daa0d9097cb1cba",
+      "package": "pal.default-agent-0.1.1-win32-x64-136-9ac63a05b324.pal.tgz",
+      "packageName": "@anypal/plugin-default-agent",
+      "sha256": "70d75f0700edd6d603e05264e8f31248f4bce8ca0d8c670bcd90b64cb5975829",
+      "generation": "9ac63a05b32422a7cbed99eb87f55fdc4ba6fa51df762e76f1ea5bb52e280a0d",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "c63d3aa310e3dc0b8d55761495ea35f83e258e52",
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
         "dirty": true
       }
     },
@@ -41,135 +41,135 @@
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-win32-x64-136-65e5eab94e3f.pal.tgz",
-      "packageName": "@pal-plugin/file-manager",
-      "sha256": "81db6241f2ba56dab34438781984234990bf50d31cfb0f8a04b70459b188161a",
-      "generation": "65e5eab94e3fc6d2fdebc906535f28a6af6864cc21f33f698dfbddbd452df067",
+      "package": "pal.file-manager-0.3.3-win32-x64-136-f9b2d7c76b0d.pal.tgz",
+      "packageName": "@anypal/plugin-file-manager",
+      "sha256": "606f91785eca28ed3fe64201a3a9e151d040479ddebb0761b4d41a5861c4798c",
+      "generation": "f9b2d7c76b0dc657f0620d1417cfd2921e2acd49872619970f16d456c8ca3230",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/file-manager",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
-      "package": "pal.filesystem-0.4.2-win32-x64-136-30a4efabbbed.pal.tgz",
-      "packageName": "@pal-plugin/filesystem",
-      "sha256": "ff7f104a549a88a64cd0dd09ff92e1b14897ccc76948a18175e0dd28d946c5c0",
-      "generation": "30a4efabbbed43f461aeaa7d6fc7ca6df186d8728eeb7d513eb99c9b47554162",
+      "package": "pal.filesystem-0.4.2-win32-x64-136-6ef4b3b4f192.pal.tgz",
+      "packageName": "@anypal/plugin-filesystem",
+      "sha256": "9af1e865da3a1fa32c53b2d2dd7d602b63e6a750a30860a3467bf0889483acf1",
+      "generation": "6ef4b3b4f1928655ef67be0f4423dfb1a41a9fc7bf2815b411748eea591e6737",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/filesystem",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.git",
       "version": "0.1.1",
       "directory": "git",
-      "package": "pal.git-0.1.1-win32-x64-136-c08e0b2f6e9b.pal.tgz",
-      "packageName": "@pal-plugin/git",
-      "sha256": "3ae35ca68713b3bb3f3ccb6192f7f646f5ce680ada801c096bec283a33fa9c8f",
-      "generation": "c08e0b2f6e9b3a9c18e0d55777c51a197f3bc62d4eaac4b2e3b29a02978f83e5",
+      "package": "pal.git-0.1.1-win32-x64-136-80d1b56abe21.pal.tgz",
+      "packageName": "@anypal/plugin-git",
+      "sha256": "e914bf1bac10ca14e2d78e8a73734b1eb00630276225a195d9125bdcceeb9bad",
+      "generation": "80d1b56abe219792eeb11737a59b0d91a90e0a710d537334f9d3be5ff5b062f4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/git",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.imagegen",
       "version": "0.1.2",
       "directory": "imagegen",
-      "package": "pal.imagegen-0.1.2-win32-x64-136-c9196419abc1.pal.tgz",
-      "packageName": "@pal-plugin/imagegen",
-      "sha256": "1a501819249c6bba21efd53fabc1e744f319c26468b455c4a8a9345e92802f6d",
-      "generation": "c9196419abc106c4048f3d48c1ca40e2f3ffcf5cb3b21b7cb433622c49057544",
+      "package": "pal.imagegen-0.1.2-win32-x64-136-40cd30d3810f.pal.tgz",
+      "packageName": "@anypal/plugin-imagegen",
+      "sha256": "2add5dee1fed7a74ee0b5dfc9e307facdf8e783d44fc7a30537b877481d1d178",
+      "generation": "40cd30d3810f54a8036d347f9e36c75771bd762b5620705cd7d60dd79690163f",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/imagegen",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.interaction",
       "version": "0.1.1",
       "directory": "interaction",
-      "package": "pal.interaction-0.1.1-win32-x64-136-3bd869d32793.pal.tgz",
-      "packageName": "@pal-plugin/interaction",
-      "sha256": "e44a315163b7c15c612483401ee45a258b8c5330a0423c2ba7ca5c3006e5ef36",
-      "generation": "3bd869d327932e6d85f4d28f91da0af211cf11fb8d3ee33fd3d9c0f9cb899dce",
+      "package": "pal.interaction-0.1.1-win32-x64-136-91b1cd20d7e6.pal.tgz",
+      "packageName": "@anypal/plugin-interaction",
+      "sha256": "27682f25bff03330aed3b9528bb8739d617fa25430a944a1f492003aed7e1c69",
+      "generation": "91b1cd20d7e6b7d0dc763c93dd24c9e12ebeab69ed50cb1d981dcf61291c5e36",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/interaction",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.memory",
       "version": "0.1.6",
       "directory": "memory",
-      "package": "pal.memory-0.1.6-win32-x64-136-b7eb338519b3.pal.tgz",
-      "packageName": "@pal-plugin/memory",
-      "sha256": "1e46b88719653bf52e50f431b1b2b4ed17de4b563fbd339814aa08a93b68c514",
-      "generation": "b7eb338519b387e238b2db021eaaa8edf69f4decc0c33a94d23e952d57639fa3",
+      "package": "pal.memory-0.1.6-win32-x64-136-b7d4cf2e5bde.pal.tgz",
+      "packageName": "@anypal/plugin-memory",
+      "sha256": "774a5b23312aa381d294083a92ac0db5e43a5206116152dd6027ac07eed7e21b",
+      "generation": "b7d4cf2e5bde1772bed633a2df15a1c0e3ea18b2097b5ff99eab502e2327f8e1",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/memory",
-        "commit": "79e5d8b259e08ddf6d42ac629482c07293fc0be7",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "pal.notifications-0.1.1-win32-x64-136-3091822eaa70.pal.tgz",
-      "packageName": "@pal-plugin/notifications",
-      "sha256": "be1007192b66f12f7693823b39dd59fb376c8bb66511799ea6cc592737c8d04f",
-      "generation": "3091822eaa70849c38f1daea2c840604435fd0d4af5d448ac4c600a0bee64299",
+      "package": "pal.notifications-0.1.1-win32-x64-136-67d530e4dcd1.pal.tgz",
+      "packageName": "@anypal/plugin-notifications",
+      "sha256": "882e7a570da2a647621a1613ca74d73f57a08104bdf0add73d872bc05f82b36c",
+      "generation": "67d530e4dcd1fa5c3bd740f55978e35c18e35087e7a1099717002885866b21c4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/notifications",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
-      "sha256": "8548047ffeb2bf7a89b0394fadcf0b29e52c40a8dd54180f0c1a3858b3f2c8bf",
-      "generation": "d0a4232aef8ed59674348b478fef880311711f5ec9e0d11f3dfd12a82ec069c9",
+      "sha256": "3cd069916bce02e9c8e934fde35abc43e112ab8ea96ed2a3b26b56380944c306",
+      "generation": "aeecfc5f78b2a6d721450222b73ee0627c2525e39a09629195eaf975f02b9c06",
       "id": "pal.pets",
-      "version": "0.3.6",
-      "package": "pal.pets-0.3.6-win32-x64-136-d0a4232aef8e.pal.tgz",
-      "packageName": "@pal-plugin/pets",
+      "version": "0.3.7",
+      "package": "pal.pets-0.3.7-win32-x64-136-aeecfc5f78b2.pal.tgz",
+      "packageName": "@anypal/plugin-pets",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
@@ -177,7 +177,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/pets",
-        "commit": "73dc7b4b0949479867ca2736809cb81acff36d34",
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
         "dirty": true
       }
     },
@@ -185,144 +185,144 @@
       "id": "pal.prompt-manager",
       "version": "0.1.2",
       "directory": "prompt-manager",
-      "package": "pal.prompt-manager-0.1.2-win32-x64-136-93cf303ca13f.pal.tgz",
-      "packageName": "@pal-plugin/prompt-manager",
-      "sha256": "7824f59bcb0292ceb58d4cd8af879e27aba4fbca1ea257cc98043e6b3e7886cc",
-      "generation": "93cf303ca13fafc85d8a5a8108cbac7607bbea24bbc08cd40684733893983e3b",
+      "package": "pal.prompt-manager-0.1.2-win32-x64-136-250c15349889.pal.tgz",
+      "packageName": "@anypal/plugin-prompt-manager",
+      "sha256": "4530c4ad01a0575aba3a5a7b227a6df61511461eea205f8ab4c96e404182d4cf",
+      "generation": "250c15349889d5290b1dccc1be5d4496db45e6e41389e427e65d9c587a8cd4d4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/prompt-manager",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.search",
       "version": "0.2.1",
       "directory": "search",
-      "package": "pal.search-0.2.1-win32-x64-136-7b578b07bee4.pal.tgz",
-      "packageName": "@pal-plugin/search",
-      "sha256": "5a2d60f1af4a2e6a77f05efd38c066d13513f523dc94a7f8b4fb20ca41e063b4",
-      "generation": "7b578b07bee4c459ab995cf4edc0a7252fea1929c88c86fac204c750236e7f56",
+      "package": "pal.search-0.2.1-win32-x64-136-88009bbc8c5a.pal.tgz",
+      "packageName": "@anypal/plugin-search",
+      "sha256": "2526b23ea61cd591fb7bfad6fee6a2f6f70106709d43c9fbef8b5d045b1138e0",
+      "generation": "88009bbc8c5af553475679a59fc8f0cd51e8a7655ee038ab7253edabe9f6cb6a",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/search",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "pal.terminal-0.8.3-win32-x64-136-8128a29952d0.pal.tgz",
-      "packageName": "@pal-plugin/terminal",
-      "sha256": "3a7b38c732906ec8c940a43e9c0898566ba4c1b8896b98a44b03b1b2995d8332",
-      "generation": "8128a29952d035d979cc27764051aeb84b9aedd33345d1d796a54d0a771a588e",
+      "package": "pal.terminal-0.8.3-win32-x64-136-e7b63e5e07eb.pal.tgz",
+      "packageName": "@anypal/plugin-terminal",
+      "sha256": "e46066d3a8202bb43bca3f05f6fafb659b49722c2fdddae30fd0e8398bb5af06",
+      "generation": "e7b63e5e07eb8befc629aa729202bd5d5ba4c468299690c61000941eafb9eefa",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/terminal",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.todo",
       "version": "0.1.1",
       "directory": "todo",
-      "package": "pal.todo-0.1.1-win32-x64-136-5824a0b5e9dc.pal.tgz",
-      "packageName": "@pal-plugin/todo",
-      "sha256": "6cc73de3aae22c086868cc5133b90872463843a031f04528b66942f0e2d99a4a",
-      "generation": "5824a0b5e9dcc82bf39a5ec15b8bc2b88e8b29de87430bd946c4ffaefd05fe49",
+      "package": "pal.todo-0.1.1-win32-x64-136-bebfef92015c.pal.tgz",
+      "packageName": "@anypal/plugin-todo",
+      "sha256": "2282b9d653699ada434c109f44c51256a5042722c05e197e4083feeed3850290",
+      "generation": "bebfef92015cb3fa6df8ecba3103388333374f16927628fa564e955da2f15da8",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/todo",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.usage",
       "version": "0.2.2",
       "directory": "usage",
-      "package": "pal.usage-0.2.2-win32-x64-136-98db1a0cff3e.pal.tgz",
-      "packageName": "@pal-plugin/usage",
-      "sha256": "accc55e16ee2d7b019d5d4f2bcadfbf759883e2847c2da18b618f4bcd060c492",
-      "generation": "98db1a0cff3e76a4a3f9e1c3d2199d942ba4550cd9aed567c70fc983abf30150",
+      "package": "pal.usage-0.2.2-win32-x64-136-e99c450ade59.pal.tgz",
+      "packageName": "@anypal/plugin-usage",
+      "sha256": "44c74d76f52536ed758f93a961928a7eb67cee5fa7274ec27387f39811065d63",
+      "generation": "e99c450ade59269978b3ac61db504c11b5d60b78d2eb3f8fdf145566c20d1035",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/usage",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.voice-input",
       "version": "0.1.1",
       "directory": "voice-input",
-      "package": "pal.voice-input-0.1.1-win32-x64-136-33e2e7fafc3f.pal.tgz",
-      "packageName": "@pal-plugin/voice-input",
-      "sha256": "44cca53a229502b61acb3123f5811e0a3491ec033160e8923ad775cd05e7ffb5",
-      "generation": "33e2e7fafc3f23dc392236fde7b932e92547c8e9ae6bc5c03b9fde4ea9aa0595",
+      "package": "pal.voice-input-0.1.1-win32-x64-136-8e242bbd96dc.pal.tgz",
+      "packageName": "@anypal/plugin-voice-input",
+      "sha256": "c29e0e8ec4ffcbcda66cd6d9ab0327c03c0674b99de8d62b7021df7c98c05f24",
+      "generation": "8e242bbd96dcca7746c5bdb61a664cb22d418ecb42bceeedf10d0f1d0c857e92",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/voice-input",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
       "id": "pal.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "pal.websearch-0.1.2-win32-x64-136-068a26669f5d.pal.tgz",
-      "packageName": "@pal-plugin/websearch",
-      "sha256": "de2a03cfa287d978726fb9f7bc862db718c7a4e2088c382905fb46c8f9357e48",
-      "generation": "068a26669f5df93f207e5c280387c335af6d2c1966aa8066221c8cbc5a0d6c29",
+      "package": "pal.websearch-0.1.2-win32-x64-136-b6577248d41d.pal.tgz",
+      "packageName": "@anypal/plugin-websearch",
+      "sha256": "66dbb932a657bd9eb9c267a804e38d0aa068143157a7df24da1affcba42439c7",
+      "generation": "b6577248d41dd887667dcb6de69b4cbaa63ceb69282eeb099cb6d514412e8d6c",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",
-        "commit": "ad334aaac9421c67352ac3d44684434ef77a0888",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     },
     {
-      "sha256": "ad0369ecab70247ce106bd1a9772ba71e9206d1869ac6910dc18aa1046cd5938",
-      "generation": "52f843a647b8a3adfdf80db5a9de199b32050d10b23160b3fabe4eb2f0c2e7e4",
       "id": "pal.worktrees",
       "version": "0.1.5",
-      "package": "pal.worktrees-0.1.5-win32-x64-136-52f843a647b8.pal.tgz",
-      "packageName": "@pal-plugin/worktrees",
+      "directory": "worktrees",
+      "package": "pal.worktrees-0.1.5-win32-x64-136-305586361b23.pal.tgz",
+      "packageName": "@anypal/plugin-worktrees",
+      "sha256": "0a02f738523df8dd6563ec5421ad319527a6a0c024ae5c8a36efa29d74211818",
+      "generation": "305586361b2323a5c95e743afdc7ee3c74af2e47477e8e9a8b65dd88700eeba4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",
-        "commit": "79e5d8b259e08ddf6d42ac629482c07293fc0be7",
-        "dirty": false
+        "commit": "cead1078265e7b39b9d0417b15f76d5c354fdd8b",
+        "dirty": true
       }
     }
   ]

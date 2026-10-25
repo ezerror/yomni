@@ -7,8 +7,8 @@ import {
   Dialog,
   Input,
   useUi,
-} from "@pal/ui";
-import { Compass, Folder, Search } from "@pal/ui/icons";
+} from "@anypal/ui";
+import { Compass, Folder, Search } from "@anypal/ui/icons";
 
 export default function CollectionPreview() {
   const en = useUi().locale === "en";

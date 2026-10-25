@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { PluginRevisionStore } from "../src/main/plugins/plugin-revisions";
 import { PluginRevisionService } from "../src/main/plugins/plugin-revision-service";

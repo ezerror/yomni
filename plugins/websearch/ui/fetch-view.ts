@@ -8,8 +8,8 @@ const schema = z.object({
   icon: z.string().max(20_000).optional(),
 });
 export function fetchView(
-  request: import("@pal/plugin-sdk").PluginUiRequest,
-): import("@pal/plugin-sdk").PluginUiView {
+  request: import("@anypal/plugin-sdk").PluginUiRequest,
+): import("@anypal/plugin-sdk").PluginUiView {
   const zh = request.locale.startsWith("zh");
   const title = zh ? "网页读取" : "Read web page";
   const parsed = readResult(request.tool?.result, title, zh, {

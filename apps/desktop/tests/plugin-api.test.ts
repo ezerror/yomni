@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { RemoteHostError } from "@pal/contracts";
+import { RemoteHostError } from "@anypal/contracts";
 import {
   pluginApi,
   pluginMarketApi,

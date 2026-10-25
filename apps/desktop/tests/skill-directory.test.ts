@@ -10,11 +10,11 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { scanSkillDirectory } from "../src/main/plugins/skill-directory";
 import { localSkillSource } from "../src/main/plugins/local-skill-source";
-import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { skillEnvelope, skillCatalog } from "./fixtures/skill-envelope";
 
 const cleanups: (() => Promise<void>)[] = [];

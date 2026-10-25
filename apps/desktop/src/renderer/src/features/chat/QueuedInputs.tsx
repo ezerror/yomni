@@ -1,9 +1,9 @@
-import { Tooltip } from "@pal/ui";
+import { Tooltip } from "@anypal/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Menu } from "@pal/ui";
-import { CornerDownRight, Trash2 } from "@pal/ui/icons";
-import { FileTypeIcon } from "@pal/ui/files";
+import { Button, Menu } from "@anypal/ui";
+import { CornerDownRight, Trash2 } from "@anypal/ui/icons";
+import { FileTypeIcon } from "@anypal/ui/files";
 import {
   unwrapHostResult,
   type ChatMessage,
@@ -11,7 +11,7 @@ import {
   type DesktopApi,
   type ModelSelection,
   type RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { runApi } from "../../app/run-api";
@@ -52,7 +52,7 @@ export function QueuedInputs({
   const [error, setError] = useState("");
   const [clearing, setClearing] = useState<readonly string[] | null>(null);
   const [previewImage, setPreviewImage] = useState<
-    import("@pal/contracts").Attachment | null
+    import("@anypal/contracts").Attachment | null
   >(null);
   const items = conversation.pendingInputs ?? [];
   const orphaned = editing && !items.some((item) => item.id === editing.id);

@@ -3,8 +3,8 @@ import {
   type AgentEvent,
   type AgentRuntimeFactory,
   type ServiceBinding,
-} from "@pal/contracts";
-import type { ServiceRegistry } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { ServiceRegistry } from "@anypal/plugin-host";
 
 /** Host capabilities are injected for each run; no default implementation is linked into the host. */
 export function serviceAgentFactory(

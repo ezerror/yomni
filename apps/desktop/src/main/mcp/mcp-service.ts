@@ -5,10 +5,10 @@ import type {
   McpServerConfig,
   McpServerStatus,
   ConfigurationScope,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { PluginConfigStore } from "../plugins/plugin-config-store";
 import { editCompositionLayer } from "../plugins/composition-store";
-import type { ToolRegistry } from "@pal/agent-host";
+import type { ToolRegistry } from "@anypal/agent-host";
 import { McpConnection } from "./mcp-connection";
 import type { McpOAuth } from "./mcp-oauth";
 import { McpConnectionLease } from "./mcp-connection-lease";

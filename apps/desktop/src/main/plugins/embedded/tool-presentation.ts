@@ -1,5 +1,5 @@
-import type { PluginSource } from "@pal/plugin-host";
-import type { PluginSlotDefinition } from "@pal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSlotDefinition } from "@anypal/contracts";
 
 const slots: readonly PluginSlotDefinition[] = ["approval", "result"].map(
   (phase) => ({

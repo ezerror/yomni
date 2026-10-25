@@ -1,6 +1,6 @@
-import { Eye, EyeOff, Mail, Search } from "@pal/ui/icons";
+import { Eye, EyeOff, Mail, Search } from "@anypal/ui/icons";
 import { useState } from "react";
-import { Input, Textarea, useUi } from "@pal/ui";
+import { Input, Textarea, useUi } from "@anypal/ui";
 
 export function InputPreview() {
   const en = useUi().locale === "en";

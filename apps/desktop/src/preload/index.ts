@@ -9,7 +9,7 @@ import type {
   SessionId,
   StartRunInput,
   VendorLoginEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 let pendingShellNavigation:
   | Parameters<Parameters<DesktopApi["notifications"]["onNavigate"]>[0]>[0]
@@ -29,7 +29,7 @@ const api: DesktopApi = {
     onChanged: (listener) => {
       const receive = (
         _event: Electron.IpcRendererEvent,
-        value: import("@pal/contracts").BrowserGuestSnapshot,
+        value: import("@anypal/contracts").BrowserGuestSnapshot,
       ) => listener(value);
       ipcRenderer.on("browser:guests-changed", receive);
       return () => {
@@ -75,7 +75,7 @@ const api: DesktopApi = {
     onChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        state: import("@pal/contracts").AccountSession,
+        state: import("@anypal/contracts").AccountSession,
       ) => listener(state);
       ipcRenderer.on("user-accounts:changed", handler);
       return () => ipcRenderer.removeListener("user-accounts:changed", handler);
@@ -159,7 +159,7 @@ const api: DesktopApi = {
     onChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: import("@pal/contracts").NotificationSnapshot,
+        value: import("@anypal/contracts").NotificationSnapshot,
       ) => listener(value);
       ipcRenderer.on("notifications:changed", handler);
       return () => {
@@ -182,7 +182,7 @@ const api: DesktopApi = {
         _event: Electron.IpcRendererEvent,
         value: {
           projectId?: string;
-          target: import("@pal/contracts").NotificationTarget;
+          target: import("@anypal/contracts").NotificationTarget;
         },
       ) => listener(value);
       ipcRenderer.on("notifications:navigate", handler);
@@ -199,7 +199,7 @@ const api: DesktopApi = {
     onBrowserAnnotation: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: import("@pal/contracts").BrowserAnnotationDraft,
+        value: import("@anypal/contracts").BrowserAnnotationDraft,
       ) => listener(value);
       ipcRenderer.on("composer:browser-annotation", handler);
       return () =>
@@ -218,7 +218,7 @@ const api: DesktopApi = {
           projectId: string;
           sessionId?: string;
           sourcePath: string;
-          attachment: import("@pal/contracts").Attachment;
+          attachment: import("@anypal/contracts").Attachment;
         },
       ) => listener(value);
       ipcRenderer.on("composer:add-file-attachment", handler);
@@ -262,7 +262,7 @@ const api: DesktopApi = {
     onConversationRequest: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        request: import("@pal/contracts").NativeConversationRequest,
+        request: import("@anypal/contracts").NativeConversationRequest,
       ) => listener(request);
       ipcRenderer.on("surfaces:conversation-request", handler);
       return () =>
@@ -369,7 +369,7 @@ const api: DesktopApi = {
     onFocusComposerDraft: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        binding: import("@pal/contracts").NativeComposerDraftBinding,
+        binding: import("@anypal/contracts").NativeComposerDraftBinding,
       ) => listener(binding);
       ipcRenderer.on("surfaces:focus-composer-draft", handler);
       return () =>
@@ -528,7 +528,7 @@ const api: DesktopApi = {
     onUiChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: import("@pal/contracts").PluginUiChange,
+        value: import("@anypal/contracts").PluginUiChange,
       ) => listener(value);
       ipcRenderer.on("plugins:ui-changed", handler);
       return () => {

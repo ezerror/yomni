@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "@pal/ui/icons";
-import { appearancePresets, resolveAppearance, type Appearance, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, AnimatedSidebarProvider, Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@pal/ui";
-import { catalog, compoundApiSections, type ComponentDoc } from "@pal/ui/catalog";
+import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "@anypal/ui/icons";
+import { appearancePresets, resolveAppearance, type Appearance, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, AnimatedSidebarProvider, Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@anypal/ui";
+import { catalog, compoundApiSections, type ComponentDoc } from "@anypal/ui/catalog";
 import Sample from "./Sample";
 import ThemeSample from "./ThemeSample";
 import TerminalSample from "./TerminalSample";
@@ -30,7 +30,7 @@ import generalSource from "./GeneralSample.tsx?raw";
 import modelSource from "./ModelSample.tsx?raw";
 import usageSource from "./UsageSample.tsx?raw";
 import chatSource from "./ChatAppSample.tsx?raw";
-import "@pal/ui/styles.css";
+import "@anypal/ui/styles.css";
 import "./site.css";
 
 const demos: Record<string, { default: ComponentType }> = { ...import.meta.glob<{ default: ComponentType }>("./demos/*.tsx", { eager: true }), ...import.meta.glob<{ default: ComponentType }>("./components/previews/motion/*.preview.tsx", { eager: true }) };

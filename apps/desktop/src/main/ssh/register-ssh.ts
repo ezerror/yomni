@@ -4,7 +4,7 @@ import {
   workspaceUri,
   basename,
   remotePath,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 import type { ProjectService } from "../projects/project-service";
 import type { SshService } from "./ssh-service";
 

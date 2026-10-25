@@ -3,10 +3,10 @@ import type {
   Conversation,
   PluginHistoryApi,
   SessionId,
-} from "@pal/contracts";
-import { ToolRegistry } from "@pal/agent-host";
+} from "@anypal/contracts";
+import { ToolRegistry } from "@anypal/agent-host";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { PluginHistoryService } from "../src/main/services/plugin-history-service";
 
@@ -46,7 +46,7 @@ it("exports durable question-bound outcomes without exposing private run content
       ...value,
       run: {
         version: 1,
-        runId: "run" as import("@pal/contracts").RunId,
+        runId: "run" as import("@anypal/contracts").RunId,
         startMessageId: "u",
         status: "cancelled",
         phase: "model",
@@ -70,7 +70,7 @@ it("exports durable question-bound outcomes without exposing private run content
   const result = (await history.execute(
     { action: "conversation", sessionId: id },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(result.run).toEqual({ startMessageId: "u", status: "cancelled" });
   expect(result.messages[1]?.outcome).toBe("cancelled");
   expect(JSON.stringify(result)).not.toContain("PRIVATE_");
@@ -114,7 +114,7 @@ it("exports original compiled input separately, redacted and explicitly bounded"
   const page = (await history.execute(
     { action: "conversation", sessionId: id },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(page.messages[0]?.text).toContain("[Context: parent]");
   expect(page.messages[0]?.inputText).toHaveLength(4000);
   expect(page.messages[0]?.inputText).toMatch(/^Original question/);
@@ -149,7 +149,7 @@ it("exports exact native execution labels without role policy and invalidates id
       delegateExecution: role,
       run: {
         version: 1,
-        runId: "run" as import("@pal/contracts").RunId,
+        runId: "run" as import("@anypal/contracts").RunId,
         startMessageId: "u",
         model: "startup-model",
         status: "completed",
@@ -172,7 +172,7 @@ it("exports exact native execution labels without role policy and invalidates id
   const first = (await history.execute(
     { action: "conversation", sessionId: id },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(first.actor).toEqual({ name: "Reviewer", kind: "role" });
   expect(first.run).toEqual({
     startMessageId: "u",
@@ -182,14 +182,14 @@ it("exports exact native execution labels without role policy and invalidates id
   const second = (await history.execute(
     { action: "conversation", sessionId: id, cursor: first.nextCursor! },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(second.messages.find((message) => message.id === "a")?.model).toBe(
     "actual-model",
   );
   const third = (await history.execute(
     { action: "conversation", sessionId: id, cursor: second.nextCursor! },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(third.messages[0]?.model).toBeUndefined();
   expect(JSON.stringify([first, second, third])).not.toMatch(
     /PRIVATE_ROLE|private-tool|private-profile|role-model/,
@@ -358,7 +358,7 @@ it("exports scoped conversation parts with stable revision, redaction and tool i
   const first = (await history.execute(
     { action: "conversation", sessionId: id },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(first.messages).toHaveLength(1);
   expect(first.messages[0]).toMatchObject({
     id: "u",
@@ -368,7 +368,7 @@ it("exports scoped conversation parts with stable revision, redaction and tool i
   const second = (await history.execute(
     { action: "conversation", sessionId: id, cursor: first.nextCursor! },
     context,
-  )) as import("@pal/contracts").HistoryConversationPage;
+  )) as import("@anypal/contracts").HistoryConversationPage;
   expect(second.messages.map((message) => message.id)).toEqual(["u", "a", "t"]);
   expect(second.messages[0]?.text).toHaveLength(500);
   expect(second.messages[1]?.tools?.[0]?.input).toEqual({

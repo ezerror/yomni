@@ -17,7 +17,7 @@ import type {
   WebPreviewCommand,
   WebPreviewState,
   WebPreviewOpenRequest,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { SurfaceService } from "../plugin-surfaces/surface-service";
 import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
@@ -61,7 +61,7 @@ export class WebPreviewService {
   private readonly chromeStores = new WeakMap<WebContents, PageChromeStore>();
   private readonly extensionStates = new WeakMap<
     Electron.Session,
-    import("@pal/contracts").WebPreviewExtension[]
+    import("@anypal/contracts").WebPreviewExtension[]
   >();
   private readonly extensionReady = new WeakMap<
     Electron.Session,
@@ -73,7 +73,7 @@ export class WebPreviewService {
   >();
   private updateExtensionState(
     isolated: Electron.Session,
-    items: import("@pal/contracts").WebPreviewExtension[],
+    items: import("@anypal/contracts").WebPreviewExtension[],
     source?: WebContents,
   ): void {
     const before = this.extensionStates.get(isolated) ?? [];
@@ -357,8 +357,8 @@ export class WebPreviewService {
   }
   execute(
     owner: string,
-    command: import("@pal/contracts").WebPageCommand,
-    context: import("@pal/contracts").ToolContext,
+    command: import("@anypal/contracts").WebPageCommand,
+    context: import("@anypal/contracts").ToolContext,
   ) {
     return this.automation.execute(owner, command, context);
   }
@@ -1112,7 +1112,7 @@ export class WebPreviewService {
         const captured = this.annotations.take(contents, command.token);
         if (!captured) throw new Error("Browser annotation expired");
         this.annotationSubmissions.add(command.token);
-        let attachment: import("@pal/contracts").Attachment | undefined;
+        let attachment: import("@anypal/contracts").Attachment | undefined;
         let saved: ReturnType<PageAnnotations["save"]>;
         try {
           saved = this.annotations.save(

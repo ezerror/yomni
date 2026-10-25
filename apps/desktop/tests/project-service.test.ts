@@ -193,7 +193,7 @@ describe("project catalog", () => {
     roots.push(root);
     let fail = false;
     const repository = {
-      load: async (initial: import("@pal/contracts").ProjectSnapshot) =>
+      load: async (initial: import("@anypal/contracts").ProjectSnapshot) =>
         initial,
       save: async () => {
         if (fail) throw new Error("storage unavailable");

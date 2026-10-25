@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { AgentLoop } from "./fixtures/default-agent";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import type { ChatMessage, RunId, SessionId } from "@pal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 import { buildRunObservation } from "../src/main/services/run-observation";
 
 it("persists execution-time versions outside untrusted tool payloads", async () => {

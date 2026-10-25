@@ -9,7 +9,7 @@ import {
   sdk,
 } from "@vectorize-io/hindsight-client";
 import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
-import type { PluginBackgroundModelLease } from "@pal/contracts";
+import type { PluginBackgroundModelLease } from "@anypal/contracts";
 
 export const bankId = (project: string) =>
   `modera-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;

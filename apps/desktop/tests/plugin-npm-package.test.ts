@@ -3,7 +3,7 @@ import {
   parsePluginNpmPackage,
   parsePluginPackage,
   parsePluginPackagePath,
-} from "@pal/plugin-host";
+} from "@anypal/plugin-host";
 
 const pkg = {
   name: "@example/plugin",

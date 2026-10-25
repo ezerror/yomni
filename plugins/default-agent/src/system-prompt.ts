@@ -1,4 +1,4 @@
-import type { ChatMessage, PromptSection } from "@pal/contracts";
+import type { ChatMessage, PromptSection } from "@anypal/contracts";
 
 export const BASE_SYSTEM_POLICY = `你是 PAL，一个在用户项目中工作的 AI Agent。你的职责是理解用户意图，在授权范围内使用已启用的工具，把任务可靠地推进到可验证的结果。
 

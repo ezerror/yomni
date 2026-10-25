@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AgentQuestion, Button, type AgentQuestionProps } from "@pal/ui";
+import { AgentQuestion, Button, type AgentQuestionProps } from "@anypal/ui";
 export default function Preview() {
  const [answer, setAnswer] = useState<AgentQuestionProps["answer"]>();
  const [run, setRun] = useState(0);

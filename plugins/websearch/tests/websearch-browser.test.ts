@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { systemProxy } from "@pal/plugin-sdk/browser";
-import { BrowserDriver } from "@pal/plugin-sdk/browser";
+import { systemProxy } from "@anypal/plugin-sdk/browser";
+import { BrowserDriver } from "@anypal/plugin-sdk/browser";
 import {
   extractSearch,
   resultUrl,

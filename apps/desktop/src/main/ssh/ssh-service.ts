@@ -13,12 +13,12 @@ import ssh2, {
   type ExecOptions,
 } from "ssh2";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
-import type { SshProfile, SshProfileInput } from "@pal/contracts";
+import type { SshProfile, SshProfileInput } from "@anypal/contracts";
 import type {
   RemoteWorkspaceTransport,
   WorkspacePty,
-} from "@pal/plugin-sdk/workspace-transport";
-import { remotePath } from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-transport";
+import { remotePath } from "@anypal/plugin-sdk/workspace-path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { RemoteFiles } from "./remote-files";
 import { assertOptionalRemoteConnection } from "../infrastructure/optional-remote-operations";

@@ -6,13 +6,13 @@ import {
   NotificationForm,
   UiProvider,
   Tooltip,
-} from "@pal/ui";
-import { CheckCheck, Settings, X, BellOff } from "@pal/ui/icons";
+} from "@anypal/ui";
+import { CheckCheck, Settings, X, BellOff } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type {
   NotificationRecord,
   NotificationsDesktopApi,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   readThemePreferences,
   resolvedThemeMode,

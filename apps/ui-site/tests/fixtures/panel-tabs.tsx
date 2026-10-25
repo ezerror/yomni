@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { PanelDockTab, PanelTabStrip, PanelTabList, UiProvider } from "@pal/ui";
-import { File } from "@pal/ui/icons";
-import styles from "@pal/ui/styles.css?inline";
+import { PanelDockTab, PanelTabStrip, PanelTabList, UiProvider } from "@anypal/ui";
+import { File } from "@anypal/ui/icons";
+import styles from "@anypal/ui/styles.css?inline";
 
 function Fixture() {
   const [tabs, setTabs] = useState(Array.from({ length: 40 }, (_, index) => ({ id: String(index), label: `Document ${index} with a long title` })));

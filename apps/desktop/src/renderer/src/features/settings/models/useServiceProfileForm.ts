@@ -5,8 +5,8 @@ import type {
   ModelProtocol,
   ModelRuntimeBudget,
   ModelConfiguration,
-} from "@pal/contracts";
-import { MODEL_PROVIDER_PRESETS } from "@pal/model-catalog";
+} from "@anypal/contracts";
+import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
 
 export interface ServiceProfileForm {
   readonly providerId: string;

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
 import { McpService } from "../src/main/mcp/mcp-service";
 import { parseMcpSource } from "../src/main/extensions/mcp-source";
 import { ExtensionTools } from "../src/main/extensions/extension-tools";

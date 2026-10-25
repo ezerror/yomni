@@ -1,10 +1,10 @@
 import manifest from "../pal-manifest.json";
-import type { PluginRegistration } from "@pal/plugin-sdk";
+import type { PluginRegistration } from "@anypal/plugin-sdk";
 import {
   localizeMetadata,
   type PluginCommandDeclaration,
   type ToolDefinition,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { TerminalSessions } from "./sessions";
 import type { InteractiveCommands } from "./interactive";
 

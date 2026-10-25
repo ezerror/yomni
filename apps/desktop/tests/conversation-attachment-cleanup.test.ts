@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Attachment, Conversation, SessionId } from "@pal/contracts";
+import type { Attachment, Conversation, SessionId } from "@anypal/contracts";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 import { ConversationService } from "../src/main/services/conversation-service";

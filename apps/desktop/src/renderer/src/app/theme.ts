@@ -9,7 +9,7 @@ import {
   resolveTypography,
   type Appearance,
   type AppearancePreset,
-} from "@pal/ui";
+} from "@anypal/ui";
 export type ThemeMode = "system" | "light" | "dark";
 export type UiFont = "system" | "noto" | "yahei";
 export type ContentFont = "ui" | "noto" | "yahei";
@@ -111,7 +111,7 @@ export function themeAccent(
     : preferences.accent;
 }
 export function isAvailableThemePlugin(
-  item: import("@pal/contracts").PluginStatus,
+  item: import("@anypal/contracts").PluginStatus,
 ): boolean {
   return (
     !!item.manifest.theme && item.effectiveEnabled && item.state === "active"
@@ -119,7 +119,7 @@ export function isAvailableThemePlugin(
 }
 let activeThemePlugin: {
   id: string;
-  definition: import("@pal/contracts").PluginThemeDefinition;
+  definition: import("@anypal/contracts").PluginThemeDefinition;
   backgroundUrl: string | null;
 } | null = null;
 
@@ -183,7 +183,7 @@ export async function resolveThemePlugin(
 /** Resolve the same appearance tokens sent to isolated plugin views, without probing the DOM. */
 export function pluginThemeSnapshot(
   preferences = readThemePreferences(),
-): import("@pal/contracts").PluginSurfaceTheme {
+): import("@anypal/contracts").PluginSurfaceTheme {
   const mode = resolvedThemeMode(preferences.mode);
   const variables = appearanceVariables(
     themeAppearance(preferences, mode),

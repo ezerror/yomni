@@ -1,10 +1,10 @@
-import type { ModelAdapter, StartRunInput } from "@pal/contracts";
+import type { ModelAdapter, StartRunInput } from "@anypal/contracts";
 import type { ResolvedModelProfile } from "../infrastructure/model-profile-repository";
 import {
   resolveHeaderVariables,
   modelEfforts,
   resolveModelBudget,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 import { OpenAiChatAdapter } from "./openai-chat-adapter";
 import { AnthropicMessagesAdapter } from "./anthropic-messages-adapter";
 

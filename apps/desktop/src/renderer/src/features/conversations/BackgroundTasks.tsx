@@ -1,8 +1,8 @@
 import { usePublicTasks } from "../public-capabilities/task-store";
 import { useState } from "react";
-import { Terminal, Radio, AlertCircle, X } from "@pal/ui/icons";
+import { Terminal, Radio, AlertCircle, X } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { BackgroundTask, BackgroundTaskFailure } from "@pal/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@anypal/contracts";
 import "./background-tasks.css";
 export function useBackgroundTasks() {
   const snapshots = usePublicTasks();

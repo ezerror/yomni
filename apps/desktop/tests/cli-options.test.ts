@@ -9,7 +9,7 @@ import {
 import type { AgentRpc } from "../src/main/connections/transport/stdio-rpc";
 import { imageInput } from "../src/main/connections/protocols/image-input";
 import { fileInput } from "../src/main/connections/protocols/file-input";
-import type { ModelRequest, RunEvent, ChatMessage } from "@pal/contracts";
+import type { ModelRequest, RunEvent, ChatMessage } from "@anypal/contracts";
 import { CliToolProjection } from "../src/main/connections/tool-projection";
 import {
   claudeUsage,

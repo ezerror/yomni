@@ -1,5 +1,5 @@
-import type { CatalogModel } from "@pal/contracts";
-import { findCatalogModel } from "@pal/model-catalog";
+import type { CatalogModel } from "@anypal/contracts";
+import { findCatalogModel } from "@anypal/model-catalog";
 
 /**
  * The models.dev provider that publishes a signed-in vendor's models.

@@ -2,7 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
 import { builtPlugin } from "./built-plugin";
 const storagePath = await mkdtemp(join(tmpdir(), "pal-terminal-test-"));

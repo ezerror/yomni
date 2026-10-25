@@ -1,4 +1,4 @@
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginSource } from "@anypal/plugin-host";
 import type { PluginService } from "../plugin-service";
 import {
   CONVERSATION_READ,

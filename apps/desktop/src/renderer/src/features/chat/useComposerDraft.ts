@@ -3,7 +3,7 @@ import type {
   Attachment,
   ChatMessage,
   ComposerContextReference,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   composerScopedDraftKey,
   composerDraftRevision,

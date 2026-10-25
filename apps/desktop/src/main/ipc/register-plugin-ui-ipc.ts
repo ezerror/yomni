@@ -1,6 +1,6 @@
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
-import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@pal/contracts";
-import { isPublicCommand, publicCommandOperation } from "@pal/contracts";
+import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@anypal/contracts";
+import { isPublicCommand, publicCommandOperation } from "@anypal/contracts";
 import { assertUiRequestTransport } from "../plugin-surfaces/policy";
 import { registerNavigationIpc } from "../plugins/navigation/register-navigation-ipc";
 import {
@@ -8,18 +8,18 @@ import {
   HostPanelTerminals,
 } from "../plugin-surfaces/host-panel-terminal";
 import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
-import { slotRequestSchema } from "@pal/plugin-host";
+import { slotRequestSchema } from "@anypal/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { startRunSchema } from "./schemas";
-import type { SessionId } from "@pal/contracts";
+import type { SessionId } from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
 import { conversationWorkspace } from "../services/conversation-workspace";
 import type { ApprovalService } from "../tools/approval-service";
-import type { ToolExecutor } from "@pal/agent-host";
+import type { ToolExecutor } from "@anypal/agent-host";
 import type { WebPreviewService } from "../web-preview/web-preview-service";
 import {
   commandSchema as webCommandSchema,
@@ -63,7 +63,7 @@ export function registerPluginUiIpc(
   executor: ToolExecutor,
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
   webPages?: () => WebPreviewService,
-): (input: unknown) => Promise<import("@pal/contracts").PluginUiView> {
+): (input: unknown) => Promise<import("@anypal/contracts").PluginUiView> {
   const composerCalls = new Map<string, AbortController>();
   const roleStarts = new Map<number, AbortController>();
   const roleRequest = (input: unknown) => {
@@ -273,7 +273,7 @@ export function registerPluginUiIpc(
       const result = await plugins.composerCall(
         value.id,
         value.operation,
-        value.request as import("@pal/contracts").ComposerRequest,
+        value.request as import("@anypal/contracts").ComposerRequest,
         {
           projectId: project.id,
           ...(workspacePath ? { workspacePath } : {}),
@@ -409,7 +409,7 @@ export function registerPluginUiIpc(
         : [scope];
     const result = new Map<
       string,
-      import("@pal/contracts").PluginUiDescriptor & {
+      import("@anypal/contracts").PluginUiDescriptor & {
         scopeProjectId: string;
       }
     >();
@@ -519,7 +519,7 @@ export function registerPluginUiIpc(
         ? await plugins.configurationDirectory(project.id, request.sessionId)
         : (await conversationWorkspace(projects, conversations, project.id, request.sessionId || undefined)).path;
       return {
-        request: request as import("@pal/contracts").PluginUiRequest,
+        request: request as import("@anypal/contracts").PluginUiRequest,
         context: {
           sessionId: request.sessionId,
           projectId: project.id,
@@ -575,7 +575,7 @@ export function registerPluginUiIpc(
     )
       throw new Error("Tool presentation requires unified slots");
     return {
-      request: request as import("@pal/contracts").PluginUiRequest,
+      request: request as import("@anypal/contracts").PluginUiRequest,
       context: {
         sessionId: conversation.id,
         projectId: project.id,
@@ -600,7 +600,7 @@ export function registerPluginUiIpc(
     string,
     {
       sender: number;
-      request: import("@pal/contracts").PluginUiRequest;
+      request: import("@anypal/contracts").PluginUiRequest;
       owner: string;
       projectId: string;
       workspacePath?: string;
@@ -738,7 +738,7 @@ export function registerPluginUiIpc(
       projectId,
       request.sessionId,
     );
-    const bound: import("@pal/contracts").PluginUiRequest = {
+    const bound: import("@anypal/contracts").PluginUiRequest = {
       id: request.id,
       sessionId: request.sessionId,
       locale: request.locale,
@@ -768,7 +768,7 @@ export function registerPluginUiIpc(
         )
       : undefined;
     let terminal: HostPanelTerminal | undefined;
-    let view: import("@pal/contracts").PluginUiView;
+    let view: import("@anypal/contracts").PluginUiView;
     try {
       view = await plugins.uiRequest(bound, {
         ...context,

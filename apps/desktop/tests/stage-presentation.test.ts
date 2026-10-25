@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { stagePresentation } from "../src/renderer/src/features/chat/stage-presentation";
 import { emptyStream } from "../src/renderer/src/features/chat/useRunStreams";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 vi.stubGlobal("document", { hidden: false });
 const input = {
   contextId: "one",

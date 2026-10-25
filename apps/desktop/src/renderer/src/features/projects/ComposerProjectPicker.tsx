@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus, X, Search } from "@pal/ui/icons";
-import { PopoverMorph, MenuSurface } from "@pal/ui";
-import type { ProjectSnapshot } from "@pal/contracts";
+import { Check, ChevronDown, Folder, Plus, X, Search } from "@anypal/ui/icons";
+import { PopoverMorph, MenuSurface } from "@anypal/ui";
+import type { ProjectSnapshot } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
 import { projectLabel } from "./project-label";

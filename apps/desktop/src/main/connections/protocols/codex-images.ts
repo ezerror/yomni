@@ -1,6 +1,6 @@
-import { open } from "@pal/plugin-sdk/workspace-fs";
-import { isAbsolute, relative } from "@pal/plugin-sdk/workspace-path";
-import type { AgentEvent, ModelRequest } from "@pal/contracts";
+import { open } from "@anypal/plugin-sdk/workspace-fs";
+import { isAbsolute, relative } from "@anypal/plugin-sdk/workspace-path";
+import type { AgentEvent, ModelRequest } from "@anypal/contracts";
 import { readExactFile } from "../../infrastructure/read-exact-file";
 import {
   imageReferencePath,

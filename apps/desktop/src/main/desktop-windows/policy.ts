@@ -2,7 +2,7 @@ import type {
   PluginDesktopActivity,
   PluginDesktopWindowOptions,
   RunEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export function validateDesktopWindow(value: PluginDesktopWindowOptions): void {
   if (

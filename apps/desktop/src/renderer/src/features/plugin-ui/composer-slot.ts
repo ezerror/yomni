@@ -1,4 +1,4 @@
-import type { NativeComposerDraftSlot } from "@pal/contracts";
+import type { NativeComposerDraftSlot } from "@anypal/contracts";
 
 /** Untrusted frame geometry is confined to its own viewport, not host chrome. */
 export function composerSlot(

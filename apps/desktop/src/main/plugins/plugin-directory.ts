@@ -1,6 +1,6 @@
 import { readdir, readFile, lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginSource } from "@anypal/plugin-host";
 import { localPluginSource } from "./local-plugin-source";
 
 export interface PluginDirectoryScan {

@@ -12,7 +12,7 @@ import type {
   PluginDesktopWindow,
   PluginDesktopWindowOptions,
   RunEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   DesktopActivityState,
   desktopDocument,

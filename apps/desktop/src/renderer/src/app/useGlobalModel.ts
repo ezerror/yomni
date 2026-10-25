@@ -1,7 +1,7 @@
-import { modelEfforts, modelDefaultEffort } from "@pal/model-catalog";
+import { modelEfforts, modelDefaultEffort } from "@anypal/model-catalog";
 import { preferenceKey, readPreference } from "./preference-storage";
 import { useEffect, useState } from "react";
-import type { ModelProfile, ModelSelection } from "@pal/contracts";
+import type { ModelProfile, ModelSelection } from "@anypal/contracts";
 const key = preferenceKey("modelSelection");
 export function readModelSelection(): ModelSelection {
   try {

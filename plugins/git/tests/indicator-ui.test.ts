@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { PluginRegistration } from "@pal/plugin-sdk";
+import type { PluginRegistration } from "@anypal/plugin-sdk";
 import { registerReviewPanel } from "../src/ui";
 import type { ReviewCommands } from "../src/commands/review";
 import type { WorkspaceChangeReview } from "../src/run-changes";

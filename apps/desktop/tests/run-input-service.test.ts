@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { StartRunInput } from "@pal/contracts";
+import type { StartRunInput } from "@anypal/contracts";
 import { RunInputService } from "../src/main/services/run-input-service";
 
 const input = {

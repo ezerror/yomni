@@ -1,5 +1,5 @@
-import type { RunLimits } from "@pal/contracts";
-export type { RunLimits } from "@pal/contracts";
+import type { RunLimits } from "@anypal/contracts";
+export type { RunLimits } from "@anypal/contracts";
 
 /** Limits are enforced between model rounds, never halfway through a tool transaction. */
 export class RunBudget {

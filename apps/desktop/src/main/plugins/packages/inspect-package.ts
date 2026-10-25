@@ -4,8 +4,8 @@ import {
   parsePluginNpmPackage,
   parsePluginPackage,
   parsePluginPackagePath,
-} from "@pal/plugin-host";
-import type { ValidatedPluginPackage } from "@pal/contracts";
+} from "@anypal/plugin-host";
+import type { ValidatedPluginPackage } from "@anypal/contracts";
 
 const MAX_METADATA_BYTES = 2 * 1024 * 1024;
 

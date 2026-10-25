@@ -3,7 +3,7 @@ import type {
   ModelProfile,
   ReasoningEffort,
   StartRunInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { createModelAdapter } from "./create-model-adapter";
 import { HostError } from "../infrastructure/host-error";
 

@@ -1,4 +1,4 @@
-import { Menu, Tooltip, type MenuItem } from "@pal/ui";
+import { Menu, Tooltip, type MenuItem } from "@anypal/ui";
 import {
   PanelLeft,
   List,
@@ -17,7 +17,7 @@ import {
   Eye,
   EyeOff,
   ArrowLeft,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";

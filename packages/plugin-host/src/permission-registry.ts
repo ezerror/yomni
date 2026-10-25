@@ -1,4 +1,4 @@
-import type { PluginPermissionDefinition } from "@pal/contracts";
+import type { PluginPermissionDefinition } from "@anypal/contracts";
 
 /** Same activation-owned registry for built-ins and plugin-defined permissions. */
 export class PermissionRegistry {

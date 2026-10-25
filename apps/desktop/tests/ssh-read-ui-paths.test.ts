@@ -5,7 +5,7 @@ vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
 }));
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { ToolRegistry, AgentPluginRuntime } from "@pal/agent-host";
+import { ToolRegistry, AgentPluginRuntime } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";

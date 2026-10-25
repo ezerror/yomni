@@ -6,7 +6,7 @@ import { CommandRegistry } from "../../../../../packages/plugin-host/src/command
 import { PermissionRegistry } from "../../../../../packages/plugin-host/src/permission-registry";
 import { FileCommandService } from "../../../src/main/plugins/files/file-command-service";
 import { builtPlugin } from "../../built-plugin";
-import type { PluginUiRequest } from "@pal/contracts";
+import type { PluginUiRequest } from "@anypal/contracts";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {

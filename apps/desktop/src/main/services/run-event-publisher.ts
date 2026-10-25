@@ -1,5 +1,5 @@
-import type { RunEvent } from "@pal/contracts";
-import type { SessionEventJournal } from "@pal/agent-host";
+import type { RunEvent } from "@anypal/contracts";
+import type { SessionEventJournal } from "@anypal/agent-host";
 import type { RunLiveState } from "./run-live-state";
 
 /** Separates mandatory stream journaling from best-effort notification after a durable state change. */

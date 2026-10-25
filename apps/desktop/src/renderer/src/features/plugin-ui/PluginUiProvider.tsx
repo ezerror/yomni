@@ -8,7 +8,7 @@ import {
   useState,
   useMemo,
 } from "react";
-import type { PluginUiDescriptor, ToolDefinition } from "@pal/contracts";
+import type { PluginUiDescriptor, ToolDefinition } from "@anypal/contracts";
 import { createCatalogRefresh } from "./catalog-refresh";
 const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 

@@ -6,10 +6,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { UiProvider } from "@pal/ui/provider";
-import { IconButton, PanelTabList } from "@pal/ui";
-import { Tooltip } from "@pal/ui/tooltip";
-import { MenuSurface, MenuPanel, MenuAction } from "@pal/ui/menu";
+import { UiProvider } from "@anypal/ui/provider";
+import { IconButton, PanelTabList } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
+import { MenuSurface, MenuPanel, MenuAction } from "@anypal/ui/menu";
 import {
   X,
   ArrowLeft,
@@ -21,8 +21,8 @@ import {
   ChevronRight,
   Plus,
   RefreshCw,
-} from "@pal/ui/icons";
-import type { PanelMenuRequest } from "@pal/contracts";
+} from "@anypal/ui/icons";
+import type { PanelMenuRequest } from "@anypal/contracts";
 import { panelIcon } from "../panels/panel-icons";
 
 function MenuImage({ src, fallback }: { src: string; fallback: ReactNode }) {

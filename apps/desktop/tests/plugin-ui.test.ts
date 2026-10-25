@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import { builtPlugin } from "./built-plugin";

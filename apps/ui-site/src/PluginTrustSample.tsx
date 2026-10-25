@@ -1,5 +1,5 @@
-import { LayoutTemplate, PanelRight, ShieldCheck } from "@pal/ui/icons";
-import { Button, Dialog, DialogNotice, type Locale } from "@pal/ui";
+import { LayoutTemplate, PanelRight, ShieldCheck } from "@anypal/ui/icons";
+import { Button, Dialog, DialogNotice, type Locale } from "@anypal/ui";
 
 export interface TrustPlugin { name: string; description: string; author: string; version: string; extensions: readonly ("conversation.stage" | "panel")[]; permissions: readonly string[]; }
 export const roomPlugin: TrustPlugin = { name: "卢卡的小屋", description: "在温暖的 3D 洞穴小屋里，陪小狗卢卡一起思考、查资料和完成工作。", author: "PAL", version: "0.2.0", extensions: ["conversation.stage", "panel"], permissions: [] };

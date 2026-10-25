@@ -24,8 +24,8 @@ const bundle = await build({
     contents: `
     import React from "react";
     import {createRoot} from "react-dom/client";
-    import {UiProvider} from "@pal/ui";
-    import "@pal/ui/styles.css";
+    import {UiProvider} from "@anypal/ui";
+    import "@anypal/ui/styles.css";
     import {loadTrustedComponent} from "./src/renderer/src/features/plugin-ui/trusted-renderer-module";
     const Component=await fetch("/plugin.js").then(r=>r.text()).then(loadTrustedComponent);
     const root=createRoot(document.getElementById("app"));

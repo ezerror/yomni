@@ -10,7 +10,7 @@ import type {
   OAuthClientInformationMixed,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { McpServerConfig } from "@pal/contracts";
+import type { McpServerConfig } from "@anypal/contracts";
 import type { SecretCodec } from "../infrastructure/model-profile-repository";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 

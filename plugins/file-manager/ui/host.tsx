@@ -1,18 +1,18 @@
 // @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
-import capsuleCss from "@pal/ui/capsule-toolbar.css";
+import capsuleCss from "@anypal/ui/capsule-toolbar.css";
 import React from "react";
-import { UiProvider } from "@pal/ui";
-import { resolveLocale } from "@pal/contracts";
+import { UiProvider } from "@anypal/ui";
+import { resolveLocale } from "@anypal/contracts";
 import App from "./index";
 import { HighlightPool } from "./HighlightPool";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
-import uiCss from "@pal/ui/styles.css";
+import uiCss from "@anypal/ui/styles.css";
 // @ts-expect-error Text CSS imports do not expand styles.css @import rules.
-import menuCss from "@pal/ui/menu.css";
+import menuCss from "@anypal/ui/menu.css";
 // @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
-import markdownCss from "@pal/ui/markdown.css";
+import markdownCss from "@anypal/ui/markdown.css";
 export default function FileManagerPanel(
   props: React.ComponentProps<typeof App>,
 ) {

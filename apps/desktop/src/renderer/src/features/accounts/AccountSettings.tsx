@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Button } from "@pal/ui";
-import { SettingsPage, SettingsPanel } from "@pal/ui/settings";
-import type { UserAccount, UserRole } from "@pal/contracts";
+import { Button } from "@anypal/ui";
+import { SettingsPage, SettingsPanel } from "@anypal/ui/settings";
+import type { UserAccount, UserRole } from "@anypal/contracts";
 import { AccountField, accountError, useAccountLabel } from "./account-ui";
 import "./accounts.css";
 import { UserAvatar } from "./UserAvatar";

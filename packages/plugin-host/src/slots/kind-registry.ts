@@ -1,5 +1,5 @@
 import Ajv, { type ValidateFunction } from "ajv";
-import type { PluginKindDefinition, PluginKindRef } from "@pal/contracts";
+import type { PluginKindDefinition, PluginKindRef } from "@anypal/contracts";
 const key = (ref: PluginKindRef) => `${ref.id}@${ref.version}`;
 export const schema = (
   properties: Record<string, unknown>,

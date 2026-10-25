@@ -1,9 +1,9 @@
 import { PromptSectionRegistry } from "../../../packages/agent-host/src/prompt-section-registry";
 import { expect, it } from "vitest";
-import { readPluginManifest } from "@pal/plugin-host/testing";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
-import { parsePluginManifest } from "@pal/plugin-host";
-import type { RunId, SessionId } from "@pal/contracts";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import type { RunId, SessionId } from "@anypal/contracts";
 import { AgentLoop } from "./fixtures/default-agent";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 

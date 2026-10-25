@@ -2,7 +2,7 @@ import type {
   ContextContribution,
   ContextRequest,
   ContextSnippet,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 /** Owner-scoped, disposable context. Content remains historical data, never policy. */
 export class ContextRegistry {

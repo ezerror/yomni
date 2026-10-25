@@ -1,10 +1,10 @@
-import { basename, dirname } from "@pal/plugin-sdk/workspace-path";
+import { basename, dirname } from "@anypal/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { open, realpath } from "@pal/plugin-sdk/workspace-fs";
+import { open, realpath } from "@anypal/plugin-sdk/workspace-fs";
 import { parse } from "yaml";
 import { z } from "zod";
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginSource } from "@anypal/plugin-host";
 
 function splitDocument(source: string) {
   if (!source.startsWith("---\n") && !source.startsWith("---\r\n"))

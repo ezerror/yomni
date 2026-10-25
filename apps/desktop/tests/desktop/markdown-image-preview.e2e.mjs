@@ -17,8 +17,8 @@ const bundle = await build({
     contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
     import {MessageMarkdown} from './src/renderer/src/features/chat/MessageMarkdown';
     import {PluginUiProvider} from './src/renderer/src/features/plugin-ui/PluginUiProvider';
-    import {FileReference} from '@pal/ui/files';
-    import {UiProvider} from '@pal/ui/provider';
+    import {FileReference} from '@anypal/ui/files';
+    import {UiProvider} from '@anypal/ui/provider';
     window.localRequests=[];
     window.pal={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
     createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode,null,React.createElement(PluginUiProvider,{projectId:'project',sessionId:'00000000-0000-0000-0000-000000000001',openConversation:async()=>false},React.createElement(MessageMarkdown,{content:${JSON.stringify(markdown)}}))));

@@ -1,4 +1,4 @@
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 
 /** Absolute path of the repository root, resolved from this file's location. */
 export declare const repoRoot: string;

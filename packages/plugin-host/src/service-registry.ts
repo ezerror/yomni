@@ -7,7 +7,7 @@ import type {
   ServiceCallContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   eventIterator,
   managedIterator,
@@ -183,7 +183,7 @@ export class ServiceRegistry {
     name: string,
     event: string,
     context: Pick<
-      import("@pal/contracts").ToolContext,
+      import("@anypal/contracts").ToolContext,
       "projectId" | "sessionId"
     >,
   ): boolean {

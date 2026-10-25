@@ -13,7 +13,7 @@ export function frontendAliases(root, aliases = {}) {
       name.startsWith(".") ||
       name.includes("\\") ||
       name.includes(":") ||
-      /^(react(?:-dom)?|@pal\/(?:ui|contracts|plugin-sdk))(?:\/|$)/.test(name)
+      /^(react(?:-dom)?|@anypal\/(?:ui|contracts|plugin-sdk))(?:\/|$)/.test(name)
     )
       throw new Error("Invalid or reserved frontend module alias");
     if (typeof target !== "string" || !target.startsWith("./"))

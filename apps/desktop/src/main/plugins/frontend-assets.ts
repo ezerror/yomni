@@ -1,6 +1,6 @@
 import { open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative } from "node:path";
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 export const HOST_RENDERER_ASSET_MAX_BYTES = 12 * 1024 * 1024;
 const types: Record<string, string> = {
   ".html": "text/html",

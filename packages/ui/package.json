@@ -1,5 +1,5 @@
 {
-  "name": "@pal/ui",
+  "name": "@anypal/ui",
   "version": "0.1.0",
   "description": "Quiet surfaces, expressive interactions. React components for agent products.",
   "type": "module",

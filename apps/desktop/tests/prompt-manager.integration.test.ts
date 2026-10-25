@@ -2,13 +2,13 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import type {
   PromptDocumentBlock,
   ModelRequest,
   SessionId,
   RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 

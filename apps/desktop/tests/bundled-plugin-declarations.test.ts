@@ -1,7 +1,7 @@
 import {
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { registerClipboardCommands } from "../src/main/plugins/clipboard/clipboard-command-service";
 import { expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { AgentPluginRuntime, ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
@@ -113,7 +113,7 @@ it("ships only PAL declarations and activates every declared default", async () 
         id,
       ).toBe(false);
       expect(market.packages).not.toContain(
-        "@pal-plugin/" + id.slice("pal.".length),
+        "@anypal/plugin-" + id.slice("pal.".length),
       );
     }
     for (const plugin of lock.plugins) {

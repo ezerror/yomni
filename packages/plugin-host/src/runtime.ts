@@ -1,7 +1,7 @@
 import { isHostNamespace } from "./host-namespace";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
-import type { PluginManifest, PluginModule, ToolContext } from "@pal/contracts";
+import type { PluginManifest, PluginModule, ToolContext } from "@anypal/contracts";
 import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
@@ -32,9 +32,9 @@ export interface PluginRuntimeEntry {
   activating?: boolean;
   permissionProviders?: Readonly<Record<string, string>>;
   serviceBindings?: Readonly<
-    Record<string, import("@pal/contracts").ServiceBinding>
+    Record<string, import("@anypal/contracts").ServiceBinding>
   >;
-  settings?: import("@pal/contracts").PluginSettingsContribution;
+  settings?: import("@anypal/contracts").PluginSettingsContribution;
   source: PluginSource;
   module?: PluginModule;
   controller?: AbortController;
@@ -56,14 +56,14 @@ export interface PluginRuntimeExtension {
   available?(id: string): boolean;
   context?(
     entry: PluginRuntimeEntry,
-  ): Partial<import("@pal/contracts").PluginContext>;
+  ): Partial<import("@anypal/contracts").PluginContext>;
   contextData?(projectId?: string): Readonly<Record<string, unknown>>;
   activate?(
     entry: PluginRuntimeEntry,
-    contributions: import("@pal/contracts").PluginContributions | void,
+    contributions: import("@anypal/contracts").PluginContributions | void,
   ): void;
   metadata?(entry: PluginRuntimeEntry): Readonly<Record<string, unknown>>;
-  backgroundTasks?(): readonly import("@pal/contracts").BackgroundTask[];
+  backgroundTasks?(): readonly import("@anypal/contracts").BackgroundTask[];
 }
 
 const hostContextKeys = new Set([
@@ -115,7 +115,7 @@ export class PluginRuntime {
   >();
   private extensionContext(
     entry: PluginRuntimeEntry,
-  ): Partial<import("@pal/contracts").PluginContext> {
+  ): Partial<import("@anypal/contracts").PluginContext> {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
       for (const [key, value] of Object.entries(
@@ -149,11 +149,11 @@ export class PluginRuntime {
     string,
     Map<string | undefined, AbortController>
   >();
-  private bindings: import("@pal/contracts").ServiceBindings = {};
+  private bindings: import("@anypal/contracts").ServiceBindings = {};
   private resolvedBindings(
     id: string,
     wanted: ReadonlySet<string>,
-  ): Record<string, import("@pal/contracts").ServiceBinding> {
+  ): Record<string, import("@anypal/contracts").ServiceBinding> {
     const bindings = { ...(this.bindings[id] ?? {}) };
     const requirements = this.entries.get(id)?.source.manifest.consumes ?? {};
     for (const [alias, requirement] of Object.entries(requirements)) {
@@ -282,7 +282,7 @@ export class PluginRuntime {
       throw error;
     }
   }
-  backgroundTasks(): readonly import("@pal/contracts").BackgroundTask[] {
+  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
     return this.tasks
       .list()
       .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
@@ -297,7 +297,7 @@ export class PluginRuntime {
       }))
       .concat(this.extensions.flatMap((e) => e.backgroundTasks?.() ?? []));
   }
-  backgroundFailures(): readonly import("@pal/contracts").BackgroundTaskFailure[] {
+  backgroundFailures(): readonly import("@anypal/contracts").BackgroundTaskFailure[] {
     return this.tasks
       .list()
       .filter((t) => t.status === "failed")
@@ -362,7 +362,7 @@ export class PluginRuntime {
     id: string,
     entry: PluginRuntimeEntry,
   ): {
-    services?: Readonly<Record<string, import("@pal/contracts").ServiceHandle>>;
+    services?: Readonly<Record<string, import("@anypal/contracts").ServiceHandle>>;
   } {
     const handles = this.services.handles(
       id,
@@ -402,21 +402,21 @@ export class PluginRuntime {
     private readonly enabled: (id: string, projectId?: string) => boolean,
     private readonly storagePath: (id: string) => Promise<string>,
     private readonly changed: (
-      event: import("@pal/contracts").PluginUiChange,
+      event: import("@anypal/contracts").PluginUiChange,
     ) => void = () => {},
     private readonly config?: (
       id: string,
-    ) => import("@pal/contracts").PluginConfigApi,
+    ) => import("@anypal/contracts").PluginConfigApi,
     private readonly webPages?: (
       id: string,
-    ) => import("@pal/contracts").WebPagesApi,
+    ) => import("@anypal/contracts").WebPagesApi,
     private readonly localData?: (
       id: string,
       signal: AbortSignal,
-    ) => NonNullable<import("@pal/contracts").PluginContext["localData"]>,
+    ) => NonNullable<import("@anypal/contracts").PluginContext["localData"]>,
     private readonly panels?: (
       id: string,
-    ) => import("@pal/contracts").PluginPanelsApi,
+    ) => import("@anypal/contracts").PluginPanelsApi,
   ) {
     const owned = new Set(hostContributionKeys);
     for (const extension of extensions) {
@@ -601,7 +601,7 @@ export class PluginRuntime {
 
   async reconcile(
     wanted: ReadonlySet<string>,
-    bindings: import("@pal/contracts").ServiceBindings = this.bindings,
+    bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
   ): Promise<void> {
     this.bindings = structuredClone(bindings);
     // Revoke schemas and abort cooperatively before invoking plugin teardown.

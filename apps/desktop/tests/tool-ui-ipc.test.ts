@@ -10,7 +10,7 @@ import type { ProjectService } from "../src/main/projects/project-service";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import type { ApprovalService } from "../src/main/tools/approval-service";
 import type { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
-import type { ChatMessage, ToolCall, SessionId } from "@pal/contracts";
+import type { ChatMessage, ToolCall, SessionId } from "@anypal/contracts";
 it("allows project panels without a conversation and rejects cross-project session binding", async () => {
   const render = vi.fn(async () => ({ title: "Panel", children: [] }));
   const request = registerPluginUiIpc(

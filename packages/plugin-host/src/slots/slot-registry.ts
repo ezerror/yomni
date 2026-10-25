@@ -2,7 +2,7 @@ import type {
   PluginKindDefinition,
   PluginSlotDefinition,
   PluginSlotContribution,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   KindRegistry,
   registerBuiltinKinds,

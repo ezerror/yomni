@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, writeFile, rm, access } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { AgentEvent, AgentRuntime, ToolContext } from "@pal/contracts";
+import type { AgentEvent, AgentRuntime, ToolContext } from "@anypal/contracts";
 import { runConnectionTask } from "../src/main/connections/connection-task-runner";
 vi.mock("electron", () => ({
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },

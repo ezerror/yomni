@@ -3,7 +3,7 @@ import type {
   ToolHookContribution,
   ToolHookRequest,
   ToolHookResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export interface RegisteredToolHook {
   readonly owner: string;

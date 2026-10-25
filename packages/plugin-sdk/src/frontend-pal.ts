@@ -1,4 +1,4 @@
-import type { PluginFrontendApi } from "@pal/contracts";
+import type { PluginFrontendApi } from "@anypal/contracts";
 
 /** The page bridge owns identity and binding epochs; imports never select an owner. */
 export const pal: PluginFrontendApi = new Proxy({} as PluginFrontendApi, {

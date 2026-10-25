@@ -2,7 +2,7 @@ import type {
   ChatMessage,
   ToolCall,
   ToolPresentation,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export function parsedResult(message?: ChatMessage): unknown {
   if (!message) return undefined;
   try {

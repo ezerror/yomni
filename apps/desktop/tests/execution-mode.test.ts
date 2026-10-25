@@ -5,7 +5,7 @@ import type {
   RunId,
   SessionId,
   ToolDefinition,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   approvedPlanInHistory,
   goalCompletionSignal,

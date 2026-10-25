@@ -8,8 +8,8 @@ import { EyeIcon as Eye } from "@phosphor-icons/react/dist/csr/Eye";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 
-import { mountPlugin, usePluginSnapshot } from "@pal/plugin-sdk/react";
-import { pal } from "@pal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
+import { pal } from "@anypal/plugin-sdk";
 import {
   promptBlockKey,
   serializePromptDocument,
@@ -17,11 +17,11 @@ import {
   PROMPT_PROJECT_HEADING,
   type PromptDocumentBlock,
   type PromptDocumentEdit,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
-import { Button, Select, UiProvider } from "@pal/ui";
-import { SettingsPage } from "@pal/ui/settings";
-import "@pal/ui/styles.css";
+import { Button, Select, UiProvider } from "@anypal/ui";
+import { SettingsPage } from "@anypal/ui/settings";
+import "@anypal/ui/styles.css";
 import "./settings.css";
 
 import Markdown from "react-markdown";

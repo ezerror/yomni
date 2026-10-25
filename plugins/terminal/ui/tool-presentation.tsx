@@ -1,7 +1,7 @@
 import { TerminalControlResult } from "./control-result";
 import { terminalToolTarget } from "./tool-target";
 import React, { useEffect, useState } from "react";
-import { AgentTerminal, ToolExecution, type AgentTerminalData } from "@pal/ui";
+import { AgentTerminal, ToolExecution, type AgentTerminalData } from "@anypal/ui";
 interface Props {
   context: {
     locale: string;

@@ -48,7 +48,7 @@ it("runs the compiler CLI through an npm workspace package link", async () => {
   );
   const result = await promisify(execFile)(
     process.execPath,
-    [resolve("../../node_modules/@pal/plugin-build/dist/build.mjs"), root],
+    [resolve("../../node_modules/@anypal/plugin-build/dist/build.mjs"), root],
     { windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
   );
   expect(result.stdout).toContain("built test.static@0.1.0");

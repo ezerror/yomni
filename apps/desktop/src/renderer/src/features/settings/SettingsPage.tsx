@@ -1,5 +1,5 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
-import { hostSettingsStyle } from "@pal/plugin-sdk/react";
+import { hostSettingsStyle } from "@anypal/plugin-sdk/react";
 import { useEffect, useState } from "react";
 import {
   AnimatedSidebar,
@@ -8,10 +8,10 @@ import {
   SettingsWorkspace,
   UiProvider,
   Button,
-} from "@pal/ui";
-import "@pal/ui/styles.css";
+} from "@anypal/ui";
+import "@anypal/ui/styles.css";
 
-import { SettingsPage as SettingsContentPage } from "@pal/ui/settings";
+import { SettingsPage as SettingsContentPage } from "@anypal/ui/settings";
 import {
   readThemePreferences,
   themePluginIdFor,
@@ -24,7 +24,7 @@ import { PluginSettingsItemSlot } from "../plugin-ui/PluginUiPositionSlots";
 import {
   localizeMetadata,
   type PluginSettingsDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 import {
   Palette,
@@ -38,11 +38,11 @@ import {
   Globe2,
   Box,
   type AppIcon,
-} from "@pal/ui/icons";
+} from "@anypal/ui/icons";
 
 import { useTranslation } from "react-i18next";
 
-import type { ModelProfile } from "@pal/contracts";
+import type { ModelProfile } from "@anypal/contracts";
 
 import { ModelSettingsPage } from "./models/ModelSettingsPage";
 
@@ -50,7 +50,7 @@ import { GeneralSettings } from "./GeneralSettings";
 import { AccountSettings } from "../accounts/AccountSettings";
 import { ThemeSettings } from "./ThemeSettings";
 import { NotificationSettings } from "../notifications/NotificationSettings";
-import { Bell } from "@pal/ui/icons";
+import { Bell } from "@anypal/ui/icons";
 
 import "./settings.css";
 

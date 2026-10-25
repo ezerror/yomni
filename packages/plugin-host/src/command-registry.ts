@@ -5,7 +5,7 @@ import type {
   ToolContext,
   PluginUiRequest,
   PluginPermission,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
 import {
   CommandDispatcher,
@@ -472,7 +472,7 @@ export class CommandRegistry {
     input: unknown,
     context: ToolContext,
     request: PluginUiRequest,
-    task: import("@pal/contracts").TaskContext,
+    task: import("@anypal/contracts").TaskContext,
     authority?: CommandAuthority,
   ): Promise<unknown> {
     return this.dispatcher.execute({

@@ -1,4 +1,4 @@
-import { CapsuleGroup, CapsuleButton } from "@pal/ui";
+import { CapsuleGroup, CapsuleButton } from "@anypal/ui";
 import { FileOpenControl, type OpenAction } from "./FileOpenControl";
 import { useAutosave } from "./state/use-autosave";
 import { useFileContextActions } from "./state/use-file-context-actions";
@@ -12,15 +12,15 @@ import {
 import { conflictText } from "./state/conflict-messages";
 import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
-import type { PanelWorkspaceApi } from "@pal/contracts";
-import { useSlots } from "@pal/plugin-sdk/react";
-import { resolveMenuInput } from "@pal/plugin-sdk/slots";
+import type { PanelWorkspaceApi } from "@anypal/contracts";
+import { useSlots } from "@anypal/plugin-sdk/react";
+import { resolveMenuInput } from "@anypal/plugin-sdk/slots";
 import React from "react";
-import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
+import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@anypal/contracts";
 import { fileActionErrorText } from "./state/action-error";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
-import { Menu, Tooltip } from "@pal/ui";
+import { Menu, Tooltip } from "@anypal/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
@@ -55,7 +55,7 @@ import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { DotsThreeIcon as More } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 
-import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@pal/ui/files";
+import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@anypal/ui/files";
 
 type Entry = {
   name: string;

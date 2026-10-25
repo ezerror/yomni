@@ -6,7 +6,7 @@ import {
   InteractionService,
   cancellable,
   type PluginRuntime,
-} from "@pal/plugin-host";
+} from "@anypal/plugin-host";
 import { z } from "zod";
 const text = z.string().min(1).max(4000);
 const action = z
@@ -76,7 +76,7 @@ export class PublicCapabilityService {
     notify: (
       owner: string,
       label: string,
-      input: import("@pal/contracts").NotificationInput,
+      input: import("@anypal/contracts").NotificationInput,
       projectId?: string,
     ) => Promise<unknown>,
     private readonly notifications: () =>
@@ -108,8 +108,8 @@ export class PublicCapabilityService {
   providerApproval(
     window: BrowserWindow,
     signal: AbortSignal,
-    input: import("@pal/contracts").DialogInput & {
-      choices: readonly import("@pal/contracts").ApprovalChoice[];
+    input: import("@anypal/contracts").DialogInput & {
+      choices: readonly import("@anypal/contracts").ApprovalChoice[];
     },
   ) {
     return this.interactions(window).dialog(
@@ -174,7 +174,7 @@ export class PublicCapabilityService {
     if (operation === "notification.publish") {
       const notifications = this.notifications();
       if (!notifications) throw new Error("Notifications unavailable");
-      const value = input as import("@pal/contracts").NotificationInput;
+      const value = input as import("@anypal/contracts").NotificationInput;
       const result = await notifications.publish(
         source.owner,
         source.label,
@@ -289,7 +289,7 @@ export class PublicCapabilityService {
       return service.show(
         source,
         "toast",
-        value as import("@pal/contracts").MessageInput & {
+        value as import("@anypal/contracts").MessageInput & {
           durationMs?: number;
         },
       );
@@ -298,7 +298,7 @@ export class PublicCapabilityService {
       return service.show(
         source,
         "message",
-        message.parse(input) as import("@pal/contracts").MessageInput,
+        message.parse(input) as import("@anypal/contracts").MessageInput,
       );
     if (operation === "interaction.close") {
       service.close(source, idInput.parse(input).id);
@@ -312,7 +312,7 @@ export class PublicCapabilityService {
       service.update(
         source,
         v.id,
-        v.patch as Partial<import("@pal/contracts").MessageInput>,
+        v.patch as Partial<import("@anypal/contracts").MessageInput>,
       );
       return;
     }
@@ -323,7 +323,7 @@ export class PublicCapabilityService {
       const value = await service.dialog(
         source,
         kind,
-        dialogInput.parse(input) as import("@pal/contracts").DialogInput,
+        dialogInput.parse(input) as import("@anypal/contracts").DialogInput,
       );
       return kind === "confirm"
         ? value === true

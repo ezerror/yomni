@@ -3,13 +3,13 @@ import {
   AgentPluginRuntime,
   ToolExecutor,
   ToolRegistry,
-} from "@pal/agent-host";
+} from "@anypal/agent-host";
 import type {
   PluginPermission,
   ToolContext,
   ToolHookContribution,
   ToolHookResult,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const context = (): ToolContext => ({
   sessionId: "s",

@@ -1,4 +1,4 @@
-import { normalizeBrowserUrl } from "@pal/contracts";
+import { normalizeBrowserUrl } from "@anypal/contracts";
 
 /** A malformed optional preference must not prevent opening a browser panel. */
 export function startPageUrl(value: unknown): string {

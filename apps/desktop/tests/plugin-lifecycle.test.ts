@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { lifecycle } from "../../../packages/plugin-host/src/lifecycle";
 
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolRegistry } from "@pal/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 
 describe("plugin lifecycle failures", () => {
   it("bounds asynchronous hooks", async () => {

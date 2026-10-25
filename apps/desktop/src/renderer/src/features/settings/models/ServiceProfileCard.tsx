@@ -1,7 +1,7 @@
-import { Copy, Pencil, Trash2 } from "@pal/ui/icons";
+import { Copy, Pencil, Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, ManageItem } from "@pal/ui";
-import type { ModelProfile } from "@pal/contracts";
+import { Button, ManageItem } from "@anypal/ui";
+import type { ModelProfile } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 
 interface Props {

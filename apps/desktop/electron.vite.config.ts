@@ -27,7 +27,7 @@ const require = __cjs_mod__.createRequire(import.meta.url);
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ["@pal/ui"] })],
+    plugins: [externalizeDepsPlugin({ exclude: ["@anypal/ui"] })],
     build: {
       rollupOptions: {
         input: {

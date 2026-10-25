@@ -30,7 +30,7 @@ import type {
   RunSnapshot,
   SessionId,
   RunId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export interface ConversationRepository {
   saveRunDraft?(
@@ -414,7 +414,7 @@ export class ConversationService {
     throughMessageId: string,
     cloneAttachment: (
       id: string,
-    ) => Promise<import("@pal/contracts").Attachment>,
+    ) => Promise<import("@anypal/contracts").Attachment>,
     removeAttachments: (ids: readonly string[]) => Promise<void>,
     editContent?: string,
   ): Promise<Conversation> {
@@ -447,7 +447,7 @@ export class ConversationService {
         editContent !== undefined
           ? editedMessageContent(selected, editContent)
           : undefined;
-      const copies = new Map<string, import("@pal/contracts").Attachment>();
+      const copies = new Map<string, import("@anypal/contracts").Attachment>();
       const branchId = randomUUID() as SessionId;
       try {
         const messages: ChatMessage[] = [];
@@ -544,7 +544,7 @@ export class ConversationService {
   async scheduledWorkspace(
     id: string,
     projectId: string,
-  ): Promise<import("@pal/contracts").ScheduledTaskWorkspace | undefined> {
+  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined> {
     const conversation = await this.get(id as SessionId);
     if (conversation && conversation.projectId !== projectId)
       throw new Error("Conversation belongs to another project");
@@ -930,7 +930,7 @@ export class ConversationService {
     status: "completed" | "cancelled" | "failed",
     message?: ChatMessage,
     error?: string,
-    observation?: import("@pal/contracts").PendingRunObservation,
+    observation?: import("@anypal/contracts").PendingRunObservation,
   ): Promise<void> {
     return this.serialize(id, async () => {
       const stored = await this.repository.get(id);
@@ -1001,12 +1001,12 @@ export class ConversationService {
   }
 
   async pendingObservationIntents(): Promise<
-    (import("@pal/contracts").PendingRunObservation & {
+    (import("@anypal/contracts").PendingRunObservation & {
       sessionId: SessionId;
       projectId: string;
     })[]
   > {
-    const result: (import("@pal/contracts").PendingRunObservation & {
+    const result: (import("@anypal/contracts").PendingRunObservation & {
       sessionId: SessionId;
       projectId: string;
     })[] = [];
@@ -1301,11 +1301,11 @@ export class ConversationService {
   }
 
   async pendingPluginCleanups(): Promise<
-    (import("@pal/contracts").SessionDeletedEvent & {
+    (import("@anypal/contracts").SessionDeletedEvent & {
       owners: readonly string[];
     })[]
   > {
-    const result: (import("@pal/contracts").SessionDeletedEvent & {
+    const result: (import("@anypal/contracts").SessionDeletedEvent & {
       owners: readonly string[];
     })[] = [];
     for (const summary of await this.repository.list()) {

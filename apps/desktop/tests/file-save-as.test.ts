@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PluginCommandExecution } from "@pal/contracts";
+import type { PluginCommandExecution } from "@anypal/contracts";
 const native = vi.hoisted(() => ({ save: vi.fn(), confirm: vi.fn() }));
 vi.mock("electron", () => ({
   BrowserWindow: { getFocusedWindow: () => ({ isDestroyed: () => false }) },

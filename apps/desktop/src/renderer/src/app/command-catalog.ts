@@ -2,7 +2,7 @@ import {
   localizeMetadata,
   type PluginCommandDescriptor,
   type PluginUiDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 export type CommandKind = "action" | "navigation" | "help";
 export interface HostCommand {

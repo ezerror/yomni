@@ -10,10 +10,10 @@
     "build": "pal-plugin-build ."
   },
   "dependencies": {
-    "@pal/contracts": "0.1.0"
+    "@anypal/contracts": "0.1.0"
   },
   "devDependencies": {
-    "@pal/plugin-build": "0.1.0"
+    "@anypal/plugin-build": "0.1.0"
   },
   "pal": {
     "id": "example.pass-through-agent",

@@ -1,5 +1,5 @@
-import type { ModelCatalogSnapshot } from "@pal/contracts";
-import { parseModelCatalog, validCatalogSnapshot } from "@pal/model-catalog";
+import type { ModelCatalogSnapshot } from "@anypal/contracts";
+import { parseModelCatalog, validCatalogSnapshot } from "@anypal/model-catalog";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import bundled from "../../../resources/models/catalog.json";
 

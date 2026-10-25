@@ -188,7 +188,7 @@ test("ancestor mentions are consumed by a resolved descendant regardless of inpu
     revision: "v1",
   };
   const resolve = async (
-    source: import("@pal/contracts").ComposerContextReference,
+    source: import("@anypal/contracts").ComposerContextReference,
   ) =>
     source.resourceId === "child"
       ? {

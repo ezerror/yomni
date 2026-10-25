@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { PluginCommandExecution } from "@pal/plugin-sdk";
+import type { PluginCommandExecution } from "@anypal/plugin-sdk";
 
 const scope = new AsyncLocalStorage<PluginCommandExecution>();
 /** Per-call binding: concurrent projects never share a mutable current context. */

@@ -11,7 +11,7 @@ import {
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
   type PluginModule,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   AgentPluginRuntime,
   ToolRegistry,

@@ -1,7 +1,7 @@
 import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
 import { useEffect, useState, useRef } from "react";
-import { Select } from "@pal/ui";
-import { Form, FormItem, SettingsPanel } from "@pal/ui/settings";
+import { Select } from "@anypal/ui";
+import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
 type Snapshot = Awaited<

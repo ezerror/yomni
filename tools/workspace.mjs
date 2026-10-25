@@ -289,7 +289,7 @@ switch (command) {
     break;
   case "package:plugins":
     throw new Error(
-      "Use npm run pack --workspace @pal-plugin/<name> to package a plugin; npm run sync:plugins -- <name> updates its bundled package.",
+      "Use npm run pack --workspace @anypal/plugin-<name> to package a plugin; npm run sync:plugins -- <name> updates its bundled package.",
     );
   default:
     throw new Error(`Unknown workspace command: ${command ?? ""}`);

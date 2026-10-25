@@ -1,5 +1,5 @@
-import { isAbsolute, join, relative } from "@pal/plugin-sdk/workspace-path";
-import type { PluginCommandExecution } from "@pal/plugin-sdk";
+import { isAbsolute, join, relative } from "@anypal/plugin-sdk/workspace-path";
+import type { PluginCommandExecution } from "@anypal/plugin-sdk";
 export async function readTarget(
   workspace: string,
   path: string,

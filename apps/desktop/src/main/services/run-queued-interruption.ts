@@ -1,4 +1,4 @@
-import type { ChatMessage, StartRunInput, StartedRun } from "@pal/contracts";
+import type { ChatMessage, StartRunInput, StartedRun } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { SessionInputQueue } from "./session-input-queue";

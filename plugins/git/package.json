@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/git",
+  "name": "@anypal/plugin-git",
   "version": "0.1.1",
   "type": "module",
   "description": "Review file changes by turn and compare Git diffs.",
@@ -17,10 +17,10 @@
     "test:ui": "npm run build && node tests/review-interaction.e2e.mjs && node tests/review-panel.e2e.mjs && node tests/review-host.e2e.mjs"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@pierre/diffs": "1.5.2",
     "@pierre/theme": "2.0.0",

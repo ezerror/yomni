@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginConfigField, PluginConfigValues } from "@pal/contracts";
+import type { PluginConfigField, PluginConfigValues } from "@anypal/contracts";
 
 export const configSchema = z
   .record(

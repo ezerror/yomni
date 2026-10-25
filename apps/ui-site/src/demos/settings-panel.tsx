@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Input, Tabs, TabsList, TabsTrigger, Select, Switch, useUi } from "@pal/ui";
-import { Form, FormItem, SettingsPanel } from "@pal/ui/settings";
+import { Input, Tabs, TabsList, TabsTrigger, Select, Switch, useUi } from "@anypal/ui";
+import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 export default function Demo() {
   const [proxy, setProxy] = useState(false);
   const [engine, setEngine] = useState("bing");

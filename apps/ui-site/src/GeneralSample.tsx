@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Bell, Keyboard, Languages, ShieldCheck } from "@pal/ui/icons";
-import { ActionTile, Select, Tabs, TabsList, TabsTrigger, ToggleRow, type Locale } from "@pal/ui";
-import { Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@pal/ui/settings";
+import { Bell, Keyboard, Languages, ShieldCheck } from "@anypal/ui/icons";
+import { ActionTile, Select, Tabs, TabsList, TabsTrigger, ToggleRow, type Locale } from "@anypal/ui";
+import { Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@anypal/ui/settings";
 
 export default function GeneralSample({ locale }: { locale: Locale }) {
   const t = (zh: string, en: string) => locale === "en" ? en : zh;

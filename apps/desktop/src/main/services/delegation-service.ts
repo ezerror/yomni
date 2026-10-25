@@ -10,8 +10,8 @@ import type {
   SessionId,
   StartRunInput,
   ToolContext,
-} from "@pal/contracts";
-import type { ToolExecutor } from "@pal/agent-host";
+} from "@anypal/contracts";
+import type { ToolExecutor } from "@anypal/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { ModelProfileService } from "./model-profile-service";
@@ -356,7 +356,7 @@ export class DelegationService {
   /** Both live-parent delegation and task workbenches use the same host policy. */
   async resolveExecution(
     input: DelegateDefinition,
-    fallback: import("@pal/contracts").ModelSelection,
+    fallback: import("@anypal/contracts").ModelSelection,
     context: ToolContext,
     workflow?: { owner: string; tools?: readonly string[] },
   ): Promise<DelegateExecution> {

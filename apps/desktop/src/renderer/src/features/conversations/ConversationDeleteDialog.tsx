@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogNotice } from "@pal/ui";
+import { Button, Dialog, DialogNotice } from "@anypal/ui";
 
 export function ConversationDeleteDialog({
   count,

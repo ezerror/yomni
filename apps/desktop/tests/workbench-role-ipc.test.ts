@@ -4,7 +4,7 @@ import type { PluginService } from "../src/main/plugins/plugin-service";
 import type { ProjectService } from "../src/main/projects/project-service";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import type { ApprovalService } from "../src/main/tools/approval-service";
-import type { ToolExecutor } from "@pal/agent-host";
+import type { ToolExecutor } from "@anypal/agent-host";
 
 const handlers = vi.hoisted(() => new Map<string, (...args: any[]) => any>());
 vi.mock("electron", () => ({

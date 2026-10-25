@@ -2,7 +2,7 @@ import type {
   Attachment,
   ChatMessage,
   ComposerContextReference,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { z } from "zod";
 import { workbenchSelectionSchema } from "./model-selection-schema";
 

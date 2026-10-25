@@ -17,7 +17,7 @@ import {
   saveImageArtifact,
   prepareImageOutput,
 } from "../src/main/infrastructure/image-artifacts";
-import type { ToolContext } from "@pal/contracts";
+import type { ToolContext } from "@anypal/contracts";
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=",
   "base64",

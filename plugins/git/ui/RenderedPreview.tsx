@@ -1,6 +1,6 @@
 import type { Translate } from "../src/i18n";
 import React from "react";
-import { MarkdownView } from "@pal/ui/markdown";
+import { MarkdownView } from "@anypal/ui/markdown";
 
 export const supportsPreview = (path: string) =>
   /\.(html?|md|markdown)$/i.test(path);

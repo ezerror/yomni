@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PluginRuntime as HostPluginRuntime,
   type PluginSource,
-} from "@pal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@pal/agent-host";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
+} from "@anypal/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import type {
   PluginManifest,
   PluginModule,
   ServiceCallContext,
   ServiceHandle,
   ToolContribution,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 
 const tool: ToolContribution = {
   definition: {
@@ -330,7 +330,7 @@ it("does not let UI context adapters replace host fields or one another", async 
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
   let scopeSignal: NonNullable<
-    import("@pal/contracts").PluginContext["scopeSignal"]
+    import("@anypal/contracts").PluginContext["scopeSignal"]
   >;
   const runtime = new PluginRuntime(
     new ToolRegistry(),

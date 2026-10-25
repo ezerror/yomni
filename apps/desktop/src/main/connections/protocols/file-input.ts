@@ -1,6 +1,6 @@
 import { stageRemoteAttachment } from "./remote-attachments";
-import { physicalPath } from "@pal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@pal/contracts";
+import { physicalPath } from "@anypal/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@anypal/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 
 const fileTypes = new Set([

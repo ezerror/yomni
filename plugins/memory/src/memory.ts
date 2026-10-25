@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CompletedRunObservation, ContextRequest } from "@pal/contracts";
+import type { CompletedRunObservation, ContextRequest } from "@anypal/contracts";
 import { sourceId, type MemoryEngine } from "./engine.ts";
 import { Store } from "./store.ts";
 import { assertedObservation } from "./observation-text.ts";

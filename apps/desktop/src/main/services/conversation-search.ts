@@ -1,4 +1,4 @@
-import type { ConversationSearchResult, SessionId } from "@pal/contracts";
+import type { ConversationSearchResult, SessionId } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { HistoryIndexPage } from "../infrastructure/history-index-repository";
 

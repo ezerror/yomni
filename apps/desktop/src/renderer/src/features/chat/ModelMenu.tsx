@@ -2,15 +2,15 @@ import {
   modelLabel,
   modelEfforts,
   modelDefaultEffort,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CliReasoningOption,
   ModelProfile,
   ModelSelection,
-} from "@pal/contracts";
-import { ModelSelector } from "@pal/ui";
+} from "@anypal/contracts";
+import { ModelSelector } from "@anypal/ui";
 import { ModelBrandIcon } from "../../components/ModelBrandIcon";
 
 interface Props {

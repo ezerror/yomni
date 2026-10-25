@@ -1,8 +1,8 @@
 import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { join } from "node:path";
-import type { PluginModule } from "@pal/contracts";
-import type { PluginSource } from "@pal/plugin-host";
+import type { PluginModule } from "@anypal/contracts";
+import type { PluginSource } from "@anypal/plugin-host";
 import { buildSourcePlugin } from "../tools/plugin-build/source-build.mjs";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { existsSync } from "node:fs";

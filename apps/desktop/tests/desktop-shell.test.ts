@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, expect, test, vi } from "vitest";
-import type { ConversationSummary } from "@pal/contracts";
+import type { ConversationSummary } from "@anypal/contracts";
 const mocks = vi.hoisted(() => ({
   quit: vi.fn(),
   handlers: new Map<string, (...args: any[]) => any>(),

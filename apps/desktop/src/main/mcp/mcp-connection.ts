@@ -7,8 +7,8 @@ import {
 import { createHash } from "node:crypto";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import type { McpServerConfig } from "@pal/contracts";
-import type { ToolRegistry } from "@pal/agent-host";
+import type { McpServerConfig } from "@anypal/contracts";
+import type { ToolRegistry } from "@anypal/agent-host";
 
 /** One reusable transport owns its registrations. Closing it revokes every tool. */
 export class McpConnection {

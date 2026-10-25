@@ -1,7 +1,7 @@
 import type {
   CliInstallation,
   ConnectionAdapterDescriptor,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { probeCli } from "./transport/probe";
 

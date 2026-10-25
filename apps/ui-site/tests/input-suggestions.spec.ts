@@ -10,9 +10,9 @@ const result = buildSync({
   stdin: { resolveDir: site, loader: "tsx", contents: `
     import React, {useState} from 'react';
     import {createRoot} from 'react-dom/client';
-    import {Input, UiProvider, UiProvider as BrowserProvider} from '@pal/ui';
+    import {Input, UiProvider, UiProvider as BrowserProvider} from '@anypal/ui';
     import BrowserPanel from '../../plugins/browser/ui/browser/browser-panel';
-    import '@pal/ui/styles.css';
+    import '@anypal/ui/styles.css';
     const source=document.querySelector('#source').attachShadow({mode:'open'});
     const overlay=document.querySelector('#overlay').attachShadow({mode:'open'});
     for(const root of [source,overlay]){const style=document.createElement('style');style.textContent=window.fixtureCss;root.append(style);}

@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
-import type { Conversation, SessionId } from "@pal/contracts";
+import type { Conversation, SessionId } from "@anypal/contracts";
 import { HistoryIndexRepository } from "../src/main/infrastructure/history-index-repository";
 import { HistoryIndexClient } from "../src/main/infrastructure/history-index-client";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";

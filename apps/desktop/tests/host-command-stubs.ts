@@ -3,7 +3,7 @@ import {
   PROCESS_COMMAND_DEFINITIONS,
   CLIPBOARD_COMMAND_DEFINITIONS,
   type PluginCommandDeclaration,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 
 /** Complete host metadata for activation tests; existing real services always win. */

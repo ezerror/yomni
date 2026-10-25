@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@pal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
   type PluginContext,
   type ProjectCatalogEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { projectsSource } from "../src/main/plugins/embedded/projects";
 import {
   ProjectService,

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { ManageItem, ManageList } from "@pal/ui";
-import type { PluginStatus, McpServerStatus } from "@pal/contracts";
+import { ManageItem, ManageList } from "@anypal/ui";
+import type { PluginStatus, McpServerStatus } from "@anypal/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 
 interface Props {

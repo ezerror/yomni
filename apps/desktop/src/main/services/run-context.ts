@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 
 /** Select model input without deleting or rewriting the native transcript. */
 export function selectRunContext(messages: readonly ChatMessage[]): {

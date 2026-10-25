@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AgentLoop } from "./fixtures/default-agent";
-import { ToolExecutor, ToolRegistry } from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
-import type { RunId, SessionId } from "@pal/contracts";
+import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
+import type { RunId, SessionId } from "@anypal/contracts";
 import {
   ToolArguments,
   anthropicMessages,

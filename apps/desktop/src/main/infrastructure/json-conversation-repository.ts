@@ -7,7 +7,7 @@ import type {
   SessionId,
   RunId,
   RunLifecycle,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { ConversationRepository } from "../services/conversation-service";
 import { readJson, writeJson } from "./atomic-json";
 import {

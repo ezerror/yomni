@@ -4,7 +4,7 @@ import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { ChatApp } from "@pal/ui";
+import { ChatApp } from "@anypal/ui";
 import { ActivityBar } from "./ActivityBar";
 import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
@@ -13,7 +13,7 @@ import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import { AccountMenu } from "../features/accounts/AccountMenu";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
 import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
-import type { PluginUiDescriptor } from "@pal/contracts";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import "./workbench.css";
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
@@ -117,7 +117,7 @@ export function App(): React.JSX.Element {
   };
   const [navigation, setNavigation] = useState<{
     projectId?: string;
-    target: import("@pal/contracts").NotificationTarget;
+    target: import("@anypal/contracts").NotificationTarget;
     key: number;
     attention?: boolean | undefined;
   }>();
@@ -246,10 +246,10 @@ function ProjectApp({
   navigation,
 }: {
   scope: string;
-  projectItems: import("@pal/contracts").ProjectSnapshot["items"];
+  projectItems: import("@anypal/contracts").ProjectSnapshot["items"];
   onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
-    item: import("@pal/contracts").ConversationSummary,
+    item: import("@anypal/contracts").ConversationSummary,
     attention?: boolean,
   ) => void;
   projectId: string;
@@ -260,13 +260,13 @@ function ProjectApp({
       request?: { action: "archive" | "hidden" | "select"; key: number },
     ) => React.ReactNode,
     onNew: (id: string) => void,
-    items: readonly import("@pal/contracts").ConversationSummary[],
+    items: readonly import("@anypal/contracts").ConversationSummary[],
   ) => React.ReactNode;
   projectSelector: React.ReactNode;
   navigation?:
     | {
         projectId?: string;
-        target: import("@pal/contracts").NotificationTarget;
+        target: import("@anypal/contracts").NotificationTarget;
         key: number;
         attention?: boolean | undefined;
       }
@@ -436,7 +436,7 @@ function ProjectApp({
     void (async () => {
       if (target.sessionId)
         await conversations.select(
-          target.sessionId as import("@pal/contracts").SessionId,
+          target.sessionId as import("@anypal/contracts").SessionId,
         );
       else {
         conversations.newDraft();
@@ -488,7 +488,7 @@ function ProjectApp({
         }
         if (target.sessionId) {
           const source = await conversationApi.get(
-            target.sessionId as import("@pal/contracts").SessionId,
+            target.sessionId as import("@anypal/contracts").SessionId,
           );
           if (!source || source.deletedAt) throw Error("对话不可用");
           await conversations.select(source.id);
@@ -623,7 +623,7 @@ function ProjectApp({
     setSettings(null);
     setSourceTarget(undefined);
     void conversations.select(
-      target.sessionId as import("@pal/contracts").SessionId,
+      target.sessionId as import("@anypal/contracts").SessionId,
     );
     if (target.type === "panel")
       window.dispatchEvent(
@@ -924,7 +924,7 @@ function ProjectApp({
             sessionId={uiSessionId}
             openConversation={async (id, messageId) => {
               const source = await conversationApi
-                .get(id as import("@pal/contracts").SessionId)
+                .get(id as import("@anypal/contracts").SessionId)
                 .catch(() => null);
               if (!source || source.projectId !== projectId || source.deletedAt)
                 return false;

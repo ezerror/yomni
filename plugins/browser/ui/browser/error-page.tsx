@@ -1,6 +1,6 @@
 import React from "react";
-import { Button } from "@pal/ui";
-import { Globe } from "@pal/ui/icons";
+import { Button } from "@anypal/ui";
+import { Globe } from "@anypal/ui/icons";
 import type { messages } from "./messages";
 
 type Props = {

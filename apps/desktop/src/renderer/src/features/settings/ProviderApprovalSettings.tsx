@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@pal/ui";
-import { Form, FormItem, SettingsPanel } from "@pal/ui/settings";
-import type { ProviderDelegationGrant } from "@pal/contracts";
+import { Button } from "@anypal/ui";
+import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
+import type { ProviderDelegationGrant } from "@anypal/contracts";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
 export function ProviderApprovalSettings({

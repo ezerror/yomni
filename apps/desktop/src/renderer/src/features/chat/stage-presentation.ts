@@ -1,7 +1,7 @@
 import type {
   ChatMessage,
   ConversationStagePresentation,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { StreamState } from "./useRunStreams";
 import { stageState } from "./stage-state";
 

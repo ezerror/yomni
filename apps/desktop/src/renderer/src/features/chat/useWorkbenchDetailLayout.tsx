@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PanelResizeHandle } from "@pal/ui";
+import { PanelResizeHandle } from "@anypal/ui";
 import {
   clampDetailWidth,
   DEFAULT_DETAIL_WIDTH,

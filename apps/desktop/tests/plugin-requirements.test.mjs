@@ -8,7 +8,7 @@ import { inferHostRequirements } from "../../../packages/plugin-build/dist/requi
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { x } from "tar";
-import { parsePluginPackage } from "@pal/plugin-host";
+import { parsePluginPackage } from "@anypal/plugin-host";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_RELEASES,
@@ -16,7 +16,7 @@ import {
   hostCompatibilityIssues,
   requiredHostCapabilities,
   samePluginApproval,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 const exec = promisify(execFile);
 it("infers declared file and interaction capabilities without a legacy permissions array", () => {
   const manifest = {
@@ -75,7 +75,7 @@ it("infers specific host API members through aliases without requiring hand-writ
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@pal/contracts": [
+            "@anypal/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -84,7 +84,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@pal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); }`,
+      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -195,7 +195,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@pal/contracts": [
+            "@anypal/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -206,7 +206,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     await writeFile(
       join(root, "src/index.ts"),
       `
-      import type { PluginContext, PublicCapabilitiesApi } from "@pal/contracts";
+      import type { PluginContext, PublicCapabilitiesApi } from "@anypal/contracts";
       export function activate(context: PluginContext) { void context.public; return {}; }
       export async function exercise(pal: PublicCapabilitiesApi) {
         await pal.toast.show({ text: "Done" });

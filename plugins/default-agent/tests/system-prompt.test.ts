@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 import { withSystemPolicy } from "../src/system-prompt";
 
 const userMessage: ChatMessage = {

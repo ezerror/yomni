@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X } from "@pal/ui/icons";
+import { X } from "@anypal/ui/icons";
 
 /** The browser top layer makes the whole workbench inert, including plugin panes. */
 export function ImagePreview({

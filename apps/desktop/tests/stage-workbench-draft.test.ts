@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { stageWorkbenchDraft } from "../src/renderer/src/features/chat/stage-workbench-draft";
-import type { PluginUiRequest, PluginUiView } from "@pal/contracts";
+import type { PluginUiRequest, PluginUiView } from "@anypal/contracts";
 
 const input = {
   request: {

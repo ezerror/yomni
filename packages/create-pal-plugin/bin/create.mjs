@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { mkdir, writeFile, cp, readdir, lstat } from "node:fs/promises";
+import { mkdir, writeFile, cp, lstat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const args = process.argv.slice(2);
 if (!args[0] || args.includes("--help")) {
   console.log(
-    "npm create pal-plugin@latest my-plugin -- --repository yourname/plugin-my-plugin [--id yourname.my-plugin] [--devkit /path/to/tarballs]\nThen: cd my-plugin && npm install && npm run build && npm run pack",
+    "npm create pal-plugin@latest my-plugin -- --repository yourname/plugin-my-plugin [--id yourname.my-plugin]\nThen: cd my-plugin && npm install && npm run build && npm run pack",
   );
   process.exit(0);
 }
@@ -14,6 +14,10 @@ const option = (name, fallback) => {
   const i = args.indexOf(name);
   return i < 0 ? fallback : args[i + 1];
 };
+if (args.includes("--devkit"))
+  throw new Error(
+    "--devkit is no longer supported; install the published @pal packages from npm.",
+  );
 const name = target.split(/[\\/]/).pop();
 if (!/^[a-z][a-z0-9-]{0,60}$/.test(name))
   throw new Error("Use a lowercase project folder name.");
@@ -33,40 +37,17 @@ try {
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
-const devkit = option("--devkit", "");
 const dependencies = {
-  "@pal/contracts": "0.1.0",
-  "@pal/plugin-sdk": "0.1.0",
-  "@pal/plugin-build": "0.1.0",
+  "@anypal/contracts": "0.1.0",
+  "@anypal/plugin-sdk": "0.1.0",
+  "@anypal/plugin-build": "0.1.0",
   typescript: "^5.9.2",
   "@types/node": "^24.3.0",
 };
-let tarballs = [];
-if (devkit) {
-  tarballs = (await readdir(resolve(devkit))).filter((name) =>
-    /^pal-(contracts|plugin-sdk|plugin-build)-.*\.tgz$/.test(name),
-  );
-  for (const part of ["contracts", "plugin-sdk", "plugin-build"])
-    if (
-      tarballs.filter((name) => name.startsWith("pal-" + part + "-")).length !==
-      1
-    )
-      throw new Error(
-        "Devkit must contain exactly one tarball for each SDK package.",
-      );
-}
 await mkdir(target);
 await cp(fileURLToPath(new URL("../template", import.meta.url)), target, {
   recursive: true,
 });
-if (devkit) {
-  await mkdir(join(target, "vendor"));
-  for (const filename of tarballs) {
-    await cp(join(resolve(devkit), filename), join(target, "vendor", filename));
-    const part = filename.match(/^pal-(contracts|plugin-sdk|plugin-build)-/)[1];
-    dependencies["@pal/" + part] = "file:vendor/" + filename;
-  }
-}
 const pkg = {
   name,
   version: "0.1.0",

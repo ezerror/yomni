@@ -6,9 +6,9 @@ import {
   AlertCircle,
   ArrowRight,
   Clock3,
-} from "@pal/ui/icons";
-import { ToolExecution } from "@pal/ui";
-import type { Conversation, SessionId, ToolCall } from "@pal/contracts";
+} from "@anypal/ui/icons";
+import { ToolExecution } from "@anypal/ui";
+import type { Conversation, SessionId, ToolCall } from "@anypal/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { useToolLabel } from "../plugin-ui/useToolLabel";

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { PopoverMorph } from "@pal/ui";
+import { PopoverMorph } from "@anypal/ui";
 
 export default function PopoverMorphPreview() {
   const ref = useRef<HTMLButtonElement>(null);

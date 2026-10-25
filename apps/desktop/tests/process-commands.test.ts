@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
-import type { ProcessReadResult, ProcessSnapshot } from "@pal/contracts";
-import { requiredHostCapabilities } from "@pal/contracts";
-import { parsePluginManifest } from "@pal/plugin-host";
+import type { ProcessReadResult, ProcessSnapshot } from "@anypal/contracts";
+import { requiredHostCapabilities } from "@anypal/contracts";
+import { parsePluginManifest } from "@anypal/plugin-host";
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   await Promise.all(cleanup.splice(0).map((fn) => fn()));

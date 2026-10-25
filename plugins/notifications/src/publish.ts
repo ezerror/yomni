@@ -1,4 +1,4 @@
-import type { NotificationInput } from "@pal/plugin-sdk";
+import type { NotificationInput } from "@anypal/plugin-sdk";
 export function conversationNotification(
   input: { title: string; body: string },
   sessionId?: string,

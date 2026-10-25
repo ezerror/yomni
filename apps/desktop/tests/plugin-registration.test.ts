@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
-import { PluginRuntime, type PluginSource } from "@pal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
 
 const manifest: PluginSource["manifest"] = {
   declarations: {

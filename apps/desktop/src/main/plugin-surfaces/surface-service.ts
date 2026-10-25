@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { stat } from "@pal/plugin-sdk/workspace-fs";
-import { isAbsolute, join } from "@pal/plugin-sdk/workspace-path";
+import { stat } from "@anypal/plugin-sdk/workspace-fs";
+import { isAbsolute, join } from "@anypal/plugin-sdk/workspace-path";
 import { GuestPageView } from "../web-preview/guest-page-view";
 import { guestPageHost } from "../web-preview/guest-page-host";
 import { bindSurfaceParent } from "./parent-listeners";
@@ -19,12 +19,12 @@ import type {
   PluginSurfaceBounds,
   PluginSurfaceSnapshot,
   PluginTerminalPort,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   isPublicCommand,
   publicCommandOperation,
   isFrontendCommand,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
 import {
@@ -39,11 +39,11 @@ import {
   modelDefaultEffort,
   modelEfforts,
   modelLabel,
-} from "@pal/model-catalog";
+} from "@anypal/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import { PanelBinding } from "./panel-binding";
-import { cancellable } from "@pal/plugin-host";
-import { localizeMetadata } from "@pal/contracts";
+import { cancellable } from "@anypal/plugin-host";
+import { localizeMetadata } from "@anypal/contracts";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Terminal output uses a stream; terminal input uses registered commands.
@@ -61,13 +61,13 @@ export interface Surface {
   composerFrame?: boolean;
   composerBindings?: Map<
     string,
-    import("@pal/contracts").NativeComposerDraftBinding
+    import("@anypal/contracts").NativeComposerDraftBinding
   >;
   composerFocusSequence?: number;
-  conversation?: import("@pal/contracts").ConversationViewState;
+  conversation?: import("@anypal/contracts").ConversationViewState;
   visible?: boolean;
   disposeVisibility?: () => void;
-  stage?: import("@pal/contracts").ConversationStageState;
+  stage?: import("@anypal/contracts").ConversationStageState;
   id: string;
   parent: BrowserWindow;
   view: WebContentsView | GuestPageView;
@@ -99,7 +99,7 @@ export interface Surface {
 export class SurfaceService {
   registerHostCommands(
     owner: string,
-    commands: readonly import("@pal/contracts").PluginCommandContribution[],
+    commands: readonly import("@anypal/contracts").PluginCommandContribution[],
   ) {
     this.plugins.registerHostCommands(owner, commands);
   }
@@ -204,7 +204,7 @@ export class SurfaceService {
   async composerWorkbenchCall(
     parent: BrowserWindow,
     id: string,
-    call: import("@pal/contracts").ComposerWorkbenchCall,
+    call: import("@anypal/contracts").ComposerWorkbenchCall,
   ): Promise<unknown> {
     const entry = this.composerWorkbench(parent, id);
     if (entry.visible === false)
@@ -249,7 +249,7 @@ export class SurfaceService {
   }
   async focusComposerDraft(
     sender: WebContents,
-    input: import("@pal/contracts").NativeComposerDraftInput,
+    input: import("@anypal/contracts").NativeComposerDraftInput,
   ): Promise<void> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
@@ -333,7 +333,7 @@ export class SurfaceService {
       ...(current.consumedReferences
         ? { consumedReferences: current.consumedReferences }
         : {}),
-    } satisfies import("@pal/contracts").NativeComposerDraftBinding;
+    } satisfies import("@anypal/contracts").NativeComposerDraftBinding;
     (entry.composerBindings ??= new Map()).set(
       input.draftId,
       structuredClone(binding),
@@ -343,7 +343,7 @@ export class SurfaceService {
   private async validateComposerStartup(parent: BrowserWindow, raw: unknown) {
     const binding = composerDraftBindingSchema.parse(
       raw,
-    ) as import("@pal/contracts").NativeComposerDraftBinding;
+    ) as import("@anypal/contracts").NativeComposerDraftBinding;
     const entry = this.composerWorkbench(parent, binding.surfaceId);
     const valid = () => {
       const providers = this.plugins.composerList(entry.projectId);
@@ -421,7 +421,7 @@ export class SurfaceService {
       async () => {
         const started = await execute();
         const conversation = await this.conversations.get(
-          started.sessionId as import("@pal/contracts").SessionId,
+          started.sessionId as import("@anypal/contracts").SessionId,
         );
         const messageId = conversation?.run?.startMessageId;
         if (
@@ -458,9 +458,9 @@ export class SurfaceService {
   }
   async commitComposerDraft(
     parent: BrowserWindow,
-    binding: import("@pal/contracts").NativeComposerDraftBinding,
+    binding: import("@anypal/contracts").NativeComposerDraftBinding,
     started: { sessionId: string; runId: string },
-  ): Promise<import("@pal/contracts").NativeConversationReceipt> {
+  ): Promise<import("@anypal/contracts").NativeConversationReceipt> {
     const entry = this.composerWorkbench(parent, binding.surfaceId);
     const validate = () => {
       if (
@@ -502,7 +502,7 @@ export class SurfaceService {
         "Authoritative draft startup receipt unavailable; do not resend",
       );
     const conversation = await this.conversations.get(
-      started.sessionId as import("@pal/contracts").SessionId,
+      started.sessionId as import("@anypal/contracts").SessionId,
     );
     const messageId =
       record?.receipt?.messageId ?? conversation?.run?.startMessageId;
@@ -539,8 +539,8 @@ export class SurfaceService {
   }
   async requestConversation(
     sender: WebContents,
-    input: import("@pal/contracts").NativeConversationInput,
-  ): Promise<import("@pal/contracts").NativeConversationReceipt> {
+    input: import("@anypal/contracts").NativeConversationInput,
+  ): Promise<import("@anypal/contracts").NativeConversationReceipt> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
@@ -721,8 +721,8 @@ export class SurfaceService {
       name: string;
       provider: string;
       vision: boolean;
-      efforts: readonly import("@pal/contracts").ReasoningEffort[];
-      defaultEffort: import("@pal/contracts").ReasoningEffort;
+      efforts: readonly import("@anypal/contracts").ReasoningEffort[];
+      defaultEffort: import("@anypal/contracts").ReasoningEffort;
       agentRuntime?: string;
     }[]
   > {
@@ -777,7 +777,7 @@ export class SurfaceService {
     if (!started)
       throw new Error("Native conversation startup identity required");
     const source = await this.conversations.get(
-      started.sessionId as import("@pal/contracts").SessionId,
+      started.sessionId as import("@anypal/contracts").SessionId,
     );
     if (
       !source ||
@@ -834,7 +834,7 @@ export class SurfaceService {
     if (this.materialDrops.has(parent.id))
       throw new Error("Material import already pending");
     this.materialDrops.add(parent.id);
-    let uploaded: import("@pal/contracts").Attachment[] = [],
+    let uploaded: import("@anypal/contracts").Attachment[] = [],
       handedOff = false;
     try {
       const request = {
@@ -899,8 +899,8 @@ export class SurfaceService {
   }
   /** Resolve project-only navigation using the trusted shell, never a plugin's guess at a conversation. */
   async currentPageContext(
-    context: import("@pal/contracts").ToolContext,
-  ): Promise<import("@pal/contracts").ToolContext | undefined> {
+    context: import("@anypal/contracts").ToolContext,
+  ): Promise<import("@anypal/contracts").ToolContext | undefined> {
     context.signal.throwIfAborted();
     const parent = this.navigationWindow();
     if (!parent || !context.projectId) return undefined;
@@ -929,7 +929,7 @@ export class SurfaceService {
     context.signal.throwIfAborted();
     if (!sessionId) return undefined;
     const conversation = await this.conversations.get(
-      sessionId as import("@pal/contracts").SessionId,
+      sessionId as import("@anypal/contracts").SessionId,
     );
     context.signal.throwIfAborted();
     if (
@@ -942,11 +942,11 @@ export class SurfaceService {
   }
   async pageScope(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
   ): Promise<Surface[]> {
     context.signal.throwIfAborted();
     const conversation = await this.conversations.get(
-      context.sessionId as import("@pal/contracts").SessionId,
+      context.sessionId as import("@anypal/contracts").SessionId,
     );
     if (!conversation || conversation.projectId !== context.projectId)
       throw new Error("Browser conversation scope mismatch");
@@ -968,7 +968,7 @@ export class SurfaceService {
   }
   async openPage(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     id: string,
     resource: string,
   ): Promise<void> {
@@ -1002,14 +1002,14 @@ export class SurfaceService {
   }
   async openPluginPanel(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     id: string,
     resource?: string,
   ): Promise<void> {
     context.signal.throwIfAborted();
     const conversation = context.sessionId
       ? await this.conversations.get(
-          context.sessionId as import("@pal/contracts").SessionId,
+          context.sessionId as import("@anypal/contracts").SessionId,
         )
       : undefined;
     if (
@@ -1070,13 +1070,13 @@ export class SurfaceService {
   }
   async closePluginPanel(
     owner: string,
-    context: import("@pal/contracts").ToolContext,
+    context: import("@anypal/contracts").ToolContext,
     id: string,
     resource?: string,
   ): Promise<void> {
     context.signal.throwIfAborted();
     const conversation = await this.conversations.get(
-      context.sessionId as import("@pal/contracts").SessionId,
+      context.sessionId as import("@anypal/contracts").SessionId,
     );
     const descriptor = this.plugins
       .uiList(context.projectId ?? "", context.sessionId)
@@ -1205,7 +1205,7 @@ export class SurfaceService {
     private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
     private readonly composerStartJournal?: ComposerStartJournal,
     private readonly modelCatalog?: () => Promise<
-      readonly import("@pal/contracts").ModelProfile[]
+      readonly import("@anypal/contracts").ModelProfile[]
     >,
   ) {
     this.watchdog = setInterval(() => {
@@ -1282,7 +1282,7 @@ export class SurfaceService {
       "kind" in request || request.projectId !== undefined
         ? null
         : await this.conversations.get(
-            request.sessionId as import("@pal/contracts").SessionId,
+            request.sessionId as import("@anypal/contracts").SessionId,
           );
     const slot =
       "kind" in request
@@ -1354,7 +1354,7 @@ export class SurfaceService {
       settings || request.projectId !== undefined
         ? null
         : await this.conversations.get(
-            request.sessionId as import("@pal/contracts").SessionId,
+            request.sessionId as import("@anypal/contracts").SessionId,
           );
     if (!settings && !conversation && !request.projectId)
       throw new Error("Conversation unavailable");
@@ -1793,7 +1793,7 @@ export class SurfaceService {
   updateStage(
     parent: BrowserWindow,
     id: string,
-    state: import("@pal/contracts").ConversationStageState,
+    state: import("@anypal/contracts").ConversationStageState,
   ): void {
     const entry = this.owned(parent, id);
     if (entry.slot !== "pal.conversation.stage")
@@ -1804,7 +1804,7 @@ export class SurfaceService {
   updateConversation(
     parent: BrowserWindow,
     id: string,
-    state: import("@pal/contracts").ConversationViewState,
+    state: import("@anypal/contracts").ConversationViewState,
   ): void {
     const entry = this.owned(parent, id);
     const descriptor = this.plugins
@@ -1862,7 +1862,7 @@ export class SurfaceService {
     validate();
     if (sessionId) {
       const source = await this.conversations.get(
-        sessionId as import("@pal/contracts").SessionId,
+        sessionId as import("@anypal/contracts").SessionId,
       );
       if (!source || source.deletedAt || source.projectId !== entry.projectId)
         throw new Error("Native conversation outside workbench project");
@@ -1951,7 +1951,7 @@ export class SurfaceService {
     try {
       const conversation = request.sessionId
         ? await this.conversations.get(
-            request.sessionId as import("@pal/contracts").SessionId,
+            request.sessionId as import("@anypal/contracts").SessionId,
           )
         : null;
       const projectId = request.projectId ?? conversation?.projectId;
@@ -2370,7 +2370,7 @@ export class SurfaceService {
 
   async slotCall(
     sender: WebContents,
-    input: import("@pal/contracts").PluginSlotRequest,
+    input: import("@anypal/contracts").PluginSlotRequest,
     epoch: number,
   ): Promise<unknown> {
     const entry = this.workspaceGuest(sender, false);
@@ -2417,7 +2417,7 @@ export class SurfaceService {
     )
       throw new Error("Conversation navigation unavailable");
     const conversation = await this.conversations.get(
-      sessionId as import("@pal/contracts").SessionId,
+      sessionId as import("@anypal/contracts").SessionId,
     );
     if (!conversation || conversation.deletedAt || !this.entries.has(entry.id))
       throw new Error("Conversation unavailable");
@@ -2445,7 +2445,7 @@ export class SurfaceService {
     sessionId: string,
     messageId: string,
     attachmentId: string,
-  ): Promise<import("@pal/contracts").AttachmentExtraction> {
+  ): Promise<import("@anypal/contracts").AttachmentExtraction> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
@@ -2472,7 +2472,7 @@ export class SurfaceService {
       )
         throw new Error("Attachment outside conversation view scope");
       const conversation = await this.conversations.get(
-        sessionId as import("@pal/contracts").SessionId,
+        sessionId as import("@anypal/contracts").SessionId,
       );
       if (
         !conversation ||
@@ -2529,11 +2529,11 @@ export class SurfaceService {
   async uploadMaterials(
     sender: WebContents,
     files: readonly { name: string; bytes: Uint8Array }[],
-  ): Promise<import("@pal/contracts").Attachment[]> {
+  ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
     if (!this.attachmentFiles) throw new Error("Material storage unavailable");
     const release = await this.beginRequest(entry);
-    let uploaded: import("@pal/contracts").Attachment[] = [];
+    let uploaded: import("@anypal/contracts").Attachment[] = [];
     try {
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
@@ -2555,7 +2555,7 @@ export class SurfaceService {
   async resolveMaterials(
     sender: WebContents,
     ids: readonly string[],
-  ): Promise<import("@pal/contracts").Attachment[]> {
+  ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
     if (!this.attachmentFiles) throw new Error("Material storage unavailable");
     const release = await this.beginRequest(entry);
@@ -2576,7 +2576,7 @@ export class SurfaceService {
   async extractMaterial(
     sender: WebContents,
     id: string,
-  ): Promise<import("@pal/contracts").AttachmentExtraction> {
+  ): Promise<import("@anypal/contracts").AttachmentExtraction> {
     const entry = this.materialGuest(sender);
     if (!this.attachmentFiles)
       throw new Error("Material extraction unavailable");
@@ -2630,7 +2630,7 @@ export class SurfaceService {
       throw new Error("Cross-session focus requires a conversation workbench");
     const conversation = await this.conversations.get(
       (sessionId ??
-        entry.request.sessionId) as import("@pal/contracts").SessionId,
+        entry.request.sessionId) as import("@anypal/contracts").SessionId,
     );
     if (
       !conversation ||
@@ -2879,7 +2879,7 @@ export class SurfaceService {
     value?: {
       scope?: "global" | "project" | undefined;
       revision?: number;
-      overrides?: import("@pal/contracts").PluginConfigValues;
+      overrides?: import("@anypal/contracts").PluginConfigValues;
     },
   ): Promise<unknown> {
     const entry = [...this.entries.values()].find(

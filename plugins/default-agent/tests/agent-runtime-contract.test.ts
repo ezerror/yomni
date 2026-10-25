@@ -7,7 +7,7 @@ import type {
   RecoveryBudgetPort,
   RunId,
   SessionId,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { AgentLoop } from "../src/agent-loop";
 
 const request = (): ModelRequest => ({

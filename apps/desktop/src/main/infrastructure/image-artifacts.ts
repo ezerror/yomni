@@ -8,14 +8,14 @@ import {
   rmdir,
   open,
   readFile,
-} from "@pal/plugin-sdk/workspace-fs";
+} from "@anypal/plugin-sdk/workspace-fs";
 import {
   join,
   isAbsolute,
   relative,
   resolve,
   isRemotePath,
-} from "@pal/plugin-sdk/workspace-path";
+} from "@anypal/plugin-sdk/workspace-path";
 
 let artifactRoot: string | undefined;
 /** Uses the resolved userData path, including PAL_DATA_DIR. */

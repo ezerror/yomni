@@ -1,4 +1,4 @@
-import { FileTypeIcon } from "@pal/ui/files";
+import { FileTypeIcon } from "@anypal/ui/files";
 import {
   Button,
   Select,
@@ -7,7 +7,7 @@ import {
   Tooltip,
   ToggleRow,
   MenuAction,
-} from "@pal/ui";
+} from "@anypal/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,8 +28,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-} from "@pal/ui/icons";
-import type { PluginUiNode } from "@pal/contracts";
+} from "@anypal/ui/icons";
+import type { PluginUiNode } from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginDiff } from "./PluginDiff";
 import { PluginChoiceForm } from "./PluginChoiceForm";

@@ -6,7 +6,7 @@ import {
   toolMetric,
   projectField,
 } from "../src/renderer/src/features/chat/toolPresentation";
-import type { ChatMessage } from "@pal/contracts";
+import type { ChatMessage } from "@anypal/contracts";
 
 it("pairs results by call ID and projects generic tools without plugin-specific rules", () => {
   const result: ChatMessage = {

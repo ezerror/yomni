@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginConfigField, PluginConfigValues } from "@pal/contracts";
+import type { PluginConfigField, PluginConfigValues } from "@anypal/contracts";
 import { validateConfig } from "./config";
 
 /**
@@ -147,7 +147,7 @@ export interface ResolvedPlugin {
 }
 
 export interface ResolvedComposition {
-  readonly serviceBindings?: import("@pal/contracts").ServiceBindings;
+  readonly serviceBindings?: import("@anypal/contracts").ServiceBindings;
   readonly profile: string;
   readonly layers: readonly {
     readonly level: CompositionLevel;
@@ -210,7 +210,7 @@ export function resolveComposition(input: {
   const known = new Set(input.known);
   const serviceBindings: Record<
     string,
-    Record<string, import("@pal/contracts").ServiceBinding>
+    Record<string, import("@anypal/contracts").ServiceBinding>
   > = Object.create(null);
 
   for (const layer of input.layers) {

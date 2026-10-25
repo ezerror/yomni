@@ -1,4 +1,4 @@
-import { extname } from "@pal/plugin-sdk/workspace-path";
+import { extname } from "@anypal/plugin-sdk/workspace-path";
 export async function formatText(path: string, source: string) {
   const parsers: Record<string, string> = {
     ".js": "babel",

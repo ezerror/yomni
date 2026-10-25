@@ -2,8 +2,8 @@ import type {
   ToolContext,
   PluginContext,
   ProcessSnapshot,
-} from "@pal/contracts";
-import type { PluginRuntime } from "@pal/plugin-host";
+} from "@anypal/contracts";
+import type { PluginRuntime } from "@anypal/plugin-host";
 
 /** Binds backend calls to host-supplied identity, registration generation and policy. */
 export function backendCommandClient(options: {

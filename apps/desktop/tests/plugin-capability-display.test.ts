@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { PluginManifest } from "@pal/contracts";
+import type { PluginManifest } from "@anypal/contracts";
 import { ExtensionPoints } from "../src/renderer/src/features/settings/plugins/ExtensionPoints";
 import { PluginCapabilities } from "../src/renderer/src/features/settings/plugins/PluginCapabilities";
 vi.mock("react-i18next", () => ({

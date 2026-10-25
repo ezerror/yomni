@@ -1,5 +1,5 @@
 import React from "react";
-import { localizeMetadata, type ToolDefinition } from "@pal/contracts";
+import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
 import { searchView } from "./search-view";
 import { fetchView } from "./fetch-view";
 import Result from "./web-result";

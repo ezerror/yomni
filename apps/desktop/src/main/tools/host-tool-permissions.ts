@@ -1,4 +1,4 @@
-import type { PluginPermission } from "@pal/contracts";
+import type { PluginPermission } from "@anypal/contracts";
 
 /** Permissions admitted by the Agent tool boundary; resource scope is checked at use. */
 export const HOST_TOOL_PERMISSIONS: ReadonlySet<PluginPermission> = new Set([

@@ -2,7 +2,7 @@ import type {
   CatalogModel,
   ModelProfile,
   ModelRuntimeBudget,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { findCatalogModel } from "./catalog-parser";
 import { validateModelBudget } from "./runtime-budget";
 

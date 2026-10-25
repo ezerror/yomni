@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ChatMessage, RunId, StartRunInput } from "@pal/contracts";
+import type { ChatMessage, RunId, StartRunInput } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import type { RunCheckpointService } from "./run-checkpoint-service";
@@ -12,7 +12,7 @@ type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
 export interface PreparedRunStart {
   readonly independentSource?: NonNullable<
-    import("@pal/contracts").Conversation["scheduledSource"]
+    import("@anypal/contracts").Conversation["scheduledSource"]
   >;
   readonly delegateDurationMs?: number;
   readonly runId: RunId;

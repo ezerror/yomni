@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
-import type { WebPreviewState } from "@pal/contracts";
+import type { WebPreviewState } from "@anypal/contracts";
 import { z } from "zod";
 import type { BrowserExtensionInfo } from "./browser-extensions";
 import { BrowserExtensionInstallError } from "./browser-extension-errors";

@@ -7,17 +7,17 @@ import {
   type ContextOptions,
 } from "./context-manager";
 import { addUsage } from "./token-usage";
-import { ModelLimitError, ModelStreamInterruptedError } from "@pal/contracts";
+import { ModelLimitError, ModelStreamInterruptedError } from "@anypal/contracts";
 import { ContinuingModel } from "./model-continuation";
 import { RunBudget, ProgressGuard, type RunLimits } from "./run-budget";
-import type { ChatMessage, TokenUsage } from "@pal/contracts";
+import type { ChatMessage, TokenUsage } from "@anypal/contracts";
 import { randomUUID } from "node:crypto";
-import type { ToolCall } from "@pal/contracts";
+import type { ToolCall } from "@anypal/contracts";
 import { withSystemPolicy, BASE_SYSTEM_POLICY } from "./system-prompt";
 import {
   serializePromptDocument,
   type PromptDocumentBlock,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { RecoveryBudget } from "./recovery-budget";
 
 import type {
@@ -27,13 +27,13 @@ import type {
   ModelAdapter,
   ModelRequest,
   AgentEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 export type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
   AgentEvent,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 /** Compatibility alias; new hosts and providers should import AgentRuntimeDependencies from contracts. */
 export type AgentLoopDependencies = AgentRuntimeDependencies;
 

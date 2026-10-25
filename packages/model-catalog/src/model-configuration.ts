@@ -1,4 +1,4 @@
-import type { ModelProfile, ReasoningEffort } from "@pal/contracts";
+import type { ModelProfile, ReasoningEffort } from "@anypal/contracts";
 
 export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "none",

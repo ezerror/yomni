@@ -8,7 +8,7 @@ import type {
   PluginSlotDefinition,
   PluginSlotContribution,
   PluginPermissionDefinition,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import { withPalRegistration } from "./pal-binding";
 
 /** A callable command uses the same contract in registration and host dispatch. */
@@ -31,10 +31,10 @@ export interface PluginRegistration {
   readonly command: { register(command: RegisteredCommand): void };
   readonly providers: {
     define(
-      capability: import("@pal/contracts").PluginCapabilityDefinition,
+      capability: import("@anypal/contracts").PluginCapabilityDefinition,
     ): void;
     register(
-      provider: import("@pal/contracts").PluginProviderContribution,
+      provider: import("@anypal/contracts").PluginProviderContribution,
     ): void;
   };
   readonly kinds: { define(kind: PluginKindDefinition): void };
@@ -60,9 +60,9 @@ export function definePlugin(
   return {
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
-      const capabilities: import("@pal/contracts").PluginCapabilityDefinition[] =
+      const capabilities: import("@anypal/contracts").PluginCapabilityDefinition[] =
         [];
-      const providers: import("@pal/contracts").PluginProviderContribution[] =
+      const providers: import("@anypal/contracts").PluginProviderContribution[] =
         [];
       const permissions: PluginPermissionDefinition[] = [];
       const ui: PluginUiContribution[] = [];

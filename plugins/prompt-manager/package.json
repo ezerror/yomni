@@ -1,5 +1,5 @@
 {
-  "name": "@pal-plugin/prompt-manager",
+  "name": "@anypal/plugin-prompt-manager",
   "version": "0.1.2",
   "type": "module",
   "license": "MIT",
@@ -15,10 +15,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json"
   },
   "devDependencies": {
-    "@pal/contracts": "0.1.0",
-    "@pal/plugin-build": "0.1.0",
-    "@pal/plugin-sdk": "0.1.0",
-    "@pal/ui": "0.1.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "lucide-react": "^1.17.0",
     "react": "^19.1.1",

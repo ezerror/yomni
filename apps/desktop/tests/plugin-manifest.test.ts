@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePluginManifest } from "@pal/plugin-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
 
 describe("plugin manifest", () => {
   it("supports the new panel name and refuses duplicate aliases", () => {

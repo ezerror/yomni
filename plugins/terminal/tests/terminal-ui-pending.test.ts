@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import type { PluginUiRequest, ToolContext } from "@pal/plugin-sdk";
-import { definePlugin } from "@pal/plugin-sdk";
+import type { PluginUiRequest, ToolContext } from "@anypal/plugin-sdk";
+import { definePlugin } from "@anypal/plugin-sdk";
 import { registerTerminalPresentation } from "../src/presentation";
-import type { PluginContext } from "@pal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
 import { InteractiveCommands } from "../src/interactive";
 import type { TerminalSessions } from "../src/sessions";
 

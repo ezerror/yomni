@@ -34,7 +34,7 @@ export async function startPluginDev(directory, host) {
       target,
       Object.fromEntries(
         ["contracts", "plugin-sdk", "plugin-build", "ui"].map((name) => [
-          `@pal/${name}`,
+          `@anypal/${name}`,
           join(sdk, name),
         ]),
       ),

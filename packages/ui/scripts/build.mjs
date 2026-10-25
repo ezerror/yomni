@@ -28,6 +28,11 @@ for (const file of [
 await copyFile("src/collection.css", "dist/collection.css");
 await copyFile("src/collection-workspace.css", "dist/collection-workspace.css");
 await copyFile("src/settings-codex.css", "dist/settings-codex.css");
+await mkdir("dist/fonts", { recursive: true });
+await copyFile(
+  "src/reference/fonts/Geist-OFL.txt",
+  "dist/fonts/Geist-LICENSE.txt",
+);
 // Shadow-root plugins cannot resolve KaTeX's relative font URLs. Bundle the
 // woff2 faces into the shared stylesheet they embed.
 const require = createRequire(import.meta.url);

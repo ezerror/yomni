@@ -4,9 +4,9 @@ import {
   SessionEventJournal,
   ToolExecutor,
   ToolRegistry,
-} from "@pal/agent-host";
-import { type ModelAdapter } from "@pal/contracts";
-import type { SessionId } from "@pal/contracts";
+} from "@anypal/agent-host";
+import { type ModelAdapter } from "@anypal/contracts";
+import type { SessionId } from "@anypal/contracts";
 import { RunService } from "./default-agent";
 import { ConversationService } from "../../src/main/services/conversation-service";
 import { JsonConversationRepository } from "../../src/main/infrastructure/json-conversation-repository";

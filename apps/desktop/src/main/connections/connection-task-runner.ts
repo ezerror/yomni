@@ -7,7 +7,7 @@ import type {
   ChatMessage,
   ToolContext,
   ConnectionTaskInput,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   imageReferencePath,
   imageType,
@@ -93,8 +93,8 @@ export async function runConnectionTask(
       | undefined;
     for await (const event of agent.run({
       ...context,
-      sessionId: context.sessionId as import("@pal/contracts").SessionId,
-      runId: context.runId as import("@pal/contracts").RunId,
+      sessionId: context.sessionId as import("@anypal/contracts").SessionId,
+      runId: context.runId as import("@anypal/contracts").RunId,
       signal,
       messages: [message],
       tools: [],

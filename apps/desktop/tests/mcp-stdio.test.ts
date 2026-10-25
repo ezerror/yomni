@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { ToolRegistry } from "@pal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { McpConnection } from "../src/main/mcp/mcp-connection";
 import { McpService } from "../src/main/mcp/mcp-service";
 import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";

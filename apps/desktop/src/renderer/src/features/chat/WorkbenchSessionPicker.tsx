@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ListPlus, Search } from "@pal/ui/icons";
-import { Button, ChatToolbarButton, Dialog } from "@pal/ui";
-import type { ConversationSummary, PluginUiView } from "@pal/contracts";
+import { ListPlus, Search } from "@anypal/ui/icons";
+import { Button, ChatToolbarButton, Dialog } from "@anypal/ui";
+import type { ConversationSummary, PluginUiView } from "@anypal/contracts";
 
 interface Props {
   readonly projectId: string;

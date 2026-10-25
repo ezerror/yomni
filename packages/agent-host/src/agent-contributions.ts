@@ -3,12 +3,12 @@ import type {
   ToolContext,
   ToolContribution,
   PluginContributions,
-} from "@pal/contracts";
+} from "@anypal/contracts";
 import {
   cancellable,
   type PluginRuntimeEntry,
   type PluginRuntimeExtension,
-} from "@pal/plugin-host";
+} from "@anypal/plugin-host";
 import { ToolRegistry } from "./tool-registry";
 import { SkillRegistry } from "./skill-registry";
 import { ContextRegistry } from "./context-registry";
@@ -17,16 +17,16 @@ import { PromptDocumentRegistry } from "./prompt-document-registry";
 import { RunChangesRegistry } from "./run-changes-registry";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
-    import("@pal/contracts").PluginContributions["validateSkillSource"]
+    import("@anypal/contracts").PluginContributions["validateSkillSource"]
   >;
   sessionDeleted?: NonNullable<
-    import("@pal/contracts").PluginContributions["sessionDeleted"]
+    import("@anypal/contracts").PluginContributions["sessionDeleted"]
   >;
   runCompleted?: NonNullable<
-    import("@pal/contracts").PluginContributions["runCompleted"]
+    import("@anypal/contracts").PluginContributions["runCompleted"]
   >;
   observationSchedule?: NonNullable<
-    import("@pal/contracts").PluginContributions["observationSchedule"]
+    import("@anypal/contracts").PluginContributions["observationSchedule"]
   >;
 }
 
@@ -50,7 +50,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   private readonly background = new Map<
     string,
     {
-      task: import("@pal/contracts").BackgroundTask;
+      task: import("@anypal/contracts").BackgroundTask;
       signal: AbortSignal;
     }
   >();
@@ -64,12 +64,12 @@ export class AgentContributions implements PluginRuntimeExtension {
     private readonly isAvailable: (id: string, projectId?: string) => boolean,
     private readonly enabled: (id: string, projectId?: string) => boolean,
     private readonly changed: (
-      event: import("@pal/contracts").PluginUiChange,
+      event: import("@anypal/contracts").PluginUiChange,
     ) => void,
     runChangeCommands?: (
       owner: string,
-      context: import("@pal/contracts").RunChangesContext,
-    ) => NonNullable<import("@pal/contracts").RunChangesContext["command"]>,
+      context: import("@anypal/contracts").RunChangesContext,
+    ) => NonNullable<import("@anypal/contracts").RunChangesContext["command"]>,
     runChangeScopeSignal?: (owner: string, projectId: string) => AbortSignal,
   ) {
     this.runChanges = new RunChangesRegistry(
@@ -109,7 +109,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       },
     );
   }
-  backgroundTasks(): readonly import("@pal/contracts").BackgroundTask[] {
+  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
     return [...this.background.values()].map(({ task, signal }) => ({
       ...task,
       stopping: signal.aborted,
@@ -158,7 +158,7 @@ export class AgentContributions implements PluginRuntimeExtension {
 
   async cleanupSession(
     owner: string,
-    event: import("@pal/contracts").SessionDeletedEvent,
+    event: import("@anypal/contracts").SessionDeletedEvent,
     shutdown: AbortSignal,
   ): Promise<boolean> {
     const entry = this.entries.get(owner);
@@ -189,8 +189,8 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
   }
   async observeRun(
-    event: import("@pal/contracts").CompletedRunObservation,
-    generate: import("@pal/contracts").ObservationGenerator,
+    event: import("@anypal/contracts").CompletedRunObservation,
+    generate: import("@anypal/contracts").ObservationGenerator,
     sourceSignal?: AbortSignal,
     owner?: string,
   ): Promise<"done" | "retry"> {
@@ -294,7 +294,7 @@ export class AgentContributions implements PluginRuntimeExtension {
 
   context(
     entry: PluginRuntimeEntry,
-  ): Partial<import("@pal/contracts").PluginContext> {
+  ): Partial<import("@anypal/contracts").PluginContext> {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {
@@ -504,7 +504,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           ? {
               hasWorkspaceEffects: (
                 input: unknown,
-                context: import("@pal/contracts").ToolContext,
+                context: import("@anypal/contracts").ToolContext,
               ) => {
                 controller.signal.throwIfAborted();
                 if (!this.isAvailable(id, context.projectId)) return true;
@@ -516,7 +516,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           ? {
               prepare: async (
                 input: unknown,
-                context: import("@pal/contracts").ToolContext,
+                context: import("@anypal/contracts").ToolContext,
               ) => {
                 if (!this.isAvailable(id, context.projectId))
                   throw new Error("PLUGIN_DISABLED");

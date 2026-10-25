@@ -11,7 +11,7 @@ import {
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
 import { createRequire } from "node:module";
-import type { PluginModule } from "@pal/contracts";
+import type { PluginModule } from "@anypal/contracts";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 const interactionRoot = pluginPath("interaction");
 const interactionManifest = readPluginManifest(interactionRoot);
