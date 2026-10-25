@@ -73,6 +73,15 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
+    "pal.runs.intercept",
+    "Intercept runs",
+    "拦截运行",
+    "Inspect and reject a message before its run starts",
+    "在运行开始前检查或阻止消息",
+    "execute",
+    "project",
+  ],
+  [
     "pal.prompts.read",
     "Read prompts",
     "读取提示词",

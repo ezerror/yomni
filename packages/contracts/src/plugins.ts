@@ -16,6 +16,7 @@ export type PluginPermission =
   | "pal.history.read"
   | "pal.history.write"
   | "pal.runs.observe"
+  | "pal.runs.intercept"
   | "pal.tools.intercept"
   | "pal.notifications.show"
   | "pal.runs.schedule"
@@ -406,6 +407,7 @@ export interface PluginContributions extends AgentPluginContributions {
   readonly slots?: readonly import("./plugin-slots").PluginSlotDefinition[];
   readonly slotContributions?: readonly import("./plugin-slots").PluginSlotContribution[];
   readonly toolHooks?: readonly import("./tool-hooks").ToolHookContribution[];
+  readonly runHooks?: readonly import("./run-hooks").RunHookContribution[];
   /** User-invoked actions shown in the host command palette. */
   readonly commands?: readonly PluginCommandContribution[];
   readonly runChanges?: import("./run-changes").RunChangesContribution;
@@ -437,8 +439,9 @@ export interface PluginCommandContribution {
     readonly locales?: import("./localization").MetadataLocales;
   };
   /** Resolve current menu text from plugin state when the host lists commands. */
-  readonly resolveAccountMenu?: (context: { readonly projectId: string }) =>
-    NonNullable<PluginCommandContribution["accountMenu"]>;
+  readonly resolveAccountMenu?: (context: {
+    readonly projectId: string;
+  }) => NonNullable<PluginCommandContribution["accountMenu"]>;
   /** Must be prefixed by the owning plugin id and a dot. */
   readonly id: string;
   readonly title: string;

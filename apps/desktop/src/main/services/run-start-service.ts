@@ -7,6 +7,8 @@ import type { RunInputService } from "./run-input-service";
 import type { RunLiveState } from "./run-live-state";
 import type { RunRegistry } from "./run-registry";
 import { recordRunStartTiming } from "./run-start-timing";
+import { RunHookDeniedError } from "@anypal/agent-host";
+import { HostError } from "../infrastructure/host-error";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -47,6 +49,9 @@ export class RunStartService {
       owner: string,
       projectId: string,
     ) => boolean = () => false,
+    private readonly beforePrompt?: (
+      request: import("@anypal/contracts").PromptHookRequest,
+    ) => Promise<void>,
   ) {}
 
   async prepare(
@@ -163,6 +168,37 @@ export class RunStartService {
     const runId = runIdOverride ?? (randomUUID() as RunId);
     const controller = new AbortController();
     const now = new Date().toISOString();
+    signal?.throwIfAborted();
+    checkAuthorization();
+    if (this.beforePrompt) {
+      try {
+        await this.beforePrompt({
+          projectId: input.projectId,
+          sessionId: input.sessionId,
+          runId,
+          content,
+          queued: !!queued,
+          ...(workspacePath ? { workspacePath } : {}),
+          signal: AbortSignal.any([
+            controller.signal,
+            ...(signal ? [signal] : []),
+          ]),
+        });
+      } catch (error) {
+        signal?.throwIfAborted();
+        controller.signal.throwIfAborted();
+        if (error instanceof RunHookDeniedError)
+          throw new HostError("CONFLICT", "run-hook", error.message, false);
+        console.warn("[RunStartService] prompt hook failed", error);
+        throw new HostError(
+          "CONFLICT",
+          "run-hook",
+          "消息钩子检查失败，请检查钩子设置后重试。",
+          true,
+          error,
+        );
+      }
+    }
     signal?.throwIfAborted();
     checkAuthorization();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);

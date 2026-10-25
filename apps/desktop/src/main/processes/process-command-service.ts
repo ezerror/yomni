@@ -394,6 +394,14 @@ export class ProcessCommandService {
       this.stop(item, execution.originRequest?.toolCallId ? "agent" : "user");
       return this.snapshot(item);
     }
+    if (id === "pal.process.close-stdin") {
+      if (item.mode !== "pipe")
+        throw new Error("Only pipe processes support closing stdin");
+      if (item.status === "exited") return { closed: true };
+      if (!item.handle) throw new Error("Process input unavailable");
+      item.handle.closeStdin?.();
+      return { closed: true };
+    }
     if (item.status !== "running" || !item.handle)
       throw new Error("Process has exited");
     if (id === "pal.process.write") {

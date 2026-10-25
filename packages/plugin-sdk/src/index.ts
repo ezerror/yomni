@@ -13,6 +13,12 @@ export type {
   ToolHookRequest,
   ToolHookResult,
 } from "@anypal/contracts";
+export type {
+  RunHookContribution,
+  PromptHookRequest,
+  SessionCreatedHookEvent,
+  RunFinishedHookEvent,
+} from "@anypal/contracts";
 export {
   promptBlockKey,
   serializePromptDocument,

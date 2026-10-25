@@ -92,6 +92,24 @@
       }
     },
     {
+      "sha256": "10b3eca301f7dbceecc9dc0358b7f947edb3ebffb5125ce7e463b3a801d02ba9",
+      "generation": "181313a1a079c5fae4aa894b8abba5062f6b38477fb81fd51c9e47022b6c0009",
+      "id": "pal.hooks",
+      "version": "0.1.0",
+      "package": "pal.hooks-0.1.0-win32-x64-136-181313a1a079.pal.tgz",
+      "packageName": "@anypal/plugin-hooks",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "hooks",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/hooks",
+        "commit": "941c89faad9bb8e5569e219e3ed392aaf39628a8",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.imagegen",
       "version": "0.1.2",
       "directory": "imagegen",

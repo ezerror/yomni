@@ -80,6 +80,9 @@ export class AgentPluginRuntime extends PluginRuntime {
   get promptSections() {
     return this.agent.promptSections;
   }
+  get runHooks() {
+    return this.agent.runHooks;
+  }
   setCleanupPending(
     ...args: Parameters<AgentContributions["setCleanupPending"]>
   ) {

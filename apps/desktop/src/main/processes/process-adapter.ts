@@ -25,6 +25,7 @@ export interface ProcessStart {
 export interface ProcessHandle {
   pid?: number | undefined;
   write(data: string): void;
+  closeStdin?(): void;
   resize(cols: number, rows: number): void;
   stop(): void;
 }
@@ -165,6 +166,7 @@ export async function startProcess(
         throw new Error("Process input unavailable");
       child.stdin.write(data);
     },
+    closeStdin: () => child.stdin?.end(),
     resize: () => {
       throw new Error("Only PTY processes support resize");
     },

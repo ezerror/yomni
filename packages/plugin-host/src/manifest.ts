@@ -152,6 +152,7 @@ const manifestSchema = z.object({
         "sessionDeleted",
         "validateSkillSource",
         "toolHooks",
+        "runHooks",
       ]),
     )
     .max(15)

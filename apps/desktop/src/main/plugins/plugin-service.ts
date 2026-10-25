@@ -253,6 +253,15 @@ export class PluginService {
       this.runtime.observeRun(event, generate, signal, owner),
     );
   }
+  beforePrompt(request: import("@anypal/contracts").PromptHookRequest) {
+    return this.runtime.runHooks.beforePrompt(request);
+  }
+  sessionCreated(event: import("@anypal/contracts").SessionCreatedHookEvent) {
+    return this.runtime.runHooks.sessionCreated(event);
+  }
+  runFinished(event: import("@anypal/contracts").RunFinishedHookEvent) {
+    return this.runtime.runHooks.runFinished(event);
+  }
   beginRunChanges(context: import("@anypal/contracts").RunChangesContext) {
     if (isWorkspaceDisconnected(context.workspacePath))
       return Promise.resolve({ finish: async () => [], dispose() {} });

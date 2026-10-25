@@ -15,6 +15,7 @@ import { ContextRegistry } from "./context-registry";
 import { PromptSectionRegistry } from "./prompt-section-registry";
 import { PromptDocumentRegistry } from "./prompt-document-registry";
 import { RunChangesRegistry } from "./run-changes-registry";
+import { RunHookRegistry } from "./run-hook-registry";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
     import("@anypal/contracts").PluginContributions["validateSkillSource"]
@@ -44,6 +45,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     "sessionDeleted",
     "validateSkillSource",
     "toolHooks",
+    "runHooks",
   ];
   private readonly entries = new Map<string, Entry>();
   private taskSequence = 0;
@@ -59,6 +61,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   readonly promptSections: PromptSectionRegistry;
   readonly promptDocuments: PromptDocumentRegistry;
   readonly runChanges: RunChangesRegistry;
+  readonly runHooks = new RunHookRegistry();
   constructor(
     private readonly tools: ToolRegistry,
     private readonly isAvailable: (id: string, projectId?: string) => boolean,
@@ -354,7 +357,83 @@ export class AgentContributions implements PluginRuntimeExtension {
       entry.disposers.push(
         this.tools.hooks.register(
           id,
-          contributions.toolHooks,
+          contributions.toolHooks.map((hook) => ({
+            ...hook,
+            ...(hook.guard
+              ? {
+                  guard: (
+                    request: import("@anypal/contracts").ToolHookRequest,
+                  ) =>
+                    this.tools.withContext(request.context, () =>
+                      hook.guard!(request),
+                    ),
+                }
+              : {}),
+            ...(hook.result
+              ? {
+                  result: (event: import("@anypal/contracts").ToolHookResult) =>
+                    this.tools.withContext(event.context, () =>
+                      hook.result!(event),
+                    ),
+                }
+              : {}),
+          })),
+          controller.signal,
+          (projectId) => this.isAvailable(id, projectId),
+        ),
+      );
+    }
+    if (contributions?.runHooks?.length) {
+      if (!entry.source.manifest.contributions?.includes("runHooks"))
+        throw new Error("Undeclared contribution: runHooks");
+      if (
+        contributions.runHooks.some((hook) => hook.beforePrompt) &&
+        !entry.source.manifest.permissions.includes("pal.runs.intercept")
+      )
+        throw new Error("Prompt guards require runs.intercept");
+      if (
+        contributions.runHooks.some(
+          (hook) => hook.sessionCreated || hook.runFinished,
+        ) &&
+        !entry.source.manifest.permissions.includes("pal.runs.observe")
+      )
+        throw new Error("Run observers require runs.observe");
+      entry.disposers.push(
+        this.runHooks.register(
+          id,
+          contributions.runHooks.map((hook) => ({
+            ...hook,
+            ...(hook.beforePrompt
+              ? {
+                  beforePrompt: (
+                    request: import("@anypal/contracts").PromptHookRequest,
+                  ) =>
+                    this.tools.withContext(request, () =>
+                      hook.beforePrompt!(request),
+                    ),
+                }
+              : {}),
+            ...(hook.sessionCreated
+              ? {
+                  sessionCreated: (
+                    event: import("@anypal/contracts").SessionCreatedHookEvent,
+                  ) =>
+                    this.tools.withContext(event, () =>
+                      hook.sessionCreated!(event),
+                    ),
+                }
+              : {}),
+            ...(hook.runFinished
+              ? {
+                  runFinished: (
+                    event: import("@anypal/contracts").RunFinishedHookEvent,
+                  ) =>
+                    this.tools.withContext(event, () =>
+                      hook.runFinished!(event),
+                    ),
+                }
+              : {}),
+          })),
           controller.signal,
           (projectId) => this.isAvailable(id, projectId),
         ),
