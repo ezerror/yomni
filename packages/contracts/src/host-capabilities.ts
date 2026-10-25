@@ -4,6 +4,7 @@ import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.conversations.executors": 1,
+  "pal.conversations.executors.settings": 1,
   "pal.conversation.welcome": 1,
   "pal.ui.form.extended": 1,
   "pal.runs.delegate.roles": 1,

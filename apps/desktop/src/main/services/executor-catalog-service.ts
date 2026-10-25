@@ -11,6 +11,9 @@ const item = z
   .object({
     id,
     name: z.string().trim().min(1).max(120),
+    icon: z
+      .enum(["bot", "code", "compass", "book", "sparkles", "users"])
+      .optional(),
     description: z.string().max(2000).optional(),
     kind: z.enum(["default", "agent", "team"]),
   })
@@ -103,17 +106,27 @@ export class ExecutorCatalogService {
       items: results.flatMap((result) =>
         result.status === "fulfilled" ? result.value : [],
       ),
-      managers: sources.flatMap((source) =>
-        typeof source.content.panelId === "string" &&
-        source.content.panelId.startsWith(source.owner + ".")
+      managers: sources.flatMap<
+        ConversationExecutorCatalog["managers"][number]
+      >((source) =>
+        source.content.settings === true
           ? [
               {
                 source: source.id,
                 title: String(source.content.title ?? "智能体"),
-                panelId: source.content.panelId,
+                settingsId: source.owner,
               },
             ]
-          : [],
+          : typeof source.content.panelId === "string" &&
+              source.content.panelId.startsWith(source.owner + ".")
+            ? [
+                {
+                  source: source.id,
+                  title: String(source.content.title ?? "智能体"),
+                  panelId: source.content.panelId,
+                },
+              ]
+            : [],
       ),
       unavailable: results.flatMap((result, index) =>
         result.status === "rejected"

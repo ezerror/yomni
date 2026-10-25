@@ -29,6 +29,7 @@ const kinds: readonly PluginKindDefinition[] = [
         resolve: { type: "string" },
         title: { type: "string" },
         panelId: { type: "string" },
+        settings: { type: "boolean" },
       },
     },
   },

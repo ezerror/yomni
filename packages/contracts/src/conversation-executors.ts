@@ -11,6 +11,14 @@ export interface ConversationExecutorRef {
 export interface ConversationExecutorItem {
   readonly id: string;
   readonly name: string;
+  readonly icon?:
+    | "bot"
+    | "code"
+    | "compass"
+    | "book"
+    | "sparkles"
+    | "users"
+    | undefined;
   readonly description?: string | undefined;
   readonly kind: "default" | "agent" | "team";
 }
@@ -27,7 +35,9 @@ export interface ConversationExecutorCatalog {
   readonly managers: readonly {
     readonly source: string;
     readonly title: string;
-    readonly panelId: string;
+    readonly panelId?: string;
+    /** Owning plugin's settings page; resolved by the host, never a supplied owner ID. */
+    readonly settingsId?: string;
   }[];
   readonly unavailable: readonly string[];
 }

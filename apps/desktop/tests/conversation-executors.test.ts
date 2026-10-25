@@ -95,6 +95,9 @@ describe("public conversation executor catalog", () => {
           target: { slot: EXECUTOR_SOURCE_SLOT, version: 1 },
           content: {
             title: owner,
+            ...(owner === "example.alpha"
+              ? { settings: true }
+              : { panelId: `${owner}.panel` }),
             list: commands[0]!.id,
             resolve: commands[1]!.id,
           },
@@ -170,6 +173,18 @@ describe("public conversation executor catalog", () => {
       ).toEqual([]);
       const result = await catalog.list(context);
       expect(result.unavailable).toEqual([]);
+      expect(result.managers).toEqual([
+        {
+          source: "example.alpha.source",
+          title: "example.alpha",
+          settingsId: "example.alpha",
+        },
+        {
+          source: "other.beta.source",
+          title: "other.beta",
+          panelId: "other.beta.panel",
+        },
+      ]);
       expect(result.items.map((item) => item.kind).sort()).toEqual([
         "agent",
         "agent",

@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConversationWelcome as Welcome, InlineChoice } from "@pal/ui";
-import { Bot, Users } from "@pal/ui/icons";
+import { Bot, Users, Code2, Compass, BookOpen, Sparkles } from "@pal/ui/icons";
 import {
   unwrapHostResult,
   type ConversationExecutorCatalog,
@@ -110,21 +110,31 @@ export function ConversationWelcome({
         ({ default: 0, agent: 1, team: 2 })[a.kind] -
         { default: 0, agent: 1, team: 2 }[b.kind],
     )
-    .map((item) => ({
-      value: identity(item.reference),
-      label: item.name,
-      icon: item.kind === "team" ? <Users size={15} /> : <Bot size={15} />,
-      group:
-        item.kind === "default"
-          ? undefined
-          : item.kind === "team"
-            ? zh
-              ? "团队"
-              : "Teams"
-            : zh
-              ? "智能体"
-              : "Assistants",
-    }));
+    .map((item) => {
+      const Icon = {
+        bot: Bot,
+        users: Users,
+        code: Code2,
+        compass: Compass,
+        book: BookOpen,
+        sparkles: Sparkles,
+      }[item.icon ?? (item.kind === "team" ? "users" : "bot")];
+      return {
+        value: identity(item.reference),
+        label: item.name,
+        icon: <Icon size={15} />,
+        group:
+          item.kind === "default"
+            ? undefined
+            : item.kind === "team"
+              ? zh
+                ? "团队"
+                : "Teams"
+              : zh
+                ? "智能体"
+                : "Assistants",
+      };
+    });
   const value = selected
     ? identity(selected)
     : catalog?.items.find((item) => item.kind === "default") &&
@@ -202,7 +212,16 @@ export function ConversationWelcome({
                     label: zh
                       ? `管理${manager.title}`
                       : `Manage ${manager.title}`,
-                    onSelect: () => panels.open(manager.panelId, manager.title),
+                    onSelect: () => {
+                      if (manager.settingsId)
+                        window.dispatchEvent(
+                          new CustomEvent("pal.open-settings", {
+                            detail: { pluginId: manager.settingsId },
+                          }),
+                        );
+                      else if (manager.panelId)
+                        panels.open(manager.panelId, manager.title);
+                    },
                   })),
                   { label: zh ? "刷新列表" : "Refresh", onSelect: reload },
                 ]}

@@ -156,26 +156,173 @@ try {
   await page.screenshot({ path: join(artifacts, "welcome-light.png") });
   await page.getByText("研发团队", { exact: true }).click();
   await expect(chooser).toHaveText(/研发团队/);
-  await page.getByRole("button", { name: /^管理智能体与团队/ }).click();
+  await expect(page.getByText("管理智能体与团队", { exact: true })).toHaveCount(
+    0,
+  );
+  await chooser.click();
+  await page.getByRole("menuitem", { name: "管理智能体", exact: true }).click();
+  await expect(page.locator(".settings-nav")).toBeVisible();
+  let settings;
+  await expect
+    .poll(
+      () => {
+        settings = application
+          .context()
+          .pages()
+          .find(
+            (p) =>
+              p.url().startsWith("pal-plugin-ui://") &&
+              p.url().includes("settings.html"),
+          );
+        return !!settings;
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  settings.on("pageerror", (error) => errors.push(error.message));
   await expect(
-    page.getByRole("textbox", { name: "名称", exact: true }),
-  ).toBeVisible();
-  await page
+    settings.getByRole("button", { name: "编辑代码审查员", exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect
+    .poll(() => settings.evaluate(() => window.innerWidth), { timeout: 15000 })
+    .toBeGreaterThan(200);
+  await settings.screenshot({
+    path: join(artifacts, "settings-library-light.png"),
+  });
+  await settings
+    .getByRole("button", { name: "编辑代码审查员", exact: true })
+    .click();
+  await settings
     .getByRole("textbox", { name: "名称", exact: true })
     .fill("我的审查员");
-  await page.getByRole("textbox", { name: "名称", exact: true }).press("Enter");
+  await expect
+    .poll(() =>
+      settings.evaluate(() => localStorage.getItem("agents-settings-draft-v1")),
+    )
+    .toContain("我的审查员");
+  await settings.reload();
   await expect(
-    page.getByText("已保存，将在新会话中生效", { exact: true }),
+    settings.getByRole("textbox", { name: "名称", exact: true }),
+  ).toHaveValue("我的审查员");
+  await settings
+    .getByRole("button", { name: "智能体与团队", exact: true })
+    .click();
+  await expect(
+    settings.getByRole("dialog", { name: "保留这次修改？" }),
   ).toBeVisible();
-  await page.screenshot({ path: join(artifacts, "manager-light.png") });
+  await settings.getByRole("button", { name: "继续编辑", exact: true }).click();
+  await settings
+    .getByRole("button", { name: "图标：研究", exact: true })
+    .click();
+  await settings
+    .getByRole("spinbutton", { name: "最大步数", exact: true })
+    .fill("12");
+  await settings.getByRole("button", { name: "保存更改", exact: true }).click();
+  await expect(settings.getByRole("status")).toHaveText(
+    "已保存，将在新会话中生效",
+  );
+  await settings
+    .getByRole("button", { name: "为当前项目创建覆盖", exact: true })
+    .click();
+  await expect(
+    settings.getByText("当前项目的独立配置", { exact: true }),
+  ).toBeVisible();
+  await settings
+    .getByRole("button", { name: "移除项目覆盖", exact: true })
+    .click();
+  await settings.getByRole("button", { name: "确认", exact: true }).click();
+  await expect(
+    settings.getByText("个人配置，可在所有项目中使用", { exact: true }),
+  ).toBeVisible();
+  await settings.screenshot({
+    path: join(artifacts, "manager-light.png"),
+    fullPage: true,
+  });
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
   await page.getByRole("menuitem", { name: "明暗模式", exact: true }).hover();
   await page.getByRole("menuitem", { name: "深色", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.screenshot({ path: join(artifacts, "manager-dark.png") });
+  await expect(settings.locator(".mu-scope").first()).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await expect(
+    settings.getByRole("textbox", { name: "名称", exact: true }),
+  ).toHaveCSS("background-color", "rgb(37, 40, 48)");
+  await settings.screenshot({
+    path: join(artifacts, "manager-dark.png"),
+    fullPage: true,
+  });
+  await settings
+    .getByRole("button", { name: "智能体与团队", exact: true })
+    .click();
+  await settings.screenshot({
+    path: join(artifacts, "settings-library-dark.png"),
+  });
+  await settings
+    .getByRole("button", { name: "编辑研发团队", exact: true })
+    .click();
+  await settings
+    .getByRole("combobox", { name: "选择成员", exact: true })
+    .fill("研究");
+  await expect(
+    settings.getByRole("option", { name: /研究助手/ }),
+  ).toBeVisible();
+  await settings.getByRole("option", { name: /研究助手/ }).click();
+  await settings.keyboard.press("Escape");
+  await settings.getByRole("button", { name: "保存更改", exact: true }).click();
+  await expect(settings.getByRole("status")).toHaveText(
+    "已保存，将在新会话中生效",
+  );
+  await settings.getByRole("combobox", { name: "模型", exact: true }).click();
+  await expect(
+    settings.getByRole("option", { name: "沿用会话模型", exact: true }),
+  ).toBeVisible();
+  await settings.screenshot({ path: join(artifacts, "model-menu-dark.png") });
+  await settings.keyboard.press("Escape");
+  await settings
+    .getByRole("button", { name: "智能体与团队", exact: true })
+    .click();
+  await settings
+    .getByRole("button", { name: "新建智能体", exact: true })
+    .click();
+  await settings
+    .getByRole("textbox", { name: "名称", exact: true })
+    .fill("测试研究员");
+  await settings
+    .getByRole("textbox", { name: "简介", exact: true })
+    .fill("完整表单保存测试");
+  await settings
+    .getByRole("textbox", { name: "工作指令", exact: true })
+    .fill("Read the project and summarize findings.");
+  await settings.getByRole("button", { name: "保存更改", exact: true }).click();
+  await expect(settings.getByRole("status")).toHaveText(
+    "已保存，将在新会话中生效",
+  );
+  await settings
+    .getByRole("button", { name: "归档智能体", exact: true })
+    .click();
+  await settings.getByRole("button", { name: "确认", exact: true }).click();
+  await settings.getByRole("button", { name: "已归档", exact: true }).click();
+  await expect(
+    settings.getByRole("button", { name: "编辑测试研究员", exact: true }),
+  ).toBeVisible();
+  const saved = await settings.evaluate(() =>
+    palPlugin.command.execute("pal.agents.settings.read", {}),
+  );
+  assert.equal(
+    saved.rows.find((row) => row.id === "reviewer").limits.maxSteps,
+    12,
+  );
+  assert.equal(saved.rows.find((row) => row.id === "reviewer").icon, "book");
+  // Reload the real shell; the selected team survives and settings does not open a panel.
+  await page.reload();
+  await expect(chooser).toHaveText(/研发团队/);
   await chooser.click();
-  await expect(page.getByRole("menuitem", { name: /研发团队/ })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: /我的审查员/ }),
+  ).toBeVisible();
   await expect(page.locator(".mu-inline-choice-popover")).toHaveCSS(
     "clip-path",
     "none",
