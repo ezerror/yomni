@@ -27,6 +27,7 @@ const rows = [{ id: "native:plugin:local", definitionId: "plugin:local", name: "
 rows.push({ id: "connector:knowledge", definitionId: "builtin:notion", name: "团队知识库", description: "Shared workspace", source: { kind: "builtin" }, connectionType: "mcp", enabled: true, state: "connected", authState: "signed-in", tools: ["notion-search", "notion-fetch"], configuredFields: [], fieldValues: {}, removable: true });
 rows.push({ id: "custom:development", name: "开发环境", description: "连接本地开发环境中的工具与服务。", source: { kind: "custom" }, connectionType: "mcp", enabled: false, state: "error", tools: [], configuredFields: [], fieldValues: {}, removable: true });
 for (const number of [1,2]) rows.push({ ...rows[1], id: "legacy-notion-" + number, name: "Notion", state:"disconnected", enabled:false });
+rows.push({ id:"connector:yuque-optional", definitionId:"builtin:yuque", name:"个人语雀", description:"Yuque account", source:{kind:"builtin"}, connectionType:"mcp", enabled:false, state:"disconnected", tools:[], configuredFields:["token","host"], fieldValues:{host:"https://space.yuque.com"}, removable:true });
 window.calls = [];
 window.pal = {
   plugins: { list: async () => ({ plugins: [], errors: [] }), onUiChanged: () => () => {} },
@@ -43,7 +44,15 @@ window.pal = {
       rows.push({ id, definitionId: definition.id, name: input.name, description: definition.description, source: definition.source, connectionType: "mcp", enabled: false, state: "disconnected", authState: definition.connection.config.oauth ? "signed-out" : undefined, tools: [], configuredFields: Object.keys(input.values), fieldValues: {}, removable: true });
       return id;
     },
-    update: async input => { window.calls.push({ action: "update", input }); Object.assign(rows.find(row => row.id === input.id), { name: input.name }); },
+    update: async input => {
+      window.calls.push({ action: "update", input });
+      const row = rows.find(row => row.id === input.id);
+      row.name = input.name;
+      for (const [key,value] of Object.entries(input.values ?? {})) {
+        if (value === null) { delete row.fieldValues[key]; row.configuredFields = row.configuredFields.filter(id => id !== key); }
+        else if (!row.configuredFields.includes(key)) row.configuredFields.push(key);
+      }
+    },
     connect: async (id, scope) => { window.calls.push({ action: "connect", scope }); Object.assign(rows.find(row => row.id === id), { state: "connected", enabled: true, tools: ["search_docs"] }); },
     setEnabled: async (id, enabled, scope) => { window.calls.push({ action: "enable", enabled, scope }); rows.find(row => row.id === id).enabled = enabled; },
     login: async id => { await new Promise(resolve => { window.finishLogin = resolve; }); },
@@ -234,6 +243,31 @@ try {
     ).toHaveAttribute("href", url);
     await page.getByRole("button", { name: "返回连接器", exact: true }).click();
   }
+  await page.getByRole("tab", { name: /已添加/ }).click();
+  await page.getByRole("button", { name: "个人语雀", exact: true }).click();
+  await expect(
+    page.getByLabel("语雀空间地址（可选）", { exact: true }),
+  ).toHaveValue("https://space.yuque.com");
+  await page.getByLabel("语雀空间地址（可选）", { exact: true }).fill("");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  expect(
+    await page.evaluate(
+      () =>
+        window.calls.find(
+          (call) =>
+            call.action === "update" &&
+            call.input.id === "connector:yuque-optional",
+        ).input.values,
+    ),
+  ).toEqual({ host: null });
+  await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+  await page.getByRole("button", { name: "个人语雀", exact: true }).click();
+  await expect(
+    page.getByLabel("语雀空间地址（可选）", { exact: true }),
+  ).toHaveValue("");
+  await expect(page.getByPlaceholder("已保存，留空保持原值")).toBeVisible();
+  await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+  await page.getByRole("tab", { name: /连接器目录/ }).click();
   const docs = page.locator("article").filter({ hasText: "腾讯文档" });
   await docs.getByRole("button", { name: "添加", exact: true }).click();
   await capture("token-setup");
@@ -258,7 +292,12 @@ try {
   await page.getByRole("button", { name: "保存", exact: true }).click();
   expect(
     await page.evaluate(
-      () => window.calls.find((call) => call.action === "update").input.values,
+      () =>
+        window.calls.find(
+          (call) =>
+            call.action === "update" &&
+            call.input.id !== "connector:yuque-optional",
+        ).input.values,
     ),
   ).toEqual({});
   await page.getByRole("button", { name: "返回连接器" }).click();

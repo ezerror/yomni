@@ -159,10 +159,21 @@ export function ConnectorDetail({
                       ),
                     );
                     if (instance) {
+                      const cleared = Object.fromEntries(
+                        fields
+                          .filter(
+                            (field) =>
+                              !field.secret &&
+                              instance.configuredFields.includes(field.id) &&
+                              values[field.id] !== undefined &&
+                              !values[field.id]!.trim(),
+                          )
+                          .map((field) => [field.id, null]),
+                      );
                       await window.pal.connectors.update({
                         id: instance.id,
                         name,
-                        values: submitted,
+                        values: { ...submitted, ...cleared },
                       });
                       setValues((previous) =>
                         Object.fromEntries(

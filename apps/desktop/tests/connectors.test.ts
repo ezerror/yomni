@@ -599,3 +599,32 @@ it("keeps concurrent same-name accounts distinct and labels legacy duplicates wi
     await f.close();
   }
 });
+
+it("clears an optional account field while retaining an omitted secret in the runtime config", async () => {
+  const f = await fixture();
+  try {
+    const id = await f.connectors.create({
+      definitionId: "builtin:yuque",
+      name: "Yuque space",
+      values: { token: "retained-token", host: "https://space.yuque.com" },
+    });
+    expect(
+      (await f.mcp.list()).find((row) => row.id === id)?.env,
+    ).toMatchObject({
+      YUQUE_TOKEN: "retained-token",
+      YUQUE_HOST: "https://space.yuque.com",
+    });
+    await f.connectors.update({
+      id,
+      name: "Yuque space",
+      values: { host: null },
+    });
+    const row = (await f.connectors.list()).find((row) => row.id === id)!;
+    expect(row.configuredFields).toEqual(["token"]);
+    expect(row.fieldValues).toEqual({});
+    const config = (await f.mcp.list()).find((row) => row.id === id)!;
+    expect(config.env).toEqual({ YUQUE_TOKEN: "retained-token" });
+  } finally {
+    await f.close();
+  }
+});
