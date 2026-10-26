@@ -107,7 +107,18 @@ async function remote() {
             serverInfo: { name: "fixture", version: "1" },
           }
         : request.method === "tools/list"
-          ? { tools: [{ name: "search", inputSchema: { type: "object" } }] }
+          ? {
+              tools: [
+                {
+                  name: "search",
+                  inputSchema: {
+                    $schema: "https://json-schema.org/draft/2020-12/schema",
+                    type: "object",
+                    unevaluatedProperties: false,
+                  },
+                },
+              ],
+            }
           : { content: [{ type: "text", text: "Service result" }] };
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }));

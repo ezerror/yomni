@@ -1,4 +1,6 @@
 import Ajv from "ajv";
+import Ajv2019 from "ajv/dist/2019.js";
+import Ajv2020 from "ajv/dist/2020.js";
 import type {
   AgentToolExecutor,
   PluginPermission,
@@ -113,6 +115,23 @@ export class ToolExecutor implements AgentToolExecutor {
     allErrors: false,
     validateFormats: false,
   });
+  private validator2019?: Ajv2019;
+  private validator2020?: Ajv2020;
+  // Draft 2020-12 changes tuple semantics and cannot share a compiler with older drafts.
+  private inputValidator(
+    schema: ToolContribution["definition"]["inputSchema"],
+  ) {
+    const dialect =
+      typeof schema.$schema === "string"
+        ? schema.$schema.replace(/#$/, "")
+        : "";
+    const options = { strict: false, allErrors: false, validateFormats: false };
+    if (dialect === "https://json-schema.org/draft/2020-12/schema")
+      return (this.validator2020 ??= new Ajv2020(options));
+    if (dialect === "https://json-schema.org/draft/2019-09/schema")
+      return (this.validator2019 ??= new Ajv2019(options));
+    return this.validator;
+  }
   private readonly schemas = new WeakMap<
     ToolContribution,
     ReturnType<Ajv["compile"]>
@@ -236,7 +255,8 @@ export class ToolExecutor implements AgentToolExecutor {
       return content;
     };
     let prepared:
-      Awaited<ReturnType<NonNullable<ToolContribution["prepare"]>>> | undefined;
+      | Awaited<ReturnType<NonNullable<ToolContribution["prepare"]>>>
+      | undefined;
     try {
       context.signal.throwIfAborted();
       if (call.name === resultReadDefinition.id)
@@ -280,7 +300,9 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       let validate = this.schemas.get(tool);
       if (!validate) {
-        validate = this.validator.compile(tool.definition.inputSchema);
+        validate = this.inputValidator(tool.definition.inputSchema).compile(
+          tool.definition.inputSchema,
+        );
         this.schemas.set(tool, validate);
       }
       if (!validate(call.input))
