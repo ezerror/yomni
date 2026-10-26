@@ -1,47 +1,657 @@
-.connector-settings {
-  max-width: 1040px;
+/* Compact service directory. Controls and colors inherit the host settings theme. */
+.desktop-settings-ui {
+  --connector-muted-base: var(--mu-muted);
 }
-.connector-detail {
+.desktop-settings-ui.mu-settings-codex
+  .settings-content.connector-settings-content {
+  width: min(100%, 1120px);
+}
+.mu-scope.mu-settings-codex .connector-settings.mu-settings-page {
+  max-width: 1120px;
+  padding: 28px 32px 48px;
+}
+.connector-settings {
+  min-width: 0;
+  --mu-muted: color-mix(
+    in srgb,
+    var(--connector-muted-base) 86%,
+    var(--mu-ink)
+  );
+  --connector-action: color-mix(in srgb, var(--mu-accent) 78%, #171b22);
+}
+.mu-scope.mu-settings-codex .connector-settings .mu-button-primary {
+  background: var(--connector-action);
+  color: #fff;
+}
+.mu-scope.mu-settings-codex
+  .connector-settings
+  .mu-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--connector-action) 92%, #171b22);
+}
+.mu-scope.mu-settings-codex .connector-settings .mu-switch {
+  --mu-accent: var(--connector-action);
+}
+.connector-settings > .mu-settings-heading {
+  margin-bottom: 24px;
+}
+.connector-settings .mu-settings-heading-actions .mu-button {
+  white-space: nowrap;
+}
+.connector-tabs {
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.connector-settings .connector-tabs .mu-tabs-trigger {
+  gap: 7px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.connector-tabs .mu-tabs-list {
+  gap: 20px;
+}
+.connector-tabs .mu-tabs-count {
+  font-variant-numeric: tabular-nums;
+}
+.connector-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.connector-toolbar > .mu-input-field {
+  width: min(100%, 320px);
+}
+.connector-toolbar > :first-child:not(.connector-back) {
+  flex: 0 1 320px;
+  min-width: 180px;
+}
+.connector-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.connector-scope > span {
+  font-size: 12px;
+  color: var(--mu-muted);
+  white-space: nowrap;
+}
+.connector-settings .connector-scope .mu-select-trigger {
+  min-width: 138px;
+  font-size: 12px;
+}
+.connector-toolbar-detail {
+  margin-bottom: 20px;
+}
+.connector-settings .connector-back {
+  margin-left: -8px;
+  color: var(--mu-muted);
+}
+.connector-collection {
+  display: grid;
+  gap: 30px;
+}
+.connector-group {
+  min-width: 0;
+}
+.connector-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.connector-group-heading h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--mu-ink);
+}
+.connector-group-heading > span,
+.connector-count {
+  color: var(--mu-muted);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.connector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+}
+.connector-settings .mu-card.connector-card {
+  min-height: 176px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--mu-card);
+  border: 1px solid var(--mu-line);
+}
+.connector-card:hover {
+  border-color: color-mix(in srgb, var(--mu-ink) 22%, var(--mu-line));
+}
+.connector-card .mu-catalog-card-open {
+  flex: 1;
+}
+.connector-settings .connector-card .mu-card-header {
+  gap: 12px;
+}
+.connector-settings .connector-card .mu-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.connector-card .mu-catalog-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: none;
+}
+.connector-settings .connector-card .mu-card-description {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 19px;
+  min-height: 38px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.connector-settings .connector-card .mu-card-footer {
+  min-height: 30px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mu-line);
+  font-size: 11px;
+  gap: 8px;
+}
+.connector-settings .connector-card .mu-card-footer .mu-button {
+  min-height: 28px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.connector-settings .connector-card .mu-catalog-card-badge {
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 18px;
+}
+.connector-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--mu-soft);
+  color: var(--mu-muted);
+  overflow: hidden;
+}
+.connector-logo-brand {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgb(18 23 32 / 8%);
+}
+.connector-settings .connector-logo img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.connector-logo-large {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+}
+.connector-settings .connector-logo[data-brand="builtin:deepwiki"] img {
+  width: 44px;
+  height: 44px;
+}
+.connector-settings .connector-logo-large[data-brand="builtin:deepwiki"] img {
+  width: 56px;
+  height: 56px;
+}
+.connector-settings .connector-logo-large img {
+  width: 44px;
+  height: 44px;
+}
+.connector-logo:not(.connector-logo-brand) svg {
+  width: 24px;
+  height: 24px;
+}
+.connector-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--mu-muted);
+  white-space: nowrap;
+}
+.connector-status > span {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.connector-status-connected {
+  color: color-mix(in srgb, var(--mu-success) 75%, var(--mu-ink));
+}
+.connector-status-error {
+  color: color-mix(in srgb, var(--mu-danger) 70%, var(--mu-ink));
+}
+.connector-status-connecting {
+  color: color-mix(in srgb, var(--mu-accent) 75%, var(--mu-ink));
+}
+.connector-empty {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 62px 20px;
+  border: 1px dashed var(--mu-line);
+  border-radius: 12px;
+}
+.connector-empty-icon {
+  color: var(--mu-muted);
+  margin-bottom: 16px;
+}
+.connector-empty h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--mu-ink);
+  margin: 0 0 8px;
+}
+.connector-empty p {
+  margin: 0 0 22px;
+  max-width: 360px;
+  color: var(--mu-muted);
+  font-size: 13px;
+  line-height: 21px;
+}
+.connector-detail {
+  min-width: 0;
+}
+.connector-detail-hero {
+  display: flex;
+  align-items: center;
   gap: 16px;
+  border-bottom: 1px solid var(--mu-line);
+  padding-bottom: 24px;
+  margin-bottom: 24px;
 }
 .connector-heading-copy {
   flex: 1;
   min-width: 0;
 }
 .connector-heading-copy h2 {
-  margin: 0 0 4px;
-  font-size: 18px;
-}
-.connector-detail .extension-form {
-  max-width: 560px;
-}
-.connector-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.connector-tools h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-}
-.connector-tools ul {
-  margin: 0;
-  padding-left: 20px;
-  font-size: 12px;
+  margin: 0 0 6px;
+  color: var(--mu-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
   overflow-wrap: anywhere;
 }
-.connector-tools p {
+.connector-heading-copy p {
+  margin: 0;
+  color: var(--mu-muted);
+  font-size: 13px;
+  line-height: 21px;
+  max-width: 65ch;
+}
+.connector-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 9px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.connector-enable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mu-muted);
+  white-space: nowrap;
+}
+.connector-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 244px;
+  gap: 24px;
+  align-items: start;
+}
+.connector-detail-main,
+.connector-detail-aside {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+.connector-panel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--mu-line);
+  border-radius: 12px;
+  background: var(--mu-card);
+}
+.connector-panel-heading {
+  margin-bottom: 22px;
+}
+.connector-panel h3,
+.connector-guide h3 {
+  margin: 0;
+  color: var(--mu-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.connector-panel-heading p,
+.connector-panel-description {
+  margin: 5px 0 0;
   color: var(--mu-muted);
   font-size: 12px;
+  line-height: 20px;
 }
-.connector-settings .mu-collection-toolbar {
+.connector-panel-heading-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: var(--mu-muted);
+}
+.connector-panel-heading-inline h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.connector-settings .connector-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.connector-settings .connector-form .mu-form-item-control {
+  width: 100%;
+  max-width: none;
+}
+.connector-settings .connector-form .mu-form-item-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.connector-settings .connector-form .mu-form-item-copy small {
+  font-size: 12px;
+  line-height: 19px;
+}
+.connector-secret-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: -4px 0 0;
+  color: var(--mu-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.connector-secret-note svg {
+  margin-top: 2px;
+  flex: none;
+}
+.connector-form-footer {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
 }
-@media (max-width: 640px) {
-  .connector-settings .extension-detail-heading {
+.connector-form-footer > span {
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.connector-guide {
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--mu-soft);
+}
+.connector-guide-icon {
+  display: inline-flex;
+  margin-bottom: 14px;
+  color: var(--mu-muted);
+}
+.connector-guide p {
+  margin: 10px 0 0;
+  color: var(--mu-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.connector-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 18px;
+  color: var(--mu-ink);
+  font-size: 12px;
+  text-decoration: none;
+}
+.connector-guide-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.connector-lifecycle {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 20px;
+}
+.connector-lifecycle h3 {
+  margin-bottom: 5px;
+}
+.connector-lifecycle .mu-button {
+  justify-content: center;
+}
+.connector-remove {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mu-line);
+}
+.connector-remove .mu-button {
+  width: 100%;
+  color: color-mix(in srgb, var(--mu-danger) 70%, var(--mu-ink));
+}
+.connector-tools-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 4px;
+  color: var(--mu-muted);
+}
+.connector-tools-empty p {
+  font-size: 12px;
+  line-height: 20px;
+  margin: 0;
+}
+.connector-tools-empty svg {
+  flex: none;
+}
+.connector-tools-panel .extension-tools {
+  margin-top: 10px;
+}
+.connector-tools-panel .mu-manage-item {
+  border-radius: 6px;
+}
+.connector-settings .extension-tool-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 15px;
+}
+.connector-settings .extension-tool-names > span {
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--mu-muted);
+  background: var(--mu-soft);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.connector-custom-editor .extension-detail-heading {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.connector-custom-editor .extension-detail-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.connector-custom-editor .extension-detail-heading h2 {
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+  color: var(--mu-ink);
+}
+.connector-custom-editor .extension-detail-heading p {
+  color: var(--mu-muted);
+  font-size: 13px;
+  line-height: 21px;
+  margin: 0;
+}
+.connector-settings .connector-custom-editor .connector-custom-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 20px;
+  max-width: none;
+  padding: 24px;
+  border: 1px solid var(--mu-line);
+  border-radius: 12px;
+  background: var(--mu-card);
+}
+.connector-custom-editor .mu-form-item-full,
+.connector-custom-editor .mu-form-item:has([role="switch"]) {
+  grid-column: 1 / -1;
+}
+.connector-custom-editor .mu-form-item:has([role="switch"]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.connector-settings .connector-custom-editor .mu-form-item-control {
+  width: 100%;
+  max-width: none;
+}
+.connector-custom-editor
+  .mu-form-item:has([role="switch"])
+  .mu-form-item-control {
+  width: auto;
+}
+.connector-custom-editor .connector-custom-form > .mu-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.connector-custom-editor .connector-custom-form .mu-form-item-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.connector-custom-editor textarea.mu-textarea {
+  font-family: var(--mu-font-mono, monospace);
+  font-size: 12px;
+}
+/* These are focused account forms, rather than the skin's inline preference rows. */
+.mu-scope.mu-settings-codex
+  .connector-settings.mu-settings-page
+  .connector-form {
+  display: flex;
+  gap: 20px;
+}
+.mu-scope.mu-settings-codex
+  .connector-settings.mu-settings-page
+  .connector-custom-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.mu-scope.mu-settings-codex
+  .connector-settings.mu-settings-page
+  .mu-form-item.mu-form-item-stacked {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.mu-scope.mu-settings-codex
+  .connector-settings.mu-settings-page
+  .mu-form-item-copy
+  strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex
+  .connector-settings.mu-settings-page
+  .mu-form-item:has([role="switch"]) {
+  flex-direction: row;
+}
+@media (max-width: 820px) {
+  .connector-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connector-detail-aside {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .mu-scope.mu-settings-codex .connector-settings.mu-settings-page {
+    padding: 24px 18px 36px;
+  }
+  .connector-settings .mu-settings-heading {
     flex-wrap: wrap;
+    gap: 16px;
+  }
+  .connector-toolbar > :first-child:not(.connector-back) {
+    flex: 1 1 100%;
+  }
+  .connector-scope {
+    margin-left: 0;
+  }
+  .connector-toolbar-detail .connector-scope {
+    margin-left: auto;
+  }
+  .connector-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connector-detail-hero {
+    flex-wrap: wrap;
+  }
+  .connector-enable {
+    margin-left: 80px;
+  }
+  .connector-panel {
+    padding: 18px;
+  }
+  .connector-settings .connector-custom-editor .connector-custom-form {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+  .connector-custom-editor .extension-detail-heading {
+    flex-wrap: wrap;
+  }
+  .connector-custom-editor .extension-detail-heading > div {
+    flex: 1 1 calc(100% - 80px);
+  }
+  .connector-custom-editor .extension-detail-heading > .mu-button {
+    margin-left: 80px;
+  }
+  .mu-scope.mu-settings-codex
+    .connector-settings.mu-settings-page
+    .connector-custom-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

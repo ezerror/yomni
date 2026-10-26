@@ -109,10 +109,63 @@ try {
     tools: ["search_fixture"],
   });
   await page.getByRole("tab", { name: /连接器目录/ }).click();
-  await page.screenshot({
-    path: join(output, "catalog.png"),
-    animations: "disabled",
-  });
+  for (const mode of ["light", "dark"]) {
+    await page.evaluate((mode) => {
+      localStorage.setItem(
+        "pal.theme",
+        JSON.stringify({ mode, lightThemeId: "pal", darkThemeId: "pal" }),
+      );
+    }, mode);
+    await page.reload();
+    await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^设置/ }).click();
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: "连接器", exact: true })
+      .click();
+    await page.getByRole("tab", { name: /连接器目录/ }).click();
+    await expect(page.locator(".desktop-settings-ui")).toHaveAttribute(
+      "data-theme",
+      mode,
+    );
+    await expect(page.locator(".connector-settings article")).toHaveCount(5);
+    expect(
+      await page
+        .locator(".connector-logo img")
+        .evaluateAll((images) =>
+          images.every((image) => image.complete && image.naturalWidth > 0),
+        ),
+    ).toBe(true);
+    await page.screenshot({
+      path: join(output, `catalog-${mode}.png`),
+      animations: "disabled",
+    });
+    await page.getByRole("tab", { name: /已添加/ }).click();
+    await expect(row).toContainText("已连接");
+    await page.screenshot({
+      path: join(output, `added-${mode}.png`),
+      animations: "disabled",
+    });
+    await page
+      .locator(".connector-settings article")
+      .filter({ hasText: "Electron docs" })
+      .getByRole("button", { name: /Electron docs/ })
+      .click();
+    await expect(page.getByLabel("Token", { exact: true })).toHaveValue("");
+    await page.screenshot({
+      path: join(output, `account-${mode}.png`),
+      animations: "disabled",
+    });
+    await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+    await row.getByRole("button", { name: /Local MCP fixture/ }).click();
+    await expect(page.locator(".extension-tools")).toContainText(
+      "search_fixture",
+    );
+    await page.screenshot({
+      path: join(output, `custom-${mode}.png`),
+      animations: "disabled",
+    });
+  }
   expect(errors).toEqual([]);
   console.log(
     "Connector Electron passed: independent settings entry, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",

@@ -1,7 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { build } from "esbuild";
 import { createServer } from "node:http";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const bundle = await build({
@@ -24,6 +24,8 @@ await i18n.use(initReactI18next).init({ lng: "zh", resources: { zh: { core: zh }
 const catalog = builtinConnectors.map(entry => ({ ...entry, id: "builtin:" + entry.id, source: { kind: "builtin" }, available: true }));
 catalog.push({ id: "plugin:local", name: "Local files", description: "Plugin tools", source: { kind: "plugin", pluginId: "example.local", name: "Local plugin" }, available: true, connection: { type: "native", toolIds: ["read_file"] } });
 const rows = [{ id: "native:plugin:local", definitionId: "plugin:local", name: "Local files", description: "Plugin tools", source: catalog.at(-1).source, connectionType: "native", enabled: true, state: "connected", tools: ["read_file"], configuredFields: [], fieldValues: {}, removable: false }];
+rows.push({ id: "connector:knowledge", definitionId: "builtin:notion", name: "团队知识库", description: "Shared workspace", source: { kind: "builtin" }, connectionType: "mcp", enabled: true, state: "connected", authState: "signed-in", tools: ["notion-search", "notion-fetch"], configuredFields: [], fieldValues: {}, removable: true });
+rows.push({ id: "custom:development", name: "开发环境", description: "连接本地开发环境中的工具与服务。", source: { kind: "custom" }, connectionType: "mcp", enabled: false, state: "error", tools: [], configuredFields: [], fieldValues: {}, removable: true });
 window.calls = [];
 window.pal = {
   plugins: { list: async () => ({ plugins: [], errors: [] }), onUiChanged: () => () => {} },
@@ -61,7 +63,7 @@ createRoot(document.getElementById("root")).render(<App />);
   write: false,
   outdir: "connector-settings-test",
   jsx: "automatic",
-  loader: { ".woff2": "dataurl", ".ttf": "dataurl" },
+  loader: { ".woff2": "dataurl", ".ttf": "dataurl", ".png": "dataurl" },
   alias: {
     react: resolve("../../node_modules/react"),
     "react-dom": resolve("../../node_modules/react-dom"),
@@ -106,9 +108,105 @@ try {
   await expect(
     page.getByRole("heading", { name: "连接器", exact: true }),
   ).toBeVisible();
+  const images = resolve("artifacts/connector-settings");
+  await mkdir(images, { recursive: true });
+  const visualChecks = [];
+  const capture = async (name) => {
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => window.setTheme(theme), theme);
+      await expect(page.locator(".mu-scope").first()).toHaveAttribute(
+        "data-theme",
+        theme,
+      );
+      await page.screenshot({
+        path: resolve(images, `${name}-${theme}.png`),
+        fullPage: true,
+        animations: "disabled",
+      });
+      const metrics = await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d");
+        const rgba = (color) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data];
+        };
+        const luminance = (c) =>
+          c
+            .slice(0, 3)
+            .map((v) => v / 255)
+            .map((v) =>
+              v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+            )
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const ratios = [
+          ...document.querySelectorAll(
+            ".connector-card .mu-card-description,.connector-group-heading h2,.connector-status,.connector-guide p,.connector-form .mu-form-item-copy small,.connector-settings .mu-form-item-copy strong,.connector-secret-note,.connector-settings button.mu-button:not(:disabled),.connector-tabs .mu-tabs-trigger",
+          ),
+        ]
+          .filter(
+            (el) => el.getBoundingClientRect().width && el.textContent.trim(),
+          )
+          .map((el) => {
+            const backgrounds = [];
+            for (let p = el; p; p = p.parentElement)
+              backgrounds.push(rgba(getComputedStyle(p).backgroundColor));
+            let bg = [255, 255, 255, 255];
+            for (const next of backgrounds.reverse())
+              bg = next
+                .slice(0, 3)
+                .map(
+                  (v, i) => (v * next[3]) / 255 + bg[i] * (1 - next[3] / 255),
+                )
+                .concat(255);
+            const fg = rgba(getComputedStyle(el).color);
+            const composed = fg
+              .slice(0, 3)
+              .map((v, i) => (v * fg[3]) / 255 + bg[i] * (1 - fg[3] / 255))
+              .concat(255);
+            const a = luminance(bg),
+              b = luminance(composed);
+            return {
+              text: el.textContent.trim().slice(0, 36),
+              ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+            };
+          });
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          minimumTextContrast: Math.min(...ratios.map((item) => item.ratio)),
+          ratios,
+          loadedBrandIcons: [
+            ...document.querySelectorAll(".connector-logo img"),
+          ].every((img) => img.complete && img.naturalWidth > 0),
+        };
+      });
+      expect(metrics.overflow).toBe(false);
+      expect(metrics.loadedBrandIcons).toBe(true);
+      if (metrics.minimumTextContrast < 4.5)
+        console.error(
+          name,
+          theme,
+          metrics.ratios.filter((item) => item.ratio < 4.5),
+        );
+      expect(metrics.minimumTextContrast).toBeGreaterThanOrEqual(4.5);
+      visualChecks.push({
+        name,
+        theme,
+        width: page.viewportSize().width,
+        ...metrics,
+      });
+    }
+    await page.evaluate(() => window.setTheme("light"));
+  };
+  await capture("added");
   await page.getByRole("tab", { name: /连接器目录/ }).click();
+  await expect(page.locator(".connector-logo img")).toHaveCount(5);
+  await capture("catalog");
   const docs = page.locator("article").filter({ hasText: "腾讯文档" });
   await docs.getByRole("button", { name: "添加", exact: true }).click();
+  await capture("token-setup");
   await page.getByLabel("连接名称", { exact: true }).fill("团队文档");
   await page.getByLabel("Token", { exact: true }).fill("synthetic-ui-secret");
   await page.getByRole("button", { name: "添加连接", exact: true }).click();
@@ -117,6 +215,7 @@ try {
   ).toBeVisible();
   await expect(page.getByLabel("Token", { exact: true })).toHaveValue("");
   await expect(page.getByPlaceholder("已保存，留空保持原值")).toBeVisible();
+  await capture("connection-detail");
   await page.getByRole("button", { name: "连接并检查工具" }).click();
   await expect(page.getByText("search_docs", { exact: true })).toBeVisible();
   expect(
@@ -142,6 +241,7 @@ try {
     .filter({ hasText: "Notion" })
     .getByRole("button", { name: "添加", exact: true })
     .click();
+  await capture("oauth-setup");
   await page.getByRole("button", { name: "添加连接", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "登录授权", exact: true }),
@@ -167,6 +267,38 @@ try {
   await expect(
     page.getByRole("heading", { name: "添加自定义连接器", exact: true }),
   ).toBeVisible();
+  await capture("custom-http");
+  expect(
+    await page
+      .locator(".connector-custom-form")
+      .evaluate(
+        (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+      ),
+  ).toBe(2);
+  await page.getByRole("button", { name: "导入 JSON", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await capture("custom-import");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "取消", exact: true })
+    .click();
+  await page.getByRole("combobox", { name: "连接方式", exact: true }).click();
+  await page.getByRole("option", { name: "stdio", exact: true }).click();
+  await capture("custom-stdio");
+  await page.setViewportSize({ width: 560, height: 900 });
+  await capture("custom-narrow");
+  expect(
+    await page
+      .locator(".connector-custom-form")
+      .evaluate(
+        (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+      ),
+  ).toBe(1);
+  await page.setViewportSize({ width: 1160, height: 900 });
+  await page.getByRole("combobox", { name: "连接方式", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Streamable HTTP", exact: true })
+    .click();
   await page.getByLabel("服务名称", { exact: true }).fill("Custom MCP");
   await page.getByLabel("URL", { exact: true }).fill("https://example.com/mcp");
   await page.getByRole("button", { name: "保存配置", exact: true }).click();
@@ -176,29 +308,21 @@ try {
     ),
   ).toBe(true);
   await page.getByRole("tab", { name: /连接器目录/ }).click();
-  const images = resolve("artifacts/connector-settings");
-  await mkdir(images, { recursive: true });
-  await page.screenshot({
-    path: resolve(images, "catalog-light.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.evaluate(() => window.setTheme("dark"));
-  await expect(page.locator(".mu-scope").first()).toHaveAttribute(
-    "data-theme",
-    "dark",
-  );
-  await page.screenshot({
-    path: resolve(images, "catalog-dark.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
   await page.getByRole("textbox", { name: "搜索连接器" }).fill("Notion");
   await expect(page.locator("article")).toHaveCount(1);
   await page
     .getByRole("textbox", { name: "搜索连接器" })
     .fill("missing-service");
   await expect(page.getByText("没有匹配的连接器。")).toBeVisible();
+  await page.getByRole("button", { name: "清除搜索", exact: true }).click();
+  await page.setViewportSize({ width: 560, height: 900 });
+  await capture("catalog-narrow");
+  await page.getByRole("button", { name: "腾讯文档", exact: true }).click();
+  await capture("token-narrow");
+  await writeFile(
+    resolve(images, "visual-review.json"),
+    JSON.stringify(visualChecks, null, 2),
+  );
   expect(errors).toEqual([]);
   console.log(
     "Connector UI passed: catalog, account creation, secret retention, scoped connect, OAuth cancellation, native group, custom MCP, search, light/dark rendering.",

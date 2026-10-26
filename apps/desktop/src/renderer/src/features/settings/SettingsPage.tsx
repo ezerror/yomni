@@ -278,7 +278,7 @@ export function SettingsPage({
                   section === "models" ||
                   section === "connectors" ||
                   section === "accounts"
-                ? "settings-content settings-content-ui"
+                ? `settings-content settings-content-ui${section === "connectors" ? " connector-settings-content" : ""}`
                 : "settings-content"
           }
         >

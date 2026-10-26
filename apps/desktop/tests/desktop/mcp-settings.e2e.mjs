@@ -43,7 +43,7 @@ createRoot(document.getElementById("root")).render(<App />);
   write: false,
   outdir: "mcp-settings-test",
   jsx: "automatic",
-  loader: { ".woff2": "dataurl", ".ttf": "dataurl" },
+  loader: { ".woff2": "dataurl", ".ttf": "dataurl", ".png": "dataurl" },
   alias: {
     react: resolve("../../node_modules/react"),
     "react-dom": resolve("../../node_modules/react-dom"),
