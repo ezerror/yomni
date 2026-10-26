@@ -192,14 +192,24 @@
   overflow: hidden;
 }
 .connector-logo-brand {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgb(18 23 32 / 8%);
+  background: transparent;
 }
 .connector-settings .connector-logo img {
   display: block;
   width: 36px;
   height: 36px;
   object-fit: contain;
+  border-radius: 24%;
+}
+/* Remove the source images' white matte without changing colored brand marks. */
+.connector-logo[data-brand="builtin:deepwiki"] img,
+.connector-logo[data-brand="builtin:notion"] img {
+  mix-blend-mode: multiply;
+}
+.mu-scope[data-theme="dark"] .connector-logo[data-brand="builtin:deepwiki"] img,
+.mu-scope[data-theme="dark"] .connector-logo[data-brand="builtin:notion"] img {
+  filter: invert(1);
+  mix-blend-mode: screen;
 }
 .connector-logo-large {
   width: 64px;
