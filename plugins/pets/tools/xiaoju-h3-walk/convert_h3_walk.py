@@ -24,12 +24,14 @@ def remove_background(rgb: np.ndarray) -> Image.Image:
     )
     background = np.median(corners, axis=0)
     distance = np.max(np.abs(pixels - background), axis=2)
-    alpha = np.clip((distance - 5) / 17, 0, 1)
-    labels, count = ndimage.label(distance > 16)
+    alpha = np.clip((distance - 4) / 13, 0, 1)
+    labels, count = ndimage.label(distance > 12)
     sizes = np.bincount(labels.ravel())
-    keep = np.zeros(count + 1, dtype=bool)
-    keep[1:] = sizes[1:] >= 12
-    alpha *= ndimage.binary_dilation(keep[labels], iterations=3)
+    if count:
+        largest = labels == (1 + np.argmax(sizes[1:]))
+        silhouette = ndimage.binary_fill_holes(ndimage.binary_closing(largest, iterations=3))
+        alpha = np.maximum(alpha, ndimage.binary_erosion(silhouette, iterations=2).astype(float))
+        alpha *= ndimage.binary_dilation(silhouette, iterations=3)
     alpha = ndimage.gaussian_filter(alpha, sigma=0.35)
     foreground = np.clip(
         (pixels - background * (1 - alpha[..., None])) / np.maximum(alpha[..., None], 0.08),
