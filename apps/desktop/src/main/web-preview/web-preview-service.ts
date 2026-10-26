@@ -549,8 +549,6 @@ export class WebPreviewService {
     return this.active(owner) ?? this.select(this.create(owner));
   }
   private create(owner: PageContainer): Preview {
-    if (this.pages(owner).length >= 6)
-      throw new Error("Browser page limit reached (6)");
     // Persistent sessions are explicit and owner-scoped; other surfaces remain ephemeral.
     const isolated = session.fromPartition(
       owner.persistentSession

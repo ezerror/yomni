@@ -119,8 +119,6 @@ export class PageAutomation<
     if (command.type === "list") return Promise.all(entries.map(info));
     if (command.type === "create") {
       const initialUrl = command.url ? webUrl(command.url) : "";
-      if (entries.length >= 6)
-        throw new Error("Browser page limit reached (6)");
       const internal = this.pages?.create(await owners(), command);
       if (internal) return info(internal);
       await this.surfaces.openPage(
