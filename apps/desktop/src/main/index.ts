@@ -101,6 +101,9 @@ import { SessionEventJournal } from "@anypal/agent-host";
 import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
 import { McpOAuth } from "./mcp/mcp-oauth";
 import { McpService } from "./mcp/mcp-service";
+import { ConnectorService } from "./connectors/connector-service";
+import { ConnectorStore } from "./connectors/connector-store";
+import { registerConnectorIpc } from "./ipc/register-connector-ipc";
 import { ApprovalService } from "./tools/approval-service";
 import { ApprovalModeStore } from "./tools/approval-mode";
 import { registerToolIpc } from "./ipc/register-tool-ipc";
@@ -819,9 +822,25 @@ app.whenReady().then(async () => {
       shell.openExternal(url),
     ),
   );
+  const connectors = new ConnectorService(
+    new ConnectorStore(join(dataPath, "connectors.json"), credentialCodec),
+    mcp,
+    plugins.config,
+    registry,
+    {
+      sources: () => plugins.packageCandidates(),
+      source: (id) => plugins.contributionSource(id),
+      available: (id, scope) => plugins.contributionAvailable(id, scope),
+    },
+  );
+  await connectors.initialize();
+  registerConnectorIpc(connectors);
   plugins.configurationReady = () => mcp.refreshConfiguration();
-  connections.mcpServers = async () =>
-    (await mcp.list()).filter((server) => server.enabled);
+  connections.mcpServers = (context) =>
+    connectors.runtimeMcpServers({
+      projectId: context.projectId ?? null,
+      sessionId: context.sessionId,
+    });
   // Restore saved connections without delaying the first window on unavailable servers.
   void mcp
     .initialize()

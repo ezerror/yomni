@@ -162,6 +162,7 @@ export type {
 } from "@anypal/contracts";
 
 export { declaredTools, declaredTool } from "./declared";
+export type { ConnectorDefinition, ConnectorField } from "@anypal/contracts";
 export { readTarget } from "./paths";
 export { webUrl } from "./net";
 export { abortable } from "./abort";

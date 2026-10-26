@@ -142,6 +142,27 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  contributionSource(id: string) {
+    const source = this.sources.get(id);
+    return source
+      ? { manifest: source.manifest, granted: this.isGranted(id, source) }
+      : undefined;
+  }
+  /** Host contribution domains share the plugin's actual activation and scope checks. */
+  contributionAvailable(
+    id: string,
+    scope: import("@anypal/contracts").ConfigurationScope,
+  ) {
+    return this.toolRegistry.withContext(
+      {
+        ...(scope.projectId ? { projectId: scope.projectId } : {}),
+        sessionId: scope.sessionId ?? "settings",
+        runId: "settings",
+        signal: new AbortController().signal,
+      },
+      () => this.runtime.available(id, scope.projectId ?? undefined),
+    );
+  }
   private fileCommands?: FileCommandService;
   private readonly hostCommandDisposers: (() => void)[] = [];
   private providerDelegations?: ProviderDelegationService;

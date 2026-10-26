@@ -12,10 +12,12 @@ export function ToolOverrides({
   owner,
   scope,
   disabled,
+  toolIds,
 }: {
   owner: string;
   scope: ConfigurationScope;
   disabled: boolean;
+  toolIds?: readonly string[];
 }) {
   const { t, i18n } = useTranslation("core");
   const [snapshot, setSnapshot] = useState<ToolSettingsSnapshot>();
@@ -37,7 +39,12 @@ export function ToolOverrides({
       alive = false;
     };
   }, [owner, scope.projectId, scope.sessionId]);
-  const tools = snapshot?.tools.filter((tool) => tool.owner === owner) ?? [];
+  const tools =
+    snapshot?.tools.filter(
+      (tool) =>
+        tool.owner === owner &&
+        (!toolIds || toolIds.includes(tool.definition.id)),
+    ) ?? [];
   if (!tools.length) return null;
   const change = async (id: string, enabled: boolean | null) => {
     if (busy) return;

@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly connectors: import("./connectors").ConnectorsApi;
   readonly executors: {
     list(
       projectId: string,

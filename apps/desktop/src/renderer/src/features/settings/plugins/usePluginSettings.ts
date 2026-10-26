@@ -2,11 +2,7 @@ import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata } from "@anypal/contracts";
-import type {
-  DesktopApi,
-  TranslationContribution,
-  McpServerStatus,
-} from "@anypal/contracts";
+import type { DesktopApi, TranslationContribution } from "@anypal/contracts";
 import { i18n } from "../../../i18n";
 
 export function usePluginSettings(
@@ -15,7 +11,6 @@ export function usePluginSettings(
   scope: "global" | "project" = "project",
 ) {
   const { i18n: language } = useTranslation();
-  const [mcp, setMcp] = useState<readonly McpServerStatus[]>([]);
   const [snapshot, setSnapshot] = useState<
     Awaited<ReturnType<DesktopApi["plugins"]["list"]>>
   >({ plugins: [], errors: [] });
@@ -29,22 +24,17 @@ export function usePluginSettings(
   const refresh = useCallback(
     async (rescan = false) => {
       const version = ++revision.current;
-      const [value, resources, servers] = await Promise.all([
+      const [value, resources] = await Promise.all([
         readPluginCatalog(
           scope === "global" ? null : projectId,
           scope === "global" ? undefined : sessionId,
           { refresh: rescan },
         ),
         window.pal.plugins.translations(projectId),
-        window.pal.mcp.list({
-          projectId: scope === "global" ? null : projectId,
-          ...(sessionId ? { sessionId } : {}),
-        }),
       ]);
       if (version !== revision.current) return;
       setSnapshot(value);
       setTranslations(resources);
-      setMcp(servers);
     },
     [projectId, sessionId, scope],
   );
@@ -108,7 +98,6 @@ export function usePluginSettings(
   );
   return {
     snapshot: localized,
-    mcp,
     busy,
     errorCause,
     clearError,

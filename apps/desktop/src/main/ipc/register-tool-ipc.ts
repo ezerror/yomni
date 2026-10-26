@@ -41,7 +41,7 @@ export function registerToolIpc(
     );
   });
   ipcMain.handle("mcp:list", (_event, scope: unknown) =>
-    mcp.list(scopeSchema.optional().parse(scope)),
+    mcp.listCustom(scopeSchema.optional().parse(scope)),
   );
   ipcMain.handle("mcp:save", (_event, input: unknown) => {
     const value = configSchema.parse(input);

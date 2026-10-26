@@ -119,6 +119,26 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it("resolves connector servers using the current run's scope", async () => {
+    const rpc = new AcpFixture();
+    let received: unknown;
+    const input = { ...request(), projectId: "scope-project" };
+    const runtime = new AcpRuntime(
+      () => rpc,
+      {
+        load: async () => undefined,
+        save: async () => {},
+        approve: async () => true,
+        mcpServers: async (context) => {
+          received = context;
+          return [];
+        },
+      },
+      selection,
+    );
+    await collect(runtime, input);
+    expect(received).toBe(input);
+  });
   it("resumes without displaying replay, selects model, persists completion", async () => {
     const rpc = new AcpFixture();
     const { runtime, saved } = setup(rpc, {

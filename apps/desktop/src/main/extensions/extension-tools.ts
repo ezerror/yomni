@@ -248,7 +248,7 @@ export class ExtensionTools {
               (input.includeDisabled ||
                 (item.enabled && item.state === "active")),
           ),
-        mcp: await this.mcp.list({
+        mcp: await this.mcp.listForTools({
           projectId: context.projectId ?? null,
           sessionId: context.sessionId,
         }),
@@ -261,7 +261,7 @@ export class ExtensionTools {
         sessionId: context.sessionId,
       };
       await this.mcp.connect(input.serverId, scope);
-      return (await this.mcp.list(scope)).find(
+      return (await this.mcp.listForTools(scope)).find(
         (item) => item.id === input.serverId,
       );
     }
@@ -327,7 +327,7 @@ export class ExtensionTools {
       context.signal.throwIfAborted();
       this.plan(planId);
       const config = this.mcpPlans.get(planId)!;
-      const existing = (await this.mcp.list()).find((item) =>
+      const existing = (await this.mcp.listCustom()).find((item) =>
         (
           [
             "name",
@@ -365,7 +365,7 @@ export class ExtensionTools {
       return {
         status: existing ? "already_installed" : "installed",
         server: (
-          await this.mcp.list({
+          await this.mcp.listForTools({
             projectId:
               selectedScope === "project" ? (context.projectId ?? null) : null,
             sessionId: context.sessionId,

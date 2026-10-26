@@ -1,0 +1,124 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
+
+const data = await mkdtemp(join(tmpdir(), "pal-connector-host-"));
+const plugins = join(data, "empty-plugins");
+const output = resolve("artifacts/connector-settings/host");
+await mkdir(plugins);
+await mkdir(output, { recursive: true });
+const server = createServer(async (req, res) => {
+  if (req.method !== "POST") return void res.writeHead(405).end();
+  let body = "";
+  for await (const part of req) body += part;
+  const request = JSON.parse(body);
+  if (request.id === undefined) return void res.writeHead(202).end();
+  const result =
+    request.method === "initialize"
+      ? {
+          protocolVersion: "2025-03-26",
+          capabilities: { tools: {} },
+          serverInfo: { name: "connector-fixture", version: "1" },
+        }
+      : request.method === "tools/list"
+        ? {
+            tools: [
+              { name: "search_fixture", inputSchema: { type: "object" } },
+            ],
+          }
+        : { content: [{ type: "text", text: "fixture result" }] };
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }));
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const env = {
+  ...process.env,
+  PAL_TEST_DATA: data,
+  PAL_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+delete env.ELECTRON_RUN_AS_NODE;
+let app;
+try {
+  app = await electron.launch({
+    args: [resolve("tests/desktop/bootstrap.mjs")],
+    env,
+  });
+  const page = await setupAdministrator(app, await accountPage(app), {
+    username: "connector-test",
+    password: "Connector-fixture-2026",
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^设置/ }).click();
+  await page
+    .locator(".settings-nav")
+    .getByRole("button", { name: "连接器", exact: true })
+    .click();
+  await page.getByRole("tab", { name: /连接器目录/ }).click();
+  await expect(page.locator(".connector-settings article")).toHaveCount(5);
+  await page
+    .locator(".connector-settings article")
+    .filter({ hasText: "腾讯文档" })
+    .getByRole("button", { name: "添加", exact: true })
+    .click();
+  await page.getByLabel("连接名称", { exact: true }).fill("Electron docs");
+  await page
+    .getByLabel("Token", { exact: true })
+    .fill("electron-only-fixture-token");
+  await page.getByRole("button", { name: "添加连接", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "保存", exact: true }),
+  ).toBeEnabled();
+  await expect(page.getByLabel("Token", { exact: true })).toHaveValue("");
+  const accounts = await page.evaluate(() => window.pal.connectors.list());
+  expect(accounts).toHaveLength(1);
+  expect(JSON.stringify(accounts)).not.toContain("electron-only-fixture-token");
+  expect(await page.evaluate(() => window.pal.mcp.list())).toEqual([]);
+  expect(await readFile(join(data, "connectors.json"), "utf8")).not.toContain(
+    "electron-only-fixture-token",
+  );
+  await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+  await page
+    .getByRole("button", { name: "添加自定义连接器", exact: true })
+    .click();
+  await page.getByLabel("服务名称", { exact: true }).fill("Local MCP fixture");
+  await page
+    .getByLabel("URL", { exact: true })
+    .fill(`http://127.0.0.1:${server.address().port}/mcp`);
+  await page.getByRole("button", { name: "保存配置", exact: true }).click();
+  const row = page
+    .locator(".connector-settings article")
+    .filter({ hasText: "Local MCP fixture" });
+  await expect(row).toBeVisible();
+  await row.getByRole("switch").click();
+  await expect(row).toContainText("已连接");
+  const connected = await page.evaluate(() =>
+    window.pal.connectors.list({ projectId: null }),
+  );
+  expect(
+    connected.find((item) => item.name === "Local MCP fixture"),
+  ).toMatchObject({
+    source: { kind: "custom" },
+    state: "connected",
+    tools: ["search_fixture"],
+  });
+  await page.getByRole("tab", { name: /连接器目录/ }).click();
+  await page.screenshot({
+    path: join(output, "catalog.png"),
+    animations: "disabled",
+  });
+  expect(errors).toEqual([]);
+  console.log(
+    "Connector Electron passed: independent settings entry, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",
+  );
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
+}

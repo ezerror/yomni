@@ -21,14 +21,17 @@ export function McpDetail({
   busy,
   onBack,
   perform,
+  connectorMode = false,
 }: {
-  item?: McpServerStatus;
+  item?: McpServerStatus | undefined;
   scope: ConfigurationScope;
   busy: boolean;
   onBack(): void;
   perform(action: () => Promise<void>): Promise<void>;
+  connectorMode?: boolean;
 }): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
   const [name, setName] = useState(item?.name ?? "");
   const [url, setUrl] = useState(item?.url ?? "");
   const [transport, setTransport] = useState(
@@ -69,8 +72,21 @@ export function McpDetail({
       <ExtensionIcon kind="mcp" large />
       <header className="extension-detail-heading">
         <div>
-          <h1>{item?.name ?? t("extensions.addMcp")}</h1>
-          <p>{t("extensions.mcpScope")}</p>
+          <h1>
+            {item?.name ??
+              (connectorMode
+                ? zh
+                  ? "添加自定义连接器"
+                  : "Add custom connector"
+                : t("extensions.addMcp"))}
+          </h1>
+          <p>
+            {connectorMode
+              ? zh
+                ? "通过 MCP 地址或本地命令接入服务。连接配置全局保存，启用范围可单独设置。"
+                : "Connect through an MCP URL or local command. Configuration is global; availability is scoped."
+              : t("extensions.mcpScope")}
+          </p>
         </div>
         {item && (
           <Switch
@@ -92,9 +108,7 @@ export function McpDetail({
           variant="quiet"
           disabled={busy || item.projectOverride == null}
           onClick={() =>
-            void perform(() =>
-              window.pal.mcp.setEnabled(item.id, null, scope),
-            )
+            void perform(() => window.pal.mcp.setEnabled(item.id, null, scope))
           }
         >
           {t("plugins.inherit")}

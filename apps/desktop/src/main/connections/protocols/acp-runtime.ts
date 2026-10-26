@@ -83,7 +83,7 @@ export class AcpRuntime implements AgentRuntime {
         cwd: physicalPath(request.workspacePath) ?? process.cwd(),
         mcpServers: acpMcpServers(
           handshake,
-          (await this.ports.mcpServers?.()) ?? [],
+          (await this.ports.mcpServers?.(request)) ?? [],
           physicalPath(request.workspacePath) ?? process.cwd(),
         ),
       };
@@ -147,8 +147,7 @@ export class AcpRuntime implements AgentRuntime {
           30 * 60_000,
         )
         .then(
-          (result) =>
-            queue.push({ method: "pal/completed", params: result }),
+          (result) => queue.push({ method: "pal/completed", params: result }),
           (error) => queue.fail(error),
         );
       while (true) {

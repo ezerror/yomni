@@ -1,0 +1,47 @@
+.connector-settings {
+  max-width: 1040px;
+}
+.connector-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.connector-heading-copy {
+  flex: 1;
+  min-width: 0;
+}
+.connector-heading-copy h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.connector-detail .extension-form {
+  max-width: 560px;
+}
+.connector-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.connector-tools h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.connector-tools ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.connector-tools p {
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.connector-settings .mu-collection-toolbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .connector-settings .extension-detail-heading {
+    flex-wrap: wrap;
+  }
+}

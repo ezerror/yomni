@@ -45,6 +45,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelProfile } from "@anypal/contracts";
 
 import { ModelSettingsPage } from "./models/ModelSettingsPage";
+import { ConnectorSettingsPage } from "./connectors/ConnectorSettingsPage";
 
 import { GeneralSettings } from "./GeneralSettings";
 import { AccountSettings } from "../accounts/AccountSettings";
@@ -60,6 +61,7 @@ export type SettingsSection =
   | "models"
   | "notifications"
   | "accounts"
+  | "connectors"
   | `plugin:${string}`;
 
 interface Props {
@@ -234,6 +236,13 @@ export function SettingsPage({
         >
           {t("settings.api")}
         </AnimatedSidebarItem>
+        <AnimatedSidebarItem
+          icon={<Plug size={18} />}
+          active={section === "connectors"}
+          onClick={() => onSectionChange("connectors")}
+        >
+          {zh ? "连接器" : "Connectors"}
+        </AnimatedSidebarItem>
         {pages.map(pluginItem)}
         <AnimatedSidebarItem
           icon={<Users size={18} />}
@@ -267,6 +276,7 @@ export function SettingsPage({
               : section === "general" ||
                   section === "theme" ||
                   section === "models" ||
+                  section === "connectors" ||
                   section === "accounts"
                 ? "settings-content settings-content-ui"
                 : "settings-content"
@@ -321,6 +331,11 @@ export function SettingsPage({
             error ? (
               <p role="alert">{error}</p>
             ) : null
+          ) : section === "connectors" ? (
+            <ConnectorSettingsPage
+              projectId={projectId}
+              sessionId={sessionId}
+            />
           ) : section === "accounts" ? (
             <AccountSettings />
           ) : section === "notifications" ? (
@@ -333,7 +348,6 @@ export function SettingsPage({
           ) : section === "models" ? (
             <ModelSettingsPage
               profiles={profiles}
-
               onChanged={onProfilesChanged}
             />
           ) : (
