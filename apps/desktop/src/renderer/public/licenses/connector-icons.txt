@@ -1,6 +1,9 @@
-Connector brand asset attribution
+Connector catalog and brand asset attribution
 
-notion.png, tencent-docs.png, tencent-meeting.png, yuque.png:
+Catalog metadata and the following assets reference TencentCloud/Octop:
+notion.png, tencent-docs.png, tencent-meeting.png, yuque.png,
+tencent-lexiang.png, tencent-weiyun.png, didi.svg, tencent-ardot.png,
+youdao-note.png, openalex.svg, dida365.png, dify.svg:
 Copied without modification from TencentCloud/Octop, commit
 890111b7879665840414ca28ab168b05b0db0921,
 dashboard/src/assets/connectors/ (yuque-mcp.png is named yuque.png locally).

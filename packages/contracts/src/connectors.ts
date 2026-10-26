@@ -11,7 +11,7 @@ export interface ConnectorField {
   readonly secret?: boolean;
   readonly required?: boolean;
   readonly target: {
-    readonly type: "header" | "env";
+    readonly type: "header" | "env" | "query" | "url";
     readonly name: string;
     readonly prefix?: string;
   };

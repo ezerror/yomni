@@ -54,7 +54,7 @@ export const connectorDefinitionSchema = z
             required: z.boolean().optional(),
             target: z
               .object({
-                type: z.enum(["header", "env"]),
+                type: z.enum(["header", "env", "query", "url"]),
                 name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,199}$/),
                 prefix: z
                   .string()
@@ -111,7 +111,9 @@ export const connectorDefinitionSchema = z
         message: "Invalid connector transport configuration",
       });
     if (
-      fields.some((field) => field.target.type !== (stdio ? "env" : "header"))
+      fields.some((field) =>
+        stdio ? field.target.type !== "env" : field.target.type === "env",
+      )
     )
       ctx.addIssue({
         code: "custom",
@@ -120,7 +122,9 @@ export const connectorDefinitionSchema = z
     if (
       config.oauth &&
       (fields.some(
-        (field) => field.target.name.toLowerCase() === "authorization",
+        (field) =>
+          field.target.type === "header" &&
+          field.target.name.toLowerCase() === "authorization",
       ) ||
         Object.keys(config.headers ?? {}).some(
           (key) => key.toLowerCase() === "authorization",

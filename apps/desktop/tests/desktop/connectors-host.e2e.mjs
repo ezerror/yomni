@@ -75,7 +75,7 @@ try {
   ).toBeVisible();
   await page.locator('[data-workbench-id="connectors"]').click();
   await page.getByRole("tab", { name: /连接器目录/ }).click();
-  await expect(page.locator(".connector-settings article")).toHaveCount(5);
+  await expect(page.locator(".connector-settings article")).toHaveCount(13);
   await page
     .locator(".connector-settings article")
     .filter({ hasText: "腾讯文档" })
@@ -157,7 +157,7 @@ try {
       "data-theme",
       mode,
     );
-    await expect(page.locator(".connector-settings article")).toHaveCount(5);
+    await expect(page.locator(".connector-settings article")).toHaveCount(13);
     expect(
       await page
         .locator(".connector-logo img")

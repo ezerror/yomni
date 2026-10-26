@@ -23,6 +23,7 @@ import { ConnectorStatus } from "./ConnectorStatus";
 export function ConnectorDetail({
   definition,
   instance,
+  displayName,
   scope,
   busy,
   perform,
@@ -31,6 +32,7 @@ export function ConnectorDetail({
 }: {
   definition?: ConnectorCatalogEntry | undefined;
   instance?: ConnectorInstance | undefined;
+  displayName?: string | undefined;
   scope: ConfigurationScope;
   busy: boolean;
   perform(action: () => Promise<void>): Promise<void>;
@@ -84,7 +86,7 @@ export function ConnectorDetail({
           <h2>
             {native
               ? (entry?.name ?? instance?.name)
-              : (instance?.name ?? entry?.name)}
+              : (displayName ?? instance?.name ?? entry?.name)}
           </h2>
           <p>{entry?.description ?? instance?.description}</p>
           <div className="connector-hero-meta">

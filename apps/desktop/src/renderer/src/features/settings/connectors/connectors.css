@@ -199,11 +199,15 @@
 }
 /* Remove the source images' white matte without changing colored brand marks. */
 .connector-logo[data-brand="builtin:deepwiki"] img,
-.connector-logo[data-brand="builtin:notion"] img {
+.connector-logo[data-brand="builtin:notion"] img,
+.connector-logo[data-brand="builtin:openalex"] img {
   mix-blend-mode: multiply;
 }
 .mu-scope[data-theme="dark"] .connector-logo[data-brand="builtin:deepwiki"] img,
-.mu-scope[data-theme="dark"] .connector-logo[data-brand="builtin:notion"] img {
+.mu-scope[data-theme="dark"] .connector-logo[data-brand="builtin:notion"] img,
+.mu-scope[data-theme="dark"]
+  .connector-logo[data-brand="builtin:openalex"]
+  img {
   filter: invert(1);
   mix-blend-mode: screen;
 }

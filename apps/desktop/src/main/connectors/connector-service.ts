@@ -188,6 +188,13 @@ export class ConnectorService {
           "请填写连接器所需的凭据。",
           false,
         );
+    for (const field of fields)
+      if (field.target.type === "url" && values[field.id])
+        validateMcpConfig({
+          name: "Connector",
+          transport: "http",
+          url: values[field.id],
+        });
     return Object.fromEntries(
       fields.flatMap((field) =>
         values[field.id] ? [[field.id, values[field.id]!]] : [],
@@ -204,8 +211,23 @@ export class ConnectorService {
     const headers = { ...config.headers },
       env = { ...config.env };
     const values = this.store.values(record);
+    // URL replacement precedes query binding, independent of field declaration order.
+    for (const field of definition.fields ?? []) {
+      if (field.target.type === "url" && values[field.id])
+        Object.assign(config, { url: values[field.id] });
+    }
     for (const field of definition.fields ?? []) {
       if (!values[field.id]) continue;
+      if (field.target.type === "url") continue;
+      if (field.target.type === "query") {
+        const url = new URL(config.url!);
+        url.searchParams.set(
+          field.target.name,
+          (field.target.prefix ?? "") + values[field.id],
+        );
+        Object.assign(config, { url: url.href });
+        continue;
+      }
       const target = field.target.type === "header" ? headers : env;
       target[field.target.name] =
         (field.target.prefix ?? "") + values[field.id];
@@ -359,10 +381,20 @@ export class ConnectorService {
       const definition = this.definition(input.definitionId);
       if (definition.connection.type !== "mcp")
         throw new Error("Native connectors are supplied by their plugin");
+      const existingNames = new Set(
+        this.store
+          .list()
+          .filter((row) => row.definitionId === definition.id)
+          .map((row) => row.name),
+      );
+      const requestedName = input.name.trim();
+      let name = requestedName;
+      for (let number = 2; existingNames.has(name); number++)
+        name = `${requestedName.slice(0, 190)} (${number})`;
       const record = {
         id: `connector:${randomUUID()}`,
         definitionId: definition.id,
-        name: input.name.trim(),
+        name,
         source: definition.source,
       };
       await this.store.save(

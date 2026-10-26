@@ -12,6 +12,8 @@ import {
   type PluginManifest,
   type ConfigurationScope,
 } from "@anypal/contracts";
+import { builtinConnectors } from "../src/main/connectors/connector-catalog";
+import { connectorInstanceLabels } from "../src/renderer/src/features/settings/connectors/instance-names";
 import { ConnectorService } from "../src/main/connectors/connector-service";
 import { ConnectorStore } from "../src/main/connectors/connector-store";
 import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";
@@ -445,4 +447,155 @@ it("validates plugin connector ownership, transport permissions, field bindings 
     }),
   ).toContain("Unsupported host capability: pal.plugin.connectors@1");
   expect(samePluginApproval(plugin(), withConnector)).toBe(false);
+});
+
+it("provides every Octop direct HTTP/SSE/stdio preset with consistent field bindings", async () => {
+  expect(builtinConnectors).toHaveLength(13);
+  expect(new Set(builtinConnectors.map((row) => row.id)).size).toBe(13);
+  const f = await fixture();
+  try {
+    for (const definition of builtinConnectors) {
+      const values = Object.fromEntries(
+        (definition.fields ?? []).map((field) => [
+          field.id,
+          field.target.type === "url"
+            ? "https://dify.example/mcp/server/code/mcp"
+            : "fixture-value",
+        ]),
+      );
+      await f.connectors.create({
+        definitionId: "builtin:" + definition.id,
+        name: definition.name,
+        values,
+      });
+    }
+    const configs = await f.mcp.list();
+    expect(configs).toHaveLength(13);
+    expect(configs.find((row) => row.name === "Yuque")?.env).toMatchObject({
+      YUQUE_TOKEN: "fixture-value",
+      YUQUE_HOST: "fixture-value",
+    });
+    expect(configs.find((row) => row.name === "DiDi")?.url).toContain(
+      "key=fixture-value",
+    );
+    expect(
+      configs.find((row) => row.name === "Tencent Lexiang")?.url,
+    ).toContain("company_from=fixture-value");
+    expect(
+      configs.find((row) => row.name === "Tencent Weiyun")?.headers,
+    ).toMatchObject({ WyHeader: "mcp_token=fixture-value" });
+    expect(configs.find((row) => row.name === "Youdao Note")?.transport).toBe(
+      "sse",
+    );
+    expect(configs.find((row) => row.name === "Dify")?.url).toBe(
+      "https://dify.example/mcp/server/code/mcp",
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+it("binds dynamic URLs before encoded query fields and preserves headers through real MCP discovery", async () => {
+  const remoteServer = await remote();
+  const manifest = plugin({
+    connectors: [
+      {
+        id: "dynamic",
+        name: "Dynamic",
+        description: "",
+        connection: {
+          type: "mcp",
+          config: {
+            transport: "http",
+            url: "https://example.invalid/mcp?preset=meta",
+          },
+        },
+        fields: [
+          {
+            id: "key",
+            title: "Key",
+            secret: true,
+            target: { type: "query", name: "key" },
+          },
+          {
+            id: "endpoint",
+            title: "URL",
+            secret: true,
+            target: { type: "url", name: "url" },
+          },
+          {
+            id: "token",
+            title: "Token",
+            secret: true,
+            target: {
+              type: "header",
+              name: "Authorization",
+              prefix: "Bearer ",
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const f = await fixture([manifest]);
+  try {
+    const id = await f.connectors.create({
+      definitionId: manifest.id + ":dynamic",
+      name: "Dynamic",
+      values: {
+        key: "key+value&中文",
+        endpoint: remoteServer.url + "?preset=meta",
+        token: "fixture-private-token",
+      },
+    });
+    const config = (await f.mcp.list()).find((row) => row.id === id)!;
+    expect(new URL(config.url!).searchParams.get("key")).toBe("key+value&中文");
+    expect(new URL(config.url!).searchParams.get("preset")).toBe("meta");
+    await f.connectors.connect(id);
+    expect(
+      (await f.connectors.list()).find((row) => row.id === id)?.tools,
+    ).toEqual(["search"]);
+    expect(remoteServer.authorization).toContain(
+      "Bearer fixture-private-token",
+    );
+    expect(JSON.stringify(await f.connectors.list())).not.toContain(
+      "fixture-private-token",
+    );
+    await expect(
+      f.connectors.create({
+        definitionId: "builtin:dify",
+        name: "Invalid",
+        values: { mcp_url: "not a URL" },
+      }),
+    ).rejects.toThrow();
+  } finally {
+    await f.close();
+    await remoteServer.close();
+  }
+});
+
+it("keeps concurrent same-name accounts distinct and labels legacy duplicates without deleting them", async () => {
+  const f = await fixture();
+  try {
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        f.connectors.create({ definitionId: "builtin:notion", name: "Notion" }),
+      ),
+    );
+    let rows = await f.connectors.list();
+    expect(rows.map((row) => row.name)).toEqual([
+      "Notion",
+      "Notion (2)",
+      "Notion (3)",
+    ]);
+    await f.connectors.update({ id: rows[1]!.id, name: "Notion" });
+    rows = await f.connectors.list();
+    const labels = connectorInstanceLabels(rows, true);
+    expect(new Set(labels.values()).size).toBe(3);
+    expect([...labels.values()]).toContain("Notion · 连接 1");
+    expect([...labels.values()]).toContain("Notion · 连接 2");
+    expect(f.store.list()).toHaveLength(3);
+  } finally {
+    await f.close();
+  }
 });

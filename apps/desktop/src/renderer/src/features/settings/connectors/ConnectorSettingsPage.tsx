@@ -29,6 +29,7 @@ import { ConnectorDetail } from "./ConnectorDetail";
 import { ConnectorIcon } from "./ConnectorIcon";
 import { ConnectorStatus } from "./ConnectorStatus";
 import { useConnectors } from "./useConnectors";
+import { connectorInstanceLabels } from "./instance-names";
 import "../plugins/plugins.css";
 import "./connectors.css";
 
@@ -92,13 +93,17 @@ export function ConnectorSettingsPage({
         entry.source.kind === "plugin" ? entry.source.name : "",
       ),
     );
+  const instanceLabels = connectorInstanceLabels(instances, zh);
   const rows = instances
     .map((row) => {
       const metadata = catalog.find((entry) => entry.id === row.definitionId);
-      if (!metadata) return row;
+      const displayName = instanceLabels.get(row.id) ?? row.name;
+      if (!metadata) return { ...row, displayName };
       const localized = localizeMetadata(metadata, i18n.language);
       return {
         ...row,
+        displayName:
+          row.connectionType === "native" ? localized.name : displayName,
         description: localized.description,
         ...(row.connectionType === "native" ? { name: localized.name } : {}),
       };
@@ -126,6 +131,9 @@ export function ConnectorSettingsPage({
       development: zh ? "开发工具" : "Development",
       knowledge: zh ? "知识库" : "Knowledge",
       office: zh ? "办公协作" : "Productivity",
+      productivity: zh ? "效率工具" : "Productivity",
+      travel: zh ? "出行服务" : "Travel",
+      self_hosted: zh ? "自部署服务" : "Self-hosted",
     })[category ?? ""] ?? (zh ? "工具与服务" : "Tools & services");
   const addCustom = () => {
     setTab("custom");
@@ -276,6 +284,7 @@ export function ConnectorSettingsPage({
           key={selection.id}
           definition={definition}
           instance={instance}
+          displayName={instance ? instanceLabels.get(instance.id) : undefined}
           scope={scope}
           busy={busy}
           perform={perform}
@@ -370,7 +379,7 @@ export function ConnectorSettingsPage({
                         <CatalogCard
                           key={row.id}
                           className="connector-card connector-instance-card"
-                          title={row.name}
+                          title={row.displayName}
                           description={
                             row.description ||
                             (zh
@@ -395,7 +404,7 @@ export function ConnectorSettingsPage({
                           metadata={<ConnectorStatus instance={row} zh={zh} />}
                           action={
                             <Switch
-                              label={row.name}
+                              label={row.displayName}
                               checked={row.enabled}
                               disabled={busy || row.state === "unavailable"}
                               onCheckedChange={(enabled) =>

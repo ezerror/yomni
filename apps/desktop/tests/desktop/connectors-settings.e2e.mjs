@@ -26,6 +26,7 @@ catalog.push({ id: "plugin:local", name: "Local files", description: "Plugin too
 const rows = [{ id: "native:plugin:local", definitionId: "plugin:local", name: "Local files", description: "Plugin tools", source: catalog.at(-1).source, connectionType: "native", enabled: true, state: "connected", tools: ["read_file"], configuredFields: [], fieldValues: {}, removable: false }];
 rows.push({ id: "connector:knowledge", definitionId: "builtin:notion", name: "团队知识库", description: "Shared workspace", source: { kind: "builtin" }, connectionType: "mcp", enabled: true, state: "connected", authState: "signed-in", tools: ["notion-search", "notion-fetch"], configuredFields: [], fieldValues: {}, removable: true });
 rows.push({ id: "custom:development", name: "开发环境", description: "连接本地开发环境中的工具与服务。", source: { kind: "custom" }, connectionType: "mcp", enabled: false, state: "error", tools: [], configuredFields: [], fieldValues: {}, removable: true });
+for (const number of [1,2]) rows.push({ ...rows[1], id: "legacy-notion-" + number, name: "Notion", state:"disconnected", enabled:false });
 window.calls = [];
 window.pal = {
   plugins: { list: async () => ({ plugins: [], errors: [] }), onUiChanged: () => () => {} },
@@ -63,7 +64,12 @@ createRoot(document.getElementById("root")).render(<App />);
   write: false,
   outdir: "connector-settings-test",
   jsx: "automatic",
-  loader: { ".woff2": "dataurl", ".ttf": "dataurl", ".png": "dataurl" },
+  loader: {
+    ".woff2": "dataurl",
+    ".ttf": "dataurl",
+    ".png": "dataurl",
+    ".svg": "dataurl",
+  },
   alias: {
     react: resolve("../../node_modules/react"),
     "react-dom": resolve("../../node_modules/react-dom"),
@@ -200,10 +206,34 @@ try {
     }
     await page.evaluate(() => window.setTheme("light"));
   };
+  await expect(
+    page.getByRole("button", { name: "Notion · 连接 1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Notion · 连接 2", exact: true }),
+  ).toBeVisible();
   await capture("added");
   await page.getByRole("tab", { name: /连接器目录/ }).click();
-  await expect(page.locator(".connector-logo img")).toHaveCount(5);
+  await expect(page.locator(".connector-logo img")).toHaveCount(13);
   await capture("catalog");
+  for (const [name, url] of [
+    ["腾讯文档", "https://docs.qq.com/open/auth/mcp.html"],
+    ["腾讯会议", "https://meeting.tencent.com/ai-skill.html"],
+    [
+      "语雀",
+      "https://github.com/yuque/yuque-mcp-server/blob/main/README.zh-CN.md",
+    ],
+  ]) {
+    await page
+      .locator("article")
+      .filter({ hasText: name })
+      .getByRole("button", { name: "添加", exact: true })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "查看接入说明" }),
+    ).toHaveAttribute("href", url);
+    await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+  }
   const docs = page.locator("article").filter({ hasText: "腾讯文档" });
   await docs.getByRole("button", { name: "添加", exact: true }).click();
   await capture("token-setup");
