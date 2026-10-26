@@ -184,8 +184,13 @@ export class ToolExecutor implements AgentToolExecutor {
   title(name: string): string {
     if (name === resultReadDefinition.id) return resultReadDefinition.title;
     return (
-      this.registry.get(this.registry.resolveName(name) ?? name)?.contribution
-        .definition.title ?? name
+      this.registry
+        .entries()
+        .find(
+          (entry) =>
+            entry.contribution.definition.id ===
+            (this.registry.resolveName(name) ?? name),
+        )?.contribution.definition.title ?? name
     );
   }
 

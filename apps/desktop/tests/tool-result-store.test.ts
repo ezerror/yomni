@@ -9,13 +9,55 @@ const context = {
   signal: new AbortController().signal,
 };
 
+it("returns a complete document when the caller budget fits and fills large retained pages within UTF-8 bounds", () => {
+  const store = new ToolResultStore();
+  const document = { content: '文档😀\\"\n'.repeat(12000), complete: true };
+  const serialized = JSON.stringify(document);
+  const completeBudget = Buffer.byteLength(serialized, "utf8") + 512;
+  expect(store.format(document, context, () => true, completeBudget)).toBe(
+    serialized,
+  );
+  const preview = JSON.parse(
+    store.format(document, context, () => true, 12000),
+  );
+  expect(preview.resultRef).toBeDefined();
+  let offset = 0,
+    recovered = "",
+    pages = 0;
+  do {
+    const page = store.read(
+      { resultRef: preview.resultRef, offset },
+      context,
+      64000,
+    ) as {
+      content: string;
+      nextOffset: number;
+      hasMore: boolean;
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(page), "utf8");
+    expect(bytes).toBeLessThanOrEqual(64000);
+    if (page.hasMore) expect(bytes).toBeGreaterThan(63000);
+    recovered += page.content;
+    offset = page.nextOffset;
+    pages++;
+    if (!page.hasMore) break;
+  } while (offset < serialized.length);
+  expect(recovered).toBe(serialized);
+  expect(pages).toBeLessThan(5);
+  const excerpt = store.read(
+    { resultRef: preview.resultRef, length: 128 },
+    context,
+  ) as { content: string };
+  expect(excerpt.content).toBe(serialized.slice(0, 128));
+});
+
 it("scopes references and respects revocation with bounded paging", () => {
   const store = new ToolResultStore();
   let allowed = true;
-  const ref = store.put("x".repeat(5000), context, () => allowed)!;
+  const ref = store.put("x".repeat(150000), context, () => allowed)!;
   expect(store.read({ resultRef: ref }, context)).toMatchObject({
     hasMore: true,
-    nextOffset: 3000,
+    nextOffset: 128000,
   });
   expect(() =>
     store.read({ resultRef: ref }, { ...context, sessionId: "other" }),
@@ -23,7 +65,7 @@ it("scopes references and respects revocation with bounded paging", () => {
   expect(() =>
     store.read({ resultRef: ref }, { ...context, projectId: "other" }),
   ).toThrow("UNAVAILABLE");
-  expect(() => store.read({ resultRef: ref, length: 4000 }, context)).toThrow(
+  expect(() => store.read({ resultRef: ref, length: 256001 }, context)).toThrow(
     "INVALID",
   );
   allowed = false;

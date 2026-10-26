@@ -2,11 +2,14 @@ import { randomUUID } from "node:crypto";
 import { serializeToolResult } from "./tool-result";
 import type { ToolContext, ToolDefinition } from "@anypal/contracts";
 
+const defaultPageCharacters = 128_000;
+const maxPageCharacters = 256_000;
+
 export const resultReadDefinition: ToolDefinition = {
   id: "tool_result_read",
   title: "读取工具完整结果",
   description:
-    "Read a retained oversized tool result by resultRef. Returns a fragment of the original JSON or plain text. Offsets and lengths are UTF-16 characters. Use nextOffset until hasMore is false. References expire and are scoped to the current conversation and project.",
+    "Read a retained oversized tool result by resultRef. Omit length to read a large page within the current context budget; request a small length only for a targeted excerpt, not for repeated tiny sequential reads. Returns the original JSON or plain text, possibly in fragments. Offsets and lengths are UTF-16 characters. Continue from nextOffset only when the needed content is missing and hasMore is true. References expire and are scoped to the current conversation and project.",
   requiredPermissions: [],
   concurrency: "independent-read",
   inputSchema: {
@@ -16,7 +19,12 @@ export const resultReadDefinition: ToolDefinition = {
     properties: {
       resultRef: { type: "string" },
       offset: { type: "integer", minimum: 0 },
-      length: { type: "integer", minimum: 1, maximum: 3000 },
+      length: {
+        type: "integer",
+        minimum: 1,
+        maximum: maxPageCharacters,
+        default: defaultPageCharacters,
+      },
     },
   },
 };
@@ -45,9 +53,9 @@ export class ToolResultStore {
     const byteLimit =
       maxBytes === undefined ? undefined : Math.max(768, Math.floor(maxBytes));
     if (
-      serialized.length <= 24000 &&
-      (byteLimit === undefined ||
-        Buffer.byteLength(serialized, "utf8") <= byteLimit)
+      byteLimit === undefined
+        ? serialized.length <= 24000
+        : Buffer.byteLength(serialized, "utf8") <= byteLimit
     )
       return serialized;
     // Leave room for the reference envelope without displacing the structured preview.
@@ -136,7 +144,7 @@ export class ToolResultStore {
     if (!input || typeof input !== "object" || Array.isArray(input))
       throw new Error("INVALID_RESULT_READ_INPUT");
     const data = input as Record<string, unknown>;
-    const { resultRef, offset = 0, length = 3000 } = data;
+    const { resultRef, offset = 0, length = defaultPageCharacters } = data;
     if (
       Object.keys(data).some(
         (key) => !["resultRef", "offset", "length"].includes(key),
@@ -148,7 +156,7 @@ export class ToolResultStore {
       typeof length !== "number" ||
       !Number.isSafeInteger(length) ||
       length < 1 ||
-      length > 3000
+      length > maxPageCharacters
     )
       throw new Error("INVALID_RESULT_READ_INPUT");
     const item = this.entries.get(resultRef);
@@ -167,12 +175,18 @@ export class ToolResultStore {
     });
     if (maxBytes !== undefined) {
       // Page offsets reflect the actual returned text; never truncate an envelope.
-      while (
-        Buffer.byteLength(JSON.stringify(page()), "utf8") >
-        Math.max(768, maxBytes)
-      ) {
-        if (end <= offset + 1) throw new Error("RESULT_PAGE_BUDGET_TOO_SMALL");
-        end = offset + Math.floor((end - offset) / 2);
+      const budget = Math.max(768, maxBytes);
+      if (Buffer.byteLength(JSON.stringify(page()), "utf8") > budget) {
+        let low = offset,
+          high = end;
+        while (low < high) {
+          end = Math.ceil((low + high) / 2);
+          if (Buffer.byteLength(JSON.stringify(page()), "utf8") <= budget)
+            low = end;
+          else high = end - 1;
+        }
+        end = low;
+        if (end === offset) throw new Error("RESULT_PAGE_BUDGET_TOO_SMALL");
       }
     }
     return page();

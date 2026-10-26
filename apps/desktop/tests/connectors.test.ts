@@ -266,6 +266,9 @@ describe("host connectors", () => {
       expect(executor.definitions(context("b"))).toHaveLength(0);
       expect(await f.connectors.runtimeMcpServers(b)).toEqual([]);
       const name = f.registry.entries()[0]!.contribution.definition.id;
+      // Labels are metadata; a project-only connection must not fall back to its hash
+      // merely because the label is resolved outside an execution context.
+      expect(executor.title(name)).toBe("Workspace / search");
       expect(
         await executor.execute({ id: "call", name, input: {} }, context("a")),
       ).toContain("Service result");
