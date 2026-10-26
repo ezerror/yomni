@@ -1,5 +1,13 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "jsx": "react-jsx", "customConditions": ["browser"] },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "customConditions": ["browser"],
+    "paths": {
+      "@anypal/contracts": ["../../../packages/contracts/src/index.ts"],
+      "@anypal/plugin-sdk": ["../../../packages/plugin-sdk/src/frontend-entry.ts"],
+      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"]
+    }
+  },
   "include": ["**/*.ts", "**/*.tsx"]
 }

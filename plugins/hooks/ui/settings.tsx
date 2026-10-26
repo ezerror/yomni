@@ -58,6 +58,9 @@ const fresh = (): Rule => ({
 });
 
 function HookSettings() {
+  useEffect(() => {
+    void pal.ready().catch(() => {});
+  }, []);
   const { snapshot, error: snapshotError } = usePluginSnapshot();
   const projectId = (
     snapshot?.view.data as { projectId?: string | null } | undefined
