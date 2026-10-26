@@ -56,10 +56,24 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: /^设置/ }).click();
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "连接器", exact: true })
-    .click();
+  await expect(
+    page
+      .locator(".settings-nav")
+      .getByRole("button", { name: "连接器", exact: true }),
+  ).toHaveCount(0);
+  await page.locator('[data-workbench-id="connectors"]').click();
+  await expect(
+    page.getByRole("main", { name: "连接器", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-workbench-id="connectors"]'),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".settings-workspace")).toHaveCount(0);
+  await page.locator('[data-workbench-id="plugins"]').click();
+  await expect(
+    page.getByRole("main", { name: "插件", exact: true }),
+  ).toBeVisible();
+  await page.locator('[data-workbench-id="connectors"]').click();
   await page.getByRole("tab", { name: /连接器目录/ }).click();
   await expect(page.locator(".connector-settings article")).toHaveCount(5);
   await page
@@ -137,12 +151,7 @@ try {
       );
     }, mode);
     await page.reload();
-    await page.getByRole("button", { name: "账户菜单", exact: true }).click();
-    await page.getByRole("menuitem", { name: /^设置/ }).click();
-    await page
-      .locator(".settings-nav")
-      .getByRole("button", { name: "连接器", exact: true })
-      .click();
+    await page.locator('[data-workbench-id="connectors"]').click();
     await page.getByRole("tab", { name: /连接器目录/ }).click();
     await expect(page.locator(".desktop-settings-ui")).toHaveAttribute(
       "data-theme",
@@ -186,9 +195,32 @@ try {
       animations: "disabled",
     });
   }
+  await page
+    .locator('[data-workbench-id="connectors"]')
+    .click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "移到新对话下方", exact: true })
+    .click();
+  await expect(
+    page.locator('.app-sidebar-workbenches [data-workbench-id="connectors"]'),
+  ).toBeVisible();
+  await page.reload();
+  await page.locator('[data-workbench-id="connectors"]').click();
+  await expect(
+    page.getByRole("main", { name: "连接器", exact: true }),
+  ).toBeVisible();
+  await page
+    .locator('[data-workbench-id="connectors"]')
+    .click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "移回左侧按钮栏", exact: true })
+    .click();
+  await expect(
+    page.locator('.activity-bar [data-workbench-id="connectors"]'),
+  ).toBeVisible();
   expect(errors).toEqual([]);
   console.log(
-    "Connector Electron passed: system browser guide links (click, keyboard, middle-click) without a browser provider, independent settings entry, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",
+    "Connector Electron passed: system browser guide links (click, keyboard, middle-click) without a browser provider, peer connector/plugin workbenches, no settings entry, persistent dock/undock, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",
   );
 } finally {
   await app?.close();

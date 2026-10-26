@@ -2,10 +2,6 @@
 .desktop-settings-ui {
   --connector-muted-base: var(--mu-muted);
 }
-.desktop-settings-ui.mu-settings-codex
-  .settings-content.connector-settings-content {
-  width: min(100%, 1120px);
-}
 .mu-scope.mu-settings-codex .connector-settings.mu-settings-page {
   max-width: 1120px;
   padding: 28px 32px 48px;

@@ -1,0 +1,26 @@
+import { UiProvider } from "@anypal/ui";
+import { useTranslation } from "react-i18next";
+import { ConnectorSettingsPage } from "./ConnectorSettingsPage";
+
+export function ConnectorWorkbench({
+  projectId,
+  sessionId,
+}: {
+  projectId: string;
+  sessionId?: string | undefined;
+}) {
+  const { i18n } = useTranslation("core");
+  return (
+    <UiProvider className="connectors-workbench desktop-settings-ui mu-settings-codex">
+      <main
+        aria-label={i18n.language.startsWith("zh") ? "连接器" : "Connectors"}
+      >
+        <ConnectorSettingsPage
+          key={`${projectId}:${sessionId ?? ""}`}
+          projectId={projectId}
+          sessionId={sessionId}
+        />
+      </main>
+    </UiProvider>
+  );
+}

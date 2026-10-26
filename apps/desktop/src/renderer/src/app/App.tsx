@@ -12,6 +12,7 @@ import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import { AccountMenu } from "../features/accounts/AccountMenu";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
+import { ConnectorWorkbench } from "../features/settings/connectors/ConnectorWorkbench";
 import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@anypal/contracts";
 import "./workbench.css";
@@ -355,6 +356,7 @@ function ProjectApp({
           setWorkbench((current) =>
             current === "home" ||
             current === "plugins" ||
+            current === "connectors" ||
             available.some((item) => item.id === current)
               ? current
               : "home",
@@ -386,25 +388,34 @@ function ProjectApp({
     return item ? [item] : [];
   });
   const sidebarPlugins = sidebarWorkbenchIds.includes("plugins");
-  const mergedNavigation = sidebarPlugins && railWorkbenches.length === 0;
-  const hasSidebarNavigation = sidebarPlugins || sidebarWorkbenches.length > 0;
+  const sidebarConnectors = sidebarWorkbenchIds.includes("connectors");
+  const mergedNavigation =
+    sidebarPlugins && sidebarConnectors && railWorkbenches.length === 0;
+  const hasSidebarNavigation =
+    sidebarPlugins || sidebarConnectors || sidebarWorkbenches.length > 0;
   const moveWorkbenchNavigation = (
     id: string,
     sidebar: boolean,
     target?: string,
     edge?: SidebarDropEdge,
   ) => {
-    if (id !== "plugins" && !workbenches.some((item) => item.id === id)) return;
+    if (
+      !["plugins", "connectors"].includes(id) &&
+      !workbenches.some((item) => item.id === id)
+    )
+      return;
     moveWorkbench(id, sidebar, target, edge);
     if (sidebar) setSidebarCollapsed(false);
   };
   const openWorkbenchNavigation = (id: string) => {
     setWorkbench(id);
-    if (id === "plugins") setWorkbenchResource(undefined);
+    if (["plugins", "connectors"].includes(id)) setWorkbenchResource(undefined);
     setSettings(null);
   };
   const activeWorkbench = workbenches.find((item) => item.id === workbench);
   const pluginsPage = workbench === "plugins" && !pageSettings;
+  const connectorsPage = workbench === "connectors" && !pageSettings;
+  const builtinWorkbenchPage = pluginsPage || connectorsPage;
   type Route = {
     projectId: string;
     workbench: string;
@@ -429,7 +440,7 @@ function ProjectApp({
     const target = crossProjectReplay.current;
     if (!target || target.projectId !== projectId) return;
     if (
-      !["home", "plugins"].includes(target.workbench) &&
+      !["home", "plugins", "connectors"].includes(target.workbench) &&
       !workbenches.some((item) => item.id === target.workbench)
     )
       return;
@@ -575,7 +586,7 @@ function ProjectApp({
       });
   }, [unreadCount]);
   useConversationReadTracking(
-    !settings && !activeWorkbench && !pluginsPage
+    !settings && !activeWorkbench && !builtinWorkbenchPage
       ? conversations.active?.id
       : undefined,
   );
@@ -584,7 +595,7 @@ function ProjectApp({
       projectId,
       ...(settings === null &&
       !activeWorkbench &&
-      !pluginsPage &&
+      !builtinWorkbenchPage &&
       conversations.active?.id
         ? { sessionId: conversations.active.id }
         : {}),
@@ -594,7 +605,7 @@ function ProjectApp({
     conversations.active?.id,
     settings,
     activeWorkbench,
-    pluginsPage,
+    builtinWorkbenchPage,
   ]);
   useEffect(() => {
     if (
@@ -659,7 +670,7 @@ function ProjectApp({
     !(sidebarCollapsed && sidebarDragWidth === null) &&
     (mergedNavigation ||
       hasSidebarNavigation ||
-      !(activeWorkbench || pluginsPage));
+      !(activeWorkbench || builtinWorkbenchPage));
   const showActivityBar = !mergedNavigation || !sidebarVisible;
   return (
     <div
@@ -679,6 +690,7 @@ function ProjectApp({
           showNotifications={!sidebarVisible}
           items={railWorkbenches}
           showPlugins={!sidebarPlugins}
+          showConnectors={!sidebarConnectors}
           onMove={moveWorkbenchNavigation}
           active={settings ? "settings" : workbench}
           onHome={() => {
@@ -700,7 +712,7 @@ function ProjectApp({
       )}
       <ChatApp
         sidebarWidth={sidebarDragWidth ?? visibleSidebarWidth}
-        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
+        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
             projectId={projectId}
@@ -715,12 +727,13 @@ function ProjectApp({
                 {sidebarWorkbenchIds
                   .filter(
                     (id) =>
-                      id === "plugins" ||
+                      ["plugins", "connectors"].includes(id) ||
                       workbenches.some((item) => item.id === id),
                   )
                   .map((id) => (
                     <WorkbenchEntry
                       key={id}
+                      builtinId={id === "connectors" ? "connectors" : "plugins"}
                       item={workbenches.find((item) => item.id === id)}
                       active={settings ? "settings" : workbench}
                       sidebar
@@ -847,7 +860,7 @@ function ProjectApp({
         {!sidebarCollapsed &&
           !activeWorkbench &&
           !pageSettings &&
-          !pluginsPage && (
+          !builtinWorkbenchPage && (
             <div
               className="sidebar-resize-handle"
               role="separator"
@@ -1009,6 +1022,16 @@ function ProjectApp({
                     },
                   },
                   {
+                    id: "builtin.connectors",
+                    title: i18n.language.startsWith("zh")
+                      ? "连接器"
+                      : "Connectors",
+                    category: t("navigation.conversations"),
+                    keywords: ["connectors", "mcp", "连接器"],
+                    kind: "navigation",
+                    run: () => openWorkbenchNavigation("connectors"),
+                  },
+                  {
                     id: "builtin.home",
                     title: i18n.language.startsWith("zh")
                       ? "返回对话"
@@ -1055,7 +1078,7 @@ function ProjectApp({
                   (!!activeWorkbench &&
                     activeWorkbench.conversationView?.placement !==
                       "workbench") ||
-                  pluginsPage ||
+                  builtinWorkbenchPage ||
                   pageSettings
                 }
               >
@@ -1178,6 +1201,12 @@ function ProjectApp({
                     sessionId={conversations.active?.id}
                   />
                 </main>
+              )}
+              {connectorsPage && (
+                <ConnectorWorkbench
+                  projectId={projectId}
+                  sessionId={uiSessionId}
+                />
               )}
               {settings !== null && (
                 <SettingsContainer

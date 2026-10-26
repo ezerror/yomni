@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
 const data = await mkdtemp(join(tmpdir(), "pal-workbench-navigation-"));
 const fixture = join(data, "plugins", "workbench");
@@ -76,12 +77,16 @@ try {
     args: ["--disable-gpu", resolve("tests/desktop/bootstrap.mjs")],
     env,
   });
-  page = await app.firstWindow();
+  page = await setupAdministrator(app, await accountPage(app), {
+    username: "workbench-navigation",
+    password: "Workbench-navigation-2026",
+  });
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(async () => {
     localStorage.setItem("pal.locale", "zh-CN");
+    localStorage.setItem("pal.settingsPresentation", "page");
     localStorage.setItem("pal.sidebar.project-sort", "manual");
     const ticket = await window.pal.plugins.prepareEnable(
       "test.workbench",
@@ -161,7 +166,8 @@ try {
   await expect(page.locator(".activity-bar .notification-entry")).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^设置/ }).click();
   await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
@@ -176,12 +182,15 @@ try {
   await contextMove("test.workbench.page", "移到新对话下方");
   await expect(page.locator(".activity-bar")).toBeVisible();
   await contextMove("plugins", "移到新对话下方");
+  await expect(page.locator(".activity-bar")).toBeVisible();
+  await contextMove("connectors", "移到新对话下方");
   await expect(page.locator(".activity-bar")).toHaveCount(0);
   await expect(page.locator(".app-sidebar-navigation-footer")).toBeVisible();
   await page
     .locator(".app-sidebar-navigation-footer")
-    .getByRole("button", { name: "设置", exact: true })
+    .getByRole("button", { name: "账户菜单", exact: true })
     .click();
+  await page.getByRole("menuitem", { name: /^设置/ }).click();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();
@@ -193,7 +202,7 @@ try {
   await expect(page.locator(".activity-bar")).toHaveCount(0);
   await page.locator(".app-sidebar-new").filter({ hasText: "新对话" }).click();
   await expect(page.locator(".workspace")).toBeVisible();
-  await entry("test.workbench.tasks").dragTo(entry("plugins"), {
+  await entry("test.workbench.tasks").dragTo(entry("connectors"), {
     targetPosition: { x: 30, y: 30 },
   });
   await expect(dock.locator("[data-workbench-id]").last()).toHaveAttribute(
@@ -203,11 +212,11 @@ try {
   await page.screenshot({ path: join(artifacts, "merged-light.png") });
   await page.reload();
   await expect(page.locator(".activity-bar")).toHaveCount(0);
-  await expect(dock.locator("[data-workbench-id]")).toHaveCount(3);
+  await expect(dock.locator("[data-workbench-id]")).toHaveCount(4);
   await page.locator(".app-sidebar-new").filter({ hasText: "新对话" }).click();
   await expect(dock).toBeVisible();
   // A newly requested conversation refreshes descriptors without resetting placement.
-  await expect(dock.locator("[data-workbench-id]")).toHaveCount(3);
+  await expect(dock.locator("[data-workbench-id]")).toHaveCount(4);
   await entry("test.workbench.tasks").click();
   await expect(
     page.getByRole("region", { name: "任务验收", exact: true }),
