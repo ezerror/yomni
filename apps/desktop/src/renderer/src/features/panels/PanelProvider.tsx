@@ -655,6 +655,9 @@ export function PanelProvider({
       );
     const href = anchor?.getAttribute("href");
     if (!href || !/^(?:https?:|\/\/)/i.test(href)) return;
+    // Explicit external links retain native navigation; Electron opens _blank
+    // links with the system browser, independent of browser plugins.
+    if (anchor?.dataset.openExternal === "true") return;
     event.preventDefault();
     value.openWeb(href, "");
   });

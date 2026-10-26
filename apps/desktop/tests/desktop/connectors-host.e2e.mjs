@@ -67,6 +67,26 @@ try {
     .filter({ hasText: "腾讯文档" })
     .getByRole("button", { name: "添加", exact: true })
     .click();
+  // Keep the real renderer -> native window-open route, while avoiding an OS
+  // browser launch in the test. No browser provider is installed in this profile.
+  await app.evaluate(({ shell }) => {
+    globalThis.connectorExternalUrls = [];
+    shell.openExternal = async (url) => {
+      globalThis.connectorExternalUrls.push(url);
+    };
+  });
+  const guide = page.getByRole("link", { name: "查看接入说明" });
+  const guideUrl = await guide.getAttribute("href");
+  const applicationUrl = page.url();
+  await guide.click();
+  await guide.focus();
+  await page.keyboard.press("Enter");
+  await guide.click({ button: "middle" });
+  await expect
+    .poll(() => app.evaluate(() => globalThis.connectorExternalUrls))
+    .toEqual([guideUrl, guideUrl, guideUrl]);
+  expect(page.url()).toBe(applicationUrl);
+  await expect(page.getByText(/无法打开网页/)).toHaveCount(0);
   await page.getByLabel("连接名称", { exact: true }).fill("Electron docs");
   await page
     .getByLabel("Token", { exact: true })
@@ -168,7 +188,7 @@ try {
   }
   expect(errors).toEqual([]);
   console.log(
-    "Connector Electron passed: independent settings entry, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",
+    "Connector Electron passed: system browser guide links (click, keyboard, middle-click) without a browser provider, independent settings entry, real preload/IPC, encrypted account fields, legacy custom MCP and local tool discovery.",
   );
 } finally {
   await app?.close();

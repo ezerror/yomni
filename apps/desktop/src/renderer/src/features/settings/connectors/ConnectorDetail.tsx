@@ -347,6 +347,7 @@ export function ConnectorDetail({
               <a
                 className="connector-guide-link"
                 href={entry.docsUrl}
+                data-open-external="true"
                 target="_blank"
                 rel="noreferrer"
               >
