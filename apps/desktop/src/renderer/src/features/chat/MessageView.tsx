@@ -77,6 +77,8 @@ export const MessageView = memo(function MessageView({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const displayContent = displayMessageContent(message);
+  const messageDate = new Date(message.createdAt);
+  const validMessageDate = Number.isFinite(messageDate.getTime());
   const thinkingActive = live && !message.content;
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -395,6 +397,19 @@ export const MessageView = memo(function MessageView({
         (message.content || !!message.attachments?.length) &&
         !message.toolCalls?.length && (
           <div className="message-actions">
+            {validMessageDate && (
+              <time
+                className="message-time"
+                dateTime={message.createdAt}
+                title={messageDate.toLocaleString(i18n.language)}
+              >
+                {messageDate.toLocaleTimeString(i18n.language, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                })}
+              </time>
+            )}
             <Tooltip
               content={t(
                 message.role === "user"

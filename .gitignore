@@ -7,10 +7,12 @@
 /plugins/*/vendor/
 .tmp/
 *.log
+/.codegraph/
 .env
 .env.*
 !.env.example
 **/*.tgz
+**/*.tgz.pending-*
 **/*.moderax
 /docs/
 **/AGENTS.md

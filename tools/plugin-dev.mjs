@@ -1,10 +1,9 @@
 import { linkDevelopmentDependencies } from "../packages/plugin-build/src/development-dependencies.mjs";
-import { readPluginDescription } from "../packages/plugin-build/dist/package-description.mjs";
 import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
+import { createDevHostLifecycle } from "./dev-host-lifecycle.mjs";
 import { existsSync, watch, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import {
   cp,
   mkdir,
@@ -12,17 +11,10 @@ import {
   readFile,
   readdir,
   rm,
-  symlink,
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import {
-  cachedPluginBuild,
-  pluginBuildFingerprint,
-  pluginBuildOutputs,
-  readPluginBuildCache,
-  writePluginBuildCache,
-} from "./plugin-build-cache.mjs";
+import { cachedDevelopmentBuild, developmentDataDirectory } from "./shared-plugin-cache.mjs";
 import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
@@ -62,7 +54,7 @@ export async function resolveAllDevelopmentPlugins(host) {
       await readFile(join(directory, "package.json"), "utf8"),
     );
     if (!metadata.pal) continue;
-    const { manifest } = await readPluginDescription(directory);
+    const manifest = { id: metadata.pal.id };
     if (!manifest.id || ids.has(manifest.id))
       throw new Error(`Missing or duplicate plugin ID in ${directory}`);
     ids.add(manifest.id);
@@ -140,16 +132,18 @@ export function parsePluginConcurrency(
 export async function startPluginDev(
   plugin,
   workspace,
-  { args = [], dryRun = false } = {},
+  { args = [], dryRun = false, defaultsOnly = false } = {},
 ) {
   const { args: forwarded, userDir } = parseDevUserDirectory(args);
   const parsedConcurrency = parsePluginConcurrency(forwarded);
   args = parsedConcurrency.args;
+  const prepareOnly = args.includes("--prepare-only");
+  args = args.filter((arg) => arg !== "--prepare-only");
   const concurrency = parsedConcurrency.concurrency;
   const startupStarted = performance.now();
   const host = resolve(workspace);
   const all = plugin === "all";
-  const selected = all
+  let selected = all
     ? await resolveAllDevelopmentPlugins(host)
     : [{ directory: resolvePlugin(plugin, host) }];
   if (!all)
@@ -333,44 +327,34 @@ export async function startPluginDev(
     changedLockfiles.clear();
   }
   const { parse, stringify } = createRequire(import.meta.url)("yaml");
-  const config = selected.reduce(
+  const config = (defaultsOnly ? [] : selected).reduce(
     (current, item) =>
       developmentComposition(current, item.id, { selectAgent: !all }),
     parse(await readFile(join(app, "config/default.yml"), "utf8")),
   );
-  const { prepareBundledPlugins, bundledSkillCatalog } = await import(
-    "./bundled-plugins.mjs"
-  );
-  const internal = await prepareBundledPlugins();
+  const { bundledSkillCatalog } = await import("./bundled-plugins.mjs");
   const { corePluginDirectories } = await import(
-    new URL(
-      "../apps/desktop/tools/distribution/core-selection.mjs",
-      import.meta.url,
-    )
+    "../apps/desktop/tools/distribution/core-selection.mjs"
   );
+  const internal = join(host, "plugins");
   const names = await corePluginDirectories(
-    join(app, "config/default.yml"),
-    internal,
+    join(app, "config/default.yml"), internal,
     (await bundledSkillCatalog()).map((skill) => skill.id),
   );
+  if (defaultsOnly) selected = selected.filter((item) => names.includes(basename(item.directory)));
   const replacing = new Set(selected.map((item) => item.id));
-  const core = [];
   for (const name of names) {
-    const source = join(internal, name);
-    const bundled = JSON.parse(
-      await readFile(join(source, "package.json"), "utf8"),
-    );
-    if (!replacing.has(bundled.pal.id)) core.push(source);
+    const directory = join(internal, name);
+    const metadata = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
+    if (!replacing.has(metadata.pal.id)) selected.push({ directory, id: metadata.pal.id });
   }
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
-  const buildCacheFile = join(profiles, "build-cache.json");
-  const buildCache = await readPluginBuildCache(buildCacheFile);
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback: process.env.PAL_DATA_DIR
       ? resolve(process.env.PAL_DATA_DIR)
-      : join(homedir(), ".pal"),
+      : developmentDataDirectory(host),
     freshRoot: join(app, "artifacts", "test-profiles"),
   });
   const plugins = join(session, "plugins");
@@ -383,16 +367,6 @@ export async function startPluginDev(
           basename(path),
         ),
     });
-  await runPluginTasks(
-    core,
-    (source) =>
-      symlink(
-        source,
-        join(plugins, basename(source)),
-        process.platform === "win32" ? "junction" : "dir",
-      ),
-    concurrency,
-  );
   const configFile = join(session, "default.yml");
   await writeFile(configFile, stringify(config));
   const targets = selected.map((item) => ({
@@ -414,14 +388,29 @@ export async function startPluginDev(
     busy = false,
     pending = false,
     sharedDirty = false;
+  const watchers = [];
+  let finish;
+  const finished = new Promise((done) => { finish = done; });
+  const close = async (code = 0) => {
+    if (stopping) return;
+    stopping = true;
+    clearTimeout(timer);
+    for (const watcher of watchers) watcher.close();
+    await Promise.all([...activeProcesses].map(killTree));
+    process.exitCode = code ?? 1;
+    finish();
+  };
+  const lifecycle = createDevHostLifecycle((code) => void close(code));
   const stop = async () => {
     if (!child || child.exitCode !== null || child.signalCode !== null) return;
     const current = child;
+    lifecycle.restarting(current);
     const closed = new Promise((done) => current.once("exit", done));
     await killTree(current);
     await closed;
   };
   const rebuild = async () => {
+    if (stopping) return;
     if (busy) {
       pending = true;
       return;
@@ -433,53 +422,15 @@ export async function startPluginDev(
         await run(host, ["run", "dev:prepare"]);
       }
       const changes = [...dirty];
-      const status = new Map();
-      await runPluginTasks(
-        changes,
-        async ([item]) => {
-          const fingerprint = await pluginBuildFingerprint(item.directory, [
-            join(host, "package-lock.json"),
-            join(app, "artifacts/dev-asset-state.json"),
-          ]);
-          const outputs = buildCache.plugins[resolve(item.directory)]
-            ? await pluginBuildOutputs(item.directory)
-            : null;
-          status.set(item, {
-            fingerprint,
-            cached: cachedPluginBuild(
-              item.directory,
-              fingerprint,
-              outputs,
-              buildCache,
-            ),
-          });
-        },
-        concurrency,
-      );
-      const toBuild = changes
-        .map(([item]) => item)
-        .filter((item) => !status.get(item).cached);
-      console.log(
-        `[plugins:build] ${changes.length - toBuild.length}/${changes.length} unchanged; ${toBuild.length} to build`,
-      );
-      let cacheChanged = false;
-      try {
-        if (toBuild.length)
-          await runLoggedTasks("build", toBuild, async (item) => {
-            await run(item.directory, ["run", "build"]);
-            const outputs = await pluginBuildOutputs(item.directory);
-            if (!outputs)
-              throw new Error(`Plugin build output is incomplete: ${item.id}`);
-            buildCache.plugins[resolve(item.directory)] = {
-              fingerprint: status.get(item).fingerprint,
-              outputs,
-            };
-            cacheChanged = true;
-          });
-      } finally {
-        if (cacheChanged)
-          await writePluginBuildCache(buildCacheFile, buildCache);
-      }
+      await runLoggedTasks("build", changes.map(([item]) => item), async (item) => {
+        const result = await cachedDevelopmentBuild({
+          directory: item.directory,
+          workspace: host,
+          build: () => run(item.directory, ["run", "build"]),
+        });
+        console.log(`[plugins:cache] ${item.id}: ${result}`);
+      });
+      if (stopping) return;
       await stop();
       if (stopping) return;
       await runPluginTasks(
@@ -499,6 +450,7 @@ export async function startPluginDev(
         },
         concurrency,
       );
+      if (stopping) return;
       if (!startupReported) {
         startupReported = true;
         console.log(
@@ -508,6 +460,7 @@ export async function startPluginDev(
       console.log(
         `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
       );
+      if (prepareOnly) return;
       child = spawn(
         process.execPath,
         [
@@ -528,14 +481,13 @@ export async function startPluginDev(
           detached: process.platform !== "win32",
         },
       );
-      activeProcesses.add(child);
+      const launched = child;
+      activeProcesses.add(launched);
+      lifecycle.track(launched);
       child.on("error", (error) => console.error(error));
       child.on("exit", (code) => {
-        activeProcesses.delete(child);
-        if (!stopping && !busy && code)
-          console.error(
-            `Development host exited ${code}; save a source file to retry.`,
-          );
+        activeProcesses.delete(launched);
+        if (!stopping && code) console.error(`Development host exited ${code}.`);
       });
     } finally {
       busy = false;
@@ -546,6 +498,7 @@ export async function startPluginDev(
     }
   };
   const schedule = () => {
+    if (stopping) return;
     clearTimeout(timer);
     timer = setTimeout(
       () => rebuild().catch((error) => console.error(error.message)),
@@ -553,7 +506,18 @@ export async function startPluginDev(
     );
   };
   await rebuild();
-  const watchers = targets.map((item) =>
+  if (prepareOnly) {
+    process.removeListener("SIGINT", interrupt);
+    process.removeListener("SIGTERM", interrupt);
+    return { plugins, dataDir };
+  }
+  if (stopping) {
+    await finished;
+    process.removeListener("SIGINT", interrupt);
+    process.removeListener("SIGTERM", interrupt);
+    return;
+  }
+  watchers.push(...targets.map((item) =>
     watch(item.directory, { recursive: true }, (_event, file) => {
       if (!isPluginSourceChange(file)) return;
       const revision = revisions.get(item) + 1;
@@ -561,7 +525,7 @@ export async function startPluginDev(
       dirty.set(item, revision);
       schedule();
     }),
-  );
+  ));
   const sharedChanged = (_event, file) => {
     if (!isPluginSourceChange(file)) return;
     sharedDirty = true;
@@ -583,18 +547,12 @@ export async function startPluginDev(
       watch(join(host, "packages", name), { recursive: true }, sharedChanged),
     );
   watchers.push(watch(join(host, "package-lock.json"), sharedChanged));
-  await new Promise((done) => {
-    const close = async () => {
-      if (stopping) return;
-      stopping = true;
-      for (const watcher of watchers) watcher.close();
-      clearTimeout(timer);
-      await stop();
-      done();
-    };
-    process.removeListener("SIGINT", interrupt);
-    process.removeListener("SIGTERM", interrupt);
-    process.once("SIGINT", close);
-    process.once("SIGTERM", close);
-  });
+  process.removeListener("SIGINT", interrupt);
+  process.removeListener("SIGTERM", interrupt);
+  const signalClose = () => void close(130);
+  process.once("SIGINT", signalClose);
+  process.once("SIGTERM", signalClose);
+  await finished;
+  process.removeListener("SIGINT", signalClose);
+  process.removeListener("SIGTERM", signalClose);
 }

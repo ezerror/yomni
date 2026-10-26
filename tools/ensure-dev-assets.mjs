@@ -76,9 +76,13 @@ export async function ensureDevAssets() {
       root: app,
       inputs: [
         "../../packages/contracts/src",
+        "../../packages/contracts/package.json",
         "../../packages/plugin-sdk/src",
+        "../../packages/plugin-sdk/package.json",
         "../../packages/plugin-build/src",
+        "../../packages/plugin-build/package.json",
         "../../packages/plugin-host/src",
+        "../../packages/plugin-host/package.json",
         "src/main/plugins",
         "tools/plugin-build/build-devkit.mjs",
         "tools/plugin-build/build.d.mts",

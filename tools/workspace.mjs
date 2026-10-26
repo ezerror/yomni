@@ -1,11 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  symlinkSync,
-} from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -172,36 +166,6 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-async function prepareCorePlugins(parent) {
-  const { corePluginDirectories } = await import(
-    new URL(
-      "../apps/desktop/tools/distribution/core-selection.mjs",
-      import.meta.url,
-    )
-  );
-  const { prepareBundledPlugins, bundledSkillCatalog } = await import(
-    "./bundled-plugins.mjs"
-  );
-  pluginDir ??= await prepareBundledPlugins();
-  const core = await corePluginDirectories(
-    config,
-    pluginDir,
-    (await bundledSkillCatalog()).map((skill) => skill.id),
-  );
-  const selected = core;
-  const destination = join(parent, "plugins");
-  mkdirSync(destination, { recursive: true });
-  for (const name of selected) {
-    // Keep the package attached to its verified pnpm installation and dependencies.
-    symlinkSync(
-      realpathSync(join(pluginDir, name)),
-      join(destination, name),
-      process.platform === "win32" ? "junction" : "dir",
-    );
-  }
-  return destination;
-}
-
 switch (command) {
   case "setup":
     if (forwarded.length) throw new Error("setup takes no arguments");
@@ -231,22 +195,8 @@ switch (command) {
       );
       break;
     }
-    const profiles = join(host, "artifacts", "dev-plugins");
-    mkdirSync(profiles, { recursive: true });
-    const corePlugins = await prepareCorePlugins(
-      mkdtempSync(join(profiles, "core-")),
-    );
-    process.stdout.write(`PAL plugins: ${corePlugins}\n`);
-    await runDevWithEnv(
-      host,
-      firstPartyEnv({ PAL_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
-      "run",
-      "dev",
-      "--",
-      "--plugins-dir",
-      corePlugins,
-      ...forwarded,
-    );
+    const { startPluginDev } = await import("./plugin-dev.mjs");
+    await startPluginDev("all", root, { args: forwarded, defaultsOnly: true });
     break;
   }
   case "build":
@@ -259,25 +209,10 @@ switch (command) {
   case "dev:fresh": {
     if (forwarded.includes("--plugins-dir"))
       throw new Error("dev:fresh always uses the shipped plugin selection");
-    const profiles = join(host, "artifacts", "test-profiles");
-    mkdirSync(profiles, { recursive: true });
-    const dataDir = mkdtempSync(join(profiles, "profile-"));
-    const freshPlugins = await prepareCorePlugins(dataDir);
-    process.stdout.write(`Fresh PAL data: ${dataDir}\n`);
-    process.stdout.write(`Fresh PAL plugins: ${freshPlugins}\n`);
-    await runDevWithEnv(
-      host,
-      firstPartyEnv({
-        PAL_DATA_DIR: dataDir,
-        PAL_TRUSTED_CORE_PLUGINS_DIR: freshPlugins,
-      }),
-      "run",
-      "dev",
-      "--",
-      "--plugins-dir",
-      freshPlugins,
-      ...forwarded,
-    );
+    const { startPluginDev } = await import("./plugin-dev.mjs");
+    await startPluginDev("all", root, {
+      args: [...forwarded, "--user-dir", "new"], defaultsOnly: true,
+    });
     break;
   }
   case "build:plugins":

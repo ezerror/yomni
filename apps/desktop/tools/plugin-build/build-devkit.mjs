@@ -120,6 +120,7 @@ await build({
   platform: "node",
   format: "esm",
   target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
   logLevel: "silent",
 });
 await cp(

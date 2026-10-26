@@ -1,4 +1,3 @@
-import { readPluginDescription } from "../packages/plugin-build/dist/package-description.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -45,19 +44,26 @@ async function sourceFiles(directory) {
 
 export async function pluginBuildFingerprint(directory, sharedInputs = []) {
   const hash = createHash("sha256");
+  const add = (value) => {
+    const bytes = Buffer.from(value);
+    hash.update(`${bytes.length}:`);
+    hash.update(bytes);
+  };
   for (const file of (await sourceFiles(directory)).sort()) {
-    hash.update(file);
+    add(file.replaceAll("\\", "/"));
     const path = join(directory, file);
-    hash.update(existsSync(path) ? await readFile(path) : "<deleted>");
+    add(existsSync(path) ? await readFile(path) : "<deleted>");
   }
-  for (const input of sharedInputs) {
-    hash.update(resolve(input));
-    hash.update(await readFile(input));
+  for (const [index, input] of sharedInputs.entries()) {
+    // Ordered inputs are content-addressed, independent of the worktree path.
+    add(String(index));
+    add(await readFile(input));
   }
   return hash.digest("hex");
 }
 
 export async function pluginBuildOutputs(directory) {
+  const { readPluginDescription } = await import("../packages/plugin-build/dist/package-description.mjs");
   const { manifest } = await readPluginDescription(directory);
   const required = [
     ...(manifest.main ? [manifest.main] : []),
