@@ -7,7 +7,10 @@ import {
   type ContextOptions,
 } from "./context-manager";
 import { addUsage } from "./token-usage";
-import { ModelLimitError, ModelStreamInterruptedError } from "@anypal/contracts";
+import {
+  ModelLimitError,
+  ModelStreamInterruptedError,
+} from "@anypal/contracts";
 import { ContinuingModel } from "./model-continuation";
 import { RunBudget, type RunLimits } from "./run-budget";
 import type { ChatMessage, TokenUsage } from "@anypal/contracts";
@@ -200,7 +203,7 @@ export class AgentLoop implements AgentRuntime {
           let latestUserIndex = -1;
           for (let index = prepared.messages.length - 1; index >= 0; index--) {
             const message = prepared.messages[index];
-            if (message.role === "user" && !message.delegationReport) {
+            if (message?.role === "user" && !message.delegationReport) {
               latestUserIndex = index;
               break;
             }
@@ -408,8 +411,8 @@ export class AgentLoop implements AgentRuntime {
       ];
       // Hosts commit this intent before advancing into any side-effecting call.
       yield { type: "tool-round-prepared", assistant: turn[0]! };
-      const resultBudget = context.resultBudget(
-        { ...request, messages: requestMessages, tools },
+      const resultBudget = context.resultTokenBudget(
+        { ...request, messages: prepared.messages, tools },
         turn[0]!,
       );
       for (const batch of toolBatches(calls, tools)) {
@@ -448,6 +451,7 @@ export class AgentLoop implements AgentRuntime {
                 ? { workspacePath: request.workspacePath }
                 : {}),
             },
+            undefined,
             resultBudget,
           );
           reportDiagnostic(this.#diagnostics, {

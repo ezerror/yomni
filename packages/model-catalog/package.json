@@ -3,8 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./token-counter": "./src/token-counter.ts"
+  },
   "dependencies": {
-    "@anypal/contracts": "0.1.0"
+    "@anypal/contracts": "0.1.0",
+    "gpt-tokenizer": "4.1.0"
   }
 }

@@ -1,4 +1,6 @@
 import Ajv from "ajv";
+import Ajv2019 from "ajv/dist/2019.js";
+import Ajv2020 from "ajv/dist/2020.js";
 import type {
   AgentToolExecutor,
   PluginPermission,
@@ -113,6 +115,23 @@ export class ToolExecutor implements AgentToolExecutor {
     allErrors: false,
     validateFormats: false,
   });
+  private validator2019?: Ajv2019;
+  private validator2020?: Ajv2020;
+  // Draft 2020-12 changes tuple semantics and cannot share a compiler with older drafts.
+  private inputValidator(
+    schema: ToolContribution["definition"]["inputSchema"],
+  ) {
+    const dialect =
+      typeof schema.$schema === "string"
+        ? schema.$schema.replace(/#$/, "")
+        : "";
+    const options = { strict: false, allErrors: false, validateFormats: false };
+    if (dialect === "https://json-schema.org/draft/2020-12/schema")
+      return (this.validator2020 ??= new Ajv2020(options));
+    if (dialect === "https://json-schema.org/draft/2019-09/schema")
+      return (this.validator2019 ??= new Ajv2019(options));
+    return this.validator;
+  }
   private readonly schemas = new WeakMap<
     ToolContribution,
     ReturnType<Ajv["compile"]>
@@ -165,8 +184,13 @@ export class ToolExecutor implements AgentToolExecutor {
   title(name: string): string {
     if (name === resultReadDefinition.id) return resultReadDefinition.title;
     return (
-      this.registry.get(this.registry.resolveName(name) ?? name)?.contribution
-        .definition.title ?? name
+      this.registry
+        .entries()
+        .find(
+          (entry) =>
+            entry.contribution.definition.id ===
+            (this.registry.resolveName(name) ?? name),
+        )?.contribution.definition.title ?? name
     );
   }
 
@@ -201,17 +225,19 @@ export class ToolExecutor implements AgentToolExecutor {
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
+    maxResultTokens?: number,
   ): Promise<string> {
     // Bind the authoritative call identity before commands read the async context.
     context = { ...context, toolCallId: call.id };
     return this.registry.withContext(context, () =>
-      this.executeInContext(call, context, maxResultBytes),
+      this.executeInContext(call, context, maxResultBytes, maxResultTokens),
     );
   }
   private async executeInContext(
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
+    maxResultTokens?: number,
   ): Promise<string> {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
@@ -236,13 +262,19 @@ export class ToolExecutor implements AgentToolExecutor {
       return content;
     };
     let prepared:
-      Awaited<ReturnType<NonNullable<ToolContribution["prepare"]>>> | undefined;
+      | Awaited<ReturnType<NonNullable<ToolContribution["prepare"]>>>
+      | undefined;
     try {
       context.signal.throwIfAborted();
       if (call.name === resultReadDefinition.id)
         return finish(
           JSON.stringify(
-            this.results.read(call.input, context, maxResultBytes),
+            this.results.read(
+              call.input,
+              context,
+              maxResultBytes,
+              maxResultTokens,
+            ),
           ),
         );
       if (this.wasDeclined(call.name, context))
@@ -280,7 +312,9 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       let validate = this.schemas.get(tool);
       if (!validate) {
-        validate = this.validator.compile(tool.definition.inputSchema);
+        validate = this.inputValidator(tool.definition.inputSchema).compile(
+          tool.definition.inputSchema,
+        );
         this.schemas.set(tool, validate);
       }
       if (!validate(call.input))
@@ -441,6 +475,7 @@ export class ToolExecutor implements AgentToolExecutor {
               source.contribution.isResultAvailable(call.input, next)),
           maxResultBytes,
           tool.resultFormat,
+          maxResultTokens,
         ),
       );
     } catch (error) {

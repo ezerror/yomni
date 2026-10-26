@@ -112,10 +112,16 @@ export function planningExecutor(
       call: ToolCall,
       context: ToolContext,
       maxResultBytes?: number,
+      maxResultTokens?: number,
     ) => {
       if (!allowed(call.name))
         throw new Error(`Tool ${call.name} is unavailable in plan mode`);
-      const result = await executor.execute(call, context, maxResultBytes);
+      const result = await executor.execute(
+        call,
+        context,
+        maxResultBytes,
+        maxResultTokens,
+      );
       if (call.name === "approve_plan" && !approved) {
         try {
           approved =

@@ -60,6 +60,11 @@ export function resolveModelBudget(
     );
   return {
     inputBudget,
+    ...(override.contextWindowTokens === undefined
+      ? {}
+      : {
+          maxToolResultTokens: Math.floor(override.contextWindowTokens * 0.3),
+        }),
     summaryInputBudget: Math.min(24000, inputBudget),
     ...(override.maxOutputTokens === undefined
       ? {}

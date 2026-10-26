@@ -80,3 +80,4 @@ export * from "./connection-tasks";
 
 export * from "./resource-commands";
 export * from "./connection-task-commands";
+export * from "./connectors";

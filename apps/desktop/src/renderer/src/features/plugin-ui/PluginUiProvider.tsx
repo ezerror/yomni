@@ -62,8 +62,8 @@ export function PluginUiProvider({
   const currentTools = toolSnapshot?.scope === scope ? toolSnapshot : undefined;
   const tools = useMemo(
     () =>
-      cached?.plugins.flatMap((item) => item.toolDefinitions) ??
       currentTools?.tools ??
+      cached?.plugins.flatMap((item) => item.toolDefinitions) ??
       [],
     [cached, currentTools],
   );
@@ -79,12 +79,35 @@ export function PluginUiProvider({
     const catalog = createCatalogRefresh({
       loadUi: () =>
         window.pal.plugins.uiList(projectId, sessionId || undefined),
-      loadTools: () => readPluginCatalog(projectId, sessionId || undefined),
+      loadTools: async () => {
+        const snapshot = await readPluginCatalog(
+          projectId,
+          sessionId || undefined,
+        );
+        const definitions = new Map(
+          snapshot.plugins
+            .flatMap((item) => item.toolDefinitions)
+            .map((tool) => [tool.id, tool]),
+        );
+        // MCP and host tools belong to the registry, not a plugin manifest. Keep their
+        // public metadata for historical labels even when the tool is disabled.
+        try {
+          const registered = await window.pal.tools.settings({
+            projectId,
+            ...(sessionId ? { sessionId } : {}),
+          });
+          for (const tool of registered.tools)
+            definitions.set(tool.definition.id, tool.definition);
+        } catch {
+          /* Plugin metadata remains usable if the registry read fails. */
+        }
+        return [...definitions.values()];
+      },
       ui: (items) => setCatalogSnapshot({ projectId, items }),
       tools: (snapshot) =>
         setToolSnapshot({
           scope,
-          tools: snapshot.plugins.flatMap((item) => item.toolDefinitions),
+          tools: snapshot,
         }),
       toolsError: () =>
         setToolSnapshot((previous) =>
@@ -134,6 +157,7 @@ export function PluginUiProvider({
             "run.cancelled",
           ].includes(event.type)
         ) {
+          if (event.type === "run.started") refreshRef.current();
           setRevisions((value) => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
         }
       }),

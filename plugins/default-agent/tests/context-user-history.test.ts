@@ -31,7 +31,7 @@ it("hands off older requirements and refusals while preserving latest instructio
         `u${i}`,
         "user",
         `Correction ${i}: keep keyboard support. ` +
-          "Detailed requirement. ".repeat(200),
+          "Detailed requirement. ".repeat(300),
       ),
       message(
         `a${i}`,
@@ -108,7 +108,7 @@ it("carries the previous handoff into a later compaction after reloading", async
   };
   const raw = [
     message("u", "user", "Do not push. Keep keyboard support."),
-    message("a", "assistant", "implementation details ".repeat(3000)),
+    message("a", "assistant", "implementation details ".repeat(6000)),
     message("v", "user", "Continue"),
   ];
   const first = await new ContextManager(model, { inputBudget: 8000 }).prepare({
@@ -119,7 +119,7 @@ it("carries the previous handoff into a later compaction after reloading", async
   seen.length = 0;
   const continued = [
     ...raw,
-    message("b", "assistant", "new evidence ".repeat(3000)),
+    message("b", "assistant", "new evidence ".repeat(6000)),
     message("correction", "user", "Correction: use SQLite."),
   ];
   const next = await new ContextManager(

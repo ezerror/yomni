@@ -29,6 +29,7 @@ import type { ModelProfile, ModelSelection } from "@anypal/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { ApprovalModeMenu } from "./ApprovalModeMenu";
 import { ContextUsage } from "./ContextUsage";
+import { contextOccupancy } from "./context-usage";
 import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import type { AudioPreview } from "../plugin-ui/PluginAudioInput";
 import { PluginAudioDraft } from "../plugin-ui/PluginAudioDraft";
@@ -415,7 +416,7 @@ export function ChatComposer({
     if (id === "host.status") {
       onInput("");
       setPasteNotice(
-        `${selection.model || "—"} · ${selection.reasoningEffort} · ${context ? `${context.inputTokens} / ${context.inputBudget}` : "—"}`,
+        `${selection.model || "—"} · ${selection.reasoningEffort} · ${context ? `${contextOccupancy(context).total} / ${context.inputBudget}` : "—"}`,
       );
       return;
     }

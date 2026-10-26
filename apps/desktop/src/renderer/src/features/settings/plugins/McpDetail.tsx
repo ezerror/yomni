@@ -14,6 +14,7 @@ import {
 import { Form, FormItem } from "@anypal/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
+import { ConnectorIcon } from "../connectors/ConnectorIcon";
 
 export function McpDetail({
   item,
@@ -21,14 +22,17 @@ export function McpDetail({
   busy,
   onBack,
   perform,
+  connectorMode = false,
 }: {
-  item?: McpServerStatus;
+  item?: McpServerStatus | undefined;
   scope: ConfigurationScope;
   busy: boolean;
   onBack(): void;
   perform(action: () => Promise<void>): Promise<void>;
+  connectorMode?: boolean;
 }): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
   const [name, setName] = useState(item?.name ?? "");
   const [url, setUrl] = useState(item?.url ?? "");
   const [transport, setTransport] = useState(
@@ -60,18 +64,50 @@ export function McpDetail({
   const [formError, setFormError] = useState("");
   const [removeOpen, setRemoveOpen] = useState(false);
   const endpointReadOnly = !!item && scope.projectId !== null;
+  const Heading = connectorMode ? "h2" : "h1";
+  const importAction = !item && (
+    <Button
+      variant="outline"
+      disabled={busy}
+      onClick={() => {
+        setFormError("");
+        setImportOpen(true);
+      }}
+    >
+      {t("mcp.import")}
+    </Button>
+  );
   return (
-    <div className="extension-detail">
-      <Button variant="quiet" className="extension-back" onClick={onBack}>
-        <ArrowLeft size={16} />
-        {t("extensions.back")}
-      </Button>
-      <ExtensionIcon kind="mcp" large />
+    <div
+      className={`extension-detail${connectorMode ? " connector-custom-editor" : ""}`}
+    >
+      {!connectorMode && (
+        <Button variant="quiet" className="extension-back" onClick={onBack}>
+          <ArrowLeft size={16} />
+          {t("extensions.back")}
+        </Button>
+      )}
+      {!connectorMode && <ExtensionIcon kind="mcp" large />}
       <header className="extension-detail-heading">
+        {connectorMode && <ConnectorIcon large />}
         <div>
-          <h1>{item?.name ?? t("extensions.addMcp")}</h1>
-          <p>{t("extensions.mcpScope")}</p>
+          <Heading>
+            {item?.name ??
+              (connectorMode
+                ? zh
+                  ? "添加自定义连接器"
+                  : "Add custom connector"
+                : t("extensions.addMcp"))}
+          </Heading>
+          <p>
+            {connectorMode
+              ? zh
+                ? "通过 MCP 地址或本地命令接入服务。连接配置全局保存，启用范围可单独设置。"
+                : "Connect through an MCP URL or local command. Configuration is global; availability is scoped."
+              : t("extensions.mcpScope")}
+          </p>
         </div>
+        {connectorMode && importAction}
         {item && (
           <Switch
             checked={item.enabled ?? false}
@@ -92,26 +128,13 @@ export function McpDetail({
           variant="quiet"
           disabled={busy || item.projectOverride == null}
           onClick={() =>
-            void perform(() =>
-              window.pal.mcp.setEnabled(item.id, null, scope),
-            )
+            void perform(() => window.pal.mcp.setEnabled(item.id, null, scope))
           }
         >
           {t("plugins.inherit")}
         </Button>
       )}
-      {!item && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setFormError("");
-            setImportOpen(true);
-          }}
-        >
-          {t("mcp.import")}
-        </Button>
-      )}
+      {!connectorMode && importAction}
       {item && item.state !== "connected" && (
         <Button
           variant="outline"
@@ -181,8 +204,16 @@ export function McpDetail({
       {!importOpen && formError && (
         <DialogNotice tone="error">{formError}</DialogNotice>
       )}
+      {connectorMode && endpointReadOnly && (
+        <DialogNotice>
+          {zh
+            ? "连接配置由所有工作区共享。切换管理范围到“所有工作区”后可编辑；当前范围可单独调整启用状态。"
+            : "Connection settings are shared. Select All workspaces to edit them; availability can be changed for the current scope."}
+        </DialogNotice>
+      )}
       <Form
-        className="extension-form"
+        className={connectorMode ? "connector-custom-form" : "extension-form"}
+        columns={connectorMode ? 2 : 1}
         onSubmit={(event) => {
           event.preventDefault();
           void perform(async () => {
@@ -256,7 +287,7 @@ export function McpDetail({
         </FormItem>
         {transport !== "stdio" ? (
           <>
-            <FormItem label="URL">
+            <FormItem label="URL" span="full">
               <Input
                 label="URL"
                 hideLabel
@@ -311,7 +342,7 @@ export function McpDetail({
                 </FormItem>
               </>
             )}
-            <FormItem label={t("mcp.headers")}>
+            <FormItem label={t("mcp.headers")} span="full">
               <Textarea
                 label={t("mcp.headers")}
                 hideLabel
@@ -324,7 +355,7 @@ export function McpDetail({
           </>
         ) : (
           <>
-            <FormItem label={t("mcp.command")}>
+            <FormItem label={t("mcp.command")} span="full">
               <Input
                 label={t("mcp.command")}
                 hideLabel
@@ -334,7 +365,7 @@ export function McpDetail({
                 onChange={setCommand}
               />
             </FormItem>
-            <FormItem label={t("mcp.args")}>
+            <FormItem label={t("mcp.args")} span="full">
               <Textarea
                 label={t("mcp.args")}
                 hideLabel
@@ -344,7 +375,7 @@ export function McpDetail({
                 onChange={(event) => setArgs(event.target.value)}
               />
             </FormItem>
-            <FormItem label={t("mcp.env")}>
+            <FormItem label={t("mcp.env")} span="full">
               <Textarea
                 label={t("mcp.env")}
                 hideLabel
@@ -354,7 +385,7 @@ export function McpDetail({
                 onChange={(event) => setEnv(event.target.value)}
               />
             </FormItem>
-            <FormItem label={t("mcp.cwd")}>
+            <FormItem label={t("mcp.cwd")} span="full">
               <Input
                 label={t("mcp.cwd")}
                 hideLabel
@@ -445,24 +476,34 @@ export function McpDetail({
       </Dialog>
       {item && (
         <>
-          <section>
-            <h2>
-              TOOL <small>{item.tools.length}</small>
-            </h2>
-            {item.tools.map((tool) => (
-              <div className="capability-row" key={tool}>
-                <Wrench size={17} />
-                <strong>{tool}</strong>
-              </div>
-            ))}
-            {!item.tools.length && (
-              <p className="extension-empty">{t("extensions.connectTools")}</p>
-            )}
-          </section>
+          {!connectorMode && (
+            <section>
+              <h2>
+                TOOL <small>{item.tools.length}</small>
+              </h2>
+              {item.tools.map((tool) => (
+                <div className="capability-row" key={tool}>
+                  <Wrench size={17} />
+                  <strong>{tool}</strong>
+                </div>
+              ))}
+              {!item.tools.length && (
+                <p className="extension-empty">
+                  {t("extensions.connectTools")}
+                </p>
+              )}
+            </section>
+          )}
           <ToolOverrides
             owner={item.id}
             scope={scope}
             disabled={busy || !item.enabled || item.state !== "connected"}
+            {...(connectorMode
+              ? {
+                  fallbackTools: item.tools,
+                  revision: item.state + item.tools.join("|"),
+                }
+              : {})}
           />
           {item.error && (
             <DialogNotice tone="error">{t("mcp.connectionError")}</DialogNotice>

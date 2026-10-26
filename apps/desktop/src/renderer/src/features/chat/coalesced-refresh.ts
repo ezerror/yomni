@@ -5,17 +5,22 @@ export function coalescedRefresh() {
   return (refresh: () => Promise<void>): Promise<void> => {
     pending = refresh;
     if (!running) {
-      running = Promise.resolve()
-        .then(async () => {
+      running = Promise.resolve().then(async () => {
+        try {
           while (pending) {
             const next = pending;
             pending = undefined;
-            await next();
+            try {
+              await next();
+            } catch (cause) {
+              // A newer request supersedes this failure; its result is authoritative.
+              if (!pending) throw cause;
+            }
           }
-        })
-        .finally(() => {
+        } finally {
           running = undefined;
-        });
+        }
+      });
     }
     return running;
   };

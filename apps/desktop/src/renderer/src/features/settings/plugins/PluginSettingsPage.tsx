@@ -17,7 +17,6 @@ import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
-import { McpDetail } from "./McpDetail";
 import type { PluginManifest, PluginInstallPlan } from "@anypal/contracts";
 import { PluginInstallDialog } from "./PluginInstallDialog";
 import {
@@ -37,7 +36,7 @@ import {
   pluginRevisionApi,
 } from "../../../app/plugin-api";
 
-type Tab = "all" | "plugin" | "mcp" | "skill";
+type Tab = "all" | "plugin" | "skill";
 export function PluginSettingsPage({
   projectId,
   sessionId,
@@ -121,8 +120,11 @@ function InstalledPluginsPage({
   const [scope, setScope] = useState<"global" | "project">(
     projectId === "independent" && !sessionId ? "global" : "project",
   );
-  const { snapshot, mcp, busy, errorCause, clearError, perform } =
-    usePluginSettings(projectId, sessionId, scope);
+  const { snapshot, busy, errorCause, clearError, perform } = usePluginSettings(
+    projectId,
+    sessionId,
+    scope,
+  );
   const configurationScope = {
     projectId: scope === "global" ? null : projectId,
     ...(sessionId ? { sessionId } : {}),
@@ -175,7 +177,7 @@ function InstalledPluginsPage({
         );
     });
   const [selected, setSelected] = useState<{
-    kind: "plugin" | "mcp";
+    kind: "plugin";
     id: string;
   } | null>(initialId ? { kind: "plugin", id: initialId } : null);
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
@@ -228,12 +230,11 @@ function InstalledPluginsPage({
       ? snapshot.plugins.find((item) => item.manifest.id === selected.id)
       : undefined;
   const counts = {
-    all: snapshot.plugins.length + mcp.length,
+    all: snapshot.plugins.length,
     plugin: snapshot.plugins.filter((item) => item.manifest.kind !== "skill")
       .length,
     skill: snapshot.plugins.filter((item) => item.manifest.kind === "skill")
       .length,
-    mcp: mcp.length,
   };
   // Search the plugin id as well: names are localized, so a user looking for a
   // builtin by its stable id ("openers") would otherwise find nothing once the
@@ -249,10 +250,6 @@ function InstalledPluginsPage({
       (tab === "all" || (item.manifest.kind ?? "plugin") === tab) &&
       matches(item.manifest.id, item.manifest.name, item.manifest.description),
   );
-  const servers =
-    tab === "all" || tab === "mcp"
-      ? mcp.filter((item) => matches(item.name, item.url))
-      : [];
   return (
     <SettingsPage
       className="extension-manager"
@@ -299,15 +296,6 @@ function InstalledPluginsPage({
                   }}
                 >
                   {t("extensions.importSkill")}
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setAdding(false);
-                    setSelected({ kind: "mcp", id: "new" });
-                  }}
-                >
-                  {t("extensions.addMcp")}
                 </Button>
               </div>
             )}
@@ -690,17 +678,6 @@ function InstalledPluginsPage({
             void perform(() => pluginRevisionApi.replace(id));
           }}
         />
-      ) : selected?.kind === "mcp" ? (
-        <McpDetail
-          scope={configurationScope}
-          key={selected.id}
-          {...(mcp.find((item) => item.id === selected.id)
-            ? { item: mcp.find((item) => item.id === selected.id)! }
-            : {})}
-          busy={busy}
-          onBack={() => setSelected(null)}
-          perform={perform}
-        />
       ) : (
         <>
           <CollectionToolbar
@@ -713,7 +690,7 @@ function InstalledPluginsPage({
                 onValueChange={(value) => setTab(value as Tab)}
               >
                 <TabsList aria-label={t("extensions.tab.all")}>
-                  {(["all", "plugin", "mcp", "skill"] as const).map((value) => (
+                  {(["all", "plugin", "skill"] as const).map((value) => (
                     <TabsTrigger
                       key={value}
                       value={value}
@@ -811,24 +788,13 @@ function InstalledPluginsPage({
           ))}
           <ExtensionList
             plugins={plugins}
-            servers={servers}
             busy={busy}
             enabled={enabled}
             onSelect={setSelected}
             onTogglePlugin={toggle}
-            onToggleMcp={(item) =>
-              void perform(() =>
-                item.enabled
-                  ? window.pal.mcp.disconnect(item.id, configurationScope)
-                  : window.pal.mcp.connect(item.id, configurationScope),
-              )
-            }
           />
-          {!plugins.length && !servers.length && (
+          {!plugins.length && (
             <DialogNotice>{t("extensions.empty")}</DialogNotice>
-          )}
-          {(tab === "mcp" || servers.length > 0) && (
-            <p className="extension-footnote">{t("extensions.mcpScope")}</p>
           )}
         </>
       )}

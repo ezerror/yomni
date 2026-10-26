@@ -22,6 +22,22 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  connectors: {
+    catalog: (scope) => ipcRenderer.invoke("connectors:catalog", scope),
+    list: (scope) => ipcRenderer.invoke("connectors:list", scope),
+    create: (input) => ipcRenderer.invoke("connectors:create", input),
+    update: (input) => ipcRenderer.invoke("connectors:update", input),
+    connect: (id, scope) =>
+      ipcRenderer.invoke("connectors:connect", { id, scope }),
+    disconnect: (id, scope) =>
+      ipcRenderer.invoke("connectors:disconnect", { id, scope }),
+    login: (id, scope) => ipcRenderer.invoke("connectors:login", { id, scope }),
+    cancelLogin: (id) => ipcRenderer.invoke("connectors:cancelLogin", id),
+    logout: (id) => ipcRenderer.invoke("connectors:logout", id),
+    remove: (id) => ipcRenderer.invoke("connectors:remove", id),
+    setEnabled: (id, enabled, scope) =>
+      ipcRenderer.invoke("connectors:set-enabled", { id, enabled, scope }),
+  },
   executors: {
     list: (projectId) => ipcRenderer.invoke("executors:list", { projectId }),
   },

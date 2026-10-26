@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { ToolResultStore } from "../../../packages/agent-host/src/tool-result-store";
 import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
+import { countTextTokens } from "@anypal/model-catalog/token-counter";
 const context = {
   sessionId: "s",
   projectId: "p",
@@ -9,13 +10,88 @@ const context = {
   signal: new AbortController().signal,
 };
 
+it("uses token budgets without treating them as bytes and retains complete Unicode pages", () => {
+  const store = new ToolResultStore();
+  const document = {
+    content: "<tr><td>项目观察、工具调用与知识库</td></tr>\n".repeat(2400),
+  };
+  const serialized = JSON.stringify(document);
+  const tokens = countTextTokens(serialized);
+  expect(Buffer.byteLength(serialized)).toBeGreaterThan(tokens * 2);
+  expect(
+    store.format(document, context, () => true, undefined, undefined, tokens),
+  ).toBe(serialized);
+  const preview = JSON.parse(
+    store.format(document, context, () => true, undefined, undefined, 8000),
+  );
+  expect(countTextTokens(JSON.stringify(preview))).toBeLessThanOrEqual(8000);
+  let offset = 0,
+    recovered = "";
+  do {
+    const page = store.read(
+      { resultRef: preview.resultRef, offset },
+      context,
+      undefined,
+      16000,
+    ) as { content: string; nextOffset: number; hasMore: boolean };
+    expect(countTextTokens(JSON.stringify(page))).toBeLessThanOrEqual(16000);
+    recovered += page.content;
+    expect(page.nextOffset).toBeGreaterThan(offset);
+    offset = page.nextOffset;
+    if (!page.hasMore) break;
+  } while (offset < serialized.length);
+  expect(recovered).toBe(serialized);
+});
+
+it("returns a complete document when the caller budget fits and fills large retained pages within UTF-8 bounds", () => {
+  const store = new ToolResultStore();
+  const document = { content: '文档😀\\"\n'.repeat(12000), complete: true };
+  const serialized = JSON.stringify(document);
+  const completeBudget = Buffer.byteLength(serialized, "utf8") + 512;
+  expect(store.format(document, context, () => true, completeBudget)).toBe(
+    serialized,
+  );
+  const preview = JSON.parse(
+    store.format(document, context, () => true, 12000),
+  );
+  expect(preview.resultRef).toBeDefined();
+  let offset = 0,
+    recovered = "",
+    pages = 0;
+  do {
+    const page = store.read(
+      { resultRef: preview.resultRef, offset },
+      context,
+      64000,
+    ) as {
+      content: string;
+      nextOffset: number;
+      hasMore: boolean;
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(page), "utf8");
+    expect(bytes).toBeLessThanOrEqual(64000);
+    if (page.hasMore) expect(bytes).toBeGreaterThan(63000);
+    recovered += page.content;
+    offset = page.nextOffset;
+    pages++;
+    if (!page.hasMore) break;
+  } while (offset < serialized.length);
+  expect(recovered).toBe(serialized);
+  expect(pages).toBeLessThan(5);
+  const excerpt = store.read(
+    { resultRef: preview.resultRef, length: 128 },
+    context,
+  ) as { content: string };
+  expect(excerpt.content).toBe(serialized.slice(0, 128));
+});
+
 it("scopes references and respects revocation with bounded paging", () => {
   const store = new ToolResultStore();
   let allowed = true;
-  const ref = store.put("x".repeat(5000), context, () => allowed)!;
+  const ref = store.put("x".repeat(150000), context, () => allowed)!;
   expect(store.read({ resultRef: ref }, context)).toMatchObject({
     hasMore: true,
-    nextOffset: 3000,
+    nextOffset: 128000,
   });
   expect(() =>
     store.read({ resultRef: ref }, { ...context, sessionId: "other" }),
@@ -23,7 +99,7 @@ it("scopes references and respects revocation with bounded paging", () => {
   expect(() =>
     store.read({ resultRef: ref }, { ...context, projectId: "other" }),
   ).toThrow("UNAVAILABLE");
-  expect(() => store.read({ resultRef: ref, length: 4000 }, context)).toThrow(
+  expect(() => store.read({ resultRef: ref, length: 256001 }, context)).toThrow(
     "INVALID",
   );
   allowed = false;

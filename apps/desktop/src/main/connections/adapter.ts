@@ -30,9 +30,9 @@ export interface RuntimePorts {
   file?(
     id: string,
   ): Promise<{ path: string; mimeType: string; name: string; size: number }>;
-  mcpServers?(): Promise<
-    readonly import("@anypal/contracts").McpServerConfig[]
-  >;
+  mcpServers?(
+    context: ToolContext,
+  ): Promise<readonly import("@anypal/contracts").McpServerConfig[]>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext): Promise<boolean>;

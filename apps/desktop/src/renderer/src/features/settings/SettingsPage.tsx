@@ -333,7 +333,6 @@ export function SettingsPage({
           ) : section === "models" ? (
             <ModelSettingsPage
               profiles={profiles}
-
               onChanged={onProfilesChanged}
             />
           ) : (

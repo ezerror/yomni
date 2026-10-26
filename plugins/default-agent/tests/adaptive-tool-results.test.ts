@@ -10,6 +10,141 @@ const context = {
   projectId: "p",
   signal: new AbortController().signal,
 };
+
+it("delivers a 90K document in one tool result and completes in two model rounds when context permits", async () => {
+  const registry = new ToolRegistry();
+  const document = { content: "document\n".repeat(10000), complete: true };
+  let executions = 0,
+    rounds = 0;
+  registry.register("documents", {
+    definition: {
+      id: "fetch_document",
+      title: "Documents / fetch",
+      description: "Fetch a document",
+      inputSchema: {},
+      requiredPermissions: [],
+    },
+    execute: async () => {
+      executions++;
+      return document;
+    },
+  });
+  const loop = new AgentLoop({
+    context: { inputBudget: 512000 },
+    executor: new ToolExecutor(registry, async () => true),
+    model: {
+      async *stream(request) {
+        if (rounds++ === 0)
+          yield {
+            type: "tool-call",
+            id: "fetch",
+            name: "fetch_document",
+            input: {},
+          };
+        else {
+          const result = request.messages.find(
+            (message) => message.role === "tool",
+          )!;
+          expect(JSON.parse(result.content)).toEqual(document);
+          yield { type: "text-delta", text: "Read the complete document." };
+        }
+        yield { type: "completed" };
+      },
+    },
+  });
+  for await (const _ of loop.run({
+    ...context,
+    tools: [],
+    messages: [
+      {
+        id: "user",
+        role: "user",
+        content: "Read the full document.",
+        createdAt: "",
+      },
+    ],
+  })) {
+    /* drain */
+  }
+  expect(executions).toBe(1);
+  expect(rounds).toBe(2);
+});
+it("reads an oversized document in a few budgeted pages without repeating the source fetch", async () => {
+  const registry = new ToolRegistry();
+  const document = { content: "document\n".repeat(24000), complete: true };
+  let executions = 0,
+    rounds = 0,
+    recovered = "",
+    reference = "";
+  registry.register("documents", {
+    definition: {
+      id: "fetch_document",
+      title: "Documents / fetch",
+      description: "Fetch a document",
+      inputSchema: {},
+      requiredPermissions: [],
+    },
+    execute: async () => {
+      executions++;
+      return document;
+    },
+  });
+  const loop = new AgentLoop({
+    context: { inputBudget: 131072 },
+    executor: new ToolExecutor(registry, async () => true),
+    model: {
+      async *stream(request) {
+        rounds++;
+        expect(
+          estimateContext(request.messages, request.tools),
+        ).toBeLessThanOrEqual(131072);
+        const last = request.messages.findLast(
+          (message) => message.role === "tool",
+        );
+        if (!last)
+          yield {
+            type: "tool-call",
+            id: "fetch",
+            name: "fetch_document",
+            input: {},
+          };
+        else {
+          const result = JSON.parse(last.content);
+          if (result.truncated) reference = result.resultRef;
+          else recovered += result.content;
+          if (!result.truncated && !result.hasMore) {
+            expect(JSON.parse(recovered)).toEqual(document);
+            yield { type: "text-delta", text: "Read the complete document." };
+          } else
+            yield {
+              type: "tool-call",
+              id: `page-${rounds}`,
+              name: "tool_result_read",
+              input: { resultRef: reference, offset: result.nextOffset ?? 0 },
+            };
+        }
+        yield { type: "completed" };
+      },
+    },
+  });
+  for await (const _ of loop.run({
+    ...context,
+    tools: [],
+    messages: [
+      {
+        id: "user",
+        role: "user",
+        content: "Read the full document.",
+        createdAt: "",
+      },
+    ],
+  })) {
+    /* drain */
+  }
+  expect(executions).toBe(1);
+  expect(rounds).toBeLessThanOrEqual(4);
+});
+
 it("retains UTF-8 results smaller than the legacy character threshold and pages them within the caller budget", async () => {
   const registry = new ToolRegistry();
   let executions = 0;
@@ -95,7 +230,7 @@ it("keeps a large recent read usable in a small-context loop without dropping or
       requiredPermissions: [],
     },
     execute: async () => ({
-      content: "a long diagnostic line\n".repeat(600),
+      content: "a long diagnostic line\n".repeat(1400),
       path: "startup.log",
       hasMore: false,
     }),

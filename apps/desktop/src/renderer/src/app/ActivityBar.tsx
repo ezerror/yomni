@@ -17,12 +17,14 @@ export function ActivityBar({
   onWorkbench,
   showNotifications = true,
   showPlugins = true,
+  showConnectors = true,
   onMove,
   accountMenu,
 }: {
   hasUnread?: boolean;
   accountMenu?: React.ReactNode;
   showPlugins?: boolean;
+  showConnectors?: boolean;
   onMove(id: string, sidebar: boolean): void;
   showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
@@ -75,6 +77,14 @@ export function ActivityBar({
         ))}
         {showPlugins && (
           <WorkbenchEntry active={active} onOpen={onPlugins} onMove={onMove} />
+        )}
+        {showConnectors && (
+          <WorkbenchEntry
+            builtinId="connectors"
+            active={active}
+            onOpen={onWorkbench}
+            onMove={onMove}
+          />
         )}
       </WorkbenchDropZone>
       <div className="activity-bar-footer">

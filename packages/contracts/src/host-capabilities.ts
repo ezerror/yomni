@@ -3,6 +3,7 @@ import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "pal.plugin.connectors": 1,
   "pal.conversations.executors": 1,
   "pal.conversations.executors.settings": 1,
   "pal.conversations.executors.identity": 1,
@@ -188,6 +189,7 @@ export function requiredHostCapabilities(
     )
       result[command.id] = 1;
   if (manifest.promptSections?.length) result["pal.plugin.promptSections"] = 1;
+  if (manifest.connectors?.length) result["pal.plugin.connectors"] = 1;
   if (manifest.lightweight) result["pal.plugin.lightweight"] = 1;
   if (manifest.frontends && manifest.consumes)
     result["pal.frontend.services"] = 1;
@@ -239,6 +241,7 @@ export function samePluginApproval(
   b: PluginManifest,
 ): boolean {
   const fields = [
+    "connectors",
     "lightweight",
     "config",
     "configScope",

@@ -39,6 +39,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Declarative service catalog, managed by the host independently of plugin packaging. */
+  readonly connectors?: readonly import("./connectors").ConnectorDefinition[];
   readonly declarations?: import("./plugin-declarations").PluginDeclarations;
   /** Frontend-only panel; this declaration does not guarantee isolation. */
   readonly lightweight?: { readonly frontend: string };

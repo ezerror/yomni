@@ -121,6 +121,17 @@
   width: 100%;
   min-height: 100%;
 }
+.connectors-workbench {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background: var(--mu-page);
+}
+.connectors-workbench > main {
+  min-height: 100%;
+}
 
 .application-layout {
   grid-template-columns: 52px minmax(0, 1fr);

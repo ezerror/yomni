@@ -15,6 +15,39 @@ import { McpConnectionLease } from "./mcp-connection-lease";
 import { HostError, hostError } from "../infrastructure/host-error";
 /** Configuration/lifecycle facade. The kernel only sees registered tools, never MCP. */
 export class McpService {
+  /** Host connector instances resolve their encrypted fields only inside the main process. */
+  externalConfigurations?: () => readonly McpServerConfig[];
+  async listCustom(scope: ConfigurationScope = { projectId: null }) {
+    return (await this.list(scope)).filter(
+      (server) => !server.id.startsWith("connector:"),
+    );
+  }
+  /** Model-facing management exposes account status, never resolved connector credentials. */
+  async listForTools(scope: ConfigurationScope = { projectId: null }) {
+    return (await this.list(scope)).map((server): McpServerStatus => {
+      if (!server.id.startsWith("connector:")) return server;
+      const {
+        id,
+        name,
+        state,
+        tools,
+        enabled,
+        enabledSource,
+        projectOverride,
+        authState,
+      } = server;
+      return {
+        id,
+        name,
+        state,
+        tools,
+        ...(enabled !== undefined ? { enabled } : {}),
+        ...(enabledSource ? { enabledSource } : {}),
+        ...(projectOverride !== undefined ? { projectOverride } : {}),
+        ...(authState ? { authState } : {}),
+      };
+    });
+  }
   get supportsScopedConfiguration() {
     return !!this.configuration;
   }
@@ -99,6 +132,13 @@ export class McpService {
   ): Promise<void> {
     return this.serialize(async () => {
       const { id: requestedId, ...raw } = input;
+      if (
+        requestedId?.startsWith("connector:") ||
+        requestedId?.startsWith("native:")
+      )
+        throw new Error(
+          "Managed connectors must be edited in connector settings",
+        );
       const validated = validateMcpConfig(raw);
       const config = this.configuration;
       const id = requestedId ?? randomUUID();
@@ -380,6 +420,14 @@ export class McpService {
         return [];
       }
     });
+    for (const config of this.externalConfigurations?.() ?? []) {
+      if (
+        !config.id.startsWith("connector:") ||
+        configs.some((item) => item.id === config.id)
+      )
+        throw new Error("Invalid managed connector identity");
+      configs.push(config);
+    }
     for (const config of configs) this.managedIds.add(config.id);
     return configs;
   }

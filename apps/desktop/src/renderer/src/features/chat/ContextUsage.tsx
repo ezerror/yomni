@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { RunMetrics } from "@anypal/contracts";
 import { formatTokens } from "./RunStatistics";
+import { contextOccupancy } from "./context-usage";
 
 /** Last prepared request, not cumulative billing usage. Cache is a subset of input. */
 export function ContextUsage({
@@ -13,20 +14,20 @@ export function ContextUsage({
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   if (!context) return null;
-  const percent = context
-    ? Math.round(
-        ((context.inputTokens +
-          (context.outputTokens ?? context.usage?.outputTokens ?? 0)) /
-          context.inputBudget) *
-          100,
-      )
-    : undefined;
+  const occupancy = contextOccupancy(context);
+  const percent = occupancy.percent;
   const usage = context?.usage;
   const rows = context
     ? [
         [
-          zh ? "上下文估算" : "Estimated context",
-          `≈${formatTokens(context.inputTokens + (context.outputTokens ?? usage?.outputTokens ?? 0))}`,
+          occupancy.estimated
+            ? zh
+              ? "上下文估算"
+              : "Estimated context"
+            : zh
+              ? "上下文占用"
+              : "Context occupancy",
+          `${occupancy.estimated ? "≈" : ""}${formatTokens(occupancy.total)}`,
         ],
         [
           zh ? "有效输入预算" : "Input budget",
@@ -34,7 +35,7 @@ export function ContextUsage({
         ],
         [
           zh ? "本轮输出" : "Round output",
-          `${usage ? "" : "≈"}${formatTokens(context.outputTokens ?? usage?.outputTokens ?? 0)}`,
+          `${occupancy.estimated ? "≈" : ""}${formatTokens(occupancy.output)}`,
         ],
         ...(usage
           ? [
@@ -92,8 +93,8 @@ export function ContextUsage({
         ))}
         <small>
           {zh
-            ? "以最近一次发送为准；占用为估算，预算已预留输出空间。"
-            : "Last prepared request; estimated occupancy, with output capacity reserved."}
+            ? "优先采用模型返回用量；未返回时为估算。缓存计入上下文，预算已预留输出空间。"
+            : "Uses provider counts when available, otherwise an estimate. Cached input occupies context; the budget reserves output capacity."}
         </small>
       </div>
     </div>

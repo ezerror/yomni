@@ -8,6 +8,7 @@ import {
   Waypoints,
   KanbanSquare,
   Blocks,
+  Plug,
 } from "@anypal/ui/icons";
 import { localizeMetadata, type PluginUiDescriptor } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
@@ -24,12 +25,14 @@ export function workbenchTitle(item: PluginUiDescriptor, language: string) {
 
 export function WorkbenchEntry({
   item,
+  builtinId = "plugins",
   active,
   sidebar = false,
   onOpen,
   onMove,
 }: {
   item?: PluginUiDescriptor | undefined;
+  builtinId?: "plugins" | "connectors" | undefined;
   active: string;
   sidebar?: boolean;
   onOpen(id: string): void;
@@ -41,8 +44,14 @@ export function WorkbenchEntry({
   ): void;
 }) {
   const { i18n, t } = useTranslation("core");
-  const id = item?.id ?? "plugins";
-  const title = item ? workbenchTitle(item, i18n.language) : t("plugins.title");
+  const id = item?.id ?? builtinId;
+  const title = item
+    ? workbenchTitle(item, i18n.language)
+    : builtinId === "connectors"
+      ? i18n.language.startsWith("zh")
+        ? "连接器"
+        : "Connectors"
+      : t("plugins.title");
   const Icon = item
     ? {
         box: Box,
@@ -53,7 +62,9 @@ export function WorkbenchEntry({
         waypoints: Waypoints,
         kanban: KanbanSquare,
       }[item.workbench?.icon ?? "box"]
-    : Blocks;
+    : builtinId === "connectors"
+      ? Plug
+      : Blocks;
   const moveLabel = i18n.language.startsWith("zh")
     ? sidebar
       ? "移回左侧按钮栏"

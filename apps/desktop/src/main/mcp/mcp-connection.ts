@@ -17,7 +17,9 @@ export class McpConnection {
     version: "0.1.0",
   });
   private readonly transport:
-    StreamableHTTPClientTransport | StdioClientTransport | SSEClientTransport;
+    | StreamableHTTPClientTransport
+    | StdioClientTransport
+    | SSEClientTransport;
   private disposers: (() => void)[] = [];
   private disposed = false;
   constructor(
@@ -104,14 +106,16 @@ export class McpConnection {
               definition: {
                 id,
                 title: this.config.name + " / " + tool.name,
-                description: (
+                description:
                   this.config.name +
                   " / " +
                   tool.name +
                   ": " +
-                  (tool.description ?? "")
-                ).slice(0, 2000),
+                  (tool.description ?? ""),
                 inputSchema: tool.inputSchema,
+                ...(tool.annotations?.readOnlyHint === true
+                  ? { concurrency: "independent-read" as const }
+                  : {}),
                 requiredPermissions: ["pal.network.fetch"],
               },
               execute: async (input, context) => {

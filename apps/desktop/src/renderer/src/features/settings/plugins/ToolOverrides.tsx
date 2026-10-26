@@ -12,10 +12,18 @@ export function ToolOverrides({
   owner,
   scope,
   disabled,
+  toolIds,
+  revision,
+  showHeading = true,
+  fallbackTools,
 }: {
   owner: string;
   scope: ConfigurationScope;
   disabled: boolean;
+  toolIds?: readonly string[];
+  revision?: string;
+  showHeading?: boolean;
+  fallbackTools?: readonly string[];
 }) {
   const { t, i18n } = useTranslation("core");
   const [snapshot, setSnapshot] = useState<ToolSettingsSnapshot>();
@@ -36,9 +44,21 @@ export function ToolOverrides({
     return () => {
       alive = false;
     };
-  }, [owner, scope.projectId, scope.sessionId]);
-  const tools = snapshot?.tools.filter((tool) => tool.owner === owner) ?? [];
-  if (!tools.length) return null;
+  }, [owner, scope.projectId, scope.sessionId, revision]);
+  const tools =
+    snapshot?.tools.filter(
+      (tool) =>
+        tool.owner === owner &&
+        (!toolIds || toolIds.includes(tool.definition.id)),
+    ) ?? [];
+  if (!tools.length)
+    return fallbackTools?.length ? (
+      <div className="extension-tool-names">
+        {fallbackTools.map((name) => (
+          <span key={name}>{name}</span>
+        ))}
+      </div>
+    ) : null;
   const change = async (id: string, enabled: boolean | null) => {
     if (busy) return;
     setBusy(true);
@@ -54,7 +74,7 @@ export function ToolOverrides({
   };
   return (
     <section className="extension-tools">
-      <h2>{t("plugins.toolPreferences")}</h2>
+      {showHeading && <h2>{t("plugins.toolPreferences")}</h2>}
       {tools.map((tool) => (
         <div key={tool.definition.id}>
           <ManageItem
@@ -89,7 +109,13 @@ export function ToolOverrides({
             )}
         </div>
       ))}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {i18n.language.startsWith("zh")
+            ? "工具设置更新失败，请重试。"
+            : "Unable to update tool settings. Please retry."}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { promptSectionsSchema } from "./prompt-sections-schema";
+import { connectorDefinitionSchema } from "./connector-schema";
 import { isHostNamespace } from "./host-namespace";
 import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
@@ -49,6 +50,7 @@ const themePalette = z
   })
   .strict();
 const manifestSchema = z.object({
+  connectors: z.array(connectorDefinitionSchema).max(500).optional(),
   declarations: declarationsSchema.optional(),
   workspaceTargets: z
     .array(z.enum(["local", "ssh"]))
@@ -472,6 +474,32 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     );
   }
   let parsed = result.data as PluginManifest;
+  const connectorIds = new Set<string>();
+  const connectorTools = new Set<string>();
+  for (const connector of parsed.connectors ?? []) {
+    if (connectorIds.has(connector.id))
+      throw new Error("Duplicate connector ID");
+    connectorIds.add(connector.id);
+    if (connector.connection.type === "native") {
+      for (const id of connector.connection.toolIds) {
+        if (!parsed.tools?.some((tool) => tool.id === id))
+          throw new Error(
+            "Connector tools must be declared by the owning plugin",
+          );
+        if (connectorTools.has(id))
+          throw new Error("Tool belongs to more than one connector");
+        connectorTools.add(id);
+      }
+    } else if (
+      !parsed.permissions.includes(
+        connector.connection.config.command
+          ? "pal.process.spawn"
+          : "pal.network.fetch",
+      )
+    ) {
+      throw new Error("Connector transport requires its plugin permission");
+    }
+  }
   if (parsed.declarations) {
     const own = parsed.declarations.provides;
     const access = own?.access ?? [];
@@ -559,6 +587,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.hostInjection ||
       parsed.hostRenderers ||
       parsed.tools?.length ||
+      parsed.connectors?.length ||
       parsed.skills?.length ||
       parsed.contributions?.length ||
       parsed.provides ||
