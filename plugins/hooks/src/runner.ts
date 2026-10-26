@@ -5,6 +5,7 @@ import type {
   ToolContext,
 } from "@anypal/plugin-sdk";
 import type { HookRule } from "./store";
+import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 
 export interface HookOutcome {
   code: number | null;
@@ -23,7 +24,8 @@ export async function runHookCommand(
   if (!context.projectId || !context.workspacePath || !host.command)
     throw new Error("钩子执行需要已绑定的项目工作区");
   const commands = host.command(context);
-  const windows = process.platform === "win32";
+  const windows =
+    !isRemotePath(context.workspacePath) && process.platform === "win32";
   const started = (await commands.execute("pal.process.start", {
     mode: "pipe",
     executable: windows ? "powershell.exe" : "/bin/sh",
