@@ -5,30 +5,24 @@ import type {
   TokenUsage,
 } from "@anypal/contracts";
 import type { ModelAdapter, ModelRequest } from "./agent-loop";
+import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 
 import type { ContextOptions } from "@anypal/contracts";
 export type { ContextOptions } from "@anypal/contracts";
 
 const MIN_RECOVERY_INPUT_BUDGET = 4096;
 
-/** Conservative portable estimate; provider context-limit recovery remains authoritative. */
+/** o200k token probe; provider context-limit recovery remains authoritative. */
 export function estimateTextTokens(text: string): number {
-  let tokens = 0;
-  for (const part of text.matchAll(/[A-Za-z0-9_]+|\s+|[^A-Za-z0-9_\s]/gu)) {
-    const value = part[0];
-    if (/^[A-Za-z0-9_]/.test(value)) tokens += Math.ceil(value.length / 3);
-    else if (/^\s/.test(value)) tokens += Math.ceil(value.length / 3);
-    else tokens += Math.ceil(Buffer.byteLength(value, "utf8") / 2);
-  }
-  return tokens;
+  return countTokens(text, { disallowedSpecial: new Set() });
 }
 
 export function estimateContext(
   messages: readonly ChatMessage[],
   tools: readonly ToolDefinition[] = [],
 ): number {
-  // Portable token estimate, not a tokenizer guarantee. Count non-ASCII text
-  // separately; treating UTF-8 bytes as tokens prematurely exhausts small windows.
+  // Include serialized message/schema envelopes. o200k is a cross-provider probe,
+  // not a promise that another provider uses the identical tokenizer.
   const textCost = (value: unknown): number =>
     estimateTextTokens(JSON.stringify(value));
   return (
@@ -119,22 +113,20 @@ export class ContextManager {
       ) > this.budget
     );
   }
-  resultBudget(request: ModelRequest, assistant: ChatMessage): number {
-    const retained = this.retainedUsers(request.messages);
-    const protectedMessages = request.messages.filter(
-      (message) =>
-        message.role === "system" ||
-        (message.role === "user" && retained.has(message.id)),
-    );
+  resultTokenBudget(request: ModelRequest, assistant: ChatMessage): number {
     const overhead =
-      estimateContext([...protectedMessages, assistant], request.tools) +
+      estimateContext([...request.messages, assistant], request.tools) +
       this.summaryReserve +
       1024;
-    // Results are JSON strings inside model messages: allow for a second escaping pass.
+    // Limit results in tokens, never reinterpret token headroom as UTF-8 bytes.
+    // Snow's default is 30% of the window; also account for all same-turn results.
     return Math.max(
-      768,
+      256,
       Math.floor(
-        (this.budget - overhead) / (2 * (assistant.toolCalls?.length || 1)),
+        Math.min(
+          this.maxToolResultTokens,
+          (this.budget - overhead) / (assistant.toolCalls?.length || 1),
+        ),
       ),
     );
   }
@@ -154,6 +146,7 @@ export class ContextManager {
     this.reducedChunkBudget = Math.min(this.chunkBudget, this.budget);
   }
   private readonly chunkBudget: number;
+  private readonly maxToolResultTokens: number;
   private reducedChunkBudget: number | undefined;
   private get effectiveChunkBudget(): number {
     return this.reducedChunkBudget ?? this.chunkBudget;
@@ -165,10 +158,14 @@ export class ContextManager {
   ) {
     this.checkpoint = checkpoint;
     this.budget = options.inputBudget ?? 48_000;
+    this.maxToolResultTokens =
+      options.maxToolResultTokens ?? Math.floor(this.budget * 0.3);
     this.chunkBudget = options.summaryInputBudget ?? 24_000;
     if (
       !Number.isSafeInteger(this.budget) ||
       this.budget < 1024 ||
+      !Number.isSafeInteger(this.maxToolResultTokens) ||
+      this.maxToolResultTokens < 1 ||
       !Number.isSafeInteger(this.chunkBudget) ||
       this.chunkBudget < 10_000
     )

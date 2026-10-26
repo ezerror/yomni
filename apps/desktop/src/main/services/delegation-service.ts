@@ -720,12 +720,12 @@ export class DelegationService {
       title: (name) => base.title(name),
       completedCall: (sessionId, callId) =>
         base.completedCall(sessionId, callId),
-      execute: async (call, scope, maxBytes) => {
+      execute: async (call, scope, maxBytes, maxTokens) => {
         if (!sameRun(scope))
           throw new Error("Subagent tool run scope mismatch");
         if (!definitions(scope).some((tool) => tool.id === call.name))
           throw new Error(`Subagent tool is not allowed: ${call.name}`);
-        return base.execute(call, scope, maxBytes);
+        return base.execute(call, scope, maxBytes, maxTokens);
       },
     };
   }

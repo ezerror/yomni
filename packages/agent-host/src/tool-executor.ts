@@ -225,17 +225,19 @@ export class ToolExecutor implements AgentToolExecutor {
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
+    maxResultTokens?: number,
   ): Promise<string> {
     // Bind the authoritative call identity before commands read the async context.
     context = { ...context, toolCallId: call.id };
     return this.registry.withContext(context, () =>
-      this.executeInContext(call, context, maxResultBytes),
+      this.executeInContext(call, context, maxResultBytes, maxResultTokens),
     );
   }
   private async executeInContext(
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
+    maxResultTokens?: number,
   ): Promise<string> {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
@@ -267,7 +269,12 @@ export class ToolExecutor implements AgentToolExecutor {
       if (call.name === resultReadDefinition.id)
         return finish(
           JSON.stringify(
-            this.results.read(call.input, context, maxResultBytes),
+            this.results.read(
+              call.input,
+              context,
+              maxResultBytes,
+              maxResultTokens,
+            ),
           ),
         );
       if (this.wasDeclined(call.name, context))
@@ -468,6 +475,7 @@ export class ToolExecutor implements AgentToolExecutor {
               source.contribution.isResultAvailable(call.input, next)),
           maxResultBytes,
           tool.resultFormat,
+          maxResultTokens,
         ),
       );
     } catch (error) {

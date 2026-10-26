@@ -55,7 +55,7 @@ function history(): ChatMessage[] {
   return [
     message("user", "user", "Keep mechanism and plugin commits separate."),
     ...Array.from({ length: 14 }, (_, i) =>
-      message(String(i), "assistant", "evidence ".repeat(300)),
+      message(String(i), "assistant", "evidence ".repeat(1500)),
     ),
     message("correction", "user", "Do not push."),
     ...Array.from({ length: 6 }, (_, i) =>
@@ -148,7 +148,7 @@ it("ignores a stale boundary instead of losing history", () => {
 it("rejects an oversized latest requirement instead of silently truncating it", async () => {
   const { model, calls } = summarizer();
   const raw = history();
-  raw.push(message("latest", "user", "requirement ".repeat(4000)));
+  raw.push(message("latest", "user", "requirement ".repeat(16000)));
   await expect(
     new ContextManager(model, { inputBudget: 12_000 }).prepare({
       ...request,

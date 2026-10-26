@@ -149,6 +149,8 @@ export interface AgentToolExecutor {
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
+    /** Token limit is independent of the legacy byte limit (o200k probe). */
+    maxResultTokens?: number,
   ): Promise<string>;
   completedCall(
     sessionId: string,
@@ -162,6 +164,8 @@ export interface AgentToolExecutor {
 }
 
 export interface ContextOptions {
+  /** Per-result token cap, normally 30% of the configured model window. */
+  readonly maxToolResultTokens?: number;
   /** Conservative estimate, not a provider tokenizer or a claimed model window. */
   readonly inputBudget?: number;
   readonly summaryInputBudget?: number;

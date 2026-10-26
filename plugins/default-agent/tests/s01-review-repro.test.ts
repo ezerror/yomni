@@ -115,7 +115,7 @@ it("recovers a rejected normal request by sending smaller summary requests", asy
     {
       id: "old",
       role: "assistant",
-      content: "evidence ".repeat(5000),
+      content: "evidence ".repeat(12000),
       createdAt: "",
     },
     { id: "tail", role: "assistant", content: "pending", createdAt: "" },

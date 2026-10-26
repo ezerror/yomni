@@ -71,7 +71,7 @@ it("delivers a 90K document in one tool result and completes in two model rounds
 });
 it("reads an oversized document in a few budgeted pages without repeating the source fetch", async () => {
   const registry = new ToolRegistry();
-  const document = { content: "document\n".repeat(10000), complete: true };
+  const document = { content: "document\n".repeat(24000), complete: true };
   let executions = 0,
     rounds = 0,
     recovered = "",
@@ -230,7 +230,7 @@ it("keeps a large recent read usable in a small-context loop without dropping or
       requiredPermissions: [],
     },
     execute: async () => ({
-      content: "a long diagnostic line\n".repeat(600),
+      content: "a long diagnostic line\n".repeat(1400),
       path: "startup.log",
       hasMore: false,
     }),

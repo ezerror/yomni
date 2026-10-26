@@ -28,11 +28,13 @@ it("resolves exact-model overrides, inherited defaults and combined window reser
   };
   expect(resolveModelBudget(profile, "small")).toEqual({
     inputBudget: 12976,
+    maxToolResultTokens: 4800,
     summaryInputBudget: 12976,
     maxOutputTokens: 2000,
   });
   expect(resolveModelBudget(profile, "large")).toEqual({
     inputBudget: 96000,
+    maxToolResultTokens: 38400,
     summaryInputBudget: 24000,
     maxOutputTokens: 16000,
   });
@@ -78,18 +80,24 @@ it("bounds normal and summary requests by the configured combined window with Ch
       content: "保留原始任务和要求",
       createdAt: "now",
     },
-    ...Array.from({ length: 10 }, (_, i): ChatMessage => ({
-      id: `old${i}`,
-      role: "assistant",
-      content: "历史代码日志".repeat(1000),
-      createdAt: "now",
-    })),
-    ...Array.from({ length: 6 }, (_, i): ChatMessage => ({
-      id: `tail${i}`,
-      role: "assistant",
-      content: "近期结果",
-      createdAt: "now",
-    })),
+    ...Array.from(
+      { length: 10 },
+      (_, i): ChatMessage => ({
+        id: `old${i}`,
+        role: "assistant",
+        content: "历史代码日志".repeat(1000),
+        createdAt: "now",
+      }),
+    ),
+    ...Array.from(
+      { length: 6 },
+      (_, i): ChatMessage => ({
+        id: `tail${i}`,
+        role: "assistant",
+        content: "近期结果",
+        createdAt: "now",
+      }),
+    ),
   ];
   let summaries = 0,
     normal = 0;
@@ -137,7 +145,7 @@ it("stops continuation before sending a prefix that exceeds the input budget", a
   const model: ModelAdapter = {
     async *stream() {
       calls++;
-      yield { type: "text-delta", text: "x".repeat(4000) };
+      yield { type: "text-delta", text: "x ".repeat(1500) };
       throw new ModelLimitError("output", "limit", { canContinueText: true });
     },
   };

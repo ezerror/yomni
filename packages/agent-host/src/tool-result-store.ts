@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { countTextTokens } from "@anypal/model-catalog/token-counter";
 import { serializeToolResult } from "./tool-result";
 import type { ToolContext, ToolDefinition } from "@anypal/contracts";
 
@@ -45,6 +46,7 @@ export class ToolResultStore {
     available: Entry["available"],
     maxBytes?: number,
     format?: "text",
+    maxTokens?: number,
   ): string {
     if (format === "text" && typeof value !== "string")
       throw new Error("INVALID_TEXT_TOOL_RESULT");
@@ -53,13 +55,17 @@ export class ToolResultStore {
     const byteLimit =
       maxBytes === undefined ? undefined : Math.max(768, Math.floor(maxBytes));
     if (
-      byteLimit === undefined
-        ? serialized.length <= 24000
-        : Buffer.byteLength(serialized, "utf8") <= byteLimit
+      maxTokens !== undefined
+        ? countTextTokens(serialized) <= maxTokens &&
+          (byteLimit === undefined ||
+            Buffer.byteLength(serialized, "utf8") <= byteLimit)
+        : byteLimit === undefined
+          ? serialized.length <= 24000
+          : Buffer.byteLength(serialized, "utf8") <= byteLimit
     )
       return serialized;
     // Leave room for the reference envelope without displacing the structured preview.
-    const preview =
+    let preview =
       format === "text"
         ? serializeToolResult(
             {
@@ -75,6 +81,20 @@ export class ToolResultStore {
         : byteLimit === undefined
           ? serializeToolResult(value)
           : serializeToolResult(value, Math.min(24000, byteLimit - 256), true);
+    if (maxTokens !== undefined) {
+      let previewBytes = Math.min(24000, byteLimit ?? 24000);
+      while (
+        countTextTokens(preview) > Math.max(128, maxTokens - 128) &&
+        previewBytes > 256
+      ) {
+        previewBytes = Math.max(256, Math.floor(previewBytes * 0.7));
+        preview = serializeToolResult(
+          format === "text" ? { truncated: true, preview: serialized } : value,
+          previewBytes,
+          true,
+        );
+      }
+    }
     const resultRef = this.put(serialized, context, available);
     return JSON.stringify({
       ...JSON.parse(preview),
@@ -138,7 +158,12 @@ export class ToolResultStore {
     this.size += text.length;
     return id;
   }
-  read(input: unknown, context: ToolContext, maxBytes?: number): unknown {
+  read(
+    input: unknown,
+    context: ToolContext,
+    maxBytes?: number,
+    maxTokens?: number,
+  ): unknown {
     this.prune();
     context.signal.throwIfAborted();
     if (!input || typeof input !== "object" || Array.isArray(input))
@@ -173,16 +198,22 @@ export class ToolResultStore {
       totalCharacters: item.text.length,
       content: item.text.slice(offset, end),
     });
-    if (maxBytes !== undefined) {
+    if (maxBytes !== undefined || maxTokens !== undefined) {
       // Page offsets reflect the actual returned text; never truncate an envelope.
-      const budget = Math.max(768, maxBytes);
-      if (Buffer.byteLength(JSON.stringify(page()), "utf8") > budget) {
+      const fits = () => {
+        const serialized = JSON.stringify(page());
+        return (
+          (maxBytes === undefined ||
+            Buffer.byteLength(serialized, "utf8") <= Math.max(768, maxBytes)) &&
+          (maxTokens === undefined || countTextTokens(serialized) <= maxTokens)
+        );
+      };
+      if (!fits()) {
         let low = offset,
           high = end;
         while (low < high) {
           end = Math.ceil((low + high) / 2);
-          if (Buffer.byteLength(JSON.stringify(page()), "utf8") <= budget)
-            low = end;
+          if (fits()) low = end;
           else high = end - 1;
         }
         end = low;

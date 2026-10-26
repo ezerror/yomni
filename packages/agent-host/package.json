@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
+    "@anypal/model-catalog": "0.1.0",
     "@anypal/contracts": "0.1.0",
     "@anypal/plugin-host": "0.1.0",
     "ajv": "^8.20.0"

@@ -1,12 +1,13 @@
 {
   "name": "@anypal/plugin-default-agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Default conversation, context management and tool orchestration runtime.",
   "files": [
     "pal-manifest.json",
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
     "build": "pal-plugin-build .",
@@ -17,6 +18,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "gpt-tokenizer": "4.1.0",
     "@anypal/contracts": "0.1.0",
     "@anypal/plugin-build": "0.1.0",
     "@anypal/plugin-sdk": "0.1.0",
