@@ -1,6 +1,6 @@
 {
   "name": "@anypal/plugin-pets",
-  "version": "0.3.9",
+  "version": "0.3.6",
   "type": "module",
   "description": "Import Codex pet resources and display an interactive desktop companion.",
   "files": [
