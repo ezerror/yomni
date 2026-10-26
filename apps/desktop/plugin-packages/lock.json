@@ -128,11 +128,11 @@
       }
     },
     {
-      "sha256": "10b3eca301f7dbceecc9dc0358b7f947edb3ebffb5125ce7e463b3a801d02ba9",
-      "generation": "181313a1a079c5fae4aa894b8abba5062f6b38477fb81fd51c9e47022b6c0009",
+      "sha256": "adcd6d3aa64ecfd96f36bac7cb38b573a0ba8daf647a0efe4eb702bd575df9d8",
+      "generation": "f230e50302d14084ca2816d7a8ddc97b655392541ac39f1b6643330964942faa",
       "id": "pal.hooks",
       "version": "0.1.0",
-      "package": "pal.hooks-0.1.0-win32-x64-136-181313a1a079.pal.tgz",
+      "package": "pal.hooks-0.1.0-win32-x64-136-f230e50302d1.pal.tgz",
       "packageName": "@anypal/plugin-hooks",
       "platform": "win32",
       "arch": "x64",
@@ -141,7 +141,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/hooks",
-        "commit": "e6b401e278d6a4568dec6ff5bdc2ce903899ab7e",
+        "commit": "2c22959262d50adc959d650512d43e5201f1700d",
         "dirty": false
       }
     },
