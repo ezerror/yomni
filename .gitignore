@@ -26,3 +26,5 @@
 **/*.md
 **/*.markdown
 **/*.rst
+!/plugins/computer-use/LICENSE
+!/plugins/computer-use/NOTICE

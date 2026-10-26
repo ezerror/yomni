@@ -24,6 +24,7 @@ profiles:
       pal.usage: { enabled: true }
       pal.websearch: { enabled: true }
       pal.browser: { enabled: true }
+      pal.computer-use: { enabled: false }
       pal.git: { enabled: true }
       pal.hooks: { enabled: true }
       pal.worktrees: { enabled: true }

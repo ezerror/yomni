@@ -1,0 +1,84 @@
+// Explicit opt-in integration test. Only operates on the WinForms process it creates.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtemp, rm, mkdir, readFile, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import assert from "node:assert/strict";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+if (process.platform !== "win32" || !process.env.PAL_CUA_DRIVER) throw new Error("Run on Windows with PAL_CUA_DRIVER set to the verified 0.38.0 executable.");
+const output = join(root, "../../apps/desktop/artifacts/computer-use/smoke-service.mjs");
+await mkdir(dirname(output), { recursive: true });
+await build({ entryPoints: [join(root, "src/service.ts")], outfile: output, bundle: true, platform: "node", format: "esm", packages: "external" });
+const { ComputerService } = await import(pathToFileURL(output).href);
+const storage = await mkdtemp(join(tmpdir(), "pal-cua-smoke-"));
+const shutdown = new AbortController();
+const service = new ComputerService({ storagePath: storage, signal: shutdown.signal, config: { read: async () => ({ values: { driverPath: process.env.PAL_CUA_DRIVER, timeoutSeconds: 30 } }) } });
+const context = { sessionId: "native-smoke", runId: "native-smoke", signal: AbortSignal.timeout(90000) };
+const executable = join(storage, "PalComputerUseFixture.exe");
+execFileSync(join(process.env.SystemRoot, "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), ["/nologo", "/target:winexe", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/out:" + executable, join(root, "tests/native-fixture.cs")], { windowsHide: true });
+const ready = join(storage, "ready.txt");
+const fixture = spawn(executable, [ready], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+let stderr = ""; fixture.stderr.on("data", (chunk) => stderr += chunk);
+const observe = (operation, args) => service.execute("observe", { operation, arguments: args }, context);
+const act = (operation, args) => service.execute("action", { operation, arguments: args }, context);
+try {
+  let started = false;
+  for (let i = 0; i < 100; i++) {
+    const pid = await readFile(ready, "utf8").catch(() => "");
+    if (pid === String(fixture.pid)) { started = true; break; }
+    if (fixture.exitCode !== null) throw new Error("Fixture exited: " + stderr);
+    await delay(100);
+  }
+  assert.ok(started, "Fixture started");
+  console.log("Permissions:", JSON.stringify(await observe("check_permissions", {})));
+  const windows = await observe("list_windows", { pid: fixture.pid, on_screen_only: false });
+  console.log("Fixture windows:", JSON.stringify(windows));
+  assert.equal(windows.isError, false, JSON.stringify(windows.data));
+  const window = windows.data.windows.find((w) => w.pid === fixture.pid && w.title.includes("PAL Computer Use Test"));
+  assert.ok(window, "The test fixture must own the target window");
+  const target = { pid: fixture.pid, window_id: window.window_id };
+  const state = () => observe("get_window_state", { ...target, tree_format: "elements", max_image_dimension: 1000 });
+  let snapshot = await state();
+  console.log("Observation metadata:", JSON.stringify({ keys: Object.keys(snapshot.data), images: snapshot.images?.length, elements: snapshot.data.elements?.map((e) => ({ label: e.label, role: e.role, token: e.element_token })) }));
+  assert.equal(snapshot.isError, false);
+  assert.ok(snapshot.images?.length, "A real window screenshot must reach PAL's image field");
+  const input = snapshot.data.elements.find((e) => e.label === "Test input");
+  assert.ok(input?.element_token, "Textbox must have a snapshot-bound element token");
+  const value = "PAL automation 中文 42";
+  const typed = await act("set_value", { ...target, element_token: input.element_token, value });
+  assert.equal(typed.isError, false, JSON.stringify(typed.data));
+  snapshot = await state();
+  assert.ok(snapshot.data.elements.some((e) => e.label === "Test input" && e.value === value), "Read back the actual textbox value");
+  const button = snapshot.data.elements.find((e) => e.label === "Apply");
+  assert.ok(button?.element_token);
+  const clicked = await act("click", { ...target, element_token: button.element_token });
+  assert.equal(clicked.isError, false, JSON.stringify(clicked.data));
+  snapshot = await state();
+  assert.ok(JSON.stringify(snapshot.data).includes("Result: " + value), "The button must change the real UI");
+  const nextInput = snapshot.data.elements.find((e) => e.label === "Test input");
+  assert.ok(nextInput?.element_token);
+  await act("set_value", { ...target, element_token: nextInput.element_token, value: "Pixel route confirmed" });
+  snapshot = await state();
+  const pixelButton = snapshot.data.elements.find((e) => e.label === "Apply");
+  assert.ok(pixelButton?.frame);
+  const frame = pixelButton.frame;
+  const bounds = snapshot.data.window_bounds;
+  const x = Math.round((frame.x + frame.w / 2 - bounds.x) * snapshot.data.screenshot_width / bounds.width);
+  const y = Math.round((frame.y + frame.h / 2 - bounds.y) * snapshot.data.screenshot_height / bounds.height);
+  const pixel = await act("click", { ...target, x, y });
+  assert.equal(pixel.isError, false, JSON.stringify(pixel.data));
+  snapshot = await state();
+  assert.ok(JSON.stringify(snapshot.data).includes("Result: Pixel route confirmed"), "Pixel click must use the returned capture and reach the actual button");
+  await writeFile(join(dirname(output), "native-smoke.png"), Buffer.from(snapshot.images[0].data, "base64"));
+  await service.stop();
+  await assert.rejects(state(), /COMPUTER_USE_STOPPED/);
+  console.log("PASS: native screenshot, UIA tree, Unicode value, background click, read-back and stop.");
+} finally {
+  await service.dispose();
+  fixture.kill();
+  await new Promise((done) => { if (fixture.exitCode !== null) done(); else fixture.once("exit", done); });
+  await rm(storage, { recursive: true, force: true });
+}

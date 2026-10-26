@@ -38,6 +38,24 @@
       }
     },
     {
+      "sha256": "5dc2c4450ded8ac9747532412dc024f863cdd55de7c34ed662493699476ba256",
+      "generation": "cb4923177e25caa22ce2c8f46a73a81d99bb759695e79dfd48d186e2e7b8fe84",
+      "id": "pal.computer-use",
+      "version": "0.1.0",
+      "package": "pal.computer-use-0.1.0-win32-x64-136-cb4923177e25.pal.tgz",
+      "packageName": "@anypal/plugin-computer-use",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "computer-use",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/computer-use",
+        "commit": "daee4c712e24a14abf3bfb6af51a5dda0d1c6dc2",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.default-agent",
       "version": "0.1.1",
       "directory": "default-agent",

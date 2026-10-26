@@ -14,6 +14,12 @@
       "sourceDirectory": "plugins/browser"
     },
     {
+      "id": "pal.computer-use",
+      "directory": "computer-use",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/computer-use"
+    },
+    {
       "id": "pal.default-agent",
       "directory": "default-agent",
       "repository": "ezerror/pal",

@@ -1,0 +1,25 @@
+{
+  "name": "@anypal/plugin-computer-use",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Native desktop automation with window screenshots, accessibility and background input through Cua Driver.",
+  "license": "MIT",
+  "files": ["pal-manifest.json", "dist", "LICENSE", "NOTICE"],
+  "exports": "./dist/index.cjs",
+  "pal": {"id": "pal.computer-use", "apiVersion": 1, "runtime": "node", "manifest": "./pal-manifest.json"},
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "dev": "node ../../tools/workspace.mjs dev --plugin computer-use",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json"
+  },
+  "dependencies": {"@modelcontextprotocol/sdk": "1.30.0", "ajv": "8.17.1", "fflate": "0.8.2"},
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0", "@anypal/plugin-build": "0.1.0", "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0", "@types/node": "^22.0.0", "@types/react": "^19.1.1",
+    "react": "^19.1.1", "react-dom": "^19.1.1", "typescript": "^5.9.2", "vitest": "^3.2.7"
+  },
+  "publishConfig": {"access": "public"},
+  "repository": {"type": "git", "url": "git+https://github.com/ezerror/pal.git", "directory": "plugins/computer-use"}
+}

@@ -1,0 +1,8 @@
+.computer-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 0 20px; }
+.computer-status > span { flex: 1; min-width: 180px; }
+.computer-path { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: 12px; }
+.computer-help { font-size: 13px; line-height: 1.6; }
+.computer-history { padding: 0; margin: 0; list-style: none; }
+.computer-history li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; }
+.computer-history code { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .computer-history li { grid-template-columns: 70px minmax(0, 1fr); } .computer-history li > span { grid-column: 2; } }
