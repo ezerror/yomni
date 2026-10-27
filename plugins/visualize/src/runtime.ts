@@ -241,9 +241,12 @@ function bootstrap(
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
+        const body = document.body;
+        const bounds = body.getBoundingClientRect();
+        const marginBottom = parseFloat(getComputedStyle(body).marginBottom) || 0;
         const height = Math.min(
           20000,
-          Math.max(80, Math.ceil(document.body.getBoundingClientRect().height)),
+          Math.max(80, Math.ceil(Math.max(bounds.bottom + marginBottom, bounds.top + body.scrollHeight))),
         );
         if (height !== previous) {
           previous = height;
