@@ -1,4 +1,5 @@
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
+import type { HostPanelReply } from "../../shared/host-panel-transport";
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
 import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@anypal/contracts";
 import { isPublicCommand, publicCommandOperation } from "@anypal/contracts";
@@ -57,6 +58,13 @@ const requestSchema = z
   .strict();
 
 class UiScopeUnavailableError extends Error {}
+
+class HostPanelCancelledError extends Error {
+  constructor() {
+    super("Panel request cancelled");
+    this.name = "AbortError";
+  }
+}
 
 export function registerPluginUiIpc(
   plugins: PluginService,
@@ -658,8 +666,9 @@ export function registerPluginUiIpc(
       try {
         panel.terminal?.close();
       } finally {
-        panel.lifetime.abort();
-        panel.controller.abort();
+        const reason = new HostPanelCancelledError();
+        panel.lifetime.abort(reason);
+        panel.controller.abort(reason);
       }
     }
   };
@@ -870,7 +879,10 @@ export function registerPluginUiIpc(
     }
     return { token, projectId, workspacePath, view };
   });
-  ipcMain.handle("plugins:host-panel-call", async (event, raw: unknown) => {
+  const callHostPanel = async (
+    event: Electron.IpcMainInvokeEvent,
+    raw: unknown,
+  ) => {
     hostOnly(event);
     const { token, operation, input } = z
       .object({
@@ -939,7 +951,7 @@ export function registerPluginUiIpc(
     if (operation === "suspend") {
       panel.active = false;
       webPages?.().containers.suspend(token, false);
-      panel.controller.abort();
+      panel.controller.abort(new HostPanelCancelledError());
       return;
     }
     if (operation === "resume") {
@@ -1118,7 +1130,19 @@ export function registerPluginUiIpc(
       { ...context, signal: panel.controller.signal },
       panel.request,
     );
-  });
+  };
+  ipcMain.handle(
+    "plugins:host-panel-call",
+    async (event, raw: unknown): Promise<HostPanelReply> => {
+      try {
+        return { status: "ok", value: await callHostPanel(event, raw) };
+      } catch (error) {
+        if (error instanceof HostPanelCancelledError)
+          return { status: "cancelled" };
+        throw error;
+      }
+    },
+  );
   ipcMain.handle("public:list", (event) => {
     hostOnly(event);
     return plugins.publicCapabilities.list(

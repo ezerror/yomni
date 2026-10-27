@@ -6,6 +6,7 @@ vi.mock("electron", () => ({
 }));
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
+import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 
 it("settles late unmount cleanup after close while keeping closed commands and foreign leases rejected", async () => {
   const release = vi.fn();
@@ -41,7 +42,8 @@ it("settles late unmount cleanup after close while keeping closed commands and f
     isDestroyed: () => false,
   });
   const event = { sender, senderFrame: sender.mainFrame } as never;
-  const call = handler("plugins:host-panel-call");
+  const call: ReturnType<typeof handler> = async (...args) =>
+    unwrapHostPanelReply(await handler("plugins:host-panel-call")(...args));
   for (let index = 0; index < 6; index++) {
     const { token } = await handler("plugins:host-panel-open")(event, {
       id: "example.panel",
@@ -84,4 +86,121 @@ it("settles late unmount cleanup after close while keeping closed commands and f
       );
   }
   expect(release).toHaveBeenCalledTimes(6);
+});
+
+it.each(["navigation", "destroyed", "suspend"])(
+  "returns cancellation for requests interrupted by %s, without hiding backend failures",
+  async (trigger) => {
+    let rejectRequest: (error: unknown) => void = () => {};
+    let started: () => void = () => {};
+    let failureMode = false;
+    const wait = (signal: AbortSignal) =>
+      new Promise<never>((_resolve, reject) => {
+        rejectRequest = reject;
+        if (!failureMode)
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        started();
+      });
+    const plugins = {
+      uiList: () => [
+        {
+          id: "example.panel",
+          owner: "example",
+          slot: "pal.ui.panel",
+          hostRenderer: "fixture",
+          commands: ["example.read"],
+        },
+      ],
+      hostRenderer: async () => "",
+      configurationDirectory: async () => undefined,
+      uiRequest: async () => ({ title: "Panel", children: [] }),
+      uiCommand: (_request: unknown, context: { signal: AbortSignal }) =>
+        wait(context.signal),
+      publicSource: (_owner: string, context: { signal: AbortSignal }) => ({
+        context,
+      }),
+      publicCall: (source: { context: { signal: AbortSignal } }) =>
+        wait(source.context.signal),
+      onUiChanged() {},
+    };
+    registerPluginUiIpc(
+      plugins as never,
+      { get: () => ({ id: "p" }) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const handler = (name: string) =>
+      vi.mocked(ipcMain.handle).mock.calls.findLast(([id]) => id === name)![1];
+    let sender = Object.assign(new EventEmitter(), {
+      id: 1,
+      mainFrame: {},
+      isDestroyed: () => false,
+    });
+    let event = { sender, senderFrame: sender.mainFrame } as never;
+    const open = () => {
+      sender = Object.assign(new EventEmitter(), {
+        id: 1,
+        mainFrame: {},
+        isDestroyed: () => false,
+      });
+      event = { sender, senderFrame: sender.mainFrame } as never;
+      return handler("plugins:host-panel-open")(event, {
+        id: "example.panel",
+        projectId: "p",
+        sessionId: "",
+        locale: "en",
+      });
+    };
+    const call = handler("plugins:host-panel-call");
+    const interrupt = async (token: string) => {
+      if (trigger === "navigation")
+        sender.emit("did-start-navigation", {}, "app://reload", false, true);
+      else if (trigger === "destroyed") sender.emit("destroyed");
+      else await call(event, { token, operation: "suspend" });
+    };
+    for (const id of ["example.read", "pal.host.interaction.list"]) {
+      const { token } = await open();
+      const ready = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const pending = call(event, {
+        token,
+        operation: "pal.command.execute",
+        input: { id, input: {} },
+      });
+      await ready;
+      await interrupt(token);
+      const reply = await pending;
+      expect(reply).toEqual({ status: "cancelled" });
+      expect(() => unwrapHostPanelReply(reply)).toThrow(
+        expect.objectContaining({ name: "AbortError" }),
+      );
+      await call(event, { token, operation: "close" });
+    }
+    failureMode = true;
+    const { token } = await open();
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const pending = call(event, {
+      token,
+      operation: "pal.command.execute",
+      input: { id: "example.read", input: {} },
+    });
+    const failure = new DOMException("Backend failed", "AbortError");
+    const rejected = expect(pending).rejects.toBe(failure);
+    await ready;
+    await interrupt(token);
+    rejectRequest(failure);
+    await rejected;
+    await call(event, { token, operation: "close" });
+  },
+);
+
+it("keeps plugin result objects separate from the cancellation envelope", () => {
+  const value = { status: "cancelled", data: "plugin-owned value" };
+  expect(unwrapHostPanelReply({ status: "ok", value })).toBe(value);
 });

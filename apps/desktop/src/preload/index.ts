@@ -1,4 +1,5 @@
 import { unwrapToolSlotReply } from "../shared/tool-slot-transport";
+import { unwrapHostPanelReply } from "../shared/host-panel-transport";
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   DesktopApi,
@@ -507,11 +508,13 @@ const api: DesktopApi = {
     hostPanelOpen: (request) =>
       ipcRenderer.invoke("plugins:host-panel-open", request),
     hostPanelCall: (token, operation, input) =>
-      ipcRenderer.invoke("plugins:host-panel-call", {
-        token,
-        operation,
-        input,
-      }),
+      ipcRenderer
+        .invoke("plugins:host-panel-call", {
+          token,
+          operation,
+          input,
+        })
+        .then(unwrapHostPanelReply),
     onHostPanelWeb: (listener) => {
       const receive = (
         _event: Electron.IpcRendererEvent,

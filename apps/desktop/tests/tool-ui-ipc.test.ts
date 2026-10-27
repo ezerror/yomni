@@ -1,4 +1,5 @@
 import { it, expect, vi } from "vitest";
+import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
@@ -76,7 +77,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
       token: opened.token,
       operation,
       input,
-    });
+    }).then(unwrapHostPanelReply);
   await expect(
     call("document-open", "<button>Example</button>"),
   ).resolves.toHaveProperty("url");
@@ -354,7 +355,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       token: opened.token,
       operation,
       input,
-    });
+    }).then(unwrapHostPanelReply);
   uiRequest.mockClear();
   await expect(
     call("pal.command.execute", {
