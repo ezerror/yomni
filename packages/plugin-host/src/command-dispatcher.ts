@@ -94,22 +94,42 @@ export class CommandDispatcher {
     const providerAuthorized =
       !!call.provider &&
       this.mayCallProvider(caller, id, call.provider, context);
+    const unavailable = (reason: string) => {
+      // Availability probes are expected to fail; log only rejected execution.
+      if (validateInput)
+        console.warn("[plugins:command-unavailable]", {
+          plugin: caller,
+          command: id,
+          targetOwner: entry?.owner,
+          reason,
+          ui: request.id,
+          projectId: context.projectId,
+          sessionId: context.sessionId,
+          runId: context.runId,
+        });
+      return new Error("Command unavailable");
+    };
+    if (!allowed.includes(id)) throw unavailable("command-not-admitted");
+    if (!call.hostCaller && !this.mayCall(caller, id) && !providerAuthorized)
+      throw unavailable("caller-command-not-declared");
+    if (call.provider && !providerAuthorized)
+      throw unavailable("provider-not-authorized");
+    if (!entry?.command.run) throw unavailable("command-not-registered");
+    if (entry.signal.aborted) throw unavailable("command-deactivated");
+    if (!call.hostCaller && !this.available(caller, projectId))
+      throw unavailable("caller-unavailable");
+    if (!entry.host && !this.available(entry.owner, projectId))
+      throw unavailable("target-owner-unavailable");
     if (
-      !allowed.includes(id) ||
-      (!call.hostCaller && !this.mayCall(caller, id) && !providerAuthorized) ||
-      (call.provider && !providerAuthorized) ||
-      !entry?.command.run ||
-      entry.signal.aborted ||
-      (!call.hostCaller && !this.available(caller, projectId)) ||
-      (!entry.host && !this.available(entry.owner, projectId)) ||
-      (call.hostCaller &&
-        (!entry.host || entry.owner !== caller) &&
-        !providerAuthorized) ||
-      (entry.usable && !entry.usable(context)) ||
-      (entry.owner !== caller && entry.command.visibility !== "public")
-    ) {
-      throw new Error("Command unavailable");
-    }
+      call.hostCaller &&
+      (!entry.host || entry.owner !== caller) &&
+      !providerAuthorized
+    )
+      throw unavailable("host-caller-not-authorized");
+    if (entry.usable && !entry.usable(context))
+      throw unavailable("command-unusable-in-context");
+    if (entry.owner !== caller && entry.command.visibility !== "public")
+      throw unavailable("command-not-public");
     if (depth >= 16) throw new Error("Command nesting limit exceeded");
     const delegated = this.approvedDelegation(call);
     const permissions = entry.command.requiredPermissions ?? [];
@@ -199,10 +219,16 @@ export class CommandDispatcher {
                 ? {
                     onResult,
                     callerPolicy: {
-                      ...(call.permissionBudget ? { permissionBudget: call.permissionBudget } : {}),
-                      ...(call.readOnly === undefined ? {} : { readOnly: call.readOnly }),
+                      ...(call.permissionBudget
+                        ? { permissionBudget: call.permissionBudget }
+                        : {}),
+                      ...(call.readOnly === undefined
+                        ? {}
+                        : { readOnly: call.readOnly }),
                       ...(call.callers ? { callers: call.callers } : {}),
-                      ...(call.originRequest ? { originRequest: call.originRequest } : {}),
+                      ...(call.originRequest
+                        ? { originRequest: call.originRequest }
+                        : {}),
                       request: call.request,
                     },
                     callers: [...(call.callers ?? []), caller],
