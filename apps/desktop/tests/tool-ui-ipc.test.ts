@@ -11,6 +11,100 @@ import type { ConversationService } from "../src/main/services/conversation-serv
 import type { ApprovalService } from "../src/main/tools/approval-service";
 import type { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
 import type { ChatMessage, ToolCall, SessionId } from "@anypal/contracts";
+it("binds sandbox documents to a declared panel lease and releases them when its plugin is disabled", async () => {
+  let enabled = true,
+    admitted = true;
+  let changed: (event: { owner: string }) => void = () => {};
+  const documents = {
+    open: vi.fn(() => ({ url: "pal-sandbox-document://fixture/index.html" })),
+    release: vi.fn(),
+    consume: vi.fn(() => true),
+  };
+  registerPluginUiIpc(
+    {
+      uiList: () =>
+        enabled
+          ? [
+              {
+                id: "sample.content",
+                owner: "sample",
+                slot: "pal.ui.panel",
+                hostRenderer: "main",
+                sandboxDocuments: admitted,
+              },
+            ]
+          : [],
+      hostRenderer: async () => "module",
+      configurationDirectory: async () => undefined,
+      uiRequest: async () => ({ title: "Document", children: [] }),
+      onUiChanged: (listener: typeof changed) => {
+        changed = listener;
+      },
+    } as unknown as PluginService,
+    { get: (id: string) => ({ id }) } as unknown as ProjectService,
+    {} as ConversationService,
+    {} as ApprovalService,
+    {} as ToolExecutor,
+    undefined,
+    undefined,
+    documents as never,
+  );
+  const handler = (name: string) =>
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.filter((call) => call[0] === name)
+      .at(-1)![1];
+  const sender = {
+    id: 19,
+    mainFrame: {},
+    once: vi.fn(),
+    on: vi.fn(),
+    isDestroyed: () => false,
+  };
+  const event = {
+    sender,
+    senderFrame: sender.mainFrame,
+  } as unknown as Electron.IpcMainInvokeEvent;
+  const opened = await handler("plugins:host-panel-open")(event, {
+    id: "sample.content",
+    projectId: "p",
+    sessionId: "",
+    locale: "en",
+  });
+  const call = (operation: string, input?: unknown, caller = event) =>
+    handler("plugins:host-panel-call")(caller, {
+      token: opened.token,
+      operation,
+      input,
+    });
+  await expect(
+    call("document-open", "<button>Example</button>"),
+  ).resolves.toHaveProperty("url");
+  expect(documents.open).toHaveBeenCalledWith(
+    sender,
+    opened.token,
+    "<button>Example</button>",
+  );
+  const activation = {
+    url: "pal-sandbox-document://fixture/index.html",
+    bounds: { x: 0, y: 0, width: 100, height: 100 },
+  };
+  await expect(call("document-gesture", activation)).resolves.toBe(true);
+  expect(documents.consume).toHaveBeenCalledWith(19, opened.token, activation);
+  admitted = false;
+  await expect(call("document-open", "x")).rejects.toThrow("unavailable");
+  admitted = true;
+  await expect(
+    call("document-open", "x", {
+      ...event,
+      sender: { ...sender, id: 20 },
+    } as never),
+  ).rejects.toThrow("closed");
+  enabled = false;
+  changed({ owner: "sample" });
+  expect(documents.release).toHaveBeenCalledWith(opened.token);
+  await expect(call("document-open", "x")).rejects.toThrow("closed");
+});
 it("allows project panels without a conversation and rejects cross-project session binding", async () => {
   const render = vi.fn(async () => ({ title: "Panel", children: [] }));
   const request = registerPluginUiIpc(

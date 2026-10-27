@@ -21,7 +21,7 @@ export async function loadTrustedComponent(
     shared.uiFull = await import("@anypal/ui");
   if (/__palTrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("@anypal/ui/tool-execution");
-  if (/__palTrustedRenderer\.uiMarkdown/.test(source))
+  if (/__palTrustedRenderer\.uiMarkdown\b/.test(source))
     shared.uiMarkdown = await import("@anypal/ui/markdown");
   if (/__palTrustedRenderer\.uiMarkdownCss/.test(source))
     shared.uiMarkdownCss = (

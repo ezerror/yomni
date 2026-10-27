@@ -1,0 +1,17 @@
+.markdown-render-block {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 80px;
+}
+.markdown-render-block:has(.markdown-mermaid) {
+  content-visibility: visible;
+}
+.markdown-render-pending {
+  min-height: 32px;
+  color: var(--mu-muted);
+}
+.markdown-plain-fallback {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: inherit;
+}

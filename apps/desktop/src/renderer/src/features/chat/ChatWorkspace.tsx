@@ -92,6 +92,7 @@ import {
 import { PluginHeaderSlot } from "../plugin-ui/PluginHeaderSlot";
 import { PluginBeforeComposerSlot } from "../plugin-ui/PluginBeforeComposerSlot";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { MessageFollowUp } from "../plugin-ui/MessageFollowUp";
 import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
@@ -1375,7 +1376,9 @@ export function ChatWorkspace({
       active.workspaceKey !== scope.workspaceKey
     )
       return;
-    await onOpenConversation(sessionId as import("@anypal/contracts").SessionId);
+    await onOpenConversation(
+      sessionId as import("@anypal/contracts").SessionId,
+    );
     setDetailOpen(true);
     setFocusedNativeMessage("");
   }
@@ -1450,6 +1453,7 @@ export function ChatWorkspace({
     override?: string,
     timing: "after-turn" | "steer" = "after-turn",
     modeOverride?: import("@anypal/contracts").StartRunInput["executionMode"],
+    throwOnFailure = false,
   ): Promise<void> {
     const timingTraceId = crypto.randomUUID();
     const sendAt = performance.now();
@@ -1677,6 +1681,7 @@ export function ChatWorkspace({
       setError(
         `${startedRoleSession || (draft && startedComposerDrafts.current.has(draft.draftId)) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`,
       );
+      if (throwOnFailure) throw cause;
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -2566,29 +2571,7 @@ export function ChatWorkspace({
               onModal={setStageModal}
             />
           ) : !immersive ? (
-            <div
-              style={{ display: "contents" }}
-              ref={(element) => {
-                if (!element) return;
-                const edit = (event: Event) => {
-                  const path = (event as CustomEvent<{ path?: unknown }>).detail
-                    ?.path;
-                  if (
-                    typeof path !== "string" ||
-                    !/^generated-images\/[0-9a-f-]{36}\/image\.(png|jpg)$/.test(
-                      path,
-                    )
-                  )
-                    return;
-                  setInput(
-                    `${input}${input ? "\n" : ""}${i18n.language.startsWith("zh") ? "请编辑这张图片" : "Please edit this image"}: ${path}\n`,
-                  );
-                };
-                element.addEventListener("pal.image-edit", edit);
-                return () =>
-                  element.removeEventListener("pal.image-edit", edit);
-              }}
-            >
+            <div style={{ display: "contents" }}>
               <ChatMessageList className="standard-conversation">
                 {conversation &&
                   (!workbenchView ||
@@ -2630,48 +2613,68 @@ export function ChatWorkspace({
                     disabled={pending || running}
                   />
                 )}
-                <ConversationMessages
-                  identity={conversationAgentIdentity(
-                    conversation,
-                    i18n.language.startsWith("zh"),
-                  )}
-                  goal={conversation?.goal}
-                  deletion={deletion}
-                  bookmarks={bookmarks}
-                  onQuote={
-                    conversation?.delegationSource ||
+                <MessageFollowUp.Provider
+                  value={
+                    workbenchView ||
                     taskSource ||
-                    (workbenchView && (running || workbenchBusy))
+                    conversation?.delegationSource
                       ? undefined
-                      : handleQuote
+                      : async (prompt) => {
+                          if (
+                            pendingRef.current ||
+                            !conversation ||
+                            !modelAvailable(profiles, selection)
+                          )
+                            throw new Error(
+                              "Conversation is unavailable or already sending",
+                            );
+                          await send(prompt, "after-turn", undefined, true);
+                        }
                   }
-                  sourceMessageId={
-                    focusedNativeMessage ||
-                    (sourceTarget?.sessionId === conversation?.id
-                      ? sourceTarget?.messageId
-                      : undefined)
-                  }
-                  runMetrics={
-                    scopedDetail && !scopedDetail.latest
-                      ? undefined
-                      : running
-                        ? stream.metrics
-                        : conversation?.run?.metrics
-                  }
-                  stopped={
-                    (!scopedDetail || scopedDetail.latest) &&
-                    conversation?.run?.status === "cancelled"
-                  }
-                  messages={scopedDetail?.messages ?? optimisticMessages}
-                  running={detailRunning}
-                  liveResults={stream.toolResults}
-                  compaction={stream.compaction}
-                  live={
-                    scopedDetail && !scopedDetail.latest
-                      ? undefined
-                      : liveMessage
-                  }
-                />
+                >
+                  <ConversationMessages
+                    identity={conversationAgentIdentity(
+                      conversation,
+                      i18n.language.startsWith("zh"),
+                    )}
+                    goal={conversation?.goal}
+                    deletion={deletion}
+                    bookmarks={bookmarks}
+                    onQuote={
+                      conversation?.delegationSource ||
+                      taskSource ||
+                      (workbenchView && (running || workbenchBusy))
+                        ? undefined
+                        : handleQuote
+                    }
+                    sourceMessageId={
+                      focusedNativeMessage ||
+                      (sourceTarget?.sessionId === conversation?.id
+                        ? sourceTarget?.messageId
+                        : undefined)
+                    }
+                    runMetrics={
+                      scopedDetail && !scopedDetail.latest
+                        ? undefined
+                        : running
+                          ? stream.metrics
+                          : conversation?.run?.metrics
+                    }
+                    stopped={
+                      (!scopedDetail || scopedDetail.latest) &&
+                      conversation?.run?.status === "cancelled"
+                    }
+                    messages={scopedDetail?.messages ?? optimisticMessages}
+                    running={detailRunning}
+                    liveResults={stream.toolResults}
+                    compaction={stream.compaction}
+                    live={
+                      scopedDetail && !scopedDetail.latest
+                        ? undefined
+                        : liveMessage
+                    }
+                  />
+                </MessageFollowUp.Provider>
                 <ToolApprovals
                   onWaitingChange={setStageWaiting}
                   {...(conversation ? { sessionId: conversation.id } : {})}

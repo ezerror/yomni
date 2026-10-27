@@ -610,6 +610,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Host-issued external conversation directory; never selected through tool input. */
+  readonly artifactDirectories?: import("./artifact-directories").PluginArtifactDirectoriesApi;
   /** Host-managed children; requires declared pal.runs.delegate and an active owning tool call. */
   readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
   /** Host-owned model catalog and revocable background transport. */
@@ -651,6 +653,7 @@ export interface PluginContext extends AgentPluginContext {
   readonly resourcePath?: string;
   readonly localData?: import("./plugin-local-data").PluginLocalDataApi;
   readonly webPages?: import("./web-pages").WebPagesApi;
+  readonly sandboxDocuments?: import("./sandbox-documents").PluginSandboxDocumentsApi;
   /** Open a panel contributed by this plugin in the tool call's conversation. */
   readonly panels?: import("./plugin-panels").PluginPanelsApi;
   /** Owner-bound read API. Read once at operation start to freeze its settings. */

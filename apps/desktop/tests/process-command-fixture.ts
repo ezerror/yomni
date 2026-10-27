@@ -7,6 +7,7 @@ import type { PluginContext } from "@anypal/contracts";
 export function processCommandFixture(
   signal: AbortSignal,
   owner = "pal.terminal",
+  start?: ConstructorParameters<typeof ProcessCommandService>[2],
 ) {
   const registry = new CommandRegistry(
     () => !signal.aborted,
@@ -18,7 +19,11 @@ export function processCommandFixture(
     permissions: new PermissionRegistry(),
     scopeSignal: () => signal,
   };
-  const processes = new ProcessCommandService(runtime as never, () => signal);
+  const processes = new ProcessCommandService(
+    runtime as never,
+    () => signal,
+    start,
+  );
   processes.register();
   const api: Pick<PluginContext, "command" | "processPort"> = {
     command: (context) => {

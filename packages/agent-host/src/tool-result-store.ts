@@ -60,7 +60,7 @@ export class ToolResultStore {
           (byteLimit === undefined ||
             Buffer.byteLength(serialized, "utf8") <= byteLimit)
         : byteLimit === undefined
-          ? serialized.length <= 24000
+          ? format === "text" || serialized.length <= 24000
           : Buffer.byteLength(serialized, "utf8") <= byteLimit
     )
       return serialized;

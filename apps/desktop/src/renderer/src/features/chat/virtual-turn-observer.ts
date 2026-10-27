@@ -1,0 +1,149 @@
+import { startTransition } from "react";
+
+const PRELOAD = 1000;
+const RETAIN = 2000;
+type Subscriber = {
+  shown: boolean;
+  near: boolean;
+  retained: boolean;
+  release: ReturnType<typeof setTimeout> | undefined;
+  visible(value: boolean): void;
+  height(value: number): void;
+};
+type Group = {
+  near: IntersectionObserver;
+  retained: IntersectionObserver;
+  size: ResizeObserver;
+  entries: Map<Element, Subscriber>;
+  pending: Map<Element, number>;
+  frame: number;
+};
+const groups = new WeakMap<Element, Group>();
+
+function schedule(group: Group) {
+  if (group.frame || !group.pending.size) return;
+  group.frame = requestAnimationFrame(() => {
+    group.frame = 0;
+    // At most one new subtree per frame, with visible rows ahead of preloads.
+    // React can yield this work to wheel/keyboard events between components.
+    let selected: Element | undefined,
+      distance = Infinity;
+    for (const [element, priority] of group.pending) {
+      if (priority < distance) {
+        selected = element;
+        distance = priority;
+      }
+    }
+    if (selected) {
+      group.pending.delete(selected);
+      const entry = group.entries.get(selected);
+      if (entry?.near && !entry.shown) {
+        entry.shown = true;
+        startTransition(() => entry.visible(true));
+      }
+    }
+    schedule(group);
+  });
+}
+
+function observerGroup(root: Element): Group {
+  const cached = groups.get(root);
+  if (cached) return cached;
+  const group: Group = {
+    entries: new Map(),
+    pending: new Map(),
+    frame: 0,
+    near: new IntersectionObserver(
+      (records) => {
+        for (const record of records) {
+          const entry = group.entries.get(record.target);
+          if (!entry) continue;
+          entry.near = record.isIntersecting;
+          if (entry.near) {
+            clearTimeout(entry.release);
+            const rect = record.boundingClientRect,
+              bounds = record.rootBounds;
+            const distance = bounds
+              ? Math.max(
+                  bounds.top + PRELOAD - rect.bottom,
+                  rect.top - (bounds.bottom - PRELOAD),
+                  0,
+                )
+              : 0;
+            if (!entry.shown) group.pending.set(record.target, distance);
+          } else group.pending.delete(record.target);
+        }
+        schedule(group);
+      },
+      { root, rootMargin: `${PRELOAD}px 0px` },
+    ),
+    retained: new IntersectionObserver(
+      (records) => {
+        for (const record of records) {
+          const entry = group.entries.get(record.target);
+          if (!entry) continue;
+          entry.retained = record.isIntersecting;
+          clearTimeout(entry.release);
+          if (!entry.retained)
+            entry.release = setTimeout(() => {
+              entry.release = undefined;
+              if (!entry.retained && !entry.near) {
+                entry.shown = false;
+                startTransition(() => entry.visible(false));
+              }
+            }, 250);
+        }
+      },
+      { root, rootMargin: `${RETAIN}px 0px` },
+    ),
+    size: new ResizeObserver((records) => {
+      for (const record of records) {
+        const height =
+          record.borderBoxSize[0]?.blockSize ?? record.contentRect.height;
+        if (Number.isFinite(height))
+          group.entries.get(record.target)?.height(height);
+      }
+    }),
+  };
+  groups.set(root, group);
+  return group;
+}
+
+/** Shared observers, early preloading, a wider retention window, and cached
+ * heights avoid repeated mount/parse/layout on small direction changes. */
+export function observeVirtualTurn(
+  element: Element,
+  root: Element,
+  visible: Subscriber["visible"],
+  height: Subscriber["height"],
+  initiallyShown: boolean,
+) {
+  const group = observerGroup(root);
+  const entry: Subscriber = {
+    shown: initiallyShown,
+    near: false,
+    retained: false,
+    release: undefined,
+    visible,
+    height,
+  };
+  group.entries.set(element, entry);
+  group.near.observe(element);
+  group.retained.observe(element);
+  group.size.observe(element);
+  return () => {
+    clearTimeout(entry.release);
+    group.pending.delete(element);
+    group.entries.delete(element);
+    group.near.unobserve(element);
+    group.retained.unobserve(element);
+    group.size.unobserve(element);
+    if (!group.entries.size) {
+      cancelAnimationFrame(group.frame);
+      group.near.disconnect();
+      group.retained.disconnect();
+      group.size.disconnect();
+      groups.delete(root);
+    }
+  };
+}

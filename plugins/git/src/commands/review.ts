@@ -20,20 +20,7 @@ export class ReviewCommands {
     const review = await this.changes.load(execution.context, input.runId);
     execution.context.signal.throwIfAborted();
     const summary = this.changes.summary(review);
-    // These reserved paths belonged to legacy generated-image artifacts.
-    const files = summary.files.filter(
-      (file) =>
-        !/^generated-images\/[0-9a-f-]{36}\/(?:image\.(?:png|jpg)|metadata\.json)$/.test(
-          file.path.replaceAll("\\", "/"),
-        ),
-    );
-    return {
-      ...summary,
-      runId: review.runId,
-      files,
-      added: files.reduce((total, file) => total + file.added, 0),
-      removed: files.reduce((total, file) => total + file.removed, 0),
-    };
+    return { ...summary, runId: review.runId };
   }
   /** Hover only reads the captured turn; it never queries the working tree. */
   async preview(input: ReviewInput, execution: PluginCommandExecution) {

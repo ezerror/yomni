@@ -74,8 +74,9 @@ it.each([
         stderr: "",
         timedOut: false,
       });
-      expect(execute).toHaveBeenCalledWith("pal.process.close-stdin", {
+      expect(execute).toHaveBeenCalledWith("pal.process.send-input", {
         processId: "remote-process",
+        data: JSON.stringify({ event: "beforePrompt" }) + "\n",
       });
       expect(execute).toHaveBeenCalledWith("pal.process.stop", {
         processId: "remote-process",
@@ -119,8 +120,7 @@ it("sends one JSON event, closes stdin and reads the command result", async () =
   expect(result).toMatchObject({ code: 2, stderr: "denied", timedOut: false });
   expect(execute.mock.calls.map(([id]) => id)).toEqual([
     "pal.process.start",
-    "pal.process.write",
-    "pal.process.close-stdin",
+    "pal.process.send-input",
     "pal.process.read",
     "pal.process.stop",
   ]);
@@ -128,4 +128,180 @@ it("sends one JSON event, closes stdin and reads the command result", async () =
     processId: "process",
     data: '{"event":"beforePrompt"}\n',
   });
+});
+
+it("submits a large multilingual event once and serializes it once", async () => {
+  const content = "x".repeat(65515) + "🌏中文".repeat(200000);
+  const toJSON = vi.fn(() => ({ event: "beforePrompt", content }));
+  const execute = vi.fn(async (id: string, _input: unknown) => {
+    if (id === "pal.process.start") return { processId: "process" };
+    if (id === "pal.process.read")
+      return {
+        status: "exited",
+        nextCursor: 0,
+        hasMore: false,
+        lostOutput: false,
+        chunks: [],
+        exit: { code: 0 },
+      };
+    return {};
+  });
+  const result = await runHookCommand(
+    { command: () => ({ execute }) } as unknown as PluginContext,
+    rule,
+    {
+      projectId: "p",
+      sessionId: "s",
+      runId: "r",
+      workspacePath: "C:/workspace",
+      signal: new AbortController().signal,
+    },
+    { toJSON },
+  );
+  expect(result.code).toBe(0);
+  expect(toJSON).toHaveBeenCalledOnce();
+  const inputs = execute.mock.calls.filter(
+    ([id]) => id === "pal.process.send-input",
+  );
+  expect(inputs).toHaveLength(1);
+  expect(JSON.parse((inputs[0]![1] as { data: string }).data).content).toBe(
+    content,
+  );
+  expect(
+    execute.mock.calls.some(
+      ([id]) => id === "pal.process.write" || id === "pal.process.close-stdin",
+    ),
+  ).toBe(false);
+});
+
+it("keeps the output cursor while a refused input is followed by a delayed exit", async () => {
+  const reads = [
+    {
+      status: "running",
+      nextCursor: 5,
+      chunks: [{ stream: "stdout", data: "note\n" }],
+      hasMore: false,
+      lostOutput: false,
+    },
+    {
+      status: "exited",
+      nextCursor: 12,
+      chunks: [{ stream: "stderr", data: "denied\n" }],
+      hasMore: false,
+      lostOutput: false,
+      exit: { code: 2 },
+    },
+  ];
+  const execute = vi.fn(
+    async (id: string, _input: unknown): Promise<unknown> => {
+      if (id === "pal.process.start") return { processId: "process" };
+      if (id === "pal.process.send-input") return { accepted: false };
+      if (id === "pal.process.read") return reads.shift();
+      return {};
+    },
+  );
+  const result = await runHookCommand(
+    { command: () => ({ execute }) } as unknown as PluginContext,
+    rule,
+    {
+      projectId: "p",
+      sessionId: "s",
+      runId: "r",
+      workspacePath: "C:/workspace",
+      signal: new AbortController().signal,
+    },
+    {},
+  );
+  expect(result).toMatchObject({
+    code: 2,
+    stdout: "note\n",
+    stderr: "denied\n",
+    timedOut: false,
+  });
+  expect(
+    execute.mock.calls
+      .filter(([id]) => id === "pal.process.read")
+      .map(([, input]) => (input as { cursor: number }).cursor),
+  ).toEqual([0, 5]);
+});
+
+it("does not suppress unrelated input-command failures", async () => {
+  const execute = vi.fn(
+    async (id: string, _input: unknown): Promise<unknown> => {
+      if (id === "pal.process.start") return { processId: "process" };
+      if (id === "pal.process.send-input") throw new Error("Permission denied");
+      return {};
+    },
+  );
+  await expect(
+    runHookCommand(
+      { command: () => ({ execute }) } as unknown as PluginContext,
+      rule,
+      {
+        projectId: "p",
+        sessionId: "s",
+        runId: "r",
+        workspacePath: "C:/workspace",
+        signal: new AbortController().signal,
+      },
+      {},
+    ),
+  ).rejects.toThrow("Permission denied");
+  expect(execute.mock.calls.some(([id]) => id === "pal.process.read")).toBe(
+    false,
+  );
+  expect(execute.mock.calls.at(-1)?.[0]).toBe("pal.process.stop");
+});
+
+it("honors cancellation while waiting for exit after a refused input delivery", async () => {
+  const controller = new AbortController();
+  let waiting!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    waiting = resolve;
+  });
+  let reads = 0;
+  const execute = vi.fn(
+    async (id: string, _input: unknown): Promise<unknown> => {
+      if (id === "pal.process.start") return { processId: "process" };
+      if (id === "pal.process.send-input") return { accepted: false };
+      if (id === "pal.process.read") {
+        if (++reads === 1)
+          return {
+            status: "running",
+            nextCursor: 5,
+            chunks: [{ stream: "stdout", data: "note\n" }],
+            lostOutput: false,
+            hasMore: false,
+          };
+        return new Promise((_resolve, reject) => {
+          controller.signal.addEventListener(
+            "abort",
+            () => reject(controller.signal.reason),
+            { once: true },
+          );
+          waiting();
+        });
+      }
+      return {};
+    },
+  );
+  const result = runHookCommand(
+    { command: () => ({ execute }) } as unknown as PluginContext,
+    rule,
+    {
+      projectId: "p",
+      sessionId: "s",
+      runId: "r",
+      workspacePath: "C:/workspace",
+      signal: controller.signal,
+    },
+    {},
+  ).then(
+    () => undefined,
+    (error) => error,
+  );
+  await reading;
+  controller.abort(new Error("Hook cancelled"));
+  expect(await result).toMatchObject({ message: "Hook cancelled" });
+  expect((execute.mock.calls.at(-1)?.[1] as { cursor: number }).cursor).toBe(5);
 });

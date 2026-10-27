@@ -16,6 +16,7 @@ export const workspaceFixture = {
             encoding: "buffer",
             timeout: input.timeoutMs,
             maxBuffer: 16 * 1024 * 1024,
+            windowsHide: true,
           },
           (error, stdout) =>
             error ? reject(error) : resolve(Buffer.from(stdout)),

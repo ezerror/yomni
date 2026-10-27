@@ -64,29 +64,7 @@ const compact = (value: number, locale: string) =>
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(value);
-const friendly = (value: string, zh: boolean) => {
-  const names: Record<string, [string, string]> = {
-    "pal.browser": ["浏览器", "Browser"],
-    "pal.terminal": ["终端", "Terminal"],
-    "pal.websearch": ["网络搜索", "Web search"],
-    "pal.filesystem": ["文件系统", "Filesystem"],
-    "pal.memory": ["记忆", "Memory"],
-    "pal.openers": ["打开方式", "Openers"],
-    "pal.instructions": ["指令", "Instructions"],
-    "pal.interaction": ["交互", "Interaction"],
-    "pal.todo": ["待办", "Todo"],
-    filesystem_read: ["读取文件", "Read file"],
-    workspace_write: ["写入文件", "Write file"],
-    workspace_search: ["搜索文件", "Search files"],
-    terminal_execute: ["执行命令", "Execute command"],
-    terminal_session: ["终端会话", "Terminal session"],
-    browser_create: ["打开网页", "Open page"],
-    web_search: ["网络搜索", "Web search"],
-  };
-  return (
-    names[value]?.[zh ? 0 : 1] ?? value.replace(/^pal\./, "").replace(/_/g, " ")
-  );
-};
+const friendly = (value: string) => value.replace(/[_\.]/g, " ");
 const effortName = (value: string, zh: boolean) =>
   ({
     none: zh ? "关闭" : "Off",
@@ -95,7 +73,7 @@ const effortName = (value: string, zh: boolean) =>
     medium: zh ? "中" : "Medium",
     high: zh ? "高" : "High",
     xhigh: zh ? "极高" : "Extra high",
-  })[value] ?? friendly(value, zh);
+  })[value] ?? friendly(value);
 const profileName = (name: string, zh: boolean) =>
   /^[0-9a-f-]{16,}$/i.test(name)
     ? zh
@@ -312,8 +290,8 @@ function UsageSettings() {
                 <h2>{t("最常用的插件与工具", "Most-used plugins & tools")}</h2>
                 <UsageRankList
                   data={data.tools.slice(0, 6).map((item) => ({
-                    name: friendly(item.owner, zh),
-                    detail: friendly(item.tool, zh),
+                    name: friendly(item.owner),
+                    detail: friendly(item.tool),
                     value: `${item.runs}×`,
                   }))}
                 />

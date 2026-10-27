@@ -29,8 +29,6 @@ const result: AgentEvent = {
   name: "imageGeneration",
   status: "completed",
   output: JSON.stringify({
-    kind: "generated-image",
-    path: "generated-images/test/image.png",
     provider: "codex-cli",
   }),
   images: [{ mimeType: "image/png", data: png.toString("base64") }],
@@ -38,6 +36,12 @@ const result: AgentEvent = {
 function runtime(events: AgentEvent[]): AgentRuntime {
   return {
     async *run(request) {
+      expect(request.workspacePath).not.toBe(context.workspacePath);
+      expect(request.workspacePath).toContain("pal-image-");
+      await writeFile(
+        join(request.workspacePath!, "native-result.tmp"),
+        "temporary provider output",
+      );
       expect(request.messages).toHaveLength(1);
       expect(request.messages[0]?.content).toContain("dog");
       for (const event of events) yield event;
@@ -71,7 +75,11 @@ it("snapshots authorized project and attachment references and cleans them after
   expect(create).toHaveBeenCalledTimes(1);
   expect(attachment).toHaveBeenCalledExactlyOnceWith(
     "00000000-0000-0000-0000-000000000000",
-    context,
+    expect.objectContaining({
+      sessionId: context.sessionId,
+      workspacePath: context.workspacePath,
+      signal: expect.any(AbortSignal),
+    }),
   );
   for (const path of paths) await expect(access(path)).rejects.toThrow();
 });

@@ -1,3 +1,4 @@
+import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
 import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@anypal/contracts";
 import { isPublicCommand, publicCommandOperation } from "@anypal/contracts";
@@ -55,6 +56,8 @@ const requestSchema = z
   })
   .strict();
 
+class UiScopeUnavailableError extends Error {}
+
 export function registerPluginUiIpc(
   plugins: PluginService,
   projects: ProjectService,
@@ -63,6 +66,7 @@ export function registerPluginUiIpc(
   executor: ToolExecutor,
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
   webPages?: () => WebPreviewService,
+  documents?: SandboxDocuments,
 ): (input: unknown) => Promise<import("@anypal/contracts").PluginUiView> {
   const composerCalls = new Map<string, AbortController>();
   const roleStarts = new Map<number, AbortController>();
@@ -359,13 +363,22 @@ export function registerPluginUiIpc(
         conversation.deletedAt ||
         conversation.projectId !== projectId
       )
-        throw new Error("Conversation unavailable in this project");
+        throw new UiScopeUnavailableError(
+          "Conversation unavailable in this project",
+        );
     }
     return { projectId, sessionId: value.sessionId };
   };
   ipcMain.handle("plugins:ui-list", async (_event, input: unknown) => {
-    const value = await uiScope(input);
-    return plugins.uiList(value.projectId, value.sessionId);
+    try {
+      const value = await uiScope(input);
+      return plugins.uiList(value.projectId, value.sessionId);
+    } catch (error) {
+      // A project/conversation switch can invalidate an in-flight catalog read.
+      // Return no descriptors rather than rejecting an expected stale read.
+      if (error instanceof UiScopeUnavailableError) return [];
+      throw error;
+    }
   });
   ipcMain.handle("plugins:command-list", async (event, input: unknown) => {
     if (
@@ -638,6 +651,7 @@ export function registerPluginUiIpc(
     const panel = hostPanels.get(token);
     if (!panel) return;
     hostPanels.delete(token);
+    documents?.release(token);
     try {
       webPages?.().containers.release(token);
     } finally {
@@ -862,6 +876,9 @@ export function registerPluginUiIpc(
       .object({
         token: z.string().uuid(),
         operation: z.enum([
+          "document-open",
+          "document-release",
+          "document-gesture",
           "terminal-attach",
           "web-command",
           "web-layout",
@@ -937,6 +954,17 @@ export function registerPluginUiIpc(
       runId: "user-interface",
       signal,
     };
+    if (operation.startsWith("document-")) {
+      if (!descriptor.sandboxDocuments || !documents)
+        throw new Error("Sandbox documents unavailable");
+      if (operation === "document-open")
+        return documents.open(event.sender, token, input);
+      if (operation === "document-release") {
+        documents.release(token, z.string().max(200).parse(input));
+        return;
+      }
+      return documents.consume(event.sender.id, token, input);
+    }
     if (operation === "snapshot")
       return plugins.uiRequest(panel.request, context);
     if (operation.startsWith("web-")) {

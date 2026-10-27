@@ -24,6 +24,7 @@ export async function runHookCommand(
   if (!context.projectId || !context.workspacePath || !host.command)
     throw new Error("钩子执行需要已绑定的项目工作区");
   const commands = host.command(context);
+  const input = JSON.stringify(payload) + "\n";
   const windows =
     !isRemotePath(context.workspacePath) && process.platform === "win32";
   const started = (await commands.execute("pal.process.start", {
@@ -43,22 +44,11 @@ export async function runHookCommand(
   let stdout = "",
     stderr = "";
   try {
-    const input = JSON.stringify(payload) + "\n";
-    if (input.length > 65536) throw new Error("钩子事件 JSON 过大");
-    try {
-      await commands.execute("pal.process.write", {
-        processId: started.processId,
-        data: input,
-      });
-    } catch (error) {
-      const snapshot = (await commands.execute("pal.process.read", {
-        processId: started.processId,
-        maxChars: 1,
-      })) as ProcessReadResult;
-      if (snapshot.status !== "exited") throw error;
-    }
-    await commands.execute("pal.process.close-stdin", {
+    // A refused pipe delivery can be an intentional early close. The host keeps
+    // the process alive; always collect its real exit/output under the same deadline.
+    await commands.execute("pal.process.send-input", {
       processId: started.processId,
+      data: input,
     });
     for (;;) {
       context.signal.throwIfAborted();

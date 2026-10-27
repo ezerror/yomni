@@ -3,6 +3,7 @@ vi.mock("node-pty", () => ({ spawn: vi.fn() }));
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
@@ -196,6 +197,137 @@ it("closes pipe stdin so a hook process can read JSON until EOF", async () => {
   } while (read.status !== "exited" || read.hasMore);
   expect(output).toBe("beforePrompt");
   expect(read.exit?.code).toBe(0);
+});
+
+async function startPipe(
+  f: Awaited<ReturnType<typeof fixture>>,
+  source: string,
+  timeoutMs = 5000,
+) {
+  return (await f.call("pal.process.start", {
+    mode: "pipe",
+    executable: globalThis.process.execPath,
+    env: globalThis.process.versions.electron
+      ? { ELECTRON_RUN_AS_NODE: "1" }
+      : {},
+    args: ["-e", source],
+    cwd: f.root,
+    stdin: true,
+    timeoutMs,
+  })) as ProcessSnapshot;
+}
+async function readToExit(
+  f: Awaited<ReturnType<typeof fixture>>,
+  resource: ProcessSnapshot,
+) {
+  let cursor = 0,
+    stdout = "",
+    stderr = "",
+    read: ProcessReadResult;
+  do {
+    read = (await f.call("pal.process.read", {
+      processId: resource.processId,
+      cursor,
+      waitMs: 1000,
+    })) as ProcessReadResult;
+    expect(read.lostOutput).toBe(false);
+    cursor = read.nextCursor;
+    for (const chunk of read.chunks) {
+      if (chunk.stream === "stdout") stdout += chunk.data;
+      else stderr += chunk.data;
+    }
+  } while (read.status !== "exited" || read.hasMore);
+  return { read, stdout, stderr };
+}
+
+it("sends complete large UTF-8 JSON once, drains both output pipes and closes input", async () => {
+  const f = await fixture();
+  const input =
+    JSON.stringify({ content: "x".repeat(65520) + "🌏中文".repeat(250000) }) +
+    "\n";
+  const expected = createHash("sha256").update(input).digest("hex");
+  const resource = await startPipe(
+    f,
+    `
+    process.stdout.write('o'.repeat(20000));process.stderr.write('e'.repeat(20000));
+    const hash=require('node:crypto').createHash('sha256');
+    process.stdin.on('data',chunk=>hash.update(chunk));
+    process.stdin.on('end',()=>process.stdout.write(hash.digest('hex')));
+  `,
+  );
+  await expect(
+    f.call("pal.process.write", { processId: resource.processId, data: input }),
+  ).rejects.toThrow();
+  await expect(
+    f.call("pal.process.send-input", {
+      processId: resource.processId,
+      data: input,
+    }),
+  ).resolves.toEqual({ accepted: true });
+  const result = await readToExit(f, resource);
+  expect(result.stdout).toBe("o".repeat(20000) + expected);
+  expect(result.stderr).toBe("e".repeat(20000));
+  expect(result.read.exit?.code).toBe(0);
+});
+
+it("interrupts a blocked complete-input write when the process deadline expires", async () => {
+  const f = await fixture();
+  const resource = await startPipe(
+    f,
+    "process.stdin.pause();setInterval(()=>{},1000)",
+    250,
+  );
+  const started = performance.now();
+  await expect(
+    f.call("pal.process.send-input", {
+      processId: resource.processId,
+      data: "x".repeat(4 * 1024 * 1024),
+    }),
+  ).resolves.toEqual({ accepted: false });
+  expect(performance.now() - started).toBeLessThan(3000);
+  const { read } = await readToExit(f, resource);
+  expect(read.exit?.reason).toBe("timeout");
+});
+
+it("cancels a blocked complete-input write without waiting for the process deadline", async () => {
+  const f = await fixture();
+  const resource = await startPipe(
+    f,
+    "process.stdin.pause();setInterval(()=>{},1000)",
+  );
+  const controller = new AbortController();
+  const sending = f.call(
+    "pal.process.send-input",
+    { processId: resource.processId, data: "x".repeat(4 * 1024 * 1024) },
+    { ...f.context, signal: controller.signal },
+  );
+  const rejected = expect(sending).rejects.toThrow("Input cancelled");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  controller.abort(new Error("Input cancelled"));
+  await rejected;
+});
+
+it("applies ownership and pipe-only rules to complete input", async () => {
+  const f = await fixture(async () => ({ write() {}, resize() {}, stop() {} }));
+  const resource = (await f.call("pal.process.start", {
+    mode: "pty",
+    executable: "fake",
+    cwd: f.root,
+  })) as ProcessSnapshot;
+  await expect(
+    f.call("pal.process.send-input", {
+      processId: resource.processId,
+      data: "x",
+    }),
+  ).rejects.toThrow("Only pipe");
+  await expect(
+    f.call(
+      "pal.process.send-input",
+      { processId: resource.processId, data: "x" },
+      f.context,
+      "example.other",
+    ),
+  ).rejects.toThrow("unavailable");
 });
 it("rejects project/session/owner crossover and old IDs after disable/re-enable", async () => {
   const stop = vi.fn();

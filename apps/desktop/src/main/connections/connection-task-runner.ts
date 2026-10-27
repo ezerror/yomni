@@ -1,6 +1,6 @@
-import { mkdtemp, open, writeFile, unlink, rmdir } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type {
   AgentRuntime,
@@ -8,12 +8,8 @@ import type {
   ToolContext,
   ConnectionTaskInput,
 } from "@anypal/contracts";
-import {
-  imageReferencePath,
-  imageType,
-  assertImageReferenceScope,
-} from "../infrastructure/image-artifacts";
-import { readExactFile } from "../infrastructure/read-exact-file";
+import { readResource } from "../infrastructure/resource-artifacts";
+import { imageType } from "./protocols/image-bytes";
 
 /** References are validated by the host and snapshotted before the CLI can read them. */
 export async function runConnectionTask(
@@ -44,35 +40,12 @@ export async function runConnectionTask(
   try {
     for (const ref of input.references ?? []) {
       signal.throwIfAborted();
-      let bytes: Buffer;
-      if (typeof ref === "string" && ref.startsWith("attachment:")) {
-        if (!attachment || !/^attachment:[0-9a-f-]{36}$/.test(ref))
-          throw new Error("IMAGE_ATTACHMENT_UNAVAILABLE");
-        bytes = await attachment(ref.slice(11), context);
-      } else {
-        await assertImageReferenceScope(
-          ref,
-          context.sessionId,
-          owner,
-          context.workspacePath,
-        );
-        const handle = await open(
-          await imageReferencePath(context.workspacePath, ref),
-          "r",
-        );
-        try {
-          const stat = await handle.stat();
-          if (!stat.isFile() || stat.size > 25 * 1024 * 1024)
-            throw new Error("IMAGE_REFERENCE_INVALID");
-          bytes = await readExactFile(
-            handle,
-            stat.size,
-            "IMAGE_REFERENCE_CHANGED",
-          );
-        } finally {
-          await handle.close();
-        }
-      }
+      const bytes = await readResource(
+        ref,
+        { ...context, signal },
+        owner,
+        attachment,
+      );
       const type = imageType(bytes);
       const { nativeImage } = await import("electron");
       if (nativeImage.createFromBuffer(bytes).isEmpty())
@@ -93,6 +66,7 @@ export async function runConnectionTask(
       | undefined;
     for await (const event of agent.run({
       ...context,
+      workspacePath: directory,
       sessionId: context.sessionId as import("@anypal/contracts").SessionId,
       runId: context.runId as import("@anypal/contracts").RunId,
       signal,
@@ -125,7 +99,16 @@ export async function runConnectionTask(
       );
     throw error;
   } finally {
-    for (const path of paths) await unlink(path).catch(() => {});
-    await rmdir(directory).catch(() => {});
+    // Only the exact mkdtemp child may be recursively removed. Never clean a provider path.
+    const target = resolve(directory);
+    if (
+      dirname(target) !== resolve(tmpdir()) ||
+      !target.startsWith(join(resolve(tmpdir()), "pal-image-"))
+    )
+      throw new Error("Invalid connection task cleanup path");
+    const info = await lstat(target);
+    if (!info.isDirectory() || info.isSymbolicLink())
+      throw new Error("Unsafe connection task cleanup path");
+    await rm(target, { recursive: true, force: true });
   }
 }

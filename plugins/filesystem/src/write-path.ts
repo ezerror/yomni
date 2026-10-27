@@ -8,6 +8,7 @@ import {
   remotePath,
 } from "@anypal/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
 
 export function localPath(workspace: string, path: string) {
   if (typeof path !== "string") throw new Error("File path required");
@@ -16,6 +17,9 @@ export function localPath(workspace: string, path: string) {
     .replace(/\0/g, "")
     .replace(/^\uFEFF/, "");
   if (!normalized) throw new Error("File path must not be empty");
+  // An explicit local file URI remains local even when the selected workspace is SSH.
+  // The host file command still authorizes the resulting real path.
+  if (normalized.startsWith("file://")) return fileURLToPath(normalized);
   if (isRemotePath(workspace) && /^~(?:\/|$)/.test(normalized)) {
     if (normalized.split("/").includes(".."))
       throw new Error("Use an absolute server path when traversing above ~");

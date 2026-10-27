@@ -1,0 +1,4 @@
+.virtual-turn-body {
+  /* Include child margins in the height retained by the virtual placeholder. */
+  display: flow-root;
+}

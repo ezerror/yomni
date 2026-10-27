@@ -83,6 +83,53 @@ describe("RunStreamProjector", () => {
     });
     expect(projector.metrics.snapshot().context?.breakdown).toBeUndefined();
   });
+  it.runIf(process.platform === "win32")(
+    "keeps streaming when a disposable draft remains locked and retries the next snapshot",
+    async () => {
+      const { projector, store, publish } = harness();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const conflict = Object.assign(new Error("locked draft"), {
+        code: "EPERM",
+        syscall: "rename",
+      });
+      store.updateRunDraft
+        .mockRejectedValueOnce(conflict)
+        .mockRejectedValueOnce(conflict);
+      try {
+        for (let index = 0; index < 3; index++)
+          await projector.accept({
+            type: "context-usage",
+            phase: "start",
+            inputTokens: 10,
+            inputBudget: 1000,
+          });
+        expect(store.updateRunDraft).toHaveBeenCalledTimes(3);
+        expect(
+          publish.mock.calls.filter(([event]) => event.type === "run.metrics"),
+        ).toHaveLength(3);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+  it("does not swallow non-replacement draft persistence failures", async () => {
+    const { projector, store } = harness();
+    store.updateRunDraft.mockRejectedValueOnce(
+      Object.assign(new Error("storage denied"), {
+        code: "EACCES",
+        syscall: "open",
+      }),
+    );
+    await expect(
+      projector.accept({
+        type: "context-usage",
+        phase: "start",
+        inputTokens: 10,
+        inputBudget: 1000,
+      }),
+    ).rejects.toThrow("storage denied");
+  });
   it("publishes bounded presentation progress without persisting partial arguments", async () => {
     const { projector, store, publish } = harness();
     await projector.accept({

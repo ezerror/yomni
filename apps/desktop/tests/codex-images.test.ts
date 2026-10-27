@@ -1,4 +1,3 @@
-import { configureImageArtifacts } from "../src/main/infrastructure/image-artifacts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
@@ -17,10 +16,7 @@ import type {
   ModelRequest,
   RunEvent,
 } from "@anypal/contracts";
-import {
-  completeCodexImage,
-  codexGeneratedReferences,
-} from "../src/main/connections/protocols/codex-images";
+import { completeCodexImage } from "../src/main/connections/protocols/codex-images";
 import { codexTool } from "../src/main/connections/protocols/tool-events";
 import { CodexRuntime } from "../src/main/connections/protocols/codex-runtime";
 import { CliToolProjection } from "../src/main/connections/tool-projection";
@@ -47,7 +43,6 @@ const tool: Extract<AgentEvent, { type: "external-tool" }> = {
 };
 beforeEach(async () => {
   profile = await mkdtemp(join(tmpdir(), "pal-image-profile-"));
-  configureImageArtifacts(profile);
   workspace = await mkdtemp(join(tmpdir(), "pal-codex-images-"));
   request = {
     workspacePath: workspace,
@@ -65,7 +60,7 @@ afterEach(async () => {
   await rm(profile, { recursive: true, force: true });
 });
 
-it("imports actual CLI image fields as unique durable artifacts and persists pictures outside text history", async () => {
+it("normalizes CLI image fields and persists pictures outside text history without choosing artifact storage", async () => {
   const item = {
     result: png.toString("base64"),
     revisedPrompt: "A kite",
@@ -82,21 +77,14 @@ it("imports actual CLI image fields as unique durable artifacts and persists pic
   const metadata = JSON.parse(first.output!);
   expect(first.status).toBe("completed");
   expect(first.images?.[0]?.data).toBe(item.result);
-  expect(metadata.path).not.toBe(JSON.parse(second.output!).path);
-  expect(await readFile(metadata.path)).toEqual(png);
-  expect(first.output).not.toContain(item.result);
-  expect(
-    JSON.parse(
-      await readFile(
-        metadata.path.replace("image.png", "metadata.json"),
-        "utf8",
-      ),
-    ),
-  ).toMatchObject({
+  expect(metadata).toMatchObject({
     provider: "codex-cli",
     model: "codex-model",
     cliItemId: "image-1",
   });
+  expect(JSON.parse(second.output!)).toMatchObject({ cliItemId: "image-2" });
+  expect(metadata.path).toBeUndefined();
+  expect(first.output).not.toContain(item.result);
   const persisted: ChatMessage[] = [];
   const published: RunEvent[] = [];
   const projection = new CliToolProjection(
@@ -209,41 +197,6 @@ it("stops importing on cancellation", async () => {
       "model",
     ),
   ).rejects.toThrow();
-});
-it("forwards only this conversation's images explicitly referenced by new user input", async () => {
-  const event = await completeCodexImage(
-    tool,
-    { result: png.toString("base64") },
-    request,
-    "model",
-  );
-  const path = JSON.parse(event.output!).path;
-  const history: ChatMessage = {
-    id: "image-result",
-    role: "tool",
-    content: event.output!,
-    images: event.images!,
-    outcome: "completed",
-    createdAt: "",
-  };
-  const edit = {
-    ...request.messages[0]!,
-    id: "edit",
-    content: `Edit this image: ${path}`,
-  };
-  const next = { ...request, messages: [...request.messages, history, edit] };
-  const binding = { threadId: "thread", lastMessageId: "u1" };
-  expect(await codexGeneratedReferences(next, binding)).toEqual([
-    { path: await realpath(path) },
-  ]);
-  expect(await codexGeneratedReferences({ ...next, messages: [edit] })).toEqual(
-    [],
-  );
-  expect(
-    await codexGeneratedReferences(next, { ...binding, lastMessageId: "edit" }),
-  ).toEqual([]);
-  await rm(path);
-  await expect(codexGeneratedReferences(next, binding)).rejects.toThrow();
 });
 it("handles CLI image notifications end to end and imports duplicate completions only once", async () => {
   const listeners = new Set<(message: RpcMessage) => void>();

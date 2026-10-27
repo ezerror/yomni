@@ -1,9 +1,5 @@
 import { open } from "node:fs/promises";
-import { isAbsolute, relative } from "node:path";
-import {
-  imagePath,
-  imageReferencePath,
-} from "../infrastructure/image-artifacts";
+import { resourceReferencePath } from "../infrastructure/resource-artifacts";
 import { readExactFile } from "../infrastructure/read-exact-file";
 import { registerModelIpc } from "./register-model-ipc";
 import type { AttachmentService } from "../extensions/attachment-service";
@@ -170,19 +166,11 @@ export function registerIpc(
       projectId(value.projectId),
       value.sessionId,
     );
-    if (!workspace.path) return null;
-    let target: string;
-    if (isAbsolute(value.path)) {
-      try {
-        target = await imagePath(
-          workspace.path,
-          relative(workspace.path, value.path),
-        );
-      } catch {
-        target = await imageReferencePath(workspace.path, value.path);
-      }
-    } else
-      target = await imagePath(workspace.path, value.path.replace(/^\.\//, ""));
+    const target = await resourceReferencePath(value.path, {
+      projectId: value.projectId,
+      sessionId: value.sessionId,
+      ...(workspace.path ? { workspacePath: workspace.path } : {}),
+    });
     const handle = await open(target, "r");
     try {
       const info = await handle.stat();

@@ -1,4 +1,3 @@
-import { configureImageArtifacts } from "../src/main/infrastructure/image-artifacts";
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,7 +20,6 @@ afterEach(async () => {
 });
 it("uses the separately selected CLI login/model, imports the image and leaves chat bindings untouched", async () => {
   state.directory = await mkdtemp(join(tmpdir(), "pal-independent-image-"));
-  configureImageArtifacts(state.directory);
   const png =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=";
   const calls: { method: string; params: any }[] = [];
@@ -143,7 +141,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     }),
   ]);
   expect(result.images[0]?.data).toBe(png);
-  expect(await readFile(result.path)).toEqual(Buffer.from(png, "base64"));
+  expect(result.path).toBeUndefined();
   expect(await store.loadBinding(connection.id, "chat")).toEqual({
     threadId: "existing-chat",
     lastMessageId: "prior",

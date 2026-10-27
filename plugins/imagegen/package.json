@@ -38,5 +38,8 @@
     "type": "git",
     "url": "git+https://github.com/ezerror/pal.git",
     "directory": "plugins/imagegen"
+  },
+  "dependencies": {
+    "pngjs": "7.0.0"
   }
 }

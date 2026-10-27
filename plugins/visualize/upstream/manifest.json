@@ -1,0 +1,26 @@
+{
+  "name": "OpenAI Visualize",
+  "version": "1.0.55",
+  "license": "Proprietary",
+  "source": "Installed Codex bundled visualize plugin",
+  "reaEvidence": "ev_90a80548c30b035d4c93add7f7019523e592169b9bf3a8e98975fa12cdeb085e",
+  "files": {
+    ".codex-plugin/plugin.json": "5b8bf16bbf280dce67bf80d932c74d785b58c6400dc03260e48dd24f0aff4e66",
+    "assets/tweak.js": "2c5a78aaffb4a2b5e7c05782e953533669fe8485178c5124c87b4f7909ae4934",
+    "assets/visualize-dark.svg": "bc5df4e624286c774d6c3ca76858576ae145b914399e4a6af01c8230a54d5530",
+    "assets/visualize.svg": "6469ab16469cbed15a76821416a70c16da86e411f8e4af19f5272b5c5ea65114",
+    "skills/visualize/SKILL.md": "e99b3dbd273d81a42ba20ed4b6e574435bdfa8ef4782f71f177a02fbe3871309",
+    "skills/visualize/tweak.md": "197aae99fc9d4d263fece0eacc81117be12a7f1ae18b75afe916aae015dd177c",
+    "skills/visualize/agents/openai.yaml": "6882440afd1978a5324ea7adc5c3c62ed1efa11caabd1b97f58e8be721e89c2f",
+    "skills/visualize/assets/calendar.js": "f6517bf5584f34b36ae024188b2c93715e8e4e86869afdbe0fe7a8265b0fa74e",
+    "skills/visualize/assets/share-shell.css": "4a657cf0d1d12b62451941879fdead0bad0063ce0ac015c86e479ecfa6af2a67",
+    "skills/visualize/assets/share-shell.js": "860b8a19b2f9513d7a173c316b7fe3cd9ed319fbd7e6f7f307621eba98d2d79f",
+    "skills/visualize/assets/standalone-host-bridge.js": "0b19685a4a762846461f42ee0f7af67b86a35df7d93eee0c057ebf6e8d291bed",
+    "skills/visualize/assets/standalone-shell.js": "88374bdc364ec6be0375aa87567ac684988ae1da0167653ce083cbd7ac28869e",
+    "skills/visualize/assets/visualize.css": "038fc5e0e41de359ab0873b63dd5c2c70e1eed0e01735233b885abd4a9c6d1a0",
+    "skills/visualize/assets/visualize.html": "3b25c0d80c2880eab8b69e52ed7361aa4f6a6acfba27b1d29758326458429234",
+    "skills/visualize/examples/calendar.html": "6c5bed2bb9a94b915a8fb7f14642540ce9a1096eed74b57c01fda353d8a9b8a3",
+    "skills/visualize/scripts/render.py": "26233f0378d1fb6d2306e3227f7415f43843c73aedb95755e34b299d753914a4",
+    "skills/visualize/widgets/calendar.md": "28543248b92c1f4916f81ba2ff232178f9d2e8915fe78b6c05cf24f97885db9f"
+  }
+}

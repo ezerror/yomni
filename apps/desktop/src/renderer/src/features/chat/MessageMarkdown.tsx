@@ -1,5 +1,13 @@
 import { MarkdownImage, isLocalImage } from "./MarkdownImage";
-import { memo, useEffect, useState, useRef, type ReactElement } from "react";
+import {
+  lazy,
+  Suspense,
+  memo,
+  useEffect,
+  useState,
+  useRef,
+  type ReactElement,
+} from "react";
 import { MarkdownView, type MarkdownComponents } from "@anypal/ui/markdown";
 import { defaultUrlTransform } from "react-markdown";
 import "katex/dist/katex.min.css";
@@ -11,12 +19,27 @@ import { parseFileReference } from "@anypal/ui/files";
 function containsHan(node: unknown): boolean {
   if (!node || typeof node !== "object") return false;
   const value = node as { value?: unknown; children?: unknown[] };
-  return (typeof value.value === "string" && /\p{Script=Han}/u.test(value.value)) ||
-    (Array.isArray(value.children) && value.children.some(containsHan));
+  return (
+    (typeof value.value === "string" && /\p{Script=Han}/u.test(value.value)) ||
+    (Array.isArray(value.children) && value.children.some(containsHan))
+  );
 }
-const Paragraph: NonNullable<MarkdownComponents["p"]> = ({ node, children, ...props }) => (
-  <p {...props} data-markdown-han-text={containsHan(node) || undefined}>{children}</p>
+const Paragraph: NonNullable<MarkdownComponents["p"]> = ({
+  node,
+  children,
+  ...props
+}) => (
+  <p {...props} data-markdown-han-text={containsHan(node) || undefined}>
+    {children}
+  </p>
 );
+import { messageContentParts } from "../../../../shared/message-content";
+const MessageContent = lazy(() =>
+  import("../plugin-ui/MessageContent").then((module) => ({
+    default: module.MessageContent,
+  })),
+);
+import { MarkdownDocument } from "./MarkdownDocument";
 const components = {
   p: Paragraph,
   a: PreviewLink,
@@ -25,10 +48,26 @@ const components = {
   img: MarkdownImage,
   code: InlineFileCode,
 };
+const urlTransform = (url: string, key: string) =>
+  (key === "src" && isLocalImage(url)) ||
+  (key === "href" && (!!parseFileReference(url) || url.startsWith("file:")))
+    ? url
+    : defaultUrlTransform(url);
 const cache = new Map<string, ReactElement>();
 let cachedCharacters = 0;
-function renderedMarkdown(content: string): ReactElement {
-  const cached = cache.get(content);
+function renderedMarkdown(content: string, live = false): ReactElement {
+  // Never parse a large document on the UI thread. The worker keeps stable
+  // blocks, preserving React state and DOM while the changing tail streams.
+  if (content.length > 2_048 && typeof window !== "undefined")
+    return (
+      <MarkdownDocument
+        content={content}
+        components={components as unknown as MarkdownComponents}
+        urlTransform={urlTransform}
+        live={live}
+      />
+    );
+  const cached = live ? undefined : cache.get(content);
   if (cached) {
     cache.delete(content);
     cache.set(content, cached);
@@ -38,14 +77,10 @@ function renderedMarkdown(content: string): ReactElement {
     children: content,
     // The UI package and desktop resolve separate React declaration instances.
     components: components as unknown as MarkdownComponents,
-    urlTransform: (url, key) =>
-      (key === "src" && isLocalImage(url)) ||
-      (key === "href" && (!!parseFileReference(url) || url.startsWith("file:")))
-        ? url
-        : defaultUrlTransform(url),
+    urlTransform,
   });
   // Bound cache by text volume as well as entry count; skip oversized entries.
-  if (content.length <= 500_000) {
+  if (!live && content.length <= 50_000) {
     cache.set(content, result);
     cachedCharacters += content.length;
     while (cache.size > 64 || cachedCharacters > 2_000_000) {
@@ -60,9 +95,11 @@ function renderedMarkdown(content: string): ReactElement {
 export const MessageMarkdown = memo(function MessageMarkdown({
   content,
   live = false,
+  embeds = false,
 }: {
   content: string;
   live?: boolean;
+  embeds?: boolean;
 }) {
   const [display, setDisplay] = useState(content);
   const latest = useRef(content);
@@ -78,7 +115,29 @@ export const MessageMarkdown = memo(function MessageMarkdown({
     );
     return () => window.clearInterval(timer);
   }, [live, content.length >= 100_000]);
-  return renderedMarkdown(
-    live && content.startsWith(display) ? display : content,
+  const shown = live && content.startsWith(display) ? display : content;
+  if (!embeds) return renderedMarkdown(shown, live);
+  const parts = messageContentParts(shown);
+  if (!parts.some((part) => "tag" in part))
+    return renderedMarkdown(shown, live);
+  return (
+    <>
+      {parts.map((part, index) =>
+        "text" in part ? (
+          <div key={index}>{renderedMarkdown(part.text, live)}</div>
+        ) : live ? (
+          <div key={index} role="status">
+            Preparing interactive content…
+          </div>
+        ) : (
+          <Suspense
+            key={`${index}:${part.tag}:${part.resource}`}
+            fallback={<div role="status">Loading plugin content…</div>}
+          >
+            <MessageContent tag={part.tag} resource={part.resource} />
+          </Suspense>
+        ),
+      )}
+    </>
   );
 });

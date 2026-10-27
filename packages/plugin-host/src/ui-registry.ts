@@ -437,6 +437,27 @@ export class UiRegistry {
         !!contribution.nativeCapabilities?.length)
     )
       throw new Error("Message presentation requires a trusted panel renderer");
+    if (
+      contribution.contentDirective !== undefined &&
+      (!/^[a-z][a-z0-9-]{0,50}$/.test(contribution.contentDirective) ||
+        !contribution.messagePresentation ||
+        [...this.entries.values()].some(
+          (entry) =>
+            entry.contribution.contentDirective ===
+            contribution.contentDirective,
+        ))
+    )
+      throw new Error("Content directives require a unique message panel tag");
+    if (
+      contribution.sandboxDocuments !== undefined &&
+      (contribution.sandboxDocuments !== true ||
+        !contribution.hostRenderer ||
+        contribution.slot !== "pal.ui.panel" ||
+        !contribution.requiredPermissions.includes("pal.browser.control"))
+    )
+      throw new Error(
+        "Sandbox documents require a trusted panel and browser.control",
+      );
     if (contribution.restoreVersion !== undefined) {
       contribution.restoreVersion = z
         .number()
@@ -445,6 +466,11 @@ export class UiRegistry {
         .max(1000)
         .parse(contribution.restoreVersion);
     }
+    if (
+      contribution.commandInvalidation !== undefined &&
+      contribution.commandInvalidation !== "manual"
+    )
+      throw new Error("Invalid command invalidation policy");
     if (contribution.commandLimits !== undefined) {
       contribution.commandLimits = Object.freeze(
         z
@@ -947,6 +973,8 @@ export class UiRegistry {
             frontend,
             hostRenderer,
             messagePresentation,
+            contentDirective,
+            sandboxDocuments,
             restoreVersion,
             nativeCapabilities,
             audioInput,
@@ -959,6 +987,7 @@ export class UiRegistry {
             actionLimits,
             commandLimits,
             commands,
+            commandInvalidation,
             capabilities,
             requiredPermissions,
             viewLimits,
@@ -976,6 +1005,7 @@ export class UiRegistry {
               }
             : {}),
           ...(commandLimits ? { commandLimits: { ...commandLimits } } : {}),
+          ...(commandInvalidation ? { commandInvalidation } : {}),
           ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
           ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
           ...(workbench ? { workbench } : {}),
@@ -992,6 +1022,8 @@ export class UiRegistry {
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
           ...(messagePresentation ? { messagePresentation } : {}),
+          ...(contentDirective ? { contentDirective } : {}),
+          ...(sandboxDocuments ? { sandboxDocuments } : {}),
           ...(restoreVersion ? { restoreVersion } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
           ...(audioInput ? { audioInput } : {}),
@@ -1298,6 +1330,7 @@ export class UiRegistry {
   commandChangesState(ui: string, command: string): boolean {
     const entry = this.entries.get(ui);
     return (
+      entry?.contribution.commandInvalidation !== "manual" &&
       !!entry?.contribution.commands?.includes(command) &&
       !this.commandReadOnly?.(entry.owner, command)
     );

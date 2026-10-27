@@ -1,7 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
-import { RunMetricsTracker } from "../src/main/services/run-metrics";
+import {
+  RunMetricsTracker,
+  estimateTokens,
+} from "../src/main/services/run-metrics";
 
 describe("run metrics", () => {
+  it("matches whole-text estimates for every UTF-16 delta boundary without rounding chunks", () => {
+    const text = "abc中文😀\ud83dX\udc00def👨‍👩‍👧‍👦end";
+    const reference = (value: string) => {
+      const ascii = value.match(/[\x00-\x7f]/g)?.length ?? 0;
+      return Math.ceil(ascii / 4 + [...value].length - ascii);
+    };
+    expect(estimateTokens(text)).toBe(reference(text));
+    for (let split = 0; split <= text.length; split++) {
+      const tracker = new RunMetricsTracker("test", text);
+      tracker.setContext({ inputTokens: 100, inputBudget: 1000 }, true);
+      tracker.addThinking(text.slice(0, split));
+      tracker.addThinking(text.slice(split));
+      expect(tracker.snapshot().thinkingTokens).toBe(reference(text));
+      expect(tracker.snapshot().context?.outputTokens).toBe(reference(text));
+      expect(tracker.snapshot().usage).toMatchObject({
+        inputTokens: reference(text),
+        outputTokens: reference(text),
+      });
+    }
+    const tracker = new RunMetricsTracker("test", "");
+    tracker.addText("abc\ud83d");
+    tracker.addThinking("\ude00d");
+    expect(tracker.snapshot().usage.outputTokens).toBe(reference("abc😀d"));
+  });
   it("retains the first non-empty text timestamp across later snapshots", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
     try {

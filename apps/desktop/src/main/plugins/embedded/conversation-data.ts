@@ -8,6 +8,7 @@ import type {
 } from "@anypal/contracts";
 import type { PluginSource } from "@anypal/plugin-host";
 import type { ConversationService } from "../../services/conversation-service";
+import { inheritedConversationOrigins } from "../../services/conversation-inherited-origins";
 
 const OWNER = "pal.app-conversations";
 const HISTORY = `${OWNER}.history`;
@@ -143,6 +144,19 @@ export function conversationDataSource(conversations: ConversationService): {
             },
           },
           {
+            id: `${OWNER}.history.inheritedOrigins`,
+            title: "Resolve inherited message origins",
+            description:
+              "Resolve host-recorded branch origins for inherited text",
+            effect: "read",
+            scope: "conversation",
+            target: {
+              kind: "service-method",
+              contract: "pal.conversations.history",
+              operation: "inheritedOrigins",
+            },
+          },
+          {
             id: `${OWNER}.events.changed`,
             title: "Observe run events",
             description: "Receive conversation run and tool events",
@@ -210,6 +224,42 @@ export function conversationDataSource(conversations: ConversationService): {
                 contract: "pal.conversations.history",
                 apiVersion: 1,
                 methods: {
+                  inheritedOrigins: {
+                    requiredPermissions: ["pal.history.read"],
+                    async call(input, context) {
+                      const value = input as {
+                        sessionId?: unknown;
+                        text?: unknown;
+                      };
+                      if (
+                        !context.projectId ||
+                        !context.sessionId ||
+                        value?.sessionId !== context.sessionId ||
+                        typeof value.text !== "string" ||
+                        !value.text ||
+                        value.text.length > 4000
+                      )
+                        throw new Error(
+                          "Bound conversation and inherited text required",
+                        );
+                      const current = await conversations.get(
+                        context.sessionId as SessionId,
+                      );
+                      if (
+                        !current ||
+                        current.deletedAt ||
+                        current.projectId !== context.projectId
+                      )
+                        throw new Error("Conversation unavailable");
+                      const sessionIds = await inheritedConversationOrigins(
+                        current,
+                        value.text,
+                        (id) => conversations.get(id),
+                      );
+                      context.signal.throwIfAborted();
+                      return { sessionIds };
+                    },
+                  },
                   list: {
                     requiredPermissions: ["pal.history.read"],
                     async call(_input, context) {

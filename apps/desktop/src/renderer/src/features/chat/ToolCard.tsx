@@ -14,7 +14,6 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
-import { isImageGenerationCall } from "./generated-image-results";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 export function ToolCard({
   call,
@@ -60,7 +59,6 @@ export function ToolCard({
           : zh
             ? "已中断"
             : "Interrupted";
-  const imageProgress = isImageGenerationCall(call) && state !== "done";
   const streamingPreview =
     call.input &&
     typeof call.input === "object" &&
@@ -74,56 +72,57 @@ export function ToolCard({
       : undefined;
   const target =
     streamingPreview?.path ?? toolTarget(call, message, presentation);
-  const fallback = imageProgress ? null : state === "failed" ? (
-    <div className="tool-failure">
-      <AlertCircle size={18} />
-      <div>
-        <strong>{status}</strong>
-        <p>{toolResult(message).preview}</p>
+  const fallback =
+    state === "failed" ? (
+      <div className="tool-failure">
+        <AlertCircle size={18} />
+        <div>
+          <strong>{status}</strong>
+          <p>{toolResult(message).preview}</p>
+        </div>
       </div>
-    </div>
-  ) : streamingPreview ? (
-    <div className="tool-streaming-preview" role="status">
-      <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
-      {streamingPreview.path && <p>{streamingPreview.path}</p>}
-      {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
-    </div>
-  ) : message ? (
-    <ToolOutput
-      name={call.name}
-      input={call.input}
-      value={output}
-      kind={presentation?.kind}
-      zh={zh}
-    />
-  ) : (
-    <div className={`tool-live-stage ${state}`} role="status">
-      <div className="tool-live-orbit">
-        <ToolIcon name={presentation?.icon ?? icon} size={24} />
+    ) : streamingPreview ? (
+      <div className="tool-streaming-preview" role="status">
+        <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
+        {streamingPreview.path && <p>{streamingPreview.path}</p>}
+        {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
       </div>
-      <div>
-        <strong>
-          {state === "running"
-            ? presentation?.kind === "question"
+    ) : message ? (
+      <ToolOutput
+        name={call.name}
+        input={call.input}
+        value={output}
+        kind={presentation?.kind}
+        zh={zh}
+      />
+    ) : (
+      <div className={`tool-live-stage ${state}`} role="status">
+        <div className="tool-live-orbit">
+          <ToolIcon name={presentation?.icon ?? icon} size={24} />
+        </div>
+        <div>
+          <strong>
+            {state === "running"
+              ? presentation?.kind === "question"
+                ? zh
+                  ? "等待你的回答"
+                  : "Waiting for your answer"
+                : status
+              : status}
+          </strong>
+          <p>
+            {state === "running"
               ? zh
-                ? "等待你的回答"
-                : "Waiting for your answer"
-              : status
-            : status}
-        </strong>
-        <p>
-          {state === "running"
-            ? zh
-              ? "工具仍在工作，结果返回后会自动更新"
-              : "Results will appear when the tool finishes"
-            : zh
-              ? "本次调用没有返回结果"
-              : "No result was returned"}
-        </p>
+                ? "工具仍在工作，结果返回后会自动更新"
+                : "Results will appear when the tool finishes"
+              : zh
+                ? "本次调用没有返回结果"
+                : "No result was returned"}
+          </p>
+        </div>
+        {state === "running" && <span className="tool-elapsed">…</span>}
       </div>
-      {state === "running" && <span className="tool-elapsed">…</span>}
-    </div>
-  );
+    );
   return (
     <ToolExecution
       name={call.name}
@@ -142,31 +141,30 @@ export function ToolCard({
       onOpenChange={onToggle}
     >
       {renderResult ? renderResult(fallback) : fallback}
-      {!isImageGenerationCall(call) &&
-        message?.images?.map((image, index) => (
-          <img
-            key={index}
-            className="tool-image"
-            style={
-              presentation?.kind === "file" &&
-              output &&
-              typeof output === "object" &&
-              "originalWidth" in output &&
-              typeof output.originalWidth === "number"
-                ? {
-                    width: Math.min(output.originalWidth, 480),
-                    maxWidth: "100%",
-                    maxHeight: 300,
-                    height: "auto",
-                    margin: "10px 0 0",
-                    objectFit: "contain",
-                  }
-                : undefined
-            }
-            alt={zh ? "工具截图" : "Tool screenshot"}
-            src={`data:${image.mimeType};base64,${image.data}`}
-          />
-        ))}
+      {message?.images?.map((image, index) => (
+        <img
+          key={index}
+          className="tool-image"
+          style={
+            presentation?.kind === "file" &&
+            output &&
+            typeof output === "object" &&
+            "originalWidth" in output &&
+            typeof output.originalWidth === "number"
+              ? {
+                  width: Math.min(output.originalWidth, 480),
+                  maxWidth: "100%",
+                  maxHeight: 300,
+                  height: "auto",
+                  margin: "10px 0 0",
+                  objectFit: "contain",
+                }
+              : undefined
+          }
+          alt={zh ? "工具图片" : "Tool image"}
+          src={`data:${image.mimeType};base64,${image.data}`}
+        />
+      ))}
     </ToolExecution>
   );
 }

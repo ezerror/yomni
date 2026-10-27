@@ -118,7 +118,13 @@ export class RunStartService {
       if (
         input.executor &&
         !current?.executionBinding &&
-        current?.messages.length
+        current?.messages.some(
+          (message) =>
+            message.id !== queued?.id ||
+            message.role !== "user" ||
+            !message.setupActivity ||
+            message.setupActivity.runId !== runIdOverride,
+        )
       )
         throw new Error("请新建会话后选择智能体");
       if (!this.executors) throw new Error("智能体目录暂不可用，请稍后重试");

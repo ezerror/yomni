@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
+import { realpathSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
 import type {
   ToolContext,
   ToolContribution,
@@ -139,7 +141,11 @@ export class AgentContributions implements PluginRuntimeExtension {
       toolDefinitions:
         entry.source.manifest.tools ??
         tools.map((tool) => tool.contribution.definition),
-      skills: entry.source.manifest.skills ?? this.skills.metadata(id),
+      // Active contributions include host-resolved resource roots, which are
+      // deliberately absent from portable package manifests.
+      skills: this.skills.metadata(id).length
+        ? this.skills.metadata(id)
+        : (entry.source.manifest.skills ?? []),
       tools: tools.map((tool) => tool.contribution.definition.id),
     };
   }
@@ -448,6 +454,21 @@ export class AgentContributions implements PluginRuntimeExtension {
         );
         if (matches.length !== 1) return true;
         const { read: _read, ...definition } = matches[0]!;
+        if (
+          !declared.rootPath &&
+          definition.rootPath &&
+          entry.source.resourcePath
+        ) {
+          // Portable plugin manifests cannot contain installation paths. Allow
+          // an activated skill to expose a root only inside its installed tree.
+          const path = relative(
+            realpathSync(entry.source.resourcePath),
+            realpathSync(definition.rootPath),
+          );
+          if (path.startsWith("..") || isAbsolute(path)) return true;
+          const { rootPath: _root, ...portable } = definition;
+          return !isDeepStrictEqual(portable, declared);
+        }
         return !isDeepStrictEqual(definition, declared);
       })
     )

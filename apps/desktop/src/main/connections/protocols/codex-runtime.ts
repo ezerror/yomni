@@ -12,7 +12,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { codexUsage } from "./usage";
 import { codexTool } from "./tool-events";
 import { imageInput } from "./image-input";
-import { completeCodexImage, codexGeneratedReferences } from "./codex-images";
+import { completeCodexImage } from "./codex-images";
 import { fileInput, fileReferences } from "./file-input";
 import {
   codexWriterRequest,
@@ -149,7 +149,6 @@ export class CodexRuntime implements AgentRuntime {
       const images = await Promise.all(
         [
           ...(await imageInput(request, this.ports, binding)),
-          ...(await codexGeneratedReferences(request, binding)),
           ...(this.ports.imageTask?.references.map((path) => ({ path })) ?? []),
         ].map(async (image) => ({
           ...image,

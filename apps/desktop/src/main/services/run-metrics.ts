@@ -2,47 +2,83 @@ import type { RunMetrics, TokenUsage } from "@anypal/contracts";
 
 /** A display estimate, never a tokenizer or billing counter. */
 export function estimateTokens(text: string): number {
-  const ascii = text.match(/[\x00-\x7f]/g)?.length ?? 0;
-  return Math.ceil(ascii / 4 + [...text].length - ascii);
+  const counter = new TokenEstimate();
+  counter.add(text);
+  return counter.tokens;
+}
+
+/** Quarter-token units avoid rounding each delta, including split UTF-16 pairs. */
+class TokenEstimate {
+  units = 0;
+  startsLow = false;
+  endsHigh = false;
+  private empty = true;
+  get tokens() {
+    return Math.ceil(this.units / 4);
+  }
+  add(text: string) {
+    if (!text) return;
+    const first = text.charCodeAt(0);
+    if (this.empty) this.startsLow = first >= 0xdc00 && first <= 0xdfff;
+    let i = this.endsHigh && first >= 0xdc00 && first <= 0xdfff ? 1 : 0;
+    for (; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      this.units += code <= 0x7f ? 1 : 4;
+      if (
+        code >= 0xd800 &&
+        code <= 0xdbff &&
+        text.charCodeAt(i + 1) >= 0xdc00 &&
+        text.charCodeAt(i + 1) <= 0xdfff
+      )
+        i++;
+    }
+    const last = text.charCodeAt(text.length - 1);
+    this.endsHigh = last >= 0xd800 && last <= 0xdbff;
+    this.empty = false;
+  }
 }
 
 export class RunMetricsTracker {
   private readonly startedAt = performance.now();
   private thinkingStart: number | undefined;
   private thinkingEnd: number | undefined;
-  private output = "";
-  private thinking = "";
+  private output = new TokenEstimate();
+  private thinking = new TokenEstimate();
   private usage: TokenUsage | undefined;
   private context: RunMetrics["context"];
-  private roundOutput = "";
+  private roundOutput = new TokenEstimate();
+  private readonly inputTokens: number;
   private firstTextAt: string | undefined;
   setContext(context: NonNullable<RunMetrics["context"]>, start = false): void {
     this.context = context;
-    if (start) this.roundOutput = "";
+    if (start) this.roundOutput = new TokenEstimate();
   }
   resetThinking(): void {
-    this.thinking = "";
+    this.thinking = new TokenEstimate();
     this.thinkingStart = undefined;
     this.thinkingEnd = undefined;
   }
 
   constructor(
     private readonly model: string,
-    private readonly input: string,
-  ) {}
+    input: string,
+  ) {
+    this.inputTokens = estimateTokens(input);
+  }
 
   addText(text: string): void {
-    if (text && !this.firstTextAt) this.firstTextAt = new Date(Date.now()).toISOString();
-    this.roundOutput += text;
-    this.output += text;
+    if (text && !this.firstTextAt)
+      this.firstTextAt = new Date(Date.now()).toISOString();
+    this.roundOutput.add(text);
+    this.output.add(text);
     if (this.thinkingStart !== undefined && this.thinkingEnd === undefined)
       this.thinkingEnd = performance.now();
   }
 
   addThinking(text: string): void {
-    this.roundOutput += text;
+    this.roundOutput.add(text);
     this.thinkingStart ??= performance.now();
-    this.thinking += text;
+    this.thinking.add(text);
   }
 
   setUsage(usage: TokenUsage | undefined): void {
@@ -57,8 +93,7 @@ export class RunMetricsTracker {
             context: {
               ...this.context,
               outputTokens:
-                this.context.usage?.outputTokens ??
-                estimateTokens(this.roundOutput),
+                this.context.usage?.outputTokens ?? this.roundOutput.tokens,
             },
           }
         : {}),
@@ -69,12 +104,16 @@ export class RunMetricsTracker {
         this.thinkingStart === undefined
           ? 0
           : (this.thinkingEnd ?? now) - this.thinkingStart,
-      thinkingTokens:
-        this.usage?.reasoningTokens ?? estimateTokens(this.thinking),
+      thinkingTokens: this.usage?.reasoningTokens ?? this.thinking.tokens,
       thinkingTokensEstimated: this.usage?.reasoningTokens === undefined,
       usage: this.usage ?? {
-        inputTokens: estimateTokens(this.input),
-        outputTokens: estimateTokens(this.output + this.thinking),
+        inputTokens: this.inputTokens,
+        outputTokens: Math.ceil(
+          (this.output.units +
+            this.thinking.units -
+            (this.output.endsHigh && this.thinking.startsLow ? 4 : 0)) /
+            4,
+        ),
       },
       usageSource: this.usage ? "provider" : "estimate",
     };

@@ -10,6 +10,7 @@ import { ToolResultLink } from "../panels/PreviewLink";
 import { usePluginUi } from "./PluginUiProvider";
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import { useTranslation } from "react-i18next";
+import { toolSlotAdmissionChanged } from "./tool-slot-admission";
 
 class Boundary extends React.Component<
   { children: React.ReactNode; fallback: React.ReactNode },
@@ -70,11 +71,18 @@ export function ToolPresentationSlot({
         }
       })());
     };
-    let opening = false;
+    let opening = false,
+      retryQueued = false;
     const start = async () => {
-      if (!alive || opening || mount || !sessionId || state === "failed")
+      if (!alive || mount || !sessionId || state === "failed") return;
+      if (opening) {
+        // A record may arrive while the initial hydrate/mount is still failing.
+        // Retain one retry so admission does not depend on a later token delta.
+        retryQueued = true;
         return;
+      }
       opening = true;
+      retryQueued = false;
       try {
         const opened = await window.pal.plugins.toolSlotOpen({
           sessionId,
@@ -112,12 +120,13 @@ export function ToolPresentationSlot({
         );
       } catch {
         if (alive) setEntry(undefined);
-        await close();
+        await close().catch(() => {});
         mount = undefined;
         token = "";
         closing = undefined;
       } finally {
         opening = false;
+        if (retryQueued && alive && !mount) void start();
       }
     };
     void start();
@@ -127,13 +136,14 @@ export function ToolPresentationSlot({
       void start();
     });
     const retryRun = window.pal.runs.onEvent((event) => {
-      if (event.sessionId === sessionId) void start();
+      if (toolSlotAdmissionChanged(event, { sessionId, phase, callId }))
+        void start();
     });
     return () => {
       alive = false;
       retryUi();
       retryRun();
-      void close();
+      void close().catch(() => {});
     };
   }, [sessionId, phase, callId, i18n.language, state]);
   if (!entry?.snapshot.contributions.length) return <>{fallback}</>;

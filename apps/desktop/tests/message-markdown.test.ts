@@ -27,8 +27,21 @@ const render = (content: string) =>
   renderToStaticMarkup(createElement(MessageMarkdown, { content }));
 describe("shared message and plan Markdown", () => {
   it("marks Chinese paragraphs including nested inline content for prose spacing", () => {
-    expect(render("第一段。\n\nSecond **中文** paragraph.").match(/data-markdown-han-text="true"/g)).toHaveLength(2);
+    expect(
+      render("第一段。\n\nSecond **中文** paragraph.").match(
+        /data-markdown-han-text="true"/g,
+      ),
+    ).toHaveLength(2);
     expect(render("English only.")).not.toContain("data-markdown-han-text");
+  });
+  it("preserves normal Markdown layout when visualization rendering is enabled", () => {
+    const content =
+      'A paragraph.\n\n- One\n- Two\n\n```text\nvisualize{"path":"example.html"}\n```';
+    expect(
+      renderToStaticMarkup(
+        createElement(MessageMarkdown, { content, embeds: true }),
+      ),
+    ).toBe(render(content));
   });
   it("renders inline and display math while keeping code and invalid formulas readable", () => {
     const html = render(

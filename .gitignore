@@ -30,3 +30,10 @@
 **/*.rst
 !/plugins/computer-use/LICENSE
 !/plugins/computer-use/NOTICE
+!apps/desktop/skills/visualize/SKILL.md
+!plugins/visualize/skills/**/*.md
+!plugins/visualize/skills/**/LICENSE*
+!plugins/visualize/skills/**/*-LICENSE
+!plugins/visualize/upstream/**/*.md
+!plugins/visualize/THIRD_PARTY_NOTICES
+!plugins/visualize/LICENSE

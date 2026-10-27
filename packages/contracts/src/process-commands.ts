@@ -81,6 +81,15 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
       properties: { processId: id, data: { type: "string", maxLength: 65536 } },
     },
     {
+      // Complete, bounded pipe input; transport buffering is owned by the host.
+      name: "send-input",
+      required: ["processId", "data"],
+      properties: {
+        processId: id,
+        data: { type: "string", maxLength: 16 * 1024 * 1024 },
+      },
+    },
+    {
       name: "close-stdin",
       required: ["processId"],
       properties: { processId: id },

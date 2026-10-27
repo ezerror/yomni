@@ -22,6 +22,7 @@
       "@anypal/model-catalog": ["../../packages/model-catalog/src/index.ts"],
       "@anypal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
       "@anypal/plugin-host": ["../../packages/plugin-host/src/index.ts"],
+      "@anypal/plugin-host/*": ["../../packages/plugin-host/src/*"],
       "@desktop/*": ["src/renderer/*"],
       "@anypal/agent-host": ["../../packages/agent-host/src/index.ts"],
       "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]

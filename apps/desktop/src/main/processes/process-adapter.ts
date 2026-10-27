@@ -25,6 +25,8 @@ export interface ProcessStart {
 export interface ProcessHandle {
   pid?: number | undefined;
   write(data: string): void;
+  /** Finish bounded pipe input once; resolves after the writable has flushed. */
+  sendInput?(data: string, signal: AbortSignal): Promise<void>;
   closeStdin?(): void;
   resize(cols: number, rows: number): void;
   stop(): void;
@@ -33,6 +35,20 @@ export interface ProcessEvents {
   output(stream: "stdout" | "stderr" | "pty", data: string): void;
   exit(code: number | null, signal?: string): void;
 }
+/** The child closed its input; its eventual exit, output and deadline remain authoritative. */
+export class ProcessInputClosedError extends Error {
+  constructor(cause?: unknown) {
+    super("Process input closed before delivery", { cause });
+    this.name = "ProcessInputClosedError";
+  }
+}
+const inputClosedCodes = new Set([
+  "EPIPE",
+  "EOF",
+  "ERR_STREAM_DESTROYED",
+  "ERR_STREAM_PREMATURE_CLOSE",
+  "ERR_STREAM_WRITE_AFTER_END",
+]);
 export function stopProcessTree(child: ChildProcess): void {
   if (isRemoteProcess(child)) {
     child.kill();
@@ -166,6 +182,56 @@ export async function startProcess(
         throw new Error("Process input unavailable");
       child.stdin.write(data);
     },
+    sendInput: (data, signal) =>
+      new Promise<void>((resolve, reject) => {
+        const stdin = child.stdin;
+        if (!stdin || stdin.destroyed || stdin.writableEnded) {
+          reject(
+            !stdin
+              ? new Error("Process input unavailable")
+              : new ProcessInputClosedError(),
+          );
+          return;
+        }
+        let settled = false;
+        const done = (error?: unknown) => {
+          if (settled) return;
+          settled = true;
+          stdin.removeListener("error", failed);
+          stdin.removeListener("close", closed);
+          signal.removeEventListener("abort", aborted);
+          if (error !== undefined) reject(error);
+          else resolve();
+        };
+        const failed = (error: Error) =>
+          done(
+            inputClosedCodes.has((error as NodeJS.ErrnoException).code ?? "")
+              ? new ProcessInputClosedError(error)
+              : error,
+          );
+        const closed = () => done(new ProcessInputClosedError());
+        const aborted = () => {
+          // Cancels queued bytes as well as the wait; process lifetime is managed above.
+          done(signal.reason);
+          stdin.destroy();
+        };
+        stdin.once("error", failed);
+        stdin.once("close", closed);
+        signal.addEventListener("abort", aborted, { once: true });
+        if (signal.aborted) {
+          aborted();
+          return;
+        }
+        try {
+          // One UTF-8 encoding preserves surrogate pairs. Node handles partial OS writes.
+          stdin.end(data, "utf8", (error?: Error | null) =>
+            error ? failed(error) : done(),
+          );
+        } catch (error) {
+          if (error instanceof Error) failed(error);
+          else done(error);
+        }
+      }),
     closeStdin: () => child.stdin?.end(),
     resize: () => {
       throw new Error("Only PTY processes support resize");

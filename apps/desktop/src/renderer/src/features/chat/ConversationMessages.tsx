@@ -3,10 +3,19 @@ import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
-import { LoaderCircle, CheckCheck, Lightbulb, GitBranch } from "@anypal/ui/icons";
+import {
+  LoaderCircle,
+  CheckCheck,
+  Lightbulb,
+  GitBranch,
+} from "@anypal/ui/icons";
 import { Button, AgentIdentity, type AgentIdentityProps } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage, Conversation, ToolDefinition } from "@anypal/contracts";
+import type {
+  ChatMessage,
+  Conversation,
+  ToolDefinition,
+} from "@anypal/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
@@ -28,7 +37,6 @@ import { planDocumentTitle } from "./plan-document";
 import { PlanActions } from "./PlanDocument";
 import { usePanels } from "../panels/PanelProvider";
 import { ToolTimeline } from "./ToolTimeline";
-import { ConversationImages } from "./ConversationImages";
 
 export const ConversationMessages = memo(function ConversationMessages({
   identity,
@@ -372,6 +380,17 @@ const ProcessTurn = memo(function ProcessTurn({
   );
   const proposedPlan =
     planTurn && final?.content ? extractProposedPlan(final.content) : undefined;
+  const finalView = useMemo(
+    () =>
+      final
+        ? { ...final, content: proposedPlan || final.content, thinking: "" }
+        : undefined,
+    [final, proposedPlan],
+  );
+  const liveFinalView = useMemo(
+    () => (live ? { ...live, thinking: "" } : undefined),
+    [live],
+  );
   const planCall = items
     .flatMap((item) => (item.kind === "tools" ? item.calls : []))
     .filter((call) => call.name === "approve_plan")
@@ -388,10 +407,17 @@ const ProcessTurn = memo(function ProcessTurn({
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
   );
-  const attachments = steps.flatMap(messagePluginAttachments);
-  const turnAttachments = attachments.length ? (
-    <PluginMessageAttachments items={attachments} />
-  ) : undefined;
+  const attachments = useMemo(
+    () => steps.flatMap(messagePluginAttachments),
+    [steps],
+  );
+  const turnAttachments = useMemo(
+    () =>
+      attachments.length ? (
+        <PluginMessageAttachments items={attachments} />
+      ) : undefined,
+    [attachments],
+  );
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
   const elapsed = useProcessElapsed({
@@ -576,6 +602,7 @@ const ProcessTurn = memo(function ProcessTurn({
         />
       )}
       {final?.content &&
+        finalView &&
         (proposedPlan ? (
           <section
             className="plan-document"
@@ -598,7 +625,7 @@ const ProcessTurn = memo(function ProcessTurn({
             </header>
             <div className="plan-document-preview">
               <MessageView
-                message={{ ...final, content: proposedPlan, thinking: "" }}
+                message={finalView}
                 onQuote={onQuote}
                 bookmarks={bookmarks}
                 deletion={deletion}
@@ -608,31 +635,20 @@ const ProcessTurn = memo(function ProcessTurn({
           </section>
         ) : (
           <MessageView
-            message={{
-              ...final,
-              thinking: "",
-            }}
+            message={finalView}
             onQuote={onQuote}
             bookmarks={bookmarks}
             deletion={deletion}
             after={turnAttachments}
           />
         ))}
-      {live?.content && liveFinalAnswer && (
+      {live?.content && liveFinalAnswer && liveFinalView && (
         <MessageView
-          message={{ ...live, thinking: "" }}
+          message={liveFinalView}
           live={running}
           after={!final?.content ? turnAttachments : undefined}
         />
       )}
-      <ConversationImages
-        calls={items.flatMap((item) =>
-          item.kind === "tools" ? item.calls : [],
-        )}
-        results={results}
-        running={running}
-        zh={zh}
-      />
       {!final?.content &&
         !(live?.content && liveFinalAnswer) &&
         turnAttachments}

@@ -1,0 +1,16 @@
+OpenAI Visualize 1.0.55
+Author: OpenAI
+Source: locally installed Codex bundled plugin, version 1.0.55.
+The original plugin manifest designates these resources Proprietary. They are
+preserved under upstream/codex-visualize with SHA-256 identities in
+upstream/manifest.json. Those upstream resources, their copies under skills/,
+and the embedded generated runtime strings are not covered by PAL's MIT license.
+No additional redistribution license is asserted here.
+
+Floating UI core 1.7.3 and DOM 1.7.4
+Copyright (c) 2021 Floating UI contributors; MIT license.
+Lucide 1.17.0
+ISC license; includes Feather-derived icons under the MIT license.
+Exact downloaded sources and full license texts are retained in
+skills/visualize/assets/third-party/. The upstream runtime's version-pinned
+CDN references are replaced with these local copies during runtime generation.

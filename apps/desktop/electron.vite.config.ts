@@ -1,11 +1,27 @@
 import { resolve } from "node:path";
+import { createRequire } from "node:module";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import { mainWorkers } from "./build/main-workers";
 
+const hostAliases = ["contracts", "agent-host", "plugin-host"].map((name) => ({
+  find: `@anypal/${name}`,
+  replacement: resolve(`../../packages/${name}/src/index.ts`),
+}));
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ["effect"] }), mainWorkers()],
+    resolve: { alias: hostAliases },
+    plugins: [
+      externalizeDepsPlugin({
+        exclude: [
+          "effect",
+          "@anypal/contracts",
+          "@anypal/agent-host",
+          "@anypal/plugin-host",
+        ],
+      }),
+      mainWorkers(),
+    ],
     build: {
       rollupOptions: {
         external: ["@vscode/ripgrep"],
@@ -27,6 +43,7 @@ const require = __cjs_mod__.createRequire(import.meta.url);
     },
   },
   preload: {
+    resolve: { alias: hostAliases },
     plugins: [externalizeDepsPlugin({ exclude: ["@anypal/ui"] })],
     build: {
       rollupOptions: {
@@ -50,9 +67,31 @@ const require = __cjs_mod__.createRequire(import.meta.url);
     },
     resolve: {
       dedupe: ["react", "react-dom"],
-      alias: {
-        "@desktop": resolve("src/renderer"),
-      },
+      alias: [
+        { find: "@desktop", replacement: resolve("src/renderer") },
+        // Shared node_modules can point at another checkout. Keep UI modules
+        // and ?raw styles inside this server's allowed workspace paths.
+        {
+          find: /^@anypal\/ui(?=\/|$)/,
+          replacement: resolve("../../packages/ui/dist"),
+        },
+        // Its browser export uses document.createElement, which is unavailable
+        // in a real Worker. The default export is the equivalent pure decoder.
+        {
+          find: "decode-named-character-reference",
+          replacement: createRequire(import.meta.url).resolve(
+            "decode-named-character-reference",
+          ),
+        },
+        // Resolve this in development too: worker.plugins only participates in
+        // production worker bundling, while the browser export uses DOMParser.
+        {
+          find: "hast-util-from-html-isomorphic",
+          replacement: createRequire(import.meta.url).resolve(
+            "hast-util-from-html-isomorphic",
+          ),
+        },
+      ],
     },
     plugins: [react()],
     build: {

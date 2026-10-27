@@ -8,6 +8,15 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { dirname } from "@anypal/plugin-sdk/workspace-path";
 
+export function isWindowsReplacementConflict(error: unknown) {
+  const cause = error as NodeJS.ErrnoException | null;
+  return (
+    process.platform === "win32" &&
+    cause?.syscall === "rename" &&
+    ["EPERM", "EBUSY", "EACCES"].includes(cause.code ?? "")
+  );
+}
+
 /** Replace a text file without truncating the previous version on a failed write. */
 export async function writeAtomicText(
   path: string,
@@ -26,10 +35,10 @@ export async function writeAtomicText(
         if (
           process.platform !== "win32" ||
           !["EPERM", "EBUSY", "EACCES"].includes(code ?? "") ||
-          attempt >= 5
+          attempt >= 9
         )
           throw error;
-        await delay(20 * 2 ** attempt);
+        await delay(Math.min(200, 20 * 2 ** attempt));
       }
     }
   } finally {

@@ -4,6 +4,27 @@ export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }
   | { kind: "tools"; id: string; calls: ToolCall[]; thoughts: ChatMessage[] };
 
+const projectedMessages = new WeakMap<
+  ChatMessage,
+  Partial<Record<"thinking" | "content", ChatMessage>>
+>();
+
+/** Immutable history objects keep their view identity while the live tail changes. */
+function projectedMessage(
+  source: ChatMessage,
+  part: "thinking" | "content",
+): ChatMessage {
+  let versions = projectedMessages.get(source);
+  if (!versions) {
+    versions = {};
+    projectedMessages.set(source, versions);
+  }
+  return (versions[part] ??=
+    part === "thinking"
+      ? { ...source, content: "", toolCalls: [] }
+      : { ...source, thinking: "" });
+}
+
 /** Lift user interactions out of collapsible activity without reordering calls. */
 export function partitionProcessInteractions(
   items: readonly ProcessItem[],
@@ -119,13 +140,13 @@ export function projectProcess(
       items.push({
         kind: "message",
         id: `${message.id}-thinking`,
-        message: { ...message, content: "", toolCalls: [] },
+        message: projectedMessage(message, "thinking"),
       });
     if (message !== final && message.content) {
       items.push({
         kind: "message",
         id: message.id,
-        message: { ...message, thinking: "" },
+        message: projectedMessage(message, "content"),
       });
     }
     const calls = (message.toolCalls ?? []).filter((call) => {

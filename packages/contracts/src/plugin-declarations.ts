@@ -11,7 +11,10 @@ export interface PluginPermissionDefinition {
   readonly description: string;
   readonly scope: "filesystem" | "project" | "global";
 }
-export type PluginCommandDeclaration = Omit<PluginCommandContribution, "run" | "resolveAccountMenu">;
+export type PluginCommandDeclaration = Omit<
+  PluginCommandContribution,
+  "run" | "resolveAccountMenu"
+>;
 
 /** Describes an operation offered by any provider, including built-in providers. */
 export interface PluginAccessDefinition {
@@ -53,6 +56,8 @@ export interface PluginDeclarations {
       readonly id: string;
       readonly slot: string;
       readonly messagePresentation?: boolean;
+      readonly contentDirective?: string;
+      readonly sandboxDocuments?: boolean;
       readonly description?: string;
     }[];
   };

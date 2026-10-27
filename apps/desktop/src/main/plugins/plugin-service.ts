@@ -100,6 +100,7 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly artifactDirectories?: import("./files/artifact-directories").ArtifactDirectories;
   /** Shared configured models; plugins only receive a permission-gated lease. */
   readonly models?: ModelProfileService;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
@@ -372,6 +373,13 @@ export class PluginService {
         command: import("@anypal/contracts").WebPageCommand,
         context: import("@anypal/contracts").ToolContext,
       ) => Promise<unknown>)
+    | undefined;
+  sandboxDocuments:
+    | ((
+        owner: string,
+        input: import("@anypal/contracts").SandboxPreviewInput,
+        context: import("@anypal/contracts").ToolContext,
+      ) => Promise<import("@anypal/contracts").SandboxPreviewResult>)
     | undefined;
   panels:
     | ((
@@ -887,7 +895,14 @@ export class PluginService {
     const tool = this.toolRegistry
       .entries()
       .find((item) => item.contribution.definition.id === request.tool?.name);
-    if (!tool || !this.runtime.available(tool.ownerPluginId, context.projectId))
+    if (
+      !tool ||
+      (!this.runtime.available(tool.ownerPluginId, context.projectId) &&
+        !(
+          tool.ownerPluginId.startsWith("host.") &&
+          !this.sources.has(tool.ownerPluginId)
+        ))
+    )
       throw new Error("Tool provider unavailable");
     const owner = this.runtime.slots.owner(request.id);
     if (!owner || !this.runtime.available(owner, context.projectId))
@@ -1265,6 +1280,71 @@ export class PluginService {
           : []),
         {
           context: (entry) => ({
+            ...(this.options.artifactDirectories &&
+            entry.source.manifest.permissions.includes("pal.storage.write")
+              ? {
+                  artifactDirectories: {
+                    directory: async (
+                      context: import("@anypal/contracts").ToolContext,
+                    ) => {
+                      const owner = entry.source.manifest.id;
+                      const current =
+                        this.runtime.commands.currentContext() ??
+                        this.toolRegistry.currentContext();
+                      if (
+                        !current ||
+                        current.projectId !== context.projectId ||
+                        current.sessionId !== context.sessionId ||
+                        current.workspacePath !== context.workspacePath ||
+                        current.runId !== context.runId ||
+                        !this.runtime.available(owner, context.projectId)
+                      )
+                        throw new Error(
+                          "Artifact directory requires an invoking tool or UI context",
+                        );
+                      const lifetime = AbortSignal.any([
+                        entry.controller!.signal,
+                        this.runtime.scopeSignal(owner, context.projectId),
+                        this.publicCapabilities.accountSignal,
+                      ]);
+                      return this.options.artifactDirectories!.directory(
+                        owner,
+                        context,
+                        lifetime,
+                      );
+                    },
+                  },
+                }
+              : {}),
+            ...(entry.source.manifest.permissions.includes(
+              "pal.browser.control",
+            )
+              ? {
+                  sandboxDocuments: {
+                    preview: async (
+                      input: import("@anypal/contracts").SandboxPreviewInput,
+                      context: import("@anypal/contracts").ToolContext,
+                    ) => {
+                      const owner = entry.source.manifest.id;
+                      if (
+                        !this.runtime.available(owner, context.projectId) ||
+                        !this.sandboxDocuments
+                      )
+                        throw new Error("Sandbox documents unavailable");
+                      const signal = AbortSignal.any([
+                        context.signal,
+                        entry.controller!.signal,
+                        this.runtime.scopeSignal(owner, context.projectId),
+                      ]);
+                      signal.throwIfAborted();
+                      return this.sandboxDocuments(owner, input, {
+                        ...context,
+                        signal,
+                      });
+                    },
+                  },
+                }
+              : {}),
             delegation: delegationContext(
               () => this.delegation,
               entry.source.manifest.id,
@@ -1382,6 +1462,9 @@ export class PluginService {
         return source && manifestFingerprint(source.manifest);
       },
       this.options.importChatFile,
+      (context) =>
+        this.options.artifactDirectories?.writableRoots(context) ??
+        Promise.resolve([]),
     );
     await profileStartup("plugins.file-grants", () =>
       this.fileCommands!.initialize(),

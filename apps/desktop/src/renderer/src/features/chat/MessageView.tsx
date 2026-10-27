@@ -224,7 +224,7 @@ export const MessageView = memo(function MessageView({
               </div>
             </div>
           ) : message.role === "assistant" ? (
-            <MessageMarkdown content={message.content} live={live} />
+            <MessageMarkdown content={message.content} live={live} embeds />
           ) : (
             sentSkillParts(displayContent).map((part, index) =>
               part.skill ? (
@@ -275,7 +275,6 @@ export const MessageView = memo(function MessageView({
             >
               <button
                 type="button"
-
                 disabled={!message.content}
                 aria-label={t(
                   message.role === "user"

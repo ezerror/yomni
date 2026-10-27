@@ -1,5 +1,13 @@
 .mu-message-scroller{position:relative;min-height:0;min-width:0;height:100%;isolation:isolate}
-.mu-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;}
+/* Animate the viewport/thumb only, without invalidating inherited styles in the transcript. */
+@property --mu-message-scrollbar-opacity{syntax:"<number>";inherits:false;initial-value:0}
+.mu-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;scrollbar-gutter:stable;--mu-message-scrollbar-opacity:0;transition:--mu-message-scrollbar-opacity .28s ease;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mu-scrollbar-thumb,color-mix(in srgb,var(--mu-ink,#242831) 16%,transparent)) calc(var(--mu-message-scrollbar-opacity)*100%),transparent) transparent}
+.mu-message-scroller-viewport[data-scrollbar-visible=true]{--mu-message-scrollbar-opacity:1}
+.mu-message-scroller-viewport::-webkit-scrollbar{display:block;width:6px;height:6px}
+.mu-message-scroller>.mu-message-scroller-viewport::-webkit-scrollbar-thumb{--mu-message-scrollbar-opacity:inherit;min-height:28px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--mu-scrollbar-thumb,color-mix(in srgb,var(--mu-ink,#242831) 16%,transparent)) calc(var(--mu-message-scrollbar-opacity)*100%),transparent);background-clip:padding-box}
+.mu-message-scroller-viewport::-webkit-scrollbar-track,.mu-message-scroller-viewport::-webkit-scrollbar-corner{background:transparent}
+.mu-message-scroller-viewport::-webkit-scrollbar-button{display:none;width:0;height:0}
+@supports selector(::-webkit-scrollbar){.mu-message-scroller-viewport{scrollbar-width:auto;scrollbar-color:auto}}
 .mu-message-scroller-content{min-height:100%}
 .mu-message-scroller-bottom{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:4;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--mu-line);border-radius:50%;background:var(--mu-card);color:var(--mu-ink);cursor:pointer;box-shadow:0 2px 8px #00000024;transition:transform .15s ease-out}
 .mu-message-scroller-bottom::before{content:"";position:absolute;inset:-4px;border-radius:50%}
@@ -18,8 +26,6 @@
 .mu-message-scroller-bottom:is(:hover,:focus-visible) .mu-message-scroller-bottom-signal>span{animation-play-state:paused}
 @keyframes mu-message-scroller-signal{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){.mu-message-scroller-bottom,.mu-message-scroller-bottom-arrow,.mu-message-scroller-bottom-signal{transition:none}.mu-message-scroller-bottom-signal>span{animation:none;transform:scaleY(.55)}.mu-message-scroller-bottom-signal>span:nth-child(2n){transform:scaleY(.9)}}
-.mu-message-scroller[data-navigation=rail]>.mu-message-scroller-viewport{scrollbar-width:none}
-.mu-message-scroller[data-navigation=rail]>.mu-message-scroller-viewport::-webkit-scrollbar{display:none}
 .mu-message-scroller-rail{position:absolute;left:8px;top:16px;bottom:16px;width:28px;display:flex;align-items:center;z-index:2}
 .mu-message-scroller-ticks{display:flex;flex-direction:column;width:100%;height:min(calc(var(--mu-rail-count) * 8px),100%);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;mask-image:linear-gradient(to bottom,transparent,black 5%,black 95%,transparent)}
 .mu-message-scroller-ticks::-webkit-scrollbar{display:none}
@@ -32,3 +38,4 @@
 .mu-message-scroller-preview strong,.mu-message-scroller-preview p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .mu-message-scroller-preview p{margin:5px 0 0;color:var(--mu-muted)}
 @media(prefers-reduced-motion:reduce){.mu-message-scroller-rail button span{transition:none}}
+@media(prefers-reduced-motion:reduce){.mu-message-scroller-viewport{transition:none}}

@@ -28,7 +28,12 @@ const within = (root: string, path: string) => {
 
 /** Resolve actual targets and intersect the authorities of a file call chain. */
 export class FileAccessPolicy {
-  constructor(private readonly grants: FileGrantStore) {}
+  constructor(
+    private readonly grants: FileGrantStore,
+    private readonly additionalRoots?: (
+      context: PluginCommandExecution["context"],
+    ) => Promise<readonly string[]>,
+  ) {}
   async authorize(
     path: string,
     write: boolean,
@@ -74,9 +79,14 @@ export class FileAccessPolicy {
         }
       }
     }
-    const defaultRoot = context.workspacePath
-      ? await fs.realpath(context.workspacePath)
-      : undefined;
+    const extraRoots = (await this.additionalRoots?.(context)) ?? [];
+    const extra = extraRoots.some((root) => within(root, target));
+    const defaultRoot =
+      !extra &&
+      context.workspacePath &&
+      isRemotePath(context.workspacePath) === isRemotePath(target)
+        ? await fs.realpath(context.workspacePath)
+        : undefined;
     let reference: string | undefined;
     if (!write && execution.originRequest?.resource) {
       try {
@@ -112,6 +122,7 @@ export class FileAccessPolicy {
     }
     for (const owner of [...new Set(execution.callers ?? [])]) {
       const granted =
+        extra ||
         !!(defaultRoot && within(defaultRoot, target)) ||
         this.grants
           .list(owner, context.projectId ?? "")

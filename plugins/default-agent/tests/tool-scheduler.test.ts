@@ -156,3 +156,70 @@ it("runs reads concurrently but persists complete results in call order", async 
   }
   expect(finished).toEqual(["two", "one"]);
 });
+
+it("executes all edits from one model turn in order before requesting the next turn", async () => {
+  const registry = new ToolRegistry();
+  const trace: string[] = [];
+  let content = "original";
+  registry.register("test", {
+    definition: definitions[1]!,
+    async execute(input) {
+      const { before, after } = input as { before: string; after: string };
+      trace.push(`start:${after}`);
+      expect(content).toBe(before);
+      // Yield to expose accidental overlapping writes against the same baseline.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      content = after;
+      trace.push(`finish:${after}`);
+      return { content };
+    },
+  });
+  let rounds = 0;
+  const loop = new AgentLoop({
+    executor: new ToolExecutor(registry, async () => true),
+    model: {
+      async *stream(request) {
+        trace.push(`model:${++rounds}`);
+        if (rounds === 1) {
+          yield {
+            type: "tool-call",
+            id: "edit-one",
+            name: "write",
+            input: { before: "original", after: "first" },
+          };
+          yield {
+            type: "tool-call",
+            id: "edit-two",
+            name: "write",
+            input: { before: "first", after: "second" },
+          };
+        } else {
+          expect(content).toBe("second");
+          expect(
+            request.messages
+              .filter((message) => message.role === "tool")
+              .map((message) => message.toolCallId),
+          ).toEqual(["edit-one", "edit-two"]);
+        }
+        yield { type: "completed" };
+      },
+    },
+  });
+  for await (const _ of loop.run({
+    sessionId: "edit-session" as SessionId,
+    runId: "edit-run" as RunId,
+    signal: new AbortController().signal,
+    messages: [],
+    tools: [],
+  })) {
+  }
+  expect(rounds).toBe(2);
+  expect(trace).toEqual([
+    "model:1",
+    "start:first",
+    "finish:first",
+    "start:second",
+    "finish:second",
+    "model:2",
+  ]);
+});

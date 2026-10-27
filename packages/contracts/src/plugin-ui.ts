@@ -203,6 +203,8 @@ export interface PluginUiDescriptor {
   /** Same-owner callable commands available through the isolated frontend bridge. */
   capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];
+  /** Producer invalidates explicitly; local state writes need no global catalog refresh. */
+  commandInvalidation?: "manual";
   /** Independent command payload and execution bounds. */
   commandLimits?: {
     readonly maxInputChars?: number | undefined;
@@ -289,6 +291,10 @@ export interface PluginUiDescriptor {
   hostRenderer?: string;
   /** Opt-in to rendering this provider's resource as a message attachment. */
   messagePresentation?: boolean;
+  /** Standalone structured content tag rendered by this message-capable panel. */
+  contentDirective?: string;
+  /** Owner-bound opaque HTML documents; requires browser.control. */
+  sandboxDocuments?: boolean;
   /** Opt-in action shown in the empty sidebar launcher. */
   launcher?: {
     image?: string;

@@ -4,6 +4,41 @@ import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { WorkspaceWriter } from "../src/write";
 import { readWorkspace } from "../src/read";
+import { localPath } from "../src/write-path";
+import { pathToFileURL } from "node:url";
+it("keeps explicit local file URIs local when the project is remote", () => {
+  const path = join(tmpdir(), "pal-artifacts", "scene.html");
+  expect(
+    localPath("ssh://profile/work/project", pathToFileURL(path).href),
+  ).toBe(path);
+});
+it("creates and reads local artifact files while the SSH workspace is offline", async () => {
+  const root = await mkdtemp(join(tmpdir(), "filesystem-local-uri-"));
+  try {
+    const context = {
+      workspacePath: "ssh://offline/work/project",
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    const path = pathToFileURL(join(root, "sources/run/scene.html")).href;
+    const writer = new WorkspaceWriter();
+    const input = { path, content: "<p>Local</p>" };
+    const preview = (await writer.execute("create", input, context)) as {
+      previewId: string;
+    };
+    await writer.execute(
+      "create",
+      { ...input, mode: "apply", previewId: preview.previewId },
+      context,
+    );
+    expect(await readWorkspace({ path }, context)).toMatchObject({
+      content: "1: <p>Local</p>",
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 it("creates, reads and edits outside the project using absolute and parent paths", async () => {
   const root = await mkdtemp(join(tmpdir(), "filesystem-paths-"));
   try {

@@ -16,6 +16,52 @@ export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   viewportProps?: HTMLAttributes<HTMLDivElement>;
 }
 type Entry = { id: string; label: string; description: string; target: HTMLElement };
+type NavigationRow = { target: HTMLElement; id: string; role: string | undefined; eligible: boolean; excerpt: string };
+const rowSelector = "[data-message-id], [data-slot=message]";
+const anchorSelector = "p, pre, li, h1, h2, h3, h4, h5, h6, blockquote, .mu-tool-execution, [data-message-id], [data-slot=message]";
+
+/** Read only the preview, never materialize an arbitrarily long transcript subtree. */
+function previewText(row: HTMLElement, limit: number): string {
+  const root = row.querySelector(".message-content, [data-slot=message-content]") ?? row;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        return (node as Element).matches("script, style, [hidden], [aria-hidden=true], .mu-agent-reasoning, .mu-agent-activity, .message-actions")
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let text = "", space = false, scanned = 0, visited = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (++visited > 256) return text ? text + "…" : "";
+    for (const character of node.nodeValue ?? "") {
+      if (++scanned > 4096) return text ? text + "…" : "";
+      if (/\s/.test(character)) { space = !!text; continue; }
+      if (space) text += " ";
+      space = false;
+      text += character;
+      if (text.length > limit) return text.slice(0, limit) + "…";
+    }
+  }
+  return text;
+}
+
+/** Hit testing is independent of the number of paragraphs in expanded reasoning. */
+function visibleAnchor(view: HTMLElement, body: HTMLElement, top: number): HTMLElement | undefined {
+  const bounds = view.getBoundingClientRect();
+  const x = bounds.left + bounds.width / 2;
+  let fallback: HTMLElement | undefined;
+  for (const offset of [Math.min(24, bounds.height / 4), bounds.height / 3, bounds.height * 2 / 3]) {
+    for (const node of document.elementsFromPoint(x, top + offset)) {
+      const anchor = node.closest<HTMLElement>(anchorSelector);
+      if (!anchor || !body.contains(anchor)) continue;
+      if (!anchor.matches(rowSelector)) return anchor;
+      fallback ??= anchor;
+    }
+  }
+  return fallback;
+}
 export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
@@ -33,48 +79,78 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const changeFollow = useCallback((next: boolean) => {
     if (following.current === next) return;
+    // During history reading, native anchoring compensates for cold virtual
+    // turns/images finishing layout above the viewport. Keep it disabled only
+    // while our live-edge follower owns scrollTop.
+    viewport.current?.style.setProperty("overflow-anchor", next ? "none" : "auto");
     following.current = next; onFollowChange?.(next);
   }, [onFollowChange]);
-  const navigationCache = useRef<{ entries: Entry[]; tops: number[]; bottom: number }>({ entries: [], tops: [], bottom: 0 });
-  const measure = useCallback((rebuild = false) => {
+  const navigationCache = useRef<{ entries: Entry[]; rows: NavigationRow[]; rebuild: boolean; dirty: Set<HTMLElement> }>({ entries: [], rows: [], rebuild: true, dirty: new Set() });
+  const measure = useCallback(() => {
     const view = viewport.current, body = content.current;
     if (!view || !body) return;
-    setAwayFromBottom(view.scrollHeight - view.scrollTop - view.clientHeight > followThreshold);
+    const bottomDistance = view.scrollHeight - view.scrollTop - view.clientHeight;
+    setAwayFromBottom(bottomDistance > followThreshold);
+    // Keep the native scrollbar draggable, fading only its thumb. This state
+    // changes at the bottom boundary, not once per streamed token/scroll pixel.
+    const scrollbarVisible = bottomDistance > 2 ? "true" : "false";
+    if (view.dataset.scrollbarVisible !== scrollbarVisible) view.dataset.scrollbarVisible = scrollbarVisible;
     const viewportTop = view.getBoundingClientRect().top;
-    const candidates = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message], p, pre, .mu-tool-execution"));
-    const anchor = candidates.find(node => { const rect = node.getBoundingClientRect(); return rect.top >= viewportTop && rect.top < viewportTop + view.clientHeight; })
-      ?? candidates.find(node => node.getBoundingClientRect().bottom > viewportTop);
+    const anchor = visibleAnchor(view, body, viewportTop);
     readingAnchor.current = anchor ? { target: anchor, offset: anchor.getBoundingClientRect().top - viewportTop } : null;
     if (navigation !== "rail") return;
-    if (rebuild) {
-    const rows = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message]"));
-    const text = (row?: HTMLElement) => (row?.querySelector(".message-content, [data-slot=message-content]")?.textContent ?? row?.textContent ?? "").replace(/\s+/g, " ").trim();
-    const role = (row: HTMLElement) => row.dataset.messageRole ?? row.dataset.from ?? row.dataset.role;
-    const previousDescriptions = new Map(navigationCache.current.entries.map(entry => [entry.id, entry.description]));
+    const cache = navigationCache.current;
+    if (cache.rebuild || cache.dirty.size) {
+    const previousRows = new Map(cache.rows.map(row => [row.target, row]));
+    const targets = cache.rebuild ? Array.from(body.querySelectorAll<HTMLElement>(rowSelector)) : cache.rows.map(row => row.target);
+    cache.rows = targets.map(target => {
+      const previous = previousRows.get(target);
+      if (previous && !cache.rebuild && !cache.dirty.has(target)) return previous;
+      const role = target.dataset.messageRole ?? target.dataset.from ?? target.dataset.role;
+      const eligible = role === "assistant" && target.dataset.messagePhase !== "commentary" && !target.closest(".mu-agent-activity");
+      return { target, id: target.dataset.messageId || target.id, role, eligible, excerpt: role === "user" || eligible ? previewText(target, role === "user" ? 72 : 160) : "" };
+    });
+    cache.rebuild = false;
+    cache.dirty.clear();
+    const previousDescriptions = new Map(cache.entries.map(entry => [entry.id, entry.description]));
     const next: Entry[] = [];
-    for (let index = 0; index < rows.length; index++) {
-      const target = rows[index]!;
-      if (role(target) !== "user") continue;
-      let response: HTMLElement | undefined;
-      for (let cursor = index + 1; cursor < rows.length; cursor++) {
-        const candidate = rows[cursor]!;
-        if (role(candidate) === "user") break;
-        if (role(candidate) === "assistant" && candidate.dataset.messagePhase !== "commentary" && !candidate.closest(".mu-agent-activity") && text(candidate)) response = candidate;
+    for (let index = 0; index < cache.rows.length; index++) {
+      const row = cache.rows[index]!;
+      if (row.role === "user") {
+        const id = row.id || String(index);
+        next.push({ id, target: row.target, label: row.excerpt || (zh ? "用户消息" : "User message"), description: previousDescriptions.get(id) ?? "" });
+      } else if (row.eligible && row.excerpt && next.length) {
+        next[next.length - 1]!.description = row.excerpt;
       }
-      const excerpt = (value: string, limit: number) => value.length > limit ? value.slice(0, limit) + "…" : value;
-      next.push({ id: target.dataset.messageId || target.id || String(index), target, label: excerpt(text(target), 72) || (zh ? "用户消息" : "User message"), description: response ? excerpt(text(response), 160) : previousDescriptions.get(target.dataset.messageId || target.id || String(index)) ?? "" });
     }
-    setEntries(old => old.length === next.length && old.every((item, index) => item.target === next[index]?.target && item.label === next[index]?.label && item.description === next[index]?.description) ? old : next);
-    const bounds = view.getBoundingClientRect();
-    navigationCache.current = { entries: next, tops: next.map(entry => entry.target.getBoundingClientRect().top - bounds.top + view.scrollTop), bottom: view.scrollHeight };
+    setEntries(old => old.length === next.length && old.every((item, index) => item.id === next[index]?.id && item.target === next[index]?.target && item.label === next[index]?.label && item.description === next[index]?.description) ? old : next);
+    cache.entries = next;
     }
-    const { entries: next, tops, bottom } = navigationCache.current;
+    const next = cache.entries;
     const distance = view.scrollHeight - view.scrollTop - view.clientHeight;
-    const center = view.scrollTop + view.clientHeight / 2;
-    const visible = next.filter((_, index) => tops[index]! < view.scrollTop + view.clientHeight && (tops[index + 1] ?? bottom) > view.scrollTop).map(entry => entry.id);
+    // User anchors stay ordered even while virtualized turn bodies change height.
+    // Search their current positions in O(log turns), not every paragraph/turn.
+    const tops = new Map<number, number>();
+    const topAt = (index: number) => {
+      let value = tops.get(index);
+      if (value === undefined) { value = next[index]!.target.getBoundingClientRect().top; tops.set(index, value); }
+      return value;
+    };
+    const lowerBound = (position: number, inclusive = false) => {
+      let low = 0, high = next.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (topAt(middle) < position || (inclusive && topAt(middle) === position)) low = middle + 1;
+        else high = middle;
+      }
+      return low;
+    };
+    const center = viewportTop + view.clientHeight / 2;
+    const firstVisible = Math.max(0, lowerBound(viewportTop, true) - 1);
+    const visible = next.slice(firstVisible, lowerBound(viewportTop + view.clientHeight)).map(entry => entry.id);
     setVisibleIds(old => old.length === visible.length && old.every((id, index) => id === visible[index]) ? old : visible);
-    let nearestIndex = 0;
-    for (let index = 1; index < tops.length; index++) if (Math.abs(tops[index]! - center) < Math.abs(tops[nearestIndex]! - center)) nearestIndex = index;
+    let nearestIndex = Math.min(lowerBound(center), next.length - 1);
+    if (nearestIndex > 0 && Math.abs(topAt(nearestIndex - 1) - center) <= Math.abs(topAt(nearestIndex) - center)) nearestIndex--;
     const nearest = view.scrollTop <= followThreshold ? next[0] : distance <= followThreshold ? next.at(-1) : next[nearestIndex];
     setActive(nearest?.id ?? "");
   }, [followThreshold, zh, navigation]);
@@ -82,6 +158,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     const body = content.current, view = viewport.current;
     if (!body || !view) return;
     let frame = 0, timeout = 0;
+    navigationCache.current.rebuild = true;
     let previousWidth = view.clientWidth;
     const update = () => { if (frame || timeout) return; timeout = window.setTimeout(() => { timeout = 0; frame = requestAnimationFrame(() => { frame = 0;
       const widthChanged = view.clientWidth !== previousWidth;
@@ -90,13 +167,23 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
       if (widthChanged && (!following.current || !busy) && anchor && body.contains(anchor.target)) {
         view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
       } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
-      measure(true);
+      measure();
     }); }, busy ? 150 : 0); };
     const resize = new ResizeObserver(update); resize.observe(body); resize.observe(view);
-    const mutation = new MutationObserver(update); mutation.observe(body, { childList: true, subtree: true, characterData: true });
+    const mutation = new MutationObserver(records => {
+      const cache = navigationCache.current;
+      if (navigation === "rail") for (const record of records) {
+        const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target as Element : record.target.parentElement;
+        const row = target?.closest<HTMLElement>(rowSelector);
+        if (row) cache.dirty.add(row);
+        else if (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE && ((node as Element).matches(rowSelector) || (node as Element).querySelector(rowSelector)))) cache.rebuild = true;
+      }
+      update();
+    });
+    mutation.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-message-id", "data-message-role", "data-message-phase", "data-slot", "data-from", "data-role"] });
     update();
     return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); window.clearTimeout(timeout); };
-  }, [followOutput, measure, busy]);
+  }, [followOutput, measure, busy, navigation]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
     if (rail.current && railFollowing.current) rail.current.scrollTop = rail.current.scrollHeight;

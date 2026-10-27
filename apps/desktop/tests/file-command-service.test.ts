@@ -13,6 +13,8 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import type { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
+import { ArtifactDirectories } from "../src/main/plugins/files/artifact-directories";
+import type { ToolContext } from "@anypal/contracts";
 import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
 const directories: string[] = [];
 const services: FileCommandService[] = [];
@@ -24,7 +26,9 @@ afterEach(async () => {
       .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
-async function fixture() {
+async function fixture(
+  additionalRoots?: (context: ToolContext) => Promise<readonly string[]>,
+) {
   const root = await mkdtemp(join(tmpdir(), "pal-fs-commands-"));
   directories.push(root);
   const a = join(root, "a"),
@@ -44,6 +48,8 @@ async function fixture() {
   const service = new FileCommandService(
     join(root, "grants.json"),
     () => fingerprint,
+    undefined,
+    additionalRoots,
   );
   services.push(service);
   await service.initialize();
@@ -82,6 +88,97 @@ async function fixture() {
     },
   };
 }
+it("grants only issued conversation source roots and revokes them with plugin lifetime", async () => {
+  let artifacts: ArtifactDirectories;
+  const f = await fixture((context) => artifacts.writableRoots(context));
+  artifacts = new ArtifactDirectories(
+    join(f.root, "plugin-storage"),
+    async (context) =>
+      ({
+        id: "session",
+        projectId: "project",
+        title: "Test",
+        createdAt: "2026-10-27T00:00:00Z",
+        updatedAt: "now",
+        messages: [],
+      }) as never,
+  );
+  const context = {
+    projectId: "project",
+    sessionId: "session",
+    runId: "ui",
+    workspacePath: f.a,
+    signal: f.scope.signal,
+  };
+  const lifetime = new AbortController();
+  const directory = await artifacts.directory(
+    "example.visual",
+    context,
+    lifetime.signal,
+  );
+  const commit = (path: string) =>
+    f.call("example.a", "pal.fs.write", {
+      operation: "commit",
+      path,
+      changes: [
+        {
+          path,
+          expectedVersion: null,
+          content: Buffer.from("<p>Test</p>").toString("base64"),
+        },
+      ],
+    });
+  const path = join(directory.writablePath, "run/scene.html");
+  await commit(path);
+  expect(await readFile(path, "utf8")).toBe("<p>Test</p>");
+  await symlink(
+    f.b,
+    join(directory.writablePath, "redirect"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  await expect(
+    commit(join(directory.writablePath, "redirect/escape.html")),
+  ).rejects.toThrow("PermissionDenied");
+  const remoteLocalFile = join(directory.writablePath, "remote-session.html");
+  await f.call(
+    "example.a",
+    "pal.fs.write",
+    {
+      operation: "commit",
+      path: remoteLocalFile,
+      changes: [{ path: remoteLocalFile, expectedVersion: null, content: "" }],
+    },
+    "ssh://offline/work/project",
+  );
+  await symlink(
+    f.b,
+    join(f.root, "plugin-storage/example.link"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  await expect(
+    artifacts.directory("example.link", context, lifetime.signal),
+  ).rejects.toThrow("Unsafe artifact");
+  await expect(
+    commit(join(directory.path, "snapshots/scene.html")),
+  ).rejects.toThrow("PermissionDenied");
+  await expect(commit(join(f.root, "other/scene.html"))).rejects.toThrow(
+    "PermissionDenied",
+  );
+  expect(
+    await artifacts.writableRoots({ ...context, sessionId: "other" }),
+  ).toEqual([]);
+  await expect(
+    artifacts.directory(
+      "example.visual",
+      { ...context, projectId: "other" },
+      lifetime.signal,
+    ),
+  ).rejects.toThrow("Bound conversation");
+  lifetime.abort();
+  await expect(
+    commit(join(directory.writablePath, "after-disable.html")),
+  ).rejects.toThrow("PermissionDenied");
+});
 it("commits binary changes and creates parents without changing encoding bytes", async () => {
   const f = await fixture();
   const snapshot = (await f.call("example.a", "pal.fs.read", {

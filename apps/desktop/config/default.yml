@@ -16,6 +16,7 @@ profiles:
       pal.default-agent: { enabled: true }
       pal.interaction: { enabled: true }
       pal.memory: { enabled: true }
+      pal.visualize: { enabled: true }
       pal.file-manager: { enabled: true }
       pal.filesystem: { enabled: true }
       pal.terminal: { enabled: true }

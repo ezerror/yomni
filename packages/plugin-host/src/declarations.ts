@@ -72,7 +72,8 @@ export function validateDeclarations(
     [
       provides?.commands ?? [],
       (contributions?.commands ?? []).map(
-        ({ run: _run, resolveAccountMenu: _resolveAccountMenu, ...metadata }) => metadata,
+        ({ run: _run, resolveAccountMenu: _resolveAccountMenu, ...metadata }) =>
+          metadata,
       ),
       "commands",
     ],
@@ -102,7 +103,9 @@ export function validateDeclarations(
             c.id === d.id &&
             c.slot === d.slot &&
             (c.messagePresentation === true) ===
-              (d.messagePresentation === true),
+              (d.messagePresentation === true) &&
+            c.contentDirective === d.contentDirective &&
+            (c.sandboxDocuments === true) === (d.sandboxDocuments === true),
         ),
     )
   )

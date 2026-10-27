@@ -153,9 +153,10 @@ export class RunAgentResolver {
       }
     }
     const model = this.createAdapter(profile, input);
+    const executor = delegate?.executor ?? this.executor;
     const planExecutor =
-      input.executionMode === "plan" && this.executor
-        ? planningExecutor(this.executor, approvedPlanInHistory(history))
+      input.executionMode === "plan" && executor
+        ? planningExecutor(executor, approvedPlanInHistory(history))
         : undefined;
     const modeInstructions = () =>
       planExecutor?.isApproved()
@@ -210,11 +211,8 @@ export class RunAgentResolver {
       context: resolveModelBudget(profile, input.selection.model),
       model: this.attachments ? withUserImages(model, this.attachments) : model,
       diagnostics: (event) => console.info("[AgentLoop]", { runId, ...event }),
-      ...(delegate
-        ? { executor: delegate.executor, limits: delegate.execution.limits }
-        : this.executor
-          ? { executor: planExecutor ?? this.executor }
-          : {}),
+      ...(executor ? { executor: planExecutor ?? executor } : {}),
+      ...(delegate ? { limits: delegate.execution.limits } : {}),
     });
   }
 }

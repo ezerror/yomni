@@ -16,7 +16,12 @@ import { ConnectorWorkbench } from "../features/settings/connectors/ConnectorWor
 import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@anypal/contracts";
 import "./workbench.css";
-import { useRunStreams } from "../features/chat/useRunStreams";
+import {
+  useRunStreamStore,
+  useRunningSessions,
+  useSessionRunStream,
+  type RunStreamStore,
+} from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { projectLabel } from "../features/projects/project-label";
@@ -58,6 +63,21 @@ import {
 
 import { SettingsContainer } from "../features/settings/SettingsContainer";
 import { useSettingsPresentation } from "./settings-presentation";
+
+function StreamingChatWorkspace({
+  streamStore,
+  ...props
+}: Omit<React.ComponentProps<typeof ChatWorkspace>, "streams"> & {
+  streamStore: RunStreamStore;
+}): React.JSX.Element {
+  const sessionId = props.conversation?.id ?? "";
+  const stream = useSessionRunStream(streamStore, sessionId);
+  const streams = useMemo(
+    () => (sessionId ? { [sessionId]: stream } : {}),
+    [sessionId, stream],
+  );
+  return <ChatWorkspace {...props} streams={streams} />;
+}
 
 export function App(): React.JSX.Element {
   useBrowserAnnotations();
@@ -281,7 +301,8 @@ function ProjectApp({
   const conversations = useConversations(projectId, listProjects);
   const uiSessionId = scopedUiSession(projectId, conversations.active);
   const api = useModelProfiles();
-  const streams = useRunStreams(conversations.refresh);
+  const streamStore = useRunStreamStore(conversations.refresh);
+  const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
@@ -1084,7 +1105,7 @@ function ProjectApp({
               >
                 <PanelDock>
                   <div className="workbench-chat">
-                    <ChatWorkspace
+                    <StreamingChatWorkspace
                       projectName={
                         Object.fromEntries(
                           projectItems.map((item) => [
@@ -1104,7 +1125,7 @@ function ProjectApp({
                         conversations.items.some(
                           (item) =>
                             item.projectId === projectId &&
-                            !!streams[item.id]?.runId,
+                            runningSessions.has(item.id),
                         )
                       }
                       onOpenConversation={async (id) => {
@@ -1172,7 +1193,7 @@ function ProjectApp({
                       projectSelector={projectSelector}
                       sourceTarget={sourceTarget}
                       attentionTarget={attentionTarget}
-                      streams={streams}
+                      streamStore={streamStore}
                       conversation={
                         conversations.active?.projectId === projectId
                           ? conversations.active

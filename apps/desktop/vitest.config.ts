@@ -1,5 +1,6 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import integration from "./tests/integration-tests.json";
+import { fileURLToPath } from "node:url";
 const withPlugins = process.env.PAL_INTEGRATION === "1";
 if (
   withPlugins &&
@@ -9,7 +10,23 @@ if (
     "Integration tests require PAL_PLUGINS_DIR and PAL_EXAMPLES_DIR",
   );
 export default defineConfig({
-  resolve: { dedupe: ["react", "react-dom"] },
+  resolve: {
+    dedupe: ["react", "react-dom"],
+    alias: [
+      ...["contracts", "agent-host", "plugin-host"].map((name) => ({
+        find: `@anypal/${name}`,
+        replacement: fileURLToPath(
+          new URL(`../../packages/${name}/src/index.ts`, import.meta.url),
+        ),
+      })),
+      {
+        find: /^@anypal\/ui(?=\/|$)/,
+        replacement: fileURLToPath(
+          new URL("../../packages/ui/dist", import.meta.url),
+        ),
+      },
+    ],
+  },
   test: {
     // Process UI dependencies through Vite so linked packages share the host React.
     server: {

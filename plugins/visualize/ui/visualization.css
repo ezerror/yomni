@@ -1,0 +1,107 @@
+.visualization-shell {
+  display: block;
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mu-ink);
+  font: inherit;
+  overflow: visible;
+}
+.visualization-shell::backdrop {
+  background: #0008;
+  backdrop-filter: blur(3px);
+}
+.visualization-shell:modal {
+  position: fixed;
+  inset: 0;
+  width: 94vw;
+  max-width: 1024px;
+  max-height: 94vh;
+  margin: auto;
+  padding: 20px;
+  background: var(--mu-page);
+  border-radius: 12px;
+  overflow: auto;
+  box-shadow: 0 12px 48px #0004;
+}
+.visualization-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--mu-muted);
+}
+.visualization-wide:modal {
+  max-width: 1440px;
+}
+.visualization-shell button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--mu-line);
+  border-radius: 7px;
+  background: var(--mu-control);
+  color: var(--mu-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.visualization-shell button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+}
+.visualization-shell button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.visualization-shell iframe {
+  display: block;
+  width: 100%;
+  min-height: 80px;
+  border: 0;
+  background: transparent;
+  color-scheme: inherit;
+}
+.visualization-status,
+.visualization-error,
+.visualization-question {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--mu-soft);
+  font-size: 13px;
+}
+.visualization-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.visualization-error span {
+  flex: 1;
+  max-height: 100px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.visualization-question {
+  margin-top: 12px;
+}
+.visualization-question p {
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
+}
+.visualization-question button + button {
+  margin-left: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .visualization-shell::backdrop {
+    backdrop-filter: none;
+  }
+}

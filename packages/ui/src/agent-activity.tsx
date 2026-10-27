@@ -109,7 +109,7 @@ export function AgentReasoning({ title, content, duration, tokens, running = fal
   const style = useExecutionStyle(variant);
   const open = manual ?? defaultOpen ?? running;
   const id = useId();
-  return <section className="mu-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{duration && <small><Clock3 size={12} />{duration}{tokens && ` · ${tokens}`}</small>}<ChevronDown size={14} className={open ? "" : "mu-agent-collapsed"} /></button><AgentDisclosure open={open} id={id}><div className="mu-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
+  return <section className="mu-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{duration && <small><Clock3 size={12} />{duration}{tokens && ` · ${tokens}`}</small>}<ChevronDown size={14} className={open ? "" : "mu-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="mu-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
 }
 /** Compatibility composition using the same execution shell as plugin results. */
 export function AgentToolExecution({ title, subtitle, status, children, details, icon, variant }: { title: string; subtitle?: string; status: AgentActivityStatus | "pending"; children?: ReactNode; details?: ReactNode; icon?: ReactNode; variant?: ExecutionStyle }) {

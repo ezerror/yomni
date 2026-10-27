@@ -29,7 +29,7 @@
   "contributions": ["runHooks", "toolHooks"],
   "requiresHost": {
     "pal.plugin.runHooks": 1,
-    "pal.plugin.process.commands": 3,
+    "pal.plugin.process.commands": 4,
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
     "pal.context.command": 1,
@@ -81,8 +81,10 @@
         { "id": "pal.frontend.open-settings", "reason": "打开设置页" },
         { "id": "pal.frontend.settings", "reason": "使用设置页命令" },
         { "id": "pal.process.start", "reason": "执行钩子命令" },
-        { "id": "pal.process.write", "reason": "传递事件 JSON" },
-        { "id": "pal.process.close-stdin", "reason": "结束事件输入" },
+        {
+          "id": "pal.process.send-input",
+          "reason": "一次传递完整事件 JSON 并结束输入"
+        },
         { "id": "pal.process.read", "reason": "获取钩子输出" },
         { "id": "pal.process.stop", "reason": "在超时或取消时停止钩子" }
       ]

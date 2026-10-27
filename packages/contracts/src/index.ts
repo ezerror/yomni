@@ -80,5 +80,13 @@ export * from "./panel-workspace";
 export * from "./connection-tasks";
 
 export * from "./resource-commands";
+export * from "./artifact-directories";
 export * from "./connection-task-commands";
 export * from "./connectors";
+
+export type {
+  PluginSandboxDocumentsApi,
+  SandboxDocumentFrontendApi,
+  SandboxPreviewInput,
+  SandboxPreviewResult,
+} from "./sandbox-documents";

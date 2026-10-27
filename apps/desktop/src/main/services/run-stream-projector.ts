@@ -7,6 +7,7 @@ import type {
 } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
 import { RunMetricsTracker } from "./run-metrics";
+import { isWindowsReplacementConflict } from "../infrastructure/atomic-file";
 
 type ProjectionStore = Pick<
   ConversationService,
@@ -24,6 +25,7 @@ export class RunStreamProjector {
   private phaseValue: ChatMessage["phase"];
   private reasoningValue: ChatMessage["reasoning"];
   private lastMetricsAt = 0;
+  private warnedDraftConflict = false;
 
   constructor(
     private readonly sessionId: SessionId,
@@ -60,11 +62,24 @@ export class RunStreamProjector {
   private async publishMetrics(): Promise<void> {
     this.lastMetricsAt = performance.now();
     const metrics = this.metrics.snapshot();
-    await this.store.updateRunDraft(this.sessionId, this.runId, {
-      content: this.contentValue,
-      thinking: this.thinkingValue,
-      metrics,
-    });
+    try {
+      await this.store.updateRunDraft(this.sessionId, this.runId, {
+        content: this.contentValue,
+        thinking: this.thinkingValue,
+        metrics,
+      });
+    } catch (error) {
+      // The draft is a recoverable streaming cache. Authoritative tool turns and
+      // terminal commits still fail normally if they cannot be persisted.
+      if (!isWindowsReplacementConflict(error)) throw error;
+      if (!this.warnedDraftConflict) {
+        this.warnedDraftConflict = true;
+        console.warn(
+          "[Run draft] Windows replacement busy; retaining the previous snapshot and retrying on the next metrics update",
+          error,
+        );
+      }
+    }
     await this.publish({
       type: "run.metrics",
       sessionId: this.sessionId,

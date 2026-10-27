@@ -70,7 +70,8 @@ it("activates the real plugin with generic connections and backend-owned secrets
     "pal.host.connections",
     CONNECTION_TASK_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
-      run: async () => definition.id.endsWith(".list") ? [] : { output: "{}" },
+      run: async () =>
+        definition.id.endsWith(".list") ? [] : { output: "{}" },
     })),
     lifetime.signal,
     true,
@@ -107,11 +108,16 @@ it("activates the real plugin with generic connections and backend-owned secrets
 });
 it("builds the CLI business request in the plugin and does not fall back after failure", async () => {
   const storage = local();
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=";
   const dispatch = vi.fn(async (id: string, _input: unknown) => {
+    if (id === "pal.host.resources.prepare") return undefined;
+    if (id === "pal.host.resources.save")
+      return { path: "saved.png", kind: "resource" };
     if (id === "pal.host.connections.run")
       return {
-        output: JSON.stringify({ path: "saved.png", kind: "generated-image" }),
-        images: [],
+        output: JSON.stringify({ provider: "codex-cli" }),
+        images: [{ mimeType: "image/png", data: png }],
       };
     throw new Error("Unexpected command");
   });
@@ -155,6 +161,6 @@ it("builds the CLI business request in the plugin and does not fall back after f
   await expect(
     command.run({ prompt: "dog" }, { context } as PluginCommandExecution),
   ).rejects.toThrow("quota exceeded");
-  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(dispatch).toHaveBeenCalledTimes(4);
   expect(storage.getSecret).not.toHaveBeenCalled();
 });

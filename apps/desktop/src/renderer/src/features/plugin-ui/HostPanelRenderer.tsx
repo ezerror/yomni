@@ -1,3 +1,5 @@
+import { MessageFollowUp } from "./MessageFollowUp";
+import { HostPanelErrorBoundary } from "./HostPanelErrorBoundary";
 import { publicCommandId } from "@anypal/contracts";
 import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
@@ -38,6 +40,8 @@ type PanelProps = {
     | "tasks"
   > & {
     workspace?: PanelWorkspaceApi;
+    documents: import("@anypal/contracts").SandboxDocumentFrontendApi;
+    followUp?: ((prompt: string) => Promise<void>) | undefined;
     snapshot(): Promise<PluginSurfaceSnapshot>;
     onChanged(listener: () => void): () => void;
     webPreview: PluginFrontendApi["webPreview"];
@@ -86,6 +90,9 @@ export function HostPanelRenderer({
   owner: string;
 }) {
   const { codeRevisions } = usePluginUi();
+  const followUp = React.useContext(MessageFollowUp);
+  const followUpRef = React.useRef(followUp);
+  followUpRef.current = followUp;
   const [entries, setEntries] = React.useState<Entry[]>([]);
   const records = React.useRef<Entry[]>([]);
   const [selected, setSelected] = React.useState("");
@@ -110,9 +117,7 @@ export function HostPanelRenderer({
         if (event.owner && event.owner !== owner) return;
         void (async () => {
           if (!records.current.length && lastProject.current) {
-            const items = await window.pal.plugins.uiList(
-              lastProject.current,
-            );
+            const items = await window.pal.plugins.uiList(lastProject.current);
             if (
               items.some(
                 (item) => item.id === request.id && item.owner === owner,
@@ -193,8 +198,7 @@ export function HostPanelRenderer({
             | "slots"
             | "providers",
           input: unknown,
-        ) =>
-          window.pal.plugins.hostPanelCall(opened.token, operation, input);
+        ) => window.pal.plugins.hostPanelCall(opened.token, operation, input);
         const entry: Entry = {
           key,
           token: opened.token,
@@ -202,6 +206,34 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            followUp: async (prompt) => {
+              if (!followUpRef.current)
+                throw new Error("Follow-up unavailable");
+              return followUpRef.current(prompt);
+            },
+            documents: {
+              open: async (html) =>
+                (await window.pal.plugins.hostPanelCall(
+                  opened.token,
+                  "document-open",
+                  html,
+                )) as { url: string },
+              release: async (url) => {
+                await window.pal.plugins.hostPanelCall(
+                  opened.token,
+                  "document-release",
+                  url,
+                );
+              },
+              consumeUserGesture: async (input) =>
+                Boolean(
+                  await window.pal.plugins.hostPanelCall(
+                    opened.token,
+                    "document-gesture",
+                    input,
+                  ),
+                ),
+            },
             ...(workspace
               ? {
                   workspace: {
@@ -285,19 +317,14 @@ export function HostPanelRenderer({
                     .catch(() => {});
                 });
                 try {
-                  return await window.pal.panelMenu.show(
-                    input,
-                    opened.token,
-                  );
+                  return await window.pal.panelMenu.show(input, opened.token);
                 } finally {
                   closed = true;
                   stop();
                 }
               },
               dismiss: () => {
-                void window.pal.panelMenu
-                  .dismiss(opened.token)
-                  .catch(() => {});
+                void window.pal.panelMenu.dismiss(opened.token).catch(() => {});
               },
             },
             terminal: {
@@ -392,7 +419,22 @@ export function HostPanelRenderer({
   }, [active, selected, entries]);
   return (
     <>
-      {error && <p role="alert">{errorFallback ?? error}</p>}
+      {error && (
+        <div role="alert">
+          <span>{errorFallback ?? "Plugin content is unavailable."}</span>{" "}
+          <button type="button" onClick={() => setReload((value) => value + 1)}>
+            {request.locale.startsWith("zh") ? "重试" : "Retry"}
+          </button>
+          <details>
+            <summary>
+              {request.locale.startsWith("zh") ? "错误详情" : "Error details"}
+            </summary>
+            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {error}
+            </pre>
+          </details>
+        </div>
+      )}
       {!error && entries.length === 0 && loadingFallback}
       {entries.map((entry) => (
         <HostPanelInstance
@@ -511,12 +553,17 @@ function HostPanelInstance({
         createPortal(
           <>
             <style>{scrollbarCss}</style>
-            {React.createElement(entry.renderer, {
-              api,
-              overlayRoot: overlay?.portal,
-              snapshot,
-              active,
-            })}
+            <HostPanelErrorBoundary
+              owner={entry.projectId + ":" + entry.key}
+              locale={snapshot.locale}
+            >
+              {React.createElement(entry.renderer, {
+                api,
+                overlayRoot: overlay?.portal,
+                snapshot,
+                active,
+              })}
+            </HostPanelErrorBoundary>
           </>,
           root,
         )}

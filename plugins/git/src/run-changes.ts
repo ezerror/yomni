@@ -5,7 +5,7 @@ import {
   readFile as workspaceReadFile,
 } from "./adapters/host";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join, isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
 import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
   RunChangedFile,
@@ -15,6 +15,7 @@ import type {
   ToolContext,
 } from "@anypal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
+import { workspaceChangePath } from "./workspace-change-path";
 import {
   reviewOptions,
   type ReviewScope,
@@ -230,7 +231,7 @@ export class WorkspaceChangeReview {
     void (async () => {
       try {
         for await (const raw of stream) {
-          const event = raw as
+          let event = raw as
             | { type: "barrier"; runId: string; token: string }
             | {
                 type: "preview" | "preview-clear";
@@ -253,6 +254,17 @@ export class WorkspaceChangeReview {
             if (event.token === barrier?.token) barrier.done();
             continue;
           }
+          if ("path" in event && event.path) {
+            const path = workspaceChangePath(event.path, context.workspacePath);
+            if (!path) {
+              if (event.toolCallId && pending.delete(event.toolCallId)) {
+                review.pending = [...pending.values()];
+                changedUi();
+              }
+              continue;
+            }
+            event = { ...event, path };
+          }
           if (event.type === "preview" || event.type === "preview-clear") {
             if (event.type === "preview" && event.path)
               pending.set(event.toolCallId, {
@@ -266,6 +278,7 @@ export class WorkspaceChangeReview {
             changedUi();
             continue;
           }
+          if (event.type !== "change") continue;
           if (event.toolCallId) pending.delete(event.toolCallId);
           review.pending = [...pending.values()];
           if (!originals.has(event.path) && originals.size >= 2000) {

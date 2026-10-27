@@ -18,6 +18,7 @@ import {
 } from "@anypal/plugin-sdk/workspace-path";
 import {
   startProcess,
+  ProcessInputClosedError,
   type ProcessHandle,
   type ProcessStart,
 } from "./process-adapter";
@@ -393,6 +394,43 @@ export class ProcessCommandService {
     if (id === "pal.process.stop") {
       this.stop(item, execution.originRequest?.toolCallId ? "agent" : "user");
       return this.snapshot(item);
+    }
+    if (id === "pal.process.send-input") {
+      if (item.mode !== "pipe")
+        throw new Error("Only pipe processes support complete input");
+      if (item.status !== "running") return { accepted: false };
+      if (!item.handle?.sendInput) throw new Error("Process input unavailable");
+      const interrupted = new AbortController();
+      const changed = () => {
+        if (item.status !== "running")
+          interrupted.abort(new Error("Process stopped during input delivery"));
+      };
+      item.listeners.add(changed);
+      try {
+        await item.handle.sendInput(
+          String(input.data),
+          AbortSignal.any([context.signal, item.lifetime, interrupted.signal]),
+        );
+      } catch (error) {
+        context.signal.throwIfAborted();
+        item.lifetime.throwIfAborted();
+        if (
+          !interrupted.signal.aborted &&
+          !(error instanceof ProcessInputClosedError)
+        )
+          throw error;
+        // An early exit may deliberately ignore stdin; callers inspect the actual exit.
+        return { accepted: false };
+      } finally {
+        item.listeners.delete(changed);
+      }
+      this.assert(item, context, callers);
+      if (!(await this.bindingValid(context))) {
+        this.revoke(item);
+        throw new Error("Process workspace binding changed");
+      }
+      this.assert(item, context, callers);
+      return { accepted: true };
     }
     if (id === "pal.process.close-stdin") {
       if (item.mode !== "pipe")

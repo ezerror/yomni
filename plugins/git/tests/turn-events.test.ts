@@ -3,9 +3,84 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ServiceHandle } from "@anypal/plugin-sdk";
+import { ReviewCommands } from "../src/commands/review";
 import { WorkspaceChangeReview } from "../src/run-changes";
+import { workspaceChangePath } from "../src/workspace-change-path";
+import { pathToFileURL } from "node:url";
 
 describe("recorded turn changes", () => {
+  it("records all project paths and excludes every outside path regardless of plugin or extension", async () => {
+    const storage = await mkdtemp(join(tmpdir(), "pal-git-boundary-"));
+    try {
+      const workspace = join(storage, "workspace");
+      const inside = [
+        "app.html",
+        "generated-images/00000000-0000-0000-0000-000000000000/image.png",
+        "generated-images/00000000-0000-0000-0000-000000000000/metadata.json",
+        ".pal/visualizations/scene.html",
+        ".pal/settings.json",
+      ];
+      const outside = [
+        join(storage, "artifact.html"),
+        pathToFileURL(join(storage, "artifact.html")).href,
+        "../outside.txt",
+      ];
+      let release!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let barrier: object = {};
+      const stream = (async function* () {
+        for (const path of [...inside, ...outside])
+          yield {
+            type: "change",
+            runId: "run",
+            path,
+            before: null,
+            after: "new\n",
+          };
+        await ready;
+        yield { type: "barrier", ...barrier };
+      })();
+      const service = {
+        subscribe: () => stream,
+        call: async (_method: string, input: object) => {
+          barrier = input;
+          release();
+          return true;
+        },
+      } as unknown as ServiceHandle;
+      const review = new WorkspaceChangeReview(storage);
+      const signal = new AbortController().signal;
+      const context = {
+        projectId: "project",
+        sessionId: "session",
+        runId: "run",
+        workspacePath: workspace,
+        signal,
+        lifetimeSignal: signal,
+      };
+      const summary = await review
+        .beginEvents(context, service, () => {})
+        .finish(signal);
+      expect(summary?.files.map((file) => file.path)).toEqual(inside);
+      const card = await new ReviewCommands(review).card({ runId: "run" }, {
+        context,
+      } as never);
+      expect(card.files.map((file) => file.path)).toEqual(inside);
+      expect(
+        workspaceChangePath("ssh://other/work/file.html", "ssh://one/work"),
+      ).toBeUndefined();
+      expect(
+        workspaceChangePath(
+          pathToFileURL(join(storage, "local.html")).href,
+          "ssh://one/work",
+        ),
+      ).toBeUndefined();
+    } finally {
+      await rm(storage, { recursive: true, force: true });
+    }
+  });
   it("merges tool writes without scanning the workspace", async () => {
     const storage = await mkdtemp(join(tmpdir(), "pal-git-events-"));
     try {

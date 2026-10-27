@@ -484,6 +484,7 @@ export class ConversationService {
             sessionId: id,
             messageId: throughMessageId,
             inheritedMessageCount: messages.length,
+            inheritedMessageIds: messages.map((message) => message.id),
           },
           createdAt: now,
           updatedAt: now,

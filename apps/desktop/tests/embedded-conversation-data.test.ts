@@ -118,6 +118,31 @@ describe("embedded conversation service provider", () => {
           { projectId: "two" },
         ),
       ).rejects.toThrow(/unavailable/i);
+      expect(
+        await history.call(
+          "inheritedOrigins",
+          {
+            sessionId: "session",
+            text: "hello",
+          },
+          { projectId: "one", sessionId: "session" },
+        ),
+      ).toEqual({ sessionIds: [] });
+      for (const scope of [
+        { projectId: "one" },
+        { projectId: "one", sessionId: "another" },
+        { projectId: "two", sessionId: "session" },
+      ])
+        await expect(
+          history.call(
+            "inheritedOrigins",
+            {
+              sessionId: "session",
+              text: "hello",
+            },
+            scope,
+          ),
+        ).rejects.toThrow();
       created?.(conversation);
       provider.publishRunEvent({
         type: "run.started",

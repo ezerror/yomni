@@ -1,0 +1,227 @@
+{
+  "title": "Visualize",
+  "workspaceTargets": ["local", "ssh"],
+  "activationScope": "scoped",
+  "extensions": ["pal.ui.panel"],
+  "author": "PAL",
+  "category": "productivity",
+  "icon": "chart-column",
+  "locales": {
+    "zh": {
+      "name": "交互可视化",
+      "description": "在对话中创建交互图表、模拟器和探索工具。"
+    },
+    "zh-CN": {
+      "name": "交互可视化",
+      "description": "在对话中创建交互图表、模拟器和探索工具。"
+    }
+  },
+  "tools": [
+    {
+      "id": "ui_preview",
+      "title": "Preview visualization",
+      "description": "Preview host-authorized artifact HTML in PAL's visualization sandbox. Returns screenshot, visible controls, layout diagnostics, runtime errors and optional interactions. Then publish with ui_publish.",
+      "requiredPermissions": ["pal.fs.read", "pal.browser.control"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 1200
+          },
+          "appearance": {
+            "enum": ["light", "dark"]
+          },
+          "waitMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "actions": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["selector", "type"],
+              "properties": {
+                "selector": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "enum": ["input", "click"]
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ui_publish",
+      "title": "Publish visualization",
+      "description": "Capture an immutable conversation-owned revision. Include the exact returned visualize directive in the final reply. Editing and publishing creates a new revision.",
+      "requiredPermissions": ["pal.fs.read", "pal.storage.write"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "mode": {
+            "enum": ["wide"]
+          }
+        }
+      }
+    },
+    {
+      "id": "ui_read",
+      "title": "Read visualization",
+      "description": "Read a published revision and modelContent in this conversation. HTML is paged. Private widget state is never returned to the model.",
+      "requiredPermissions": ["pal.storage.read"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  ],
+  "skills": [
+    {
+      "id": "pal.visualize",
+      "invocationId": "visualize",
+      "name": "visualize",
+      "description": "Create and update interactive explanations, simulations, charts and exploratory tools directly in conversation."
+    }
+  ],
+  "promptSections": [
+    {
+      "id": "visualizations",
+      "description": "Inline interactive visualization workflow",
+      "mode": "static",
+      "when": {
+        "anyToolAvailable": ["ui_preview", "ui_publish"]
+      },
+      "text": "For in-conversation visual explanations, read the visualize skill and follow its scope and output contract. The sandbox supplies its documented shared styles, Lucide, tooltip, tabs, variant carousel, calendar and Tweak helper; do not reimplement them. Use skill_resource_read for referenced resources. Choose the smallest composition that answers the request, add only requested controls, and use ui_preview for relevant checks when needed. Call ui_publish before replying and include its exact directive. Keep prose concise and do not repeat the visual's data. Use ui_read to edit earlier revisions. No second model is called; private widget state is not model context."
+    }
+  ],
+  "hostRenderers": {
+    "visualization": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    }
+  },
+  "requiresHost": {
+    "pal.context.artifactDirectories": 1,
+    "pal.conversations.history.inheritedOrigins": 1,
+    "pal.context.sandboxDocuments": 1,
+    "pal.plugin.hostPanel.documents": 1,
+    "pal.plugin.hostPanel.contentDirective": 1,
+    "pal.plugin.hostPanel.followUp": 1,
+    "pal.plugin.hostPanel.message": 2,
+    "pal.command.execute": 1,
+    "pal.plugin.promptSections": 1,
+    "pal.context.resourcePath": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.visualize.open",
+          "title": "open",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["pal.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.visualize.state",
+          "title": "state",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "state"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "state": {}
+            }
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.visualize.content",
+          "slot": "pal.ui.panel",
+          "messagePresentation": true,
+          "contentDirective": "visualize",
+          "sandboxDocuments": true
+        }
+      ]
+    }
+  },
+  "permissions": [
+    "pal.history.read",
+    "pal.fs.read",
+    "pal.browser.control",
+    "pal.storage.read",
+    "pal.storage.write"
+  ],
+  "consumes": {
+    "history": {
+      "contract": "pal.conversations.history",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  }
+}

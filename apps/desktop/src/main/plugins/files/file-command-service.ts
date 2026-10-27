@@ -44,9 +44,12 @@ export class FileCommandService {
     private readonly importChatFile?: (
       path: string,
     ) => Promise<import("@anypal/contracts").Attachment>,
+    additionalRoots?: (
+      context: PluginCommandExecution["context"],
+    ) => Promise<readonly string[]>,
   ) {
     this.grants = new FileGrantStore(file, fingerprint);
-    this.policy = new FileAccessPolicy(this.grants);
+    this.policy = new FileAccessPolicy(this.grants, additionalRoots);
   }
   initialize() {
     return this.grants.initialize();

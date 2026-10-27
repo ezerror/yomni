@@ -193,6 +193,8 @@ export interface Conversation extends ConversationSummary {
     readonly sessionId: SessionId;
     readonly messageId: string;
     readonly inheritedMessageCount?: number;
+    /** Stable branch message identities; deletions must not admit later messages. */
+    readonly inheritedMessageIds?: readonly string[];
   };
   /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
   readonly pendingAttachmentCleanup?: readonly string[];

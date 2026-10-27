@@ -22,7 +22,9 @@ import { requiredHostCapabilities } from "@anypal/contracts";
 import { registerSsh } from "./ssh/register-ssh";
 import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { startDevelopmentBridge } from "./plugins/development-bridge";
-import { configureImageArtifacts } from "./infrastructure/image-artifacts";
+import { configureResourceArtifacts } from "./infrastructure/resource-artifacts";
+import { SandboxDocuments } from "./plugin-surfaces/sandbox-documents";
+import { ArtifactDirectories } from "./plugins/files/artifact-directories";
 import { modelEfforts } from "@anypal/model-catalog";
 import {
   cliFileResolver,
@@ -170,6 +172,10 @@ if (process.env.PAL_DATA_DIR)
   app.setPath("userData", resolve(process.env.PAL_DATA_DIR));
 
 protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "pal-sandbox-document",
+    privileges: { standard: true, secure: true },
+  },
   {
     scheme: "pal-plugin-document",
     privileges: { standard: true, secure: true },
@@ -362,7 +368,7 @@ app.whenReady().then(async () => {
         app.isPackaged ? app.getVersion() : product.version,
       )
     : selectedPluginRoot);
-  configureImageArtifacts(dataPath);
+  const sandboxDocuments = new SandboxDocuments();
   startupMark("bundled-prepared");
   // Apply the outbound proxy before workspace/plugin network activity and CLI
   // children. The early login window uses only local assets and account IPC.
@@ -496,6 +502,17 @@ app.whenReady().then(async () => {
   models.accounts = vendorAccounts;
   registerAccountIpc(vendorAccounts);
   const journal = new SessionEventJournal(eventStore);
+  const artifactDirectories = new ArtifactDirectories(
+    join(dataPath, "plugin-storage"),
+    (context) =>
+      conversations.get(
+        context.sessionId as import("@anypal/contracts").SessionId,
+      ),
+  );
+  configureResourceArtifacts(
+    join(dataPath, "plugin-storage"),
+    artifactDirectories,
+  );
   const registry = new ToolRegistry();
   const plugins: PluginService = new PluginService(
     join(dataPath, "plugins.json"),
@@ -504,6 +521,7 @@ app.whenReady().then(async () => {
     [],
     {
       models,
+      artifactDirectories,
       embeddedSources: [
         executorSource(() => executorCatalog),
         conversationData.source,
@@ -692,20 +710,17 @@ app.whenReady().then(async () => {
         message.attachments?.some((file) => file.id === id),
       )
     )
-      throw new Error("IMAGE_ATTACHMENT_OUTSIDE_CONVERSATION");
+      throw new Error("RESOURCE_ATTACHMENT_OUTSIDE_CONVERSATION");
     const file = await attachments.get(id);
-    if (
-      file.size > 25 * 1024 * 1024 ||
-      !["image/png", "image/jpeg", "image/webp"].includes(file.mimeType)
-    )
-      throw new Error("IMAGE_ATTACHMENT_INVALID");
+    if (file.size > 25 * 1024 * 1024)
+      throw new Error("RESOURCE_ATTACHMENT_INVALID");
     const handle = await open(file.path, "r");
     let bytes: Buffer;
     try {
       bytes = await readExactFile(
         handle,
         file.size,
-        "IMAGE_ATTACHMENT_CHANGED",
+        "RESOURCE_ATTACHMENT_CHANGED",
       );
     } finally {
       await handle.close();
@@ -852,6 +867,8 @@ app.whenReady().then(async () => {
     mcp,
     conversations,
   ).register(registry);
+  plugins.sandboxDocuments = (_owner, input, context) =>
+    sandboxDocuments.preview(input, context);
   const executor = new ToolExecutor(
     registry,
     (call, context) =>
@@ -890,6 +907,7 @@ app.whenReady().then(async () => {
     executor,
     composerStartGuard,
     () => webPages,
+    sandboxDocuments,
   );
   const surfaces = new SurfaceService(
     plugins,

@@ -40,6 +40,39 @@ it("retries transient Windows replacement conflicts without deleting the old fil
     await rm(root, { recursive: true, force: true });
   }
 });
+it.runIf(process.platform === "win32")(
+  "survives replacement contention longer than the old retry window",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "pal-json-long-retry-"));
+    const actual =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    const path = join(root, "draft.json");
+    let attempts = 0;
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      attempts++;
+      if (attempts <= 7)
+        throw Object.assign(new Error("busy"), {
+          code: "EPERM",
+          syscall: "rename",
+        });
+      return actual.rename(from, to);
+    });
+    try {
+      await writeFile(path, '{"old":true}');
+      await writeJson(path, { next: true });
+      expect(attempts).toBe(8);
+      expect(JSON.parse(await actual.readFile(path, "utf8"))).toEqual({
+        next: true,
+      });
+      expect(await readdir(root)).toEqual(["draft.json"]);
+    } finally {
+      vi.mocked(rename).mockReset().mockImplementation(actual.rename);
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
 it("permanent replacement failure preserves the original and cleans its own temporary file", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-json-fail-"));
   try {

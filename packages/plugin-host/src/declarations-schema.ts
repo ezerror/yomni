@@ -152,6 +152,11 @@ export const declarationsSchema = z
                 id,
                 slot: z.string().min(1).max(120),
                 messagePresentation: z.boolean().optional(),
+                contentDirective: z
+                  .string()
+                  .regex(/^[a-z][a-z0-9-]{0,50}$/)
+                  .optional(),
+                sandboxDocuments: z.boolean().optional(),
                 description: z.string().max(1000).optional(),
               })
               .strict()

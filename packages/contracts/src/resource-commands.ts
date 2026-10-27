@@ -2,15 +2,15 @@ import type { PluginCommandDeclaration } from "./plugin-declarations";
 export const RESOURCE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
   [
     {
-      id: "pal.host.resources.prepare-image-output",
-      title: "Prepare image output",
+      id: "pal.host.resources.prepare",
+      title: "Prepare session resource storage",
       visibility: "public",
       requiredPermissions: ["pal.fs.write"],
       inputSchema: { type: "object", additionalProperties: false },
     },
     {
-      id: "pal.host.resources.read-image",
-      title: "Read image resource",
+      id: "pal.host.resources.read",
+      title: "Read binary resource",
       visibility: "public",
       readOnly: true,
       requiredPermissions: ["pal.fs.read"],
@@ -22,15 +22,17 @@ export const RESOURCE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
       },
     },
     {
-      id: "pal.host.resources.save-image",
-      title: "Save image resource",
+      id: "pal.host.resources.save",
+      title: "Save session resource",
       visibility: "public",
       requiredPermissions: ["pal.fs.write"],
       inputSchema: {
         type: "object",
         additionalProperties: false,
-        required: ["data"],
+        required: ["data", "name", "mimeType"],
         properties: {
+          name: { type: "string", minLength: 1, maxLength: 128 },
+          mimeType: { type: "string", minLength: 3, maxLength: 128 },
           data: {
             type: "string",
             minLength: 1,

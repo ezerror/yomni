@@ -156,6 +156,7 @@ it("revokes retained skill instructions when that skill is disabled even if othe
     await executor.execute(
       { id: "large", name: "skill_execute", input: { skill: "large" } },
       context,
+      1024,
     ),
   );
   expect(result.resultRef).toBeDefined();
@@ -172,6 +173,31 @@ it("revokes retained skill instructions when that skill is disabled even if othe
     context,
   );
   expect(JSON.parse(page).error).toBe("RESULT_REFERENCE_UNAVAILABLE");
+  skills.close();
+});
+
+it("delivers complete skill instructions in one execution when the model context has room", async () => {
+  const tools = new ToolRegistry();
+  const skills = new SkillRegistry(tools, () => true);
+  const body = "Skill instructions\n".repeat(2000) + "END_OF_COMPLETE_SKILL";
+  skills.register("visualize", {
+    id: "visualize",
+    name: "visualize",
+    description: "Visualize",
+    read: async () => body,
+  });
+  const executor = new ToolExecutor(tools, async () => true);
+  const result = await executor.execute(
+    { id: "load-once", name: "skill_execute", input: { skill: "visualize" } },
+    context,
+    100_000,
+  );
+  expect(result).toContain(body);
+  expect(result.startsWith("<command-message>")).toBe(true);
+  expect(result).not.toContain("Partial result preview");
+  expect(executor.definitions(context).map((tool) => tool.id)).not.toContain(
+    "tool_result_read",
+  );
   skills.close();
 });
 

@@ -1,0 +1,2 @@
+plugins/visualize/** text eol=lf
+plugins/visualize/upstream/codex-visualize/** -text

@@ -101,6 +101,7 @@ it("branches a prefix with independent attachments and no live state", async () 
       sessionId: id,
       messageId: "u",
       inheritedMessageCount: 1,
+      inheritedMessageIds: [branch.messages[0]!.id],
     });
     expect(branch.id).not.toBe(id);
     expect(branch.messages).toHaveLength(1);

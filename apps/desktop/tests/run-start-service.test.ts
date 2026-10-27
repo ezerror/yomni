@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage, SessionId, StartRunInput } from "@anypal/contracts";
+import type {
+  ChatMessage,
+  RunId,
+  SessionId,
+  StartRunInput,
+} from "@anypal/contracts";
 import { RunStartService } from "../src/main/services/run-start-service";
 import { RunRegistry } from "../src/main/services/run-registry";
 
@@ -21,6 +26,7 @@ function harness(
   workspacePath = () => "D:/workspace",
   canStartIndependent: (owner: string, projectId: string) => boolean = () =>
     false,
+  executors?: ConstructorParameters<typeof RunStartService>[7],
 ) {
   const order: string[] = [];
   const registry = new RunRegistry();
@@ -73,11 +79,96 @@ function harness(
     live as never,
     workspacePath,
     canStartIndependent,
+    executors,
   );
   return { service, conversations, inputs, checkpoints, live, registry, order };
 }
 
 describe("RunStartService", () => {
+  it("binds the selected executor after staging the first workspace setup message", async () => {
+    const runId = "workspace-setup" as RunId;
+    const message: ChatMessage = {
+      ...user,
+      setupActivity: {
+        runId,
+        owner: "worktrees",
+        title: "Preparing",
+        completedTitle: "Ready",
+        status: "done",
+        steps: [],
+      },
+    };
+    const binding = {
+      execution: { selection: input.selection, limits: {} },
+    } as never;
+    const executors = {
+      prepare: vi.fn(async () => binding),
+      available: vi.fn(() => true),
+    };
+    const { service, conversations } = harness(undefined, undefined, executors);
+    conversations.get.mockResolvedValue({
+      projectId: input.projectId,
+      messages: [message],
+    } as never);
+    const prepared = await service.prepare(
+      { ...input, executor: { source: "roles", id: "engineer" } },
+      message,
+      false,
+      undefined,
+      undefined,
+      runId,
+    );
+    expect(prepared.executionBinding).toBe(binding);
+    expect(prepared.runId).toBe(runId);
+    expect(conversations.beginRun.mock.calls[0]?.[2].id).toBe(message.id);
+    expect(executors.prepare).toHaveBeenCalledOnce();
+  });
+
+  it.each(["history", "queued", "different-run"])(
+    "still rejects executor changes with %s messages",
+    async (scenario) => {
+      const runId = "workspace-setup" as RunId;
+      const message: ChatMessage = {
+        ...user,
+        ...(scenario !== "queued"
+          ? {
+              setupActivity: {
+                runId,
+                owner: "worktrees",
+                title: "Preparing",
+                completedTitle: "Ready",
+                status: "done" as const,
+                steps: [],
+              },
+            }
+          : {}),
+      };
+      const executors = { prepare: vi.fn(), available: vi.fn(() => true) };
+      const { service, conversations } = harness(
+        undefined,
+        undefined,
+        executors,
+      );
+      conversations.get.mockResolvedValue({
+        projectId: input.projectId,
+        messages: [
+          ...(scenario === "history" ? [{ ...user, id: "older" }] : []),
+          message,
+        ],
+      } as never);
+      await expect(
+        service.prepare(
+          { ...input, executor: { source: "roles", id: "engineer" } },
+          message,
+          false,
+          undefined,
+          undefined,
+          scenario === "different-run" ? ("other-run" as RunId) : runId,
+        ),
+      ).rejects.toThrow("请新建会话");
+      expect(executors.prepare).not.toHaveBeenCalled();
+    },
+  );
   it("captures the workspace before the first asynchronous boundary or conversation read", async () => {
     let root = "D:/projects/one";
     const workspacePath = vi.fn(() => root);

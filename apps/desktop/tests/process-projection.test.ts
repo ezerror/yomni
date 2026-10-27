@@ -221,3 +221,40 @@ it("places thought before commentary and tools", () => {
     ),
   ).toEqual(["plan", "progress", "tools"]);
 });
+
+it("reuses historical thinking and commentary view objects across live updates", () => {
+  const saved = Object.freeze(message("saved", "Saved commentary", {
+    thinking: "Long saved reasoning",
+    toolCalls: [{ id: "tool", name: "read", input: {} }],
+  }));
+  const first = projectProcess([saved, message("live", "First chunk")], true);
+  const next = projectProcess([saved, message("live", "First chunk, second chunk")], true);
+  const firstViews = first.items.filter(item => item.kind === "message");
+  const nextViews = next.items.filter(item => item.kind === "message");
+  expect(firstViews[0]?.message).toBe(nextViews[0]?.message);
+  expect(firstViews[1]?.message).toBe(nextViews[1]?.message);
+  expect(firstViews[0]?.message).not.toBe(firstViews[1]?.message);
+  expect(nextViews[0]?.message).toMatchObject({ id: "saved", thinking: "Long saved reasoning", content: "", toolCalls: [] });
+  expect(nextViews[1]?.message).toMatchObject({ id: "saved", thinking: "", content: "Saved commentary", toolCalls: saved.toolCalls });
+  expect(saved.thinking).toBe("Long saved reasoning");
+  expect(saved.content).toBe("Saved commentary");
+  expect(saved.toolCalls).toHaveLength(1);
+});
+
+it("invalidates projected views when a message with the same ID is replaced", () => {
+  const saved = message("same-id", "Original", { thinking: "First thought", phase: "commentary" });
+  const changed = { ...saved, content: "Corrected", thinking: "Updated thought" };
+  const before = projectProcess([saved], false);
+  const after = projectProcess([changed], false);
+  expect(before.items.map(item => item.id)).toEqual(after.items.map(item => item.id));
+  const oldViews = before.items.filter(item => item.kind === "message");
+  const newViews = after.items.filter(item => item.kind === "message");
+  expect(newViews[0]?.message).not.toBe(oldViews[0]?.message);
+  expect(newViews[1]?.message).not.toBe(oldViews[1]?.message);
+  expect(newViews[0]?.message.thinking).toBe("Updated thought");
+  expect(newViews[1]?.message.content).toBe("Corrected");
+  const final = message("final", "Done", { thinking: "Verified" });
+  const completed = projectProcess([changed, final], false);
+  expect(completed.final).toBe(final);
+  expect(completed.items.filter(item => item.kind === "message" && item.id === "final")).toHaveLength(0);
+});
