@@ -3,7 +3,7 @@ import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-sourc
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { createDevHostLifecycle } from "./dev-host-lifecycle.mjs";
-import { existsSync, watch, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, watch, writeFileSync } from "node:fs";
 import {
   cp,
   mkdir,
@@ -351,6 +351,17 @@ export async function startPluginDev(
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
+  const watchLog = join(session, "watch-events.jsonl");
+  const logSourceChange = (scope, event, path) => {
+    const time = new Date().toISOString();
+    console.log(`[plugins:watch] ${time} ${scope} ${event}: ${path}`);
+    try {
+      appendFileSync(watchLog, JSON.stringify({ time, scope, event, path }) + "\n");
+    } catch (error) {
+      console.error(`[plugins:watch] Cannot write ${watchLog}: ${error.message}`);
+    }
+  };
+  console.log(`[plugins:watch] Trigger log: ${watchLog}`);
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback: process.env.PAL_DATA_DIR
       ? resolve(process.env.PAL_DATA_DIR)
@@ -518,16 +529,18 @@ export async function startPluginDev(
     return;
   }
   watchers.push(...targets.map((item) =>
-    watch(item.directory, { recursive: true }, (_event, file) => {
+    watch(item.directory, { recursive: true }, (event, file) => {
       if (!isPluginSourceChange(file)) return;
+      logSourceChange(item.id, event, resolve(item.directory, file));
       const revision = revisions.get(item) + 1;
       revisions.set(item, revision);
       dirty.set(item, revision);
       schedule();
     }),
   ));
-  const sharedChanged = (_event, file) => {
+  const sharedChanged = (directory, event, file) => {
     if (!isPluginSourceChange(file)) return;
+    logSourceChange("shared", event, resolve(directory, file));
     sharedDirty = true;
     for (const item of targets) {
       const revision = revisions.get(item) + 1;
@@ -544,9 +557,13 @@ export async function startPluginDev(
     "ui",
   ])
     watchers.push(
-      watch(join(host, "packages", name), { recursive: true }, sharedChanged),
+      watch(join(host, "packages", name), { recursive: true }, (event, file) =>
+        sharedChanged(join(host, "packages", name), event, file),
+      ),
     );
-  watchers.push(watch(join(host, "package-lock.json"), sharedChanged));
+  watchers.push(watch(join(host, "package-lock.json"), (event, file) =>
+    sharedChanged(host, event, file),
+  ));
   process.removeListener("SIGINT", interrupt);
   process.removeListener("SIGTERM", interrupt);
   const signalClose = () => void close(130);
