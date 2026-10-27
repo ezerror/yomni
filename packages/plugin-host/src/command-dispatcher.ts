@@ -5,6 +5,7 @@ import type {
   ToolContext,
 } from "@anypal/contracts";
 import type { ValidateFunction } from "ajv";
+import { isInteractionPresenterCommand } from "@anypal/contracts";
 import { cancellable } from "./lifecycle";
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -110,7 +111,12 @@ export class CommandDispatcher {
       return new Error("Command unavailable");
     };
     if (!allowed.includes(id)) throw unavailable("command-not-admitted");
-    if (!call.hostCaller && !this.mayCall(caller, id) && !providerAuthorized)
+    if (
+      !call.hostCaller &&
+      !(entry?.host && isInteractionPresenterCommand(id)) &&
+      !this.mayCall(caller, id) &&
+      !providerAuthorized
+    )
       throw unavailable("caller-command-not-declared");
     if (call.provider && !providerAuthorized)
       throw unavailable("provider-not-authorized");

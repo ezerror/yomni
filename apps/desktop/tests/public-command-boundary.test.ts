@@ -50,6 +50,69 @@ it("dispatches host interactions through the same declaration, permission and li
   await expect(execute("pal.toast.show")).rejects.toThrow();
 });
 
+it.each(["example.preview", "example.editor"])(
+  "allows %s to present its own interactions without command declarations",
+  async (owner) => {
+    let active = true;
+    const lifetime = new AbortController();
+    const registry = new CommandRegistry(
+      () => active,
+      () => [],
+      () => lifetime.signal,
+      () => false,
+    );
+    registry.register(
+      "pal.host.interactions",
+      PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
+        ...definition,
+        run: (_input, execution) => execution.callers?.at(-1),
+      })),
+      new AbortController().signal,
+      true,
+    );
+    const context = {
+      projectId: "p",
+      sessionId: "s",
+      runId: "ui",
+      signal: lifetime.signal,
+    };
+    const request = { id: `${owner}.panel`, sessionId: "s", locale: "en" };
+    for (const operation of [
+      "interaction.list",
+      "interaction.respond",
+      "interaction.action",
+    ]) {
+      const id = publicCommandId(operation);
+      const execute = () =>
+        registry.executeBound(owner, id, {}, context, request, [id]);
+      expect(registry.isAvailable(owner, id, context, request, [id])).toBe(
+        true,
+      );
+      await expect(execute()).resolves.toBe(owner);
+      expect(registry.isAvailable(owner, id, context, request, [])).toBe(false);
+      active = false;
+      await expect(execute()).rejects.toThrow("Command unavailable");
+      active = true;
+    }
+    for (const operation of [
+      "toast.show",
+      "dialog.confirm",
+      "interaction.close",
+      "tasks.submit",
+    ]) {
+      const id = publicCommandId(operation);
+      expect(registry.isAvailable(owner, id, context, request, [id])).toBe(
+        false,
+      );
+    }
+    lifetime.abort();
+    const id = publicCommandId("interaction.list");
+    await expect(
+      registry.executeBound(owner, id, {}, context, request, [id]),
+    ).rejects.toThrow();
+  },
+);
+
 it("reserves host command IDs without reserving the interaction business plugin", () => {
   const registry = new CommandRegistry(() => true);
   const definition = PUBLIC_COMMAND_DEFINITIONS[0]!;

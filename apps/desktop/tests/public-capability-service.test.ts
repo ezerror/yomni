@@ -14,11 +14,24 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { TaskService } from "../../../packages/plugin-host/src/tasks/task-service";
 import type { PluginRuntime } from "@anypal/plugin-host";
 import {
+  PUBLIC_COMMAND_DEFINITIONS,
+  publicCommandId,
+  publicCommandOperation,
+} from "@anypal/contracts";
+import {
   PublicCapabilityService,
   type PublicSource,
 } from "../src/main/public-capabilities/public-capability-service";
-function fixture(notifications?: NotificationService) {
-  const commands = new CommandRegistry(() => true),
+function fixture(
+  notifications?: NotificationService,
+  mayCall: (owner: string, id: string) => boolean = () => true,
+) {
+  const commands = new CommandRegistry(
+      () => true,
+      undefined,
+      undefined,
+      mayCall,
+    ),
     tasks = new TaskService(),
     authority = new AbortController();
   commands.register(
@@ -82,6 +95,88 @@ function fixture(notifications?: NotificationService) {
   );
   return { service, source, tasks, notify, authority, commands };
 }
+it("presents interactions without declarations while isolating plugins and individual views", async () => {
+  const { service, source, commands, authority } = fixture(
+    undefined,
+    (owner, id) => id.startsWith(owner + "."),
+  );
+  const own = { ...source, viewId: source.request.id };
+  const otherView = { ...own, viewId: "test.worker.other" };
+  const otherPlugin = { ...own, owner: "other.plugin" };
+  const show = (selected: PublicSource) =>
+    service.call(selected, "message.show", {
+      text: selected.viewId!,
+      actions: [
+        {
+          id: "echo",
+          title: "Echo",
+          command: "test.worker.echo",
+          input: { value: "ok" },
+        },
+      ],
+    });
+  const ownId = await show(own);
+  const otherViewId = await show(otherView);
+  const otherPluginId = await show(otherPlugin);
+  commands.register(
+    "pal.host.interactions",
+    PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
+      ...definition,
+      run: (input, execution) =>
+        service.call(
+          {
+            ...own,
+            owner: execution.callers!.at(-1)!,
+            viewId: execution.request.id,
+            context: execution.context,
+            signal: execution.context.signal,
+            admits: () => false,
+          },
+          publicCommandOperation(definition.id),
+          input,
+        ),
+    })),
+    authority.signal,
+    true,
+  );
+  const execute = (operation: string, input: unknown = {}) => {
+    const id = publicCommandId(operation);
+    return commands.executeBound(
+      own.owner,
+      id,
+      input,
+      own.context,
+      own.request,
+      [id],
+    );
+  };
+  const list = () => execute("interaction.list");
+  await expect(list()).resolves.toMatchObject([{ id: ownId }]);
+  expect(await list()).toHaveLength(1);
+  for (const id of [otherViewId, otherPluginId]) {
+    await expect(
+      execute("interaction.respond", { id, value: null }),
+    ).rejects.toThrow("Interaction unavailable");
+    await expect(
+      execute("interaction.action", { id, action: "echo" }),
+    ).rejects.toThrow("Interaction unavailable");
+  }
+  await expect(
+    execute("interaction.action", { id: ownId, action: "echo" }),
+  ).resolves.toBeNull();
+  await expect(
+    execute("interaction.respond", { id: ownId, value: null }),
+  ).resolves.toBeNull();
+  await expect(list()).resolves.toEqual([]);
+  for (const selected of [otherView, otherPlugin])
+    expect(await service.call(selected, "interaction.list", {})).toHaveLength(
+      1,
+    );
+  await expect(
+    service.call({ ...own, admits: () => false }, "toast.show", { text: "no" }),
+  ).rejects.toThrow("Undeclared host capability");
+});
+
 it("admits through the command registry before creating tasks and freezes task input", async () => {
   const { service, source, tasks } = fixture();
   await expect(

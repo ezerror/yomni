@@ -8,6 +8,10 @@ import {
   type PluginRuntime,
 } from "@anypal/plugin-host";
 import { z } from "zod";
+import {
+  isInteractionPresenterCommand,
+  publicCommandId,
+} from "@anypal/contracts";
 const text = z.string().min(1).max(4000);
 const action = z
   .object({
@@ -167,7 +171,10 @@ export class PublicCapabilityService {
     if (JSON.stringify(input ?? null).length > 2100000)
       throw new Error("Public request too large");
     const capability = `pal.${operation.split(".")[0]}`;
-    if (!source.admits(capability))
+    if (
+      !isInteractionPresenterCommand(publicCommandId(operation)) &&
+      !source.admits(capability)
+    )
       throw new Error("Undeclared host capability: " + capability);
     if (operation.startsWith("tasks."))
       return this.taskGateway.call(source, operation, input);

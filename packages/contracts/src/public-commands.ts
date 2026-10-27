@@ -51,3 +51,12 @@ export const PUBLIC_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
 export function isPublicCommand(id: string): boolean {
   return PUBLIC_COMMAND_DEFINITIONS.some((definition) => definition.id === id);
 }
+
+/** Built-in presentation plumbing; handlers still enforce plugin and view ownership. */
+export function isInteractionPresenterCommand(id: string): boolean {
+  return (
+    id === "pal.host.interaction.list" ||
+    id === "pal.host.interaction.respond" ||
+    id === "pal.host.interaction.action"
+  );
+}
