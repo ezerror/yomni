@@ -20,15 +20,35 @@ for (const side of ["Left", "Right"]) {
     const endX = right ? a.x + a.width - 8 : a.x + 8;
     await page.mouse.move(startX, a.y + a.height / 2);
     await page.mouse.move(endX, b.y + b.height / 2, { steps: 6 });
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(100);
     await expect(child).toBeVisible();
     await expect(second).not.toHaveAttribute("data-menu-hovered", "true");
     await expect(
       page.getByRole("menu", { name: "Second", exact: true }),
-    ).toBeVisible({ timeout: 1800 });
+    ).toBeVisible({ timeout: 800 });
     await page.getByRole("button", { name: "Theme" }).click();
   });
 }
+
+test("ordinary hover opens and switches submenus without a fixed delay", async ({
+  page,
+}) => {
+  await page.goto("/tests/fixtures/cascade-menu.html");
+  await page.getByRole("button", { name: "Left menu" }).click();
+  await page.waitForTimeout(300);
+  const first = page.getByRole("menuitem", { name: "First", exact: true });
+  const second = page.getByRole("menuitem", { name: "Second", exact: true });
+  const a = (await first.boundingBox())!,
+    b = (await second.boundingBox())!;
+  await page.mouse.move(a.x + a.width - 12, a.y + a.height / 2);
+  await expect(first).toHaveAttribute("aria-expanded", "true", {
+    timeout: 150,
+  });
+  await page.mouse.move(b.x + b.width - 12, b.y + b.height / 2);
+  await expect(second).toHaveAttribute("aria-expanded", "true", {
+    timeout: 150,
+  });
+});
 
 test("keyboard navigation skips disabled items, enters and returns from submenus", async ({
   page,

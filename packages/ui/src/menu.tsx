@@ -19,9 +19,8 @@ import { useIsPresent } from "motion/react";
 import { PopoverMorph } from "./popover-morph.js";
 import { cx } from "./provider.js";
 
-const MENU_OPEN_DELAY = 220;
-const MENU_SAFE_LIMIT = 1200;
-const MENU_SAFE_CHECK = 80;
+const MENU_SAFE_LIMIT = 350;
+const MENU_SAFE_CHECK = 40;
 type Point = { x: number; y: number };
 function inTriangle(p: Point, a: Point, b: Point, c: Point): boolean {
   const cross = (p1: Point, p2: Point, p3: Point) =>
@@ -354,6 +353,7 @@ export function MenuItems({
   const hover = (item: MenuItem, apex: Point | null, current: Point) => {
     cancel();
     if (item.disabled) return;
+    pointer.current = current;
     const started = Date.now();
     const protectedPath = () => {
       const parent = submenu ? entries.current.get(submenu) : undefined;
@@ -368,6 +368,7 @@ export function MenuItems({
       const edge = right ? childBounds.left : childBounds.right;
       const zoneWidth = Math.min(90, Math.max(56, bounds.width * 0.43));
       return (
+        (right ? current.x > apex.x : current.x < apex.x) &&
         (right
           ? point.x >= bounds.right - zoneWidth
           : point.x <= bounds.left + zoneWidth) &&
@@ -389,8 +390,7 @@ export function MenuItems({
         timer.current = null;
       }
     };
-    if (!protectedPath()) setHovered(item.label);
-    timer.current = setTimeout(check, MENU_OPEN_DELAY);
+    check();
   };
   useLayoutEffect(() => {
     if (!autoFocus) return;
