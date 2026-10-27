@@ -68,10 +68,30 @@ type Entry = {
   key: string;
   token: string;
   projectId: string;
+  sessionId: string;
+  closed: boolean;
+  active: boolean;
   view: PluginSurfaceSnapshot["view"];
   renderer: React.ComponentType<PanelProps>;
   api: PanelProps["api"];
 };
+
+function closePanelEntry(entry: Entry) {
+  if (entry.closed) return;
+  // Stop event callbacks synchronously, before the close IPC can broadcast changes.
+  entry.closed = true;
+  entry.active = false;
+  void window.pal.plugins.hostPanelCall(entry.token, "close").catch(() => {});
+}
+
+async function setPanelEntryActive(entry: Entry, active: boolean) {
+  if (entry.closed || entry.active === active) return;
+  entry.active = active;
+  await window.pal.plugins.hostPanelCall(
+    entry.token,
+    active ? "resume" : "suspend",
+  );
+}
 
 /** Shared host JavaScript realm; ShadowRoot scopes styles, it is not a security boundary. */
 export function HostPanelRenderer({
@@ -117,7 +137,10 @@ export function HostPanelRenderer({
         if (event.owner && event.owner !== owner) return;
         void (async () => {
           if (!records.current.length && lastProject.current) {
-            const items = await window.pal.plugins.uiList(lastProject.current);
+            const items = await window.pal.plugins.uiList(
+              lastProject.current,
+              request.sessionId || undefined,
+            );
             if (
               items.some(
                 (item) => item.id === request.id && item.owner === owner,
@@ -128,7 +151,10 @@ export function HostPanelRenderer({
           }
           const removed: Entry[] = [];
           for (const entry of records.current) {
-            const items = await window.pal.plugins.uiList(entry.projectId);
+            const items = await window.pal.plugins.uiList(
+              entry.projectId,
+              entry.sessionId || undefined,
+            );
             if (
               !items.some(
                 (item) => item.id === request.id && item.owner === owner,
@@ -137,10 +163,7 @@ export function HostPanelRenderer({
               removed.push(entry);
           }
           if (removed.length) {
-            for (const entry of removed)
-              await window.pal.plugins
-                .hostPanelCall(entry.token, "close")
-                .catch(() => {});
+            for (const entry of removed) closePanelEntry(entry);
             records.current = records.current.filter(
               (entry) => !removed.includes(entry),
             );
@@ -148,14 +171,11 @@ export function HostPanelRenderer({
           }
         })().catch(() => {});
       }),
-    [owner, request.id],
+    [owner, request.id, request.sessionId],
   );
   React.useEffect(
     () => () => {
-      for (const entry of records.current)
-        void window.pal.plugins
-          .hostPanelCall(entry.token, "close")
-          .catch(() => {});
+      for (const entry of records.current) closePanelEntry(entry);
       records.current = [];
     },
     [revision],
@@ -164,9 +184,7 @@ export function HostPanelRenderer({
     let alive = true;
     const key = `${revision}:${requestKey}`;
     for (const entry of records.current)
-      void window.pal.plugins
-        .hostPanelCall(entry.token, "suspend")
-        .catch(() => {});
+      void setPanelEntryActive(entry, false).catch(() => {});
     setSelected("");
     setError("");
     void (async () => {
@@ -175,7 +193,7 @@ export function HostPanelRenderer({
       if (!alive) return;
       const cached = records.current.find((item) => item.key === key);
       if (cached) {
-        await window.pal.plugins.hostPanelCall(cached.token, "resume");
+        await setPanelEntryActive(cached, true);
         if (alive) setSelected(key);
         return;
       }
@@ -203,6 +221,9 @@ export function HostPanelRenderer({
           key,
           token: opened.token,
           projectId: opened.projectId,
+          sessionId: request.sessionId,
+          closed: false,
+          active: true,
           view: opened.view,
           renderer,
           api: {
@@ -408,14 +429,11 @@ export function HostPanelRenderer({
       alive = false;
     };
   }, [requestKey, revision, reload]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     for (const entry of records.current)
-      void window.pal.plugins
-        .hostPanelCall(
-          entry.token,
-          active && entry.key === selected ? "resume" : "suspend",
-        )
-        .catch(() => {});
+      void setPanelEntryActive(entry, active && entry.key === selected).catch(
+        () => {},
+      );
   }, [active, selected, entries]);
   return (
     <>
@@ -512,7 +530,7 @@ function HostPanelInstance({
       void api.webPreview.layout(lastWebBounds.current).catch(() => {});
   }, [api]);
   React.useEffect(() => {
-    if (!overlay) return;
+    if (!overlay || !active || entry.closed) return;
     const call = (operation: string, input: unknown) =>
       window.pal.plugins.hostPanelCall(entry.token, "pal.command.execute", {
         id: publicCommandId(operation),
@@ -521,10 +539,12 @@ function HostPanelInstance({
     return mountPublicInteractions(
       {
         list: async () =>
-          (await call(
-            "interaction.list",
-            {},
-          )) as import("@anypal/contracts").InteractionRecord[],
+          entry.closed || !entry.active
+            ? []
+            : ((await call(
+                "interaction.list",
+                {},
+              )) as import("@anypal/contracts").InteractionRecord[]),
         respond: (id, value) =>
           call("interaction.respond", { id, value }) as Promise<void>,
         action: (id, action) =>
@@ -534,7 +554,7 @@ function HostPanelInstance({
       overlay.shadow,
       { dialogStyles: publicDialogStyles, locale: () => i18n.language },
     );
-  }, [overlay, entry.token]);
+  }, [overlay, entry, active]);
   const attach = React.useCallback((element: HTMLDivElement | null) => {
     if (element)
       setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));

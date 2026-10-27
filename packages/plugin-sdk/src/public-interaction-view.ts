@@ -101,6 +101,7 @@ export function mountPublicInteractions(
     return section;
   };
   const refresh = async () => {
+    if (!alive) return;
     const version = ++sequence;
     try {
       const items = await api.list();

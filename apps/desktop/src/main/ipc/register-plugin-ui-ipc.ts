@@ -898,7 +898,28 @@ export function registerPluginUiIpc(
       .strict()
       .parse(raw);
     const panel = hostPanels.get(token);
-    if (!panel && operation === "close") return;
+    // Unmount may finish releasing documents or suspending after the lease closes.
+    if (
+      !panel &&
+      (operation === "close" ||
+        operation === "suspend" ||
+        operation === "document-release")
+    )
+      return;
+    // A revocation can broadcast before the renderer unmounts its presenter.
+    // Its last read clears the old view; all other closed-panel commands fail.
+    if (
+      !panel &&
+      operation === "pal.command.execute" &&
+      z
+        .object({
+          id: z.literal("pal.host.interaction.list"),
+          input: z.unknown(),
+        })
+        .strict()
+        .safeParse(input).success
+    )
+      return [];
     if (!panel || panel.sender !== event.sender.id)
       throw new Error("Host panel closed");
     if (operation === "web-layout") {
