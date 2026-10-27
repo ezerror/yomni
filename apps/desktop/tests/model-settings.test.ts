@@ -29,7 +29,7 @@ const document = {
         name: "Chat",
         limit: { context: 128000, output: 8192 },
         modalities: { input: ["text", "image"], output: ["text"] },
-        reasoning: true,
+        capabilities: { reasoning: { supported: true } },
       },
     },
   },
@@ -85,7 +85,6 @@ describe("model settings boundaries", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(document)))
-      .mockResolvedValueOnce(new Response("{}"))
       .mockResolvedValueOnce(new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     const updated = await service.refresh();

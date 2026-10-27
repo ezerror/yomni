@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  MODEL_CATALOG_URL,
   catalogEfforts,
   modelDefaultEffort,
   modelEfforts,
@@ -125,47 +126,55 @@ describe("catalog reasoning", () => {
       }),
     ).toEqual(["default"]);
   });
-  it("accepts legacy reasoning_options without fabricating a default", () => {
-    const models = parseModelCatalog({
-      vendor: {
-        models: {
-          chat: {
-            name: "Chat",
-            reasoning: true,
-            reasoning_options: [
-              { type: "effort", values: ["low", "max", "future", null] },
-              { type: "toggle" },
-            ],
+  it("rejects legacy catalogs and caches instead of upgrading them", () => {
+    expect(() =>
+      parseModelCatalog({
+        vendor: {
+          models: {
+            chat: {
+              name: "Chat",
+              reasoning: true,
+              reasoning_options: [{ type: "effort", values: ["high"] }],
+            },
           },
         },
-      },
-    });
-    expect(catalogEfforts(models[0])).toEqual(["none", "low", "max"]);
-    expect(models[0]?.defaultReasoningEffort).toBeUndefined();
-    expect(
-      validCatalogSnapshot({
-        source: "test",
-        updatedAt: new Date().toISOString(),
-        models,
       }),
-    ).toBe(true);
+    ).toThrow("catalog");
+    const models = parseModelCatalog(document);
+    const snapshot = {
+      source: MODEL_CATALOG_URL,
+      updatedAt: new Date().toISOString(),
+      models,
+    };
+    expect(validCatalogSnapshot(snapshot)).toBe(true);
     expect(
       validCatalogSnapshot({
-        source: "test",
-        updatedAt: new Date().toISOString(),
+        ...snapshot,
+        source: "https://models.dev/api.json",
+      }),
+    ).toBe(false);
+    const { reasoningEfforts: _levels, ...oldModel } = models[0]!;
+    expect(validCatalogSnapshot({ ...snapshot, models: [oldModel] })).toBe(
+      false,
+    );
+    expect(
+      validCatalogSnapshot({
+        ...snapshot,
         models: [{ ...models[0], reasoningEfforts: ["garbage"] }],
       }),
     ).toBe(false);
   });
-  it("falls back to the v1 endpoint when the v2 endpoint is unavailable", async () => {
+  it("requests only the v2 endpoint and retains the snapshot if it fails", async () => {
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(document)));
+      .mockResolvedValue(new Response("unavailable", { status: 503 }));
     vi.stubGlobal("fetch", fetch);
-    const result = await new ModelCatalogService().refresh();
-    expect(fetch.mock.calls[1]?.[0]).toBe("https://models.dev/api.json");
-    expect(result.models[0]?.defaultReasoningEffort).toBe("high");
+    const service = new ModelCatalogService();
+    const previous = await service.list();
+    await expect(service.refresh()).rejects.toThrow("HTTP 503");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe(MODEL_CATALOG_URL);
+    expect(await service.list()).toBe(previous);
   });
   it("rejects an obsolete unsupported effort before requesting the provider", () => {
     const resolved = {

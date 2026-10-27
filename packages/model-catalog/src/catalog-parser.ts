@@ -2,7 +2,6 @@ import type { CatalogModel, ReasoningEffort } from "@anypal/contracts";
 
 export const MODEL_CATALOG_URL =
   "https://models.dev/experimental/v2.0/api.json";
-export const LEGACY_MODEL_CATALOG_URL = "https://models.dev/api.json";
 const efforts = new Set([
   "none",
   "minimal",
@@ -52,26 +51,7 @@ function reasoningFacts(model: Record<string, unknown>): Partial<CatalogModel> {
         : {}),
     };
   }
-  const options = Array.isArray(model.reasoning_options)
-    ? model.reasoning_options.map(object)
-    : undefined;
-  return {
-    ...(typeof model.reasoning === "boolean"
-      ? { reasoning: model.reasoning }
-      : {}),
-    ...(options
-      ? {
-          reasoningEfforts: [
-            ...new Set(
-              options
-                .filter((o) => o.type === "effort")
-                .flatMap((o) => strings(o.values).filter(effort)),
-            ),
-          ],
-          supportsReasoningToggle: options.some((o) => o.type === "toggle"),
-        }
-      : {}),
-  };
+  return {};
 }
 
 const object = (value: unknown): Record<string, unknown> =>
@@ -96,11 +76,15 @@ export function parseModelCatalog(document: unknown): readonly CatalogModel[] {
       if (!id || id.length > 200) continue;
       const model = object(rawModel);
       if (typeof model.name !== "string") continue;
+      if (
+        typeof object(object(model.capabilities).reasoning).supported !==
+        "boolean"
+      )
+        continue;
       const limits = object(model.limit);
       const modes = object(model.modalities);
       const api = object(model.api);
       const baseUrl =
-        provider.api ??
         object(api["chat-completions"]).base_url ??
         object(api.messages).base_url;
       const contextWindow = positive(limits.context);
@@ -117,12 +101,11 @@ export function parseModelCatalog(document: unknown): readonly CatalogModel[] {
         input: modalities(modes.input),
         output: modalities(modes.output),
         ...reasoningFacts(model),
-        ...(typeof (
-          model.tool_call ?? object(object(model.capabilities).tools).supported
-        ) === "boolean"
+        ...(typeof object(object(model.capabilities).tools).supported ===
+        "boolean"
           ? {
-              tools: (model.tool_call ??
-                object(object(model.capabilities).tools).supported) as boolean,
+              tools: object(object(model.capabilities).tools)
+                .supported as boolean,
             }
           : {}),
       });
@@ -140,7 +123,7 @@ export function validCatalogSnapshot(
 ): value is import("@anypal/contracts").ModelCatalogSnapshot {
   const snapshot = object(value);
   return (
-    typeof snapshot.source === "string" &&
+    snapshot.source === MODEL_CATALOG_URL &&
     typeof snapshot.updatedAt === "string" &&
     Number.isFinite(Date.parse(snapshot.updatedAt)) &&
     Array.isArray(snapshot.models) &&
@@ -161,13 +144,10 @@ export function validCatalogSnapshot(
             model[key] === undefined || positive(model[key]) !== undefined,
         ) &&
         (model.baseUrl === undefined || typeof model.baseUrl === "string") &&
-        (model.reasoning === undefined ||
-          typeof model.reasoning === "boolean") &&
-        (model.supportsReasoningToggle === undefined ||
-          typeof model.supportsReasoningToggle === "boolean") &&
-        (model.reasoningEfforts === undefined ||
-          (Array.isArray(model.reasoningEfforts) &&
-            model.reasoningEfforts.every(effort))) &&
+        typeof model.reasoning === "boolean" &&
+        typeof model.supportsReasoningToggle === "boolean" &&
+        Array.isArray(model.reasoningEfforts) &&
+        model.reasoningEfforts.every(effort) &&
         (model.defaultReasoningEffort === undefined ||
           effort(model.defaultReasoningEffort))
       );
