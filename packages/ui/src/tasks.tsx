@@ -1,23 +1,81 @@
+"use client";
 import { useState } from "react";
+import { Popover } from "radix-ui";
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  CircleAlert,
+  Clock,
+  ListTodo,
+  LoaderCircle,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
+import { Button, IconButton, Select } from "./primitives.js";
+import { Tooltip } from "./tooltip.js";
+import { cx, useUi } from "./provider.js";
+
 export interface ProgressProps {
   completed: number;
   total?: number;
   unit?: string;
   message?: string;
 }
-export function Progress({ completed, total, unit, message }: ProgressProps) {
+export function taskProgress(progress?: ProgressProps) {
+  if (!progress) return undefined;
+  const completed = Number.isFinite(progress.completed)
+    ? Math.max(0, progress.completed)
+    : 0;
+  const total = progress.total;
   const known =
-    total !== undefined && Number.isFinite(total) && total >= completed;
+    Number.isFinite(progress.completed) &&
+    progress.completed >= 0 &&
+    total !== undefined &&
+    Number.isFinite(total) &&
+    total > 0;
+  return {
+    completed,
+    total: known ? total : undefined,
+    percent: known ? Math.min(100, (completed / total) * 100) : undefined,
+  };
+}
+function amount(value: number, unit?: string) {
+  if (unit === "bytes" || unit === "B") {
+    const index = Math.min(
+      3,
+      Math.floor(Math.log(Math.max(1, value)) / Math.log(1024)),
+    );
+    return `${(value / 1024 ** index).toLocaleString("en-US", { maximumFractionDigits: index ? 1 : 0 })} ${["B", "KB", "MB", "GB"][index]}`;
+  }
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`;
+}
+export function Progress(props: ProgressProps) {
+  const value = taskProgress(props)!;
   return (
     <div className="pal-progress">
       <progress
-        aria-label={message || "任务进度"}
-        {...(known ? { value: completed, max: Math.max(1, total) } : {})}
+        aria-label={props.message || "任务进度"}
+        {...(value.percent === undefined
+          ? {}
+          : { value: value.percent, max: 100 })}
       />
-      <small>
-        {message || `${completed}${unit ?? ""}`}
-        {known ? ` · ${completed}/${total}${unit ?? ""}` : ""}
-      </small>
+      <div className="pal-progress-caption">
+        <span>{props.message}</span>
+        <span>
+          {(props.unit || value.completed > 0 || value.total !== undefined) && (
+            <>
+              {amount(value.completed, props.unit)}
+              {value.total === undefined
+                ? ""
+                : ` / ${amount(value.total, props.unit)}`}
+              {value.percent === undefined
+                ? ""
+                : ` · ${Math.floor(value.percent)}%`}
+            </>
+          )}
+        </span>
+      </div>
     </div>
   );
 }
@@ -29,6 +87,9 @@ export interface TaskCardData {
   title: string;
   status: string;
   binding: { projectId?: string | undefined; sessionId?: string | undefined };
+  sourceLabel?: string | undefined;
+  projectLabel?: string | undefined;
+  sessionLabel?: string | undefined;
   startedAt?: number;
   endedAt?: number;
   progress?: ProgressProps;
@@ -42,6 +103,13 @@ const labels: Record<string, string> = {
   failed: "失败",
   cancelled: "已取消",
 };
+const active = (task: TaskCardData) =>
+  ["queued", "running", "cancelling"].includes(task.status);
+type TaskActions = {
+  onCancel: (id: string) => void;
+  onDismiss?: ((id: string) => void) | undefined;
+  onResult?: ((id: string) => Promise<unknown>) | undefined;
+};
 export function TaskCard({
   task,
   onCancel,
@@ -50,86 +118,136 @@ export function TaskCard({
 }: {
   task: TaskCardData;
   onCancel?: () => void;
-  onDismiss?: () => void;
-  onResult?: () => Promise<unknown>;
+  onDismiss?: (() => void) | undefined;
+  onResult?: (() => Promise<unknown>) | undefined;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [result, setResult] = useState<string>();
-  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState(false),
+    [result, setResult] = useState<string>(),
+    [loading, setLoading] = useState(false);
   const load = async () => {
     if (!onResult) return;
     setLoading(true);
     try {
-      const text = JSON.stringify(await onResult(), null, 2);
+      const text = JSON.stringify(await onResult(), null, 2) ?? "暂无结果";
       setResult(
         text.length > 20000
           ? text.slice(0, 20000) + "\n结果较长，仅显示前20,000字符"
           : text,
       );
     } catch {
-      setResult("无法取得任务结果");
+      setResult("无法取得任务结果，请重试");
     } finally {
       setLoading(false);
     }
   };
+  const Icon =
+    task.status === "failed"
+      ? CircleAlert
+      : task.status === "succeeded"
+        ? CircleCheck
+        : task.status === "queued"
+          ? Clock
+          : active(task)
+            ? LoaderCircle
+            : ListTodo;
   return (
-    <article className="pal-task-card">
-      <header>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {task.title}
-        </button>
-        <span>{labels[task.status] ?? task.status}</span>
-      </header>
-      <small>
-        {task.owner}
-        {task.binding.projectId ? ` · 项目 ${task.binding.projectId}` : ""}
-        {task.binding.sessionId ? ` · 会话 ${task.binding.sessionId}` : ""}
-      </small>
-      {task.progress && <Progress {...task.progress} />}
+    <article className={cx("pal-task-card", `pal-task-${task.status}`)}>
+      <div className="pal-task-main">
+        <Icon
+          size={15}
+          className={
+            task.status === "running" || task.status === "cancelling"
+              ? "mu-spin"
+              : ""
+          }
+          aria-hidden="true"
+        />
+        <div className="pal-task-copy">
+          <button
+            className="pal-task-title"
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {task.title}
+          </button>
+          <div className="pal-task-meta">
+            <span>{task.sourceLabel || "后台任务"}</span>
+            <span>{labels[task.status] || "处理中"}</span>
+          </div>
+        </div>
+        {active(task) ? (
+          <Tooltip
+            content={task.status === "cancelling" ? "正在停止" : "取消任务"}
+          >
+            <IconButton
+              size="icon"
+              variant="ghost"
+              aria-label={`取消${task.title}`}
+              disabled={
+                task.status === "cancelling" ||
+                task.cancellable === false ||
+                !onCancel
+              }
+              onClick={onCancel}
+            >
+              <X size={14} />
+            </IconButton>
+          </Tooltip>
+        ) : onDismiss ? (
+          <Tooltip content="移除记录">
+            <IconButton
+              size="icon"
+              variant="ghost"
+              aria-label={`移除${task.title}`}
+              onClick={onDismiss}
+            >
+              <X size={14} />
+            </IconButton>
+          </Tooltip>
+        ) : null}
+      </div>
+      {task.progress && active(task) && <Progress {...task.progress} />}
+      {task.status === "failed" && (
+        <p className="pal-task-error" role="alert">
+          任务未完成，请前往来源页面检查后重试。
+        </p>
+      )}
       {expanded && (
-        <div>
-          <small>
-            {task.id}
-            {task.startedAt
-              ? ` · ${new Date(task.startedAt).toLocaleTimeString()}`
-              : ""}
-            {task.endedAt && task.startedAt
-              ? ` · ${Math.max(0, task.endedAt - task.startedAt) / 1000}s`
-              : ""}
-          </small>
-          {task.error && <p role="alert">{task.error.message}</p>}
+        <div className="pal-task-detail">
+          {[task.projectLabel, task.sessionLabel].filter(Boolean).length >
+            0 && (
+            <p>
+              {[task.projectLabel, task.sessionLabel]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+          {task.startedAt && (
+            <p>
+              {new Date(task.startedAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              {task.endedAt
+                ? ` · 用时 ${Math.max(0, Math.round((task.endedAt - task.startedAt) / 1000))} 秒`
+                : " 开始"}
+            </p>
+          )}
           {task.resultAvailable && onResult && (
-            <button
-              type="button"
-              disabled={loading}
+            <Button
+              size="small"
+              variant="quiet"
+              loading={loading}
               onClick={() => void load()}
             >
-              {loading ? "正在读取" : "查看结果"}
-            </button>
+              查看结果
+            </Button>
           )}
           {result !== undefined && (
             <pre className="pal-task-result">{result}</pre>
           )}
         </div>
-      )}
-      {["queued", "running", "cancelling"].includes(task.status) ? (
-        <button
-          type="button"
-          disabled={task.status === "cancelling" || task.cancellable === false}
-          onClick={onCancel}
-        >
-          {task.status === "cancelling" ? "正在停止" : "取消"}
-        </button>
-      ) : (
-        onDismiss && (
-          <button type="button" onClick={onDismiss}>
-            移除记录
-          </button>
-        )
       )}
     </article>
   );
@@ -139,15 +257,10 @@ export function TaskList({
   onCancel,
   onDismiss,
   onResult,
-}: {
-  tasks: readonly TaskCardData[];
-  onCancel: (id: string) => void;
-  onDismiss?: (id: string) => void;
-  onResult?: (id: string) => Promise<unknown>;
-}) {
+}: { tasks: readonly TaskCardData[] } & TaskActions) {
   const [page, setPage] = useState(0);
-  const count = Math.max(1, Math.ceil(tasks.length / 20));
-  const selected = Math.min(page, count - 1);
+  const count = Math.max(1, Math.ceil(tasks.length / 20)),
+    selected = Math.min(page, count - 1);
   return (
     <div className="pal-task-list">
       {tasks.slice(selected * 20, selected * 20 + 20).map((task) => (
@@ -155,26 +268,263 @@ export function TaskList({
           key={task.id}
           task={task}
           onCancel={() => onCancel(task.id)}
-          {...(onResult ? { onResult: () => onResult(task.id) } : {})}
-          {...(onDismiss ? { onDismiss: () => onDismiss(task.id) } : {})}
+          onDismiss={onDismiss ? () => onDismiss(task.id) : undefined}
+          onResult={onResult ? () => onResult(task.id) : undefined}
         />
       ))}
       {count > 1 && (
         <nav aria-label="任务分页">
-          <button disabled={!selected} onClick={() => setPage(selected - 1)}>
+          <Button
+            size="small"
+            variant="quiet"
+            disabled={!selected}
+            onClick={() => setPage(selected - 1)}
+          >
             上一页
-          </button>
+          </Button>
           <span>
             {selected + 1}/{count}
           </span>
-          <button
+          <Button
+            size="small"
+            variant="quiet"
             disabled={selected + 1 >= count}
             onClick={() => setPage(selected + 1)}
           >
             下一页
-          </button>
+          </Button>
         </nav>
       )}
     </div>
+  );
+}
+/** Shared task center; host supplies readable names and existing task operations only. */
+export function TaskCenter({
+  tasks,
+  onCancel,
+  onDismiss,
+  onResult,
+  onOpenChange,
+  className,
+  error,
+}: {
+  tasks: readonly TaskCardData[];
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+  error?: string;
+} & TaskActions) {
+  const { portal } = useUi();
+  const [open, setOpen] = useState(false),
+    [filters, setFilters] = useState(false),
+    [history, setHistory] = useState(false),
+    [project, setProject] = useState("all"),
+    [session, setSession] = useState("all"),
+    [owner, setOwner] = useState("all"),
+    [status, setStatus] = useState("all");
+  const running = tasks.filter(active),
+    single =
+      running.length === 1 ? taskProgress(running[0]?.progress) : undefined;
+  const filtered = tasks.filter(
+    (t) =>
+      (project === "all" || t.binding.projectId === project) &&
+      (session === "all" || t.binding.sessionId === session) &&
+      (owner === "all" || t.owner === owner) &&
+      (status === "all" || t.status === status),
+  );
+  const current = filtered.filter((t) => active(t) || t.status === "failed"),
+    finished = filtered.filter((t) => !active(t) && t.status !== "failed");
+  const actions: TaskActions = { onCancel, onDismiss, onResult };
+  const show = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
+  const options = (key: "owner" | "project" | "session") => [
+    ...new Map(
+      tasks
+        .filter(
+          (t) =>
+            key === "owner" ||
+            t.binding[key === "project" ? "projectId" : "sessionId"],
+        )
+        .map((t) => [
+          key === "owner"
+            ? t.owner
+            : t.binding[key === "project" ? "projectId" : "sessionId"]!,
+          {
+            value:
+              key === "owner"
+                ? t.owner
+                : t.binding[key === "project" ? "projectId" : "sessionId"]!,
+            label:
+              (key === "owner"
+                ? t.sourceLabel
+                : key === "project"
+                  ? t.projectLabel
+                  : t.sessionLabel) ||
+              (key === "owner"
+                ? "其他来源"
+                : key === "project"
+                  ? "其他项目"
+                  : "其他会话"),
+          },
+        ]),
+    ).values(),
+  ];
+  return (
+    <Popover.Root open={open} onOpenChange={show}>
+      <Tooltip
+        content={`后台任务${running.length ? ` · ${running.length} 项进行中` : ""}`}
+        side="right"
+      >
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className={cx("pal-task-center-trigger", className)}
+            aria-label="后台任务"
+            aria-description={
+              running.length
+                ? `${running.length} 项进行中${single?.percent === undefined ? "" : `，${Math.floor(single.percent)}%`}`
+                : "暂无进行中的任务"
+            }
+          >
+            <ListTodo size={18} />
+            {single?.percent !== undefined ? (
+              <svg
+                className="pal-task-center-ring"
+                viewBox="0 0 36 36"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="16"
+                  pathLength="100"
+                  strokeDasharray={`${single.percent} 100`}
+                />
+              </svg>
+            ) : null}
+            {running.length > 0 && (
+              <span className="pal-task-count">
+                {running.length > 9 ? "9+" : running.length}
+              </span>
+            )}
+          </button>
+        </Popover.Trigger>
+      </Tooltip>
+      <Popover.Portal container={portal}>
+        <Popover.Content
+          className="pal-task-center"
+          side="right"
+          align="end"
+          sideOffset={10}
+          collisionPadding={12}
+          aria-label="后台任务"
+        >
+          <header className="pal-task-center-head">
+            <strong>后台任务</strong>
+            <span>
+              {running.length
+                ? `${running.length} 项进行中`
+                : "暂无进行中的任务"}
+            </span>
+            <Tooltip content="筛选任务">
+              <IconButton
+                variant="ghost"
+                size="icon"
+                aria-label="筛选任务"
+                aria-expanded={filters}
+                onClick={() => setFilters(!filters)}
+              >
+                <MoreHorizontal size={16} />
+              </IconButton>
+            </Tooltip>
+            <Popover.Close asChild>
+              <IconButton variant="ghost" size="icon" aria-label="关闭任务列表">
+                <X size={15} />
+              </IconButton>
+            </Popover.Close>
+          </header>
+          {filters && (
+            <div className="pal-task-filters">
+              <Select
+                label="项目"
+                value={project}
+                onValueChange={(v) => {
+                  setProject(v);
+                  setSession("all");
+                }}
+                options={[
+                  { value: "all", label: "全部项目" },
+                  ...options("project"),
+                ]}
+              />
+              <Select
+                label="会话"
+                value={session}
+                onValueChange={setSession}
+                options={[
+                  { value: "all", label: "全部会话" },
+                  ...options("session"),
+                ]}
+              />
+              <Select
+                label="来源"
+                value={owner}
+                onValueChange={setOwner}
+                options={[
+                  { value: "all", label: "全部来源" },
+                  ...options("owner"),
+                ]}
+              />
+              <Select
+                label="状态"
+                value={status}
+                onValueChange={(v) => {
+                  setStatus(v);
+                  setHistory(true);
+                }}
+                options={[
+                  { value: "all", label: "全部状态" },
+                  ...Object.entries(labels).map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
+                ]}
+              />
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <div className="pal-task-center-scroll">
+            <TaskList tasks={current} {...actions} />
+            {!current.length && (
+              <div className="pal-task-empty">
+                <CircleCheck size={22} />
+                <span>
+                  {tasks.length ? "暂无符合条件的进行中任务" : "暂无后台任务"}
+                </span>
+              </div>
+            )}
+            {finished.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="pal-task-history"
+                  aria-expanded={history}
+                  onClick={() => setHistory(!history)}
+                >
+                  {history ? (
+                    <ChevronDown size={13} />
+                  ) : (
+                    <ChevronRight size={13} />
+                  )}
+                  已完成记录<span>{finished.length}</span>
+                </button>
+                {history && <TaskList tasks={finished} {...actions} />}
+              </>
+            )}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

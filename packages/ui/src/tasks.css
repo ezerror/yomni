@@ -1,58 +1,298 @@
-.pal-progress {
-  display: grid;
-  gap: 4px;
-  margin-block: 8px;
+.pal-task-center {
+  z-index: 600;
+  width: min(340px, calc(100vw - 24px));
+  max-width: var(--radix-popover-content-available-width);
+  max-height: var(--radix-popover-content-available-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mu-line);
+  border-radius: 12px;
+  background: var(--mu-page);
+  color: var(--mu-ink);
+  box-shadow: 0 12px 36px light-dark(#0000001f, #00000060);
+  font: var(--mu-font-ui-weight, 430) 12px/1.5 var(--mu-font);
+  outline: none;
 }
-.pal-progress progress {
+.pal-task-center-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.pal-task-center-head strong {
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.pal-task-center-head > span {
+  margin-right: auto;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.pal-task-center .mu-icon-button,
+.pal-task-card .mu-icon-button {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  flex: none;
+  border-radius: 6px;
+}
+.pal-task-center-scroll {
+  max-height: min(400px, calc(100vh - 140px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pal-task-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.pal-task-filters .mu-select-trigger {
+  min-width: 0;
   width: 100%;
-  height: 5px;
-  accent-color: var(--accent, var(--mu-accent, #3978f6));
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 11px;
 }
 .pal-task-card {
   padding: 12px;
-  border-bottom: 1px solid var(--border, var(--mu-line, #8884));
-  display: grid;
-  gap: 7px;
+  border-bottom: 1px solid var(--mu-line);
 }
-.pal-task-card header,
+.pal-task-card:last-child {
+  border-bottom: 0;
+}
+.pal-task-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.pal-task-main > svg {
+  margin-top: 4px;
+  flex: none;
+  color: var(--mu-muted);
+}
+.pal-task-succeeded .pal-task-main > svg {
+  color: var(--mu-success);
+}
+.pal-task-failed .pal-task-main > svg {
+  color: var(--mu-danger);
+}
+.pal-task-copy {
+  min-width: 0;
+  flex: 1;
+}
+.pal-task-title {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pal-task-title:hover {
+  color: var(--mu-accent-text, var(--mu-accent));
+}
+.pal-task-title:focus-visible,
+.pal-task-history:focus-visible,
+.pal-task-center-trigger:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.pal-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.pal-task-meta > span:first-child {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pal-task-detail {
+  margin: 8px 0 0 24px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.pal-task-detail p {
+  margin: 4px 0;
+}
+.pal-task-error {
+  margin: 6px 0 0 24px;
+  color: var(--mu-danger);
+  font-size: 11px;
+}
+.pal-task-result {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
 .pal-task-list nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  padding: 6px 12px;
+  color: var(--mu-muted);
 }
-.pal-task-card header button {
-  font-weight: 600;
+.pal-progress {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0 0;
+}
+.pal-task-card .pal-progress {
+  margin-left: 24px;
+}
+.pal-progress progress {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  background: var(--mu-soft);
+  accent-color: var(--mu-accent);
+}
+.pal-progress progress::-webkit-progress-bar {
+  background: var(--mu-soft);
+  border-radius: 4px;
+}
+.pal-progress progress::-webkit-progress-value {
+  background: var(--mu-accent-text, var(--mu-accent));
+  border-radius: 4px;
+  transition: width 180ms ease;
+}
+.pal-progress progress:indeterminate {
+  background: linear-gradient(
+    90deg,
+    var(--mu-soft) 20%,
+    var(--mu-accent) 50%,
+    var(--mu-soft) 80%
+  );
+  background-size: 200% 100%;
+  animation: pal-task-pending 1.6s linear infinite;
+}
+.pal-progress progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+.pal-progress-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--mu-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.pal-progress-caption > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pal-progress-caption > span:last-child {
+  white-space: nowrap;
+  margin-left: auto;
+}
+.pal-task-history {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--mu-line);
+  background: transparent;
+  color: var(--mu-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
   text-align: left;
 }
-.pal-task-card button {
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid var(--border, var(--mu-line, #8884));
-  border-radius: 6px;
-  padding: 4px 8px;
+.pal-task-history > span {
+  margin-left: auto;
 }
-.pal-task-card button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.pal-task-card small {
-  opacity: 0.7;
-  overflow-wrap: anywhere;
-}
-.pal-task-card > button {
-  justify-self: end;
-}
-.pal-task-list nav {
-  padding: 8px;
-}
-
-.pal-task-result {
-  max-height: 240px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.pal-task-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px 12px;
+  color: var(--mu-muted);
   font-size: 12px;
+}
+.pal-task-center-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mu-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.pal-task-center-trigger:hover,
+.pal-task-center-trigger[data-state="open"] {
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+}
+.pal-task-count {
+  position: absolute;
+  right: 1px;
+  top: 0;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
+  border-radius: 6px;
+  background: var(--mu-accent);
+  color: var(--mu-on-accent, white);
+  font: 9px/12px var(--mu-font);
+  text-align: center;
+}
+.pal-task-center-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--mu-accent-text, var(--mu-accent));
+  stroke-width: 1.5;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+@keyframes pal-task-pending {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pal-progress progress {
+    animation: none;
+  }
+  .pal-progress progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+[data-motion="reduced"] .pal-progress progress {
+  animation: none;
 }

@@ -347,17 +347,17 @@
       "id": "pal.voice-input",
       "version": "0.1.1",
       "directory": "voice-input",
-      "package": "pal.voice-input-0.1.1-win32-x64-136-22558ead7a52.pal.tgz",
+      "package": "pal.voice-input-0.1.1-win32-x64-136-27725e8745c5.pal.tgz",
       "packageName": "@anypal/plugin-voice-input",
-      "sha256": "a33169d3d9832deed4f4d0b3540b491920797a62fcdc773f972386a329152e05",
-      "generation": "22558ead7a529956baf31a3f56d76b16083ff32106158c43919b7516d3e1feea",
+      "sha256": "304ab72966777abe68871180ab4323af14f36a6e2b5085f1e0fb35077984d237",
+      "generation": "27725e8745c5b093b04af05bb72f3c207bdaaf9ed055bd753b6abfbfdb641010",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/voice-input",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "4e9dd5aff2b8e9462a3d3277aa42d9116f44054f",
         "dirty": true
       }
     },

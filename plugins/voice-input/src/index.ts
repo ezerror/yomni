@@ -236,7 +236,14 @@ export const activate: PluginModule["activate"] = async (host) => {
           execution.task!.update({
             completed: next.completed ?? 0,
             ...(next.total === undefined ? {} : { total: next.total }),
-            message: next.stage,
+            ...(next.stage === "download" ? { unit: "bytes" } : {}),
+            message:
+              {
+                environment: "准备语音环境",
+                dependencies: "安装依赖",
+                download: "下载模型",
+                verify: "验证模型",
+              }[next.stage] + (next.file ? " · " + next.file : ""),
           });
           if (changed) host.invalidateUi?.();
         },

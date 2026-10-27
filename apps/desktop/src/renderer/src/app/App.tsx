@@ -10,6 +10,7 @@ import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
 import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
+import { PublicTasks } from "../features/public-capabilities/PublicTasks";
 import { AccountMenu } from "../features/accounts/AccountMenu";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
 import { ConnectorWorkbench } from "../features/settings/connectors/ConnectorWorkbench";
@@ -767,6 +768,7 @@ function ProjectApp({
             footer={
               mergedNavigation ? (
                 <div className="app-sidebar-navigation-footer">
+                  <PublicTasks />
                   <AccountMenu
                     expanded
                     projectId={projectId}

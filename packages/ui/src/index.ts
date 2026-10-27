@@ -68,6 +68,8 @@ export {
   Progress,
   TaskCard,
   TaskList,
+  TaskCenter,
+  taskProgress,
   type ProgressProps,
   type TaskCardData,
 } from "./tasks.js";

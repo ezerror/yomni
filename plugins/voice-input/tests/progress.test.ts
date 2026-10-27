@@ -19,6 +19,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
     .mockResolvedValue(false);
   const signal = new AbortController().signal;
   const invalidateUi = vi.fn();
+  const updateTask = vi.fn();
   let contributions: Awaited<ReturnType<typeof activate>>;
   const host = {
     storagePath: "unused",
@@ -41,7 +42,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
             )!.run!(spec.input, {
               context,
               request: { id: spec.command, locale: "zh-CN" },
-              task: { signal, update: vi.fn() },
+              task: { signal, update: updateTask },
             } as any),
           );
           return { result: () => task };
@@ -67,6 +68,12 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
       file: "model.int8.onnx",
       completed: 42,
       total: 100,
+    });
+    expect(updateTask).toHaveBeenLastCalledWith({
+      completed: 42,
+      total: 100,
+      unit: "bytes",
+      message: "下载模型 · model.int8.onnx",
     });
     expect(await ui.render(request, context)).toMatchObject({
       live: true,

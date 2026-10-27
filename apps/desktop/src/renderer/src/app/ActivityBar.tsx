@@ -1,3 +1,4 @@
+import { PublicTasks } from "../features/public-capabilities/PublicTasks";
 import { Tooltip } from "@anypal/ui";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import { Home, Settings } from "@anypal/ui/icons";
@@ -89,6 +90,7 @@ export function ActivityBar({
       </WorkbenchDropZone>
       <div className="activity-bar-footer">
         <AppUpdateEntry />
+        <PublicTasks />
         {showNotifications && <NotificationEntry />}
         {accountMenu ?? (
           <Tooltip content={t("navigation.settings")} side="right">
