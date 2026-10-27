@@ -8,7 +8,6 @@ import type { AgentContextUsageProps } from "./agent-context-usage.js";
 const format = (value: number) => Math.round(value).toLocaleString("en-US");
 
 // The cell height and translation step must match; absolute columns cannot shrink.
-const DIGIT_HEIGHT_EM = 1.1;
 function ContextDigit({ digit }: { digit: number }) {
   const [position, setPosition] = useState(0);
   useEffect(() => setPosition(digit), [digit]);
@@ -17,7 +16,7 @@ function ContextDigit({ digit }: { digit: number }) {
       <span
         className="mu-context-digit-column"
         style={{
-          transform: "translateY(-" + position * DIGIT_HEIGHT_EM + "em)",
+          transform: "translateY(-" + position + "lh)",
         }}
       >
         {Array.from({ length: 10 }, (_, n) => (
@@ -45,6 +44,9 @@ function ContextNumber({
   if (reduced) return <span className="mu-context-number">{label}</span>;
   return (
     <span className="mu-context-number" aria-label={label}>
+      <span className="mu-context-number-sizer" aria-hidden="true">
+        {label}
+      </span>
       <span aria-hidden="true" className="mu-context-glyphs">
         {[...label].map((char, index) =>
           /\d/.test(char) ? (

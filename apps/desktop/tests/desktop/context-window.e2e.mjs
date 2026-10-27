@@ -103,8 +103,16 @@ try {
               ];
               const bounds = cell.getBoundingClientRect(),
                 glyph = target.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(
+                element.querySelector(".mu-context-number-sizer"),
+              );
+              const baselineText = range.getBoundingClientRect();
+              range.selectNodeContents(target);
+              const animatedText = range.getBoundingClientRect();
               return (
                 Math.abs(bounds.top - glyph.top) < 0.15 &&
+                Math.abs(baselineText.top - animatedText.top) < 0.15 &&
                 Math.abs(bounds.height - glyph.height) < 0.15 &&
                 getComputedStyle(target).fontStyle === "normal"
               );
@@ -141,6 +149,33 @@ try {
   await expect(card).toContainText("用户消息");
   await expect(card).toContainText("技能目录与加载内容");
   await expect(card.locator(".mu-context-flight")).toHaveCount(5);
+  await expect
+    .poll(() =>
+      card.locator(".mu-context-number[aria-label]").evaluateAll((numbers) =>
+        numbers.every((number) => {
+          const range = document.createRange();
+          range.selectNodeContents(
+            number.querySelector(".mu-context-number-sizer"),
+          );
+          const reference = range.getBoundingClientRect();
+          const digits = number.getAttribute("aria-label").replace(/\D/g, "");
+          return [...number.querySelectorAll(".mu-context-digit")].every(
+            (cell, index) => {
+              range.selectNodeContents(
+                cell.querySelectorAll(".mu-context-digit-column > span")[
+                  Number(digits[index])
+                ],
+              );
+              return (
+                Math.abs(range.getBoundingClientRect().top - reference.top) <
+                0.15
+              );
+            },
+          );
+        }),
+      ),
+    )
+    .toBe(true);
   await page.waitForTimeout(750);
   await page.screenshot({
     path: resolve(directory, "dark-expanded.png"),

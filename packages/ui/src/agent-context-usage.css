@@ -328,6 +328,11 @@
   color: var(--mu-muted);
 }
 .mu-context-footer > span:first-child > .mu-context-number {
+  color: var(--mu-ink);
+}
+.mu-context-number {
+  letter-spacing: 0;
+  position: relative;
   display: inline-block;
   font-style: normal;
   font-variant-numeric: lining-nums tabular-nums;
@@ -431,10 +436,14 @@
   }
 }
 
+.mu-context-number-sizer {
+  visibility: hidden;
+}
 .mu-context-glyphs {
-  display: inline-flex;
+  position: absolute;
+  inset: 0;
+  display: flex;
   align-items: center;
-  vertical-align: middle;
   letter-spacing: 0;
 }
 .mu-context-digit {
@@ -442,7 +451,7 @@
   display: inline-block;
   flex: none;
   width: 1ch;
-  height: 1.1em;
+  height: 1lh;
   overflow: hidden;
 }
 .mu-context-digit-column {
@@ -455,10 +464,9 @@
 }
 .mu-context-digit-column > span,
 .mu-context-symbol {
-  display: flex;
+  display: block;
+  text-align: center;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  height: 1.1em;
-  line-height: 1;
+  height: 1lh;
+  line-height: inherit;
 }
