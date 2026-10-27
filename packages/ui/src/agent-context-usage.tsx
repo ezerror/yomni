@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
 import { LoaderCircle } from "lucide-react";
 import { cx, useUi, useUiReducedMotion } from "./provider.js";
@@ -48,8 +48,32 @@ export function AgentContextUsage({
   const reduced = useUiReducedMotion();
   const zh = locale !== "en";
   const [open, setOpen] = useState(false);
+  const [present, setPresent] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open || !present) return;
+    if (reduced) {
+      setPresent(false);
+      return;
+    }
+    // A close before the first painted entrance has no transitionend event.
+    const frame = requestAnimationFrame(() => {
+      if (
+        !content.current ||
+        Number(getComputedStyle(content.current).opacity) === 0
+      )
+        setPresent(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, present, reduced]);
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setPresent(true);
+        setOpen(next);
+      }}
+    >
       <Popover.Trigger asChild>
         <button
           type="button"
@@ -90,14 +114,25 @@ export function AgentContextUsage({
           <span>{data.budget > 0 ? `${percent}%` : "—"}</span>
         </button>
       </Popover.Trigger>
-      <Popover.Portal container={portal}>
+      <Popover.Portal container={portal} forceMount={present || undefined}>
         <Popover.Content
+          ref={content}
+          inert={!open}
+          aria-hidden={!open}
+          onTransitionEnd={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              event.propertyName === "opacity" &&
+              !open
+            )
+              setPresent(false);
+          }}
           side="top"
           align="end"
           sideOffset={12}
           collisionPadding={12}
           collisionBoundary={collisionBoundary ?? undefined}
-          className="mu-context-popover"
+          className={cx("mu-context-popover", reduced && "is-reduced")}
           aria-label={zh ? "上下文窗口" : "Context window"}
         >
           <AgentContextWindow

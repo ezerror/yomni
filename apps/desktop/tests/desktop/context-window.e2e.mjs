@@ -175,7 +175,10 @@ try {
   await expect(card.locator(".mu-context-summary li")).toHaveCount(5);
   await expect(card).toContainText("用户消息");
   await expect(card).toContainText("技能目录与加载内容");
-  await expect(card.locator(".mu-context-flight")).toHaveCount(5);
+  await expect(card.locator(".mu-context-flight")).toHaveCount(0);
+  await expect(
+    card.locator(".mu-context-summary .mu-context-dot").first(),
+  ).toHaveCSS("opacity", "1");
   await expect
     .poll(() =>
       card.locator(".mu-context-number[aria-label]").evaluateAll((numbers) =>
@@ -294,7 +297,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: real counts, disclosure and dot flight, themes, focus/Escape, compaction/overflow, estimates, unknown budget, reduced motion and narrow viewport.",
+    "PASS: real counts, continuous disclosure and stable dots, themes, focus/Escape, compaction/overflow, estimates, unknown budget, reduced motion and narrow viewport.",
   );
 } finally {
   await application?.close();

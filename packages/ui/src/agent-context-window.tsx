@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { cx, useUiReducedMotion } from "./provider.js";
 import { contextUsageSummary } from "./context-usage-data.js";
@@ -71,16 +71,6 @@ function ContextNumber({
     </span>
   );
 }
-interface Flight {
-  id: string;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  color: string;
-  delay: number;
-}
-
 /** Cue-inspired disclosure, using actual request categories instead of demo data. */
 export function AgentContextWindow({
   context,
@@ -94,11 +84,6 @@ export function AgentContextWindow({
   const composition = contextUsageComposition(context, locale);
   const percent = composition?.percent ?? data.percent;
   const [expanded, setExpanded] = useState(false);
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const root = useRef<HTMLDivElement>(null);
-  const bars = useRef<Record<string, HTMLSpanElement | null>>({});
-  const dots = useRef<Record<string, HTMLSpanElement | null>>({});
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduced = useUiReducedMotion();
   const detailId = useId();
   const warning = data.budget > 0 && data.percent >= 85;
@@ -148,45 +133,14 @@ export function AgentContextWindow({
       }))
     : parts;
   const denominator = Math.max(data.total, data.budget, 1);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const toggle = () => {
-    clearTimeout(timer.current);
-    if (!reduced && root.current) {
-      const rect = root.current.getBoundingClientRect();
-      const next: Flight[] = [];
-      for (const [index, part] of parts.entries()) {
-        const bar = bars.current[part.id]?.getBoundingClientRect();
-        const dot = dots.current[part.id]?.getBoundingClientRect();
-        if (!bar || !dot || !bar.width) continue;
-        const source = expanded ? dot : bar,
-          target = expanded ? bar : dot;
-        next.push({
-          id: part.id,
-          color: part.color,
-          delay: index * 55,
-          x0: source.left + source.width / 2 - rect.left,
-          y0: source.top + source.height / 2 - rect.top,
-          x1: target.left + target.width / 2 - rect.left,
-          y1: target.top + target.height / 2 - rect.top + (expanded ? 0 : 4),
-        });
-      }
-      setFlights(next);
-      timer.current = setTimeout(
-        () => setFlights([]),
-        520 + Math.max(0, parts.length - 1) * 55,
-      );
-    } else setFlights([]);
-    setExpanded(!expanded);
-  };
+  const toggle = () => setExpanded((value) => !value);
   return (
     <div
-      ref={root}
       className={cx(
         "mu-context-window",
         expanded && "is-expanded",
         warning && "is-warning",
         compacting && "is-compacting",
-        flights.length > 0 && "is-flying",
         reduced && "is-reduced",
         className,
       )}
@@ -248,9 +202,6 @@ export function AgentContextWindow({
           {parts.map((part) => (
             <span
               key={part.id}
-              ref={(node) => {
-                bars.current[part.id] = node;
-              }}
               className={`mu-context-segment mu-context-part-${part.id}`}
               style={{
                 flexGrow: part.value / denominator,
@@ -279,9 +230,6 @@ export function AgentContextWindow({
           {composition.groups.map((group) => (
             <li key={group.id}>
               <span
-                ref={(node) => {
-                  dots.current[group.id] = node;
-                }}
                 className="mu-context-dot"
                 style={{ background: `var(--mu-context-source-${group.id})` }}
                 aria-hidden="true"
@@ -296,17 +244,14 @@ export function AgentContextWindow({
           ))}
         </ul>
       )}
-      <div className="mu-context-source-caption">
-        {composition
-          ? t(
-              "分类为估算，占比以有效预算为分母",
-              "Estimated categories, percentages of the input budget",
-            )
-          : t(
-              "此请求未记录来源明细",
-              "Source breakdown unavailable for this request",
-            )}
-      </div>
+      {!composition && (
+        <div className="mu-context-source-caption">
+          {t(
+            "此请求未记录来源明细",
+            "Source breakdown unavailable for this request",
+          )}
+        </div>
+      )}
       <div
         className="mu-context-details"
         id={detailId}
@@ -314,17 +259,18 @@ export function AgentContextWindow({
         aria-hidden={!expanded}
       >
         <div>
+          {composition && (
+            <div className="mu-context-source-caption">
+              {t(
+                "分类为估算，占比以有效预算为分母",
+                "Estimated categories, percentages of the input budget",
+              )}
+            </div>
+          )}
           <ul className="mu-context-list">
-            {detailParts.map((part, index) => (
-              <li
-                key={part.id}
-                className="mu-context-row"
-                style={{ "--row-delay": `${index * 55}ms` } as CSSProperties}
-              >
+            {detailParts.map((part) => (
+              <li key={part.id} className="mu-context-row">
                 <span
-                  ref={(node) => {
-                    if (!composition) dots.current[part.id] = node;
-                  }}
                   className="mu-context-dot"
                   style={{ background: part.color }}
                   aria-hidden="true"
@@ -363,53 +309,47 @@ export function AgentContextWindow({
           </p>
         </div>
       </div>
-      <div className="mu-context-footer">
-        <span>
-          {data.budget <= 0 ? (
-            t("未提供预算", "Budget unavailable")
-          ) : (
-            <>
-              <ContextNumber value={data.overBudget || data.remaining} />
-              <span>
-                {data.overBudget
-                  ? t(" 超出预算", " over budget")
-                  : t(" 剩余", " left")}
-              </span>
-            </>
-          )}
-        </span>
-        <span className="mu-context-status" role="status">
-          {compacting ? (
-            <>
-              <LoaderCircle size={12} aria-hidden="true" />
-              {t("正在压缩上下文…", "Compacting context…")}
-            </>
-          ) : warning ? (
-            t("接近预算上限", "Near budget limit")
-          ) : data.estimated ? (
-            t("估算用量", "Estimated usage")
-          ) : (
-            t("模型返回用量", "Provider usage")
-          )}
-        </span>
+      <div
+        className={cx(
+          "mu-context-footer-reveal",
+          (expanded || warning || compacting) && "is-visible",
+        )}
+        inert={!(expanded || warning || compacting)}
+        aria-hidden={!(expanded || warning || compacting)}
+      >
+        <div className="mu-context-footer-clip">
+          <div className="mu-context-footer">
+            <span>
+              {data.budget <= 0 ? (
+                t("未提供预算", "Budget unavailable")
+              ) : (
+                <>
+                  <ContextNumber value={data.overBudget || data.remaining} />
+                  <span>
+                    {data.overBudget
+                      ? t(" 超出预算", " over budget")
+                      : t(" 剩余", " left")}
+                  </span>
+                </>
+              )}
+            </span>
+            <span className="mu-context-status" role="status">
+              {compacting ? (
+                <>
+                  <LoaderCircle size={12} aria-hidden="true" />
+                  {t("正在压缩上下文…", "Compacting context…")}
+                </>
+              ) : warning ? (
+                t("接近预算上限", "Near budget limit")
+              ) : data.estimated ? (
+                t("估算用量", "Estimated usage")
+              ) : (
+                t("模型返回用量", "Provider usage")
+              )}
+            </span>
+          </div>
+        </div>
       </div>
-      {flights.map((flight) => (
-        <i
-          key={`${flight.id}-${expanded}`}
-          className="mu-context-flight"
-          aria-hidden="true"
-          style={
-            {
-              background: flight.color,
-              "--x0": `${flight.x0}px`,
-              "--y0": `${flight.y0}px`,
-              "--x1": `${flight.x1}px`,
-              "--y1": `${flight.y1}px`,
-              "--flight-delay": `${flight.delay}ms`,
-            } as CSSProperties
-          }
-        />
-      ))}
     </div>
   );
 }

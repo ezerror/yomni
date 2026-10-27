@@ -54,6 +54,23 @@
   border-radius: 16px;
   box-shadow: 0 12px 36px light-dark(#0000001f, #00000052);
 }
+.mu-context-popover {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.mu-context-popover[data-state="open"] {
+  opacity: 1;
+}
+.mu-context-popover[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 100ms;
+}
+@starting-style {
+  .mu-context-popover[data-state="open"] {
+    opacity: 0;
+  }
+}
 .mu-context-window {
   --mu-context-source-system: light-dark(#6554cf, #9d8df4);
   --mu-context-source-tools: light-dark(#198967, #57c59d);
@@ -204,16 +221,19 @@
 .is-warning .mu-context-limit {
   color: var(--mu-context-warning);
 }
-.mu-context-details {
+.mu-context-details,
+.mu-context-footer-reveal {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.mu-context-details > div {
+.mu-context-details > div,
+.mu-context-footer-clip {
   overflow: hidden;
   min-height: 0;
 }
-.is-expanded .mu-context-details {
+.is-expanded .mu-context-details,
+.mu-context-footer-reveal.is-visible {
   grid-template-rows: 1fr;
 }
 .mu-context-list {
@@ -236,7 +256,6 @@
 .is-expanded .mu-context-row {
   opacity: 1;
   transform: none;
-  transition-delay: var(--row-delay, 0ms);
 }
 .mu-context-row + .mu-context-row {
   border-top: 1px solid var(--mu-line);
@@ -245,9 +264,6 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-}
-.is-flying .mu-context-dot {
-  opacity: 0;
 }
 .mu-context-label {
   display: flex;
@@ -343,31 +359,6 @@
 .mu-context-bar-wrap::after {
   display: none;
 }
-.mu-context-window:not(.is-expanded)
-  .mu-context-summary
-  + .mu-context-source-caption,
-.mu-context-window:not(.is-expanded):not(.is-warning):not(.is-compacting)
-  .mu-context-footer {
-  display: none;
-}
-.mu-context-flight {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px;
-  border-radius: 50%;
-  pointer-events: none;
-  transform: translate(var(--x0), var(--y0)) scale(0.7);
-  animation: mu-context-flight 0.5s cubic-bezier(0.3, 0.7, 0.2, 1)
-    var(--flight-delay) both;
-}
-@keyframes mu-context-flight {
-  to {
-    transform: translate(var(--x1), var(--y1)) scale(1);
-  }
-}
 .mu-context-spinner,
 .is-compacting .mu-context-status svg {
   animation: mu-context-spin 1s linear infinite;
@@ -406,6 +397,7 @@
   animation: none !important;
   transition: none !important;
 }
+.mu-context-popover.is-reduced,
 .mu-context-trigger.is-reduced * {
   animation: none !important;
   transition: none !important;
@@ -413,7 +405,8 @@
 @media (prefers-reduced-motion: reduce) {
   .mu-context-window *,
   .mu-context-window *::after,
-  .mu-context-trigger * {
+  .mu-context-trigger *,
+  .mu-context-popover {
     animation: none !important;
     transition: none !important;
   }

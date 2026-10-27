@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { _electron, expect } from "@playwright/test";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+
+const repository = resolve(import.meta.dirname, "../../../..");
+const artifacts = join(repository, "apps/desktop/artifacts/context-animation");
+await mkdir(artifacts, { recursive: true });
+const temporary = await mkdtemp(join(artifacts, "run-"));
+await build({
+  stdin: {
+    resolveDir: repository,
+    loader: "tsx",
+    contents: `
+import React,{useState}from'react';import{createRoot}from'react-dom/client';
+import{UiProvider}from'./packages/ui/src/provider';
+import{AgentContextUsage}from'./packages/ui/src/agent-context-usage';
+import './packages/ui/src/agent-context-usage.css';
+const context={inputTokens:50000,inputBudget:200000,usage:{inputTokens:50000,outputTokens:2000},breakdown:{estimatedTokens:50000,parts:['system','project','tools','agents','user','assistant','tool-results','injected','mcp','skills'].map(category=>({category,tokens:5000}))}};
+function App(){const[theme,setTheme]=useState('light'),[reduced,setReduced]=useState(false),[fallback,setFallback]=useState(false);window.configure=(theme,reduced,fallback)=>{setTheme(theme);setReduced(reduced);setFallback(fallback)};return <UiProvider theme={theme} motion={reduced?'reduced':'system'}><div style={{position:'fixed',bottom:24,right:24}}><AgentContextUsage context={fallback?{...context,breakdown:undefined}:context} locale="zh" model="test"/></div></UiProvider>};createRoot(document.getElementById('app')).render(<App/>);`,
+  },
+  bundle: true,
+  format: "esm",
+  jsx: "automatic",
+  define: { "process.env.NODE_ENV": '"production"' },
+  outfile: join(temporary, "fixture.js"),
+});
+await writeFile(
+  join(temporary, "index.html"),
+  '<meta charset="utf-8"><style>:root{--mu-font:Arial;--mu-page:white;--mu-ink:#222;--mu-line:#ddd;--mu-muted:#888;--mu-soft:#eee;--mu-code-font:monospace;color-scheme:light}body{margin:0}</style><link rel="stylesheet" href="fixture.css"><div id="app"></div><script type="module" src="fixture.js"></script>',
+);
+await writeFile(
+  join(temporary, "main.cjs"),
+  `const{app,BrowserWindow}=require('electron');app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:900,height:1000,webPreferences:{offscreen:true,backgroundThrottling:false}});w.webContents.setFrameRate(60);w.loadFile(${JSON.stringify(join(temporary, "index.html"))})});`,
+);
+const require = createRequire(import.meta.url);
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await _electron.launch({
+  executablePath: require("electron"),
+  args: [join(temporary, "main.cjs")],
+  env,
+});
+try {
+  const page = await app.firstWindow();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const reports = [];
+  for (const [theme, width, fallback] of [
+    ["light", 900, false],
+    ["dark", 390, false],
+    ["light", 900, true],
+  ]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.evaluate(
+      ([theme, fallback]) => window.configure(theme, false, fallback),
+      [theme, fallback],
+    );
+    await page.getByRole("button", { name: "上下文占用", exact: true }).click();
+    const card = page.locator(".mu-context-window");
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(550);
+    const report = await page.evaluate(async () => {
+      const card = document.querySelector(".mu-context-window"),
+        head = card.querySelector(".mu-context-head");
+      const dots = [...card.querySelectorAll(".mu-context-dot")];
+      const point = () => {
+        const r = card.getBoundingClientRect();
+        const d = dots[0].getBoundingClientRect();
+        return { height: r.height, top: r.top, dotY: d.y + d.height / 2 };
+      };
+      const flips = [],
+        frames = [];
+      async function flip() {
+        const before = point();
+        head.click();
+        await Promise.resolve();
+        flips.push({ before, after: point() });
+      }
+      async function capture(ms) {
+        const start = performance.now();
+        await new Promise((done) => {
+          function tick(now) {
+            frames.push({ t: now, ...point() });
+            if (now - start < ms) requestAnimationFrame(tick);
+            else done();
+          }
+          requestAnimationFrame(tick);
+        });
+      }
+      await flip();
+      await capture(600);
+      const expanded = point();
+      await flip();
+      await capture(600);
+      const collapsed = point();
+      const rapidRecording = capture(1100);
+      for (let i = 0; i < 12; i++) {
+        await flip();
+        await new Promise((resolve) => setTimeout(resolve, 32));
+      }
+      await rapidRecording;
+      return {
+        flips,
+        frames,
+        expanded,
+        collapsed,
+        final: point(),
+        expandedState: head.getAttribute("aria-expanded"),
+        sameDots: dots.every((d) => d.isConnected),
+        hiddenDots: dots.filter((d) => getComputedStyle(d).opacity === "0")
+          .length,
+        flights: card.querySelectorAll(".mu-context-flight").length,
+      };
+    });
+    for (const flip of report.flips) {
+      assert.ok(
+        Math.abs(flip.after.height - flip.before.height) < 1,
+        JSON.stringify(flip),
+      );
+      assert.ok(
+        Math.abs(flip.after.dotY - flip.before.dotY) < 1,
+        JSON.stringify(flip),
+      );
+    }
+    assert.ok(report.expanded.height > report.collapsed.height + 80);
+    assert.equal(report.expandedState, "false");
+    assert.ok(Math.abs(report.final.height - report.collapsed.height) < 1);
+    assert.equal(report.sameDots, true);
+    assert.equal(report.hiddenDots, 0);
+    assert.equal(report.flights, 0);
+    reports.push({ theme, width, fallback, ...report });
+    await page.screenshot({
+      path: join(temporary, `${theme}-${width}-${fallback}.png`),
+    });
+    await page.keyboard.press("Escape");
+    await expect(card).not.toBeAttached();
+  }
+  await page.evaluate(() => window.configure("light", true, false));
+  await page.getByRole("button", { name: "上下文占用", exact: true }).click();
+  const card = page.locator(".mu-context-window");
+  await expect(card).toHaveClass(/is-reduced/);
+  await card.locator(".mu-context-head").click();
+  assert.equal(
+    await card
+      .locator(".mu-context-details")
+      .evaluate((e) => getComputedStyle(e).transitionDuration),
+    "0s",
+  );
+  assert.equal(
+    await page
+      .locator(".mu-context-popover")
+      .evaluate((e) => getComputedStyle(e).animationName),
+    "none",
+  );
+  await page.evaluate(() => window.configure("light", false, false));
+  await expect(card).not.toHaveClass(/is-reduced/);
+  const popupReversals = await page.evaluate(async () => {
+    const trigger = document.querySelector(".mu-context-trigger");
+    const changes = [];
+    for (let i = 0; i < 12; i++) {
+      const previous = document.querySelector(".mu-context-popover");
+      const before = previous ? Number(getComputedStyle(previous).opacity) : 0;
+      trigger.click();
+      await Promise.resolve();
+      const popup = document.querySelector(".mu-context-popover");
+      changes.push({
+        before,
+        after: popup ? Number(getComputedStyle(popup).opacity) : 0,
+        same: popup === previous,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 32));
+    }
+    return changes;
+  });
+  for (const change of popupReversals) {
+    // Re-mounting after a fully transparent exit has no visible discontinuity.
+    assert.ok(change.same || change.before < 0.001, JSON.stringify(change));
+    assert.ok(
+      Math.abs(change.after - change.before) < 0.05,
+      JSON.stringify(change),
+    );
+  }
+  await page.keyboard.press("Escape");
+  await expect(card).not.toBeAttached();
+  assert.deepEqual(errors, []);
+  await writeFile(
+    join(temporary, "frames.json"),
+    JSON.stringify(reports, null, 2),
+  );
+  console.log(
+    "PASS: no immediate layout/dot jumps, stable real dots, 12 rapid reversals, light/dark, narrow screen, fallback, reduced motion. " +
+      temporary,
+  );
+} finally {
+  await app.close();
+}
