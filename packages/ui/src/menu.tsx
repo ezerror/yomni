@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   useLayoutEffect,
+  useEffect,
   useRef,
   useState,
   type ComponentType,
@@ -17,6 +18,43 @@ import { Check, ChevronRight, MoreHorizontal } from "./icons.js";
 import { useIsPresent } from "motion/react";
 import { PopoverMorph } from "./popover-morph.js";
 import { cx } from "./provider.js";
+
+const MENU_OPEN_DELAY = 220;
+const MENU_SAFE_LIMIT = 1200;
+const MENU_SAFE_CHECK = 80;
+type Point = { x: number; y: number };
+function inTriangle(p: Point, a: Point, b: Point, c: Point): boolean {
+  const cross = (p1: Point, p2: Point, p3: Point) =>
+    (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  const values = [cross(p, a, b), cross(p, b, c), cross(p, c, a)];
+  return !(
+    values.some((value) => value < 0) && values.some((value) => value > 0)
+  );
+}
+
+function menuNavigation(event: React.KeyboardEvent<HTMLDivElement>) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const target = event.target as HTMLElement;
+  if (target.getAttribute("role") !== "menuitem") return;
+  const menu = target.closest('[role="menu"]');
+  if (!menu || menu !== event.currentTarget) return;
+  const buttons = Array.from(
+    menu.querySelectorAll<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)',
+    ),
+  ).filter((button) => button.closest('[role="menu"]') === menu);
+  if (!buttons.length) return;
+  const index = buttons.indexOf(target as HTMLButtonElement);
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? buttons.length - 1
+        : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+          buttons.length;
+  event.preventDefault();
+  buttons[next]?.focus();
+}
 
 export const MenuSurface = forwardRef<
   HTMLDivElement,
@@ -128,6 +166,7 @@ export function MenuPanel({
       aria-hidden={!present || undefined}
       role={present ? "menu" : undefined}
       aria-label={label}
+      onKeyDown={menuNavigation}
     >
       <MenuIconColumn.Provider value={icons}>
         {children}
@@ -203,11 +242,13 @@ function Submenu({
   children,
   scrollable = true,
   width,
+  onEnter,
 }: {
   label: string;
   children: ReactNode;
   scrollable?: boolean;
   width?: number;
+  onEnter?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const icons = useMenuIcons(ref, children);
@@ -254,6 +295,8 @@ function Submenu({
       className="mu-menu-submenu"
       role="menu"
       aria-label={label}
+      onKeyDown={menuNavigation}
+      onPointerEnter={onEnter}
       style={
         {
           "--mu-menu-icon-display": icons ? "inline-flex" : "none",
@@ -291,13 +334,75 @@ export function MenuItems({
   const [submenu, setSubmenu] = useState<string | null>(null);
   const entries = useRef(new Map<string, HTMLDivElement>());
   const [keyboardOpen, setKeyboardOpen] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const pointer = useRef<Point | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY };
+    };
+    window.addEventListener("pointermove", move);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      cancel();
+    };
+  }, []);
+  const hover = (item: MenuItem, apex: Point | null, current: Point) => {
+    cancel();
+    if (item.disabled) return;
+    const started = Date.now();
+    const protectedPath = () => {
+      const parent = submenu ? entries.current.get(submenu) : undefined;
+      const child = parent?.querySelector<HTMLElement>(
+        ":scope > .mu-menu-submenu",
+      );
+      if (!parent || !child || !apex) return false;
+      const bounds = parent.getBoundingClientRect(),
+        childBounds = child.getBoundingClientRect();
+      const point = pointer.current ?? current;
+      const right = childBounds.left >= bounds.left + bounds.width / 2;
+      const edge = right ? childBounds.left : childBounds.right;
+      const zoneWidth = Math.min(90, Math.max(56, bounds.width * 0.43));
+      return (
+        (right
+          ? point.x >= bounds.right - zoneWidth
+          : point.x <= bounds.left + zoneWidth) &&
+        inTriangle(
+          point,
+          apex,
+          { x: edge, y: childBounds.top },
+          { x: edge, y: childBounds.bottom },
+        )
+      );
+    };
+    const check = () => {
+      if (protectedPath() && Date.now() - started < MENU_SAFE_LIMIT) {
+        timer.current = setTimeout(check, MENU_SAFE_CHECK);
+      } else {
+        setHovered(item.label);
+        setKeyboardOpen(null);
+        setSubmenu(item.children ? item.label : null);
+        timer.current = null;
+      }
+    };
+    if (!protectedPath()) setHovered(item.label);
+    timer.current = setTimeout(check, MENU_OPEN_DELAY);
+  };
   useLayoutEffect(() => {
-    if (autoFocus)
-      entries.current
-        .values()
-        .next()
-        .value?.querySelector<HTMLButtonElement>("button")
+    if (!autoFocus) return;
+    const frame = requestAnimationFrame(() => {
+      Array.from(entries.current.values())
+        .find((entry) =>
+          entry.querySelector<HTMLButtonElement>("button:not(:disabled)"),
+        )
+        ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
         ?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [autoFocus]);
   return (
     <MenuIconColumn.Provider
@@ -311,7 +416,17 @@ export function MenuItems({
             else entries.current.delete(item.label);
           }}
           key={`${item.label}-${index}`}
-          onMouseEnter={() => setSubmenu(item.children ? item.label : null)}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "touch") return;
+            hover(item, pointer.current, {
+              x: event.clientX,
+              y: event.clientY,
+            });
+          }}
+          onPointerLeave={() => {
+            cancel();
+            setHovered(null);
+          }}
         >
           {item.separatorBefore && (
             <div className="mu-menu-separator" role="separator" />
@@ -323,22 +438,29 @@ export function MenuItems({
             aria-expanded={item.children ? submenu === item.label : undefined}
             disabled={item.disabled}
             className={cx("mu-menu-item", item.danger && "mu-menu-item-danger")}
+            data-menu-managed="true"
+            data-menu-hovered={hovered === item.label || undefined}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" && item.children) {
+                cancel();
                 event.preventDefault();
                 setSubmenu(item.label);
                 setKeyboardOpen(item.label);
               }
               if (event.key === "ArrowLeft") {
                 event.preventDefault();
+                event.stopPropagation();
+                cancel();
                 setSubmenu(null);
                 onBack?.();
               }
             }}
-            onClick={() => {
-              if (item.children)
+            onClick={(event) => {
+              cancel();
+              if (item.children) {
+                setKeyboardOpen(event.detail === 0 ? item.label : null);
                 setSubmenu(submenu === item.label ? null : item.label);
-              else {
+              } else {
                 close();
                 item.onSelect?.();
               }
@@ -356,6 +478,7 @@ export function MenuItems({
             <Submenu
               label={item.label}
               width={item.submenuWidth}
+              onEnter={cancel}
               scrollable={!item.children.some((child) => child.children)}
             >
               <MenuItems
@@ -401,6 +524,7 @@ export function Menu({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [keyboardTrigger, setKeyboardTrigger] = useState(false);
   const [origin, setOrigin] = useState<"context" | "dropdown">("dropdown");
   const [anchor, setAnchor] = useState<
     HTMLElement | { x: number; y: number } | null
@@ -412,9 +536,15 @@ export function Menu({
   return (
     <div
       className={cx("mu-menu-host", className)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open && origin === "dropdown") {
+          requestAnimationFrame(() => trigger.current?.focus());
+        }
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
         setOrigin("context");
+        setKeyboardTrigger(false);
         setAnchor({ x: event.clientX, y: event.clientY });
         changeOpen(true);
       }}
@@ -430,6 +560,7 @@ export function Menu({
         onClick={(event) => {
           event.stopPropagation();
           setOrigin("dropdown");
+          setKeyboardTrigger(event.detail === 0);
           setAnchor(trigger.current);
           changeOpen(!open);
         }}
@@ -448,7 +579,11 @@ export function Menu({
           {typeof header === "function"
             ? header(() => changeOpen(false))
             : header}
-          <MenuItems items={items} close={() => changeOpen(false)} />
+          <MenuItems
+            items={items}
+            close={() => changeOpen(false)}
+            autoFocus={keyboardTrigger}
+          />
         </MenuPanel>
       </PopoverMorph>
     </div>
