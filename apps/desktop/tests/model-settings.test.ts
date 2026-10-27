@@ -85,6 +85,7 @@ describe("model settings boundaries", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(document)))
+      .mockResolvedValueOnce(new Response("{}"))
       .mockResolvedValueOnce(new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     const updated = await service.refresh();

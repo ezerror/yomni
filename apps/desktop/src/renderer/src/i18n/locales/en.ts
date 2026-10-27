@@ -1,7 +1,8 @@
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> = {
-  "conversation.refreshFailed": "Conversation refresh failed. Displayed content is retained. Please retry.",
+  "conversation.refreshFailed":
+    "Conversation refresh failed. Displayed content is retained. Please retry.",
   "conversation.retryRefresh": "Reload conversations",
   "conversations.pinScope": "Pin scope",
   "conversations.pinProject": "Pin in project",
@@ -629,6 +630,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "model.reasoning.medium": "Medium",
   "model.reasoning.high": "High",
   "model.reasoning.xhigh": "Extra high",
+  "model.reasoning.max": "Maximum",
+  "model.reasoning.default": "Model default",
 
   "settings.profileName": "Profile name",
   "settings.protocol": "API protocol",

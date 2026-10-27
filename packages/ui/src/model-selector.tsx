@@ -17,6 +17,7 @@ export interface ChatModelOption {
   label: string;
   provider: string;
   icon?: ReactNode;
+  badges?: ReactNode;
   disabled?: boolean;
 }
 export interface ModelSelectorProps {
@@ -226,6 +227,7 @@ export function ModelSelector({
                           <span>
                             {item.label} · {item.provider}
                           </span>
+                          {item.badges}
                           {value === item.id && <Check size={14} />}
                         </button>
                       ))

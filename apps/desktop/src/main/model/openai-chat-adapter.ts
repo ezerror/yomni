@@ -25,6 +25,8 @@ export interface OpenAiChatAdapterOptions {
   readonly headers?: Readonly<Record<string, string>>;
   readonly model: string;
   readonly reasoningEffort: ReasoningEffort;
+  readonly reasoningSupported?: boolean | undefined;
+  readonly supportsReasoningToggle?: boolean | undefined;
 }
 
 export class OpenAiChatAdapter implements ModelAdapter {
@@ -65,7 +67,7 @@ export class OpenAiChatAdapter implements ModelAdapter {
               ? { max_tokens: this.options.maxOutputTokens }
               : {}),
             messages,
-            ...(deepSeek
+            ...(deepSeek && this.options.reasoningSupported !== false
               ? {
                   thinking: {
                     type:
@@ -89,8 +91,13 @@ export class OpenAiChatAdapter implements ModelAdapter {
               : {}),
             stream: true,
             stream_options: { include_usage: true },
-            ...(this.options.reasoningEffort === "none"
-              ? {}
+            ...(this.options.reasoningEffort === "none" ||
+            this.options.reasoningEffort === "default"
+              ? this.options.reasoningEffort === "none" &&
+                this.options.supportsReasoningToggle &&
+                !deepSeek
+                ? { reasoning_effort: "none" }
+                : {}
               : { reasoning_effort: this.options.reasoningEffort }),
           }),
           signal: request.signal,

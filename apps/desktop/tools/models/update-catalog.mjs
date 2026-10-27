@@ -12,10 +12,10 @@ const parser = await transform(
   ),
   { loader: "ts", format: "esm" },
 );
-const { parseModelCatalog } = await import(
+const { parseModelCatalog, MODEL_CATALOG_URL } = await import(
   `data:text/javascript;base64,${Buffer.from(parser.code).toString("base64")}`
 );
-const source = "https://models.dev/api.json";
+const source = MODEL_CATALOG_URL;
 const response = await fetch(source, { signal: AbortSignal.timeout(30_000) });
 if (!response.ok)
   throw new Error(`Catalog refresh failed: HTTP ${response.status}`);
@@ -26,8 +26,11 @@ const temporary = `${output}.${process.pid}.tmp`;
 try {
   await writeFile(
     temporary,
-    JSON.stringify({ source, updatedAt: new Date().toISOString(), models }) +
-      "\n",
+    JSON.stringify(
+      { source, updatedAt: new Date().toISOString(), models },
+      null,
+      2,
+    ) + "\n",
     { flag: "wx" },
   );
   await rename(temporary, output);

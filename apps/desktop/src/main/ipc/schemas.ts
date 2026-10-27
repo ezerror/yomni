@@ -37,6 +37,8 @@ export const startRunSchema = z.object({
       "medium",
       "high",
       "xhigh",
+      "max",
+      "default",
     ]),
   }),
 });

@@ -71,6 +71,8 @@ const requestSchema = z
           "medium",
           "high",
           "xhigh",
+          "max",
+          "default",
         ]),
         cliReasoning: id.optional(),
       })

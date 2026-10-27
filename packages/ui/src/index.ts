@@ -73,3 +73,5 @@ export {
 } from "./tasks.js";
 
 export * from "./agent-identity.js";
+
+export * from "./model-capabilities.js";

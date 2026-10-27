@@ -13,7 +13,9 @@ export type ReasoningEffort =
   | "low"
   | "medium"
   | "high"
-  | "xhigh";
+  | "xhigh"
+  | "max"
+  | "default";
 
 export interface ModelRuntimeBudget {
   /** Explicit provider-documented combined input/output window; never inferred from ID. */
@@ -24,6 +26,10 @@ export interface ModelRuntimeBudget {
 }
 
 export interface ModelProfile {
+  /** Resolved catalog facts; never persisted as user overrides. */
+  readonly modelCatalog?: Readonly<
+    Record<string, import("./model-configuration").CatalogModel>
+  >;
   readonly connection?: import("./model-configuration").ModelConnection;
   readonly providerId?: string;
   readonly modelConfigurations?: Readonly<

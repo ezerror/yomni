@@ -35,8 +35,8 @@ const reasoningEfforts = (
     ? [
         "none",
         ...levels(model).filter(
-          (level): level is Exclude<ReasoningEffort, "none"> =>
-            level !== "off" && level !== "max",
+          (level): level is Exclude<ReasoningEffort, "none" | "default"> =>
+            level !== "off",
         ),
       ]
     : ["none"];
@@ -95,16 +95,18 @@ export class AccountService {
       const pi = await import("@earendil-works/pi-ai");
       this.thinkingLevels = pi.getSupportedThinkingLevels;
       if (!this.createModels) {
-        const { builtinModels } =
-          await import("@earendil-works/pi-ai/providers/all");
+        const { builtinModels } = await import(
+          "@earendil-works/pi-ai/providers/all"
+        );
         this.createModels = (credentials) =>
           builtinModels({
             credentials,
             modelsStore: new pi.InMemoryModelsStore(),
           });
       }
-      const { registerBunOAuthFlows } =
-        await import("@earendil-works/pi-ai/bun-oauth");
+      const { registerBunOAuthFlows } = await import(
+        "@earendil-works/pi-ai/bun-oauth"
+      );
       registerBunOAuthFlows();
       this.catalog = this.createModels(emptyCredentials);
       this.login = new AccountLogin(
@@ -157,6 +159,7 @@ export class AccountService {
     return Promise.all(accounts.map((account) => this.profileFor(account)));
   }
   private async profileFor(account: VendorAccount): Promise<ModelProfile> {
+    const catalog = await this.modelCatalog?.list();
     const models = await Promise.all(
       account.models.map((model) => this.decorate(account.vendorId, model)),
     );
@@ -165,6 +168,20 @@ export class AccountService {
     );
     const first = models.find((model) => model.id === selected[0]);
     return {
+      ...(catalog
+        ? {
+            modelCatalog: Object.fromEntries(
+              models.flatMap((model) => {
+                const entry = accountCatalogEntry(
+                  catalog.models,
+                  account.vendorId,
+                  model.id,
+                );
+                return entry ? [[model.id, entry]] : [];
+              }),
+            ),
+          }
+        : {}),
       id: account.id,
       name: account.label,
       providerId: account.vendorId,

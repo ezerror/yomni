@@ -1189,6 +1189,8 @@ export class UiRegistry {
               "medium",
               "high",
               "xhigh",
+              "max",
+              "default",
             ]),
             cliReasoning: z.string().max(200).optional(),
           })

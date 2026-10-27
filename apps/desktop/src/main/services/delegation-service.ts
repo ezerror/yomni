@@ -416,9 +416,16 @@ export class DelegationService {
       !selection.profileId.trim() ||
       typeof selection.model !== "string" ||
       !selection.model.trim() ||
-      !["none", "minimal", "low", "medium", "high", "xhigh"].includes(
-        selection.reasoningEffort,
-      )
+      ![
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default",
+      ].includes(selection.reasoningEffort)
     )
       throw new Error("Invalid subagent model selection");
     const profile = await this.models.resolve(selection.profileId);

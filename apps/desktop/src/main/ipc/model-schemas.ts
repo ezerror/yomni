@@ -2,7 +2,16 @@ import { z } from "zod";
 const idSchema = z.string().uuid();
 
 const headers = z.record(z.string().max(100), z.string().max(2000)).optional();
-const efforts = z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]);
+const efforts = z.enum([
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "default",
+]);
 export const saveModelProfileSchema = z.object({
   providerId: z.string().max(100).optional(),
   headers,
@@ -13,7 +22,7 @@ export const saveModelProfileSchema = z.object({
         .object({
           alias: z.string().trim().max(100).optional(),
           supportsImages: z.boolean().optional(),
-          reasoningEfforts: z.array(efforts).min(1).max(6).optional(),
+          reasoningEfforts: z.array(efforts).min(1).max(8).optional(),
           defaultReasoningEffort: efforts.optional(),
         })
         .strict(),

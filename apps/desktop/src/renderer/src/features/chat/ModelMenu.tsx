@@ -2,6 +2,7 @@ import {
   modelLabel,
   modelEfforts,
   modelDefaultEffort,
+  modelInputModalities,
 } from "@anypal/model-catalog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import type {
   ModelProfile,
   ModelSelection,
 } from "@anypal/contracts";
-import { ModelSelector } from "@anypal/ui";
+import { ModelSelector, ModelCapabilities } from "@anypal/ui";
 import { ModelBrandIcon } from "../../components/ModelBrandIcon";
 
 interface Props {
@@ -39,6 +40,7 @@ export function ModelMenu({
     nativeCache[`${selection.profileId}/${selection.model}`] ??
     profile?.modelConfigurations?.[selection.model]?.cliReasoningOptions ??
     [];
+  const efforts = modelEfforts(profile, selection.model);
   const reasoningOptions = isCli
     ? [
         { value: "", label: t("connections.followCli") },
@@ -47,10 +49,12 @@ export function ModelMenu({
           label: option.label,
         })),
       ]
-    : modelEfforts(profile, selection.model).map((id) => ({
-        value: id,
-        label: t(`model.reasoning.${id}`),
-      }));
+    : (efforts.length === 1 && efforts[0] === "none" ? [] : efforts).map(
+        (id) => ({
+          value: id,
+          label: t(`model.reasoning.${id}`),
+        }),
+      );
   const models = profiles
     .filter((item) => item.enabled)
     .flatMap((item) =>
@@ -59,6 +63,26 @@ export function ModelMenu({
         label: modelLabel(item, model),
         provider: item.name,
         icon: <ModelBrandIcon model={model} size={16} />,
+        badges:
+          item.connection?.kind === "agent" ? undefined : (
+            <ModelCapabilities
+              input={modelInputModalities(
+                item.modelCatalog?.[model],
+                item.modelConfigurations?.[model]?.supportsImages,
+              )}
+              reasoning={
+                item.modelCatalog?.[model]?.reasoning ??
+                item.modelConfigurations?.[model]?.reasoningEfforts?.some(
+                  (e) => e !== "none",
+                )
+              }
+              tools={item.modelCatalog?.[model]?.tools}
+              contextWindow={
+                item.modelBudgets?.[model]?.contextWindowTokens ??
+                item.modelCatalog?.[model]?.contextWindow
+              }
+            />
+          ),
         profile: item,
         model,
       })),

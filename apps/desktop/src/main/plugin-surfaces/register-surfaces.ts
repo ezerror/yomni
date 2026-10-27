@@ -106,12 +106,15 @@ export function registerSurfaces(service: SurfaceService): void {
   handle("pal.service.call", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    const value = z.object({
-      alias: z.string().min(1).max(120),
-      method: z.string().min(1).max(120),
-      input: z.unknown(),
-      epoch: z.number().int().nonnegative(),
-    }).strict().parse(raw);
+    const value = z
+      .object({
+        alias: z.string().min(1).max(120),
+        method: z.string().min(1).max(120),
+        input: z.unknown(),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
     return service.serviceCall(event.sender, value, value.epoch);
   });
   handle("pal.command.isAvailable", (event, raw: unknown) => {
@@ -214,7 +217,16 @@ export function registerSurfaces(service: SurfaceService): void {
         hidden: z.boolean().optional(),
         modelId: z.string().min(1).max(300).optional(),
         reasoningEffort: z
-          .enum(["none", "minimal", "low", "medium", "high", "xhigh"])
+          .enum([
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "default",
+          ])
           .optional(),
         workspacePath: z.string().min(1).max(4096).optional(),
         workspaceGuard: z.enum(["ask", "allow"]).optional(),

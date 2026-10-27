@@ -12,6 +12,9 @@ export interface CatalogModel {
   readonly input: readonly string[];
   readonly output: readonly string[];
   readonly reasoning?: boolean;
+  readonly reasoningEfforts?: readonly import("./models").ReasoningEffort[];
+  readonly defaultReasoningEffort?: import("./models").ReasoningEffort;
+  readonly supportsReasoningToggle?: boolean;
   readonly tools?: boolean;
 }
 

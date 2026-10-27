@@ -126,7 +126,9 @@ export class AccountModelAdapter implements ModelAdapter {
     for await (const event of this.models.streamSimple(this.model, context, {
       signal: request.signal,
       sessionId: request.sessionId,
-      ...(this.reasoning === "none" ? {} : { reasoning: this.reasoning }),
+      ...(this.reasoning === "default" || this.reasoning === "none"
+        ? {}
+        : { reasoning: this.reasoning }),
     })) {
       request.signal.throwIfAborted();
       if (event.type === "text_delta")

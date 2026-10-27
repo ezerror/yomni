@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { ModelCard, ModelCardSection } from "@anypal/ui";
+import { ModelCard, ModelCardSection, ModelCapabilities } from "@anypal/ui";
+import type { CatalogModel } from "@anypal/contracts";
+import { modelInputModalities } from "@anypal/model-catalog";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
@@ -8,6 +10,7 @@ import type { useServiceProfileForm } from "./useServiceProfileForm";
 interface Props {
   id: string;
   catalogSupportsImages?: boolean | undefined;
+  catalogModel?: CatalogModel | undefined;
   editor: ReturnType<typeof useServiceProfileForm>;
   enabled: boolean;
   expanded: boolean;
@@ -19,6 +22,7 @@ interface Props {
 export function ServiceModelRow({
   id,
   catalogSupportsImages,
+  catalogModel,
   editor,
   enabled,
   expanded,
@@ -61,6 +65,23 @@ export function ServiceModelRow({
       title={configuration?.alias || id}
       subtitle={subtitle}
       icon={<ModelBrandIcon model={id} size={20} />}
+      badges={
+        <ModelCapabilities
+          input={modelInputModalities(
+            catalogModel,
+            configuration?.supportsImages,
+          )}
+          reasoning={
+            catalogModel?.reasoning ??
+            configuration?.reasoningEfforts?.some((e) => e !== "none")
+          }
+          tools={catalogModel?.tools}
+          contextWindow={
+            form.modelBudgets[id]?.contextWindowTokens ??
+            catalogModel?.contextWindow
+          }
+        />
+      }
       expanded={expanded}
       onExpandedChange={onExpand}
       enabled={enabled}
@@ -86,6 +107,7 @@ export function ServiceModelRow({
         <ModelConfigurationFields
           value={configuration ?? {}}
           catalogSupportsImages={catalogSupportsImages}
+          catalogModel={catalogModel}
           onChange={(value) =>
             update("modelConfigurations", {
               ...form.modelConfigurations,

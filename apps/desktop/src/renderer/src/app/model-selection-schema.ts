@@ -11,6 +11,8 @@ export const workbenchSelectionSchema = z
       "medium",
       "high",
       "xhigh",
+      "max",
+      "default",
     ]),
     cliReasoning: z.string().max(200).optional(),
   })

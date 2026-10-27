@@ -40,6 +40,8 @@ const role = z
           "medium",
           "high",
           "xhigh",
+          "max",
+          "default",
         ]),
         cliReasoning: z.string().optional(),
       })

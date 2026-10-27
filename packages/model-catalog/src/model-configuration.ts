@@ -1,4 +1,8 @@
-import type { ModelProfile, ReasoningEffort } from "@anypal/contracts";
+import type {
+  CatalogModel,
+  ModelProfile,
+  ReasoningEffort,
+} from "@anypal/contracts";
 
 export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "none",
@@ -7,7 +11,61 @@ export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "medium",
   "high",
   "xhigh",
+  "max",
+  "default",
 ];
+
+export function catalogEfforts(
+  model: CatalogModel | undefined,
+): readonly ReasoningEffort[] | undefined {
+  if (!model) return undefined;
+  if (model.reasoning === false) return ["none"];
+  if (
+    model.reasoning === undefined &&
+    model.reasoningEfforts === undefined &&
+    model.supportsReasoningToggle === undefined
+  )
+    return undefined;
+  const efforts = model.reasoningEfforts?.filter((e) => e !== "none") ?? [];
+  return [
+    ...(model.supportsReasoningToggle ||
+    model.reasoningEfforts?.includes("none")
+      ? ["none" as const]
+      : []),
+    ...(efforts.length ? efforts : ["default" as const]),
+  ];
+}
+
+export function withCatalogModels<T extends ModelProfile>(
+  profile: T,
+  models: readonly CatalogModel[],
+): T {
+  if (profile.connection && profile.connection.kind !== "api") return profile;
+  return {
+    ...profile,
+    modelCatalog: Object.fromEntries(
+      models
+        .filter(
+          (m) =>
+            m.providerId === profile.providerId &&
+            profile.models.includes(m.id),
+        )
+        .map((m) => [m.id, m]),
+    ),
+  };
+}
+
+/** Image overrides affect presentation and attachment validation consistently. */
+export function modelInputModalities(
+  model: CatalogModel | undefined,
+  supportsImages?: boolean,
+): readonly string[] | undefined {
+  if (!model) return supportsImages ? ["image"] : undefined;
+  return [
+    ...model.input.filter((mode) => mode !== "image"),
+    ...((supportsImages ?? model.input.includes("image")) ? ["image"] : []),
+  ];
+}
 
 export function modelLabel(
   profile: ModelProfile | undefined,
@@ -24,6 +82,8 @@ export function modelEfforts(
   model: string,
 ): readonly ReasoningEffort[] {
   const config = profile?.modelConfigurations;
+  const catalog = catalogEfforts(profile?.modelCatalog?.[model]);
+  if (catalog) return catalog;
   return config && Object.hasOwn(config, model)
     ? (config[model]?.reasoningEfforts ?? REASONING_EFFORTS)
     : REASONING_EFFORTS;
@@ -39,9 +99,12 @@ export function modelDefaultEffort(
       ? config[model]?.defaultReasoningEffort
       : undefined;
   const allowed = modelEfforts(profile, model);
+  const catalogDefault = profile.modelCatalog?.[model]?.defaultReasoningEffort;
   return requested && allowed.includes(requested)
     ? requested
-    : (allowed[0] ?? "none");
+    : catalogDefault && allowed.includes(catalogDefault)
+      ? catalogDefault
+      : (allowed[0] ?? "none");
 }
 
 /** Headers here are public configuration, never an alternate credential store. */

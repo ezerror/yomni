@@ -34,6 +34,15 @@ export function createModelAdapter(
     apiKey: profile.apiKey,
     model: input.selection.model,
     reasoningEffort: input.selection.reasoningEffort,
+    ...(profile.modelCatalog?.[input.selection.model]
+      ? {
+          reasoningSupported:
+            profile.modelCatalog[input.selection.model]!.reasoning,
+          supportsReasoningToggle:
+            profile.modelCatalog[input.selection.model]!
+              .supportsReasoningToggle,
+        }
+      : {}),
   };
   return profile.protocol === "anthropic-messages"
     ? new AnthropicMessagesAdapter(options)

@@ -23,6 +23,8 @@ interface Options {
   readonly headers?: Readonly<Record<string, string>>;
   readonly model: string;
   readonly reasoningEffort: ReasoningEffort;
+  readonly reasoningSupported?: boolean | undefined;
+  readonly supportsReasoningToggle?: boolean | undefined;
 }
 
 export class AnthropicMessagesAdapter implements ModelAdapter {
@@ -74,12 +76,17 @@ export class AnthropicMessagesAdapter implements ModelAdapter {
                   })),
                 }
               : {}),
-            ...(this.options.reasoningEffort === "none"
+            ...(this.options.reasoningEffort === "default"
               ? {}
-              : {
-                  thinking: { type: "adaptive" },
-                  output_config: { effort: this.options.reasoningEffort },
-                }),
+              : this.options.reasoningEffort === "none"
+                ? this.options.supportsReasoningToggle &&
+                  this.options.reasoningSupported !== false
+                  ? { thinking: { type: "disabled" } }
+                  : {}
+                : {
+                    thinking: { type: "adaptive" },
+                    output_config: { effort: this.options.reasoningEffort },
+                  }),
           }),
           signal: request.signal,
         },

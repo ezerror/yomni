@@ -180,6 +180,7 @@ export function ServiceModelsEditor({
           <ServiceModelRow
             key={id}
             id={id}
+            catalogModel={known.find((model) => model.id === id)}
             catalogSupportsImages={known
               .find((model) => model.id === id)
               ?.input.includes("image")}

@@ -1,0 +1,92 @@
+"use client";
+import { Brain, Wrench } from "./icons.js";
+import { Tooltip } from "./tooltip.js";
+import { cx, useUi } from "./provider.js";
+
+export interface ModelCapabilitiesProps {
+  input?: readonly string[] | undefined;
+  reasoning?: boolean | undefined;
+  tools?: boolean | undefined;
+  contextWindow?: number | undefined;
+  className?: string;
+}
+
+/** Describes model capabilities, independently of the host's attachment UI. */
+export function ModelCapabilities({
+  input,
+  reasoning,
+  tools,
+  contextWindow,
+  className,
+}: ModelCapabilitiesProps) {
+  const { locale } = useUi();
+  const zh = locale !== "en";
+  const names: Record<string, string> = zh
+    ? { text: "文本", image: "图片", audio: "音频", video: "视频", pdf: "PDF" }
+    : {
+        text: "Text",
+        image: "Image",
+        audio: "Audio",
+        video: "Video",
+        pdf: "PDF",
+      };
+  const modes = [
+    ...new Set(
+      input?.map((v) => (v === "application/pdf" ? "pdf" : v.split("/")[0]!)) ??
+        [],
+    ),
+  ];
+  const context = contextWindow
+    ? contextWindow >= 1_000_000
+      ? `${Number((contextWindow / 1_000_000).toFixed(1))}M`
+      : `${Math.round(contextWindow / 1000)}K`
+    : undefined;
+  return (
+    <span
+      className={cx("mu-model-capabilities", className)}
+      aria-label={zh ? "模型能力" : "Model capabilities"}
+    >
+      {reasoning && (
+        <Tooltip content={zh ? "支持思考" : "Supports reasoning"}>
+          <span className="mu-model-badge mu-model-badge-reasoning">
+            <Brain size={11} aria-hidden />
+            {zh ? "推理" : "Reasoning"}
+          </span>
+        </Tooltip>
+      )}
+      {modes.map((mode) => (
+        <Tooltip
+          key={mode}
+          content={`${zh ? "支持输入：" : "Input: "}${names[mode] ?? mode}`}
+        >
+          <span className="mu-model-badge">{names[mode] ?? mode}</span>
+        </Tooltip>
+      ))}
+      {!input && (
+        <span className="mu-model-badge mu-model-badge-unknown">
+          {zh ? "输入未知" : "Input unknown"}
+        </span>
+      )}
+      {context && (
+        <Tooltip
+          content={`${zh ? "上下文窗口：" : "Context window: "}${contextWindow!.toLocaleString()} tokens`}
+        >
+          <span className="mu-model-badge">
+            {zh ? "上下文 " : "Context "}
+            {context}
+          </span>
+        </Tooltip>
+      )}
+      {tools && (
+        <Tooltip content={zh ? "支持工具调用" : "Supports tool calls"}>
+          <span
+            className="mu-model-badge"
+            aria-label={zh ? "工具调用" : "Tool calls"}
+          >
+            <Wrench size={12} aria-hidden />
+          </span>
+        </Tooltip>
+      )}
+    </span>
+  );
+}

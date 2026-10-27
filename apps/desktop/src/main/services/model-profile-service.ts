@@ -12,6 +12,8 @@ import { ModelCatalogService } from "./model-catalog-service";
 import {
   resolveHeaderVariables,
   withCatalogBudgets,
+  withCatalogModels,
+  catalogEfforts,
 } from "@anypal/model-catalog";
 import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
 import { ModelRuntimeFactory } from "../model/model-runtime-factory";
@@ -29,8 +31,11 @@ export class ModelProfileService {
   connections?: ConnectionService;
   accounts?: AccountService;
   async list(): Promise<readonly ModelProfile[]> {
+    const catalog = await this.catalog.list();
     return [
-      ...(await this.repository.list()),
+      ...(await this.repository.list()).map((p) =>
+        withCatalogModels(p, catalog.models),
+      ),
       ...((await this.connections?.profiles()) ?? []),
       ...((await this.accounts?.profiles()) ?? []),
     ];
@@ -46,8 +51,36 @@ export class ModelProfileService {
     return this.repository.duplicate(id, name);
   }
 
-  save(input: SaveModelProfileInput): Promise<ModelProfile> {
-    return this.repository.save(input);
+  async save(input: SaveModelProfileInput): Promise<ModelProfile> {
+    const catalog = await this.catalog.list();
+    const modelConfigurations = Object.fromEntries(
+      Object.entries(input.modelConfigurations ?? {}).map(([id, config]) => {
+        const known = catalogEfforts(
+          catalog.models.find(
+            (m) => m.providerId === input.providerId && m.id === id,
+          ),
+        );
+        if (!known) return [id, config];
+        const {
+          reasoningEfforts: _levels,
+          defaultReasoningEffort,
+          ...rest
+        } = config;
+        return [
+          id,
+          {
+            ...rest,
+            ...(defaultReasoningEffort && known.includes(defaultReasoningEffort)
+              ? { defaultReasoningEffort }
+              : {}),
+          },
+        ];
+      }),
+    );
+    return withCatalogModels(
+      await this.repository.save({ ...input, modelConfigurations }),
+      catalog.models,
+    );
   }
 
   async discover(input: DiscoverModelsInput): Promise<readonly string[]> {
@@ -99,7 +132,10 @@ export class ModelProfileService {
       this.repository.resolve(profileId),
       this.catalog.list(),
     ]);
-    return withCatalogBudgets(profile, catalog.models);
+    return withCatalogModels(
+      withCatalogBudgets(profile, catalog.models),
+      catalog.models,
+    );
   }
   async supportsImages(profile: ModelProfile, model: string): Promise<boolean> {
     const override = profile.modelConfigurations?.[model]?.supportsImages;

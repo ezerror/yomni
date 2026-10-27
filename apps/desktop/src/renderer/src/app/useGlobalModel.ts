@@ -10,9 +10,16 @@ export function readModelSelection(): ModelSelection {
       value &&
       typeof value.profileId === "string" &&
       typeof value.model === "string" &&
-      ["none", "minimal", "low", "medium", "high", "xhigh"].includes(
-        value.reasoningEffort,
-      )
+      [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default",
+      ].includes(value.reasoningEffort)
     )
       return value;
   } catch {
@@ -33,11 +40,11 @@ export function reconcileModel(
     : profile.models.includes(profile.defaultModel)
       ? profile.defaultModel
       : (profile.models[0] ?? "");
-  const reasoningEffort = modelEfforts(profile, model).includes(
-    value.reasoningEffort,
-  )
-    ? value.reasoningEffort
-    : modelDefaultEffort(profile, model);
+  const reasoningEffort =
+    (retained || !profile.modelCatalog?.[model]) &&
+    modelEfforts(profile, model).includes(value.reasoningEffort)
+      ? value.reasoningEffort
+      : modelDefaultEffort(profile, model);
   const cliReasoning =
     retained &&
     profile.connection?.kind === "agent" &&
