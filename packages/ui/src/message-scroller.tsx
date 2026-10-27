@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
-import { ChevronDown } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
 export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   navigation?: "rail" | undefined;
@@ -138,7 +138,12 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
       onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>
       <div ref={content} className={cx("mu-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
-    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" onClick={returnToBottom}><ChevronDown size={14} aria-hidden="true" />{zh ? "回到底部" : "Scroll to end"}</button>}
+    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} title={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
+      <ArrowDown className="mu-message-scroller-bottom-arrow" size={18} aria-hidden="true" />
+      <span className="mu-message-scroller-bottom-signal" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--mu-signal-index": index } as CSSProperties} />)}
+      </span>
+    </button>}
     {navigation === "rail" && entries.length > 5 && <nav className="mu-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
       <div ref={rail} className="mu-message-scroller-ticks" style={{ "--mu-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
         onWheel={event => { event.stopPropagation(); setPreview(null); }}
