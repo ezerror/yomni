@@ -41,9 +41,19 @@ function ContextNumber({
       ? (value / 1000).toFixed(1) + "K"
       : format(value);
   const reduced = useUiReducedMotion();
+  const [settledLabel, setSettledLabel] = useState<string | null>(null);
+  const rolling = !reduced && settledLabel !== label;
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setTimeout(() => setSettledLabel(label), 500);
+    return () => clearTimeout(timer);
+  }, [label, reduced]);
   if (reduced) return <span className="mu-context-number">{label}</span>;
   return (
-    <span className="mu-context-number" aria-label={label}>
+    <span
+      className={cx("mu-context-number", rolling && "is-rolling")}
+      aria-label={label}
+    >
       <span className="mu-context-number-sizer" aria-hidden="true">
         {label}
       </span>

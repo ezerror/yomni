@@ -436,7 +436,10 @@
   }
 }
 
-.mu-context-number-sizer {
+.mu-context-number.is-rolling .mu-context-number-sizer {
+  visibility: hidden;
+}
+.mu-context-number:not(.is-rolling) .mu-context-glyphs {
   visibility: hidden;
 }
 .mu-context-glyphs {

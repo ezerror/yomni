@@ -122,16 +122,43 @@ try {
       )
       .toBe(true);
   await expectAlignedDigits();
+  await expect(percentNumber).not.toHaveClass(/is-rolling/);
   await page
     .getByRole("button", { name: "Ticker update", exact: true })
     .evaluate((element) => element.click());
   await expect(percentNumber).toHaveAttribute("aria-label", "55.4");
+  await expect(percentNumber).toHaveClass(/is-rolling/);
   await expectAlignedDigits();
   await page
     .getByRole("button", { name: "Ticker update", exact: true })
     .evaluate((element) => element.click());
   await expect(percentNumber).toHaveAttribute("aria-label", "66.0");
   await expectAlignedDigits();
+  await expect(percentNumber).not.toHaveClass(/is-rolling/);
+  await expect(percentNumber.locator(".mu-context-number-sizer")).toHaveCSS(
+    "visibility",
+    "visible",
+  );
+  await expect(percentNumber.locator(".mu-context-glyphs")).toHaveCSS(
+    "visibility",
+    "hidden",
+  );
+  assert.equal(
+    await card.locator(".mu-context-used").evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(
+        element.querySelector(".mu-context-number-sizer"),
+      );
+      const number = range.getBoundingClientRect();
+      range.selectNodeContents(element.lastElementChild);
+      const budget = range.getBoundingClientRect();
+      return (
+        Math.abs(number.top - budget.top) < 0.15 &&
+        Math.abs(number.bottom - budget.bottom) < 0.15
+      );
+    }),
+    true,
+  );
   const header = card.locator(".mu-context-head");
   await expect(header).toBeFocused();
   await expect(header).toHaveAttribute("aria-expanded", "false");
