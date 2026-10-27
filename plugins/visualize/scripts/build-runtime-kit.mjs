@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const read = (path) => readFile(new URL(path, root), "utf8");
+const read = async (path) =>
+  (await readFile(new URL(path, root), "utf8")).replace(/\r\n/g, "\n");
 const script = (value) =>
   `<script>${value.replace(/<\/script/gi, "<\\/script")}</script>`;
 let markup = await read("skills/visualize/assets/visualize.html");

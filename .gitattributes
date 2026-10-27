@@ -1,2 +1,4 @@
 plugins/visualize/** text eol=lf
 plugins/visualize/upstream/codex-visualize/** -text
+plugins/visualize/skills/visualize/** -text
+plugins/visualize/skills/visualize/SKILL.md text eol=lf
