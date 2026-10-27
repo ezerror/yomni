@@ -73,17 +73,57 @@ try {
       };
       const flips = [],
         frames = [];
+      const particles = () =>
+        [...document.querySelectorAll(".mu-context-flight")].map((node) => {
+          const r = node.getBoundingClientRect();
+          return {
+            id: node.dataset.contextFlight,
+            node,
+            x: r.x + r.width / 2,
+            y: r.y + r.height / 2,
+          };
+        });
       async function flip() {
         const before = point();
+        const prior = particles();
         head.click();
         await Promise.resolve();
-        flips.push({ before, after: point() });
+        const afterParticles = particles();
+        flips.push({
+          before,
+          after: point(),
+          count: afterParticles.length,
+          continuous: prior.every((old) =>
+            afterParticles.some(
+              (next) =>
+                next.node === old.node &&
+                Math.hypot(next.x - old.x, next.y - old.y) < 0.1,
+            ),
+          ),
+        });
       }
+      let phase = "opening";
       async function capture(ms) {
         const start = performance.now();
         await new Promise((done) => {
           function tick(now) {
-            frames.push({ t: now, ...point() });
+            const bars = [...card.querySelectorAll(".mu-context-segment")];
+            const destinations =
+              head.getAttribute("aria-expanded") === "true" ? dots : bars;
+            const flights = particles().map((particle) => {
+              const index = bars.findIndex((bar) =>
+                bar.classList.contains("mu-context-part-" + particle.id),
+              );
+              const r = destinations[index].getBoundingClientRect();
+              return {
+                id: particle.id,
+                distance: Math.hypot(
+                  particle.x - r.x - r.width / 2,
+                  particle.y - r.y - r.height / 2,
+                ),
+              };
+            });
+            frames.push({ t: now, phase, flights, ...point() });
             if (now - start < ms) requestAnimationFrame(tick);
             else done();
           }
@@ -93,9 +133,11 @@ try {
       await flip();
       await capture(600);
       const expanded = point();
+      phase = "closing";
       await flip();
       await capture(600);
       const collapsed = point();
+      phase = "rapid";
       const rapidRecording = capture(1100);
       for (let i = 0; i < 12; i++) {
         await flip();
@@ -112,10 +154,24 @@ try {
         sameDots: dots.every((d) => d.isConnected),
         hiddenDots: dots.filter((d) => getComputedStyle(d).opacity === "0")
           .length,
-        flights: card.querySelectorAll(".mu-context-flight").length,
+        flights: document.querySelectorAll(".mu-context-flight").length,
       };
     });
+    assert.ok(
+      report.flips[0].count === (fallback ? 2 : 5),
+      "Flights must be visibly present, not removed",
+    );
+    for (const phase of ["opening", "closing"]) {
+      const last = new Map();
+      for (const frame of report.frames.filter((f) => f.phase === phase))
+        for (const flight of frame.flights)
+          last.set(flight.id, flight.distance);
+      assert.equal(last.size, fallback ? 2 : 5);
+      for (const distance of last.values())
+        assert.ok(distance < 1, "Flight missed target: " + distance);
+    }
     for (const flip of report.flips) {
+      assert.equal(flip.continuous, true, "Reversal restarted a flight");
       assert.ok(
         Math.abs(flip.after.height - flip.before.height) < 1,
         JSON.stringify(flip),
@@ -191,7 +247,7 @@ try {
     JSON.stringify(reports, null, 2),
   );
   console.log(
-    "PASS: no immediate layout/dot jumps, stable real dots, 12 rapid reversals, light/dark, narrow screen, fallback, reduced motion. " +
+    "PASS: visible flights, exact arrivals, no reversal jumps, stable real dots, 12 rapid reversals, light/dark, narrow screen, fallback, reduced motion. " +
       temporary,
   );
 } finally {

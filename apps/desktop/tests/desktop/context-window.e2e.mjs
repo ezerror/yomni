@@ -175,7 +175,7 @@ try {
   await expect(card.locator(".mu-context-summary li")).toHaveCount(5);
   await expect(card).toContainText("用户消息");
   await expect(card).toContainText("技能目录与加载内容");
-  await expect(card.locator(".mu-context-flight")).toHaveCount(0);
+  await expect(page.locator(".mu-context-flight")).toHaveCount(5);
   await expect(
     card.locator(".mu-context-summary .mu-context-dot").first(),
   ).toHaveCSS("opacity", "1");

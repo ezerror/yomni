@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { cx, useUiReducedMotion } from "./provider.js";
 import { contextUsageSummary } from "./context-usage-data.js";
 import { contextUsageComposition } from "./context-usage-composition.js";
 import type { AgentContextUsageProps } from "./agent-context-usage.js";
+import { contextDotMotion } from "./context-dot-motion.js";
 const format = (value: number) => Math.round(value).toLocaleString("en-US");
 
 // The cell height and translation step must match; absolute columns cannot shrink.
@@ -84,6 +85,10 @@ export function AgentContextWindow({
   const composition = contextUsageComposition(context, locale);
   const percent = composition?.percent ?? data.percent;
   const [expanded, setExpanded] = useState(false);
+  const bars = useRef<Record<string, HTMLSpanElement | null>>({});
+  const dots = useRef<Record<string, HTMLSpanElement | null>>({});
+  const motion = useRef<ReturnType<typeof contextDotMotion> | null>(null);
+  const expandedRef = useRef(false);
   const reduced = useUiReducedMotion();
   const detailId = useId();
   const warning = data.budget > 0 && data.percent >= 85;
@@ -133,7 +138,28 @@ export function AgentContextWindow({
       }))
     : parts;
   const denominator = Math.max(data.total, data.budget, 1);
-  const toggle = () => setExpanded((value) => !value);
+  useEffect(() => {
+    if (reduced) motion.current?.cancel();
+    return () => motion.current?.cancel();
+  }, [reduced]);
+  const toggle = () => {
+    const next = !expandedRef.current;
+    expandedRef.current = next;
+    if (!reduced) {
+      motion.current ??= contextDotMotion();
+      motion.current.start(
+        parts.flatMap((part) => {
+          const bar = bars.current[part.id],
+            dot = dots.current[part.id];
+          return bar && dot && bar.getBoundingClientRect().width > 0
+            ? [{ id: part.id, bar, dot }]
+            : [];
+        }),
+        next,
+      );
+    }
+    setExpanded(next);
+  };
   return (
     <div
       className={cx(
@@ -202,6 +228,9 @@ export function AgentContextWindow({
           {parts.map((part) => (
             <span
               key={part.id}
+              ref={(node) => {
+                bars.current[part.id] = node;
+              }}
               className={`mu-context-segment mu-context-part-${part.id}`}
               style={{
                 flexGrow: part.value / denominator,
@@ -230,6 +259,9 @@ export function AgentContextWindow({
           {composition.groups.map((group) => (
             <li key={group.id}>
               <span
+                ref={(node) => {
+                  dots.current[group.id] = node;
+                }}
                 className="mu-context-dot"
                 style={{ background: `var(--mu-context-source-${group.id})` }}
                 aria-hidden="true"
@@ -271,6 +303,9 @@ export function AgentContextWindow({
             {detailParts.map((part) => (
               <li key={part.id} className="mu-context-row">
                 <span
+                  ref={(node) => {
+                    if (!composition) dots.current[part.id] = node;
+                  }}
                   className="mu-context-dot"
                   style={{ background: part.color }}
                   aria-hidden="true"
