@@ -60,11 +60,7 @@ export const ConversationMessages = memo(function ConversationMessages({
           | "restore"
           | "branch"
           | "edit"
-          | "regenerate"
-          | "ask"
-          | "explain"
-          | "explore",
-        passage?: string,
+          | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
   sourceMessageId?: string | undefined;
@@ -327,11 +323,7 @@ const ProcessTurn = memo(function ProcessTurn({
           | "restore"
           | "branch"
           | "edit"
-          | "regenerate"
-          | "ask"
-          | "explain"
-          | "explore",
-        passage?: string,
+          | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
   planTurn?: boolean;
