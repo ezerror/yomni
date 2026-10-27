@@ -24,6 +24,7 @@ import { hostIpcResult } from "./host-ipc-result";
 import { HostError } from "../infrastructure/host-error";
 import { registerTaskbarBadge } from "../window/taskbar-badge";
 import { recordRunStartTiming } from "../services/run-start-timing";
+import { LinkPreviewService } from "../services/link-preview-service";
 
 export function registerThemeIpc(): void {
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
@@ -56,6 +57,12 @@ export function registerIpc(
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): void {
   registerTaskbarBadge();
+  const linkPreviews = new LinkPreviewService();
+  ipcMain.handle("app:link-preview", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host window required");
+    return linkPreviews.get(z.string().min(1).max(4000).parse(input));
+  });
   ipcMain.handle("app:set-zoom", (event, raw: unknown) => {
     const factor = z.number().min(0.8).max(1.5).parse(raw);
     if (

@@ -422,6 +422,13 @@ export interface DesktopApi {
     revoke(id: string): Promise<void>;
   };
   readonly app: {
+    linkPreview(url: string): Promise<{
+      url: string;
+      site: string;
+      title: string;
+      description: string;
+      image?: string;
+    }>;
     setZoom(factor: number): Promise<void>;
     getVersion(): Promise<string>;
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;

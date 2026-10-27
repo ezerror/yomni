@@ -668,6 +668,7 @@ const api: DesktopApi = {
     revoke: (id) => ipcRenderer.invoke("approvals:revoke", id),
   },
   app: {
+    linkPreview: (url) => ipcRenderer.invoke("app:link-preview", url),
     setZoom: (factor) => ipcRenderer.invoke("app:set-zoom", factor),
     getVersion: () => ipcRenderer.invoke("app:get-version") as Promise<string>,
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),

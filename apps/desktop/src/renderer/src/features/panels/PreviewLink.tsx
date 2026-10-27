@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
-import { WebsiteFavicon } from "@anypal/ui";
+import { LinkPreview, WebsiteFavicon } from "@anypal/ui";
 import { FileReference, parseFileReference } from "@anypal/ui/files";
 import { usePanels } from "./PanelProvider";
+const loadPreview = (url: string) => window.pal.app.linkPreview(url);
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */
 export function PreviewLink({
   href,
@@ -63,7 +64,7 @@ function NavigationLink({
       </FileReference>
     );
   }
-  return (
+  const link = (
     <a
       {...props}
       className={
@@ -101,4 +102,22 @@ function NavigationLink({
       {fileIcon ? <span className="mu-link-label">{children}</span> : children}
     </a>
   );
+  if (fileIcon && href && /^(?:https?:|\/\/)/i.test(href)) {
+    try {
+      const url = new URL(href.startsWith("//") ? `https:${href}` : href);
+      if (!url.username && !url.password)
+        return (
+          <LinkPreview
+            href={url.href}
+            load={loadPreview}
+            onOpen={(address) => panels.openWeb(address, "")}
+          >
+            {link}
+          </LinkPreview>
+        );
+    } catch {
+      /* Keep malformed URLs as ordinary links. */
+    }
+  }
+  return link;
 }
