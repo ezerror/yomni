@@ -1,5 +1,5 @@
 import { declaredTool, type PluginModule, type PluginCommandContribution, type ToolContext } from "@anypal/plugin-sdk";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import manifest from "../pal-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError, type ViewEntry } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
@@ -14,7 +14,8 @@ export const activate: PluginModule["activate"] = async host => {
   const samePath = (left: string, right: string) => process.platform === "win32"
     ? resolve(left).toLowerCase() === resolve(right).toLowerCase()
     : resolve(left) === resolve(right);
-  const manager = new WorktreeManager(host.storagePath);
+  if (!host.userDataPath) throw new WorktreeError("用户资料目录不可用，请更新 PAL 后重新启用插件。");
+  const manager = new WorktreeManager(host.storagePath, join(host.userDataPath, "worktrees"));
   const composerSettings = new ComposerSettingsStore(host.storagePath);
   const environmentScreen = new Map<string, "main" | "branches">();
   const bindings = host.services?.workspaceBindings;

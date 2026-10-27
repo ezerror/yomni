@@ -17,7 +17,7 @@ async function fixture(t: test.TestContext) {
   const git = simpleGit(repo);
   await git.init(); await git.addConfig("core.autocrlf", "false"); await git.addConfig("user.name", "Worktree Test"); await git.addConfig("user.email", "test@example.invalid");
   await git.add("."); await git.commit("fixture"); await git.branch(["alternative"]);
-  return { root, repo, git, manager: new WorktreeManager(join(root, "state")) };
+  return { root, repo, git, manager: new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees")) };
 }
 
 test("first conversation can create an orphan worktree before the repository's first commit", async t => {
@@ -27,7 +27,7 @@ test("first conversation can create an orphan worktree before the repository's f
   await mkdir(repo);
   const git = simpleGit(repo);
   await git.init(["-b", "master"]);
-  const manager = new WorktreeManager(join(root, "state"));
+  const manager = new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees"));
   assert.equal(await manager.currentBranch(repo), "master");
   assert.deepEqual((await manager.listBranches(repo)).branches, []);
   const item = await manager.create(repo, { name: "首次对话", ref: "HEAD", mode: "full" });
@@ -43,9 +43,10 @@ test("full creation shares objects, persists metadata, isolates changes and pres
   const before = await git.revparse(["HEAD"]);
   const item = await manager.create(repo, { name: "功能 中文", ref: "HEAD", branch: "feature/中文", mode: "full", workers: 4 });
   assert.equal(item.state, "ready"); assert.ok(item.timing!.checkoutMs > 0);
+  assert.equal(item.path, join(root, "profile", "worktrees", item.id, "仓库 space"));
   assert.equal(resolve(item.path, (await simpleGit(item.path).raw(["rev-parse", "--git-common-dir"])).trim()), join(repo, ".git"));
   assert.equal(await readFile(join(item.path, "app/main.txt"), "utf8"), "base\n");
-  const restarted = new WorktreeManager(join(root, "state"));
+  const restarted = new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees"));
   assert.equal((await restarted.list(repo)).entries.find(e => e.id === item.id)?.name, "功能 中文");
   await writeFile(join(item.path, "app/main.txt"), "changed");
   await assert.rejects(manager.checkout(repo, item.id, "alternative", false), /未提交/);

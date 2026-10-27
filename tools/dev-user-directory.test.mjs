@@ -24,7 +24,7 @@ test("user directory flags are consumed without losing other host arguments", ()
       args: ["--config", "config.yml"],
     },
   );
-  for (const value of ["default", "new"])
+  for (const value of ["new"])
     assert.deepEqual(
       parseDevUserDirectory([`--user-dir=${value}`, "--forward"], cwd),
       {
@@ -46,7 +46,16 @@ test("user directory flags are consumed without losing other host arguments", ()
     ["--user-dir", " "],
     ["--user-dir", "--plugin", "all"],
   ])
-    assert.throws(() => parseDevUserDirectory(args), /requires default, new/);
+    assert.throws(() => parseDevUserDirectory(args), /requires new/);
+  assert.throws(
+    () => parseDevUserDirectory(["--user-dir", "default"]),
+    /was removed/,
+  );
+  assert.throws(() => parseDevUserDirectory([], cwd, "default"), /was removed/);
+  assert.equal(
+    parseDevUserDirectory(["--user-dir", "./default"], cwd).userDir,
+    join(cwd, "default"),
+  );
   assert.throws(
     () => parseDevUserDirectory(["--user-dir=new", "--user-dir", "default"]),
     /only be specified once/,
@@ -74,7 +83,7 @@ test("fixed directories preserve data, new directories stay unique, and default 
     assert.notEqual(first, second);
     assert.ok(existsSync(first) && existsSync(second));
     assert.equal(
-      prepareDevUserDirectory("default", options),
+      prepareDevUserDirectory(undefined, { freshRoot: options.freshRoot }),
       join(homedir(), ".pal"),
     );
     const file = join(root, "file");
@@ -87,13 +96,10 @@ test("fixed directories preserve data, new directories stay unique, and default 
 
 test("npm-consumed user directory flags do not leak a positional root to Electron", () => {
   const cwd = resolve("caller");
-  assert.deepEqual(
-    parseDevUserDirectory(["default", "--forward"], cwd, "true"),
-    {
-      userDir: "default",
-      args: ["--forward"],
-    },
-  );
+  assert.deepEqual(parseDevUserDirectory(["new", "--forward"], cwd, "true"), {
+    userDir: "new",
+    args: ["--forward"],
+  });
   assert.deepEqual(
     parseDevUserDirectory(["custom data", "--forward"], cwd, "true"),
     {
@@ -101,7 +107,7 @@ test("npm-consumed user directory flags do not leak a positional root to Electro
       args: ["--forward"],
     },
   );
-  for (const userDir of ["default", "new"])
+  for (const userDir of ["new"])
     assert.deepEqual(parseDevUserDirectory(["--forward"], cwd, userDir), {
       userDir,
       args: ["--forward"],
@@ -113,13 +119,10 @@ test("npm-consumed user directory flags do not leak a positional root to Electro
       args: [],
     },
   );
-  assert.throws(
-    () => parseDevUserDirectory([], cwd, "true"),
-    /requires default, new/,
-  );
+  assert.throws(() => parseDevUserDirectory([], cwd, "true"), /requires new/);
   assert.throws(
     () => parseDevUserDirectory(["--forward"], cwd, "true"),
-    /requires default, new/,
+    /requires new/,
   );
 });
 
@@ -162,12 +165,15 @@ test("workspace dev sets the child data directory and does not forward user flag
     const results = [];
     for (const args of [
       [],
-      ["--user-dir", "default"],
+      [],
       ["--user-dir=custom data"],
       ["--user-dir", "new"],
       ["--user-dir", "new"],
     ]) {
-      const result = run(args);
+      const result = run(
+        args,
+        results.length === 1 ? { PAL_DATA_DIR: "" } : {},
+      );
       assert.equal(result.status, 0, result.stderr);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
       assert.deepEqual(output.args, [
@@ -185,13 +191,13 @@ test("workspace dev sets the child data directory and does not forward user flag
     assert.notEqual(results[3], results[4]);
     assert.ok(existsSync(results[3]) && existsSync(results[4]));
     for (const [args, npmUserDir] of [
-      [["default"], "true"],
-      [[], "default"],
+      [["custom data"], "true"],
+      [[], "custom data"],
     ]) {
       const result = run(args, { npm_config_user_dir: npmUserDir });
       assert.equal(result.status, 0, result.stderr);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
-      assert.equal(output.dataDir, join(homedir(), ".pal"));
+      assert.equal(output.dataDir, join(root, "custom data"));
       assert.deepEqual(output.args, [
         "run",
         "dev",
@@ -219,6 +225,7 @@ test("plugin development uses the selected data directory across source rebuilds
       join(host, "packages/ui"),
       join(host, "apps/desktop/artifacts"),
       join(host, "node_modules", "yaml", "dist"),
+      join(host, "node_modules", "electron"),
       join(host, "apps/desktop", "tools", "distribution"),
       join(host, "packages", "plugin-build", "src"),
       join(host, "packages", "plugin-build", "dist"),
@@ -230,6 +237,11 @@ test("plugin development uses the selected data directory across source rebuilds
     ])
       await mkdir(path, { recursive: true });
     await writeFile(join(host, "package-lock.json"), "{}");
+    await writeFile(join(host, "apps/desktop/package.json"), "{}");
+    await writeFile(
+      join(host, "node_modules/electron/package.json"),
+      '{"version":"test"}',
+    );
     await writeFile(
       join(host, "apps/desktop/artifacts/dev-asset-state.json"),
       "{}",
@@ -238,6 +250,8 @@ test("plugin development uses the selected data directory across source rebuilds
       "plugin-dev.mjs",
       "dev-user-directory.mjs",
       "plugin-build-cache.mjs",
+      "dev-host-lifecycle.mjs",
+      "shared-plugin-cache.mjs",
     ])
       await cp(new URL(name, import.meta.url), join(host, "tools", name));
     for (const name of ["package-description.mjs", "package-parser.cjs"])
@@ -296,8 +310,15 @@ test("plugin development uses the selected data directory across source rebuilds
     const npm = join(root, "npm.mjs");
     await writeFile(
       npm,
-      `import { appendFileSync } from "node:fs";
-      if (process.argv.includes("dev")) appendFileSync(${JSON.stringify(captured)}, JSON.stringify({ dataDir: process.env.PAL_DATA_DIR, args: process.argv.slice(2) }) + "\\n");`,
+      `import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+      if (process.argv.includes("build") && process.cwd() === ${JSON.stringify(plugin)}) {
+        mkdirSync("dist", { recursive: true });
+        writeFileSync("dist/index.js", "export default {};\\n");
+      }
+      if (process.argv.includes("dev")) {
+        appendFileSync(${JSON.stringify(captured)}, JSON.stringify({ dataDir: process.env.PAL_DATA_DIR, args: process.argv.slice(2) }) + "\\n");
+        setInterval(() => {}, 1000);
+      }`,
     );
     const launcher = join(host, "tools", "launch-test.mjs");
     await writeFile(
@@ -326,7 +347,6 @@ test("plugin development uses the selected data directory across source rebuilds
     for (const { userDir, environmentDir } of [
       { userDir: undefined, environmentDir: undefined },
       { userDir: undefined, environmentDir: join(root, "environment-data") },
-      { userDir: "default", environmentDir: join(root, "ignored-env") },
       {
         userDir: join(root, "fixed data"),
         environmentDir: join(root, "ignored-env"),
@@ -360,7 +380,7 @@ test("plugin development uses the selected data directory across source rebuilds
       });
       const [first] = await launches(1);
       const expected =
-        userDir === "default" || (userDir === undefined && !environmentDir)
+        userDir === undefined && !environmentDir
           ? join(homedir(), ".pal")
           : (userDir ?? environmentDir);
       if (userDir === "new")
@@ -379,7 +399,7 @@ test("plugin development uses the selected data directory across source rebuilds
       const stopped = new Promise((done) => child.once("exit", done));
       child.send("stop");
       await stopped;
-      assert.equal(child.exitCode, 0, output);
+      assert.equal(child.exitCode, 130, output);
       child = undefined;
     }
   } finally {

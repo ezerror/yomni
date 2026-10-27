@@ -161,6 +161,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.signal": 1,
   "pal.context.pluginId": 1,
   "pal.context.storagePath": 1,
+  "pal.context.userDataPath": 1,
   "pal.context.grantedPermissions": 1,
   "pal.context.promptDocuments": 1,
   "pal.context.localData.protect": 1,

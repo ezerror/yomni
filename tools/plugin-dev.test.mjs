@@ -114,7 +114,7 @@ test("independent plugin names, ids and paths resolve to the same repository", a
       () => resolvePlugin("missing", host),
       /Plugin source not found/,
     );
-    for (const userDir of ["default", "new", join(root, "custom data")]) {
+    for (const userDir of ["new", join(root, "custom data")]) {
       const result = await startPluginDev("fixture-board", host, {
         args: ["--user-dir", userDir],
         dryRun: true,
@@ -126,7 +126,7 @@ test("independent plugin names, ids and paths resolve to the same repository", a
         args: ["--user-dir"],
         dryRun: true,
       }),
-      /requires default, new/,
+      /requires new/,
     );
     await assert.rejects(
       startPluginDev("fixture-board", host, {
@@ -186,11 +186,11 @@ test("all plugins include optional local repositories, skip non-plugin directori
     assert.equal(
       (
         await startPluginDev("all", host, {
-          args: ["--user-dir=default"],
+          args: ["--user-dir=new"],
           dryRun: true,
         })
       ).userDir,
-      "default",
+      "new",
     );
     assert.deepEqual(
       result.plugins.map((item) => item.id),

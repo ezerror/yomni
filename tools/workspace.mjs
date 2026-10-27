@@ -50,8 +50,11 @@ if (userDirectory.userDir !== undefined && command !== "dev")
     "--user-dir is supported by dev; use dev -- --user-dir new for a fresh profile",
   );
 forwarded = userDirectory.args;
-if (userDirectory.userDir !== undefined) {
+if (command === "dev") {
   process.env.PAL_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
+    fallback: process.env.PAL_DATA_DIR
+      ? resolve(process.env.PAL_DATA_DIR)
+      : undefined,
     freshRoot: join(host, "artifacts", "test-profiles"),
   });
   process.stdout.write(`PAL data: ${process.env.PAL_DATA_DIR}\n`);
@@ -211,7 +214,8 @@ switch (command) {
       throw new Error("dev:fresh always uses the shipped plugin selection");
     const { startPluginDev } = await import("./plugin-dev.mjs");
     await startPluginDev("all", root, {
-      args: [...forwarded, "--user-dir", "new"], defaultsOnly: true,
+      args: [...forwarded, "--user-dir", "new"],
+      defaultsOnly: true,
     });
     break;
   }

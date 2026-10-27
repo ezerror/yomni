@@ -1280,6 +1280,7 @@ export class PluginService {
           : []),
         {
           context: (entry) => ({
+            userDataPath: dirname(this.file),
             ...(this.options.artifactDirectories &&
             entry.source.manifest.permissions.includes("pal.storage.write")
               ? {

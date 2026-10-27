@@ -610,6 +610,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Selected host profile root, including PAL_DATA_DIR and development overrides. */
+  readonly userDataPath?: string;
   /** Host-issued external conversation directory; never selected through tool input. */
   readonly artifactDirectories?: import("./artifact-directories").PluginArtifactDirectoriesApi;
   /** Host-managed children; requires declared pal.runs.delegate and an active owning tool call. */

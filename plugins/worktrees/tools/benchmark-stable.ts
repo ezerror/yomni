@@ -14,7 +14,7 @@ await simpleGit().clone(resolve(source), repo, ["--no-hardlinks", "--no-checkout
 const git = simpleGit(repo);
 const head = (await git.revparse(["HEAD"])).trim();
 const previous = (await git.revparse(["HEAD~1"])).trim();
-const manager = new WorktreeManager(join(root, "state"));
+const manager = new WorktreeManager(join(root, "state"), join(root, "worktrees"));
 const targets = [];
 for (const workers of [1, 4, 0]) {
   const native = join(root, `native-${workers}`);

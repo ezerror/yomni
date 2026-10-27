@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, readdir, lstat } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { simpleGit } from "simple-git";
 import lockfile from "proper-lockfile";
@@ -66,7 +66,7 @@ export function friendlyError(error: unknown): string {
 
 /** Native Git owns worktree layout, refs, filters and checkout. No copied object database. */
 export class WorktreeManager {
-  constructor(private storagePath: string) {}
+  constructor(private storagePath: string, private worktreesPath: string) {}
   async git(cwd: string, args: string[], signal?: AbortSignal, workers = 1): Promise<string> {
     signal?.throwIfAborted();
     const git = simpleGit({ baseDir: cwd, maxConcurrentProcesses: 1, config: [`checkout.workers=${workers}`, "checkout.thresholdForParallelism=100"], ...(signal ? { abort: signal } : {}), timeout: { block: 120000 } });
@@ -133,10 +133,10 @@ export class WorktreeManager {
       }
       if (input.branch) await this.git(repo.root, ["check-ref-format", "--branch", input.branch], signal);
       const main = (await this.entries(repo, signal))[0]!;
-      const parent = join(dirname(main.path), ".pal-worktrees", repo.key);
-      await mkdir(parent, { recursive: true });
       const id = randomUUID();
-      const target = join(await realpath(parent), id);
+      const parent = join(this.worktreesPath, id);
+      await mkdir(parent, { recursive: true });
+      const target = join(await realpath(parent), basename(main.path));
       const item: Managed = { id, path: target, name: input.name, base, mode: input.mode, state: "creating", directories: input.directories ?? [], workers: input.workers ?? 1, createdAt: new Date().toISOString() };
       registry.items.push(item);
       await this.save(repo, registry);

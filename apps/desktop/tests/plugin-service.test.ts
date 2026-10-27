@@ -68,6 +68,30 @@ async function setup(
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("provides the selected profile root independently of plugin-owned storage", async () => {
+    const { root, directory, service } = await setup();
+    await writeFile(
+      join(directory, "index.cjs"),
+      `exports.activate = async host => {
+        require("node:fs").writeFileSync(require("node:path").join(host.storagePath, "profile.json"), JSON.stringify(host.userDataPath));
+        return {};
+      };`,
+    );
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled("example.local", null, true);
+      expect(
+        JSON.parse(
+          await readFile(
+            join(root, "storage", "example.local", "profile.json"),
+            "utf8",
+          ),
+        ),
+      ).toBe(root);
+    } finally {
+      await service.close();
+    }
+  });
   it("reads prepared scopes without disk refresh and reflects host enablement changes", async () => {
     const { service, directory, manifest } = await setup("scoped");
     try {

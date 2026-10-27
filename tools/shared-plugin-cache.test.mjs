@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cachedDevelopmentBuild, sharedPluginCacheRoot, developmentDataDirectory } from './shared-plugin-cache.mjs';
+import { cachedDevelopmentBuild, sharedPluginCacheRoot } from './shared-plugin-cache.mjs';
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'pal-worktree-cache-'));
@@ -34,10 +34,9 @@ async function fixture(t) {
   return { root, a, b, options, emit };
 }
 
-test('actual Git worktrees reuse outputs while keeping runtime data and restored files separate', async t => {
+test('actual Git worktrees reuse outputs while keeping restored files separate', async t => {
   const { a, b, options, emit } = await fixture(t);
   assert.equal(sharedPluginCacheRoot(a), sharedPluginCacheRoot(b));
-  assert.notEqual(developmentDataDirectory(a), developmentDataDirectory(b));
   assert.equal(await cachedDevelopmentBuild(options(a, () => emit(a))), 'built');
   assert.equal(await cachedDevelopmentBuild(options(b, () => assert.fail('must reuse sibling cache'))), 'restored');
   await writeFile(join(b, 'dist/index.cjs'), 'branch mutation');

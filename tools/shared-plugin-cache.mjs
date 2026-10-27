@@ -18,10 +18,6 @@ export function sharedPluginCacheRoot(workspace) {
   }
 }
 
-export function developmentDataDirectory(workspace) {
-  return join(workspace, "apps/desktop/artifacts/dev-data");
-}
-
 async function inventory(root, prefix = "") {
   const result = {};
   for (const entry of (await readdir(join(root, prefix), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {

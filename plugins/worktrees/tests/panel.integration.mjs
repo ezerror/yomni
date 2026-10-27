@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, writeFile, readFile, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, extname } from "node:path";
+import { basename, dirname, join, resolve, extname } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { simpleGit } from "simple-git";
 
@@ -25,7 +25,7 @@ const tasks = new Set();
 let page, copied, confirmations = 0, allowRemove = false, mode = "light";
 const notifications = [];
 const contribution = await activate({
-  storagePath: join(root, "state"), signal: controller.signal,
+  storagePath: join(root, "state"), userDataPath: join(root, "profile"), signal: controller.signal,
   services: { workspaceBindings: { call: async (method, input) => method === "snapshot"
     ? { usage: input.paths.map(path => ({ path, sessions: [], busy: false })) }
     : undefined } },
@@ -78,7 +78,8 @@ try {
   await expect(row.getByText("待检出", { exact: true })).toBeVisible({ timeout: 30000 });
   await row.getByRole("button", { name: "复制路径" }).click();
   await expect.poll(() => copied).toBeTruthy();
-  assert.ok(copied.includes(".pal-worktrees"));
+  assert.equal(resolve(dirname(dirname(copied))), join(root, "profile", "worktrees"));
+  assert.equal(basename(copied), "repo");
   await assert.rejects(readFile(join(copied, "sample.txt")), { code: "ENOENT" });
   await row.getByRole("button", { name: "检出文件" }).click();
   await expect(row.getByText("已检出", { exact: true })).toBeVisible({ timeout: 30000 });

@@ -14,7 +14,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { cachedDevelopmentBuild, developmentDataDirectory } from "./shared-plugin-cache.mjs";
+import { cachedDevelopmentBuild } from "./shared-plugin-cache.mjs";
 import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
@@ -354,7 +354,7 @@ export async function startPluginDev(
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback: process.env.PAL_DATA_DIR
       ? resolve(process.env.PAL_DATA_DIR)
-      : developmentDataDirectory(host),
+      : undefined,
     freshRoot: join(app, "artifacts", "test-profiles"),
   });
   const plugins = join(session, "plugins");

@@ -33,7 +33,7 @@ const previous = (await git.revparse(["HEAD~1"])).trim();
 const tracked = (await git.raw(["ls-tree", "-r", "--name-only", "HEAD"])).trim().split("\n");
 const topDirs = (await git.raw(["ls-tree", "-d", "--name-only", "HEAD"])).trim().split("\n").filter(Boolean);
 const sparseDir = source ? (topDirs.find(dir => dir.endsWith("plugin-starter")) ?? topDirs[0]!) : "package-0";
-const manager = new WorktreeManager(join(root, "state"));
+const manager = new WorktreeManager(join(root, "state"), join(root, "worktrees"));
 const samples: Record<string, number[]> = {};
 const rows: unknown[] = [];
 const cleanup: (() => Promise<unknown>)[] = [];
