@@ -1,7 +1,18 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
 import { Menu, type MenuItem, type Appearance } from "@anypal/ui";
-import { Settings, Palette, LogOut, PawPrint } from "@anypal/ui/icons";
+import {
+  Settings,
+  Palette,
+  LogOut,
+  PawPrint,
+  Languages,
+  Sun,
+  TextCursorInput,
+  Scaling,
+  Maximize2,
+  ArrowLeftRight,
+} from "@anypal/ui/icons";
 import {
   localizeMetadata,
   type UserAccount,
@@ -126,6 +137,7 @@ export function AccountMenu({
   const appearanceItems: MenuItem[] = [
     {
       label: label("语言", "Language"),
+      icon: Languages,
       children: ["zh-CN", "en"].map((locale) => ({
         label: locale === "en" ? "English" : "简体中文",
         checked: i18n.language.startsWith(locale.slice(0, 2)),
@@ -137,6 +149,7 @@ export function AccountMenu({
     },
     {
       label: label("明暗模式", "Color mode"),
+      icon: Sun,
       children: (["system", "light", "dark"] as const).map((value, index) => ({
         label: [
           label("跟随系统", "System"),
@@ -150,6 +163,7 @@ export function AccountMenu({
     },
     {
       label: label("主题", "Theme"),
+      icon: Palette,
       children: themeOptions.map((theme) => ({
         label: theme.title,
         checked:
@@ -177,6 +191,7 @@ export function AccountMenu({
     },
     {
       label: label("字体风格", "Font"),
+      icon: TextCursorInput,
       children: (["system", "noto", "yahei"] as const).map((font, index) => ({
         label: [
           label("系统字体", "System"),
@@ -196,6 +211,7 @@ export function AccountMenu({
     },
     {
       label: label("文字大小", "Text size"),
+      icon: Scaling,
       children: [12, 14, 16, 18, 20].map((size) => ({
         label: `${size} px`,
         checked: appearance.typography.uiSize === size,
@@ -211,6 +227,7 @@ export function AccountMenu({
     },
     {
       label: label("界面缩放", "Zoom"),
+      icon: Maximize2,
       children: [0.8, 0.9, 1, 1.1, 1.25, 1.5].map((factor) => ({
         label: `${Math.round(factor * 100)}%`,
         checked: zoom === factor,
@@ -227,6 +244,7 @@ export function AccountMenu({
     },
     {
       label: label("内容宽度", "Content width"),
+      icon: ArrowLeftRight,
       children: [
         {
           label: label("自动", "Automatic"),
