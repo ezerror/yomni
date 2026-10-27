@@ -21,14 +21,14 @@
   "tools": [
     {
       "id": "filesystem_read",
-      "description": "Read local text/directories, images (PNG/JPEG/GIF/WebP/BMP), PDF, Word (DOCX/DOC), spreadsheets (XLSX/XLS/XLSB/XLSM/ODS/CSV), and presentations (PPTX/PPT). Images return bounded visual data; GIF returns first frame. Documents extract plain text, not layout or OCR; legacy DOC/PPT recovery is incomplete. Use startLine/maxLines for text and documents; directory offset for listing; large plain text uses byte cursor/nextCursor. Carry version on continuation to reject changed files. Media <=32 MiB; text output bounded. Optional endLine selects an inclusive range; reversed ranges are swapped. Directories are sorted and versioned, with offset paging (maximum 50000 entries). Paths support ~ and absolute/project-relative paths.",
+      "description": "Read local text/directories, images (PNG/JPEG/GIF/WebP/BMP), PDF, Word (DOCX/DOC), spreadsheets (XLSX/XLS/XLSB/XLSM/ODS/CSV), and presentations (PPTX/PPT). Images return bounded visual data; GIF returns first frame. Documents extract plain text, not layout or OCR; legacy DOC/PPT recovery is incomplete. Plain text is read and decoded completely, then an optional startLine/endLine inclusive range or maxLines is selected. Omit line options to return the complete text file, regardless of file size. Use startLine/maxLines for extracted documents (default 100, maximum 200 lines); directory offset for listing. Carry version on continuation to reject changed files. Media <=32 MiB; extracted document output is bounded. Large tool results may be retained by the agent: follow its returned resultRef when necessary. Optional endLine selects an inclusive range; reversed ranges are swapped. Directories are sorted and versioned, with offset paging (maximum 50000 entries). Paths support ~ and absolute/project-relative paths.",
       "locales": {
         "en": {
           "title": "Read file or directory"
         },
         "zh-CN": {
           "title": "读取文件或目录",
-          "description": "读取文本、目录、图片及 PDF/Office 文档；支持分页和按行读取，文档提取正文，图片返回视觉数据。"
+          "description": "文本先完整读取并解码，不传行范围时返回全文，可按起止行选择内容；目录按 offset 分页，PDF/Office 文档按行分页，图片返回视觉数据。"
         }
       },
       "concurrency": "independent-read",
@@ -38,10 +38,6 @@
           "version": {
             "maxLength": 200,
             "type": "string"
-          },
-          "cursor": {
-            "minimum": 0,
-            "type": "integer"
           },
           "encoding": {
             "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
@@ -57,9 +53,10 @@
             ]
           },
           "maxLines": {
-            "maximum": 200,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "description": "Optional line count for text. Omit startLine/endLine/maxLines to read the complete text file. Extracted PDF/Office documents allow at most 200 lines per response."
           },
           "offset": {
             "maximum": 9007199254740991,
@@ -77,7 +74,7 @@
           "endLine": {
             "type": "integer",
             "minimum": 1,
-            "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
+            "description": "Inclusive end line. Reversed ranges are swapped. Plain text has no implicit row or character cap. Extracted document responses remain bounded; follow nextLine with version."
           }
         },
         "required": ["path"],
@@ -396,10 +393,6 @@
                 "maxLength": 200,
                 "type": "string"
               },
-              "cursor": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "encoding": {
                 "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
                 "enum": [
@@ -414,9 +407,10 @@
                 ]
               },
               "maxLines": {
-                "maximum": 200,
                 "minimum": 1,
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "description": "Optional line count for text. Omit startLine/endLine/maxLines to read the complete text file. Extracted PDF/Office documents allow at most 200 lines per response."
               },
               "offset": {
                 "maximum": 9007199254740991,
@@ -434,7 +428,7 @@
               "endLine": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Inclusive end line. Reversed ranges are swapped. Responses remain bounded to 200 lines and the output budget; follow nextLine/nextCursor with version."
+                "description": "Inclusive end line. Reversed ranges are swapped. Plain text has no implicit row or character cap. Extracted document responses remain bounded; follow nextLine with version."
               }
             },
             "required": ["path"],

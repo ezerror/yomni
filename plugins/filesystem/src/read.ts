@@ -19,17 +19,17 @@ export async function readWorkspace(
       endLine?: number;
       maxLines?: number;
       offset?: number;
-      cursor?: number;
       version?: string;
     },
+    true,
   );
   const { path, offset = 0 } = options;
   context.signal.throwIfAborted();
   const target = localPath(context.workspacePath ?? process.cwd(), path);
   const initial = await stat(target);
   if (initial.isDirectory()) {
-    if (options.cursor !== undefined || options.endLine !== undefined)
-      throw new Error("Directories use offset, not cursor or endLine");
+    if (options.endLine !== undefined)
+      throw new Error("Directories use offset, not endLine");
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw new Error("Invalid directory offset");
     const entries: { name: string; type: string }[] = [];
@@ -78,16 +78,15 @@ export async function readWorkspace(
     if (!resourcePath)
       throw new Error("Filesystem media resources are unavailable");
     const options = input as Parameters<typeof readMedia>[1] & {
-      cursor?: number;
       offset?: number;
     };
-    if (options.cursor !== undefined || options.offset !== undefined)
+    if (options.offset !== undefined)
       throw new Error(
-        "Images/documents use startLine/maxLines, not byte cursor or directory offset",
+        "Images/documents use startLine/maxLines, not directory offset",
       );
     return readMedia(target, options, context, resourcePath);
   }
   if (options.offset !== undefined)
-    throw new Error("Text files use line ranges or cursor, not offset");
+    throw new Error("Text files use line ranges, not offset");
   return readText(target, input as Parameters<typeof readText>[1], context);
 }

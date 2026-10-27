@@ -69,6 +69,20 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
     expect(
       await tool.execute({ path: join(root, "sample.txt") }, context),
     ).toMatchObject({ content: "1: one\n2: two\n3: three" });
+    expect(tool.definition.inputSchema).not.toHaveProperty("properties.cursor");
+    await writeFile(join(root, "sample.txt"), "long line ".repeat(3000));
+    expect(await tool.execute({ path: "sample.txt" }, context)).toMatchObject({
+      content: "1: " + "long line ".repeat(3000),
+      hasMore: false,
+    });
+    await writeFile(join(root, "sample.txt"), "row\n".repeat(350));
+    expect(
+      await tool.execute({ path: "sample.txt", maxLines: 300 }, context),
+    ).toMatchObject({
+      totalLines: 350,
+      endLine: 300,
+      nextLine: 301,
+    });
     await writeFile(join(root, "binary"), Buffer.from([0, 1]));
     await expect(tool.execute({ path: "binary" }, context)).rejects.toThrow(
       "Binary",
