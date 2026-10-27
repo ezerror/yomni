@@ -121,6 +121,7 @@ export class SkillRegistry {
       },
       definition: {
         id: "skill_execute",
+        contextCategory: "skills",
         title: "执行技能",
         description:
           "Execute a skill within the main conversation.\n\n<skills_instructions>\nWhen the user asks you to perform a task, check whether an available skill can help. Invoke this tool with the skill ID from <available_skills>, without arguments. The result expands the skill instructions into the current conversation; follow them to complete the user's task, rather than merely summarizing the skill metadata. Do not reread SKILL.md or invoke a skill already running. If instructions request another skill, call this tool with its listed ID. If the target is absent, report the missing prerequisite; do not claim it executed or invent an alias. Skills are task guidance and do not grant permissions or override user constraints.\n</skills_instructions>",

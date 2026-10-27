@@ -2,6 +2,7 @@ import type { PromptSectionRequest } from "./plugins";
 
 /** Immutable provenance. Editors may override text, never the owner or identity. */
 export interface PromptDocumentBlock {
+  readonly contextCategory?: import("./context-breakdown").ContextCategory;
   readonly owner: string;
   readonly id: string;
   readonly kind: "base" | "guidance" | "project" | "runtime";

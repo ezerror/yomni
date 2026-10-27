@@ -83,6 +83,7 @@ export class RunStreamProjector {
       this.metrics.setContext(
         {
           inputTokens: event.inputTokens,
+          ...(event.breakdown ? { breakdown: event.breakdown } : {}),
           inputBudget: event.inputBudget,
           ...(event.usage ? { usage: event.usage } : {}),
         },

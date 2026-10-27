@@ -9,6 +9,7 @@ for (const file of [
   "agent-identity.css",
   "settings-records.css",
   "accent-text.css",
+  "agent-context-usage.css",
   "file-reference.css",
   "menu.css",
   "capsule-toolbar.css",

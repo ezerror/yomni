@@ -104,6 +104,7 @@ export class McpConnection {
           registrations.push(() =>
             this.registry.register(this.config.id, {
               definition: {
+                contextCategory: "mcp",
                 id,
                 title: this.config.name + " / " + tool.name,
                 description:

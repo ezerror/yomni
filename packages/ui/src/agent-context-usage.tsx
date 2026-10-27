@@ -1,52 +1,113 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { cx } from "./provider.js";
+import { useState } from "react";
+import { Popover } from "radix-ui";
+import { LoaderCircle } from "lucide-react";
+import { cx, useUi, useUiReducedMotion } from "./provider.js";
+import { AgentContextWindow } from "./agent-context-window.js";
+import { contextUsageSummary } from "./context-usage-data.js";
+import { contextUsageComposition } from "./context-usage-composition.js";
+export { AgentContextWindow } from "./agent-context-window.js";
+export { contextUsageSummary } from "./context-usage-data.js";
+export { contextUsageComposition } from "./context-usage-composition.js";
 
-/** Metrics from the last prepared request; cached tokens are included in inputTokens. */
+/** Last request counts. Cache is already included in provider inputTokens. */
 export interface AgentContextMetrics {
+  breakdown?: import("@anypal/contracts").ContextBreakdown;
   inputTokens: number;
   inputBudget: number;
   outputTokens?: number;
-  usage?: { inputTokens: number; outputTokens?: number; cacheReadTokens?: number };
+  usage?: {
+    inputTokens: number;
+    outputTokens?: number;
+    cacheReadTokens?: number;
+  };
 }
 export interface AgentContextUsageProps {
   context: AgentContextMetrics;
-  compacting?: boolean;
+  compacting?: boolean | undefined;
+  model?: string | undefined;
   locale?: "zh" | "en";
   className?: string;
+  collisionBoundary?: Element | null | undefined;
 }
-const formatTokens = (value: number) => value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value);
-export function AgentContextUsage({ context, compacting = false, locale = "zh", className }: AgentContextUsageProps) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+const compact = (value: number) =>
+  value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(Math.round(value));
+
+export function AgentContextUsage({
+  context,
+  compacting = false,
+  model,
+  locale = "zh",
+  className,
+  collisionBoundary,
+}: AgentContextUsageProps) {
+  const data = contextUsageSummary(context);
+  const percent =
+    contextUsageComposition(context, locale)?.percent ?? data.percent;
+  const { portal } = useUi();
+  const reduced = useUiReducedMotion();
   const zh = locale !== "en";
-  const output = context.outputTokens ?? context.usage?.outputTokens ?? 0;
-  const percent = context.inputBudget > 0 ? Math.round(((context.inputTokens + output) / context.inputBudget) * 100) : 0;
-  const actualInput = context.usage?.inputTokens ?? 0;
-  const cacheRead = context.usage?.cacheReadTokens ?? 0;
-  const rows: [string, string][] = [
-    [zh ? "上下文估算" : "Estimated context", `≈${formatTokens(context.inputTokens + output)}`],
-    [zh ? "有效输入预算" : "Input budget", formatTokens(context.inputBudget)],
-    [zh ? "本轮输出" : "Round output", `${context.usage ? "" : "≈"}${formatTokens(output)}`],
-    ...(context.usage ? [
-      [zh ? "本轮输入（含缓存）" : "Round input (including cache)", formatTokens(actualInput)],
-      [zh ? "缓存命中" : "Cache read", formatTokens(cacheRead)],
-      [zh ? "缓存命中率" : "Cache hit rate", `${(actualInput ? cacheRead / actualInput * 100 : 0).toFixed(1)}%`],
-    ] as [string, string][] : []),
-  ];
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [open]);
-  return <div ref={root} className={cx("mu-agent-context", compacting && "mu-agent-context-compacting", percent >= 85 && "mu-agent-context-near-limit", open && "mu-agent-context-open", className)} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-    <button type="button" aria-label={zh ? "上下文占用" : "Context usage"} aria-expanded={open} onClick={() => setOpen(true)}>
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle className="mu-agent-context-track" cx="16" cy="16" r="13" /><circle className="mu-agent-context-fill" cx="16" cy="16" r="13" pathLength="100" strokeDasharray={`${Math.min(100, Math.max(0, percent))} 100`} /></svg>
-      <span>{compacting ? "…" : `${percent}%`}</span>
-    </button>
-    <div className="mu-agent-context-tooltip" role="tooltip"><strong>{compacting ? (zh ? "正在压缩上下文" : "Compacting context") : (zh ? "当前上下文" : "Current context")}</strong>{rows.map(([label, value]) => <div key={label}><span>{label}</span><span>{value}</span></div>)}<small>{zh ? "以最近一次发送为准；占用为估算，预算已预留输出空间。" : "Based on the last request; occupancy is estimated and output capacity is reserved."}</small></div>
-  </div>;
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={cx(
+            "mu-context-trigger",
+            reduced && "is-reduced",
+            compacting && "is-compacting",
+            data.budget > 0 && data.percent >= 85 && "is-warning",
+            className,
+          )}
+          aria-label={zh ? "上下文占用" : "Context usage"}
+          aria-description={`${data.estimated ? "≈" : ""}${compact(data.total)} / ${compact(data.budget)} (${percent}%)`}
+        >
+          {compacting ? (
+            <LoaderCircle
+              size={17}
+              className="mu-context-spinner"
+              aria-hidden="true"
+            />
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle
+                className="mu-context-trigger-track"
+                cx="12"
+                cy="12"
+                r="9"
+              />
+              <circle
+                className="mu-context-trigger-fill"
+                cx="12"
+                cy="12"
+                r="9"
+                pathLength="100"
+                strokeDasharray={`${Math.min(100, percent)} 100`}
+              />
+            </svg>
+          )}
+          <span>{data.budget > 0 ? `${percent}%` : "—"}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal container={portal}>
+        <Popover.Content
+          side="top"
+          align="end"
+          sideOffset={12}
+          collisionPadding={12}
+          collisionBoundary={collisionBoundary ?? undefined}
+          className="mu-context-popover"
+          aria-label={zh ? "上下文窗口" : "Context window"}
+        >
+          <AgentContextWindow
+            context={context}
+            compacting={compacting}
+            model={model}
+            locale={locale}
+          />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
 }

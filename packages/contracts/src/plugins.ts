@@ -211,6 +211,8 @@ export interface ToolPresentation {
   }[];
 }
 export interface ToolDefinition {
+  /** Optional source attribution for request context statistics. */
+  readonly contextCategory?: "tools" | "agents" | "mcp" | "skills";
   /** Optional change-snapshot policy only; never grants permissions or skips approval. */
   readonly workspaceEffects?: "none" | "input";
   /** Opt in only for reads independent of other calls; all other tools are barriers. */
@@ -580,6 +582,7 @@ export interface PromptSectionRequest {
 }
 
 export interface PromptSection {
+  readonly contextCategory?: import("./context-breakdown").ContextCategory;
   /** Stable identifier within the owning plugin. */
   readonly id: string;
   /** Short human-readable origin, for example `AGENTS.md`. */
@@ -592,6 +595,7 @@ export interface PromptSection {
  * text; the base policy is never replaced, and explicit user requests outrank it.
  */
 export type PromptSectionDeclaration = {
+  readonly contextCategory?: import("./context-breakdown").ContextCategory;
   readonly id: string;
   readonly description: string;
   readonly when?: { readonly anyToolAvailable: readonly string[] };

@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { CONTEXT_CATEGORIES } from "@anypal/contracts";
 
 const common = {
+  contextCategory: z.enum(CONTEXT_CATEGORIES).optional(),
   id: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(500),
   when: z

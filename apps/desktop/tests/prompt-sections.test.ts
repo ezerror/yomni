@@ -28,6 +28,21 @@ const fixed: PromptSectionDeclaration = {
   mode: "static",
   text: "Use named links.",
 };
+
+it("carries declared source attribution through the public manifest and prompt registry", async () => {
+  const manifest = parsePluginManifest({
+    ...base,
+    promptSections: [{ ...fixed, contextCategory: "skills" }],
+  });
+  const registry = new PromptSectionRegistry(() => true);
+  registry.register("example.prompts", manifest.promptSections!);
+  expect(await registry.collect(request())).toMatchObject([
+    {
+      text: fixed.mode === "static" ? fixed.text : undefined,
+      contextCategory: "skills",
+    },
+  ]);
+});
 const dynamic: PromptSectionDeclaration = {
   id: "project",
   description: "Project convention",

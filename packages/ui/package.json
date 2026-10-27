@@ -108,7 +108,8 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "tailwind-merge": "^3.4.0"
+    "tailwind-merge": "^3.4.0",
+    "@anypal/contracts": "0.1.0"
   },
   "devDependencies": {
     "@lobehub/icons-static-svg": "^1.98.0",

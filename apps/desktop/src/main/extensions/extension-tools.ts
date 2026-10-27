@@ -51,6 +51,7 @@ export class ExtensionTools {
     registry.register("host.extensions", {
       definition: {
         id: "skill_resource_read",
+        contextCategory: "skills",
         title: "读取技能资源",
         description:
           "Read a scripts/references/assets text file relative to an enabled skill root. Use skillId from skill_execute and a relative path. Bounded UTF-8 output; use nextOffset to continue. Scripts are read, not executed.",

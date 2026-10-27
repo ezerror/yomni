@@ -1495,7 +1495,7 @@ export function ChatComposer({
               onChange={onSelection}
               onSettings={onSettings}
             />
-            <ContextUsage context={context} compacting={compacting} />
+            <ContextUsage context={context} compacting={compacting} model={liveMetrics?.model} />
             <PluginComposerActionsSlot
               disabled={pending || uploading || commandBusy}
               onVoiceChange={setVoice}

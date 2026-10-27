@@ -48,6 +48,41 @@ function harness(external = false, persistCheckpoint = true) {
 }
 
 describe("RunStreamProjector", () => {
+  it("persists request attribution with metrics and replaces it at the next request boundary", async () => {
+    const { projector, store } = harness();
+    const breakdown = {
+      estimatedTokens: 100,
+      parts: [{ category: "skills" as const, tokens: 100 }],
+    };
+    await projector.accept({
+      type: "context-usage",
+      phase: "start",
+      inputTokens: 100,
+      inputBudget: 1000,
+      breakdown,
+    });
+    expect(projector.metrics.snapshot().context?.breakdown).toEqual(breakdown);
+    expect(store.updateRunDraft.mock.calls.length).toBeGreaterThan(0);
+    await projector.accept({
+      type: "context-usage",
+      phase: "end",
+      inputTokens: 100,
+      inputBudget: 1000,
+      breakdown,
+      usage: { inputTokens: 50, outputTokens: 5 },
+    });
+    expect(projector.metrics.snapshot().context).toMatchObject({
+      breakdown,
+      usage: { inputTokens: 50 },
+    });
+    await projector.accept({
+      type: "context-usage",
+      phase: "start",
+      inputTokens: 200,
+      inputBudget: 1000,
+    });
+    expect(projector.metrics.snapshot().context?.breakdown).toBeUndefined();
+  });
   it("publishes bounded presentation progress without persisting partial arguments", async () => {
     const { projector, store, publish } = harness();
     await projector.accept({

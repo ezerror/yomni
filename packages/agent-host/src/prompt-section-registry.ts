@@ -125,6 +125,9 @@ export class PromptSectionRegistry {
               id: declaration.id,
               source: declaration.description,
               text: bounded,
+              ...(declaration.contextCategory
+                ? { contextCategory: declaration.contextCategory }
+                : {}),
             });
             remaining -= bounded.length;
           }

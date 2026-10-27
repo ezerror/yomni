@@ -104,6 +104,7 @@ export type AgentEvent =
   | { readonly type: "context-compacting" }
   | {
       readonly type: "context-usage";
+      readonly breakdown?: import("./context-breakdown").ContextBreakdown;
       readonly phase: "start" | "end";
       readonly inputTokens: number;
       readonly inputBudget: number;

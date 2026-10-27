@@ -16,6 +16,7 @@ export interface RunMetrics {
   /** Host-observed first non-empty text delta; retained with the run metrics. */
   readonly firstTextAt?: string;
   readonly context?: {
+    readonly breakdown?: import("./context-breakdown").ContextBreakdown;
     readonly outputTokens?: number;
     readonly inputTokens: number;
     readonly inputBudget: number;
@@ -56,6 +57,8 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Producer-declared presentation provenance; not part of the model message. */
+  readonly contextCategory?: import("./context-breakdown").ContextCategory;
   /** Host-owned presentation of a plugin's pre-run setup; excluded from model input. */
   readonly setupActivity?: {
     readonly runId: RunId;

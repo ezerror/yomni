@@ -1,4 +1,5 @@
 import { toolBatches, completionOrder } from "./tool-scheduler";
+import { estimateContextBreakdown } from "./context-breakdown";
 import { reportDiagnostic, type DiagnosticSink } from "./run-diagnostics";
 import {
   ContextManager,
@@ -193,6 +194,7 @@ export class AgentLoop implements AgentRuntime {
         });
         if (snippets.length) {
           const contextMessage: ChatMessage = {
+            contextCategory: "injected",
             id: "plugin-context",
             role: "assistant",
             createdAt: new Date(0).toISOString(),
@@ -229,10 +231,16 @@ export class AgentLoop implements AgentRuntime {
       let roundUsage: TokenUsage | undefined;
       let thinkingStarted: number | undefined;
       let thinkingEnded: number | undefined;
-      const contextInput = estimateContext(prepared.messages, tools);
+      const breakdown = estimateContextBreakdown(
+        prepared.messages,
+        tools,
+        transformed ?? policyBlocks,
+      );
+      const contextInput = breakdown.estimatedTokens;
       yield {
         type: "context-usage",
         phase: "start",
+        breakdown,
         inputTokens: contextInput,
         inputBudget: context.inputBudget,
       };
@@ -347,6 +355,7 @@ export class AgentLoop implements AgentRuntime {
       yield {
         type: "context-usage",
         phase: "end",
+        breakdown,
         inputTokens: contextInput,
         inputBudget: context.inputBudget,
         ...(roundUsage ? { usage: roundUsage } : {}),
@@ -461,7 +470,11 @@ export class AgentLoop implements AgentRuntime {
             toolId: call.name,
             outcome: "completed",
           });
+          const toolCategory = tools.find(
+            (tool) => tool.id === call.name,
+          )?.contextCategory;
           const message: ChatMessage = {
+            ...(toolCategory ? { contextCategory: toolCategory } : {}),
             id: randomUUID(),
             role: "tool",
             ...(this.#executor!.completedCall(request.sessionId, call.id)

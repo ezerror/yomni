@@ -45,7 +45,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     ),
   ];
   const tools: ToolContribution[] = manifest.tools.map((definition) => ({
-    definition: { ...definition, requiredPermissions: ["pal.runs.delegate"] },
+    definition: { ...definition, contextCategory: "agents", requiredPermissions: ["pal.runs.delegate"] },
     async execute(input, context) {
       if (!host.delegation) throw new Error("请更新宿主以使用团队功能");
       const value = input as {

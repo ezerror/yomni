@@ -352,6 +352,7 @@ const manifestSchema = z.object({
         requiredPermissions: z.array(permissionSchema),
         approvalGroup: z.string().min(1).max(100).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
+        contextCategory: z.enum(["tools", "agents", "mcp", "skills"]).optional(),
         concurrency: z.literal("independent-read").optional(),
         workspaceEffects: z.enum(["none", "input"]).optional(),
       }),
