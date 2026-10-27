@@ -391,6 +391,7 @@ export function VisualizationFrame({
           src={opened.url}
           title={title}
           sandbox="allow-scripts allow-forms"
+          scrolling={expanded || height >= 20000 ? "auto" : "no"}
           onLoad={globals}
           style={{ height: expanded ? "calc(90vh - 100px)" : `${height}px` }}
         />

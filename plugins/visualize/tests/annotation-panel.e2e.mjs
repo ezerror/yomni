@@ -86,6 +86,11 @@ try {
   await page.route('https://**/*', route => route.abort());
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   const frame = page.frameLocator('iframe');
+  await expect(page.locator('iframe')).toHaveAttribute('scrolling', 'no');
+  await page.getByRole('button', { name: '展开', exact: true }).click();
+  await expect(page.locator('iframe')).toHaveAttribute('scrolling', 'auto');
+  await page.getByRole('button', { name: '收起', exact: true }).click();
+  await expect(page.locator('iframe')).toHaveAttribute('scrolling', 'no');
   const panel = page.getByRole('region', {name:'设计调整'});
   await expect(panel.getByRole('button', {name:'调整设计',exact:true})).toBeVisible();
   await panel.getByRole('button', {name:'调整设计',exact:true}).click();
