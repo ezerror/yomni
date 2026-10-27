@@ -1,11 +1,5 @@
 "use client";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { cx, useUiReducedMotion } from "./provider.js";
 import { contextUsageSummary } from "./context-usage-data.js";
@@ -13,6 +7,26 @@ import { contextUsageComposition } from "./context-usage-composition.js";
 import type { AgentContextUsageProps } from "./agent-context-usage.js";
 const format = (value: number) => Math.round(value).toLocaleString("en-US");
 
+// The cell height and translation step must match; absolute columns cannot shrink.
+const DIGIT_HEIGHT_EM = 1.1;
+function ContextDigit({ digit }: { digit: number }) {
+  const [position, setPosition] = useState(0);
+  useEffect(() => setPosition(digit), [digit]);
+  return (
+    <span className="mu-context-digit">
+      <span
+        className="mu-context-digit-column"
+        style={{
+          transform: "translateY(-" + position * DIGIT_HEIGHT_EM + "em)",
+        }}
+      >
+        {Array.from({ length: 10 }, (_, n) => (
+          <span key={n}>{n}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
 function ContextNumber({
   value,
   decimal = false,
@@ -27,7 +41,23 @@ function ContextNumber({
     : compact && value >= 1000
       ? (value / 1000).toFixed(1) + "K"
       : format(value);
-  return <span className="mu-context-number">{label}</span>;
+  const reduced = useUiReducedMotion();
+  if (reduced) return <span className="mu-context-number">{label}</span>;
+  return (
+    <span className="mu-context-number" aria-label={label}>
+      <span aria-hidden="true" className="mu-context-glyphs">
+        {[...label].map((char, index) =>
+          /\d/.test(char) ? (
+            <ContextDigit key={label.length - index} digit={Number(char)} />
+          ) : (
+            <span className="mu-context-symbol" key={label.length - index}>
+              {char}
+            </span>
+          ),
+        )}
+      </span>
+    </span>
+  );
 }
 interface Flight {
   id: string;

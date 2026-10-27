@@ -22,7 +22,7 @@ import {AgentContextUsage} from '../../packages/ui/dist/agent-context-usage.js';
 import '../../packages/ui/dist/styles.css';
 import '../../apps/desktop/src/renderer/src/features/chat/composer.css';
 const initial={inputTokens:128775,inputBudget:200000,usage:{inputTokens:120000,outputTokens:12000,cacheReadTokens:60000},breakdown:{estimatedTokens:100000,parts:[["system",10000],["project",5000],["tools",15000],["agents",10000],["user",20000],["assistant",10000],["tool-results",10000],["injected",5000],["mcp",10000],["skills",5000]].map(([category,tokens])=>({category,tokens}))}};
-function App(){const[context,setContext]=useState(initial),[theme,setTheme]=useState('dark'),[busy,setBusy]=useState(false),[locale,setLocale]=useState('zh'),[motion,setMotion]=useState('system');return <UiProvider theme={theme} motion={motion}><main id="fixture-main" style={{height:'100vh',padding:32,background:'var(--mu-page)',color:'var(--mu-ink)',display:'flex',flexDirection:'column',boxSizing:'border-box'}}><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><button onClick={()=>{setBusy(true);setContext({inputTokens:194000,inputBudget:200000,usage:{inputTokens:194000,outputTokens:16000,cacheReadTokens:100000}})}}>Compact</button><button onClick={()=>{setBusy(false);setContext({inputTokens:40000,inputBudget:200000})}}>Estimate</button><button onClick={()=>setContext({inputTokens:0,inputBudget:0})}>Unknown</button><button onClick={()=>setLocale(l=>l==='zh'?'en':'zh')}>Language</button><button onClick={()=>setMotion('reduced')}>Reduce motion</button></div><div style={{marginTop:'auto',alignSelf:'flex-end'}}><AgentContextUsage collisionBoundary={document.getElementById("fixture-main")} context={context} compacting={busy} model="deepseek-chat" locale={locale}/></div></main></UiProvider>}
+function App(){const[context,setContext]=useState(initial),[theme,setTheme]=useState('dark'),[busy,setBusy]=useState(false),[locale,setLocale]=useState('zh'),[motion,setMotion]=useState('system');return <UiProvider theme={theme} motion={motion}><main id="fixture-main" style={{height:'100vh',padding:32,background:'var(--mu-page)',color:'var(--mu-ink)',display:'flex',flexDirection:'column',boxSizing:'border-box'}}><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button onClick={()=>setContext(c=>c.usage?.inputTokens===120000?{...initial,usage:{...initial.usage,inputTokens:98765}}:initial)}>Ticker update</button><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><button onClick={()=>{setBusy(true);setContext({inputTokens:194000,inputBudget:200000,usage:{inputTokens:194000,outputTokens:16000,cacheReadTokens:100000}})}}>Compact</button><button onClick={()=>{setBusy(false);setContext({inputTokens:40000,inputBudget:200000})}}>Estimate</button><button onClick={()=>setContext({inputTokens:0,inputBudget:0})}>Unknown</button><button onClick={()=>setLocale(l=>l==='zh'?'en':'zh')}>Language</button><button onClick={()=>setMotion('reduced')}>Reduce motion</button></div><div style={{marginTop:'auto',alignSelf:'flex-end'}}><AgentContextUsage collisionBoundary={document.getElementById("fixture-main")} context={context} compacting={busy} model="deepseek-chat" locale={locale}/></div></main></UiProvider>}
 createRoot(document.getElementById('root')).render(<App/>);document.body.style.margin='0';
 `,
 );
@@ -83,20 +83,47 @@ try {
   );
   const compactBounds = await popup.boundingBox();
   assert.ok(compactBounds.width <= 300 && compactBounds.height < 300);
-  await expect(card.locator(".mu-context-digit")).toHaveCount(0);
-  assert.equal(
-    await card
-      .locator(".mu-context-percent .mu-context-number")
-      .evaluate((element) => {
-        const style = getComputedStyle(element);
-        return (
-          style.fontStyle === "normal" &&
-          style.transform === "none" &&
-          element.textContent === "66.0"
-        );
-      }),
-    true,
-  );
+  const percentNumber = card.locator(".mu-context-percent .mu-context-number");
+  await expect(percentNumber).toHaveAttribute("aria-label", "66.0");
+  // Compare each visible target glyph with its clipping cell, not the hidden strip.
+  const expectAlignedDigits = () =>
+    expect
+      .poll(() =>
+        percentNumber.evaluate((element) => {
+          const cells = [...element.querySelectorAll(".mu-context-digit")];
+          return (
+            cells.length > 0 &&
+            cells.every((cell, index) => {
+              const target = cell.querySelectorAll(
+                ".mu-context-digit-column > span",
+              )[
+                Number(
+                  element.getAttribute("aria-label").replace(/\D/g, "")[index],
+                )
+              ];
+              const bounds = cell.getBoundingClientRect(),
+                glyph = target.getBoundingClientRect();
+              return (
+                Math.abs(bounds.top - glyph.top) < 0.15 &&
+                Math.abs(bounds.height - glyph.height) < 0.15 &&
+                getComputedStyle(target).fontStyle === "normal"
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+  await expectAlignedDigits();
+  await page
+    .getByRole("button", { name: "Ticker update", exact: true })
+    .evaluate((element) => element.click());
+  await expect(percentNumber).toHaveAttribute("aria-label", "55.4");
+  await expectAlignedDigits();
+  await page
+    .getByRole("button", { name: "Ticker update", exact: true })
+    .evaluate((element) => element.click());
+  await expect(percentNumber).toHaveAttribute("aria-label", "66.0");
+  await expectAlignedDigits();
   const header = card.locator(".mu-context-head");
   await expect(header).toBeFocused();
   await expect(header).toHaveAttribute("aria-expanded", "false");
