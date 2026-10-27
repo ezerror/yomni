@@ -326,21 +326,21 @@
       }
     },
     {
+      "sha256": "bd676b9818a72ca46fb51f48bd6a1f43a35822b43f16539a5e1cf776afe7a54a",
+      "generation": "fe4ca1ae07bda31b3f0327d8167099b5d257642d5b105ae8282715a40aa15373",
       "id": "pal.visualize",
       "version": "0.1.0",
-      "directory": "visualize",
-      "package": "pal.visualize-0.1.0-win32-x64-136-ac9055ff309f.pal.tgz",
+      "package": "pal.visualize-0.1.0-win32-x64-136-fe4ca1ae07bd.pal.tgz",
       "packageName": "@anypal/plugin-visualize",
-      "sha256": "dd969ef183779e3e358ce597f2c4941e660b6bc2d784e652c4d5ee2805432191",
-      "generation": "ac9055ff309fc8b2c4f754c90787fb75ca1679749d7199d3ae070a95633255c7",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "visualize",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/visualize",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
-        "dirty": true
+        "commit": "2a00b3c365a279cadd477156ecea6b6d0c391407",
+        "dirty": false
       }
     },
     {
@@ -380,16 +380,16 @@
       }
     },
     {
-      "sha256": "afe0bfabe30e37352a082b08263dacf264b2a978da18f0f1476aa117c29b17cb",
-      "generation": "cd393676e48b136d534b8c629196fa1ad3295380d63a0e8d6a6b8373444ea6c8",
       "id": "pal.worktrees",
       "version": "0.1.5",
+      "directory": "worktrees",
       "package": "pal.worktrees-0.1.5-win32-x64-136-cd393676e48b.pal.tgz",
       "packageName": "@anypal/plugin-worktrees",
+      "sha256": "afe0bfabe30e37352a082b08263dacf264b2a978da18f0f1476aa117c29b17cb",
+      "generation": "cd393676e48b136d534b8c629196fa1ad3295380d63a0e8d6a6b8373444ea6c8",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",
