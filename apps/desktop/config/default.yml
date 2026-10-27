@@ -29,5 +29,9 @@ profiles:
       pal.hooks: { enabled: true }
       pal.worktrees: { enabled: true }
       pal.notifications: { enabled: true }
+      pal.voice-input: { enabled: true }
+      pal.imagegen: { enabled: true }
+      pal.pets: { enabled: true }
+      pal.prompt-manager: { enabled: true }
   minimal:
     plugins: {}
