@@ -1,5 +1,6 @@
 .pal-task-center {
-  z-index: 600;
+  z-index: var(--mu-z-popup, 600);
+  pointer-events: auto;
   width: min(340px, calc(100vw - 24px));
   max-width: var(--radix-popover-content-available-width);
   max-height: var(--radix-popover-content-available-height);

@@ -29,7 +29,7 @@ await build({
 });
 await writeFile(
   resolve(directory, "bootstrap.cjs"),
-  `const{app,BrowserWindow}=require('electron');app.whenReady().then(()=>{globalThis.w=new BrowserWindow({width:760,height:620,show:false,webPreferences:{contextIsolation:true}});w.loadURL(process.env.PAL_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
+  `const{app,BrowserWindow}=require('electron');app.whenReady().then(()=>{globalThis.w=new BrowserWindow({width:760,height:620,show:false,webPreferences:{contextIsolation:true,backgroundThrottling:false}});w.loadURL(process.env.PAL_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
 );
 const server = createServer(async (req, res) => {
   const name =
@@ -95,6 +95,44 @@ try {
     "75 100",
   );
   await popup.getByRole("button", { name: "筛选任务", exact: true }).click();
+  await popup.getByRole("combobox", { name: "状态", exact: true }).click();
+  assert.equal(
+    await page.locator(".mu-select-content").evaluate((menu) => {
+      const panel = document.querySelector(".pal-task-center");
+      return (
+        Number(getComputedStyle(menu).zIndex) >
+        Number(getComputedStyle(panel).zIndex)
+      );
+    }),
+    true,
+    "The status menu must paint above the task popup, even while the popup ignores pointer events",
+  );
+  assert.equal(
+    await page.getByRole("option").evaluateAll((options) =>
+      options.every((option) => {
+        const rect = option.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight) return true;
+        return option.contains(
+          document.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        );
+      }),
+    ),
+    true,
+    "Every visible status option must be above the task popup and receive pointer hits",
+  );
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(7);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: resolve(directory, "status-menu.png") });
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(
+    popup.getByRole("combobox", { name: "状态", exact: true }),
+  ).toContainText("全部状态");
+  await expect(popup).toBeVisible();
   await popup.getByRole("combobox", { name: "来源", exact: true }).click();
   await page.getByRole("option", { name: "语音输入", exact: true }).click();
   await expect(popup).not.toContainText("同步知识库");
@@ -123,6 +161,21 @@ try {
   await page.getByRole("button", { name: "Theme", exact: true }).click();
   await trigger.click();
   await expect(popup).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await popup
+    .getByRole("button", { name: "关闭任务列表", exact: true })
+    .hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toBeVisible();
+  assert.equal(
+    await tooltip.evaluate(
+      (element) =>
+        Number(getComputedStyle(element).zIndex) >
+        Number(
+          getComputedStyle(document.querySelector(".pal-task-center")).zIndex,
+        ),
+    ),
+    true,
+  );
   await page.screenshot({ path: resolve(directory, "light.png") });
   await page.setViewportSize({ width: 340, height: 540 });
   await expect
@@ -138,6 +191,28 @@ try {
     false,
   );
   await page.screenshot({ path: resolve(directory, "narrow.png") });
+  await popup.getByRole("combobox", { name: "状态", exact: true }).click();
+  const narrowMenu = page.locator(".mu-select-content");
+  await expect(narrowMenu).toBeVisible();
+  assert.equal(
+    await narrowMenu.evaluate(
+      (menu) =>
+        Number(getComputedStyle(menu).zIndex) >
+        Number(
+          getComputedStyle(document.querySelector(".pal-task-center")).zIndex,
+        ),
+    ),
+    true,
+  );
+  await expect(narrowMenu).toHaveCSS(
+    "color",
+    await page
+      .locator(".pal-task-center")
+      .evaluate((element) => getComputedStyle(element).color),
+  );
+  await page.screenshot({ path: resolve(directory, "narrow-menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(popup).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
     "PASS: real/unknown progress, live update, single-task ring, privacy, filters, history/results/dismiss, cancellation, Enter/Escape, light/dark and narrow viewport.",

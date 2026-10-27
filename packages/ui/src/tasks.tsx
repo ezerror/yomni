@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Popover } from "radix-ui";
 import {
   ChevronDown,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button, IconButton, Select } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
-import { cx, useUi } from "./provider.js";
+import { cx, UiProvider, useUi } from "./provider.js";
 
 export interface ProgressProps {
   completed: number;
@@ -299,7 +299,7 @@ export function TaskList({
   );
 }
 /** Shared task center; host supplies readable names and existing task operations only. */
-export function TaskCenter({
+function TaskCenterContent({
   tasks,
   onCancel,
   onDismiss,
@@ -526,5 +526,19 @@ export function TaskCenter({
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** Keep nested Select portals in the task center's layer without changing other menus. */
+export function TaskCenter(props: Parameters<typeof TaskCenterContent>[0]) {
+  const { portal } = useUi();
+  return (
+    <UiProvider
+      inheritTheme
+      portalContainer={portal ?? undefined}
+      style={{ "--mu-z-popup": 600, display: "contents" } as CSSProperties}
+    >
+      <TaskCenterContent {...props} />
+    </UiProvider>
   );
 }
