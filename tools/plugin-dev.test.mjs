@@ -9,7 +9,6 @@ import {
   resolvePlugin,
   startPluginDev,
   resolveAllDevelopmentPlugins,
-  isPluginSourceChange,
   runPluginTasks,
   parsePluginConcurrency,
 } from "./plugin-dev.mjs";
@@ -238,24 +237,6 @@ test("all plugins include optional local repositories, skip non-plugin directori
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-
-test("plugin screenshots and generated caches do not restart development", () => {
-  for (const name of [
-    ".test-cache/pal-desktop/settings.png",
-    "dist/index.cjs",
-    "upstream/node_modules/a.js",
-    "upstream/tsconfig.app.tsbuildinfo",
-    "artifacts/snapshot.png",
-  ])
-    assert.equal(isPluginSourceChange(name), false, name);
-  for (const name of [
-    "pal-manifest.json",
-    "src/index.ts",
-    "ui/host.css",
-    "vendor/sdk.tgz",
-  ])
-    assert.equal(isPluginSourceChange(name), true, name);
 });
 
 test("PAL file-manager identity resolves to its independent repository", async () => {

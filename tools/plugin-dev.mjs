@@ -2,15 +2,13 @@ import { linkDevelopmentDependencies } from "../packages/plugin-build/src/develo
 import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
-import { createDevHostLifecycle } from "./dev-host-lifecycle.mjs";
-import { appendFileSync, existsSync, watch, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import {
   cp,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
-  rm,
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -62,26 +60,6 @@ export async function resolveAllDevelopmentPlugins(host) {
   }
   if (!plugins.length) throw new Error(`No local plugins found in ${root}`);
   return plugins;
-}
-
-export function isPluginSourceChange(file) {
-  return Boolean(
-    file &&
-      !file.endsWith(".tsbuildinfo") &&
-      !file
-        .split(/[\\/]/)
-        .some((part) =>
-          [
-            ".git",
-            "node_modules",
-            "dist",
-            "release",
-            ".test-cache",
-            "artifacts",
-            ".cache",
-          ].includes(part),
-        ),
-  );
 }
 
 export async function runPluginTasks(items, task, concurrency = 4) {
@@ -351,17 +329,6 @@ export async function startPluginDev(
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
-  const watchLog = join(session, "watch-events.jsonl");
-  const logSourceChange = (scope, event, path) => {
-    const time = new Date().toISOString();
-    console.log(`[plugins:watch] ${time} ${scope} ${event}: ${path}`);
-    try {
-      appendFileSync(watchLog, JSON.stringify({ time, scope, event, path }) + "\n");
-    } catch (error) {
-      console.error(`[plugins:watch] Cannot write ${watchLog}: ${error.message}`);
-    }
-  };
-  console.log(`[plugins:watch] Trigger log: ${watchLog}`);
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback: process.env.PAL_DATA_DIR
       ? resolve(process.env.PAL_DATA_DIR)
@@ -384,192 +351,51 @@ export async function startPluginDev(
     ...item,
     target: join(plugins, basename(item.directory)),
   }));
-  const revisions = new Map(targets.map((item) => [item, 0]));
-  const dirty = new Map(targets.map((item) => [item, 0]));
   const env = {
     ...process.env,
     PAL_DATA_DIR: dataDir,
     PAL_DEFAULT_CONFIG: configFile,
     PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
   };
-  let child,
-    stopping = false,
-    startupReported = false,
-    timer,
-    busy = false,
-    pending = false,
-    sharedDirty = false;
-  const watchers = [];
-  let finish;
-  const finished = new Promise((done) => { finish = done; });
-  const close = async (code = 0) => {
-    if (stopping) return;
-    stopping = true;
-    clearTimeout(timer);
-    for (const watcher of watchers) watcher.close();
-    await Promise.all([...activeProcesses].map(killTree));
-    process.exitCode = code ?? 1;
-    finish();
-  };
-  const lifecycle = createDevHostLifecycle((code) => void close(code));
-  const stop = async () => {
-    if (!child || child.exitCode !== null || child.signalCode !== null) return;
-    const current = child;
-    lifecycle.restarting(current);
-    const closed = new Promise((done) => current.once("exit", done));
-    await killTree(current);
-    await closed;
-  };
-  const rebuild = async () => {
-    if (stopping) return;
-    if (busy) {
-      pending = true;
-      return;
-    }
-    busy = true;
-    try {
-      if (sharedDirty) {
-        sharedDirty = false;
-        await run(host, ["run", "dev:prepare"]);
-      }
-      const changes = [...dirty];
-      await runLoggedTasks("build", changes.map(([item]) => item), async (item) => {
-        const result = await cachedDevelopmentBuild({
-          directory: item.directory,
-          workspace: host,
-          build: () => run(item.directory, ["run", "build"]),
-        });
-        console.log(`[plugins:cache] ${item.id}: ${result}`);
+  try {
+    await runLoggedTasks("build", targets, async (item) => {
+      const result = await cachedDevelopmentBuild({
+        directory: item.directory,
+        workspace: host,
+        build: () => run(item.directory, ["run", "build"]),
       });
-      if (stopping) return;
-      await stop();
-      if (stopping) return;
-      await runPluginTasks(
-        changes,
-        async ([item, revision]) => {
-          // Targets are direct children of the freshly created session plugin directory.
-          if (dirname(resolve(item.target)) !== resolve(plugins))
-            throw new Error("Invalid development target");
-          await rm(item.target, { recursive: true, force: true });
-          await copy(item.directory, item.target);
-          await linkDevelopmentDependencies(
-            item.directory,
-            host,
-            join(item.target, "node_modules"),
-          );
-          if (dirty.get(item) === revision) dirty.delete(item);
-        },
-        concurrency,
+      console.log(`[plugins:cache] ${item.id}: ${result}`);
+    });
+    await runPluginTasks(targets, async (item) => {
+      // Targets belong to this newly created development session.
+      if (dirname(resolve(item.target)) !== resolve(plugins))
+        throw new Error("Invalid development target");
+      await copy(item.directory, item.target);
+      await linkDevelopmentDependencies(
+        item.directory,
+        host,
+        join(item.target, "node_modules"),
       );
-      if (stopping) return;
-      if (!startupReported) {
-        startupReported = true;
-        console.log(
-          `[plugins:ready] total preparation ${((performance.now() - startupStarted) / 1000).toFixed(1)}s (${selected.length} plugins, concurrency ${concurrency})`,
-        );
-      }
-      console.log(
-        `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
-      );
-      if (prepareOnly) return;
-      child = spawn(
-        process.execPath,
-        [
-          npm,
-          "--ignore-scripts",
-          "run",
-          "dev",
-          "--",
-          "--plugins-dir",
-          plugins,
-          ...args,
-        ],
-        {
-          cwd: app,
-          env,
-          stdio: "inherit",
-          windowsHide: true,
-          detached: process.platform !== "win32",
-        },
-      );
-      const launched = child;
-      activeProcesses.add(launched);
-      lifecycle.track(launched);
-      child.on("error", (error) => console.error(error));
-      child.on("exit", (code) => {
-        activeProcesses.delete(launched);
-        if (!stopping && code) console.error(`Development host exited ${code}.`);
-      });
-    } finally {
-      busy = false;
-      if (pending && !stopping) {
-        pending = false;
-        schedule();
-      }
-    }
-  };
-  const schedule = () => {
-    if (stopping) return;
-    clearTimeout(timer);
-    timer = setTimeout(
-      () => rebuild().catch((error) => console.error(error.message)),
-      400,
+    }, concurrency);
+    console.log(
+      `[plugins:ready] total preparation ${((performance.now() - startupStarted) / 1000).toFixed(1)}s (${selected.length} plugins, concurrency ${concurrency})`,
     );
-  };
-  await rebuild();
-  if (prepareOnly) {
+    console.log(
+      `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
+    );
+    if (prepareOnly) return { plugins, dataDir };
+    console.log("[plugins] Source watching disabled; restart npm run dev to apply plugin changes.");
+    await run(app, [
+      "--ignore-scripts",
+      "run",
+      "dev",
+      "--",
+      "--plugins-dir",
+      plugins,
+      ...args,
+    ], env);
+  } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", interrupt);
-    return { plugins, dataDir };
   }
-  if (stopping) {
-    await finished;
-    process.removeListener("SIGINT", interrupt);
-    process.removeListener("SIGTERM", interrupt);
-    return;
-  }
-  watchers.push(...targets.map((item) =>
-    watch(item.directory, { recursive: true }, (event, file) => {
-      if (!isPluginSourceChange(file)) return;
-      logSourceChange(item.id, event, resolve(item.directory, file));
-      const revision = revisions.get(item) + 1;
-      revisions.set(item, revision);
-      dirty.set(item, revision);
-      schedule();
-    }),
-  ));
-  const sharedChanged = (directory, event, file) => {
-    if (!isPluginSourceChange(file)) return;
-    logSourceChange("shared", event, resolve(directory, file));
-    sharedDirty = true;
-    for (const item of targets) {
-      const revision = revisions.get(item) + 1;
-      revisions.set(item, revision);
-      dirty.set(item, revision);
-    }
-    schedule();
-  };
-  for (const name of [
-    "contracts",
-    "plugin-sdk",
-    "plugin-build",
-    "plugin-host",
-    "ui",
-  ])
-    watchers.push(
-      watch(join(host, "packages", name), { recursive: true }, (event, file) =>
-        sharedChanged(join(host, "packages", name), event, file),
-      ),
-    );
-  watchers.push(watch(join(host, "package-lock.json"), (event, file) =>
-    sharedChanged(host, event, file),
-  ));
-  process.removeListener("SIGINT", interrupt);
-  process.removeListener("SIGTERM", interrupt);
-  const signalClose = () => void close(130);
-  process.once("SIGINT", signalClose);
-  process.once("SIGTERM", signalClose);
-  await finished;
-  process.removeListener("SIGINT", signalClose);
-  process.removeListener("SIGTERM", signalClose);
 }
