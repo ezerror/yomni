@@ -1,8 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
 import { pal } from "@anypal/plugin-sdk";
-import { Button, UiProvider } from "@anypal/ui";
-import { SettingsPage } from "@anypal/ui/settings";
+import {
+  Button,
+  UiProvider,
+  Input,
+  Select,
+  Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  DialogNotice,
+} from "@anypal/ui";
+import {
+  SettingsPage,
+  SettingsPanel,
+  SettingsToolbar,
+  SettingsEmptyState,
+  Form,
+  FormItem,
+} from "@anypal/ui/settings";
 import "@anypal/ui/styles.css";
 import "./settings.css";
 
@@ -166,40 +184,18 @@ function HookSettings() {
     <UiProvider
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
+      className="hooks-settings-ui mu-settings-codex"
     >
       <SettingsPage
-        className="hooks-page"
         title={t("生命周期钩子", "Lifecycle hooks")}
         description={t(
-          "在项目工作区执行命令。事件以 JSON 写入标准输入。",
-          "Run commands in the project workspace. Events arrive as JSON on stdin.",
+          "在项目工作区执行命令。事件以 JSON 写入标准输入。修改后保存，下一次事件生效。",
+          "Run commands in the project workspace. Events arrive as JSON on stdin. Save changes for the next event.",
         )}
-      >
-        <div className="hooks-actions">
-          <div className="hooks-scopes">
+        actions={
+          <>
             <Button
-              variant={scope === "global" ? "primary" : "quiet"}
-              onClick={() => selectScope("global")}
-            >
-              {t("全局", "Global")}
-            </Button>
-            <Button
-              variant={scope === "project" ? "primary" : "quiet"}
-              disabled={!projectId}
-              onClick={() => selectScope("project")}
-            >
-              {t("当前项目", "Current project")}
-            </Button>
-          </div>
-          <div className="hooks-scopes">
-            <Button
-              onClick={() => setRules((old) => [...old, fresh()])}
-              disabled={busy || rules.length >= 64}
-            >
-              {t("添加规则", "Add rule")}
-            </Button>
-            <Button
-              variant="quiet"
+              variant="outline"
               onClick={() =>
                 void load(scope === "project" && !projectId ? "global" : scope)
               }
@@ -211,127 +207,182 @@ function HookSettings() {
               variant="primary"
               onClick={() => void save()}
               disabled={busy || !dirty || projectChanged}
+              loading={busy}
             >
               {t("保存", "Save")}
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <SettingsToolbar>
+          <Tabs
+            variant="quiet"
+            value={scope}
+            onValueChange={(next) => selectScope(next as "global" | "project")}
+          >
+            <TabsList aria-label={t("配置范围", "Configuration scope")}>
+              <TabsTrigger value="global">{t("全局", "Global")}</TabsTrigger>
+              <TabsTrigger value="project" disabled={!projectId}>
+                {t("当前项目", "Current project")}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Button
+            variant="outline"
+            onClick={() => setRules((old) => [...old, fresh()])}
+            disabled={busy || !state || rules.length >= 64}
+          >
+            {t("添加规则", "Add rule")}
+          </Button>
+        </SettingsToolbar>
+        {(error || snapshotError) && (
+          <DialogNotice tone="error">
+            {error ||
+              t(
+                "无法加载设置，请重新打开插件设置页。",
+                "Cannot load settings. Reopen the plugin settings page.",
+              )}
+          </DialogNotice>
+        )}
+        {message && (
+          <p className="hooks-hint" role="status">
+            {message}
+          </p>
+        )}
+        <fieldset className="hooks-rules" disabled={busy || projectChanged}>
+          {rules.map((rule, index) => (
+            <SettingsPanel
+              key={rule.id}
+              title={rule.name || t("新钩子", "New hook")}
+              actions={
+                <Button
+                  data-tone="danger"
+                  variant="quiet"
+                  onClick={() =>
+                    setRules((old) => old.filter((_, i) => i !== index))
+                  }
+                >
+                  {t("删除规则", "Delete rule")}
+                </Button>
+              }
+            >
+              <Form>
+                <FormItem variant="inline" label={t("启用规则", "Enable rule")}>
+                  <Switch
+                    label={t("启用规则", "Enable rule")}
+                    checked={rule.enabled}
+                    onCheckedChange={(enabled) => change(index, { enabled })}
+                  />
+                </FormItem>
+                <FormItem
+                  variant="inline"
+                  controlWidth="long"
+                  label={t("规则名称", "Rule name")}
+                >
+                  <Input
+                    label={t("规则名称", "Rule name")}
+                    hideLabel
+                    value={rule.name}
+                    maxLength={120}
+                    onChange={(name) => change(index, { name })}
+                  />
+                </FormItem>
+                <FormItem variant="inline" label={t("事件", "Event")}>
+                  <Select
+                    label={t("事件", "Event")}
+                    value={rule.event}
+                    options={events.map((value) => ({
+                      value,
+                      label: zh ? label[value] : value,
+                    }))}
+                    onValueChange={(value) =>
+                      change(index, {
+                        event: value as Event,
+                        toolPattern: undefined,
+                      })
+                    }
+                  />
+                </FormItem>
+                {(rule.event === "beforeTool" ||
+                  rule.event === "afterTool") && (
+                  <FormItem
+                    variant="inline"
+                    label={t("工具名匹配", "Tool name pattern")}
+                    description={t("* 表示全部工具。", "* matches all tools.")}
+                  >
+                    <Input
+                      label={t("工具名匹配", "Tool name pattern")}
+                      hideLabel
+                      value={rule.toolPattern ?? ""}
+                      placeholder="*"
+                      onChange={(toolPattern) =>
+                        change(index, { toolPattern: toolPattern || undefined })
+                      }
+                    />
+                  </FormItem>
+                )}
+                <FormItem
+                  variant="inline"
+                  controlWidth="short"
+                  label={t("超时（毫秒）", "Timeout (ms)")}
+                >
+                  <Input
+                    label={t("超时（毫秒）", "Timeout (ms)")}
+                    hideLabel
+                    type="number"
+                    min={100}
+                    max={30000}
+                    value={rule.timeoutMs}
+                    onChange={(value) => {
+                      if (value && Number.isFinite(Number(value)))
+                        change(index, { timeoutMs: Number(value) });
+                    }}
+                  />
+                </FormItem>
+                <FormItem variant="stacked" label={t("命令", "Command")}>
+                  <Textarea
+                    label={t("命令", "Command")}
+                    hideLabel
+                    className="hooks-command"
+                    spellCheck={false}
+                    value={rule.command}
+                    onChange={(event) =>
+                      change(index, { command: event.target.value })
+                    }
+                    placeholder={t("输入 shell 命令", "Enter a shell command")}
+                  />
+                </FormItem>
+              </Form>
+            </SettingsPanel>
+          ))}
+        </fieldset>
+        {!state && !error && !snapshotError && (
+          <DialogNotice>{t("正在读取规则…", "Loading rules…")}</DialogNotice>
+        )}
+        {state && !rules.length && (
+          <SettingsEmptyState
+            title={t("暂无规则", "No rules yet")}
+            description={t(
+              "添加规则并保存后，在对应事件中执行。",
+              "Add and save a rule to run it on its selected event.",
+            )}
+            actions={
+              <Button
+                variant="outline"
+                disabled={busy || projectChanged}
+                onClick={() => setRules([fresh()])}
+              >
+                {t("添加规则", "Add rule")}
+              </Button>
+            }
+          />
+        )}
         <p className="hooks-hint">
           {t(
             "退出码：0 放行，1 警告，2 及以上阻止前置操作。超时或命令失败也会阻止前置操作。",
             "Exit codes: 0 pass, 1 warn, 2+ deny before events. Timeouts and command errors also deny before events.",
           )}
         </p>
-        {(error || snapshotError) && (
-          <p className="hooks-error" role="alert">
-            {error ||
-              t(
-                "无法加载设置，请重新打开插件设置页。",
-                "Cannot load settings. Reopen the plugin settings page.",
-              )}
-          </p>
-        )}
-        {message && <p role="status">{message}</p>}
-        {rules.map((rule, index) => (
-          <section className="hooks-rule" key={rule.id}>
-            <div className="hooks-rule-head">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={rule.enabled}
-                  onChange={(event) =>
-                    change(index, { enabled: event.target.checked })
-                  }
-                />{" "}
-                {t("启用", "Enabled")}
-              </label>
-              <input
-                aria-label={t("规则名称", "Rule name")}
-                value={rule.name}
-                maxLength={120}
-                onChange={(event) =>
-                  change(index, { name: event.target.value })
-                }
-              />
-              <Button
-                variant="quiet"
-                onClick={() =>
-                  setRules((old) => old.filter((_, i) => i !== index))
-                }
-              >
-                {t("删除", "Delete")}
-              </Button>
-            </div>
-            <div className="hooks-fields">
-              <label>
-                {t("事件", "Event")}
-                <select
-                  value={rule.event}
-                  onChange={(event) =>
-                    change(index, {
-                      event: event.target.value as Event,
-                      toolPattern: undefined,
-                    })
-                  }
-                >
-                  {events.map((item) => (
-                    <option key={item} value={item}>
-                      {zh ? label[item] : item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {(rule.event === "beforeTool" || rule.event === "afterTool") && (
-                <label>
-                  {t(
-                    "工具名匹配（* 表示全部）",
-                    "Tool name pattern (* for all)",
-                  )}
-                  <input
-                    value={rule.toolPattern ?? ""}
-                    placeholder="*"
-                    onChange={(event) =>
-                      change(index, {
-                        toolPattern: event.target.value || undefined,
-                      })
-                    }
-                  />
-                </label>
-              )}
-              <label>
-                {t("超时（毫秒）", "Timeout (ms)")}
-                <input
-                  type="number"
-                  min={100}
-                  max={30000}
-                  value={rule.timeoutMs}
-                  onChange={(event) =>
-                    change(index, { timeoutMs: Number(event.target.value) })
-                  }
-                />
-              </label>
-            </div>
-            <label className="hooks-command">
-              {t("命令", "Command")}
-              <textarea
-                spellCheck={false}
-                value={rule.command}
-                onChange={(event) =>
-                  change(index, { command: event.target.value })
-                }
-                placeholder={t("输入 shell 命令", "Enter a shell command")}
-              />
-            </label>
-          </section>
-        ))}
-        {!rules.length && (
-          <p className="hooks-empty">
-            {t(
-              "暂无规则。添加规则后保存即可启用。",
-              "No rules yet. Add and save a rule to enable it.",
-            )}
-          </p>
-        )}
         {scope === "project" && !!state?.inherited.length && (
           <section className="hooks-inherited">
             <h2>{t("继承的全局规则", "Inherited global rules")}</h2>

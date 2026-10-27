@@ -64,7 +64,7 @@
   padding: 0;
 }
 .desktop-settings-ui.mu-settings-codex .settings-content {
-  width: min(100%, 768px);
+  width: 100%;
 }
 .desktop-settings-ui.mu-settings-codex
   .settings-content.plugin-settings-content {

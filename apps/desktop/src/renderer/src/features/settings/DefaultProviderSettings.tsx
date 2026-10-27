@@ -4,9 +4,7 @@ import { Select } from "@anypal/ui";
 import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
-type Snapshot = Awaited<
-  ReturnType<typeof window.pal.plugins.defaultProviders>
->;
+type Snapshot = Awaited<ReturnType<typeof window.pal.plugins.defaultProviders>>;
 export function DefaultProviderSettings({
   zh,
 }: {
@@ -60,10 +58,17 @@ export function DefaultProviderSettings({
               <FormItem
                 key={`${item.id}@${item.version}`}
                 variant="inline"
-                label={`${item.title} · v${item.version}`}
+                label={
+                  zh
+                    ? ({
+                        "pal.files.open": "打开文件",
+                        "pal.host.browser.open": "打开网页",
+                      }[item.id] ?? item.title)
+                    : item.title
+                }
                 description={
                   zh
-                    ? "账号默认，应用于之后的调用。"
+                    ? "账户默认，修改后用于后续调用。"
                     : "Account default for future calls."
                 }
               >

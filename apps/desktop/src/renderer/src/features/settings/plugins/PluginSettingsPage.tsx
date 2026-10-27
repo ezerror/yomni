@@ -12,6 +12,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  UiProvider,
 } from "@anypal/ui";
 import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
@@ -54,7 +55,7 @@ export function PluginSettingsPage({
   const [installedIds, setInstalledIds] = useState<string[]>([]);
   const zh = i18n.language.startsWith("zh");
   return (
-    <div className="plugin-settings-view">
+    <UiProvider className="plugin-settings-view mu-settings-codex">
       <header className="plugin-workbench-header">
         <div className="plugin-workbench-navigation">
           <strong>{zh ? "插件" : "Plugins"}</strong>
@@ -100,7 +101,7 @@ export function PluginSettingsPage({
           }}
         />
       )}
-    </div>
+    </UiProvider>
   );
 }
 function InstalledPluginsPage({
@@ -492,6 +493,7 @@ function InstalledPluginsPage({
                   {i18n.language.startsWith("zh") ? "取消" : "Cancel"}
                 </Button>
                 <Button
+                  data-tone="danger"
                   variant="primary"
                   disabled={busy}
                   onClick={() =>

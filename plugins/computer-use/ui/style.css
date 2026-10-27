@@ -1,8 +1,69 @@
-.computer-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 0 20px; }
-.computer-status > span { flex: 1; min-width: 180px; }
-.computer-path { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: 12px; }
-.computer-help { font-size: 13px; line-height: 1.6; }
-.computer-history { padding: 0; margin: 0; list-style: none; }
-.computer-history li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; }
-.computer-history code { overflow-wrap: anywhere; }
-@media (max-width: 560px) { .computer-history li { grid-template-columns: 70px minmax(0, 1fr); } .computer-history li > span { grid-column: 2; } }
+.computer-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 0 20px;
+}
+.computer-status > span {
+  flex: 1;
+  min-width: 180px;
+}
+.computer-path {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+.computer-help {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.computer-history {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.computer-history li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 9px 0;
+}
+.computer-history code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .computer-history li {
+    grid-template-columns: 70px minmax(0, 1fr);
+  }
+  .computer-history li > span {
+    grid-column: 2;
+  }
+}
+
+.computer-settings.mu-settings-codex .computer-status {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--mu-settings-divider);
+}
+.computer-status > strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.computer-status > span {
+  color: var(--mu-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.computer-settings.mu-settings-codex
+  .mu-settings-panel-body
+  > .mu-settings-disclosure {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--mu-settings-divider);
+}
+.computer-settings.mu-settings-codex .mu-settings-disclosure-body {
+  padding-top: 0;
+}
+.computer-settings.mu-settings-codex .computer-path {
+  color: var(--mu-muted);
+}

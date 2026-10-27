@@ -79,8 +79,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
     anchor: HTMLElement | { x: number; y: number };
   }>();
   const [confirm, setConfirm] = useState<"selected" | "all">();
-  const notify = (text: string) =>
-    pal.toast.show({ level: "success", text });
+  const notify = (text: string) => pal.toast.show({ level: "success", text });
   const run = async (task: () => Promise<void>) => {
     if (working) return;
     setWorking(true);
@@ -438,6 +437,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
                   )}
                   {kind === "history" && (
                     <Button
+                      data-tone="danger"
                       size="small"
                       variant="quiet"
                       disabled={disabled || (!total && !filter)}
@@ -506,6 +506,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
                   )}
                 </span>
                 <Button
+                  data-tone="danger"
                   size="small"
                   variant="quiet"
                   disabled={disabled}
@@ -811,6 +812,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
               {t("取消", "Cancel")}
             </Button>
             <Button
+              data-tone="danger"
               size="small"
               variant="primary"
               loading={working}

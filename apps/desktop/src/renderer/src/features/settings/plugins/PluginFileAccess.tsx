@@ -57,6 +57,7 @@ export function PluginFileAccess({
             <p>{grant.write ? "读取和修改" : "只读"}</p>
           </div>
           <Button
+            data-tone="danger"
             variant="quiet"
             disabled={busy}
             onClick={() =>

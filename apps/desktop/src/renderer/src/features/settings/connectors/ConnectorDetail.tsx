@@ -456,6 +456,7 @@ export function ConnectorDetail({
               {instance.removable && (
                 <div className="connector-remove">
                   <Button
+                    data-tone="danger"
                     variant="quiet"
                     disabled={busy}
                     onClick={() => setRemove(true)}
@@ -484,6 +485,7 @@ export function ConnectorDetail({
               {zh ? "取消" : "Cancel"}
             </Button>
             <Button
+              data-tone="danger"
               disabled={busy}
               onClick={() =>
                 void perform(async () => {

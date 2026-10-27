@@ -3,6 +3,7 @@ import { useId, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight } from "./icons.js";
 import { Button } from "./primitives.js";
 import { cx, useLabel } from "./provider.js";
+import { SettingsPage, SettingsToolbar } from "./settings.js";
 
 /** Shared settings collection shell. Data, filtering and persistence stay with its owner. */
 export function SettingsRecords({
@@ -19,17 +20,19 @@ export function SettingsRecords({
   children: ReactNode;
 }) {
   return (
-    <main className="mu-settings-records">
-      <header className="mu-records-heading">
-        <div>
-          <h1>{title}</h1>
-          {description && <p>{description}</p>}
-        </div>
-        <div className="mu-records-actions">{actions}</div>
-      </header>
-      {toolbar && <div className="mu-records-toolbar">{toolbar}</div>}
+    <SettingsPage
+      className="mu-settings-records"
+      title={title}
+      description={description}
+      actions={actions}
+    >
+      {toolbar && (
+        <SettingsToolbar className="mu-records-toolbar">
+          {toolbar}
+        </SettingsToolbar>
+      )}
       <div className="mu-records-content">{children}</div>
-    </main>
+    </SettingsPage>
   );
 }
 
@@ -96,7 +99,7 @@ export function SettingsRecordEditor({
   disabled?: boolean;
 }) {
   return (
-    <main className="mu-settings-record-editor">
+    <main className="mu-settings-page mu-settings-record-editor">
       <header className="mu-record-editor-header">
         <Button variant="ghost" size="small" onClick={onBack}>
           <ArrowLeft size={15} />

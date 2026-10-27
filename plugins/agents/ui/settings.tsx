@@ -12,6 +12,9 @@ import {
   Dialog,
   DialogNotice,
   Tooltip,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   SettingsRecords,
   SettingsRecord,
   SettingsRecordEditor,
@@ -351,6 +354,7 @@ function AgentSettings() {
       theme={snapshot?.theme?.mode ?? "system"}
       accent={snapshot?.theme?.accent}
       density="compact"
+      className="agent-settings-ui mu-settings-codex"
       locale="zh-CN"
       style={Object.fromEntries(
         Object.entries(snapshot?.theme?.colors ?? {})
@@ -726,23 +730,24 @@ function AgentSettings() {
                 value={query}
                 onChange={setQuery}
               />
-              <div className="mu-record-filters">
-                {[
-                  ["all", "全部"],
-                  ["agent", "智能体"],
-                  ["team", "团队"],
-                  ["archived", "已归档"],
-                ].map(([value, label]) => (
-                  <Button
-                    key={value}
-                    variant="ghost"
-                    aria-pressed={filter === value}
-                    onClick={() => setFilter(value!)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+              <Tabs
+                variant="quiet"
+                value={filter}
+                onValueChange={(value) => setFilter(value as typeof filter)}
+              >
+                <TabsList aria-label="智能体筛选">
+                  {[
+                    ["all", "全部"],
+                    ["agent", "智能体"],
+                    ["team", "团队"],
+                    ["archived", "已归档"],
+                  ].map(([value, label]) => (
+                    <TabsTrigger key={value} value={value!}>
+                      {label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
             </>
           }
         >
@@ -848,6 +853,13 @@ function AgentSettings() {
           <>
             <Button onClick={() => setOperation(undefined)}>取消</Button>
             <Button
+              data-tone={
+                operation === "reset"
+                  ? "danger"
+                  : profile?.archived
+                    ? undefined
+                    : "warning"
+              }
               variant="primary"
               loading={busy}
               onClick={() => operation && void mutate(operation)}

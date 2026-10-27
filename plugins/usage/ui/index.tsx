@@ -84,8 +84,7 @@ const friendly = (value: string, zh: boolean) => {
     web_search: ["网络搜索", "Web search"],
   };
   return (
-    names[value]?.[zh ? 0 : 1] ??
-    value.replace(/^pal\./, "").replace(/_/g, " ")
+    names[value]?.[zh ? 0 : 1] ?? value.replace(/^pal\./, "").replace(/_/g, " ")
   );
 };
 const effortName = (value: string, zh: boolean) =>
@@ -132,12 +131,7 @@ function UsageSettings() {
     setLoading(true);
     setLoadError("");
     try {
-      setData(
-        await pal.command.execute<Data>(
-          "pal.usage.snapshot",
-          {},
-        ),
-      );
+      setData(await pal.command.execute<Data>("pal.usage.snapshot", {}));
     } catch (cause) {
       setLoadError(String(cause));
     } finally {
@@ -145,9 +139,7 @@ function UsageSettings() {
     }
   }, []);
   useEffect(() => {
-    void pal
-      .ready()
-      .catch(() => {});
+    void pal.ready().catch(() => {});
   }, []);
   useEffect(() => {
     if (snapshot) void refresh();
@@ -172,6 +164,7 @@ function UsageSettings() {
       className="usage-settings-ui mu-settings-codex"
     >
       <SettingsPage
+        width="wide"
         title={t("用量统计", "Usage statistics")}
         description={t(
           "跟踪真实的 Token 用量、缓存和请求汇总。",
@@ -257,6 +250,7 @@ function UsageSettings() {
               <section>
                 <h2>{t("按模型消耗统计", "Usage by model")}</h2>
                 <DonutChart
+                  formatValue={(value) => compact(value, locale)}
                   data={data.models.map((item) => ({
                     label: item.name,
                     value: item.tokens,
@@ -268,6 +262,8 @@ function UsageSettings() {
               <section>
                 <h2>{t("Token 使用趋势", "Token usage trend")}</h2>
                 <AreaChart
+                  formatValue={(value) => compact(value, locale)}
+                  peakLabel={t("峰值", "max")}
                   data={days.map((day) => ({
                     label: day.date,
                     value: day.tokens,
@@ -315,24 +311,21 @@ function UsageSettings() {
               <section>
                 <h2>{t("最常用的插件与工具", "Most-used plugins & tools")}</h2>
                 <UsageRankList
-                  data={data.tools
-                    .slice(0, 6)
-                    .map((item) => ({
-                      name: friendly(item.owner, zh),
-                      detail: friendly(item.tool, zh),
-                      value: `${item.runs}×`,
-                    }))}
+                  data={data.tools.slice(0, 6).map((item) => ({
+                    name: friendly(item.owner, zh),
+                    detail: friendly(item.tool, zh),
+                    value: `${item.runs}×`,
+                  }))}
                 />
               </section>
               <section>
                 <h2>{t("API 配置分布", "API profile distribution")}</h2>
                 <BarChart
-                  data={data.profiles
-                    .slice(0, 6)
-                    .map((item) => ({
-                      label: profileName(item.name, zh),
-                      value: item.tokens,
-                    }))}
+                  formatValue={(value) => compact(value, locale)}
+                  data={data.profiles.slice(0, 6).map((item) => ({
+                    label: profileName(item.name, zh),
+                    value: item.tokens,
+                  }))}
                   emptyLabel={t("暂无数据", "No data")}
                 />
               </section>

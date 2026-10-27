@@ -31,3 +31,9 @@
   inset: 0 0 0 auto;
   width: 6px;
 }
+.mu-scope.mu-settings-codex .mu-select-trigger .theme-palette-swatch {
+  box-sizing: border-box;
+  width: 24px;
+  height: 18px;
+  border-radius: 4px;
+}

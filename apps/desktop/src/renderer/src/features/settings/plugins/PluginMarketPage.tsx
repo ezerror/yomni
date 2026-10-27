@@ -291,6 +291,7 @@ export function PluginMarketPage({
           )}
           {!compact && (item.removable ?? item.origin === "installed") && (
             <Button
+              data-tone="danger"
               variant="quiet"
               className="market-uninstall"
               disabled={busy || loading}

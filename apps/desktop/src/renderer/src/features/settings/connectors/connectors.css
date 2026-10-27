@@ -15,15 +15,6 @@
   );
   --connector-action: color-mix(in srgb, var(--mu-accent) 78%, #171b22);
 }
-.mu-scope.mu-settings-codex .connector-settings .mu-button-primary {
-  background: var(--connector-action);
-  color: #fff;
-}
-.mu-scope.mu-settings-codex
-  .connector-settings
-  .mu-button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--connector-action) 92%, #171b22);
-}
 .mu-scope.mu-settings-codex .connector-settings .mu-switch {
   --mu-accent: var(--connector-action);
 }

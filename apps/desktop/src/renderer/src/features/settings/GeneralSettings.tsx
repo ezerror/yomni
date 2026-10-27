@@ -29,7 +29,11 @@ export function GeneralSettings(): React.JSX.Element {
   return (
     <SettingsPage
       title={t("settings.general")}
-      description={t("settings.generalDescription")}
+      description={
+        zh
+          ? "管理界面、默认提供者与操作偏好。选项修改后自动保存，网络代理需单独保存。"
+          : "Manage interface, provider and action preferences. Options save automatically; save network proxy changes separately."
+      }
     >
       <SettingsColumns columns={2}>
         <DefaultProviderSettings zh={zh} />

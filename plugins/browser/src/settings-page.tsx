@@ -72,9 +72,7 @@ export function BrowserSettings() {
     setImportOpen(true);
   };
   useEffect(() => {
-    void pal
-      .ready()
-      .catch(() => {});
+    void pal.ready().catch(() => {});
   }, []);
   useEffect(() => {
     if (s.config && !route) void s.run(refresh);
@@ -179,7 +177,7 @@ export function BrowserSettings() {
             <Form columns={1}>
               <FormItem
                 variant="inline"
-                className="settings-path-row"
+                controlWidth="long"
                 label={t("起始页", "Start page")}
                 description={t(
                   "新标签页打开时显示；留空则显示空白页。",
@@ -234,7 +232,7 @@ export function BrowserSettings() {
                 )}
               >
                 <Button variant="outline" onClick={() => setRoute("bookmarks")}>
-                  {t("管理", "Manage")}
+                  {t("管理书签", "Manage bookmarks")}
                 </Button>
               </FormItem>
               <FormItem
@@ -246,7 +244,7 @@ export function BrowserSettings() {
                 )}
               >
                 <Button variant="outline" onClick={() => setRoute("passwords")}>
-                  {t("管理", "Manage")}
+                  {t("管理密码", "Manage passwords")}
                 </Button>
               </FormItem>
               <FormItem
@@ -258,7 +256,7 @@ export function BrowserSettings() {
                 )}
               >
                 <Button variant="outline" onClick={() => setRoute("history")}>
-                  {t("管理", "Manage")}
+                  {t("查看历史", "View history")}
                 </Button>
               </FormItem>
               <FormItem

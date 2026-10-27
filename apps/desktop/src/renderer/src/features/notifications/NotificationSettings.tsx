@@ -25,7 +25,12 @@ export function NotificationSettings() {
   };
   const sources = [
     ...new Map(
-      snapshot.items.map((item) => [item.source, item.sourceLabel]),
+      snapshot.items.map((item) => [
+        item.source,
+        zh && item.sourceLabel === "User Interaction"
+          ? "用户交互"
+          : item.sourceLabel,
+      ]),
     ).entries(),
   ];
   return (

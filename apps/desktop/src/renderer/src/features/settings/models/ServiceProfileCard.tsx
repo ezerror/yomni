@@ -1,6 +1,6 @@
 import { Copy, Pencil, Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, ManageItem } from "@anypal/ui";
+import { IconButton, ManageItem } from "@anypal/ui";
 import type { ModelProfile } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 
@@ -34,7 +34,7 @@ export function ServiceProfileCard({
       disabled={busy}
       actions={
         <>
-          <Button
+          <IconButton
             variant="quiet"
             size="small"
             disabled={busy}
@@ -43,8 +43,8 @@ export function ServiceProfileCard({
             onClick={onEdit}
           >
             <Pencil size={15} />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
             variant="quiet"
             size="small"
             disabled={busy}
@@ -53,8 +53,9 @@ export function ServiceProfileCard({
             onClick={onCopy}
           >
             <Copy size={15} />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            data-tone="danger"
             variant="quiet"
             size="small"
             disabled={busy}
@@ -63,7 +64,7 @@ export function ServiceProfileCard({
             onClick={onDelete}
           >
             <Trash2 size={15} />
-          </Button>
+          </IconButton>
         </>
       }
     />

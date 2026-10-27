@@ -427,3 +427,54 @@ html.account-window,
 .account-row small {
   color: var(--text-secondary);
 }
+
+/* Settings forms share the settings control geometry. */
+.mu-scope.mu-settings-codex .account-settings .mu-settings-panel-description {
+  padding: 0 0 16px;
+}
+.mu-scope.mu-settings-codex .account-settings .account-form {
+  max-width: none;
+  margin: 0;
+}
+.mu-scope.mu-settings-codex .account-settings .account-form fieldset {
+  min-width: 0;
+  gap: 16px;
+}
+.mu-scope.mu-settings-codex .account-settings .account-field {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 360px);
+  align-items: center;
+  gap: 24px;
+  min-height: 36px;
+}
+.mu-scope.mu-settings-codex .account-settings .account-field input,
+.mu-scope.mu-settings-codex .account-settings .account-field select {
+  min-height: 32px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  border-color: var(--mu-settings-control-border);
+  background: var(--mu-settings-input-surface);
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .account-settings .account-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.mu-scope.mu-settings-codex .account-settings .account-form + .account-form {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--mu-settings-divider);
+}
+.mu-scope.mu-settings-codex .account-settings .account-row small {
+  color: var(--mu-muted);
+}
+.mu-scope.mu-settings-codex .account-settings .account-row {
+  border-color: var(--mu-settings-divider);
+}
+@media (max-width: 620px) {
+  .mu-scope.mu-settings-codex .account-settings .account-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

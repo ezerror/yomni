@@ -32,15 +32,10 @@ function TerminalSettings() {
     distributions: [],
   });
   useEffect(() => {
-    void pal
-      .ready()
-      .catch(() => {});
+    void pal.ready().catch(() => {});
     void settings.run(async () =>
       setDetected(
-        await pal.command.execute<Detection>(
-          "pal.terminal.detect",
-          {},
-        ),
+        await pal.command.execute<Detection>("pal.terminal.detect", {}),
       ),
     );
   }, []);
@@ -155,7 +150,7 @@ function TerminalSettings() {
               <Form columns={2}>
                 <FormItem
                   variant="inline"
-                  className="settings-path-row"
+                  controlWidth="long"
                   label={t("集成终端 Shell", "Integrated terminal shell")}
                   description={t(
                     "选择侧边栏中新终端使用的 Shell。它不会改变智能体环境。",
@@ -183,11 +178,13 @@ function TerminalSettings() {
                 <FormItem
                   variant="inline"
                   label={t("字体", "Font family")}
+                  controlWidth="long"
                   span="full"
                 >
                   <Input
                     label={t("字体", "Font family")}
                     hideLabel
+                    title={String(value("fontFamily"))}
                     value={String(value("fontFamily"))}
                     onChange={(next) => set("fontFamily", next)}
                   />

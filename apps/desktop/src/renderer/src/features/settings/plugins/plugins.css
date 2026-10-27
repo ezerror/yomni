@@ -1199,11 +1199,6 @@
 .plugin-market .market-actions {
   flex-wrap: wrap;
 }
-.plugin-market .market-actions .mu-button-primary {
-  background: var(--mu-accent);
-  border-color: var(--mu-accent);
-  color: var(--mu-accent-contrast, white);
-}
 @media (max-width: 600px) {
   .extension-collection-toolbar .mu-collection-search {
     max-width: none;

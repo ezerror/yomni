@@ -17,10 +17,7 @@ export function ToolApprovalSettings(): React.JSX.Element {
   const zh = i18n.language.startsWith("zh");
   useEffect(() => {
     let active = true;
-    Promise.all([
-      window.pal.approvals.remembered(),
-      window.pal.projects.list(),
-    ])
+    Promise.all([window.pal.approvals.remembered(), window.pal.projects.list()])
       .then(([value, snapshot]) => {
         if (!active) return;
         setGrants(value);
@@ -118,6 +115,7 @@ export function ToolApprovalSettings(): React.JSX.Element {
                       </p>
                     </div>
                     <Button
+                      data-tone="danger"
                       variant="outline"
                       size="small"
                       disabled={busy}

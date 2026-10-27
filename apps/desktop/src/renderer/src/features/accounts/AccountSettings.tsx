@@ -119,6 +119,14 @@ export function AccountSettings() {
             ? label("管理员", "Administrator")
             : label("普通用户", "User")}
         </p>
+      </SettingsPanel>
+      <SettingsPanel
+        title={label("修改密码", "Change password")}
+        description={label(
+          "提交后需要重新登录。",
+          "Sign in again after submitting the change.",
+        )}
+      >
         <form
           className="account-form"
           onSubmit={(event) => {
@@ -128,10 +136,7 @@ export function AccountSettings() {
               return;
             }
             void run(() =>
-              window.pal.userAccounts.changePassword(
-                oldPassword,
-                newPassword,
-              ),
+              window.pal.userAccounts.changePassword(oldPassword, newPassword),
             );
           }}
         >
@@ -165,9 +170,14 @@ export function AccountSettings() {
               minLength={10}
               maxLength={200}
             />
-            <Button type="submit" variant="outline">
-              {label("修改密码并重新登录", "Change password and sign in again")}
-            </Button>
+            <div className="account-actions">
+              <Button type="submit" variant="primary">
+                {label(
+                  "修改密码并重新登录",
+                  "Change password and sign in again",
+                )}
+              </Button>
+            </div>
           </fieldset>
         </form>
       </SettingsPanel>
@@ -176,7 +186,11 @@ export function AccountSettings() {
           <SettingsPanel
             title={label("账户列表", "Accounts")}
             actions={
-              <Button disabled={busy} onClick={() => edit(null)}>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => edit(null)}
+              >
                 {label("创建账户", "Create account")}
               </Button>
             }
@@ -294,7 +308,7 @@ export function AccountSettings() {
                     />
                   )}
                   <div className="account-actions">
-                    <Button type="submit">
+                    <Button variant="primary" type="submit">
                       {label("保存账户", "Save account")}
                     </Button>
                     <Button

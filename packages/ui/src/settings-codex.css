@@ -1,6 +1,9 @@
 /* Optional settings skin. Mirrors the shipped Codex section/group/row hierarchy. */
 .mu-scope.mu-settings-codex {
-  --mu-settings-content-width: 768px;
+  --mu-settings-content-width: 896px;
+  --mu-settings-wide-width: 1120px;
+  --mu-settings-control-short: 96px;
+  --mu-settings-control-long: 360px;
   --mu-settings-control-width: 192px;
   --mu-settings-divider: color-mix(in srgb, var(--mu-ink) 12%, var(--mu-page));
 }
@@ -52,15 +55,30 @@
   background: color-mix(in srgb, var(--mu-ink) 6%, var(--mu-page));
 }
 .mu-scope.mu-settings-codex .mu-settings-page {
+  box-sizing: border-box;
   width: 100%;
   max-width: var(--mu-settings-content-width);
   margin-inline: auto;
   padding: 24px 24px 64px;
 }
+.mu-scope.mu-settings-codex .mu-settings-page-wide {
+  max-width: var(--mu-settings-wide-width);
+}
 .mu-scope.mu-settings-codex .mu-settings-heading {
+  flex-wrap: wrap;
   margin-bottom: 28px;
   gap: 16px;
   align-items: flex-start;
+}
+.mu-scope.mu-settings-codex .mu-settings-heading > div:first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .mu-scope.mu-settings-codex .mu-settings-heading h1 {
   margin: 0;
@@ -168,7 +186,8 @@
 .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy small {
   margin-top: 2px;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-control {
   display: flex;
@@ -457,18 +476,51 @@
 .mu-scope.mu-settings-codex {
   --mu-settings-input-surface: color-mix(
     in srgb,
-    var(--mu-ink) 4%,
+    var(--mu-ink) 5%,
+    var(--mu-page)
+  );
+  --mu-settings-secondary-surface: color-mix(
+    in srgb,
+    var(--mu-ink) 6%,
+    var(--mu-page)
+  );
+  --mu-settings-control-hover: color-mix(
+    in srgb,
+    var(--mu-ink) 9%,
     var(--mu-page)
   );
   --mu-settings-control-border: color-mix(
     in srgb,
-    var(--mu-ink) 14%,
+    var(--mu-ink) 20%,
     var(--mu-page)
   );
+  /* Moderate the inverted fill before applying any optical size correction. */
+  --mu-settings-primary-surface: light-dark(
+    color-mix(in srgb, var(--mu-ink) 78%, var(--mu-page)),
+    color-mix(in srgb, var(--mu-ink) 70%, var(--mu-page))
+  );
+  --mu-settings-primary-hover: light-dark(
+    color-mix(in srgb, var(--mu-ink) 84%, var(--mu-page)),
+    color-mix(in srgb, var(--mu-ink) 76%, var(--mu-page))
+  );
+  --mu-settings-selected-surface: color-mix(
+    in srgb,
+    var(--mu-ink) 9%,
+    var(--mu-page)
+  );
+  --mu-settings-danger-surface: color-mix(
+    in srgb,
+    var(--mu-danger) 12%,
+    var(--mu-page)
+  );
+  --mu-settings-danger-ink: light-dark(#b4233c, #ff8b9b);
+  --mu-settings-warning-ink: light-dark(#855100, #edba70);
 }
 .mu-scope.mu-settings-codex .mu-input,
 .mu-scope.mu-settings-codex .mu-select-trigger,
-.mu-scope.mu-settings-codex .mu-button {
+.mu-scope.mu-settings-codex .mu-color-picker-trigger,
+.mu-scope.mu-settings-codex .mu-button,
+.mu-scope.mu-settings-codex .mu-dialog .mu-button {
   box-sizing: border-box;
   min-height: 32px;
   padding: 6px 10px;
@@ -479,7 +531,8 @@
   box-shadow: none;
 }
 .mu-scope.mu-settings-codex .mu-input,
-.mu-scope.mu-settings-codex .mu-select-trigger {
+.mu-scope.mu-settings-codex .mu-select-trigger,
+.mu-scope.mu-settings-codex .mu-color-picker-trigger {
   background-color: var(--mu-settings-input-surface) !important;
   border-color: var(--mu-settings-control-border);
   color: var(--mu-ink);
@@ -489,11 +542,14 @@
   opacity: 1;
 }
 .mu-scope.mu-settings-codex .mu-input:hover:not(:disabled),
-.mu-scope.mu-settings-codex .mu-select-trigger:hover:not(:disabled) {
+.mu-scope.mu-settings-codex .mu-select-trigger:hover:not(:disabled),
+.mu-scope.mu-settings-codex .mu-color-picker-trigger:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--mu-ink) 26%, var(--mu-page));
 }
 .mu-scope.mu-settings-codex .mu-input:focus-visible,
 .mu-scope.mu-settings-codex .mu-select-trigger:focus-visible,
+.mu-scope.mu-settings-codex .mu-color-picker-trigger:focus-visible,
+.mu-scope.mu-settings-codex .mu-tabs-trigger:focus-visible,
 .mu-scope.mu-settings-codex .mu-button:focus-visible,
 .mu-scope.mu-settings-codex .mu-switch:focus-visible {
   outline: 2px solid var(--mu-accent);
@@ -540,35 +596,117 @@
   height: 14px;
   flex: none;
 }
+.mu-scope.mu-settings-codex .mu-select-trigger > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.mu-scope.mu-settings-codex .mu-select-trigger .mu-select-item-label {
+  display: flex;
+  line-height: 18px;
+}
+.mu-scope.mu-settings-codex .mu-select-trigger svg,
+.mu-scope.mu-settings-codex .mu-input-icon svg,
+.mu-scope.mu-settings-codex .mu-input-right svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mu-scope.mu-settings-codex .mu-color-picker-swatch {
+  width: 16px;
+  height: 16px;
+}
 .mu-scope.mu-settings-codex .mu-button-default,
 .mu-scope.mu-settings-codex .mu-button-secondary,
-.mu-scope.mu-settings-codex .mu-button-outline {
+.mu-scope.mu-settings-codex .mu-button-outline,
+.mu-scope.mu-settings-codex
+  .mu-dialog
+  :is(.mu-button-default, .mu-button-secondary, .mu-button-outline) {
   border-color: var(--mu-settings-control-border);
-  background: transparent;
+  background: var(--mu-settings-secondary-surface);
   color: var(--mu-ink);
 }
 .mu-scope.mu-settings-codex .mu-button-quiet,
-.mu-scope.mu-settings-codex .mu-button-ghost {
+.mu-scope.mu-settings-codex .mu-button-ghost,
+.mu-scope.mu-settings-codex .mu-dialog :is(.mu-button-quiet, .mu-button-ghost) {
   border-color: transparent;
   background: transparent;
   color: var(--mu-muted);
 }
 .mu-scope.mu-settings-codex
   .mu-button:hover:not(:disabled):not(.mu-button-primary) {
-  background: color-mix(in srgb, var(--mu-ink) 6%, var(--mu-page));
+  background: var(--mu-settings-control-hover);
   color: var(--mu-ink);
 }
-.mu-scope.mu-settings-codex .mu-button-primary {
+.mu-scope.mu-settings-codex .mu-button-primary,
+.mu-scope.mu-settings-codex .mu-dialog .mu-button-primary,
+.mu-scope.mu-settings-codex :is(.primary-button, .extension-primary) {
+  /* The existing 1px border contracts only the bright dark-theme fill.
+     Layout, focus outline, label center and hit area remain 32px. */
+  border-color: light-dark(var(--mu-settings-primary-surface), transparent);
+  background: var(--mu-settings-primary-surface);
+  background-clip: padding-box;
+  color: var(--mu-page);
+}
+.mu-scope.mu-settings-codex .mu-button-primary:hover:not(:disabled),
+.mu-scope.mu-settings-codex .mu-dialog .mu-button-primary:hover:not(:disabled),
+.mu-scope.mu-settings-codex
+  :is(.primary-button, .extension-primary):hover:not(:disabled) {
+  background: var(--mu-settings-primary-hover);
+  background-clip: padding-box;
+  border-color: light-dark(var(--mu-settings-primary-hover), transparent);
+  color: var(--mu-page);
+}
+/* Semantic actions retain their warning color independently of the theme accent. */
+.mu-scope.mu-settings-codex
+  :is(.mu-button[data-tone="danger"], .extension-danger, .danger-button),
+.mu-scope.mu-settings-codex .mu-dialog .mu-button[data-tone="danger"] {
   border-color: transparent;
-  background: var(--mu-accent);
-  color: var(--mu-on-accent, #fff);
+  background: var(--mu-settings-danger-surface);
+  color: var(--mu-settings-danger-ink);
 }
-.mu-scope.mu-settings-codex .mu-button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mu-accent) 90%, var(--mu-ink));
+.mu-scope.mu-settings-codex
+  :is(
+    .mu-button[data-tone="danger"],
+    .extension-danger,
+    .danger-button
+  ):hover:not(:disabled),
+.mu-scope.mu-settings-codex
+  .mu-dialog
+  .mu-button[data-tone="danger"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mu-danger) 20%, var(--mu-page));
+  color: var(--mu-settings-danger-ink);
 }
-.mu-scope.mu-settings-codex .mu-button-icon {
+.mu-scope.mu-settings-codex .mu-button[data-tone="warning"],
+.mu-scope.mu-settings-codex .mu-dialog .mu-button[data-tone="warning"] {
+  border-color: transparent;
+  background: color-mix(
+    in srgb,
+    var(--mu-settings-warning-ink) 12%,
+    var(--mu-page)
+  );
+  color: var(--mu-settings-warning-ink);
+}
+.mu-scope.mu-settings-codex
+  .mu-button[data-tone="warning"]:hover:not(:disabled),
+.mu-scope.mu-settings-codex
+  .mu-dialog
+  .mu-button[data-tone="warning"]:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--mu-settings-warning-ink) 20%,
+    var(--mu-page)
+  );
+  color: var(--mu-settings-warning-ink);
+}
+.mu-scope.mu-settings-codex :is(.mu-button-icon, .mu-icon-button),
+.mu-scope.mu-settings-codex .mu-dialog :is(.mu-button-icon, .mu-icon-button) {
   width: 32px;
-  padding: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: none;
 }
 .mu-scope.mu-settings-codex .mu-select-content {
   min-width: var(--radix-select-trigger-width);
@@ -591,6 +729,9 @@
 .mu-scope.mu-settings-codex .mu-switch {
   box-shadow: none;
 }
+.mu-scope.mu-settings-codex .mu-switch[data-state="unchecked"] {
+  background: color-mix(in srgb, var(--mu-ink) 18%, var(--mu-page)) !important;
+}
 .mu-scope.mu-settings-codex .mu-switch-thumb {
   background: #fff;
   box-shadow: 0 1px 2px #0002;
@@ -608,11 +749,16 @@
 @media (pointer: coarse) {
   .mu-scope.mu-settings-codex .mu-input:not(.mu-textarea),
   .mu-scope.mu-settings-codex .mu-select-trigger,
-  .mu-scope.mu-settings-codex .mu-button {
+  .mu-scope.mu-settings-codex .mu-color-picker-trigger,
+  .mu-scope.mu-settings-codex .mu-button,
+  .mu-scope.mu-settings-codex .mu-dialog .mu-button {
     min-height: 44px;
   }
-  .mu-scope.mu-settings-codex .mu-button-icon {
+  .mu-scope.mu-settings-codex :is(.mu-button-icon, .mu-icon-button),
+  .mu-scope.mu-settings-codex .mu-dialog :is(.mu-button-icon, .mu-icon-button) {
     width: 44px;
+    min-width: 44px;
+    height: 44px;
   }
   .mu-scope.mu-settings-codex .mu-switch::before {
     inset: -11px -3px;
@@ -627,4 +773,179 @@
 
 .mu-scope.mu-settings-codex .mu-settings-extension-items > * {
   max-width: 100%;
+}
+
+/* Shared layout rules for built-in and independently rendered plugin settings. */
+.mu-scope.mu-settings-codex .mu-settings-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+.mu-scope.mu-settings-codex .mu-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mu-scope.mu-settings-codex .mu-settings-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 24px;
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 16px;
+  text-align: center;
+  color: var(--mu-muted);
+}
+.mu-scope.mu-settings-codex .mu-settings-empty strong {
+  color: var(--mu-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .mu-settings-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.mu-scope.mu-settings-codex .mu-settings-empty .mu-settings-actions {
+  margin-top: 6px;
+  justify-content: center;
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-control-long
+  .mu-form-item-control {
+  width: var(--mu-settings-control-long);
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-control-short
+  .mu-form-item-control {
+  width: var(--mu-settings-control-short);
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-stacked
+  .mu-form-item-control {
+  width: 100%;
+  max-width: none;
+}
+.mu-scope.mu-settings-codex .mu-settings-records,
+.mu-scope.mu-settings-codex .mu-settings-record-editor {
+  min-height: 100%;
+  font: inherit;
+}
+.mu-scope.mu-settings-codex .mu-record-editor-title h1 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: -0.3px;
+}
+.mu-scope.mu-settings-codex .mu-record-editor-header {
+  margin-bottom: 24px;
+}
+.mu-scope.mu-settings-codex .mu-records-actions {
+  flex-wrap: wrap;
+}
+.mu-scope.mu-settings-codex .mu-record-meta {
+  font-size: 12px;
+}
+.mu-scope.mu-settings-codex .mu-settings-record .mu-record-open {
+  padding: 14px 16px;
+  gap: 14px;
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-records-content {
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.mu-scope.mu-settings-codex .mu-settings-record:last-child {
+  border-bottom: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-editor-section > header h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .mu-record-editor-title p {
+  line-height: 20px;
+}
+.mu-scope.mu-settings-codex .mu-tabs-quiet .mu-tabs-trigger {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.mu-scope.mu-settings-codex .mu-tabs-quiet .mu-tabs-indicator {
+  border-radius: 8px;
+  background: var(--mu-settings-selected-surface);
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-tabs-quiet .mu-tabs-trigger:hover:not(:disabled) {
+  background: var(--mu-settings-secondary-surface);
+}
+.mu-scope.mu-settings-codex
+  .mu-tabs-quiet
+  .mu-tabs-trigger[aria-selected="true"]:hover {
+  background: transparent;
+}
+.mu-scope.mu-settings-codex .mu-tabs-active-label {
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .mu-choice-trigger {
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  border-color: var(--mu-settings-control-border);
+  background: var(--mu-settings-input-surface);
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-choice-trigger input {
+  height: 26px;
+  font-size: 13px;
+}
+.mu-scope.mu-settings-codex .mu-choice-trigger:hover:not(:has(input:disabled)) {
+  border-color: color-mix(in srgb, var(--mu-ink) 26%, var(--mu-page));
+}
+.mu-scope.mu-settings-codex .mu-choice-trigger:focus-within {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+}
+.mu-scope.mu-settings-codex .mu-choice-content {
+  border-radius: 10px;
+  border-color: var(--mu-settings-control-border);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--mu-ink) 12%, transparent);
+}
+.mu-scope.mu-settings-codex .mu-choice-option {
+  min-height: 32px;
+  padding: 6px 8px;
+}
+@media (pointer: coarse) {
+  .mu-scope.mu-settings-codex .mu-choice-trigger,
+  .mu-scope.mu-settings-codex .mu-choice-option,
+  .mu-scope.mu-settings-codex .mu-tabs-quiet .mu-tabs-trigger {
+    min-height: 44px;
+  }
+}
+@media (max-width: 680px) {
+  .mu-scope.mu-settings-codex .mu-settings-heading-actions {
+    flex-basis: 100%;
+  }
+  .mu-scope.mu-settings-codex .mu-records-toolbar > .mu-field {
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-control {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
 }

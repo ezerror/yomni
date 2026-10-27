@@ -19,7 +19,7 @@
   outline-offset: 2px;
 }
 .model-service-dialog .service-save:hover {
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: none;
 }
 .service-status {
   animation: service-reveal 180ms ease-out;

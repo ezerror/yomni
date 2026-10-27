@@ -63,6 +63,7 @@ export function ProviderApprovalSettings({
             description={`${item.source} → ${item.provider}`}
           >
             <Button
+              data-tone="danger"
               disabled={busy}
               onClick={() => {
                 const current = generation.current;

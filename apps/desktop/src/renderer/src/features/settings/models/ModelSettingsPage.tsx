@@ -171,7 +171,6 @@ export function ModelSettingsPage({
                   key={profile.id}
                   profile={profile}
                   busy={busy}
-
                   onEdit={() => setEditing(profile)}
                   onDelete={() => setDeleting(profile)}
                   onToggle={() =>
@@ -252,6 +251,7 @@ export function ModelSettingsPage({
                   {t("settings.cancel")}
                 </Button>
                 <Button
+                  data-tone="danger"
                   variant="primary"
                   disabled={busy}
                   onClick={() =>

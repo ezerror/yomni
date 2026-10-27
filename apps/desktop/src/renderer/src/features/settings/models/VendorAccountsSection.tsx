@@ -19,6 +19,7 @@ import {
   ManageItem,
 } from "@anypal/ui";
 import "./vendor-accounts.css";
+import { SettingsEmptyState } from "@anypal/ui/settings";
 
 export function VendorAccountsSection({
   onChanged,
@@ -29,6 +30,7 @@ export function VendorAccountsSection({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
+  const [loading, setLoading] = useState(true);
   const [vendors, setVendors] = useState<readonly VendorAccountProvider[]>([]);
   const [picker, setPicker] = useState(false);
   const [login, setLogin] = useState<VendorAccountProvider>();
@@ -49,7 +51,8 @@ export function VendorAccountsSection({
     void window.pal.vendorAccounts
       .list()
       .then(setVendors)
-      .catch((cause) => setError(String(cause)));
+      .catch((cause) => setError(String(cause)))
+      .finally(() => setLoading(false));
   }, []);
   async function action(id: string, work: () => Promise<unknown>) {
     setBusy(id);
@@ -69,11 +72,24 @@ export function VendorAccountsSection({
   return (
     <section className="vendor-accounts-section">
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
-      {accounts.length === 0 && (
-        <p className="vendor-empty">
-          {zh
-            ? "还没有连接的厂商账户。"
-            : "No provider accounts connected yet."}
+      {!loading && !error && accounts.length === 0 && (
+        <SettingsEmptyState
+          title={zh ? "尚未连接厂商账户" : "No provider accounts connected"}
+          description={
+            zh
+              ? "连接账户后，选择 PAL 可用的模型。"
+              : "Connect an account, then choose models available to PAL."
+          }
+          actions={
+            <Button variant="outline" onClick={() => setPicker(true)}>
+              {zh ? "连接账户" : "Connect account"}
+            </Button>
+          }
+        />
+      )}
+      {loading && (
+        <p role="status">
+          {zh ? "正在读取厂商账户…" : "Loading provider accounts…"}
         </p>
       )}
       <div className="vendor-account-list">
@@ -114,6 +130,7 @@ export function VendorAccountsSection({
                     <RefreshCw size={15} />
                   </IconButton>
                   <IconButton
+                    data-tone="danger"
                     variant="quiet"
                     size="small"
                     title={zh ? "删除账户" : "Remove account"}
@@ -152,10 +169,7 @@ export function VendorAccountsSection({
                             )
                           : [...account.selectedModelIds, model.id];
                         void action(account.id, () =>
-                          window.pal.vendorAccounts.setModels(
-                            account.id,
-                            ids,
-                          ),
+                          window.pal.vendorAccounts.setModels(account.id, ids),
                         );
                       }}
                     />
@@ -226,6 +240,7 @@ export function VendorAccountsSection({
                 {zh ? "取消" : "Cancel"}
               </Button>
               <Button
+                data-tone="danger"
                 variant="primary"
                 disabled={busy === removing.id}
                 onClick={() =>

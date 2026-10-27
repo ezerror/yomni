@@ -1,93 +1,32 @@
-.hooks-page {
-  width: min(100%, 920px);
-  margin: 0 auto;
-  padding: 24px;
+.hooks-rules {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
 }
-.hooks-actions,
-.hooks-scopes,
-.hooks-rule-head,
-.hooks-fields {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.hooks-actions {
-  justify-content: space-between;
-  margin: 24px 0 12px;
-  flex-wrap: wrap;
-}
-.hooks-hint,
-.hooks-empty {
-  color: var(--settings-muted);
-  line-height: 1.6;
-}
-.hooks-error {
-  color: #d35a5a;
-}
-.hooks-rule {
-  border: 1px solid var(--settings-border);
-  border-radius: 12px;
-  padding: 18px;
-  margin: 14px 0;
-}
-.hooks-rule-head {
-  margin-bottom: 15px;
-}
-.hooks-rule-head > input {
-  flex: 1;
-  min-width: 100px;
-  font-weight: 600;
-}
-.hooks-rule label {
-  display: grid;
-  gap: 6px;
-}
-.hooks-rule-head label {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-.hooks-fields {
-  flex-wrap: wrap;
-  align-items: end;
-}
-.hooks-fields label {
-  min-width: 160px;
-  flex: 1;
-}
-.hooks-rule input,
-.hooks-rule select,
-.hooks-rule textarea {
-  color: inherit;
-  background: var(--settings-surface, transparent);
-  border: 1px solid var(--settings-border);
-  border-radius: 7px;
-  padding: 9px;
-  font: inherit;
+.hooks-hint {
+  color: var(--mu-muted);
+  font-size: 12px;
+  line-height: 20px;
+  margin: 16px 0 28px;
 }
 .hooks-command {
-  margin-top: 14px;
-}
-.hooks-command textarea {
-  width: 100%;
-  min-height: 96px;
-  resize: vertical;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--mu-font-mono, Consolas, monospace);
 }
 .hooks-inherited {
-  margin-top: 30px;
-  border-top: 1px solid var(--settings-border);
-  padding-top: 16px;
+  margin-top: 28px;
+  padding: 16px;
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 16px;
 }
 .hooks-inherited h2 {
-  font-size: 1rem;
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 500;
 }
-@media (max-width: 620px) {
-  .hooks-rule-head {
-    flex-wrap: wrap;
-  }
-  .hooks-rule-head > input {
-    flex-basis: 100%;
-    order: -1;
-  }
+.hooks-inherited p {
+  color: var(--mu-muted);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
 }

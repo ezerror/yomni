@@ -16,6 +16,7 @@ export interface SettingsPageProps {
   children: ReactNode;
   className?: string;
   variant?: "default" | "collection";
+  width?: "standard" | "wide";
 }
 export function SettingsPage({
   title,
@@ -24,11 +25,13 @@ export function SettingsPage({
   children,
   className,
   variant = "default",
+  width = "standard",
 }: SettingsPageProps) {
   return (
     <div
       className={cx(
         "mu-settings-page",
+        width === "wide" && "mu-settings-page-wide",
         variant === "collection" && "mu-settings-page-collection",
         className,
       )}
@@ -126,6 +129,7 @@ export interface FormItemProps extends HTMLAttributes<HTMLDivElement> {
   labelTone?: "default" | "muted";
   bordered?: boolean;
   span?: 1 | "full";
+  controlWidth?: "short" | "normal" | "long";
   children: ReactNode;
 }
 export function FormItem({
@@ -135,6 +139,7 @@ export function FormItem({
   labelTone = "default",
   bordered = false,
   span = 1,
+  controlWidth = "normal",
   children,
   className,
   ...props
@@ -145,6 +150,7 @@ export function FormItem({
       className={cx(
         "mu-form-item",
         `mu-form-item-${variant}`,
+        `mu-form-item-control-${controlWidth}`,
         labelTone === "muted" && "mu-form-item-muted",
         bordered && "mu-form-item-bordered",
         span === "full" && "mu-form-item-full",
@@ -156,6 +162,37 @@ export function FormItem({
         {description && <small>{description}</small>}
       </div>
       <div className="mu-form-item-control">{children}</div>
+    </div>
+  );
+}
+/** A shared empty state for settings collections, including a useful next action. */
+export function SettingsEmptyState({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mu-settings-empty" role="status">
+      <strong>{title}</strong>
+      {description && <p>{description}</p>}
+      {actions && <div className="mu-settings-actions">{actions}</div>}
+    </div>
+  );
+}
+
+/** One wrapping toolbar for collection filters and secondary actions. */
+export function SettingsToolbar({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...props} className={cx("mu-settings-toolbar", className)}>
+      {children}
     </div>
   );
 }
