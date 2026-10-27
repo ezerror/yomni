@@ -21,12 +21,12 @@
     "manifest": "./pal-manifest.json"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "typecheck": "tsc --noEmit",
     "build": "pal-plugin-build . && node tools/notices.mjs",
     "pack": "pal-plugin pack .",
     "dev": "node ../../tools/workspace.mjs dev --plugin worktrees",
     "test": "tsx --test tests/*.test.ts",
-    "test:integration": "node tests/panel.integration.mjs",
+    "test:integration": "node tests/plugin.integration.mjs",
     "notices": "node tools/notices.mjs",
     "benchmark": "tsx tools/benchmark.ts"
   },

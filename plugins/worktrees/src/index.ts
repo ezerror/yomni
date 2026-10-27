@@ -1,19 +1,10 @@
 import { declaredTool, type PluginModule, type PluginCommandContribution, type ToolContext } from "@anypal/plugin-sdk";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import manifest from "../pal-manifest.json";
-import { WorktreeManager, WorktreeError, friendlyError, type ViewEntry } from "./worktrees";
+import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 
-export interface PanelData {
-  entries: (Omit<ViewEntry, "path"> & { resourceId?: string; current: boolean; usedCount: number; busy: boolean })[];
-  branches: string[]; workers: number; hasSession: boolean; currentResourceId?: string; openSessionId?: string;
-  job?: { label: string; state: "running" | "done" | "error"; message?: string; elapsedMs: number };
-  error?: string;
-}
 export const activate: PluginModule["activate"] = async host => {
-  const samePath = (left: string, right: string) => process.platform === "win32"
-    ? resolve(left).toLowerCase() === resolve(right).toLowerCase()
-    : resolve(left) === resolve(right);
   if (!host.userDataPath) throw new WorktreeError("用户资料目录不可用，请更新 PAL 后重新启用插件。");
   const manager = new WorktreeManager(host.storagePath, join(host.userDataPath, "worktrees"));
   const composerSettings = new ComposerSettingsStore(host.storagePath);
@@ -28,9 +19,6 @@ export const activate: PluginModule["activate"] = async host => {
   const snapshot = (paths: string[], context: ToolContext) => resourceCall("snapshot", {
     projectId: context.projectId, paths, ...(context.sessionId ? { sessionId: context.sessionId } : {}),
   }, context) as Promise<Snapshot>;
-  const openSessions = new Map<string, string>();
-  const jobs = new Map<string, { controller: AbortController; label: string; state: "running" | "done" | "error"; message?: string; start: number; elapsedMs: number }>();
-  const key = (context: ToolContext) => context.projectId ?? context.workspacePath ?? "";
   const workspace = (context: ToolContext) => {
     if (!context.workspacePath) throw new WorktreeError("请打开本地 Git 项目后使用工作树。");
     return context.workspacePath;
@@ -74,27 +62,6 @@ export const activate: PluginModule["activate"] = async host => {
     catch (error) { console.warn(`Worktree ${action} failed`, error); throw new WorktreeError(friendlyError(error)); }
     finally { if (action !== "list") host.invalidateUi?.(); }
   };
-  const start = (action: string, input: unknown, context: ToolContext) => {
-    workspace(context);
-    if (!host.runBackground) throw new WorktreeError("后台任务接口不可用，请通过工作树工具执行此操作。");
-    const id = key(context);
-    if (jobs.get(id)?.state === "running") throw new WorktreeError("当前项目已有工作树操作，请等待或取消。");
-    const label = ({ create: "创建工作树", materialize: "检出文件", checkout: "切换分支", remove: "移除工作树" })[action] ?? action;
-    const job = { controller: new AbortController(), label, state: "running" as "running" | "done" | "error", start: Date.now(), elapsedMs: 0, message: "" };
-    jobs.set(id, job);
-    try {
-      host.runBackground({ ...context, label }, async signal => {
-        try {
-          const combined = AbortSignal.any([signal, host.signal, job.controller.signal, AbortSignal.timeout(600000)]);
-          await run(action, input, { ...context, signal: combined });
-          job.state = "done"; job.message = `${label}完成`;
-        } catch (error) { job.state = "error"; job.message = friendlyError(error); }
-        finally { job.elapsedMs = Date.now() - job.start; host.invalidateUi?.(); }
-      });
-    } catch (error) { jobs.delete(id); throw error; }
-    host.invalidateUi?.();
-  };
-  host.signal.addEventListener("abort", () => { for (const job of jobs.values()) job.controller.abort(); jobs.clear(); }, { once: true });
   return {
     composer: [{
       id: "pal.worktrees.workspace-preparation", kind: "action", title: "新建工作树",
@@ -173,73 +140,6 @@ export const activate: PluginModule["activate"] = async host => {
             throw new WorktreeError("所选分支已变化，请刷新后重试。");
           await composerSettings.update(context.projectId, { ref: action.value });
           environmentScreen.set(context.projectId, "main");
-        }
-      },
-    }, {
-      id: "pal.worktrees.panel", slot: "pal.ui.panel", scope: "project", frontend: "worktrees",
-      launcher: { title: "工作树", icon: "box" },
-      requiredPermissions: ["pal.fs.read", "pal.fs.write", "pal.process.spawn", "pal.storage.read", "pal.storage.write", "pal.app-workspaces.read", "pal.app-workspaces.write"],
-      actions: ["create", "materialize", "checkout", "remove", "refresh", "copy", "cancel", "bind", "unbind", "new-conversation"], readOnlyActions: ["refresh"],
-      actionLimits: { maxValueChars: 20000, timeoutMs: 60000 },
-      async render(_request, context) {
-        let data: PanelData;
-        try {
-          const result = await manager.list(workspace(context), context.signal);
-          const state = await snapshot(result.entries.map(item => item.path), context);
-          const currentResourceId = result.entries.find(item => state.current && samePath(item.path, state.current.path))?.id;
-          const openSessionId = openSessions.get(key(context));
-          data = {
-            entries: result.entries.map(({ path, ...entry }) => {
-              const use = state.usage.find(item => samePath(item.path, path));
-              return { ...entry, resourceId: entry.id, current: entry.id === currentResourceId, usedCount: use?.sessions.length ?? 0, busy: use?.busy ?? false };
-            }),
-            branches: result.branches, workers: await defaults(context.projectId), hasSession: Boolean(context.sessionId),
-            ...(currentResourceId ? { currentResourceId } : {}),
-            ...(openSessionId ? { openSessionId } : {}),
-          };
-          if (openSessionId) openSessions.delete(key(context));
-        } catch (error) { data = { entries: [], branches: [], workers: 1, hasSession: Boolean(context.sessionId), error: friendlyError(error) }; }
-        const job = jobs.get(key(context));
-        if (job) data.job = { label: job.label, state: job.state, elapsedMs: job.state === "running" ? Date.now() - job.start : job.elapsedMs, ...(job.message ? { message: job.message } : {}) };
-        return { title: "工作树", data, children: [], width: "wide", scroll: true };
-      },
-      async act(action, context) {
-        try {
-          if (action.id === "refresh") return;
-          if (action.id === "cancel") { jobs.get(key(context))?.controller.abort(); return; }
-          const input = JSON.parse(action.value ?? "{}");
-          if (action.id === "copy") {
-            const entry = (await manager.list(workspace(context), context.signal)).entries.find(item => item.id === input.id);
-            if (!entry || !host.command) throw new WorktreeError("路径复制不可用，请刷新并检查剪贴板授权。");
-            await host.command(context).execute("pal.clipboard.write", { text: entry.path });
-            await host.public?.(context).toast.show({ text: "工作树路径已复制", level: "success" });
-          } else if (action.id === "bind" || action.id === "new-conversation") {
-            const entry = (await manager.list(workspace(context), context.signal)).entries.find(item => item.id === input.id);
-            if (!entry || entry.primary || !["ready", "external"].includes(entry.state)) throw new WorktreeError("请先完成此工作树的检出。");
-            const resource = { resourceId: entry.id, path: entry.path };
-            if (action.id === "bind") {
-              if (!context.sessionId) throw new WorktreeError("请先打开一个对话，再选择工作树。");
-              await resourceCall("bind", { projectId: context.projectId, sessionId: context.sessionId, resource }, context);
-              await host.public?.(context).toast.show({ text: "当前对话已切换到此工作树", level: "success" }).catch(() => undefined);
-            } else {
-              const created = await resourceCall("createConversation", { projectId: context.projectId, resource }, context) as { sessionId: string };
-              openSessions.set(key(context), created.sessionId);
-            }
-            host.invalidateUi?.();
-          } else if (action.id === "unbind") {
-            if (!context.sessionId) throw new WorktreeError("请先打开一个对话。");
-            await resourceCall("bind", { projectId: context.projectId, sessionId: context.sessionId, resource: null }, context);
-            await host.public?.(context).toast.show({ text: "当前对话已切回项目工作区", level: "success" }).catch(() => undefined);
-            host.invalidateUi?.();
-          } else if (action.id === "remove") {
-            const ui = host.public?.(context);
-            if (!ui) throw new WorktreeError("确认窗口不可用，请使用工作树移除工具。");
-            if (await ui.dialog.confirm({ title: "移除工作树", content: "将移除此工作目录，Git 分支和提交会保留。有本地文件时会停止操作。", confirmText: "移除", tone: "danger" })) start(action.id, input, context);
-          } else start(action.id, input, context);
-        } catch (error) {
-          const text = error instanceof SyntaxError ? "输入格式不正确，请重新填写。" : friendlyError(error);
-          await host.public?.(context).toast.show({ text, level: "error" }).catch(() => undefined);
-          throw new WorktreeError(text);
         }
       },
     }],

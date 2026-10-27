@@ -19,7 +19,6 @@
     "pal.process.spawn",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.clipboard.write",
     "pal.app-workspaces.read",
     "pal.app-workspaces.write"
   ],
@@ -31,10 +30,11 @@
     }
   },
   "extensions": [
-    "pal.ui.panel",
     "pal.composer.environment"
   ],
-  "contributions": ["composer"],
+  "contributions": [
+    "composer"
+  ],
   "config": {
     "workers": {
       "type": "enum",
@@ -395,11 +395,6 @@
       ],
       "ui": [
         {
-          "id": "pal.worktrees.panel",
-          "slot": "pal.ui.panel",
-          "description": "Manage project worktrees"
-        },
-        {
           "id": "pal.worktrees.environment",
           "slot": "pal.composer.environment",
           "description": "Configure a worktree for the next conversation"
@@ -462,21 +457,6 @@
           }
         }
       ]
-    },
-    "consumes": {
-      "commands": [
-        {
-          "id": "pal.clipboard.write",
-          "reason": "Copy the selected worktree path",
-          "optional": true
-        }
-      ]
-    }
-  },
-  "frontends": {
-    "worktrees": {
-      "root": "dist/ui",
-      "entry": "index.html"
     }
   }
 }

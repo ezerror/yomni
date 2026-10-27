@@ -3,7 +3,7 @@ import { readFile, writeFile, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const packages = new Set();
-for (const [entry, platform] of [["src/index.ts", "node"], ["ui/index.tsx", "browser"]]) {
+for (const [entry, platform] of [["src/index.ts", "node"]]) {
   const result = await build({ entryPoints: [entry], bundle: true, write: false, metafile: true, platform, format: platform === "node" ? "cjs" : "esm", outdir: "artifacts/license-build", loader: { ".ttf": "file", ".woff2": "file" }, logLevel: "silent" });
   for (const output of Object.values(result.metafile.outputs)) {
     for (const [input, usage] of Object.entries(output.inputs)) {
@@ -33,8 +33,6 @@ for (const directory of [...packages].sort()) {
   }
   for (const file of files) chunks.push(await readFile(join(directory, file), "utf8"));
 }
-chunks.push("\n===== Geist font =====\n", await readFile("../../packages/ui/dist/fonts/Geist-LICENSE.txt", "utf8"));
-chunks.push("\n===== Inter font =====\n", await readFile("vendor/Inter-LICENSE.txt", "utf8"));
 if (missing.length) throw new Error(`Missing license text: ${JSON.stringify(missing)}`);
 await writeFile("THIRD_PARTY_NOTICES", chunks.join("\n"));
-console.log(`Collected ${packages.size} package licenses plus font licenses.`);
+console.log(`Collected ${packages.size} package licenses.`);
