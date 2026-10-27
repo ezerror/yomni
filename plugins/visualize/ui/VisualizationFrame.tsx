@@ -78,11 +78,17 @@ export function VisualizationFrame({
     undefined,
   );
   const lastGlobals = useRef("");
+  const globalsFrame = useRef(0);
+  const sendGlobals = useRef<() => void>(() => {});
   const annotationRef = useRef(emptyAnnotationState());
   const originalPreview = useRef(false);
   const [annotations, setAnnotations] = useState(annotationRef.current);
   const [opened, setOpened] = useState<Opened>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "load" | "runtime" | "state">("");
+  const fail = (kind: "load" | "runtime" | "state", cause: unknown) => {
+    console.warn(`Visualization ${kind} failed`, cause);
+    setError(kind);
+  };
   const [height, setHeight] = useState(320);
   const [expanded, setExpanded] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -102,7 +108,8 @@ export function VisualizationFrame({
         "*",
       );
   };
-  const globals = () => {
+  sendGlobals.current = () => {
+    if (!openedRef.current || !frame.current?.contentWindow) return;
     const element = shell.current;
     if (element) {
       const value = {
@@ -129,6 +136,20 @@ export function VisualizationFrame({
       });
     }
   };
+  const globals = () => {
+    if (globalsFrame.current) return;
+    globalsFrame.current = requestAnimationFrame(() => {
+      globalsFrame.current = 0;
+      sendGlobals.current();
+    });
+  };
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(globalsFrame.current);
+      globalsFrame.current = 0;
+    },
+    [],
+  );
   const updateAnnotations = (value: AnnotationState) => {
     annotationRef.current = value;
     setAnnotations(value);
@@ -174,8 +195,7 @@ export function VisualizationFrame({
         } else void api.documents.release(value.url).catch(() => {});
       })
       .catch((cause) => {
-        if (active)
-          setError(cause instanceof Error ? cause.message : String(cause));
+        if (active) fail("load", cause);
       });
     return () => {
       active = false;
@@ -209,7 +229,10 @@ export function VisualizationFrame({
             ...(error ? { error } : { value: result }),
           });
       };
-      if (type === "ready") globals();
+      if (type === "ready") {
+        lastGlobals.current = "";
+        globals();
+      }
       if (type === "annotation" && typeof id === "string") {
         try {
           const next = reduceAnnotationRequest(annotationRef.current, value);
@@ -226,7 +249,9 @@ export function VisualizationFrame({
       )
         setHeight(Math.min(20000, Math.max(80, Math.ceil(value))));
       if (type === "error" && typeof value === "string")
-        setError(value.slice(0, 2000));
+        fail("runtime", value.slice(0, 2000));
+      if (type === "layout-notification")
+        console.debug("Visualization layout notification", value);
       if (type === "state" && typeof id === "string") {
         try {
           const serialized = JSON.stringify(value);
@@ -247,7 +272,7 @@ export function VisualizationFrame({
           void saves.then(
             () => respond(),
             (cause) => {
-              if (active) setError(String(cause));
+              if (active) fail("state", cause);
               respond(String(cause));
             },
           );
@@ -408,7 +433,19 @@ export function VisualizationFrame({
       )}
       {error && (
         <div className="visualization-error" role="status">
-          <span>{error}</span>
+          <span>
+            {error === "load"
+              ? zh
+                ? "可视化加载失败，请重试。"
+                : "Could not load the visualization. Try again."
+              : error === "state"
+                ? zh
+                  ? "交互状态保存失败，请重新加载后再试。"
+                  : "Could not save the interaction. Reload and try again."
+                : zh
+                  ? "可视化运行遇到问题，请重新加载后再试。"
+                  : "The visualization encountered a problem. Reload and try again."}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -436,7 +473,7 @@ export function VisualizationFrame({
               },
             }
           : {})}
-        onError={setError}
+        onError={(cause) => fail("runtime", cause)}
       />
       {question && (
         <div className="visualization-question">

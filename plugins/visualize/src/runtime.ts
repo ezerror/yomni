@@ -72,10 +72,51 @@ function bootstrap(
   initialTheme: VisualizationTheme,
   preview: boolean,
 ) {
+  // A chart can change its own observed height while redrawing an SVG. Deliver
+  // its latest sizes once per animation frame, outside native resize delivery,
+  // so that read/write layout does not recursively re-enter the same batch.
+  const NativeResizeObserver = window.ResizeObserver;
+  if (NativeResizeObserver) {
+    window.ResizeObserver = class extends NativeResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        if (typeof callback !== "function")
+          throw new TypeError("ResizeObserver callback must be a function");
+        const pending = new Map<Element, ResizeObserverEntry>();
+        let frame = 0;
+        const clear = () => {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          pending.clear();
+        };
+        super((entries) => {
+          for (const entry of entries) pending.set(entry.target, entry);
+          if (!frame)
+            frame = requestAnimationFrame(() => {
+              frame = 0;
+              const latest = [...pending.values()];
+              pending.clear();
+              if (latest.length) callback.call(this, latest, this);
+            });
+        });
+        const disconnect = this.disconnect.bind(this);
+        this.disconnect = () => {
+          clear();
+          disconnect();
+        };
+        const unobserve = this.unobserve.bind(this);
+        this.unobserve = (target) => {
+          unobserve(target);
+          pending.delete(target);
+          if (!pending.size) clear();
+        };
+      }
+    };
+  }
   const feedback = {
     savedStates: 0,
     followUps: [] as unknown[],
     errors: [] as string[],
+    layoutNotifications: 0,
     annotations: [] as unknown[],
   };
   if (preview)
@@ -117,7 +158,11 @@ function bootstrap(
       requests.set(id, { resolve, reject, timer });
       post(type, value, id);
     });
+  let appliedTheme = "";
   const applyTheme = (theme: VisualizationTheme) => {
+    const serialized = JSON.stringify(theme);
+    if (serialized === appliedTheme) return;
+    appliedTheme = serialized;
     document.documentElement.style.colorScheme = theme.appearance;
     document.documentElement.dataset.theme = theme.appearance;
     for (const [key, value] of Object.entries(theme.variables))
@@ -175,6 +220,7 @@ function bootstrap(
           "Visualization state does not support image attachments",
         );
       api.widgetState = state;
+      globalsSnapshot.set("widgetState", JSON.stringify(state));
       document.dispatchEvent(
         new CustomEvent("openai:set_globals", {
           detail: { globals: { widgetState: state } },
@@ -192,6 +238,15 @@ function bootstrap(
     configurable: false,
     writable: false,
   });
+  const globalsSnapshot = new Map(
+    Object.entries({
+      theme: initialTheme,
+      widgetState: initialState,
+      locale: api.locale,
+      displayMode: api.displayMode,
+      hostContext: api.hostContext,
+    }).map(([key, value]) => [key, JSON.stringify(value)]),
+  );
   window.addEventListener("message", (event) => {
     if (event.source !== parent || event.data?.channel !== channel) return;
     const { type, value, id, error } = event.data;
@@ -205,19 +260,29 @@ function bootstrap(
       }
     }
     if (type === "globals" && value && typeof value === "object") {
-      if (value.theme) {
+      const changed: Record<string, unknown> = {};
+      for (const [key, next] of Object.entries(value)) {
+        const serialized = JSON.stringify(next);
+        if (globalsSnapshot.has(key) && globalsSnapshot.get(key) === serialized)
+          continue;
+        globalsSnapshot.set(key, serialized);
+        changed[key] = next;
+      }
+      if (!Object.keys(changed).length) return;
+      if (changed.theme) {
         applyTheme(value.theme);
         api.theme = value.theme.appearance;
         api.visualizationTheme = api.theme;
         api.visualizationStyleVariables = value.theme.variables;
+        changed.theme = api.theme;
       }
-      if ("widgetState" in value) api.widgetState = value.widgetState;
-      if (value.locale) api.locale = value.locale;
-      if (value.displayMode) api.displayMode = value.displayMode;
-      api.hostContext = value.hostContext ?? api.hostContext;
+      if ("widgetState" in changed) api.widgetState = value.widgetState;
+      if (changed.locale) api.locale = value.locale;
+      if (changed.displayMode) api.displayMode = value.displayMode;
+      if (changed.hostContext) api.hostContext = value.hostContext;
       document.dispatchEvent(
         new CustomEvent("openai:set_globals", {
-          detail: { globals: { ...value, theme: api.theme } },
+          detail: { globals: changed },
           bubbles: true,
         }),
       );
@@ -228,7 +293,23 @@ function bootstrap(
     if (feedback.errors.length < 20) feedback.errors.push(message);
     post("error", message);
   };
-  window.addEventListener("error", (event) => reportError(event.message));
+  window.addEventListener("error", (event) => {
+    // Native observation delivery can be deferred while layout converges. A
+    // thrown Error with the same text is still a real script failure.
+    if (
+      !event.error &&
+      /^(ResizeObserver loop completed with undelivered notifications\.|ResizeObserver loop limit exceeded)$/.test(
+        event.message,
+      )
+    ) {
+      feedback.layoutNotifications++;
+      if (feedback.layoutNotifications <= 5)
+        post("layout-notification", event.message);
+      event.preventDefault();
+      return;
+    }
+    reportError(event.message);
+  });
   window.addEventListener("unhandledrejection", (event) =>
     reportError(event.reason),
   );
@@ -243,10 +324,19 @@ function bootstrap(
         scheduled = false;
         const body = document.body;
         const bounds = body.getBoundingClientRect();
-        const marginBottom = parseFloat(getComputedStyle(body).marginBottom) || 0;
+        const marginBottom =
+          parseFloat(getComputedStyle(body).marginBottom) || 0;
         const height = Math.min(
           20000,
-          Math.max(80, Math.ceil(Math.max(bounds.bottom + marginBottom, bounds.top + body.scrollHeight))),
+          Math.max(
+            80,
+            Math.ceil(
+              Math.max(
+                bounds.bottom + marginBottom,
+                bounds.top + body.scrollHeight,
+              ),
+            ),
+          ),
         );
         if (height !== previous) {
           previous = height;

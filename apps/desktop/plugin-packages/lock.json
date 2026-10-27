@@ -326,11 +326,11 @@
       }
     },
     {
-      "sha256": "3885029570721d271966d5b5c02e9212a227046ac90630f1fceaf316c5e8fbba",
-      "generation": "d25298ef553832f3a0c9062a7dbd286aa0edbdf6a9674725b20e6e9c23cec9d0",
+      "sha256": "5b96ce880b9d1759464534402e0584326682620e22206fb916c6fd94343224ca",
+      "generation": "cfc987f241cf08cbb2171a14410c3d4443f23a05b71b908a1738cc70c9749afe",
       "id": "pal.visualize",
       "version": "0.1.0",
-      "package": "pal.visualize-0.1.0-win32-x64-136-d25298ef5538.pal.tgz",
+      "package": "pal.visualize-0.1.0-win32-x64-136-cfc987f241cf.pal.tgz",
       "packageName": "@anypal/plugin-visualize",
       "platform": "win32",
       "arch": "x64",
@@ -339,7 +339,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/visualize",
-        "commit": "dc5e008d6974908f3e229308417062e12d7a1c07",
+        "commit": "72b8a03ac27295c59595f7d8a94fc8c76e1a823f",
         "dirty": true
       }
     },
