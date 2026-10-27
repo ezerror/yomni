@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 
+test("side placement aligns to the trigger and flips at the viewport edge", async ({
+  page,
+}) => {
+  await page.goto("/tests/fixtures/cascade-menu.html");
+  for (const name of ["Side menu", "Edge menu"]) {
+    const trigger = page.getByRole("button", { name });
+    await trigger.click();
+    const menu = page.getByRole("menu", { name, exact: true });
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(300);
+    const buttonBox = (await trigger.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(
+      Math.abs(menuBox.y + menuBox.height - (buttonBox.y + buttonBox.height)),
+    ).toBeLessThanOrEqual(3);
+    if (name === "Side menu")
+      expect(menuBox.x).toBeGreaterThan(buttonBox.x + buttonBox.width);
+    else expect(menuBox.x + menuBox.width).toBeLessThan(buttonBox.x);
+    await menu.getByRole("menuitem", { name: "First", exact: true }).hover();
+    await expect(
+      page.getByRole("menu", { name: "First", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
 for (const side of ["Left", "Right"]) {
   test(`${side} cascading menu protects diagonal movement and switches after a pause`, async ({
     page,

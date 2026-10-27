@@ -34,6 +34,22 @@ function Fixture() {
             Right
           </Menu>
         </div>
+        <div style={{ position: "fixed", bottom: 20, left: 20, width: 40 }}>
+          <Menu
+            label="Side menu"
+            items={items}
+            triggerContent="Open"
+            popupPlacement="right-end"
+          />
+        </div>
+        <div style={{ position: "fixed", bottom: 20, right: 20, width: 40 }}>
+          <Menu
+            label="Edge menu"
+            items={items}
+            triggerContent="Open"
+            popupPlacement="right-end"
+          />
+        </div>
       </UiProvider>
     </>
   );

@@ -18,8 +18,8 @@ export interface PopoverMorphProps {
   className?: string;
   /** Align the popup's start edge with the trigger instead of opening beside it. */
   align?: "start" | "end";
-  /** Position above the trigger using the measured popup size. */
-  placement?: "above-start" | "above-end";
+  /** Position relative to the trigger using the measured popup size. */
+  placement?: "above-start" | "above-end" | "right-end";
 }
 
 /** A portal that grows from its trigger or a pointer position. */
@@ -55,19 +55,25 @@ export function PopoverMorph({
     const popup = panel.current;
     const position = () => {
       const bounds = anchor.getBoundingClientRect();
-      const preferredLeft =
-        placement === "above-end"
+      const rightSide = placement === "right-end";
+      const preferredLeft = rightSide
+        ? bounds.right + 6 + popup.offsetWidth <= window.innerWidth - 8
+          ? bounds.right + 6
+          : bounds.left - popup.offsetWidth - 6
+        : placement === "above-end"
           ? bounds.right - popup.offsetWidth
           : bounds.left;
       const left = Math.max(
         8,
         Math.min(preferredLeft, window.innerWidth - popup.offsetWidth - 8),
       );
-      const preferred = bounds.top - popup.offsetHeight - 6;
+      const preferred = rightSide
+        ? bounds.bottom - popup.offsetHeight
+        : bounds.top - popup.offsetHeight - 6;
       const top = Math.max(
         8,
         Math.min(
-          preferred >= 8 ? preferred : bounds.bottom + 6,
+          rightSide || preferred >= 8 ? preferred : bounds.bottom + 6,
           window.innerHeight - popup.offsetHeight - 8,
         ),
       );
@@ -133,13 +139,23 @@ export function PopoverMorph({
         anchor.closest(".mu-scope") ??
         document.body)
       : (document.querySelector(".mu-scope") ?? document.body);
-  const collapsedClip = placement
-    ? placement === "above-end"
-      ? "inset(92% 0 0 92% round 12px)"
-      : "inset(92% 92% 0 0 round 12px)"
-    : align === "start"
-      ? "inset(0 92% 92% 0 round 12px)"
-      : "inset(0 0 92% 92% round 12px)";
+  const opensLeft =
+    placement === "right-end" &&
+    measured != null &&
+    bounds != null &&
+    measured.left < bounds.left;
+  const collapsedClip =
+    placement === "right-end"
+      ? opensLeft
+        ? "inset(92% 0 0 92% round 12px)"
+        : "inset(92% 92% 0 0 round 12px)"
+      : placement
+        ? placement === "above-end"
+          ? "inset(92% 0 0 92% round 12px)"
+          : "inset(92% 92% 0 0 round 12px)"
+        : align === "start"
+          ? "inset(0 92% 92% 0 round 12px)"
+          : "inset(0 0 92% 92% round 12px)";
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -150,13 +166,18 @@ export function PopoverMorph({
           style={{
             left,
             top,
-            transformOrigin: placement
-              ? placement === "above-end"
-                ? "bottom right"
-                : "bottom left"
-              : align === "start"
-                ? "top left"
-                : "top right",
+            transformOrigin:
+              placement === "right-end"
+                ? opensLeft
+                  ? "bottom right"
+                  : "bottom left"
+                : placement
+                  ? placement === "above-end"
+                    ? "bottom right"
+                    : "bottom left"
+                  : align === "start"
+                    ? "top left"
+                    : "top right",
           }}
           initial={
             reduced || intensity === 0

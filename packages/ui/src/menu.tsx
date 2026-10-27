@@ -519,7 +519,7 @@ export function Menu({
   label?: string;
   className?: string;
   onOpenChange?: (open: boolean) => void;
-  popupPlacement?: "above-start";
+  popupPlacement?: "above-start" | "right-end";
   popupAlign?: "start" | "end";
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
