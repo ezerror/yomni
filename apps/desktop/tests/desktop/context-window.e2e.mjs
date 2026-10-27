@@ -81,6 +81,22 @@ try {
     "aria-valuenow",
     "66",
   );
+  const compactBounds = await popup.boundingBox();
+  assert.ok(compactBounds.width <= 300 && compactBounds.height < 300);
+  await expect(card.locator(".mu-context-digit")).toHaveCount(0);
+  assert.equal(
+    await card
+      .locator(".mu-context-percent .mu-context-number")
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        return (
+          style.fontStyle === "normal" &&
+          style.transform === "none" &&
+          element.textContent === "66.0"
+        );
+      }),
+    true,
+  );
   const header = card.locator(".mu-context-head");
   await expect(header).toBeFocused();
   await expect(header).toHaveAttribute("aria-expanded", "false");
@@ -109,10 +125,22 @@ try {
   await page.getByRole("button", { name: "Theme", exact: true }).click();
   await trigger.click();
   await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await page.evaluate(() => { document.getElementById("fixture-main").style.width="300px"; });
-  await expect.poll(async () => { const bounds=await card.boundingBox(); return bounds.x>=0&&bounds.x+bounds.width<=300; }).toBe(true);
-  await page.screenshot({path:resolve(directory,"pane-boundary.png"),animations:"disabled"});
-  await page.evaluate(() => { document.getElementById("fixture-main").style.width="100%"; });
+  await page.evaluate(() => {
+    document.getElementById("fixture-main").style.width = "300px";
+  });
+  await expect
+    .poll(async () => {
+      const bounds = await card.boundingBox();
+      return bounds.x >= 0 && bounds.x + bounds.width <= 300;
+    })
+    .toBe(true);
+  await page.screenshot({
+    path: resolve(directory, "pane-boundary.png"),
+    animations: "disabled",
+  });
+  await page.evaluate(() => {
+    document.getElementById("fixture-main").style.width = "100%";
+  });
   await page.screenshot({
     path: resolve(directory, "light.png"),
     animations: "disabled",

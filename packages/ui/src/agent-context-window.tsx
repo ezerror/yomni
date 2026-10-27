@@ -2,7 +2,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -14,56 +13,21 @@ import { contextUsageComposition } from "./context-usage-composition.js";
 import type { AgentContextUsageProps } from "./agent-context-usage.js";
 const format = (value: number) => Math.round(value).toLocaleString("en-US");
 
-function Digit({ value }: { value: number }) {
-  const previous = useRef(value);
-  const [position, setPosition] = useState(value + 10);
-  const [animate, setAnimate] = useState(true);
-  useLayoutEffect(() => {
-    const last = previous.current;
-    if (last === value) return;
-    previous.current = value;
-    setAnimate(true);
-    setPosition(value > last ? value + 10 : value + 20);
-    const timer = setTimeout(() => {
-      setAnimate(false);
-      setPosition(value + 10);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return (
-    <span className="mu-context-digit">
-      <span
-        style={{
-          transform: `translateY(${-position * 1.25}em)`,
-          transition: animate ? undefined : "none",
-        }}
-      >
-        {Array.from({ length: 30 }, (_, i) => (
-          <span key={i}>{i % 10}</span>
-        ))}
-      </span>
-    </span>
-  );
-}
-function RollingNumber({
+function ContextNumber({
   value,
   decimal = false,
+  compact = false,
 }: {
   value: number;
   decimal?: boolean;
+  compact?: boolean;
 }) {
-  const reduced = useUiReducedMotion();
-  const label = decimal ? value.toFixed(1) : format(value);
-  if (reduced) return <span>{label}</span>;
-  return (
-    <span className="mu-context-number" aria-label={label}>
-      {[...label].map((char, i) => (
-        <span aria-hidden="true" key={label.length - i}>
-          {/\d/.test(char) ? <Digit value={Number(char)} /> : char}
-        </span>
-      ))}
-    </span>
-  );
+  const label = decimal
+    ? value.toFixed(1)
+    : compact && value >= 1000
+      ? (value / 1000).toFixed(1) + "K"
+      : format(value);
+  return <span className="mu-context-number">{label}</span>;
 }
 interface Flight {
   id: string;
@@ -197,26 +161,26 @@ export function AgentContextWindow({
             {t("上下文窗口", "Context window")}
             <ChevronRight size={12} aria-hidden="true" />
           </span>
-          <span className="mu-context-model">
-            {model || t("最近一次模型请求", "Latest model request")}
-          </span>
+          <span className="mu-context-model">{model}</span>
         </span>
         <span className="mu-context-reading">
           <span className="mu-context-used">
             {data.estimated && "≈"}
-            <RollingNumber value={data.total} />
+            <ContextNumber value={data.total} compact />
             <span>
               {" "}
               /{" "}
               {data.budget > 0
-                ? format(data.budget)
+                ? data.budget >= 1000
+                  ? (data.budget / 1000).toFixed(1) + "K"
+                  : format(data.budget)
                 : t("预算未知", "Unknown budget")}
             </span>
           </span>
           <span className="mu-context-percent">
             {data.budget > 0 ? (
               <>
-                <RollingNumber value={percent} decimal={!!composition} />
+                <ContextNumber value={percent} decimal={!!composition} />
                 <small>%</small>
               </>
             ) : (
@@ -328,7 +292,7 @@ export function AgentContextWindow({
                   <span>{part.detail}</span>
                 </span>
                 <span className="mu-context-tokens">
-                  <RollingNumber value={part.value} />
+                  <ContextNumber value={part.value} />
                   {composition && data.budget > 0 && (
                     <small>
                       {((part.value / data.budget) * 100).toFixed(1)}%
@@ -363,7 +327,7 @@ export function AgentContextWindow({
             t("未提供预算", "Budget unavailable")
           ) : (
             <>
-              <RollingNumber value={data.overBudget || data.remaining} />
+              <ContextNumber value={data.overBudget || data.remaining} />
               <span>
                 {data.overBudget
                   ? t(" 超出预算", " over budget")

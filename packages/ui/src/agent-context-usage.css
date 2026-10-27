@@ -47,7 +47,7 @@
 .mu-context-popover {
   max-width: var(--radix-popover-content-available-width);
   z-index: 80;
-  width: min(420px, calc(100vw - 24px));
+  width: min(300px, calc(100vw - 24px));
   max-height: var(--radix-popover-content-available-height);
   overflow-y: auto;
   outline: none;
@@ -67,7 +67,7 @@
   position: relative;
   width: 100%;
   box-sizing: border-box;
-  padding: 14px 16px 12px;
+  padding: 12px 16px;
   border: 1px solid var(--mu-line);
   border-radius: 16px;
   background: var(--mu-page);
@@ -79,7 +79,8 @@
 .mu-context-head {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 4px;
+  flex-wrap: wrap;
   width: calc(100% + 16px);
   margin: -6px -8px 0;
   padding: 6px 8px;
@@ -95,6 +96,7 @@
   background: color-mix(in srgb, var(--mu-ink) 4%, transparent);
 }
 .mu-context-heading {
+  width: 100%;
   min-width: 0;
 }
 .mu-context-name {
@@ -122,9 +124,12 @@
   text-overflow: ellipsis;
 }
 .mu-context-reading {
-  margin-left: auto;
-  flex: none;
-  text-align: right;
+  width: 100%;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 .mu-context-used {
   display: flex;
@@ -157,7 +162,7 @@
 .mu-context-bar-wrap {
   position: relative;
   margin-top: 6px;
-  padding-bottom: 23px;
+  padding-bottom: 8px;
 }
 .mu-context-bar {
   position: relative;
@@ -221,7 +226,7 @@
   grid-template-columns: 7px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
-  padding: 8px 0;
+  padding: 6px 0;
   opacity: 0;
   transform: translateY(-4px);
   transition:
@@ -299,7 +304,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 28px;
+  min-height: 26px;
   font-size: 12px;
 }
 .mu-context-summary-percent {
@@ -323,38 +328,22 @@
   color: var(--mu-muted);
 }
 .mu-context-footer > span:first-child > .mu-context-number {
-  color: var(--mu-ink);
-}
-.mu-context-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-.is-warning .mu-context-status {
-  color: var(--mu-context-warning);
-}
-.mu-context-number {
-  display: inline-flex;
-  vertical-align: bottom;
-  line-height: 1.25;
-  height: 1.25em;
-  overflow: hidden;
-}
-.mu-context-digit {
   display: inline-block;
-  height: 1.25em;
-  overflow: hidden;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
 }
-.mu-context-digit > span {
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.26s cubic-bezier(0.2, 0.75, 0.25, 1);
+.mu-context-model:empty,
+.mu-context-limit,
+.mu-context-bar-wrap::after {
+  display: none;
 }
-.mu-context-digit > span > span {
-  display: block;
-  height: 1.25em;
-  text-align: center;
+.mu-context-window:not(.is-expanded)
+  .mu-context-summary
+  + .mu-context-source-caption,
+.mu-context-window:not(.is-expanded):not(.is-warning):not(.is-compacting)
+  .mu-context-footer {
+  display: none;
 }
 .mu-context-flight {
   position: absolute;
