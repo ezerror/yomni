@@ -1,11 +1,12 @@
-.mu-file-reference.mu-file-reference {
+.mu-file-reference.mu-file-reference,
+.mu-web-reference.mu-web-reference {
   display: inline;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mu-accent, inherit);
+  color: var(--mu-reference-color, var(--mu-accent, inherit));
   font: inherit;
-  font-weight: inherit;
+  font-weight: 500;
   line-height: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -18,14 +19,29 @@
   margin-inline-end: 4px;
   vertical-align: -1px;
 }
-.mu-file-reference.mu-file-reference:hover {
+.mu-file-reference.mu-file-reference:hover,
+.mu-web-reference.mu-web-reference:hover {
   text-decoration: none;
 }
-.mu-file-reference:hover > span {
+.mu-file-reference:hover > span,
+.mu-web-reference:hover > .mu-link-label {
   border-bottom: 1px dashed currentColor;
 }
-.mu-file-reference:focus-visible {
+.mu-file-reference:focus-visible,
+.mu-web-reference:focus-visible {
   outline: 2px solid var(--mu-accent, currentColor);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+.mu-web-reference > .mu-website-favicon {
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+  color: inherit;
+}
+.mu-web-reference > .mu-website-favicon > :is(img, svg) {
+  width: 12px;
+  height: 12px;
 }

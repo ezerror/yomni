@@ -8,6 +8,7 @@ for (const file of [
   "activity-list.css",
   "agent-identity.css",
   "settings-records.css",
+  "accent-text.css",
   "file-reference.css",
   "menu.css",
   "capsule-toolbar.css",
@@ -31,6 +32,9 @@ await copyFile("src/collection.css", "dist/collection.css");
 await copyFile("src/collection-workspace.css", "dist/collection-workspace.css");
 await copyFile("src/settings-codex.css", "dist/settings-codex.css");
 await mkdir("dist/fonts", { recursive: true });
+// Remove obsolete assets produced by the former global Inter override.
+await rm("dist/fonts/InterVariable.woff2", { force: true });
+await rm("dist/fonts/Inter-LICENSE.txt", { force: true });
 await copyFile(
   "src/reference/fonts/Geist-OFL.txt",
   "dist/fonts/Geist-LICENSE.txt",
@@ -40,24 +44,42 @@ await copyFile(
 const require = createRequire(import.meta.url);
 const katexDirectory = dirname(require.resolve("katex/dist/katex.min.css"));
 const katex = await readFile(join(katexDirectory, "katex.min.css"), "utf8");
-const fontFiles = [...new Set([...katex.matchAll(/fonts\/([^)'" ]+\.woff2)/g)].map((match) => match[1]))];
+const fontFiles = [
+  ...new Set(
+    [...katex.matchAll(/fonts\/([^)'" ]+\.woff2)/g)].map((match) => match[1]),
+  ),
+];
 let embeddedKatex = katex;
 for (const font of fontFiles) {
   const bytes = await readFile(join(katexDirectory, "fonts", font));
-  embeddedKatex = embeddedKatex.replaceAll(`url(fonts/${font})`, `url(data:font/woff2;base64,${bytes.toString("base64")})`);
+  embeddedKatex = embeddedKatex.replaceAll(
+    `url(fonts/${font})`,
+    `url(data:font/woff2;base64,${bytes.toString("base64")})`,
+  );
 }
 // Data URLs are self-contained; drop the unsupported woff/ttf fallbacks.
-embeddedKatex = embeddedKatex.replace(/,url\(fonts\/[^)]*\) format\("woff"\),url\(fonts\/[^)]*\) format\("truetype"\)/g, "");
-await writeFile("dist/markdown.css", `${embeddedKatex}\n${await readFile("src/markdown.css", "utf8")}`);
+embeddedKatex = embeddedKatex.replace(
+  /,url\(fonts\/[^)]*\) format\("woff"\),url\(fonts\/[^)]*\) format\("truetype"\)/g,
+  "",
+);
+await writeFile(
+  "dist/markdown.css",
+  `${embeddedKatex}\n${await readFile("src/markdown.css", "utf8")}`,
+);
 await mkdir("dist/third-party/pierre-trees", { recursive: true });
-let treesDirectory = dirname(fileURLToPath(import.meta.resolve("@pierre/trees")));
+let treesDirectory = dirname(
+  fileURLToPath(import.meta.resolve("@pierre/trees")),
+);
 while (true) {
   try {
-    const manifest = JSON.parse(await readFile(join(treesDirectory, "package.json"), "utf8"));
+    const manifest = JSON.parse(
+      await readFile(join(treesDirectory, "package.json"), "utf8"),
+    );
     if (manifest.name === "@pierre/trees") break;
   } catch {}
   const parent = dirname(treesDirectory);
-  if (parent === treesDirectory) throw new Error("Cannot locate @pierre/trees license files");
+  if (parent === treesDirectory)
+    throw new Error("Cannot locate @pierre/trees license files");
   treesDirectory = parent;
 }
 await copyFile(

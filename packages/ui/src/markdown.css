@@ -35,7 +35,12 @@
   border-radius: 0;
   background: var(--mu-soft, var(--surface-hover, #f7f8fa));
   overflow: auto;
+  font-family: var(--mu-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--mu-code-size, 12px);
+  font-weight: var(--mu-code-weight, 430);
+  line-height: var(--mu-code-line-height, max(1.5em, 20px));
 }
+.markdown-code pre > code { font: inherit; }
 .markdown-table-scroll { max-width: 100%; overflow: auto; margin: 16px 0 20px; }
 .markdown-table-scroll table { width: 100%; border-collapse: collapse; margin: 0; }
 .markdown-table-scroll th,

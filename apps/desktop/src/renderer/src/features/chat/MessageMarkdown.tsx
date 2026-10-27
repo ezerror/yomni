@@ -7,7 +7,18 @@ import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
 import { InlineFileCode } from "./InlineFileCode";
 import { parseFileReference } from "@anypal/ui/files";
+// Match Codex's tighter spacing marker for adjacent paragraphs containing Han text.
+function containsHan(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const value = node as { value?: unknown; children?: unknown[] };
+  return (typeof value.value === "string" && /\p{Script=Han}/u.test(value.value)) ||
+    (Array.isArray(value.children) && value.children.some(containsHan));
+}
+const Paragraph: NonNullable<MarkdownComponents["p"]> = ({ node, children, ...props }) => (
+  <p {...props} data-markdown-han-text={containsHan(node) || undefined}>{children}</p>
+);
 const components = {
+  p: Paragraph,
   a: PreviewLink,
   pre: MarkdownCode,
   table: MarkdownTable,

@@ -7,6 +7,9 @@ import {
   appearanceVariables,
   resolveAppearance,
   resolveTypography,
+  defaultTypography,
+  typographyFontFamilies,
+  typographyCodeFontFamilies,
   type Appearance,
   type AppearancePreset,
 } from "@anypal/ui";
@@ -40,10 +43,7 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "pal.theme-change";
 export const THEME_PACK_CHANGE_EVENT = "pal.theme-pack-change";
-export const builtinThemeIds: readonly AppearancePreset[] = [
-  "pal",
-  "warm-ink",
-];
+export const builtinThemeIds: readonly AppearancePreset[] = ["pal", "warm-ink"];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -269,13 +269,7 @@ export const defaultThemePreferences: ThemePreferences = {
   darkThemeId: "pal",
   mode: "system",
   accent: "#ef6624",
-  uiFont: "system",
-  contentFont: "noto",
-  codeFont: "system",
-  uiSize: 14,
-  contentSize: 14,
-  codeSize: 12,
-  lineHeight: 1.625,
+  ...defaultTypography,
   appearance: {
     ...appearancePresets.pal,
     conversationWidth: 800,
@@ -284,18 +278,8 @@ export const defaultThemePreferences: ThemePreferences = {
   },
 };
 
-const uiFonts: Record<UiFont, string> = {
-  system:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif',
-  noto: '"Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',
-  yahei: '"Microsoft YaHei UI", "Microsoft YaHei", sans-serif',
-};
-
-const codeFonts: Record<CodeFont, string> = {
-  system:
-    'ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-  consolas: 'Consolas, "Liberation Mono", monospace',
-};
+const uiFonts = typographyFontFamilies;
+const codeFonts = typographyCodeFontFamilies;
 
 function numberInRange(
   value: unknown,
@@ -314,6 +298,7 @@ export function readThemePreferences(): ThemePreferences {
       readPreference("theme") || "null",
     ) as Partial<ThemePreferences> | null;
     if (!stored) return defaultThemePreferences;
+    const typography = resolveTypography(stored);
     for (const value of [
       stored.appearance,
       stored.lightAppearance,
@@ -421,19 +406,7 @@ export function readThemePreferences(): ThemePreferences {
       accent: /^#[0-9a-f]{6}$/i.test(stored.accent || "")
         ? stored.accent!.toUpperCase()
         : defaultThemePreferences.accent,
-      uiFont: ["system", "noto", "yahei"].includes(stored.uiFont || "")
-        ? stored.uiFont!
-        : "system",
-      contentFont: ["ui", "noto", "yahei"].includes(stored.contentFont || "")
-        ? stored.contentFont!
-        : "noto",
-      codeFont: ["system", "consolas"].includes(stored.codeFont || "")
-        ? stored.codeFont!
-        : "system",
-      uiSize: numberInRange(stored.uiSize, 14, 12, 18),
-      contentSize: numberInRange(stored.contentSize, 14, 13, 20),
-      codeSize: numberInRange(stored.codeSize, 12, 10, 18),
-      lineHeight: numberInRange(stored.lineHeight, 1.625, 1.4, 2),
+      ...typography,
       appearance: resolveAppearance({
         ...(stored.appearance && typeof stored.appearance === "object"
           ? stored.appearance

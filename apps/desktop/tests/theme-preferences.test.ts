@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appearancePresets } from "@anypal/ui";
+import {
+  appearancePresets,
+  resolveTypography,
+  appearanceVariables,
+} from "@anypal/ui";
 import {
   readThemePreferences,
   themeAppearance,
@@ -161,5 +165,80 @@ describe("theme preference migration", () => {
     const preferences = readThemePreferences();
     expect(preferences.lightThemeId).toBe("plugin:pal.starlight-theme");
     expect(preferences.darkThemeId).toBe("plugin:pal.starlight-theme");
+  });
+});
+
+describe("Codex-inspired typography", () => {
+  it("corrects the former Inter profile through persisted and per-mode settings", () => {
+    const previous = {
+      uiFont: "system",
+      contentFont: "ui",
+      codeFont: "system",
+      uiSize: 14,
+      contentSize: 14,
+      codeSize: 13,
+      lineHeight: 1.65,
+    };
+    vi.stubGlobal("localStorage", {
+      getItem: () =>
+        JSON.stringify({
+          mode: "light",
+          ...previous,
+          lightAppearance: { ...appearancePresets.pal, typography: previous },
+        }),
+    });
+    const preferences = readThemePreferences();
+    expect(preferences.lineHeight).toBe(1.625);
+    const appearance = themeAppearance(preferences);
+    expect(appearance.typography.lineHeight).toBe(1.625);
+    const tokens = appearanceVariables(appearance) as Record<string, unknown>;
+    expect(tokens["--mu-font"]).toBe(
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    );
+    expect(tokens["--mu-content-font"]).toBe(tokens["--mu-font"]);
+    expect(tokens["--mu-code-font"]).toContain('"Liberation Mono", monospace');
+    expect(tokens["--mu-font-ui-weight"]).toBe(430);
+    expect(tokens["--mu-content-weight"]).toBe(430);
+    expect(tokens["--mu-code-weight"]).toBe(430);
+    expect(preferences.codeSize).toBe(12);
+    expect(resolveTypography({ ...previous, lineHeight: 1.625 }).codeSize).toBe(12);
+    expect(tokens["--mu-font-weight-normal"]).toBe(400);
+    expect(
+      resolveTypography({
+        ...previous,
+        uiFont: "yahei",
+        contentSize: 18,
+        codeFont: "consolas",
+        codeSize: 16,
+      }),
+    ).toMatchObject({
+      uiFont: "yahei",
+      contentSize: 18,
+      codeFont: "consolas",
+      codeSize: 16,
+      lineHeight: 1.65,
+    });
+  });
+  it("upgrades the old default profile and keeps custom typography", () => {
+    const legacy = {
+      uiFont: "system",
+      contentFont: "noto",
+      codeFont: "system",
+      uiSize: 14,
+      contentSize: 15,
+      codeSize: 12,
+      lineHeight: 1.625,
+    };
+    expect(resolveTypography(legacy)).toMatchObject({
+      contentFont: "ui",
+      contentSize: 14,
+      codeSize: 12,
+      lineHeight: 1.625,
+    });
+    expect(resolveTypography({ ...legacy, contentSize: 18 })).toMatchObject({
+      contentFont: "noto",
+      contentSize: 18,
+      codeSize: 12,
+    });
   });
 });

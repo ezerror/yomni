@@ -65,18 +65,47 @@ export interface Typography {
   codeSize: number;
   lineHeight: number;
 }
+// Match the shipped desktop stacks; let the OS resolve missing CJK glyphs.
+export const typographyFontFamilies = {
+  system: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  noto: '"Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',
+  yahei: '"Microsoft YaHei UI", "Microsoft YaHei", sans-serif',
+} as const;
+export const typographyCodeFontFamilies = {
+  system:
+    'ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+  consolas: 'Consolas, "Liberation Mono", monospace',
+} as const;
 export const defaultTypography: Typography = {
   uiFont: "system",
-  contentFont: "noto",
+  contentFont: "ui",
   codeFont: "system",
   uiSize: 14,
-  contentSize: 15,
+  contentSize: 14,
   codeSize: 12,
   lineHeight: 1.625,
 };
 export function resolveTypography(input: unknown): Typography {
-  const value =
+  let value =
     input && typeof input === "object" ? (input as Partial<Typography>) : {};
+  // Migrate only the complete old default profiles, not custom typography.
+  const legacyDefault =
+    value.uiFont === "system" &&
+    value.contentFont === "noto" &&
+    value.codeFont === "system" &&
+    value.uiSize === 14 &&
+    (value.contentSize === 14 || value.contentSize === 15) &&
+    value.codeSize === 12 &&
+    value.lineHeight === 1.625;
+  const interDefault =
+    value.uiFont === "system" &&
+    value.contentFont === "ui" &&
+    value.codeFont === "system" &&
+    value.uiSize === 14 &&
+    value.contentSize === 14 &&
+    value.codeSize === 13 &&
+    (value.lineHeight === 1.65 || value.lineHeight === 1.625);
+  if (legacyDefault || interDefault) value = { ...defaultTypography };
   const number = (
     key: "uiSize" | "contentSize" | "codeSize" | "lineHeight",
     min: number,
@@ -91,9 +120,9 @@ export function resolveTypography(input: unknown): Typography {
         ? value.uiFont
         : "system",
     contentFont:
-      value.contentFont === "ui" || value.contentFont === "yahei"
+      value.contentFont === "noto" || value.contentFont === "yahei"
         ? value.contentFont
-        : "noto",
+        : "ui",
     codeFont: value.codeFont === "consolas" ? "consolas" : "system",
     uiSize: number("uiSize", 12, 20),
     contentSize: number("contentSize", 12, 24),
@@ -124,7 +153,12 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset =
-  "pal" | "warm-ink" | "codex" | "compact" | "soft" | "neutral";
+  | "pal"
+  | "warm-ink"
+  | "codex"
+  | "compact"
+  | "soft"
+  | "neutral";
 const base = {
   conversationWidthMode: "auto",
   executionOverflow: "expanded",
@@ -309,11 +343,7 @@ export function parseAppearance(text: string): Appearance {
   return resolveAppearance(file.appearance);
 }
 export function appearanceVariables(value: Appearance): CSSProperties {
-  const fonts = {
-    system: 'system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif',
-    noto: '"Noto Sans SC", "Microsoft YaHei", sans-serif',
-    yahei: '"Microsoft YaHei UI", sans-serif',
-  };
+  const fonts = typographyFontFamilies;
   const typography = value.typography;
   const palettes = {
     neutral: {
@@ -373,10 +403,12 @@ export function appearanceVariables(value: Appearance): CSSProperties {
       typography.contentFont === "ui"
         ? fonts[typography.uiFont]
         : fonts[typography.contentFont],
-    "--mu-code-font":
-      typography.codeFont === "consolas"
-        ? "Consolas, monospace"
-        : 'ui-monospace, "SFMono-Regular", Consolas, monospace',
+    "--mu-code-font": typographyCodeFontFamilies[typography.codeFont],
+    "--mu-font-weight-normal": 400,
+    "--mu-font-ui-weight": 430,
+    "--mu-content-weight": 430,
+    "--mu-code-weight": 430,
+    "--mu-code-line-height": "max(1.5em, 20px)",
     "--mu-ui-size": `${typography.uiSize}px`,
     "--mu-content-size": `${typography.contentSize}px`,
     "--mu-code-size": `${typography.codeSize}px`,
@@ -399,8 +431,9 @@ export function appearanceVariables(value: Appearance): CSSProperties {
     "--mu-ink": value.colors.text ?? palette.ink,
     "--mu-line": value.colors.border ?? palette.line,
     "--mu-soft": palette.soft,
-    "--mu-muted": value.palette === "warm-ink"
-      ? "light-dark(#786450,#bda58e)"
-      : "light-dark(#777d87,#9297a0)",
+    "--mu-muted":
+      value.palette === "warm-ink"
+        ? "light-dark(#786450,#bda58e)"
+        : "light-dark(#777d87,#9297a0)",
   } as CSSProperties;
 }

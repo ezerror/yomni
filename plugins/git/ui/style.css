@@ -7,12 +7,10 @@
   --review-line: var(--mu-line, #e3e6eb);
   --review-soft: var(--mu-soft, #f0f3f7);
   --review-accent: var(--mu-accent, #6d64cd);
-  font:
-    12px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei UI",
-    sans-serif;
+  font-family: var(--mu-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: var(--mu-ui-size, 14px);
+  font-weight: var(--mu-font-ui-weight, 430);
+  line-height: 1.5;
   color: var(--review-ink);
   background: var(--review-page);
 }
@@ -164,8 +162,10 @@ button svg {
   overflow: auto;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 1.65;
+  font-family: var(--mu-content-font, var(--mu-font));
+  font-size: var(--mu-content-size, 14px);
+  font-weight: var(--mu-content-weight, 430);
+  line-height: var(--mu-content-line-height, 1.625);
   background: var(--review-page);
   color: var(--review-ink);
 }
@@ -184,7 +184,10 @@ button svg {
   overflow: auto;
 }
 .review-markdown code {
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mu-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--mu-code-size, 12px);
+  font-weight: var(--mu-code-weight, 430);
+  line-height: var(--mu-code-line-height, max(1.5em, 20px));
 }
 .review-markdown :not(pre) > code {
   background: var(--review-soft);

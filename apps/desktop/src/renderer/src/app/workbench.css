@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
 }
 .activity-bar-primary {
@@ -139,10 +139,10 @@
 .activity-bar {
   flex: 0 0 52px;
   box-sizing: border-box;
-  padding: 8px 8px 12px;
+  padding: 8px;
 }
 .activity-bar button {
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: 12.5px;
 }

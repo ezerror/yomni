@@ -26,6 +26,10 @@ vi.mock("../src/renderer/src/features/chat/MarkdownImage", () => ({
 const render = (content: string) =>
   renderToStaticMarkup(createElement(MessageMarkdown, { content }));
 describe("shared message and plan Markdown", () => {
+  it("marks Chinese paragraphs including nested inline content for prose spacing", () => {
+    expect(render("第一段。\n\nSecond **中文** paragraph.").match(/data-markdown-han-text="true"/g)).toHaveLength(2);
+    expect(render("English only.")).not.toContain("data-markdown-han-text");
+  });
   it("renders inline and display math while keeping code and invalid formulas readable", () => {
     const html = render(
       "Inline $x^2$\n\n$$\n\\frac{1}{2}\n$$\n\n`$raw$`\n\n$\\unknowncommand$",

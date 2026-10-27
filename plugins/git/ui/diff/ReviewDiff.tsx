@@ -67,8 +67,6 @@ export const ReviewDiff = React.memo(function ReviewDiff({
             {
               ...pierreThemeVariables,
               background: "var(--mu-page)",
-              "--diffs-font-size": "13px",
-              "--diffs-line-height": "22px",
             } as React.CSSProperties
           }
         />

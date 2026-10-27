@@ -17,7 +17,7 @@ export function FileReference({
   const name =
     path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").at(-1) || path;
   return (
-    <Tooltip content={path + fileLocationSuffix(location)}>
+    <Tooltip content={path + fileLocationSuffix(location)} align="start">
       <a
         className="mu-file-reference"
         href={path}

@@ -1,3 +1,4 @@
+@import "./app/chrome-theme.css";
 @import "./features/chat/messages.css";
 @import "./features/chat/composer.css";
 @import "./features/settings/models/api-editor.css";
@@ -5,21 +6,21 @@
 :root {
   color-scheme: light;
   color: var(--text);
-  background: var(--app-bg);
+  background: var(--mu-chrome-under, var(--app-bg));
   font-family: var(--font-ui-family);
-  font-synthesis: none;
+  font-synthesis-weight: none;
   font-size: var(--font-ui);
-  --font-ui-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC",
-    "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Noto Sans",
-    "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-  --font-content-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC",
-    "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Noto Sans",
-    "Microsoft YaHei", "Microsoft YaHei UI", sans-serif;
+  --font-ui-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-content-family: var(--font-ui-family);
   --font-code-family:
     ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
+  --font-weight-normal: 400;
+  --font-ui-weight: 430;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-ui: 1.5;
+  --line-code: max(1.5em, 20px);
   --font-body: 14px;
   --font-ui: 14px;
   --font-small: 12px;
@@ -63,9 +64,10 @@ body {
   min-width: 0;
   height: 100vh;
   overflow: hidden;
-  font-weight: 400;
+  font-weight: var(--font-ui-weight);
+  line-height: var(--line-ui);
   font-optical-sizing: auto;
-  text-rendering: optimizeLegibility;
+  text-rendering: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -847,8 +849,7 @@ body:has(.native-workbench) {
   color: var(--text);
 }
 :root[data-theme="dark"] .markdown-code-bar,
-:root[data-theme="dark"] .markdown .markdown-table-scroll th,
-:root[data-theme="dark"] .markdown :not(pre) > code {
+:root[data-theme="dark"] .markdown .markdown-table-scroll th {
   border-color: var(--border);
   background: var(--surface-hover);
   color: var(--text);

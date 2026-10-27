@@ -75,6 +75,7 @@ export const FileEditor = React.memo(function FileEditor({
       const rows = Array.from(
         shadow.querySelectorAll<HTMLElement>("[data-line]"),
       );
+      const rowHeight = parseFloat(getComputedStyle(host).lineHeight) || 22;
       const nearest = rows.reduce<HTMLElement | undefined>(
         (best, row) =>
           !best ||
@@ -90,9 +91,9 @@ export const FileEditor = React.memo(function FileEditor({
           ? container.scrollTop +
               nearest.getBoundingClientRect().top -
               container.getBoundingClientRect().top +
-              (line - Number(nearest.dataset.line)) * 22 -
+              (line - Number(nearest.dataset.line)) * rowHeight -
               container.clientHeight / 2
-          : (line - 1) * 22 - container.clientHeight / 2,
+          : (line - 1) * rowHeight - container.clientHeight / 2,
       );
       if (++attempts < 20) frame.current = requestAnimationFrame(scroll);
     };
@@ -206,8 +207,6 @@ export const FileEditor = React.memo(function FileEditor({
             {
               ...pierreThemeVariables,
               background: "var(--mu-page)",
-              "--diffs-font-size": "13px",
-              "--diffs-line-height": "22px",
             } as React.CSSProperties
           }
         />

@@ -140,8 +140,6 @@ export const ConflictReview = React.memo(function ConflictReview({
           {
             ...pierreThemeVariables,
             background: "var(--mu-page)",
-            "--diffs-font-size": "13px",
-            "--diffs-line-height": "22px",
           } as React.CSSProperties
         }
       >

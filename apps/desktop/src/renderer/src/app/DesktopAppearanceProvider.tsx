@@ -70,6 +70,11 @@ export function DesktopAppearanceProvider({
     };
   }, [pluginId]);
   const theme = pluginThemeSnapshot(preferences);
+  // The native titlebar/portals sit outside this provider's DOM scope.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--mu-chrome-page", theme.colors.page ?? "var(--mu-page, var(--surface))");
+    document.documentElement.style.setProperty("--mu-chrome-ink", theme.colors.ink ?? "var(--mu-ink, var(--text))");
+  }, [theme.colors.page, theme.colors.ink]);
   const themeStyle = theme.pluginId
     ? {
         "--mu-page": theme.colors.page,

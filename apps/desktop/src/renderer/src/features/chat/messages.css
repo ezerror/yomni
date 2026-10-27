@@ -93,9 +93,9 @@
   align-self: flex-end;
 }
 .message-content {
-  line-height: var(--line-body, 1.625);
+  line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
   overflow-wrap: anywhere;
-  font-size: var(--font-body, 15px);
+  font-size: var(--font-body, 14px);
 }
 .message-inline-skill {
   display: inline;
@@ -400,8 +400,8 @@
 /* Codex-inspired reading rhythm: compact type and quiet document surfaces. */
 .message-content {
   font-family: var(--font-content-family);
-  font-size: var(--font-body, 15px);
-  line-height: var(--line-body, 1.625);
+  font-size: var(--font-body, 14px);
+  line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
   color: var(--text);
   letter-spacing: 0;
 }
@@ -424,38 +424,60 @@
 .markdown h3,
 .markdown h4 {
   color: var(--text);
-  line-height: 1.35;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
   font-weight: 600;
 }
 .markdown h1 {
   font-size: 1.5em;
-  margin: calc(var(--markdown-space) * 8) 0 calc(var(--markdown-space) * 4);
+  line-height: calc(var(--markdown-space) * 8);
+  margin: calc(var(--markdown-space) * 4) 0 calc(var(--markdown-space) * 2);
 }
 .markdown h2 {
   font-size: 1.25em;
-  margin: calc(var(--markdown-space) * 7) 0 calc(var(--markdown-space) * 3);
+  line-height: calc(var(--markdown-space) * 7);
+  margin: calc(var(--markdown-space) * 4) 0 var(--markdown-space);
 }
 .markdown h3 {
   font-size: 1.125em;
-  margin: calc(var(--markdown-space) * 6) 0 calc(var(--markdown-space) * 2.5);
+  line-height: calc(var(--markdown-space) * 7);
+  margin: calc(var(--markdown-space) * 4) 0 var(--markdown-space);
 }
 .markdown h4 {
   font-size: 1em;
-  margin: calc(var(--markdown-space) * 5) 0 calc(var(--markdown-space) * 2);
+  line-height: calc(var(--markdown-space) * 6);
+  margin: calc(var(--markdown-space) * 4) 0 0;
+}
+.markdown h5,
+.markdown h6 {
+  font-size: 1em;
+  line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
+  font-weight: 600;
+  letter-spacing: normal;
+  margin: 0;
 }
 .markdown p {
-  margin-bottom: calc(var(--markdown-space) * 4);
+  margin: 0 0 var(--markdown-space);
 }
 .markdown ul,
 .markdown ol {
-  padding-left: 23px;
-  margin: calc(var(--markdown-space) * 2) 0 calc(var(--markdown-space) * 4);
+  padding-inline-start: calc(var(--font-body, 14px) * var(--line-body, 1.625));
+  margin: 0;
 }
 .markdown li {
-  margin: 2px 0;
-  padding-left: 2px;
+  margin: 0;
+  padding-inline-start: calc(var(--markdown-space) * 1.5);
 }
+/* Paragraph/list rhythm measured from Codex's Markdown renderer. */
+.markdown > p:where(:not(:first-child)) { margin-top: calc(var(--markdown-space) * 2); }
+.markdown > p + p { margin-block: calc(var(--markdown-space) * 4); }
+.markdown > p[data-markdown-han-text]:has(+ p[data-markdown-han-text]) { margin-bottom: 4px; }
+.markdown > :is(h1, h2, h3) + p { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown li > p { margin: 0; }
+.markdown li > p + p { margin-top: calc(var(--markdown-space) * 4); }
+.markdown li > :first-child:not(h1, h2, h3) { margin-top: 0; margin-bottom: 0; }
+.markdown li > :last-child:not(h1, h2, h3) { margin-bottom: 0; }
+.message-row.user .markdown > p { margin-block: 0; }
 .markdown li::marker {
   color: inherit;
   font-weight: 400;
@@ -483,7 +505,6 @@
 }
 .markdown a[href^="https://"],
 .markdown a[href^="http://"] {
-  color: light-dark(#2563b8, #80b4ff);
   overflow-wrap: anywhere;
 }
 .markdown li > p:last-child {
@@ -493,12 +514,17 @@
   text-decoration: underline;
 }
 .markdown :not(pre) > code {
-  font: var(--font-code) / 1.6 var(--font-code-family);
-  color: light-dark(#414750, var(--text-secondary));
-  background: var(--mu-soft);
+  font-family: var(--font-code-family);
+  font-size: .92em;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: color-mix(in srgb, rgb(from var(--mu-ink) r g b / calc(20 / 255)) 60%, var(--mu-ink) 6%);
   border: 0;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .markdown-table-scroll {
   overflow: auto;
@@ -589,7 +615,8 @@
   color: light-dark(#343b45, var(--text));
   font-family: var(--font-code-family);
   font-size: var(--font-code);
-  line-height: 1.8;
+  font-weight: var(--mu-code-weight, 430);
+  line-height: var(--line-code, max(1.5em, 20px));
 }
 .thinking-toggle {
   background: light-dark(
@@ -768,20 +795,21 @@
 }
 
 .message-row {
+  font-weight: var(--mu-content-weight, 430);
   margin-bottom: 20px;
   font-family: var(--font-content-family);
   font-size: var(--font-body, 14px);
 }
 .message-row .message-content {
   font-size: var(--font-body, 14px);
-  line-height: var(--line-body, 1.625);
+  line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
 }
 .message-row.user[data-variant="bubble"] .message-content {
   border: 0;
   border-radius: 18px;
   padding: 10px 16px;
   background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
-  line-height: var(--line-body, 1.625);
+  line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
 }
 .messages {
   mask-image: linear-gradient(to bottom, transparent, #000 28px);

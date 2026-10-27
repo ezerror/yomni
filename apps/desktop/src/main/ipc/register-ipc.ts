@@ -45,7 +45,7 @@ export function registerThemeIpc(): void {
     window.setTitleBarOverlay({
       color: "#00000000",
       symbolColor: dark ? "#b5bbc8" : "#536178",
-      height: 44,
+      height: 36,
     });
   });
 }

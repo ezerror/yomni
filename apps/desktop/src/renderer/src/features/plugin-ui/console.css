@@ -6,10 +6,10 @@
 }
 .plugin-console-cwd {
   color: light-dark(#788397, var(--text-muted));
-  font:
-    11px/1.6 ui-monospace,
-    Consolas,
-    monospace;
+  font-family: var(--font-code-family);
+  font-size: var(--font-code, 12px);
+  font-weight: var(--mu-code-weight, 430);
+  line-height: var(--line-code, max(1.5em, 20px));
   padding: 7px 12px;
   overflow-wrap: anywhere;
 }
@@ -23,10 +23,10 @@
   padding: 10px 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font:
-    12px/1.7 ui-monospace,
-    Consolas,
-    monospace;
+  font-family: var(--font-code-family);
+  font-size: var(--font-code, 12px);
+  font-weight: var(--mu-code-weight, 430);
+  line-height: var(--line-code, max(1.5em, 20px));
   border-top: 1px solid light-dark(#f0f2f5, var(--border));
   background: light-dark(white, var(--surface));
   border-radius: 0;

@@ -1,6 +1,11 @@
 import { scrollbarShadowStyles } from "./scrollbar-shadow-styles.js";
 
 export const pierreThemeVariables = {
+  "--diffs-font-family":
+    "var(--mu-code-font, ui-monospace, Consolas, monospace)",
+  "--diffs-font-size": "var(--mu-code-size, 12px)",
+  "--diffs-line-height": "max(calc(var(--mu-code-size, 12px) * 1.666666667), 20px)",
+  "--diffs-header-font-family": "var(--mu-font, system-ui, sans-serif)",
   "--diffs-bg": "var(--mu-page)",
   "--diffs-fg": "var(--mu-ink)",
   "--diffs-light": "var(--mu-ink)",
@@ -18,6 +23,9 @@ export const pierreThemeVariables = {
 /** Inject into Pierre editor/diff shadow roots so live host tokens remain inherited. */
 export const pierreThemeStyles = `${scrollbarShadowStyles}
 :host, [data-file], [data-diff] {
-${Object.entries(pierreThemeVariables).map(([name, value]) => name + ": " + value + ";").join("\n")}
+font-weight: var(--mu-code-weight, 430);
+${Object.entries(pierreThemeVariables)
+  .map(([name, value]) => name + ": " + value + ";")
+  .join("\n")}
 }
 `;

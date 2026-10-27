@@ -66,6 +66,11 @@ function NavigationLink({
   return (
     <a
       {...props}
+      className={
+        [props.className, fileIcon ? "mu-web-reference" : undefined]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
       href={href}
       target="_blank"
       rel="noreferrer"
@@ -93,7 +98,7 @@ function NavigationLink({
       }}
     >
       {!props["aria-label"] && <WebsiteFavicon href={href} />}
-      {children}
+      {fileIcon ? <span className="mu-link-label">{children}</span> : children}
     </a>
   );
 }

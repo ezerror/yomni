@@ -2,8 +2,11 @@
   --workspace-header-height: 52px;
   min-height: 0;
   height: calc(100dvh - 44px);
+  margin-top: 8px;
   font-family: var(--font-ui-family);
   font-size: var(--font-ui);
+  font-weight: var(--font-ui-weight, 430);
+  line-height: var(--line-ui, 1.5);
   --app-bg: var(--mu-soft);
   --surface: var(--mu-page);
   --surface-hover: var(--mu-soft);
@@ -148,16 +151,12 @@
   display: none;
 }
 .desktop-appearance:not(.theme-plugin-active) {
-  --navigation-sidebar-surface: color-mix(
-    in srgb,
-    var(--mu-page) 65%,
-    var(--mu-soft)
-  );
+  --navigation-sidebar-surface: var(--mu-chrome-sidebar);
 }
-.desktop-appearance:not(.theme-plugin-active) .shell > .mu-chat-app-sidebar,
-.desktop-appearance:not(.theme-plugin-active) .app-sidebar {
+.desktop-appearance:not(.theme-plugin-active) .shell > .mu-chat-app-sidebar {
   background: var(--navigation-sidebar-surface);
 }
+.desktop-appearance:not(.theme-plugin-active) .app-sidebar { background: transparent; }
 .desktop-appearance .shell.sidebar-dragging > .mu-chat-app-sidebar {
   transition-duration: 80ms;
 }
@@ -180,7 +179,8 @@
 .desktop-appearance .mu-chat-topbar,
 .desktop-appearance .mu-panel-dock-header {
   border-color: var(--mu-line);
-  background: color-mix(in srgb, var(--mu-page) 94%, var(--mu-soft));
+  border-bottom: 0;
+  background: transparent;
   color: var(--mu-ink);
 }
 
@@ -194,7 +194,7 @@
 .desktop-appearance .mu-chat-topbar-title > strong {
   font-size: var(--font-ui, 14px);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 20px;
 }
 .desktop-appearance .mu-chat-topbar-actions {
   gap: 8px;
@@ -205,13 +205,6 @@
   justify-content: center;
   color: var(--mu-ink);
 }
-.desktop-appearance
-  .app-sidebar
-  .project-picker
-  .mu-animated-sidebar-group-label {
-  font-size: var(--font-ui, 14px);
-}
-
 .desktop-appearance[data-layout="connected"] .shell.mu-chat-app {
   padding: 0;
   gap: 0;
@@ -253,6 +246,8 @@
   padding: 5px;
 }
 .desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-sidebar {
+  border-right: 0;
+  box-shadow: inset -1px 0 var(--mu-line);
   border-radius: 0;
   border-top: 0;
   border-bottom: 0;
@@ -271,3 +266,16 @@
     --mu-conversation-padding: 16px;
   }
 }
+
+.desktop-appearance:not(.theme-plugin-active) .activity-bar {
+  background: var(--mu-chrome-under);
+  color: color-mix(in srgb, var(--mu-ink) 50%, transparent);
+}
+
+.desktop-appearance:not(.theme-plugin-active) .application-layout {
+  background: var(--mu-chrome-under);
+}
+.desktop-appearance:not(.theme-plugin-active) .application-layout > .shell {
+  background: transparent;
+}
+.desktop-appearance .mu-chat-topbar { font-weight: var(--font-ui-weight, 430); }

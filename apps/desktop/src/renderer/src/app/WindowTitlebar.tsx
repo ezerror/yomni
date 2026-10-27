@@ -121,15 +121,6 @@ export function WindowTitlebar(): React.JSX.Element {
   return (
     <header className="window-titlebar">
       <div className="window-titlebar-controls">
-        {navigation.sidebar && (
-          <IconButton
-            type="button"
-            aria-label={t("titlebar.toggleSidebar")}
-            onClick={() => emit("pal.toggle-sidebar")}
-          >
-            <PanelLeft size={16} />
-          </IconButton>
-        )}
         <IconButton
           type="button"
           aria-label={t("titlebar.back")}
@@ -146,6 +137,15 @@ export function WindowTitlebar(): React.JSX.Element {
         >
           <ArrowRight size={16} />
         </IconButton>
+        {navigation.sidebar && (
+          <IconButton
+            type="button"
+            aria-label={t("titlebar.toggleSidebar")}
+            onClick={() => emit("pal.toggle-sidebar")}
+          >
+            <PanelLeft size={16} />
+          </IconButton>
+        )}
         <nav aria-label={t("titlebar.appMenu")}>
           {menus.map((entry) => (
             <div className="window-titlebar-menu" key={entry.label}>

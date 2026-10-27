@@ -20,6 +20,7 @@
   width: 100%;
   margin: 0;
 }
+.mu-chat-app .composer textarea,
 .composer-rich-input {
   width: 100%;
   min-height: 48px;
@@ -28,8 +29,12 @@
   outline: 0;
   color: var(--mu-ink);
   font: inherit;
-  font-size: var(--mu-ui-size, 14px);
-  line-height: 1.55;
+  font-family: var(--font-content-family);
+  font-size: var(--font-body, 14px);
+  font-weight: var(--mu-content-weight, 430);
+  line-height: max(1.428571em, 20px);
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: text;
