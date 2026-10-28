@@ -1,3 +1,4 @@
+import { registerComposerSubmit } from "../../app/composer-submit-requests";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { useStableEvent } from "./useStableEvent";
@@ -1687,6 +1688,27 @@ export function ChatWorkspace({
       setPending(false);
     }
   }
+  const submitPanelDraft = useStableEvent(async () => {
+    if (
+      pendingRef.current ||
+      (workbenchView && !activeComposerDraft && (running || workbenchBusy)) ||
+      (activeComposerDraft && composerDraftStartBlocked(activeComposerDraft)) ||
+      ((activeComposerDraft || !running) &&
+        !modelAvailable(profiles, selection)) ||
+      (!input.trim() && !attachments.length && !references.length && !skill)
+    )
+      throw new Error("Composer unavailable");
+    await send(undefined, "after-turn", undefined, true);
+  });
+  useEffect(
+    () =>
+      registerComposerSubmit(
+        projectId,
+        conversation?.id ?? "",
+        submitPanelDraft,
+      ),
+    [projectId, conversation?.id, submitPanelDraft],
+  );
   const liveMetrics = useMemo(
     () =>
       stream.metrics ??

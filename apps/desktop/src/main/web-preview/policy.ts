@@ -35,6 +35,19 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("annotation-cancel") }).strict(),
   z
     .object({
+      type: z.literal("annotation-forget"),
+      ids: z.array(z.string().uuid()).max(20),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("annotation-options"),
+      markersVisible: z.boolean().optional(),
+      previewOriginal: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("annotation-style"),
       token: z.string().uuid(),
       property: z.enum([

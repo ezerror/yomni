@@ -11,6 +11,7 @@ export function AnnotationEditor({
   viewport,
   text,
   cancel,
+  exit,
   submit,
   previewStyle,
   remove,
@@ -20,6 +21,7 @@ export function AnnotationEditor({
   viewport: HTMLElement | null;
   text: ReturnType<typeof messages>;
   cancel(): void;
+  exit(): void;
   submit(comment: string): Promise<void>;
   previewStyle(property: string, value: string): Promise<void>;
   remove?(): void;
@@ -177,8 +179,9 @@ export function AnnotationEditor({
                 void save();
               }
               if (event.key === "Escape") {
+                event.preventDefault();
                 event.stopPropagation();
-                dismiss();
+                exit();
               }
             }}
           />

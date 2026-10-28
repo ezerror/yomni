@@ -204,6 +204,25 @@ try {
     }, guestId);
     await expect(page.locator(".browser-comment-editor")).toBeVisible();
   };
+  await command({ type: "annotation-start", mode: "element" });
+  await expect(
+    page.getByText(
+      "点击任意位置添加批注，也可拖动选取区域。按住空格键可暂时操作网页。",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await app.evaluate(({ webContents }, id) => {
+    webContents
+      .fromId(id)
+      .sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+    webContents.fromId(id).sendInputEvent({ type: "keyUp", keyCode: "Escape" });
+  }, guestId);
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.selecting ?? null,
+    )
+    .toBeNull();
   await select();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -240,6 +259,18 @@ try {
     });
     await page.getByRole("button", { name: "调整样式" }).click();
   }
+  await page
+    .locator(".browser-comment-editor textarea")
+    .fill("Unsaved annotation");
+  await page.locator(".browser-comment-editor textarea").press("Escape");
+  await expect(page.locator(".browser-comment-editor")).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.selecting ?? null,
+    )
+    .toBeNull();
+  await select();
   const targetColor = () =>
     app.evaluate(
       ({ webContents }, id) =>
@@ -307,12 +338,81 @@ try {
     "Please review this element.",
   );
   await expect.poll(targetColor).toBe("rgb(255, 0, 0)");
+  const originalButton = page.getByRole("button", {
+    name: "按住查看原网页",
+    exact: true,
+  });
+  const originalBox = await originalButton.boundingBox();
+  await page.mouse.move(
+    originalBox.x + originalBox.width / 2,
+    originalBox.y + originalBox.height / 2,
+  );
+  await page.mouse.down();
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.previewOriginal,
+    )
+    .toBe(true);
+  await expect.poll(targetColor).toBe(originalColor);
+  await page.mouse.up();
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.previewOriginal,
+    )
+    .toBe(false);
+  await expect.poll(targetColor).toBe("rgb(255, 0, 0)");
   await page
     .locator(".browser-comment-editor textarea")
     .fill("Revised review comment.");
   await page.getByRole("button", { name: "保存批注", exact: true }).click();
   await expect(pill).toBeVisible();
-  await command({ type: "annotation-cancel" });
+  await expect(page.getByText("正在批注 · 1")).toBeVisible();
+  await page.getByRole("button", { name: "隐藏标记", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.markersVisible,
+    )
+    .toBe(false);
+  await page.getByRole("button", { name: "显示标记", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await command({ type: "state" })).annotations?.markersVisible,
+    )
+    .toBe(true);
+  await page
+    .locator(".browser-annotation-toolbar")
+    .getByRole("button", { name: "发送", exact: true })
+    .click();
+  await expect(
+    page.getByText("无法发送，请确认已选择模型后重试。"),
+  ).toBeVisible();
+  await expect(pill).toBeVisible();
+  await page.getByRole("button", { name: "丢弃批注", exact: true }).click();
+  await page.getByRole("button", { name: "丢弃", exact: true }).click();
+  await expect(pill).toHaveCount(0);
+  await select();
+  await page.locator(".browser-comment-editor textarea").fill("Send fixture");
+  await page.getByRole("button", { name: "保存批注", exact: true }).click();
+  await expect(page.getByText("正在批注 · 1")).toBeVisible();
+  await page.evaluate(async (sessionId) => {
+    const module = await import("/src/app/composer-submit-requests.ts");
+    window.__annotationSubmitCount = 0;
+    module.registerComposerSubmit("default", sessionId, async () => {
+      window.__annotationSubmitCount++;
+    });
+  }, record.id);
+  await page
+    .locator(".browser-annotation-toolbar")
+    .getByRole("button", { name: "发送", exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => window.__annotationSubmitCount))
+    .toBe(1);
+  await expect(page.getByText("正在批注 · 1")).toHaveCount(0);
   assert.equal(draft.attachments[0].mimeType, "image/png");
   await command({ type: "extension-list" });
   await app.evaluate(({ dialog }, path) => {

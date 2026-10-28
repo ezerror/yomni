@@ -30,6 +30,7 @@ import {
   type BookmarkNode,
   type BrowserProps,
 } from "./types";
+import { AnnotationToolbar } from "./annotation-toolbar";
 import { AnnotationEditor } from "./annotation-editor";
 import { ExtensionsMenu } from "./extensions-menu";
 import { ExtensionManager } from "./extension-manager";
@@ -96,6 +97,47 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
   useEffect(() => {
     if (state.annotations?.focus) setExtensionsOpen(false);
   }, [state.annotations?.focus]);
+  useEffect(() => {
+    if (
+      !active ||
+      (!state.annotations?.selecting && !state.annotations?.selection)
+    )
+      return;
+    const exitAnnotation = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      command({ type: "annotation-cancel" });
+    };
+    window.addEventListener("keydown", exitAnnotation, true);
+    return () => window.removeEventListener("keydown", exitAnnotation, true);
+  }, [
+    active,
+    state.annotations?.selecting,
+    state.annotations?.selection,
+    command,
+  ]);
+  const [annotationHintOpen, setAnnotationHintOpen] = useState(false);
+  useEffect(() => {
+    if (!active || !state.annotations?.selecting) {
+      setAnnotationHintOpen(false);
+      return;
+    }
+    setAnnotationHintOpen(true);
+    const timer = window.setTimeout(() => setAnnotationHintOpen(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [active, state.annotations?.selecting]);
+  const [annotationBusy, setAnnotationBusy] = useState(false);
+  const annotationOptions = useRef<Promise<unknown>>(Promise.resolve());
+  const setAnnotationOptions = (value: {
+    markersVisible?: boolean;
+    previewOriginal?: boolean;
+  }) => {
+    annotationOptions.current = annotationOptions.current
+      .catch(() => {})
+      .then(() => execute({ type: "annotation-options", ...value }));
+    void annotationOptions.current.catch(report);
+  };
   const [address, setAddress] = useState("");
   const addressFocused = useRef(false);
   const [deviceOpen, setDeviceOpen] = useState(() => {
@@ -893,7 +935,9 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
               ? text.annotationElementHint
               : text.annotate
           }
-          side="top"
+          side="bottom"
+          open={annotationHintOpen}
+          onOpenChange={setAnnotationHintOpen}
         >
           <CapsuleButton
             type="button"
@@ -1149,6 +1193,97 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
           </div>
         )}
       </div>
+      {active &&
+        viewport.current &&
+        (state.annotations?.selecting || state.annotations?.selection) && (
+          <AnnotationToolbar
+            viewport={viewport.current}
+            zh={snapshot.locale.startsWith("zh")}
+            count={state.annotations.comments?.length ?? 0}
+            markersVisible={state.annotations.markersVisible !== false}
+            previewOriginal={state.annotations.previewOriginal === true}
+            busy={annotationBusy}
+            editing={!!state.annotations.selection}
+            canSend={!!api.workspace?.submitDraft}
+            onMarkers={() =>
+              setAnnotationOptions({
+                markersVisible: state.annotations?.markersVisible === false,
+              })
+            }
+            onOriginal={(value) =>
+              setAnnotationOptions({ previewOriginal: value })
+            }
+            onExit={() => command({ type: "annotation-cancel" })}
+            onDiscard={() =>
+              void (async () => {
+                const confirmed = await api.dialog.confirm({
+                  title: snapshot.locale.startsWith("zh")
+                    ? "丢弃所有待处理批注？"
+                    : "Discard pending annotations?",
+                  description: snapshot.locale.startsWith("zh")
+                    ? "当前网页的批注将从草稿中移除。"
+                    : "Annotations for this page will be removed from the draft.",
+                  confirmText: snapshot.locale.startsWith("zh")
+                    ? "丢弃"
+                    : "Discard",
+                  tone: "danger",
+                });
+                if (!confirmed) return;
+                setAnnotationBusy(true);
+                try {
+                  for (const item of state.annotations?.comments ?? [])
+                    await execute({ type: "annotation-remove", id: item.id });
+                  await execute({ type: "annotation-cancel" });
+                } catch (error) {
+                  report(error);
+                } finally {
+                  setAnnotationBusy(false);
+                }
+              })().catch(report)
+            }
+            onSend={() =>
+              void (async () => {
+                const sentIds = (state.annotations?.comments ?? []).map(
+                  (item) => item.id,
+                );
+                setAnnotationBusy(true);
+                try {
+                  if (!api.workspace?.submitDraft)
+                    throw new Error("Composer unavailable");
+                  await api.workspace.submitDraft();
+                  try {
+                    await execute({ type: "annotation-forget", ids: sentIds });
+                  } catch (error) {
+                    console.error(
+                      "Sent annotation markers could not be cleared",
+                      error,
+                    );
+                    void api.toast
+                      .show({
+                        level: "warning",
+                        text: snapshot.locale.startsWith("zh")
+                          ? "已发送，批注标记未能更新；请重新打开网页。"
+                          : "Sent, but markers could not be updated. Reopen the page.",
+                      })
+                      .catch(() => {});
+                  }
+                } catch (error) {
+                  console.error("Composer submission failed", error);
+                  void api.toast
+                    .show({
+                      level: "error",
+                      text: snapshot.locale.startsWith("zh")
+                        ? "无法发送，请确认已选择模型后重试。"
+                        : "Could not send. Select a model and try again.",
+                    })
+                    .catch(() => {});
+                } finally {
+                  setAnnotationBusy(false);
+                }
+              })()
+            }
+          />
+        )}
       {active && state.annotations?.selection && (
         <AnnotationEditor
           key={state.annotations.selection.token}
@@ -1157,6 +1292,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
           text={text}
           fail={report}
           cancel={() => command({ type: "annotation-dismiss" })}
+          exit={() => command({ type: "annotation-cancel" })}
           remove={() => {
             if (state.annotations?.selection?.commentId)
               command({

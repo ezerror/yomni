@@ -185,3 +185,41 @@ it("records style changes, captures the updated preview, and preserves them when
     f.annotations.style(f.contents, f.token, "color", "red"),
   ).toThrow();
 });
+
+it("tracks marker visibility and original preview without losing comments", async () => {
+  const f = fixture();
+  f.receive();
+  await Promise.resolve();
+  const saved = f.annotations.save(f.contents, f.token, "Check this")!;
+  f.annotations.options(f.contents, {
+    markersVisible: false,
+    previewOriginal: true,
+  });
+  expect(f.annotations.state(f.contents)).toMatchObject({
+    markersVisible: false,
+    previewOriginal: true,
+    comments: [{ id: saved.id }],
+  });
+  f.annotations.cancel(f.contents);
+  expect(f.annotations.state(f.contents)).toMatchObject({
+    previewOriginal: false,
+    comments: [{ id: saved.id }],
+  });
+  f.annotations.forget(f.contents, [saved.id]);
+  expect(f.annotations.state(f.contents)?.comments).toEqual([]);
+});
+
+it("forgets only the annotations included in a completed send", async () => {
+  const f = fixture();
+  f.receive();
+  await Promise.resolve();
+  const first = f.annotations.save(f.contents, f.token, "First")!;
+  const secondToken = f.send.mock.calls.at(-1)![1].token;
+  f.receive({ ...f.payload, token: secondToken });
+  await Promise.resolve();
+  const second = f.annotations.save(f.contents, secondToken, "Second")!;
+  f.annotations.forget(f.contents, [first.id]);
+  expect(f.annotations.state(f.contents)?.comments).toMatchObject([
+    { id: second.id, number: 1 },
+  ]);
+});

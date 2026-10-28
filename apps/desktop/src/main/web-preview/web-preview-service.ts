@@ -1095,6 +1095,10 @@ export class WebPreviewService {
           command.property,
           command.value,
         );
+      } else if (command.type === "annotation-options") {
+        this.annotations.options(contents, command);
+      } else if (command.type === "annotation-forget") {
+        this.annotations.forget(contents, command.ids);
       } else if (command.type === "annotation-cancel") {
         this.annotations.cancel(contents);
       } else if (command.type === "annotation-dismiss") {

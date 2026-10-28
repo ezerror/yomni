@@ -1,11 +1,21 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import {
+  Children,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Tooltip as Primitive } from "radix-ui";
 import { useUi } from "./provider.js";
 
 export function hasTextLabel(content: ReactNode): boolean {
-  return Children.toArray(content).some(node =>
-    typeof node === "string" ? !!node.trim() : typeof node === "number" ? true :
-      isValidElement<{children?: ReactNode}>(node) && hasTextLabel(node.props.children));
+  return Children.toArray(content).some((node) =>
+    typeof node === "string"
+      ? !!node.trim()
+      : typeof node === "number"
+        ? true
+        : isValidElement<{ children?: ReactNode }>(node) &&
+          hasTextLabel(node.props.children),
+  );
 }
 
 /** Shared hover/focus label. Portalled, collision-aware, and dismissed on Escape. */
@@ -16,6 +26,8 @@ export function Tooltip({
   delay = 120,
   theme,
   align = "center",
+  open,
+  onOpenChange,
 }: {
   content: ReactNode;
   children: ReactElement;
@@ -23,14 +35,18 @@ export function Tooltip({
   delay?: number;
   theme?: "light" | "dark";
   align?: "center" | "start";
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const context = useUi();
   if (!hasTextLabel(content)) return children;
   return (
     <Primitive.Provider delayDuration={delay} skipDelayDuration={300}>
-      <Primitive.Root>
+      <Primitive.Root open={open} onOpenChange={onOpenChange}>
         <Primitive.Trigger asChild>{children}</Primitive.Trigger>
-        <Primitive.Portal container={context.externalPortal ? context.portal : undefined}>
+        <Primitive.Portal
+          container={context.externalPortal ? context.portal : undefined}
+        >
           <Primitive.Content
             className="mu-tooltip"
             data-theme={theme ?? context.theme}

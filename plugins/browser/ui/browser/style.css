@@ -725,3 +725,38 @@
   height: 24px;
   font-size: 12px;
 }
+
+.browser-annotation-toolbar-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.browser-annotation-toolbar.mu-popover-morph {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 10px;
+}
+.browser-annotation-toolbar .mu-button-icon {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+}
+.browser-annotation-toolbar-status {
+  white-space: nowrap;
+  padding: 0 5px;
+  font-size: 12px;
+  color: var(--mu-ink);
+}
+
+.browser-annotation-toolbar-items {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}

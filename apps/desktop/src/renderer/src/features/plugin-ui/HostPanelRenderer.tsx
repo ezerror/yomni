@@ -1,3 +1,4 @@
+import { requestComposerSubmit } from "../../app/composer-submit-requests";
 import { MessageFollowUp } from "./MessageFollowUp";
 import { HostPanelErrorBoundary } from "./HostPanelErrorBoundary";
 import { publicCommandId } from "@anypal/contracts";
@@ -259,6 +260,23 @@ export function HostPanelRenderer({
               ? {
                   workspace: {
                     restored: workspace.restored,
+                    submitDraft: async () => {
+                      if (!navigator.userActivation.isActive)
+                        throw new Error("User action required");
+                      if (
+                        !records.current.some(
+                          (item) =>
+                            item.token === opened.token &&
+                            item.active &&
+                            !item.closed,
+                        )
+                      )
+                        throw new Error("Panel unavailable");
+                      await requestComposerSubmit(
+                        opened.projectId,
+                        request.sessionId,
+                      );
+                    },
                     updateMetadata: (value) => {
                       if (
                         records.current.some(

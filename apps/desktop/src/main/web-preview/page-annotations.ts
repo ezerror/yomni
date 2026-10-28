@@ -33,6 +33,8 @@ interface Entry {
   mode: PageAnnotationMode;
   url: string;
   selecting: boolean;
+  markersVisible: boolean;
+  previewOriginal: boolean;
   selection?: PageAnnotationSelection;
   image?: Buffer;
   comments: SavedComment[];
@@ -62,6 +64,8 @@ export class PageAnnotations {
       mode,
       url: contents.getURL(),
       selecting: true,
+      markersVisible: previous?.markersVisible ?? true,
+      previewOriginal: false,
       comments,
       assertCurrent,
       changed: onChanged,
@@ -236,8 +240,28 @@ export class PageAnnotations {
           ...(entry.selecting ? { selecting: entry.mode } : {}),
           ...(entry.selection ? { selection: entry.selection } : {}),
           comments: entry.comments.map(({ value }) => value),
+          markersVisible: entry.markersVisible,
+          previewOriginal: entry.previewOriginal,
         }
       : undefined;
+  }
+
+  options(
+    contents: WebContents,
+    value: {
+      markersVisible?: boolean | undefined;
+      previewOriginal?: boolean | undefined;
+    },
+  ): void {
+    const entry = this.entries.get(contents);
+    if (!entry) throw new Error("Browser annotation unavailable");
+    entry.assertCurrent();
+    if (value.markersVisible !== undefined)
+      entry.markersVisible = value.markersVisible;
+    if (value.previewOriginal !== undefined)
+      entry.previewOriginal = value.previewOriginal;
+    this.sync(contents, entry);
+    entry.changed();
   }
 
   style(
@@ -444,11 +468,35 @@ export class PageAnnotations {
     return true;
   }
 
+  forget(contents: WebContents, ids: readonly string[]): void {
+    const entry = this.entries.get(contents);
+    if (!entry) return;
+    entry.assertCurrent();
+    const removed = new Set(ids);
+    entry.comments = entry.comments.filter(
+      ({ value }) => !removed.has(value.id),
+    );
+    entry.comments.forEach(({ value }, number) => {
+      value.number = number + 1;
+    });
+    if (entry.selection?.commentId && removed.has(entry.selection.commentId)) {
+      this.cancel(contents);
+      return;
+    }
+    if (!entry.comments.length && !entry.selection) {
+      this.cancel(contents);
+      return;
+    }
+    this.sync(contents, entry);
+    entry.changed();
+  }
+
   cancel(contents: WebContents): void {
     const entry = this.entries.get(contents);
     if (!entry) return;
     entry.token = randomUUID();
     entry.selecting = false;
+    entry.previewOriginal = false;
     delete entry.selection;
     delete entry.image;
     this.sync(contents, entry);
@@ -469,6 +517,8 @@ export class PageAnnotations {
         token: entry.token,
         mode: entry.mode,
         selecting: entry.selecting,
+        markersVisible: entry.markersVisible,
+        previewOriginal: entry.previewOriginal,
         selection: entry.selection
           ? this.overlaySelection(entry.selection)
           : undefined,

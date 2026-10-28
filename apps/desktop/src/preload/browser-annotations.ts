@@ -30,6 +30,8 @@ export function installBrowserAnnotations(): void {
       token?: unknown;
       mode?: unknown;
       selecting?: boolean;
+      markersVisible?: boolean;
+      previewOriginal?: boolean;
       selection?: Selection;
       comments?: SavedComment[];
     };
@@ -161,7 +163,7 @@ export function installBrowserAnnotations(): void {
     };
     ipcRenderer.on("browser:annotation-style", styleMessage);
     ipcRenderer.on("browser:annotation-capture", captureMessage);
-    if (pending?.mode === "element")
+    if (!state.previewOriginal && pending?.mode === "element")
       for (const change of pending.styleChanges ?? [])
         apply(lookup(pending.selector), change.property, change.value);
     const liveBounds = (selection: Selection): Box => {
@@ -178,7 +180,7 @@ export function installBrowserAnnotations(): void {
       };
     };
     const paint = () => {
-      highlight.hidden = !bounds || suspended;
+      highlight.hidden = !bounds || suspended || state.previewOriginal === true;
       if (!bounds) return;
       highlight.className = `box${region ? " region" : ""}`;
       Object.assign(highlight.style, {
@@ -190,6 +192,12 @@ export function installBrowserAnnotations(): void {
     };
     const renderPins = () => {
       pins.replaceChildren();
+      if (
+        (!selecting && !pending) ||
+        state.markersVisible === false ||
+        state.previewOriginal === true
+      )
+        return;
       for (const comment of state.comments ?? []) {
         if (comment.url !== location.href) continue;
         const box = liveBounds(comment);
@@ -386,7 +394,12 @@ export function installBrowserAnnotations(): void {
         paint();
         return;
       }
-      if (event.key !== "Escape" || event.type !== "keydown") return;
+      if (
+        event.key !== "Escape" ||
+        event.type !== "keydown" ||
+        (!selecting && !pending)
+      )
+        return;
       stop(event);
       ipcRenderer.send("browser:annotation-selection", {
         token,

@@ -151,7 +151,8 @@ const zh: typeof en = {
   annotate: "批注网页",
   annotateElement: "选择元素",
   annotateRegion: "选择区域",
-  annotationElementHint: "点击需要批注的元素 · Esc 取消",
+  annotationElementHint:
+    "点击任意位置添加批注，也可拖动选取区域。按住空格键可暂时操作网页。",
   annotationRegionHint: "拖动选择需要批注的区域 · Esc 取消",
   annotationTitle: "添加批注",
   annotationComment: "批注内容",

@@ -43,6 +43,8 @@ export interface WebPreviewState {
         selection?: WebPreviewAnnotation;
         comments?: WebPreviewAnnotationComment[];
         focus?: boolean;
+        markersVisible?: boolean | undefined;
+        previewOriginal?: boolean | undefined;
       }
     | undefined;
   extensions?: WebPreviewExtension[] | undefined;
@@ -142,6 +144,12 @@ export interface BrowserAnnotationDraft {
 export type WebPreviewCommand =
   | { type: "annotation-start"; mode: "element" | "region" }
   | { type: "annotation-cancel" }
+  | { type: "annotation-forget"; ids: string[] }
+  | {
+      type: "annotation-options";
+      markersVisible?: boolean | undefined;
+      previewOriginal?: boolean | undefined;
+    }
   | { type: "annotation-style"; token: string; property: string; value: string }
   | { type: "annotation-submit"; token: string; comment: string }
   | { type: "annotation-dismiss" }
