@@ -81,3 +81,4 @@ export { ExtensionCatalogItem, ExtensionCatalogList, ExtensionDetailHeader } fro
 export { LinkPreview, type LinkPreviewData } from "./link-preview.js";
 
 export * from "./storage-bar.js";
+export * from "./library-browser.js";

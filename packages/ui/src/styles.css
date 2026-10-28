@@ -16,6 +16,7 @@
 @import "./notifications.css";
 @import "./tasks.css";
 @import "./extension-presentation.css";
+@import "./library-browser.css";
 @import "./chat.css";
 @import "./agent-results.css";
 @import "./execution.css";

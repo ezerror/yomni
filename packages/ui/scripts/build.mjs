@@ -18,6 +18,7 @@ for (const file of [
   "scroll-area.css",
   "tasks.css",
   "extension-presentation.css",
+  "library-browser.css",
   "tokens.css",
   "styles.css",
   "chat.css",
