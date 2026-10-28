@@ -1,3 +1,4 @@
+import { profilePathsFromElectron } from "../infrastructure/profile-paths";
 import type { PluginContext } from "@anypal/contracts";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
@@ -30,8 +31,7 @@ export function localData(
     check();
     const { app } = await import("electron");
     return join(
-      app.getPath("userData"),
-      "plugin-secrets",
+      profilePathsFromElectron(app.getPath("userData")).pluginSecrets,
       encodeURIComponent(owner) + ".json",
     );
   };

@@ -1,3 +1,4 @@
+import { profilePathsFromElectron } from "../../infrastructure/profile-paths";
 import { app } from "electron";
 import { appendFile, mkdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +20,10 @@ export function recordNavigationFailure(
     }) + "\n";
   pending = pending
     .then(async () => {
-      const directory = join(app.getPath("userData"), "diagnostics");
+      const directory = join(
+        profilePathsFromElectron(app.getPath("userData")).logs,
+        "diagnostics",
+      );
       const file = join(directory, "navigation.jsonl");
       await mkdir(directory, { recursive: true });
       const size = await stat(file).then(

@@ -6,7 +6,7 @@ import { ComposerSettingsStore } from "./composer-settings";
 
 export const activate: PluginModule["activate"] = async host => {
   if (!host.userDataPath) throw new WorktreeError("用户资料目录不可用，请更新 PAL 后重新启用插件。");
-  const manager = new WorktreeManager(host.storagePath, join(host.userDataPath, "worktrees"));
+  const manager = new WorktreeManager(host.storagePath, join(host.userDataPath, "workspaces", "worktrees"));
   const composerSettings = new ComposerSettingsStore(host.storagePath);
   const environmentScreen = new Map<string, "main" | "branches">();
   const bindings = host.services?.workspaceBindings;

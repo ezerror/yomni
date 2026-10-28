@@ -1,9 +1,17 @@
+import { profilePathsFromElectron } from "../infrastructure/profile-paths";
 import { app, screen, type BrowserWindow, type Rectangle } from "electron";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 type WindowState = { bounds: Rectangle; maximized: boolean };
-const path = () => join(app.getPath("userData"), "workspace-window.json");
+const path = () => {
+  const file = join(
+    profilePathsFromElectron(app.getPath("userData")).state,
+    "workspace-window.json",
+  );
+  mkdirSync(dirname(file), { recursive: true });
+  return file;
+};
 export function restoredWindow(): WindowState | undefined {
   try {
     const value = JSON.parse(readFileSync(path(), "utf8")) as WindowState;

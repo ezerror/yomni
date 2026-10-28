@@ -77,12 +77,7 @@ describe("project catalog", () => {
     const service = new ProjectService(repository, alias, directories);
     await service.initialize();
     const sessionId = "11111111-1111-4111-8111-111111111111";
-    const expected = join(
-      root,
-      "canonical",
-      "conversation-workspaces",
-      sessionId,
-    );
+    const expected = join(root, "canonical", "conversations", sessionId);
     expect(service.workspacePath("independent", sessionId)).toBe(expected);
     expect(await service.ensureWorkspace("independent", sessionId)).toBe(
       expected,

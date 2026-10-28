@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import { setupAdministrator } from "./account-pages.mjs";
@@ -29,6 +29,11 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.waitForFunction(() => !!window.pal?.projects, { timeout: 60000 });
   assert.equal(await application.evaluate(({ app }) => app.getName()), "PAL");
+  assert.equal(
+    await application.evaluate(({ app }) => app.getPath("userData")),
+    join(data, "runtime", "electron"),
+  );
+
   if (
     await page.evaluate(
       async () => (await window.pal.userAccounts.session()).setupRequired,
@@ -44,6 +49,10 @@ try {
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable({ timeout: 60000 });
+  assert.ok(
+    (await stat(join(data, "data", "accounts", "user-accounts.json"))).isFile(),
+  );
+  assert.ok((await stat(join(data, "workspaces", "default"))).isDirectory());
   const initial = await page.evaluate(() => window.pal.plugins.list("default"));
   for (const owner of [
     "pal.app-projects",

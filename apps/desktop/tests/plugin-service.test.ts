@@ -23,6 +23,7 @@ afterEach(async () => {
 async function setup(
   activationScope?: "global" | "scoped",
   development = false,
+  separateProfile = false,
 ) {
   const root = await mkdtemp(join(tmpdir(), "pal-plugin-test-"));
   roots.push(root);
@@ -62,14 +63,18 @@ async function setup(
     join(root, "storage"),
     registry,
     [],
-    { projects: () => projects, development },
+    {
+      projects: () => projects,
+      development,
+      ...(separateProfile ? { profileRoot: join(root, "profile") } : {}),
+    },
   );
   await service.initialize();
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
   it("provides the selected profile root independently of plugin-owned storage", async () => {
-    const { root, directory, service } = await setup();
+    const { root, directory, service } = await setup(undefined, false, true);
     await writeFile(
       join(directory, "index.cjs"),
       `exports.activate = async host => {
@@ -87,7 +92,7 @@ describe("local plugin service", () => {
             "utf8",
           ),
         ),
-      ).toBe(root);
+      ).toBe(join(root, "profile"));
     } finally {
       await service.close();
     }

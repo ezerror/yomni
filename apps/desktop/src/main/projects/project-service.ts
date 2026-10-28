@@ -49,7 +49,7 @@ export class ProjectService {
           this.state.items.find((item) => item.id === "default")?.path ??
             this.defaultPath,
         ),
-        "conversation-workspaces",
+        "conversations",
       ),
     };
   }

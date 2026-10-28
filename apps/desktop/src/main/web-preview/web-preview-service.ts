@@ -1,3 +1,4 @@
+import { profilePathsFromElectron } from "../infrastructure/profile-paths";
 import { randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -111,8 +112,7 @@ export class WebPreviewService {
     if (!manager) {
       manager = new BrowserExtensions(
         join(
-          app.getPath("userData"),
-          "browser-extensions",
+          profilePathsFromElectron(app.getPath("userData")).browserExtensions,
           createHash("sha256").update(owner.owner).digest("hex"),
         ),
       );

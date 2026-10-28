@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { profilePaths } from "./infrastructure/profile-paths";
 import {
   restoredWindow,
   trackWorkspaceWindow,
@@ -164,12 +166,15 @@ async function trustedShippedPlugins(root: string, configFile: string) {
 
 app.setName("PAL");
 if (process.platform === "win32") app.setAppUserModelId("ai.pal.desktop");
-// Use the product data directory unless an explicit isolated path is supplied.
-if (!process.env.PAL_TEST_DATA && !process.env.PAL_DATA_DIR)
-  app.setPath("userData", join(app.getPath("home"), ".pal"));
-// Explicit data location supports portable installations and isolated acceptance runs.
-if (process.env.PAL_DATA_DIR)
-  app.setPath("userData", resolve(process.env.PAL_DATA_DIR));
+// PAL's profile root is separate from Electron's Chromium-managed directory.
+const paths = profilePaths(
+  process.env.PAL_DATA_DIR ||
+    process.env.PAL_TEST_DATA ||
+    join(app.getPath("home"), ".pal"),
+);
+for (const directory of [paths.electron, paths.conversations, paths.logs])
+  mkdirSync(directory, { recursive: true });
+app.setPath("userData", paths.electron);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -262,7 +267,6 @@ app.whenReady().then(async () => {
   };
   startupMark("ready");
   Menu.setApplicationMenu(null);
-  const dataPath = app.getPath("userData");
   const bundledConfig = app.isPackaged
     ? join(process.resourcesPath, "config/default.yml")
     : resolve(__dirname, "../../config/default.yml");
@@ -272,7 +276,7 @@ app.whenReady().then(async () => {
   let resetPublicCapabilities: (() => void) | undefined;
   let accountNotificationHost: NotificationHost | undefined;
   const userAccounts = new UserAccountService(
-    join(dataPath, "user-accounts.json"),
+    join(paths.accounts, "user-accounts.json"),
     (state) => {
       if (accountSession?.user?.id !== state.user?.id)
         resetPublicCapabilities?.();
@@ -339,11 +343,10 @@ app.whenReady().then(async () => {
   registerThemeIpc();
   if (process.platform !== "darwin" && !process.env.PAL_TEST_DATA) {
     desktopShell = new DesktopShell({
-      dataPath,
+      dataPath: paths.state,
       window: () => accountWindows!.show(),
       route: (channel, value) => accountWindows!.route(channel, value),
-      tasks: () =>
-        new JsonConversationRepository(join(dataPath, "sessions")).list(),
+      tasks: () => new JsonConversationRepository(paths.conversations).list(),
     });
     await desktopShell.initialize();
   }
@@ -373,12 +376,12 @@ app.whenReady().then(async () => {
   // Apply the outbound proxy before workspace/plugin network activity and CLI
   // children. The early login window uses only local assets and account IPC.
   const networkProxy = new NetworkProxyService(
-    join(dataPath, "network-proxy.json"),
+    join(paths.settings, "network-proxy.json"),
   );
   await networkProxy.initialize();
   registerNetworkIpc(networkProxy);
   const notificationStore = new NotificationStore(
-    join(dataPath, "system-notifications.json"),
+    join(paths.state, "system-notifications.json"),
   );
   await notificationStore.initialize();
   const notifications = new NotificationService(notificationStore);
@@ -392,28 +395,28 @@ app.whenReady().then(async () => {
     }),
   );
   const projects = new ProjectService(
-    new JsonProjectRepository(join(dataPath, "projects.json")),
-    join(dataPath, "workspace"),
+    new JsonProjectRepository(join(paths.projects, "projects.json")),
+    paths.defaultWorkspace,
     new NodeWorkspaceDirectory(),
   );
   await projects.initialize();
   notifications.projectLabel = (id) => projects.get(id).name;
-  const eventStore = new JsonlSessionEventStore(join(dataPath, "events"));
+  const eventStore = new JsonlSessionEventStore(paths.events);
   const historyIndex = new HistoryIndexClient(
     join(__dirname, "history-index.worker.cjs"),
-    join(dataPath, "history-index.sqlite"),
+    paths.historyIndex,
   );
   const attachmentText = new AttachmentTextClient(
     join(__dirname, "attachment-text.worker.cjs"),
   );
   const attachments = new AttachmentService(
-    join(dataPath, "attachments"),
+    paths.attachments,
     (metadata, bytes, signal) =>
       attachmentText.extract(metadata, bytes, signal),
   );
   const conversations = new ConversationService(
     new JsonConversationRepository(
-      join(dataPath, "sessions"),
+      paths.conversations,
       (id) => eventStore.erase(id),
       {
         validate: async (ids) => {
@@ -452,7 +455,7 @@ app.whenReady().then(async () => {
     },
   };
   const ssh = new SshService(
-    join(dataPath, "ssh-connections.json"),
+    join(paths.accounts, "ssh-connections.json"),
     credentialCodec,
     async (host, fingerprint, previous) => {
       const result = await dialog.showMessageBox({
@@ -486,14 +489,20 @@ app.whenReady().then(async () => {
   // One catalog instance: a settings refresh also updates the vendor-account
   // metadata that reads the same snapshot.
   const modelCatalog = new ModelCatalogService(
-    join(dataPath, "model-catalog.json"),
+    join(paths.settings, "model-catalog.json"),
   );
   const models = new ModelProfileService(
-    new ModelProfileRepository(join(dataPath, "models.json"), credentialCodec),
+    new ModelProfileRepository(
+      join(paths.settings, "models.json"),
+      credentialCodec,
+    ),
     modelCatalog,
   );
   const vendorAccounts = new AccountService(
-    new AccountStore(join(dataPath, "vendor-accounts.json"), credentialCodec),
+    new AccountStore(
+      join(paths.accounts, "vendor-accounts.json"),
+      credentialCodec,
+    ),
     emitAccountEvent,
     (url) => shell.openExternal(url),
     undefined,
@@ -503,23 +512,21 @@ app.whenReady().then(async () => {
   registerAccountIpc(vendorAccounts);
   const journal = new SessionEventJournal(eventStore);
   const artifactDirectories = new ArtifactDirectories(
-    join(dataPath, "plugin-storage"),
+    paths.pluginStorage,
     (context) =>
       conversations.get(
         context.sessionId as import("@anypal/contracts").SessionId,
       ),
   );
-  configureResourceArtifacts(
-    join(dataPath, "plugin-storage"),
-    artifactDirectories,
-  );
+  configureResourceArtifacts(paths.pluginStorage, artifactDirectories);
   const registry = new ToolRegistry();
   const plugins: PluginService = new PluginService(
-    join(dataPath, "plugins.json"),
-    join(dataPath, "plugin-storage"),
+    join(paths.plugins, "plugins.json"),
+    paths.pluginStorage,
     registry,
     [],
     {
+      profileRoot: paths.root,
       models,
       artifactDirectories,
       embeddedSources: [
@@ -558,10 +565,7 @@ app.whenReady().then(async () => {
           ? join(process.resourcesPath, "skills")
           : resolve(__dirname, "../../skills"),
       ),
-      skillDirectories: [
-        join(homedir(), ".agents", "skills"),
-        join(dataPath, "skills"),
-      ],
+      skillDirectories: [join(homedir(), ".agents", "skills"), paths.skills],
       skillWorkspaces: async () => {
         const workspaces = await Promise.all(
           (await conversations.list("independent")).map((item) =>
@@ -624,7 +628,7 @@ app.whenReady().then(async () => {
           : {},
       // Which plugins exist and which are on is a configuration question, not
       // a code one, so it is answered by these layers rather than an import.
-      globalComposition: join(dataPath, "config.yml"),
+      globalComposition: join(paths.settings, "config.yml"),
       ...(process.env.PAL_CONFIG
         ? { overlayComposition: resolve(process.env.PAL_CONFIG) }
         : {}),
@@ -641,7 +645,7 @@ app.whenReady().then(async () => {
   desktopWindows = new DesktopWindowService();
   plugins.desktopWindows = desktopWindows;
   const market = new PluginMarket(
-    join(dataPath, "plugin-market"),
+    paths.pluginMarket,
     plugins,
     app.isPackaged ? app.getVersion() : product.version,
     {
@@ -733,15 +737,9 @@ app.whenReady().then(async () => {
       (event) => event.owners,
     ),
   );
-  const installer = new SkillInstaller(
-    join(dataPath, "skills"),
-    plugins,
-    attachments,
-  );
+  const installer = new SkillInstaller(paths.skills, plugins, attachments);
   registerAttachmentIpc(attachments);
-  const revisionStore = new PluginRevisionStore(
-    join(dataPath, "plugin-revisions"),
-  );
+  const revisionStore = new PluginRevisionStore(paths.pluginRevisions);
   const previewRunner = new RevisionPreviewRunner(
     revisionStore,
     join(__dirname, "revision-preview.worker.cjs"),
@@ -782,12 +780,12 @@ app.whenReady().then(async () => {
 
   registerPluginIpc(plugins, projects, installer, revisions, market);
   const approvalGrants = new ApprovalGrants(
-    join(dataPath, "tool-approvals.json"),
+    join(paths.settings, "tool-approvals.json"),
     registry,
   );
   await approvalGrants.initialize();
   const approvalMode = new ApprovalModeStore(
-    join(dataPath, "approval-mode.json"),
+    join(paths.settings, "approval-mode.json"),
   );
   await approvalMode.initialize();
   const readOnlyPermissions = new Set([
@@ -810,7 +808,7 @@ app.whenReady().then(async () => {
     },
   );
   const connections = new ConnectionService(
-    new ConnectionStore(join(app.getPath("userData"), "connections")),
+    new ConnectionStore(join(paths.accounts, "connections")),
     (url) => shell.openExternal(url),
   );
   connections.approve = (input, context) =>
@@ -833,12 +831,17 @@ app.whenReady().then(async () => {
   const mcp = new McpService(
     registry,
     plugins.config,
-    new McpOAuth(join(dataPath, "mcp-oauth.json"), credentialCodec, (url) =>
-      shell.openExternal(url),
+    new McpOAuth(
+      join(paths.accounts, "mcp-oauth.json"),
+      credentialCodec,
+      (url) => shell.openExternal(url),
     ),
   );
   const connectors = new ConnectorService(
-    new ConnectorStore(join(dataPath, "connectors.json"), credentialCodec),
+    new ConnectorStore(
+      join(paths.accounts, "connectors.json"),
+      credentialCodec,
+    ),
     mcp,
     plugins.config,
     registry,
@@ -917,7 +920,7 @@ app.whenReady().then(async () => {
       projects.get(id);
     },
     attachments,
-    new ComposerStartJournal(join(dataPath, "composer-start-journal.json")),
+    new ComposerStartJournal(join(paths.state, "composer-start-journal.json")),
     () => models.list(),
   );
   const notificationHost = (accountNotificationHost = new NotificationHost(
@@ -1155,7 +1158,7 @@ app.whenReady().then(async () => {
     composerStartGuard,
   );
   plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
-    join(app.getPath("userData"), "task-worktrees"),
+    paths.taskWorktrees,
     (projectId) => projects.workspacePath(projectId),
   );
   const scheduledWorkspaces = new ScheduledWorkspaceService(
@@ -1459,7 +1462,7 @@ app.whenReady().then(async () => {
       console.warn("[Session cleanup replay initialization]", error),
     );
   await runs
-    .initializeObservationReplay(join(dataPath, "plugin-observations.json"))
+    .initializeObservationReplay(join(paths.state, "plugin-observations.json"))
     .catch((error) => {
       console.warn("[Observation replay initialization]", error);
     });
@@ -1468,7 +1471,7 @@ app.whenReady().then(async () => {
   registerProjectIpc(appShellClient(plugins));
   const updates = new AppUpdateService({
     currentVersion: app.getVersion(),
-    directory: join(dataPath, "app-updates"),
+    directory: paths.updates,
     automatic:
       app.isPackaged && process.platform === "win32" && process.arch === "x64",
     canInstall: await installedWindowsApplication(app.isPackaged),
@@ -1495,7 +1498,7 @@ app.whenReady().then(async () => {
         if (await runs.hasUnsettledWork())
           throw new Error("Tasks are still running");
         await prepareWindowsUpdate(
-          join(dataPath, "app-updates"),
+          paths.updates,
           installer,
           asset,
           updates.snapshot().release!.version,

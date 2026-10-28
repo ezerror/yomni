@@ -100,6 +100,7 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly profileRoot?: string;
   readonly artifactDirectories?: import("./files/artifact-directories").ArtifactDirectories;
   /** Shared configured models; plugins only receive a permission-gated lease. */
   readonly models?: ModelProfileService;
@@ -1280,7 +1281,7 @@ export class PluginService {
           : []),
         {
           context: (entry) => ({
-            userDataPath: dirname(this.file),
+            userDataPath: options.profileRoot ?? dirname(this.file),
             ...(this.options.artifactDirectories &&
             entry.source.manifest.permissions.includes("pal.storage.write")
               ? {

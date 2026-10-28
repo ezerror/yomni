@@ -380,11 +380,11 @@
       }
     },
     {
-      "sha256": "4347e251d8f93ad27bd40ebcea11f23be027da8d797689772827ba0665da0e8f",
-      "generation": "7cf22b76ab9c6870e7b5651ab9b4172cd999918bcbc1aa4cf1c8da27019842b8",
+      "sha256": "493c2c28482d795bfa890f1fb37c9260510c79bb4699a1267cd794418a3bc407",
+      "generation": "dc058bdcb9d06d579b56321ca3117372106da1c9b3b7c3f3483927d82976b28d",
       "id": "pal.worktrees",
       "version": "0.1.5",
-      "package": "pal.worktrees-0.1.5-win32-x64-136-7cf22b76ab9c.pal.tgz",
+      "package": "pal.worktrees-0.1.5-win32-x64-136-dc058bdcb9d0.pal.tgz",
       "packageName": "@anypal/plugin-worktrees",
       "platform": "win32",
       "arch": "x64",
@@ -393,7 +393,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",
-        "commit": "f51b46d92f938a832af8f3e8e78c189ecef7bf14",
+        "commit": "7a050416ab325ad18ea56a200badf247ff0f63fb",
         "dirty": true
       }
     }
