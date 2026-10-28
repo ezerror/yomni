@@ -2247,13 +2247,17 @@ export class SurfaceService {
     if (epoch !== (entry.panelBinding?.epoch ?? 0))
       throw new Error("Plugin surface binding expired");
     const encoded = JSON.stringify(value.input ?? null);
-    if (encoded.length > 4000)
-      throw new Error("Service input too large");
+    if (encoded.length > 4000) throw new Error("Service input too large");
     const projectId = entry.projectId || undefined;
-    const handle = this.plugins.serviceHandle(entry.owner, value.alias, projectId);
+    const handle = this.plugins.serviceHandle(
+      entry.owner,
+      value.alias,
+      projectId,
+    );
     const release = await this.beginRequest(entry);
     try {
-      const signal = entry.panelBinding?.capture(epoch).signal ??
+      const signal =
+        entry.panelBinding?.capture(epoch).signal ??
         (entry.publicController ??= new AbortController()).signal;
       const result = await handle.call(value.method, value.input, {
         ...(projectId ? { projectId } : {}),
@@ -2666,12 +2670,23 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
+    if (!entry || entry.slot === "pal.tool.approval")
+      throw new Error("Settings unavailable");
+    const hostPages = new Set([
+      "host-general",
+      "host-theme",
+      "host-models",
+      "host-models-embedding",
+      "host-storage",
+      "host-notifications",
+      "host-accounts",
+    ]);
     if (
-      !entry ||
-      entry.slot === "pal.tool.approval" ||
-      !this.plugins
-        .settingsList(entry.projectId || null, entry.request.sessionId)
-        .some((item) => item.id === entry.owner)
+      page.startsWith("host-")
+        ? !hostPages.has(page)
+        : !this.plugins
+            .settingsList(entry.projectId || null, entry.request.sessionId)
+            .some((item) => item.id === entry.owner)
     )
       throw new Error("Settings unavailable");
     if (

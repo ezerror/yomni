@@ -330,6 +330,22 @@ function ProjectApp({
           setWorkbenchResource(value.page.slice("plugin-details:".length));
           setWorkbench("plugins");
           setSettings(null);
+        } else if (value.page.startsWith("host-")) {
+          const target = value.page.slice(5);
+          const section = target === "models-embedding" ? "models" : target;
+          if (
+            [
+              "general",
+              "theme",
+              "models",
+              "storage",
+              "notifications",
+              "accounts",
+            ].includes(section)
+          ) {
+            setSettingsPage(target === "models-embedding" ? "embedding" : "");
+            setSettings(section as SettingsSection);
+          }
         } else {
           setSettingsPage(value.page);
           setSettings(`plugin:${value.id}`);

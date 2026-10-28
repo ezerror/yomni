@@ -179,7 +179,7 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
     ): Promise<readonly import("./session").Attachment[]>;
     extract(id: string): Promise<import("./session").AttachmentExtraction>;
   };
-  /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens the host plugin detail page. */
+  /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens plugin details. Host pages use `host-<section>`; `host-models-embedding` opens the embedding models tab. */
   openSettings(page?: string): Promise<void>;
   /** User navigation from a panel or workbench; the host validates project scope. */
   openConversation(sessionId: string): Promise<void>;

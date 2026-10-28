@@ -345,6 +345,8 @@ export function SettingsPage({
             </>
           ) : section === "models" ? (
             <ModelSettingsPage
+              key={initialPage ?? ""}
+              initialPage={initialPage}
               profiles={profiles}
               onChanged={onProfilesChanged}
             />

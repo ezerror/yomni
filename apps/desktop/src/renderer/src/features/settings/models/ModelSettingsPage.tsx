@@ -21,17 +21,19 @@ import { EmbeddingSettings } from "./EmbeddingSettings";
 import { VendorAccountsSection } from "./VendorAccountsSection";
 
 interface Props {
+  readonly initialPage?: string | undefined;
   readonly profiles: readonly ModelProfile[];
   readonly onChanged: () => Promise<void>;
 }
 export function ModelSettingsPage({
+  initialPage,
   profiles,
   onChanged,
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<"models" | "embedding" | "cli" | "accounts">(
-    "models",
+    initialPage === "embedding" ? "embedding" : "models",
   );
   const [addCliRequest, setAddCliRequest] = useState(0);
   const [addAccountRequest, setAddAccountRequest] = useState(0);
