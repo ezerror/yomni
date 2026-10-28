@@ -23,6 +23,10 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  storage: {
+    read: () => ipcRenderer.invoke("storage:read"),
+    refresh: () => ipcRenderer.invoke("storage:refresh"),
+  },
   connectors: {
     catalog: (scope) => ipcRenderer.invoke("connectors:catalog", scope),
     list: (scope) => ipcRenderer.invoke("connectors:list", scope),

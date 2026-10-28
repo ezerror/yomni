@@ -1,0 +1,29 @@
+.storage-settings {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 28px;
+}
+.storage-settings-heading h2 {
+  font-size: 14px;
+  margin: 0;
+  font-weight: 600;
+}
+.storage-settings-heading p,
+.storage-settings-note {
+  color: var(--mu-muted);
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+.storage-settings-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.storage-settings-total strong {
+  font-size: 13px;
+  font-weight: 600;
+}

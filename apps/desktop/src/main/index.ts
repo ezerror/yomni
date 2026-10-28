@@ -1,3 +1,5 @@
+import { StorageUsageService } from "./services/storage-usage-service";
+import { ipcMain } from "electron";
 import { mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
 import {
@@ -333,6 +335,18 @@ app.whenReady().then(async () => {
     },
   });
   installAccountIpcGuard(userAccounts);
+  const storage = new StorageUsageService(paths.root);
+  for (const action of ["read", "refresh"] as const) {
+    ipcMain.handle(`storage:${action}`, (event) => {
+      if (
+        !mainWindows.has(BrowserWindow.fromWebContents(event.sender)!) ||
+        event.senderFrame !== event.sender.mainFrame
+      )
+        throw new Error("Host window required");
+      return storage[action]();
+    });
+  }
+
   registerUserAccounts(
     userAccounts,
     (contents) =>

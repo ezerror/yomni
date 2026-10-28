@@ -22,6 +22,10 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly storage: {
+    read(): Promise<import("./storage").StorageSnapshot>;
+    refresh(): Promise<import("./storage").StorageSnapshot>;
+  };
   readonly connectors: import("./connectors").ConnectorsApi;
   readonly executors: {
     list(

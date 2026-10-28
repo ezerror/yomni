@@ -78,3 +78,5 @@ export * from "./agent-identity.js";
 
 export * from "./model-capabilities.js";
 export { LinkPreview, type LinkPreviewData } from "./link-preview.js";
+
+export * from "./storage-bar.js";

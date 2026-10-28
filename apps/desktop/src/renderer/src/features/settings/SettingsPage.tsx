@@ -37,6 +37,7 @@ import {
   BarChart3,
   Globe2,
   Box,
+  Folder,
   type AppIcon,
 } from "@anypal/ui/icons";
 
@@ -46,6 +47,7 @@ import type { ModelProfile } from "@anypal/contracts";
 
 import { ModelSettingsPage } from "./models/ModelSettingsPage";
 
+import { StorageSettings } from "./StorageSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { AccountSettings } from "../accounts/AccountSettings";
 import { ThemeSettings } from "./ThemeSettings";
@@ -55,6 +57,7 @@ import { Bell } from "@anypal/ui/icons";
 import "./settings.css";
 
 export type SettingsSection =
+  | "storage"
   | "general"
   | "theme"
   | "models"
@@ -234,6 +237,13 @@ export function SettingsPage({
         >
           {t("settings.api")}
         </AnimatedSidebarItem>
+        <AnimatedSidebarItem
+          icon={<Folder size={18} />}
+          active={section === "storage"}
+          onClick={() => onSectionChange("storage")}
+        >
+          {zh ? "存储" : "Storage"}
+        </AnimatedSidebarItem>
         {pages.map(pluginItem)}
         <AnimatedSidebarItem
           icon={<Users size={18} />}
@@ -264,7 +274,8 @@ export function SettingsPage({
           className={
             section.startsWith("plugin:")
               ? `settings-content plugin-settings-content${selected?.width === "wide" ? " plugin-settings-wide" : ""}`
-              : section === "general" ||
+              : section === "storage" ||
+                  section === "general" ||
                   section === "theme" ||
                   section === "models" ||
                   section === "accounts"
@@ -321,6 +332,8 @@ export function SettingsPage({
             error ? (
               <p role="alert">{error}</p>
             ) : null
+          ) : section === "storage" ? (
+            <StorageSettings />
           ) : section === "accounts" ? (
             <AccountSettings />
           ) : section === "notifications" ? (
