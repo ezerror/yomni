@@ -1507,3 +1507,15 @@
 
 .plugin-settings-view .extension-manager:has(.mu-extension-detail) > .mu-settings-heading { display: none; }
 .extension-add-menu-trigger > .mu-menu-trigger { display: inline-flex; align-items: center; justify-content: center; position: static; transform: none; opacity: 1; width: auto; min-height: 28px; padding: 4px 10px; gap: 6px; border: 1px solid var(--mu-line); background: var(--mu-soft); color: var(--mu-ink); font: inherit; font-size: 12px; }
+/* Navigation and content share the settings width and responsive inset. */
+.plugin-settings-view { --plugin-content-inset: 24px; }
+.plugin-settings-view .plugin-workbench-navigation { box-sizing: border-box; width: 100%; max-width: var(--mu-settings-content-width); padding-inline: var(--plugin-content-inset); gap: 24px; min-height: 56px; }
+.plugin-workbench-navigation > h1 { margin: 0; font-size: 16px; font-weight: 600; flex: none; }
+.plugin-workbench-navigation > .mu-tabs { align-self: stretch; display: flex; align-items: stretch; }
+.plugin-workbench-navigation .mu-tabs-list { height: 100%; border: 0; background: transparent; padding-block: 0; }
+.plugin-workbench-navigation .mu-tabs-item { align-self: stretch; display: flex; }
+.plugin-workbench-navigation .mu-tabs-trigger { height: 100%; min-height: 40px; padding-inline: 10px; font-size: 12px; }
+.plugin-workbench-actions { margin-left: auto; flex: none; }
+.mu-scope.plugin-settings-view.mu-settings-codex > .mu-settings-page { box-sizing: border-box; max-width: var(--mu-settings-content-width); padding-inline: var(--plugin-content-inset); }
+.plugin-settings-view > .extension-manager > .mu-settings-heading { display: none; }
+@media(max-width:640px) { .plugin-settings-view { --plugin-content-inset: 14px; } .plugin-settings-view .plugin-workbench-navigation { gap: 12px; } }

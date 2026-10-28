@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useState } from "react";
 import { ChevronDown, Globe2, Search } from "@anypal/ui/icons";
@@ -54,14 +55,15 @@ export function PluginSettingsPage({
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string | undefined>(initialPluginId);
   const [installedIds, setInstalledIds] = useState<string[]>([]);
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const zh = i18n.language.startsWith("zh");
   return (
     <UiProvider className="plugin-settings-view mu-settings-codex">
       <header className="plugin-workbench-header">
         <div className="plugin-workbench-navigation">
-          <strong>{zh ? "插件" : "Plugins"}</strong>
+          <h1>{zh ? "插件" : "Plugins"}</h1>
           <Tabs
-            variant="quiet"
+            variant="underline"
             value={page}
             onValueChange={(value) => {
               setManageId(undefined);
@@ -80,6 +82,7 @@ export function PluginSettingsPage({
               </TabsTrigger>
             </TabsList>
           </Tabs>
+          <div className="plugin-workbench-actions" ref={setActionsHost} />
         </div>
       </header>
       {page === "installed" ? (
@@ -87,6 +90,7 @@ export function PluginSettingsPage({
           projectId={projectId}
           sessionId={sessionId}
           initialId={manageId}
+          actionsHost={actionsHost}
           installedIds={installedIds}
           onInstallPromptDone={() => setInstalledIds([])}
         />
@@ -111,10 +115,12 @@ function InstalledPluginsPage({
   initialId,
   installedIds,
   onInstallPromptDone,
+  actionsHost,
 }: {
   projectId: string;
   sessionId?: string | undefined;
   initialId?: string | undefined;
+  actionsHost: HTMLDivElement | null;
   installedIds: string[];
   onInstallPromptDone(): void;
 }): React.JSX.Element {
@@ -256,8 +262,11 @@ function InstalledPluginsPage({
       className="extension-manager"
       title={i18n.language.startsWith("zh") ? "已安装" : "Installed"}
       description={t("extensions.subtitle")}
-      actions={
-        !detail && !selected ? (
+    >
+      {actionsHost &&
+        !detail &&
+        !selected &&
+        createPortal(
           <Menu
             className="extension-add-menu-trigger"
             label={t("extensions.add")}
@@ -287,10 +296,9 @@ function InstalledPluginsPage({
                   ),
               },
             ]}
-          />
-        ) : undefined
-      }
-    >
+          />,
+          actionsHost,
+        )}
       <PluginOperationNotice
         cause={errorCause}
         locale={i18n.language}
