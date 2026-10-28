@@ -16,6 +16,8 @@ import { useTranslation } from "react-i18next";
 import type { ModelProfile } from "@anypal/contracts";
 import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
+import { EmbeddingServiceDialog } from "./EmbeddingServiceDialog";
+import { EmbeddingSettings } from "./EmbeddingSettings";
 import { VendorAccountsSection } from "./VendorAccountsSection";
 
 interface Props {
@@ -43,10 +45,12 @@ export function ModelSettingsPage({
   const [localModels, setLocalModels] = useState<
     Awaited<ReturnType<typeof window.pal.models.localEmbeddings>>
   >([]);
+  const [localLoading, setLocalLoading] = useState(true);
   const [localBusy, setLocalBusy] = useState("");
   useEffect(() => {
     if (page !== "embedding") return;
     let active = true;
+    setLocalLoading(true);
     const refresh = () =>
       void window.pal.models
         .localEmbeddings()
@@ -54,7 +58,16 @@ export function ModelSettingsPage({
           if (active) setLocalModels(models);
         })
         .catch(() => {
-          if (active) setError("无法读取本地向量模型，请重新打开设置。");
+          if (active)
+            setError(
+              label(
+                "无法读取本地向量模型，请重新打开设置。",
+                "Could not load local embedding models. Reopen settings and try again.",
+              ),
+            );
+        })
+        .finally(() => {
+          if (active) setLocalLoading(false);
         });
     refresh();
     const timer = setInterval(refresh, 2000);
@@ -136,7 +149,16 @@ export function ModelSettingsPage({
       await onChanged();
       setNotice(message);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(
+        page === "embedding"
+          ? label(
+              "无法更新向量服务，请检查配置后重试。",
+              "Could not update the embedding service. Check its configuration and retry.",
+            )
+          : cause instanceof Error
+            ? cause.message
+            : String(cause),
+      );
     } finally {
       setBusy(false);
     }
@@ -212,99 +234,6 @@ export function ModelSettingsPage({
         </Tabs>
         {(page === "models" || page === "embedding") && (
           <>
-            {page === "embedding" && (
-              <section
-                className="embedding-model-pool"
-                aria-label={label("可用向量模型", "Available embedding models")}
-              >
-                <h3>{label("可用向量模型", "Available embedding models")}</h3>
-                {localModels.some((model) => model.enabled) ||
-                apiProfiles.some(
-                  (profile) => profile.enabled && profile.models.length,
-                ) ? (
-                  <ul>
-                    {localModels
-                      .filter((model) => model.enabled)
-                      .map((model) => (
-                        <li key={`onnx/${model.id}`}>
-                          <strong>{model.label}</strong>
-                          <span>ONNX (Local)</span>
-                        </li>
-                      ))}
-                    {apiProfiles
-                      .filter((profile) => profile.enabled)
-                      .flatMap((profile) =>
-                        profile.models.map((model) => (
-                          <li key={`${profile.id}/${model}`}>
-                            <strong>
-                              {profile.modelConfigurations?.[model]?.alias ||
-                                model}
-                            </strong>
-                            <span>{profile.name}</span>
-                          </li>
-                        )),
-                      )}
-                  </ul>
-                ) : (
-                  <p>
-                    {label(
-                      "暂无可用向量模型。添加向量服务并启用模型后可供插件使用。",
-                      "No embedding models are available. Add a service and enable a model to use it in plugins.",
-                    )}
-                  </p>
-                )}
-              </section>
-            )}
-            {page === "embedding" && (
-              <section
-                className="embedding-local"
-                aria-label={label("本地向量模型", "Local embedding models")}
-              >
-                <h3>{label("本地 ONNX", "Local ONNX")}</h3>
-                {localModels.map((model) => (
-                  <div className="embedding-local-row" key={model.id}>
-                    <span>
-                      <strong>{model.label}</strong>
-                      <small>{model.size}</small>
-                    </span>
-                    <Button
-                      size="small"
-                      disabled={model.installing || !!localBusy}
-                      onClick={() =>
-                        model.installed
-                          ? void toggleLocal(model.id, !model.enabled)
-                          : void installLocal(model.id)
-                      }
-                    >
-                      {model.installed
-                        ? model.enabled
-                          ? label("停用", "Disable")
-                          : label("启用", "Enable")
-                        : model.installing || localBusy === model.id
-                          ? label("下载中…", "Downloading…")
-                          : label("下载并启用", "Download and enable")}
-                    </Button>
-                  </div>
-                ))}
-              </section>
-            )}
-            <div className="api-list-toolbar">
-              <Input
-                label={t("api.search")}
-                hideLabel
-                leftIcon={<Search size={16} />}
-                placeholder={t("api.search")}
-                value={query}
-                onChange={setQuery}
-              />
-              <span className="muted">
-                {t("api.count", {
-                  count: apiProfiles.length,
-                  enabled: apiProfiles.filter((item) => item.enabled).length,
-                })}
-              </span>
-            </div>
-
             {error && (
               <p role="alert" className="form-status error">
                 {error}
@@ -315,49 +244,106 @@ export function ModelSettingsPage({
                 {notice}
               </p>
             )}
-            <div className="api-profile-list">
-              {filtered.map((profile) => (
-                <ServiceProfileCard
-                  key={profile.id}
-                  profile={profile}
-                  busy={busy}
-                  onEdit={() => setEditing(profile)}
-                  onDelete={() => setDeleting(profile)}
-                  onToggle={() =>
-                    void perform(
-                      () =>
-                        window.pal.models.setEnabled(
-                          profile.id,
-                          !profile.enabled,
-                        ),
-                      t(
-                        profile.enabled
-                          ? "api.disabledNotice"
-                          : "api.enabledNotice",
+            {page === "embedding" && (
+              <EmbeddingSettings
+                models={localModels}
+                loading={localLoading}
+                profiles={apiProfiles}
+                busy={busy}
+                localBusy={localBusy}
+                onInstall={(id) => void installLocal(id)}
+                onToggleLocal={(id, enabled) => void toggleLocal(id, enabled)}
+                onEdit={setEditing}
+                onDelete={setDeleting}
+                onToggle={(profile) =>
+                  void perform(
+                    () =>
+                      window.pal.models.setEnabled(
+                        profile.id,
+                        !profile.enabled,
                       ),
-                    )
-                  }
-                  onCopy={() =>
-                    void perform(
-                      () =>
-                        window.pal.models.duplicateProfile(
-                          profile.id,
-                          t("api.copyName", { name: profile.name }).slice(
-                            0,
-                            80,
-                          ),
-                        ),
-                      t("api.copied"),
-                    )
-                  }
-                />
-              ))}
-              {filtered.length === 0 && (
-                <div className="api-empty">
-                  {t(apiProfiles.length ? "api.noResults" : "api.empty")}
+                    profile.enabled
+                      ? label("向量服务已停用", "Embedding service disabled")
+                      : label("向量服务已启用", "Embedding service enabled"),
+                  )
+                }
+                onCopy={(profile) =>
+                  void perform(
+                    () =>
+                      window.pal.models.duplicateProfile(
+                        profile.id,
+                        t("api.copyName", { name: profile.name }).slice(0, 80),
+                      ),
+                    label("向量服务已复制", "Embedding service copied"),
+                  )
+                }
+              />
+            )}
+            {page === "models" && (
+              <>
+                <div className="api-list-toolbar">
+                  <Input
+                    label={t("api.search")}
+                    hideLabel
+                    leftIcon={<Search size={16} />}
+                    placeholder={t("api.search")}
+                    value={query}
+                    onChange={setQuery}
+                  />
+                  <span className="muted">
+                    {t("api.count", {
+                      count: apiProfiles.length,
+                      enabled: apiProfiles.filter((item) => item.enabled)
+                        .length,
+                    })}
+                  </span>
                 </div>
-              )}
-            </div>
+
+                <div className="api-profile-list">
+                  {filtered.map((profile) => (
+                    <ServiceProfileCard
+                      key={profile.id}
+                      profile={profile}
+                      busy={busy}
+                      onEdit={() => setEditing(profile)}
+                      onDelete={() => setDeleting(profile)}
+                      onToggle={() =>
+                        void perform(
+                          () =>
+                            window.pal.models.setEnabled(
+                              profile.id,
+                              !profile.enabled,
+                            ),
+                          t(
+                            profile.enabled
+                              ? "api.disabledNotice"
+                              : "api.enabledNotice",
+                          ),
+                        )
+                      }
+                      onCopy={() =>
+                        void perform(
+                          () =>
+                            window.pal.models.duplicateProfile(
+                              profile.id,
+                              t("api.copyName", { name: profile.name }).slice(
+                                0,
+                                80,
+                              ),
+                            ),
+                          t("api.copied"),
+                        )
+                      }
+                    />
+                  ))}
+                  {filtered.length === 0 && (
+                    <div className="api-empty">
+                      {t(apiProfiles.length ? "api.noResults" : "api.empty")}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
         {page === "cli" && (
@@ -372,18 +358,29 @@ export function ModelSettingsPage({
             addRequest={addAccountRequest}
           />
         )}
-        {editing !== undefined && (
-          <ServiceProfileDialog
-            profile={editing}
-            purpose={page === "embedding" ? "embedding" : "chat"}
-            onClose={() => setEditing(undefined)}
-            onSaved={async (close) => {
-              await onChanged();
-              if (close) setEditing(undefined);
-              setNotice(t("models.saved"));
-            }}
-          />
-        )}
+        {editing !== undefined &&
+          (page === "embedding" ? (
+            <EmbeddingServiceDialog
+              profile={editing}
+              onClose={() => setEditing(undefined)}
+              onSaved={async (close) => {
+                await onChanged();
+                if (close) setEditing(undefined);
+                setNotice(label("向量服务已保存", "Embedding service saved"));
+              }}
+            />
+          ) : (
+            <ServiceProfileDialog
+              profile={editing}
+              purpose="chat"
+              onClose={() => setEditing(undefined)}
+              onSaved={async (close) => {
+                await onChanged();
+                if (close) setEditing(undefined);
+                setNotice(t("models.saved"));
+              }}
+            />
+          ))}
         {deleting && (
           <Dialog
             open
@@ -391,7 +388,11 @@ export function ModelSettingsPage({
               if (!open && !busy) setDeleting(null);
             }}
             className="model-delete-ui-dialog"
-            title={t("api.deleteTitle")}
+            title={
+              deleting.purpose === "embedding"
+                ? label("删除向量服务", "Delete embedding service")
+                : t("api.deleteTitle")
+            }
             footer={
               <>
                 <Button
@@ -406,10 +407,15 @@ export function ModelSettingsPage({
                   variant="primary"
                   disabled={busy}
                   onClick={() =>
-                    void perform(async () => {
-                      await window.pal.models.deleteProfile(deleting.id);
-                      setDeleting(null);
-                    }, t("api.deleted"))
+                    void perform(
+                      async () => {
+                        await window.pal.models.deleteProfile(deleting.id);
+                        setDeleting(null);
+                      },
+                      deleting.purpose === "embedding"
+                        ? label("向量服务已删除", "Embedding service deleted")
+                        : t("api.deleted"),
+                    )
                   }
                 >
                   {t("api.confirmDelete")}
@@ -418,7 +424,12 @@ export function ModelSettingsPage({
             }
           >
             <DialogNotice tone="warning">
-              {t("api.deletePrompt", { name: deleting.name })}
+              {deleting.purpose === "embedding"
+                ? label(
+                    `确定删除向量服务“${deleting.name}”吗？`,
+                    `Delete the embedding service “${deleting.name}”?`,
+                  )
+                : t("api.deletePrompt", { name: deleting.name })}
             </DialogNotice>
           </Dialog>
         )}

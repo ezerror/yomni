@@ -1,58 +1,127 @@
 @import "./model-editor-motion.css";
 
-.embedding-model-pool {
-  margin: 14px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--mu-line);
-  border-radius: 8px;
-}
-.embedding-model-pool h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-}
-.embedding-model-pool p {
-  margin: 0;
-  color: var(--mu-muted);
-  font-size: 12px;
-}
-.embedding-model-pool ul {
+/* Embedding models are a compact catalog of local models and remote endpoints. */
+.embedding-settings {
   display: grid;
-  gap: 4px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  gap: 28px;
+  margin-top: 18px;
 }
-.embedding-model-pool li {
+.embedding-section {
+  min-width: 0;
+}
+.embedding-section-heading {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.embedding-section-heading h3 {
+  margin: 0;
+  color: var(--mu-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.embedding-section-heading p {
+  margin: 4px 0 0;
+  color: var(--mu-muted);
   font-size: 12px;
 }
-.embedding-model-pool li span {
+.embedding-section-heading > span {
   color: var(--mu-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
-.embedding-local {
-  margin: 14px 0;
+.embedding-local-list,
+.embedding-remote-list,
+.embedding-model-rows {
+  border-top: 1px solid var(--mu-line);
 }
-.embedding-local h3 {
-  font-size: 13px;
-  margin: 0 0 8px;
-}
-.embedding-local-row {
+.embedding-local-row,
+.embedding-remote-row,
+.embedding-dialog-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 5px 0;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mu-line);
 }
-.embedding-local-row span {
+.embedding-local-row > div,
+.embedding-remote-info,
+.embedding-dialog-model {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.embedding-local-row strong,
+.embedding-remote-info strong,
+.embedding-dialog-model strong {
+  color: var(--mu-ink);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.embedding-local-row small,
+.embedding-remote-info small {
+  color: var(--mu-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.embedding-remote-actions {
   display: flex;
-  gap: 10px;
-  align-items: baseline;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 3px;
+}
+.embedding-empty {
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--mu-line);
+  color: var(--mu-muted);
   font-size: 12px;
 }
-.embedding-local-row small {
+.embedding-section > .mu-field {
+  max-width: 340px;
+  margin-bottom: 10px;
+}
+.embedding-service-dialog .model-service-editor-fields {
+  gap: 20px;
+}
+.embedding-dialog-models {
+  min-width: 0;
+}
+.embedding-add-model {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.embedding-add-model > .mu-field {
+  flex: 1;
+  min-width: 0;
+}
+.embedding-dialog-model {
+  flex: 1;
+}
+.embedding-dialog-model > .mu-field {
+  max-width: 250px;
+}
+.embedding-service-dialog .service-endpoint {
+  display: block;
+  margin-top: 6px;
   color: var(--mu-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .embedding-dialog-row {
+    flex-wrap: wrap;
+  }
+  .embedding-dialog-model {
+    flex-basis: 100%;
+  }
 }
 
 .service-dialog-actions {
