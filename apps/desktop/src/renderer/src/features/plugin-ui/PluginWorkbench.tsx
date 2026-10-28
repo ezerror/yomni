@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
-import { PluginFrontend } from "./PluginFrontend";
+import { HostPanelRenderer } from "./HostPanelRenderer";
 import { PluginView } from "./PluginView";
 import { usePluginUi } from "./PluginUiProvider";
 
@@ -28,7 +28,7 @@ export function PluginWorkbench({
     ...(resource ? { resource } : {}),
   };
   useEffect(() => {
-    if (descriptor.frontend) return;
+    if (descriptor.hostRenderer) return;
     let live = true;
     setError("");
     setView(null);
@@ -45,17 +45,17 @@ export function PluginWorkbench({
     };
   }, [
     descriptor.id,
-    descriptor.frontend,
+    descriptor.hostRenderer,
     projectId,
     resource,
     i18n.language,
     revisions[descriptor.owner],
     revisions["*"],
   ]);
-  if (descriptor.frontend)
+  if (descriptor.hostRenderer)
     return (
       <section className="plugin-workbench">
-        <PluginFrontend request={request} panel />
+        <HostPanelRenderer request={request} owner={descriptor.owner} />
       </section>
     );
   return (

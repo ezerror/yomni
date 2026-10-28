@@ -239,6 +239,36 @@ async function buildFrontend(
   runtimeDependencies,
 ) {
   const written = [];
+  // A host renderer injects CSS into its scoped DOM. Resolve nested @imports
+  // before turning it into text; a blob module has no stylesheet base URL.
+  const hostStyles = {
+    name: "host-renderer-styles",
+    setup(builder) {
+      builder.onLoad({ filter: /\.css$/, namespace: "file" }, async (args) => {
+        const css = await build({
+          entryPoints: [args.path],
+          bundle: true,
+          write: false,
+          minify: true,
+          metafile: true,
+          logLevel: "silent",
+          plugins: [moduleAliases],
+          loader: Object.fromEntries(
+            [".ttf", ".woff", ".woff2", ".otf", ".png", ".jpg", ".svg"].map(
+              (ext) => [ext, "dataurl"],
+            ),
+          ),
+        });
+        return {
+          contents: `export default ${JSON.stringify(css.outputFiles[0].text)};`,
+          loader: "js",
+          watchFiles: Object.keys(css.metafile.inputs).map((path) =>
+            resolve(path),
+          ),
+        };
+      });
+    },
+  };
   const moduleAliases = frontendAliases(root, aliases);
   // Linked UI packages can have their own node_modules. Resolve React from the
   // plugin package so the renderer and every component share one hook dispatcher.
@@ -411,7 +441,13 @@ async function buildFrontend(
         },
         minify: true,
         plugins: hostModule
-          ? [frontendRaw(), moduleAliases, dependencyCheck, hostImports]
+          ? [
+              frontendRaw(),
+              moduleAliases,
+              dependencyCheck,
+              hostImports,
+              hostStyles,
+            ]
           : [frontendRaw(), moduleAliases, dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",

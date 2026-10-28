@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
 const data = await mkdtemp(join(tmpdir(), "pal-workbench-"));
 const fixture = join(data, "plugins", "workbench");
@@ -24,18 +25,18 @@ await writePluginPackage(join(fixture), {
     },
   },
   extensions: ["pal.ui.workbench"],
-  frontends: { page: { root: "ui", entry: "index.html" } },
+  hostRenderers: { page: { root: "ui", entry: "index.js" } },
 });
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async () => ({ ui: [
   { id: 'test.workbench.tasks', slot: 'pal.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
-  { id: 'test.workbench.page', slot: 'pal.ui.workbench', frontend: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
+  { id: 'test.workbench.page', slot: 'pal.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
 ] });`,
 );
 await writeFile(
-  join(fixture, "ui", "index.html"),
-  '<!doctype html><html><body><aside style="width:180px">插件自定义侧栏</aside><main>插件主界面</main><script>window.palPlugin.ready()</script></body></html>',
+  join(fixture, "ui", "index.js"),
+  'const React=globalThis.__palTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
 );
 const artifacts = resolve("artifacts/desktop/workbench");
 await mkdir(artifacts, { recursive: true });
@@ -49,7 +50,10 @@ const app = await electron.launch({
   },
 });
 try {
-  const page = await app.firstWindow();
+  const page = await setupAdministrator(app, await accountPage(app), {
+    username: "workbench-fixture",
+    password: "Workbench-fixture-2026",
+  });
   page.setDefaultTimeout(15000);
   await expect(page.locator(".workspace")).toBeVisible();
   assert.equal(
@@ -125,7 +129,8 @@ try {
     JSON.stringify(layout),
   );
   await expect(page.locator(".mu-chat-app-sidebar")).toBeVisible();
-  await bar.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^设置/ }).click();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();
@@ -135,34 +140,17 @@ try {
   await page.screenshot({ path: join(artifacts, "home.png") });
   await bar.getByRole("button", { name: "自定义工作台", exact: true }).click();
   await expect(
-    page.locator(".plugin-workbench .plugin-frontend-surface"),
+    page.locator("[data-host-plugin-panel] .host-workbench-fixture"),
   ).toBeVisible();
-  try {
-    await expect
-      .poll(() =>
-        app.evaluate(
-          ({ webContents }) =>
-            webContents
-              .getAllWebContents()
-              .filter((item) => item.getURL().startsWith("pal-plugin-ui:"))
-              .length,
-        ),
-      )
-      .toBe(1);
-  } catch (error) {
-    console.log(await page.locator(".plugin-workbench").textContent());
-    console.log(
-      await page.locator(".plugin-frontend-surface").evaluate((node) => ({
-        bounds: node.getBoundingClientRect().toJSON(),
-        parents: Array.from(
-          (function* () {
-            for (let item = node; item; item = item.parentElement) yield item;
-          })(),
-        ).map((item) => ({ class: item.className, height: item.clientHeight })),
-      })),
-    );
-    throw error;
-  }
+  assert.equal(
+    await app.evaluate(
+      ({ webContents }) =>
+        webContents
+          .getAllWebContents()
+          .filter((item) => item.getURL().startsWith("pal-plugin-ui:")).length,
+    ),
+    0,
+  );
   await expect(page.locator(".plugin-frontend-error")).toHaveCount(0);
   await page.screenshot({ path: join(artifacts, "custom.png") });
   await page.evaluate(() =>
@@ -185,12 +173,12 @@ try {
     "rgba(0, 0, 0, 0)",
   );
   await expect(
-    bar.getByRole("button", { name: "设置", exact: true }),
+    bar.getByRole("button", { name: "账户菜单", exact: true }),
   ).toBeVisible();
-  await expect(bar.locator(".notification-entry")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^消息，/ })).toBeVisible();
   await page.screenshot({ path: join(artifacts, "home-dark.png") });
   console.log(
-    "PASS: global navigation, project-scoped workbench, custom frontend, preserved home and disabled-plugin fallback",
+    "PASS: global navigation, project-scoped workbench, host-rendered workbench, preserved home and disabled-plugin fallback",
   );
 } finally {
   await app.close();

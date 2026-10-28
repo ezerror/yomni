@@ -1,5 +1,4 @@
 import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
-import { randomUUID } from "node:crypto";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,43 +25,21 @@ await writePluginPackage(join(fixture), {
     },
   },
   extensions: ["pal.ui.workbench"],
-  frontends: { page: { root: "ui", entry: "index.html" } },
+  hostRenderers: { page: { root: "ui", entry: "index.js" } },
 });
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async () => ({ ui: [
   { id: 'test.workbench.tasks', slot: 'pal.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
-  { id: 'test.workbench.page', slot: 'pal.ui.workbench', frontend: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
+  { id: 'test.workbench.page', slot: 'pal.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
 ] });`,
 );
 await writeFile(
-  join(fixture, "ui", "index.html"),
-  '<!doctype html><html><body><aside style="width:180px">插件自定义侧栏</aside><main>插件主界面</main><script>window.palPlugin.ready()</script></body></html>',
+  join(fixture, "ui", "index.js"),
+  'const React=globalThis.__palTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
 );
 const artifacts = resolve("artifacts/desktop/workbench-navigation");
 await mkdir(artifacts, { recursive: true });
-const conversations = [
-  "第一条拖动对话",
-  "第二条拖动对话",
-  "第三条拖动对话",
-].map((title, index) => ({
-  id: randomUUID(),
-  projectId: "independent",
-  title,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date(Date.now() - index * 1000).toISOString(),
-  messages: [],
-}));
-await mkdir(join(data, "sessions", "conversations"), { recursive: true });
-await writeFile(
-  join(data, "sessions", "index.json"),
-  JSON.stringify(conversations),
-);
-for (const record of conversations)
-  await writeFile(
-    join(data, "sessions", "conversations", `${record.id}.json`),
-    JSON.stringify(record),
-  );
 const env = {
   ...process.env,
   PAL_TEST_DATA: data,
@@ -101,6 +78,20 @@ try {
       ticket.value.token,
     );
     if (!result.ok) throw Error(JSON.stringify(result));
+  });
+  await page.evaluate(async () => {
+    for (const title of [
+      "第一条拖动对话",
+      "第二条拖动对话",
+      "第三条拖动对话",
+    ]) {
+      const result = await window.pal.conversations.create("independent");
+      if (!result.ok) throw Error(JSON.stringify(result));
+      const updated = await window.pal.conversations.update(result.value.id, {
+        title,
+      });
+      if (!updated.ok) throw Error(JSON.stringify(updated));
+    }
   });
   await page.reload();
   const entry = (id) => page.locator(`[data-workbench-id="${id}"]`);
@@ -160,20 +151,24 @@ try {
     page.getByRole("region", { name: "任务验收", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".mu-chat-app-sidebar")).toBeVisible();
-  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^消息，/ })).toHaveCount(1);
   await expect(page.locator(".app-sidebar-header-action")).toBeVisible();
-  await expect(page.locator(".app-sidebar .notification-entry")).toBeVisible();
-  await expect(page.locator(".activity-bar .notification-entry")).toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator(".app-sidebar").getByRole("button", { name: /^消息，/ }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".activity-bar").getByRole("button", { name: /^消息，/ }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: /^设置/ }).click();
   await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();
-  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
-  await expect(page.locator(".activity-bar .notification-entry")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^消息，/ })).toHaveCount(1);
+  await expect(
+    page.locator(".activity-bar").getByRole("button", { name: /^消息，/ }),
+  ).toBeVisible();
   await page.screenshot({ path: join(artifacts, "docked-settings.png") });
   await page.getByRole("button", { name: "主页", exact: true }).click();
 
@@ -196,14 +191,15 @@ try {
   ).toBeVisible();
   await expect(dock).toBeHidden();
   await expect(page.locator(".activity-bar")).toBeVisible();
-  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^消息，/ })).toHaveCount(1);
   await page.screenshot({ path: join(artifacts, "merged-settings.png") });
   await page.getByRole("button", { name: "主页", exact: true }).click();
   await expect(page.locator(".activity-bar")).toHaveCount(0);
   await page.locator(".app-sidebar-new").filter({ hasText: "新对话" }).click();
   await expect(page.locator(".workspace")).toBeVisible();
+  const connectorBounds = await entry("connectors").boundingBox();
   await entry("test.workbench.tasks").dragTo(entry("connectors"), {
-    targetPosition: { x: 30, y: 30 },
+    targetPosition: { x: 30, y: Math.floor(connectorBounds.height * 0.8) },
   });
   await expect(dock.locator("[data-workbench-id]").last()).toHaveAttribute(
     "data-workbench-id",

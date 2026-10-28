@@ -24,6 +24,7 @@ function fixture() {
     uiList: () => [
       { id: "panel", slot: "pal.ui.panel" },
       { id: "tool", slot: "pal.tool.result" },
+      { id: "workbench", slot: "pal.ui.workbench" },
     ],
   };
   let next = 0;
@@ -54,6 +55,14 @@ function fixture() {
   });
   return { parent, service };
 }
+
+it("does not allocate a native frontend surface for a workbench", async () => {
+  const { parent, service } = fixture();
+  await expect(
+    service.mount(parent, { id: "workbench", sessionId: "s" }),
+  ).rejects.toThrow("Workbenches render directly in the host");
+  expect(service.create).not.toHaveBeenCalled();
+});
 
 it("makes native glass surfaces transparent and restores opaque themes", async () => {
   const { parent, service } = fixture();

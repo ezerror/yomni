@@ -96,8 +96,7 @@ import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { MessageFollowUp } from "../plugin-ui/MessageFollowUp";
 import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
-import { PluginFrontend } from "../plugin-ui/PluginFrontend";
-import { ComposerWorkbenchFrontend } from "../plugin-ui/ComposerWorkbenchFrontend";
+import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { conversationViewState } from "./conversation-view-state";
 import {
   conversationActor,
@@ -491,7 +490,7 @@ export function ChatWorkspace({
       item.conversationView &&
       item.conversationView.placement !== "workbench" &&
       item.slot === "pal.ui.workbench" &&
-      item.frontend,
+      item.hostRenderer,
   );
   const activeConversationView =
     workbenchView ??
@@ -561,14 +560,14 @@ export function ChatWorkspace({
     conversation?.scheduledSource?.conversationMode !== "native"
       ? conversation?.scheduledSource
       : undefined;
-  const taskFrontend =
+  const taskWorkbench =
     taskSource &&
     descriptors.find(
       (item) =>
         item.id === taskSource.workbenchId &&
         item.owner === taskSource.owner &&
         item.slot === "pal.ui.workbench" &&
-        item.frontend,
+        item.hostRenderer,
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
@@ -2057,7 +2056,7 @@ export function ChatWorkspace({
       </div>
     ) : null;
   // Native task chat bypasses the owning workbench's conversation surface.
-  if (taskSource && taskFrontend && conversation && !taskTranscript)
+  if (taskSource && taskWorkbench && conversation && !taskTranscript)
     return (
       <section className="workspace task-conversation-workspace">
         <ChatTopbar
@@ -2074,10 +2073,10 @@ export function ChatWorkspace({
           }
         />
         <div className="task-conversation-surface">
-          <PluginFrontend
-            panel
+          <HostPanelRenderer
+            owner={taskWorkbench.owner}
             request={{
-              id: taskFrontend.id,
+              id: taskWorkbench.id,
               sessionId: conversation.id,
               resource: taskSource.taskId,
               locale: i18n.language,
@@ -2362,7 +2361,7 @@ export function ChatWorkspace({
                 </span>
               </ChatToolbarButton>
             )}
-            {taskSource && taskFrontend && (
+            {taskSource && taskWorkbench && (
               <ChatToolbarButton onClick={() => setTaskTranscript(false)}>
                 <MessagesSquare size={16} />
                 {i18n.language.startsWith("zh")
@@ -2449,41 +2448,16 @@ export function ChatWorkspace({
       )}
       {activeConversationView && nativeViewState && (
         <div className="native-conversation-graph">
-          {activeConversationView.conversationView?.nativeComposer ? (
-            <ComposerWorkbenchFrontend
-              conversation={nativeViewState}
-              request={{
-                id: activeConversationView.id,
-                projectId,
-                sessionId: conversation?.id ?? "",
-                locale: i18n.language,
-              }}
-              onSlot={(surfaceId, slot, element) =>
-                setDraftComposerHost(
-                  slot && element
-                    ? {
-                        surfaceId,
-                        draftId: slot.draftId,
-                        revision: slot.revision,
-                        element,
-                      }
-                    : undefined,
-                )
-              }
-            />
-          ) : (
-            <PluginFrontend
-              panel
-              retainConversation={!!workbenchView}
-              conversation={nativeViewState}
-              request={{
-                id: activeConversationView.id,
-                projectId,
-                sessionId: conversation?.id ?? "",
-                locale: i18n.language,
-              }}
-            />
-          )}
+          <HostPanelRenderer
+            owner={activeConversationView.owner}
+            conversation={nativeViewState}
+            request={{
+              id: activeConversationView.id,
+              projectId,
+              sessionId: conversation?.id ?? "",
+              locale: i18n.language,
+            }}
+          />
         </div>
       )}
       <div
@@ -2783,7 +2757,7 @@ export function ChatWorkspace({
           <button
             type="button"
             onClick={() =>
-              taskFrontend
+              taskWorkbench
                 ? setTaskTranscript(false)
                 : onOpenScheduledTask(taskSource)
             }

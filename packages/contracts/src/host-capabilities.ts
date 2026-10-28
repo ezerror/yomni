@@ -3,6 +3,7 @@ import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "pal.ui.workbench.hostRenderer": 1,
   "pal.plugin.connectors": 1,
   "pal.context.artifactDirectories": 1,
   "pal.conversations.history.inheritedOrigins": 1,
@@ -279,6 +280,8 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   PluginContext: ["pal.context"],
   PluginDelegationApi: ["pal.context.delegation"],
   PluginDesktopWindowsApi: ["pal.context.desktopWindows"],
+  PluginHostWorkbenchApi: ["pal.ui.workbench.hostRenderer"],
+  PluginHostWorkbenchProps: ["pal.ui.workbench.hostRenderer"],
   "PublicInteractionsApi.toast": ["pal.toast"],
   "PublicInteractionsApi.message": ["pal.message"],
   "PublicInteractionsApi.dialog": ["pal.dialog"],

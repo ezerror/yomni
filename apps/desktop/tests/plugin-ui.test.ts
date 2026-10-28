@@ -47,7 +47,7 @@ it("native session mount requires a declared workbench action and revocable gran
   const contribution = {
     id: "example.canvas.home",
     slot: "pal.ui.workbench" as const,
-    frontend: "home",
+    hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
       title: "Canvas",
@@ -99,7 +99,7 @@ it("workbench network icons remain a validated public descriptor", () => {
     {
       id: "example.canvas.home",
       slot: "pal.ui.workbench",
-      frontend: "home",
+      hostRenderer: "home",
       requiredPermissions: [],
       workbench: { title: "Canvas", icon: "network" },
       render: async () => ({ title: "Canvas", children: [] }),
@@ -112,7 +112,7 @@ it("native conversation requests require an explicit workbench and model generat
   const contribution = {
     id: "example.canvas.home",
     slot: "pal.ui.workbench" as const,
-    frontend: "home",
+    hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
       title: "Canvas",
@@ -152,7 +152,7 @@ it("independent material workbenches explicitly require history and storage gran
   const contribution = {
     id: "example.canvas.home",
     slot: "pal.ui.workbench" as const,
-    frontend: "home",
+    hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
       title: "Canvas",

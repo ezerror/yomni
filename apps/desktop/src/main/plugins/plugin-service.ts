@@ -2006,6 +2006,23 @@ export class PluginService {
       throw new Error("Invalid host renderer module");
     return new TextDecoder().decode(asset.body);
   }
+  async hostRendererAsset(
+    owner: string,
+    projectId: string,
+    name: string,
+    path: string,
+  ) {
+    const source = this.sources.get(owner);
+    if (
+      !source ||
+      !this.isGranted(owner, source) ||
+      !this.runtime.available(owner, projectId) ||
+      !source.manifest.hostRenderers?.[name] ||
+      !source.readFrontend
+    )
+      throw new Error("Host renderer asset unavailable");
+    return source.readFrontend(name, path);
+  }
   private isGranted(id: string, source: PluginSource): boolean {
     if (this.development.get(id)?.source === source) return true;
     if (
@@ -2916,6 +2933,9 @@ export class PluginService {
         if (this.activationReady) await this.reconcile(false);
         const inactive = [...activeBefore].filter(
           (id) =>
+            // A changed renderer declaration needs the ordinary enable review.
+            // It is a successfully installed, stopped update, not an activation failure.
+            this.isGranted(id, this.sources.get(id)!) &&
             this.runtime.list().find((item) => item.manifest.id === id)
               ?.state !== "active",
         );

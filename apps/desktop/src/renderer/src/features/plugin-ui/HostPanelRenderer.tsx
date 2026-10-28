@@ -42,7 +42,12 @@ type PanelProps = {
     | "dialog"
     | "picker"
     | "tasks"
+    | "ready"
+    | "action"
+    | "onThemeChanged"
   > & {
+    readAsset(path: string): Promise<{ bytes: Uint8Array; mime: string }>;
+    saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean>;
     workspace?: PanelWorkspaceApi;
     documents: import("@anypal/contracts").SandboxDocumentFrontendApi;
     followUp?: ((prompt: string) => Promise<void>) | undefined;
@@ -71,6 +76,7 @@ type PanelProps = {
 type Entry = {
   key: string;
   token: string;
+  slot: string;
   projectId: string;
   sessionId: string;
   closed: boolean;
@@ -103,6 +109,7 @@ export function HostPanelRenderer({
   owner,
   active = true,
   workspace,
+  conversation,
   errorFallback,
   loadingFallback,
 }: {
@@ -110,6 +117,7 @@ export function HostPanelRenderer({
   loadingFallback?: React.ReactNode;
   active?: boolean;
   workspace?: PanelWorkspaceApi;
+  conversation?: import("@anypal/contracts").ConversationViewState;
   request: PluginUiRequest;
   owner: string;
 }) {
@@ -224,6 +232,7 @@ export function HostPanelRenderer({
         const entry: Entry = {
           key,
           token: opened.token,
+          slot: opened.slot,
           projectId: opened.projectId,
           sessionId: request.sessionId,
           closed: false,
@@ -231,6 +240,40 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            ready: async () => {},
+            action: async (id, value) => ({
+              locale: request.locale,
+              slot: request.presentation ?? opened.slot,
+              theme: pluginThemeSnapshot(),
+              view: (await window.pal.plugins.hostPanelCall(
+                opened.token,
+                "action",
+                { id, ...(value === undefined ? {} : { value }) },
+              )) as PluginSurfaceSnapshot["view"],
+            }),
+            readAsset: async (path) =>
+              (await window.pal.plugins.hostPanelCall(
+                opened.token,
+                "read-asset",
+                path,
+              )) as { bytes: Uint8Array; mime: string },
+            saveFile: async (file) =>
+              Boolean(
+                await window.pal.plugins.hostPanelCall(
+                  opened.token,
+                  "save-file",
+                  file,
+                ),
+              ),
+            onThemeChanged: (listener) => {
+              const update = () => listener(pluginThemeSnapshot());
+              window.addEventListener(THEME_CHANGE_EVENT, update);
+              window.addEventListener(THEME_PACK_CHANGE_EVENT, update);
+              return () => {
+                window.removeEventListener(THEME_CHANGE_EVENT, update);
+                window.removeEventListener(THEME_PACK_CHANGE_EVENT, update);
+              };
+            },
             followUp: async (prompt) => {
               if (!followUpRef.current)
                 throw new Error("Follow-up unavailable");
@@ -301,7 +344,8 @@ export function HostPanelRenderer({
               : {}),
             snapshot: async () => ({
               locale: request.locale,
-              slot: request.presentation ?? "panel",
+              slot: request.presentation ?? opened.slot,
+              theme: pluginThemeSnapshot(),
               view: (await window.pal.plugins.hostPanelCall(
                 opened.token,
                 "snapshot",
@@ -485,9 +529,10 @@ export function HostPanelRenderer({
           }
           snapshot={{
             locale: request.locale,
-            slot: request.presentation ?? "panel",
+            slot: request.presentation ?? entry.slot,
             view: entry.view,
             theme,
+            ...(conversation ? { conversation } : {}),
           }}
         />
       ))}

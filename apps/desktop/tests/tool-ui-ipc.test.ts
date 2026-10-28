@@ -12,6 +12,89 @@ import type { ConversationService } from "../src/main/services/conversation-serv
 import type { ApprovalService } from "../src/main/tools/approval-service";
 import type { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
 import type { ChatMessage, ToolCall, SessionId } from "@anypal/contracts";
+it("binds host workbench actions and assets to its lease and revokes both when closed", async () => {
+  const render = vi.fn(async () => ({ title: "Workbench", children: [] }));
+  const read = vi.fn(async () => ({
+    body: new Uint8Array([1, 2, 3]),
+    mime: "text/javascript",
+  }));
+  registerPluginUiIpc(
+    {
+      uiList: () => [
+        {
+          id: "example.host.page",
+          owner: "example.host",
+          slot: "pal.ui.workbench",
+          hostRenderer: "main",
+        },
+      ],
+      hostRenderer: async () => "module",
+      hostRendererAsset: read,
+      configurationDirectory: async () => undefined,
+      uiRequest: render,
+      onUiChanged() {},
+    } as unknown as PluginService,
+    { get: (id: string) => ({ id }) } as ProjectService,
+    {} as ConversationService,
+    {} as ApprovalService,
+    {} as ToolExecutor,
+  );
+  const handler = (name: string) =>
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.filter((call) => call[0] === name)
+      .at(-1)![1];
+  const sender = {
+    id: 29,
+    mainFrame: {},
+    once: vi.fn(),
+    on: vi.fn(),
+    isDestroyed: () => false,
+  };
+  const event = {
+    sender,
+    senderFrame: sender.mainFrame,
+  } as unknown as Electron.IpcMainInvokeEvent;
+  const opened = await handler("plugins:host-panel-open")(event, {
+    id: "example.host.page",
+    projectId: "p",
+    sessionId: "",
+    locale: "zh-CN",
+  });
+  expect(opened.slot).toBe("workbench");
+  const call = (operation: string, input?: unknown) =>
+    handler("plugins:host-panel-call")(event, {
+      token: opened.token,
+      operation,
+      input,
+    }).then(unwrapHostPanelReply);
+  await call("action", { id: "save", value: "x".repeat(10000) });
+  expect(render).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      id: "example.host.page",
+      projectId: "p",
+      sessionId: "",
+      action: { id: "save", value: expect.any(String) },
+    }),
+    expect.objectContaining({ projectId: "p" }),
+  );
+  expect(await call("read-asset", "pdf.worker.js")).toEqual({
+    bytes: new Uint8Array([1, 2, 3]),
+    mime: "text/javascript",
+  });
+  expect(read).toHaveBeenCalledWith(
+    "example.host",
+    "p",
+    "main",
+    "pdf.worker.js",
+  );
+  await expect(
+    call("action", { id: "save", projectId: "other" }),
+  ).rejects.toThrow();
+  await call("close");
+  await expect(call("action", { id: "save" })).rejects.toThrow("closed");
+  await expect(call("read-asset", "pdf.worker.js")).rejects.toThrow("closed");
+});
 it("binds sandbox documents to a declared panel lease and releases them when its plugin is disabled", async () => {
   let enabled = true,
     admitted = true;

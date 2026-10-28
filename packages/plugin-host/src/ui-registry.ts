@@ -423,6 +423,10 @@ export class UiRegistry {
         ? { commands: Object.freeze([...input.commands]) }
         : {}),
     };
+    if (contribution.slot === "pal.ui.workbench" && contribution.frontend)
+      throw new Error(
+        "Workbenches must render in the host; use hostRenderer instead of frontend",
+      );
     if (
       contribution.beforeComposerLayout !== undefined &&
       (contribution.beforeComposerLayout !== "floating" ||
@@ -496,21 +500,19 @@ export class UiRegistry {
     }
     if (contribution.viewLimits !== undefined) {
       if (
-        !(
-          contribution.frontend &&
-          ["pal.ui.workbench", "pal.ui.panel"].includes(contribution.slot)
-        ) &&
+        !(contribution.frontend && contribution.slot === "pal.ui.panel") &&
         !(
           contribution.hostRenderer &&
           [
             "pal.tool.result",
             "pal.conversation.before-composer",
             "pal.ui.panel",
+            "pal.ui.workbench",
           ].includes(contribution.slot)
         )
       )
         throw new Error(
-          "Extended view limits require a plugin frontend panel or workbench, or a trusted tool/inline renderer",
+          "Extended view limits require a frontend panel or a host renderer",
         );
       const limits = z
         .object({
@@ -538,20 +540,17 @@ export class UiRegistry {
       if (
         contribution.slot !== "pal.ui.panel" &&
         !(
-          contribution.frontend &&
-          ["pal.ui.workbench", "pal.ui.panel"].includes(contribution.slot)
-        ) &&
-        !(
           contribution.hostRenderer &&
           [
             "pal.tool.result",
             "pal.conversation.before-composer",
             "pal.ui.panel",
+            "pal.ui.workbench",
           ].includes(contribution.slot)
         )
       )
         throw new Error(
-          "Extended action limits require a panel, frontend workbench or trusted tool/inline renderer",
+          "Extended action limits require a panel or a host renderer",
         );
       const limits = z
         .object({
@@ -636,8 +635,11 @@ export class UiRegistry {
     } else if (contribution.workbench)
       throw new Error("Workbench metadata requires workbench slot");
     if (contribution.conversationView) {
-      if (contribution.slot !== "pal.ui.workbench" || !contribution.frontend)
-        throw new Error("Conversation view requires a workbench frontend");
+      if (
+        contribution.slot !== "pal.ui.workbench" ||
+        !contribution.hostRenderer
+      )
+        throw new Error("Conversation view requires a host-rendered workbench");
       if (!contribution.requiredPermissions.includes("pal.history.read"))
         throw new Error("Conversation view requires pal.history.read");
       const metadata = z
@@ -796,7 +798,7 @@ export class UiRegistry {
       if (
         !contribution.conversationView?.roleTasks ||
         contribution.conversationView.placement !== "workbench" ||
-        !contribution.frontend ||
+        !contribution.hostRenderer ||
         contribution.slot !== "pal.ui.workbench" ||
         !contribution.roleTasks ||
         typeof contribution.roleTasks.catalog !== "function" ||

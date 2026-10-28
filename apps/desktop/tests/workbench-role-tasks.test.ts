@@ -32,7 +32,7 @@ function fixture() {
   const contribution: PluginUiContribution = {
     id: request.id,
     slot: "pal.ui.workbench",
-    frontend: "home",
+    hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
       title: "Canvas",

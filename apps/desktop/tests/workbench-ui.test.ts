@@ -2,6 +2,46 @@ import { it, expect, vi } from "vitest";
 import type { PluginUiContribution } from "@anypal/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
+it("rejects independent frontend workbenches and admits a host renderer with document budgets", async () => {
+  const signal = new AbortController().signal;
+  const base: PluginUiContribution = {
+    id: "example.host.page",
+    slot: "pal.ui.workbench",
+    workbench: { title: "Host workbench" },
+    requiredPermissions: [],
+    render: async () => ({
+      title: "Page",
+      children: [],
+      data: "x".repeat(8000),
+    }),
+  };
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example.host",
+      { ...base, frontend: "page" },
+      signal,
+    ),
+  ).toThrow("Workbenches must render in the host");
+  const registry = new UiRegistry(() => true);
+  registry.register(
+    "example.host",
+    {
+      ...base,
+      hostRenderer: "page",
+      viewLimits: { maxChars: 5000000, maxValues: 30000 },
+      actionLimits: { maxValueChars: 32000000 },
+    },
+    signal,
+  );
+  expect(registry.list("project")[0]).toMatchObject({ hostRenderer: "page" });
+  await expect(
+    registry.request(
+      { id: base.id, projectId: "project", sessionId: "", locale: "en" },
+      { projectId: "project", sessionId: "", runId: "ui", signal },
+    ),
+  ).resolves.toMatchObject({ data: expect.any(String) });
+});
+
 it("discovers independent environment plugins without composer commands and dispatches each owner's actions", async () => {
   const registry = new UiRegistry(() => true);
   const signal = new AbortController().signal;
@@ -116,7 +156,7 @@ it.each(["draftStageAction", "draftReferencesAction"] as const)(
     const contribution: PluginUiContribution = {
       id: "example.canvas.workbench",
       slot: "pal.ui.workbench",
-      frontend: "graph",
+      hostRenderer: "graph",
       workbench: { title: "Canvas" },
       requiredPermissions: [
         "pal.history.read",
@@ -188,7 +228,7 @@ it("follow-up staging is explicit and requires native reference synchronization"
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
     slot: "pal.ui.workbench",
-    frontend: "graph",
+    hostRenderer: "graph",
     workbench: { title: "Canvas" },
     requiredPermissions: [
       "pal.history.read",
@@ -308,7 +348,7 @@ it("consumed graph references require the declared sync action, unique pinned id
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
     slot: "pal.ui.workbench",
-    frontend: "graph",
+    hostRenderer: "graph",
     workbench: { title: "Canvas" },
     requiredPermissions: [
       "pal.history.read",

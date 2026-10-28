@@ -1,5 +1,4 @@
 import { expect, test, vi } from "vitest";
-import { runInNewContext } from "node:vm";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},
@@ -8,7 +7,6 @@ vi.mock("electron", () => ({
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { composerWorkbenchCallSchema } from "../src/main/plugin-surfaces/composer-workbench-policy";
-import { composerWorkbenchBootstrap } from "../src/main/plugin-surfaces/composer-workbench-bootstrap";
 import { composerSlot } from "../src/renderer/src/features/plugin-ui/composer-slot";
 
 test("opaque workbench calls reject unknown methods, arbitrary scope and unbounded data", () => {
@@ -107,66 +105,6 @@ test("scaled native slots validate logical input bounds and physical frame conta
       700,
     ),
   ).toBeNull();
-});
-
-test("standalone frame bootstrap only accepts its parent token and correlates replies", async () => {
-  let listener: (event: { source: unknown; data: unknown }) => void = () => {};
-  const parent = { postMessage: vi.fn() },
-    window: Record<string, any> = {
-      addEventListener: (_: string, fn: typeof listener) => {
-        listener = fn;
-      },
-    };
-  runInNewContext(composerWorkbenchBootstrap, {
-    window,
-    parent,
-    Map,
-    Set,
-    Promise,
-    Error,
-    Object,
-    setTimeout,
-    clearTimeout,
-  });
-  expect(parent.postMessage).toHaveBeenCalledWith(
-    { type: "pal.workbench-ready" },
-    "*",
-  );
-  listener({
-    source: parent,
-    data: { type: "pal.workbench-init", token: "scoped" },
-  });
-  const promise = window.palPlugin.snapshot();
-  await vi.waitFor(() => expect(parent.postMessage).toHaveBeenCalledTimes(2));
-  const call = parent.postMessage.mock.calls.at(-1)![0];
-  expect(call).toMatchObject({
-    type: "pal.workbench-call",
-    token: "scoped",
-    call: { kind: "snapshot" },
-  });
-  listener({
-    source: {},
-    data: {
-      type: "pal.workbench-reply",
-      token: "scoped",
-      id: call.id,
-      value: "forged",
-    },
-  });
-  listener({
-    source: parent,
-    data: {
-      type: "pal.workbench-reply",
-      token: "scoped",
-      id: call.id,
-      value: "verified",
-    },
-  });
-  expect(await promise).toBe("verified");
-  expect(window).not.toHaveProperty("pal");
-  await expect(window.palPlugin.openFile("anything")).rejects.toThrow(
-    "not available",
-  );
 });
 
 test("frame dispatch derives its registered sender and rejects hidden/revoked/foreign surfaces", async () => {

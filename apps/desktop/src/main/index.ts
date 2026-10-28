@@ -1063,7 +1063,7 @@ app.whenReady().then(async () => {
     terminals.hasSessionBinding(sessionId),
   );
   registerTerminal(terminals);
-  registerDocumentProtocol(plugins, surfaces);
+  registerDocumentProtocol(plugins);
   webPages = registerWebPreview(surfaces, attachments);
   plugins.webPages = (owner, command, context) =>
     webPages.execute(owner, command, context);

@@ -41,6 +41,56 @@ it("compiles without running plugin top-level code", async () => {
   );
   await expect(buildPlugin(root)).resolves.toHaveProperty("output");
 });
+it("bundles nested styles and their assets into a host renderer instead of leaving relative CSS imports", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+  await writePluginPackage(root, manifest);
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  // Minimal package exports: the compiler inspects names without executing plugin code.
+  await mkdir(join(root, "node_modules/react"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/react/package.json"),
+    '{"name":"react","type":"module","main":"index.js"}',
+  );
+  await writeFile(
+    join(root, "node_modules/react/index.js"),
+    "export default {};",
+  );
+  await mkdir(join(root, "node_modules/@anypal/ui"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/@anypal/ui/package.json"),
+    '{"name":"@anypal/ui","type":"module","exports":{"./styles.css":"./styles.css"}}',
+  );
+  for (const name of ["index.js", "markdown.js", "tool-execution.js"])
+    await writeFile(
+      join(root, "node_modules/@anypal/ui", name),
+      "export const dummy = true;",
+    );
+  await writeFile(join(root, "node_modules/@anypal/ui/styles.css"), "");
+  await mkdir(join(root, "ui"));
+  await writeFile(
+    join(root, "ui/main.ts"),
+    'import css from "./main.css"; export default css;',
+  );
+  await writeFile(
+    join(root, "ui/main.css"),
+    '@import "./nested.css"; .host {color:red}',
+  );
+  await writeFile(
+    join(root, "ui/nested.css"),
+    '@font-face{font-family:Fixture;src:url("./fixture.woff2")} .nested{display:grid}',
+  );
+  await writeFile(join(root, "ui/fixture.woff2"), "FONT_BYTES");
+  await buildPlugin(root);
+  const module = await readFile(join(root, "dist/ui/main.js"), "utf8");
+  expect(module).toContain(".nested{display:grid}");
+  expect(module).toMatch(/data:font\/woff2[;,]/);
+  expect(module).not.toContain("@import");
+  expect(module).not.toContain("./fixture.woff2");
+});
 it("runs the compiler CLI through an npm workspace package link", async () => {
   await writeFile(
     join(root, "src/index.ts"),

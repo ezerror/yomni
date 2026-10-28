@@ -268,8 +268,6 @@ const api: DesktopApi = {
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
   surfaces: {
-    composerWorkbenchDocument: (id) =>
-      ipcRenderer.invoke("surfaces:composer-workbench-document", id),
     composerWorkbenchCall: (id, call) =>
       ipcRenderer.invoke("surfaces:composer-workbench-call", id, call),
     commitComposerDraft: (binding, started) =>

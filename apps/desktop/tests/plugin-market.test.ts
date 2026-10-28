@@ -22,6 +22,7 @@ import {
 } from "../src/main/plugins/plugin-market";
 import { NpmPluginCatalog } from "../src/main/plugins/packages/npm-catalog";
 import { fixtureRegistry, npmFixture } from "./fixtures/npm-market";
+import { offlineFixture } from "./fixtures/offline-package.mjs";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -64,6 +65,32 @@ async function setup(initial = [npmFixture()]) {
   };
   return { root, plugins, market, registry, select };
 }
+
+it("installs an active plugin's changed host renderer declaration stopped until a fresh enable review", async () => {
+  const f = await setup();
+  await f.market.confirmInstall((await f.select()).token);
+  await f.plugins.setEnabled("example.market", null, true);
+  expect(f.plugins.list("").plugins[0]?.state).toBe("active");
+  const next = await offlineFixture(
+    {
+      id: "example.market",
+      version: "2.0.0",
+      hostRenderers: { main: { root: "ui", entry: "main.js" } },
+    },
+    {
+      "dist/index.cjs": "exports.activate=async()=>({});",
+      "ui/main.js": "export default function Fixture(){return null}",
+    },
+  );
+  const archive = join(f.root, "changed-renderer.pal.tgz");
+  await writeFile(archive, next.bytes);
+  await expect(f.market.importFile(archive)).resolves.toBeUndefined();
+  expect(f.plugins.list("").plugins[0]).toMatchObject({
+    manifest: { version: "2.0.0" },
+    granted: false,
+    state: "inactive",
+  });
+}, 90_000);
 
 it("rejects retired source configuration and npm selector aliases", () => {
   const manifest = npmFixture().manifest;

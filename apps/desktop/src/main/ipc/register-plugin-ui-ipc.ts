@@ -12,7 +12,8 @@ import {
 import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
 import { slotRequestSchema } from "@anypal/plugin-host";
 import { randomUUID } from "node:crypto";
-import { BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, ipcMain, dialog } from "electron";
+import { writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { startRunSchema } from "./schemas";
 import type { SessionId } from "@anypal/contracts";
@@ -96,7 +97,7 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (
       descriptor?.slot !== "pal.ui.workbench" ||
-      !descriptor.frontend ||
+      !descriptor.hostRenderer ||
       descriptor.conversationView?.placement !== "workbench" ||
       !descriptor.conversationView.roleTasks
     )
@@ -471,6 +472,7 @@ export function registerPluginUiIpc(
       !descriptor ||
       ![
         "pal.ui.panel",
+        "pal.ui.workbench",
         "pal.tool.result",
         "pal.tool.approval",
         "pal.conversation.before-composer",
@@ -518,7 +520,7 @@ export function registerPluginUiIpc(
       const conversationView =
         contribution?.slot === "pal.ui.workbench" &&
         !!contribution.conversationView &&
-        !!contribution.frontend;
+        !!contribution.hostRenderer;
       if (
         (!configuration &&
           !projectPanel &&
@@ -583,7 +585,7 @@ export function registerPluginUiIpc(
       contribution.conversationView
     ) {
       if (
-        !contribution.frontend ||
+        !contribution.hostRenderer ||
         request.tool ||
         request.toolCallId ||
         request.approvalId
@@ -770,7 +772,11 @@ export function registerPluginUiIpc(
     const descriptor = plugins
       .uiList(projectId, request.sessionId)
       .find((item) => item.id === request.id);
-    if (descriptor?.slot !== "pal.ui.panel" || !descriptor.hostRenderer)
+    if (
+      !descriptor ||
+      !["pal.ui.panel", "pal.ui.workbench"].includes(descriptor.slot) ||
+      !descriptor.hostRenderer
+    )
       throw new Error("Host panel unavailable");
     if (request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
@@ -877,7 +883,13 @@ export function registerPluginUiIpc(
         throw error;
       }
     }
-    return { token, projectId, workspacePath, view };
+    return {
+      token,
+      slot: descriptor.slot === "pal.ui.workbench" ? "workbench" : "panel",
+      projectId,
+      workspacePath,
+      view,
+    };
   });
   const callHostPanel = async (
     event: Electron.IpcMainInvokeEvent,
@@ -897,6 +909,9 @@ export function registerPluginUiIpc(
           "web-capture",
           "settings-open",
           "snapshot",
+          "action",
+          "read-asset",
+          "save-file",
           "pal.command.execute",
           "pal.command.isAvailable",
           "providers",
@@ -1000,6 +1015,50 @@ export function registerPluginUiIpc(
     }
     if (operation === "snapshot")
       return plugins.uiRequest(panel.request, context);
+    if (operation === "action") {
+      const action = requestSchema.shape.action.unwrap().parse(input);
+      return plugins.uiRequest(
+        {
+          ...panel.request,
+          action: {
+            id: action.id,
+            ...(action.value === undefined ? {} : { value: action.value }),
+          },
+        },
+        context,
+      );
+    }
+    if (operation === "read-asset") {
+      const path = z.string().min(1).max(1024).parse(input);
+      const asset = await plugins.hostRendererAsset(
+        panel.owner,
+        panel.projectId,
+        descriptor.hostRenderer,
+        path,
+      );
+      return { bytes: asset.body, mime: asset.mime };
+    }
+    if (operation === "save-file") {
+      const file = z
+        .object({
+          name: z
+            .string()
+            .min(1)
+            .max(255)
+            .regex(/^[^/\\]+$/u),
+          bytes: z.instanceof(Uint8Array),
+        })
+        .strict()
+        .parse(input);
+      const parent = BrowserWindow.fromWebContents(event.sender)!;
+      const result = await dialog.showSaveDialog(parent, {
+        defaultPath: file.name,
+      });
+      if (result.canceled || !result.filePath) return false;
+      panel.controller.signal.throwIfAborted();
+      await writeFile(result.filePath, file.bytes);
+      return true;
+    }
     if (operation.startsWith("web-")) {
       if (!descriptor.nativeCapabilities?.includes("web-preview") || !webPages)
         throw new Error("Native page capability unavailable");

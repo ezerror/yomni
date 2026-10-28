@@ -58,7 +58,7 @@ function setup() {
   const descriptor = {
     id: request.id,
     slot: "pal.ui.workbench",
-    frontend: "home",
+    hostRenderer: "home",
     conversationView: { placement: "workbench", roleTasks: true },
   };
   registerPluginUiIpc(

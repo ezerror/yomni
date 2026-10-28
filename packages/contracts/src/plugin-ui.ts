@@ -1,5 +1,26 @@
 import type { PluginPermission, ToolContext } from "./plugins";
 
+/** Direct host React workbench. All calls remain bound to its admitted contribution. */
+export type PluginHostWorkbenchApi = Pick<
+  import("./plugin-surface").PluginFrontendApi,
+  | "ready"
+  | "snapshot"
+  | "action"
+  | "onChanged"
+  | "onThemeChanged"
+  | "openSettings"
+> & {
+  readAsset(path: string): Promise<{ bytes: Uint8Array; mime: string }>;
+  saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean>;
+};
+
+export interface PluginHostWorkbenchProps {
+  api: PluginHostWorkbenchApi;
+  snapshot: import("./plugin-surface").PluginSurfaceSnapshot;
+  active: boolean;
+  overlayRoot?: HTMLElement | undefined;
+}
+
 /** Explicit opt-in ceiling; individual contributions keep smaller defaults. */
 export const PLUGIN_UI_MAX_EXPLICIT_CHARS = 32 * 1024 * 1024;
 /** An action string is JSON-escaped again inside its transport envelope. */
@@ -221,11 +242,11 @@ export interface PluginUiDescriptor {
     readonly maxValueChars: number;
     readonly timeoutMs?: number | undefined;
   };
-  /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
+  /** Opt-in data bounds for frontend panels and host-rendered contributions. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareCommand?: string };
-  /** Full application workbench; its frontend owns optional sidebar and main content. */
+  /** Full application workbench, rendered directly in the host. Custom UI uses hostRenderer. */
   workbench?: {
     title: string;
     icon?:
@@ -239,7 +260,7 @@ export interface PluginUiDescriptor {
     order?: number;
     locales?: import("./localization").MetadataLocales;
   };
-  /** Opt-in alternate view of the current native conversation. Workbench frontend only.
+  /** Opt-in alternate view of the current native conversation. Host workbench only.
    * The host owns the view switch and passes the same project/session identity. */
   conversationView?: {
     title: string;
@@ -285,9 +306,9 @@ export interface PluginUiDescriptor {
     };
     locales?: import("./localization").MetadataLocales;
   };
-  /** Key from manifest.frontends. Omit for portable declarative components. */
+  /** Key from manifest.frontends. Unavailable for pal.ui.workbench. */
   frontend?: string;
-  /** Named host React module. Available only to trusted bundled plugins. */
+  /** Named host React module, admitted through the ordinary plugin review flow. */
   hostRenderer?: string;
   /** Opt-in to rendering this provider's resource as a message attachment. */
   messagePresentation?: boolean;

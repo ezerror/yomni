@@ -170,19 +170,6 @@ export class SurfaceService {
         entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
     } else entry.view.webContents.send("pal.frontend.changed");
   }
-  composerWorkbenchAssets(parent: BrowserWindow, id: string) {
-    const entry = this.composerWorkbench(parent, id);
-    const descriptor = this.plugins
-      .uiList(entry.projectId, entry.request.sessionId)
-      .find(
-        (item) => item.id === entry.request.id && item.owner === entry.owner,
-      )!;
-    return this.plugins.frontend(
-      entry.owner,
-      entry.projectId,
-      descriptor.frontend!,
-    );
-  }
   private composerWorkbench(parent: BrowserWindow, id: string): Surface {
     const entry = this.owned(parent, id);
     const descriptor = this.plugins
@@ -1297,6 +1284,10 @@ export class SurfaceService {
               request.sessionId,
             )
             .find((item) => item.id === request.id)?.slot;
+    if (slot === "pal.ui.workbench")
+      throw new Error(
+        "Workbenches render directly in the host; frontend surfaces are unsupported",
+      );
     const bucket = (value: string | undefined) =>
       value === "pal.ui.panel"
         ? "panel"
@@ -1490,11 +1481,6 @@ export class SurfaceService {
               panelGroup: id,
               workspacePath,
             }
-          : {}),
-        ...(!settings &&
-        "conversationView" in descriptor &&
-        descriptor.conversationView?.nativeComposer
-          ? { composerFrame: true }
           : {}),
         persistentSession:
           "persistentSession" in descriptor &&

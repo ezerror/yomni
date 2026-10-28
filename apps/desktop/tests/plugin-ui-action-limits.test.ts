@@ -103,7 +103,7 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   const contribution = {
     id: "example.graph.workbench",
     slot: "pal.ui.workbench" as const,
-    frontend: "graph",
+    hostRenderer: "graph",
     workbench: { title: "Graph" },
     conversationView: metadata,
     requiredPermissions: ["pal.history.read" as const],
@@ -115,14 +115,14 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   expect(listed.conversationView?.locales?.["zh-CN"]?.title).toBe("图");
   listed.conversationView!.title = "Mutated";
   expect(registry.list("project")[0]!.conversationView?.title).toBe("Graph");
-  const { frontend: _frontend, ...withoutFrontend } = contribution;
+  const { hostRenderer: _hostRenderer, ...withoutFrontend } = contribution;
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
       withoutFrontend,
       context.signal,
     ),
-  ).toThrow("workbench frontend");
+  ).toThrow("host-rendered workbench");
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
@@ -144,7 +144,7 @@ test("action transport accepts bounded documents, but only the registered owner 
   const contribution = {
     id: "example.editor.workbench",
     slot: "pal.ui.workbench" as const,
-    frontend: "editor",
+    hostRenderer: "editor",
     workbench: { title: "Editor" },
     requiredPermissions: [],
     actions: ["save"],
@@ -201,7 +201,7 @@ test("dense data views use immutable opt-in budgets without widening default con
   const contribution = {
     id: "example.graph.workbench",
     slot: "pal.ui.workbench" as const,
-    frontend: "graph",
+    hostRenderer: "graph",
     workbench: { title: "Graph" },
     requiredPermissions: [],
     render: async () => ({ title: "Graph", data, children: [] }),
@@ -325,7 +325,7 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
         {
           id: "example.editor.workbench",
           slot: "pal.ui.workbench",
-          frontend: "editor",
+          hostRenderer: "editor",
           workbench: { title: "Editor" },
           requiredPermissions: [],
           actionLimits,

@@ -251,6 +251,7 @@ export interface DesktopApi {
     ): Promise<unknown>;
     hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
       token: string;
+      slot: string;
       projectId: string;
       workspacePath?: string;
       view: import("./plugin-ui").PluginUiView;
@@ -272,6 +273,9 @@ export interface DesktopApi {
         | "web-capture"
         | "settings-open"
         | "snapshot"
+        | "action"
+        | "read-asset"
+        | "save-file"
         | "pal.command.isAvailable"
         | "providers",
       input?: unknown,

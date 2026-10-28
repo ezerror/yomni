@@ -222,7 +222,8 @@ export interface PluginFrontendContext {
 export interface PluginSurfaceBounds {
   themePluginId?: string | undefined;
   components?:
-    import("./plugins").PluginThemeDefinition["components"] | undefined;
+    | import("./plugins").PluginThemeDefinition["components"]
+    | undefined;
   mode?: "light" | "dark" | undefined;
   accent?: string | undefined;
   colors?:
@@ -258,7 +259,6 @@ export interface PluginResizeGuideBounds {
 export interface PluginSurfaceApi {
   switchPanel(id: string, request: PluginUiRequest): Promise<string>;
   suspendPanel(id: string): Promise<void>;
-  composerWorkbenchDocument(id: string): Promise<string>;
   composerWorkbenchCall(
     id: string,
     call: ComposerWorkbenchCall,
@@ -335,7 +335,8 @@ export interface PluginSurfaceApi {
   onClosed(listener: (id: string) => void): () => void;
   mount(
     request:
-      PluginUiRequest | import("./plugin-settings").PluginSettingsRequest,
+      | PluginUiRequest
+      | import("./plugin-settings").PluginSettingsRequest,
   ): Promise<string>;
   layout(id: string, bounds: PluginSurfaceBounds): Promise<void>;
   updateStage(id: string, state: ConversationStageState): Promise<void>;

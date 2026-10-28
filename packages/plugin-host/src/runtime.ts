@@ -1,7 +1,11 @@
 import { isHostNamespace } from "./host-namespace";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
-import type { PluginManifest, PluginModule, ToolContext } from "@anypal/contracts";
+import type {
+  PluginManifest,
+  PluginModule,
+  ToolContext,
+} from "@anypal/contracts";
 import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
@@ -362,7 +366,9 @@ export class PluginRuntime {
     id: string,
     entry: PluginRuntimeEntry,
   ): {
-    services?: Readonly<Record<string, import("@anypal/contracts").ServiceHandle>>;
+    services?: Readonly<
+      Record<string, import("@anypal/contracts").ServiceHandle>
+    >;
   } {
     const handles = this.services.handles(
       id,
@@ -1197,7 +1203,10 @@ export class PluginRuntime {
           if (
             (!nativePreparation &&
               ((!ui.frontend &&
-                !(ui.hostRenderer && ui.slot === "pal.ui.panel")) ||
+                !(
+                  ui.hostRenderer &&
+                  ["pal.ui.panel", "pal.ui.workbench"].includes(ui.slot)
+                )) ||
                 !["pal.ui.panel", "pal.ui.workbench"].includes(ui.slot))) ||
             ui.act ||
             ui.actions?.length ||
@@ -1236,6 +1245,7 @@ export class PluginRuntime {
             !entry.source.readFrontend ||
             ![
               "pal.ui.panel",
+              "pal.ui.workbench",
               "pal.tool.result",
               "pal.tool.approval",
               "pal.conversation.before-composer",
