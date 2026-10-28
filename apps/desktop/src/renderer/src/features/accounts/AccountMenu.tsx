@@ -306,7 +306,7 @@ export function AccountMenu({
         className="account-menu"
         onOpenChange={(open) => { if (open) setMenuRevision((current) => current + 1); }}
         label={label("账户菜单", "Account menu")}
-        popupPlacement="right-end"
+        popupPlacement={expanded ? "above-start" : "right-end"}
         triggerContent={
           <>
             <UserAvatar user={user} />
