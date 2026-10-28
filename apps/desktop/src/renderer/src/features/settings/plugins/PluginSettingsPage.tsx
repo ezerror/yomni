@@ -261,7 +261,6 @@ function InstalledPluginsPage({
     <SettingsPage
       className="extension-manager"
       title={i18n.language.startsWith("zh") ? "已安装" : "Installed"}
-      description={t("extensions.subtitle")}
     >
       {actionsHost &&
         !detail &&
@@ -643,15 +642,6 @@ function InstalledPluginsPage({
           ]}
           onValueChange={(value) => setScope(value as typeof scope)}
         />
-        <span>
-          {scope === "global"
-            ? i18n.language.startsWith("zh")
-              ? "单独设置过的工作区不受影响"
-              : "Workspace overrides are preserved"
-            : i18n.language.startsWith("zh")
-              ? "未单独设置的插件沿用全局设置"
-              : "Plugins without overrides use global settings"}
-        </span>
       </div>
       {detail ? (
         <PluginDetail

@@ -147,7 +147,6 @@ export function PluginDetail({
       {item.issues.length > 0 && (
         <DialogNotice tone="error">{item.issues.join("; ")}</DialogNotice>
       )}
-      {!skill && <p className="extension-footnote">{t("plugins.warning")}</p>}
     </div>
   );
 }

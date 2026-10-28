@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "@anypal/ui/icons";
+import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, Trash2 } from "@anypal/ui/icons";
 import { Button, DialogNotice, Icon, ExtensionDetailHeader, Switch, type Locale } from "@anypal/ui";
 import PluginTrustSample, { roomPlugin, type TrustPlugin } from "./PluginTrustSample";
 
@@ -28,6 +28,5 @@ export default function PluginDetailSample({ locale, item = example, onBack }: {
     <section><h2>SKILL <small>1</small></h2><details className="sample-plugin-tool"><summary><FileText size={19} /><span><strong>{t("网页摘要", "Page summary")}</strong><small>browser-summary</small></span></summary><p>{t("整理页面内容并生成摘要。", "Summarize the content of a page.")}</p></details></section>
     <section><h2>TOOL <small>{tools.length}</small></h2>{tools.length ? tools.map((tool) => <details className="sample-plugin-tool" key={tool.id}><summary><Globe size={19} /><span><strong>{tool.title}</strong><small>{tool.id}</small></span></summary><p>{tool.description}</p><pre>{JSON.stringify(tool.schema, null, 2)}</pre></details>) : <p className="sample-plugin-detail-empty">{t("未声明工具。", "No tools declared.")}</p>}</section>
     <section><h2>{t("信息", "Information")}</h2><dl className="sample-plugin-detail-metadata"><dt>ID</dt><dd>{item.id}</dd><dt>{t("作者", "Author")}</dt><dd>{item.author ?? "—"}</dd><dt>{t("版本", "Version")}</dt><dd>{item.version ?? "0.1.0"}</dd><dt>{t("来源", "Source")}</dt><dd>{item.origin ?? t("内置", "Built in")}</dd><dt>{t("权限", "Permissions")}</dt><dd>{item.permissions?.join(", ") || "—"}</dd></dl></section>
-    <p className="sample-plugin-detail-footnote"><ShieldCheck size={14} />{t("仅启用你信任的插件。", "Enable only extensions you trust.")}</p>
   </div><PluginTrustSample locale={locale} plugin={item.id === "lukas-room" ? roomPlugin : plugin} open={trust} onOpenChange={setTrust} onConfirm={() => { setEnabled(true); setTrust(false); }} /></div>;
 }

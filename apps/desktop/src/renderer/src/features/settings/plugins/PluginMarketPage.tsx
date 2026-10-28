@@ -341,15 +341,6 @@ export function PluginMarketPage({
             ? "插件市场"
             : "Plugin market"
       }
-      description={
-        updates
-          ? zh
-            ? "检查插件新版本，查看已准备好的更新。"
-            : "Check for new versions and prepared updates."
-          : zh
-            ? "按需添加能力，让工作台保持轻巧。"
-            : "Add the capabilities you need."
-      }
       actions={
         !selected ? (
           <div className="market-header-actions">
@@ -661,11 +652,6 @@ export function PluginMarketPage({
           <p>
             {selected.manifest.permissions.join(" · ") ||
               (zh ? "无额外权限" : "No additional permissions")}
-          </p>
-          <p className="extension-footnote">
-            {zh
-              ? "下载安装不会执行插件。启用时需确认信任；后端插件是可信 Node 代码，并非系统沙箱。更新和回退前请先在所有项目中停用插件。"
-              : "Installation does not execute code. Enable only trusted plugins. Disable in all scopes before updating or rolling back."}
           </p>
           {history.length > 0 && (
             <>
