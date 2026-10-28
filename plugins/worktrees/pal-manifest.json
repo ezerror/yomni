@@ -391,6 +391,51 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.worktrees.project.load",
+          "title": "读取项目工作区",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.app-workspaces.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.worktrees.project.select",
+          "title": "选择项目工作区",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.process.spawn",
+            "pal.storage.read",
+            "pal.app-workspaces.read",
+            "pal.storage.write",
+            "pal.app-workspaces.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 250
+              },
+              "ref": {
+                "type": "string",
+                "maxLength": 250
+              }
+            },
+            "additionalProperties": false
+          }
         }
       ],
       "ui": [
@@ -457,6 +502,37 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.worktrees.project-entry",
+          "target": {
+            "slot": "pal.project-actions.workspace",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "project-entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": [
+            "pal.worktrees.project.load",
+            "pal.worktrees.project.select"
+          ]
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "pal.plugin.slots": 1
+  },
+  "hostRenderers": {
+    "project-entry": {
+      "root": "dist/ui",
+      "entry": "project-entry.js"
     }
   }
 }

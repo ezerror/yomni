@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { activate, type ProjectState } from "../src/index";
+import type { PluginContext } from "@anypal/plugin-sdk";
+
+test("header snapshots return while Git is deferred, and refresh does not duplicate a running job", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "pal-actions-background-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const signal = new AbortController().signal;
+  const tasks: ((signal: AbortSignal) => Promise<void>)[] = [];
+  const calls: string[] = [];
+  let args: string[] = [];
+  const host = {
+    pluginId: "pal.project-actions",
+    signal,
+    storagePath: directory,
+    runBackground: (
+      _context: unknown,
+      task: (signal: AbortSignal) => Promise<void>,
+    ) => tasks.push(task),
+    command: () => ({
+      execute: async (id: string, input: unknown) => {
+        calls.push(id);
+        if (id.endsWith("start")) {
+          args = (input as { args: string[] }).args;
+          return { processId: "one" };
+        }
+        if (id.endsWith("release")) return {};
+        const command = args[2];
+        const stdout =
+          command === "symbolic-ref"
+            ? "main\n"
+            : command === "for-each-ref"
+              ? "main\n"
+              : command === "rev-parse"
+                ? "HEAD\n"
+                : "";
+        return {
+          status: "exited",
+          nextCursor: 1,
+          chunks: [{ stream: "stdout", data: stdout }],
+          hasMore: false,
+          exit: { code: 0 },
+        };
+      },
+    }),
+  } as unknown as PluginContext;
+  const plugin = await activate(host);
+  const header = plugin!.ui![0]!;
+  const context = {
+    projectId: "p",
+    sessionId: "s",
+    workspacePath: directory,
+    runId: "ui",
+    signal,
+  };
+  const request = { id: header.id, sessionId: "s", locale: "zh-CN" };
+  const view = await header.render(request, context);
+  assert.equal((view.data as ProjectState).job, undefined);
+  assert.equal(tasks.length, 0);
+  await header.act!({ id: "refresh" }, context, request);
+  assert.equal(
+    ((await header.render(request, context)).data as ProjectState).job?.state,
+    "running",
+  );
+  assert.equal(calls.length, 0);
+  await header.act!({ id: "refresh" }, context, request);
+  assert.equal(tasks.length, 1);
+  await assert.rejects(
+    header.act!({ id: "push" }, context, request),
+    /正在执行/,
+  );
+  await tasks[0](signal);
+  const next = (await header.render(request, context)).data as ProjectState;
+  assert.equal(next.git.branch, "main");
+  assert.equal(next.job?.state, "done");
+  assert.equal(tasks.length, 1);
+  assert.equal(
+    calls.filter((id) => id.endsWith("start")).length,
+    calls.filter((id) => id.endsWith("release")).length,
+  );
+});

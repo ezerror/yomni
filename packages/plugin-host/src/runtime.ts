@@ -1249,6 +1249,7 @@ export class PluginRuntime {
               "pal.tool.result",
               "pal.tool.approval",
               "pal.conversation.before-composer",
+              "pal.conversation.header",
             ].includes(ui.slot))
         )
           throw new Error(

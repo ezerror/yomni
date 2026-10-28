@@ -30,6 +30,7 @@ profiles:
       pal.git: { enabled: true }
       pal.hooks: { enabled: true }
       pal.worktrees: { enabled: true }
+      pal.project-actions: { enabled: true }
       pal.notifications: { enabled: true }
       pal.voice-input: { enabled: true }
       pal.imagegen: { enabled: true }

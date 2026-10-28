@@ -4,6 +4,8 @@ import { withCommands } from "./adapters/host";
 import { ReviewCommands, type ReviewInput } from "./commands/review";
 import { WorkspaceChangeReview } from "./run-changes";
 import { registerReviewPanel } from "./ui";
+import { withCommands as executeWithCommands } from "./adapters/host";
+import { repository } from "./git-backend";
 export const activate: PluginModule["activate"] = async (host) => {
   const changes = new WorkspaceChangeReview(host.storagePath);
   const commands = new ReviewCommands(changes);
@@ -13,6 +15,38 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...definition,
         visibility: definition.visibility as "public" | "private",
         run: async (input, execution) => {
+          if (definition.id === "pal.git.project.load")
+            return executeWithCommands(execution.command, async () => {
+              const root = await repository(execution.context).catch(
+                (error) => {
+                  if (/not a git repository/i.test(String(error)))
+                    return undefined;
+                  throw error;
+                },
+              );
+              if (!root)
+                return { repository: false, added: 0, removed: 0, files: 0 };
+              const current = await changes.current(
+                execution.context,
+                { kind: "uncommitted" },
+                root,
+              );
+              return {
+                repository: true,
+                added: current.added,
+                removed: current.removed,
+                files: current.files.length,
+              };
+            });
+          if (definition.id === "pal.git.project.open") {
+            if (!host.panels) throw new Error("Review navigation unavailable");
+            await host.panels.open(
+              "pal.git.panel",
+              undefined,
+              execution.context,
+            );
+            return { opened: true };
+          }
           if (definition.id === "pal.git.review.preview")
             return commands.preview(input as ReviewInput, execution);
           if (definition.id === "pal.git.review.open") {
@@ -32,6 +66,8 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       });
     }
+    for (const contribution of manifest.declarations.consumes.slots)
+      pal.slots.contribute(contribution);
     registerReviewPanel(pal, commands, changes);
   });
   return {

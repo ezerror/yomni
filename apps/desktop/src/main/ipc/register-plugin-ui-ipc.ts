@@ -476,6 +476,7 @@ export function registerPluginUiIpc(
         "pal.tool.result",
         "pal.tool.approval",
         "pal.conversation.before-composer",
+        "pal.conversation.header",
       ].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
@@ -774,7 +775,9 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
-      !["pal.ui.panel", "pal.ui.workbench"].includes(descriptor.slot) ||
+      !["pal.ui.panel", "pal.ui.workbench", "pal.conversation.header"].includes(
+        descriptor.slot,
+      ) ||
       !descriptor.hostRenderer
     )
       throw new Error("Host panel unavailable");

@@ -196,7 +196,9 @@ it("publishes no declared commands when another contribution is undeclared", asy
 });
 it("activates declared commands, executes them and revokes them on disable", async () => {
   let active = false;
-  const execute = vi.fn(() => { active = !active; });
+  const execute = vi.fn(() => {
+    active = !active;
+  });
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -267,6 +269,7 @@ it.each([false, true])(
       manifest: {
         ...manifest,
         extensions: declared ? ["pal.conversation.header"] : ["pal.ui.panel"],
+        hostRenderers: { entry: { root: "ui", entry: "entry.js" } },
         declarations: {
           provides: { ui: [{ id, slot: "pal.conversation.header" }] },
         },
@@ -277,11 +280,16 @@ it.each([false, true])(
             {
               id,
               slot: "pal.conversation.header",
+              hostRenderer: "entry",
               requiredPermissions: [],
               render,
             },
           ],
         }),
+      }),
+      readFrontend: async () => ({
+        mime: "text/javascript",
+        body: new Uint8Array(),
       }),
     });
     const request = () =>

@@ -1,5 +1,25 @@
 import type { PluginPermission, ToolContext } from "./plugins";
 
+/** Plugin-owned header entry. The host supplies a location, authority and lifetime,
+ * never a button or popup. This API is also available to trusted panel renderers. */
+export interface PluginHostEntryProps {
+  api: Pick<
+    import("./plugin-surface").PluginFrontendApi,
+    | "ready"
+    | "snapshot"
+    | "action"
+    | "onChanged"
+    | "onThemeChanged"
+    | "slots"
+    | "command"
+    | "toast"
+    | "dialog"
+  >;
+  snapshot: import("./plugin-surface").PluginSurfaceSnapshot;
+  active: boolean;
+  overlayRoot?: HTMLElement | undefined;
+}
+
 /** Direct host React workbench. All calls remain bound to its admitted contribution. */
 export type PluginHostWorkbenchApi = Pick<
   import("./plugin-surface").PluginFrontendApi,

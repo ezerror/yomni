@@ -1,9 +1,10 @@
 "use client";
-import { useUiMotion } from "./provider.js";
+import { useUi, useUiMotion } from "./provider.js";
 import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useCallback,
   useState,
   type ReactNode,
 } from "react";
@@ -22,6 +23,8 @@ export interface PopoverMorphProps {
   placement?: "above-start" | "above-center" | "above-end" | "right-end";
   /** Recalculate after an anchor moves without changing size. */
   repositionKey?: unknown;
+  /** Other plugin-owned portals that belong to this popup's interaction tree. */
+  interactionBoundary?: HTMLElement | undefined;
 }
 
 /** A portal that grows from its trigger or a pointer position. */
@@ -34,28 +37,27 @@ export function PopoverMorph({
   align = "end",
   placement,
   repositionKey,
+  interactionBoundary,
 }: PopoverMorphProps) {
+  const { portal } = useUi();
   const panel = useRef<HTMLDivElement>(null);
-  // Stay in the same theme/ShadowRoot, but escape paint containment and clipping.
-  // A fixed descendant of a contained dock otherwise receives its viewport offset twice.
-  useLayoutEffect(() => {
-    const element = panel.current;
-    if (open && element && !element.matches(":popover-open"))
-      element.showPopover();
-  }, [open]);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const attach = useCallback(
+    (node: HTMLDivElement | null) => {
+      panel.current = node;
+      setElement(node);
+      // AnimatePresence can mount after the parent's layout effect.
+      if (open && node && !node.matches(":popover-open")) node.showPopover();
+    },
+    [open],
+  );
   const [measured, setMeasured] = useState<{
     left: number;
     top: number;
   } | null>(null);
   useLayoutEffect(() => {
-    if (
-      !open ||
-      !placement ||
-      !(anchor instanceof HTMLElement) ||
-      !panel.current
-    )
-      return;
-    const popup = panel.current;
+    if (!open || !(anchor instanceof HTMLElement) || !element) return;
+    const popup = element;
     const position = () => {
       const bounds = anchor.getBoundingClientRect();
       const rightSide = placement === "right-end";
@@ -63,7 +65,7 @@ export function PopoverMorph({
         ? bounds.right + 6 + popup.offsetWidth <= window.innerWidth - 8
           ? bounds.right + 6
           : bounds.left - popup.offsetWidth - 6
-        : placement === "above-end"
+        : placement === "above-end" || (!placement && align === "end")
           ? bounds.right - popup.offsetWidth
           : placement === "above-center"
             ? bounds.left + bounds.width / 2 - popup.offsetWidth / 2
@@ -74,11 +76,17 @@ export function PopoverMorph({
       );
       const preferred = rightSide
         ? bounds.bottom - popup.offsetHeight
-        : bounds.top - popup.offsetHeight - 6;
+        : !placement
+          ? bounds.bottom + 6
+          : bounds.top - popup.offsetHeight - 6;
       const top = Math.max(
         8,
         Math.min(
-          rightSide || preferred >= 8 ? preferred : bounds.bottom + 6,
+          !placement && preferred + popup.offsetHeight > window.innerHeight - 8
+            ? bounds.top - popup.offsetHeight - 6
+            : rightSide || preferred >= 8
+              ? preferred
+              : bounds.bottom + 6,
           window.innerHeight - popup.offsetHeight - 8,
         ),
       );
@@ -99,13 +107,14 @@ export function PopoverMorph({
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [open, anchor, placement, repositionKey]);
+  }, [open, anchor, placement, align, repositionKey, element]);
   const { reduced, duration, offset, intensity } = useUiMotion();
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
       const path = event.composedPath();
       if (
+        !(interactionBoundary && path.includes(interactionBoundary)) &&
         !path.includes(panel.current as EventTarget) &&
         !(anchor instanceof HTMLElement && path.includes(anchor)) &&
         !panel.current?.contains(event.target as Node) &&
@@ -116,6 +125,13 @@ export function PopoverMorph({
         onOpenChange(false);
     };
     const escape = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        interactionBoundary?.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="menu"]',
+        )
+      )
+        return;
       if (event.key === "Escape") onOpenChange(false);
     };
     window.addEventListener("pointerdown", close);
@@ -124,7 +140,7 @@ export function PopoverMorph({
       window.removeEventListener("pointerdown", close);
       window.removeEventListener("keydown", escape);
     };
-  }, [anchor, onOpenChange, open]);
+  }, [anchor, onOpenChange, open, interactionBoundary]);
   if (typeof document === "undefined") return null;
   const bounds =
     anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
@@ -132,18 +148,19 @@ export function PopoverMorph({
   const x =
     (align === "start" ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
   const y = bounds ? bounds.bottom + 6 : (pointer?.y ?? 0);
-  const left = placement
+  const left = measured
     ? (measured?.left ?? bounds?.left ?? 8)
     : Math.max(8, Math.min(x, window.innerWidth - 260));
-  const top = placement
+  const top = measured
     ? (measured?.top ?? bounds?.top ?? 8)
     : Math.max(8, Math.min(y, window.innerHeight - 320));
   const portalHost =
     anchor instanceof HTMLElement
       ? (anchor.closest('[role="dialog"], [role="alertdialog"]') ??
+        portal ??
         anchor.closest(".mu-scope") ??
         document.body)
-      : (document.querySelector(".mu-scope") ?? document.body);
+      : (portal ?? document.querySelector(".mu-scope") ?? document.body);
   const opensLeft =
     placement === "right-end" &&
     measured != null &&
@@ -165,7 +182,7 @@ export function PopoverMorph({
     <AnimatePresence>
       {open && (
         <motion.div
-          ref={panel}
+          ref={attach}
           popover="manual"
           className={`mu-popover-morph ${className ?? ""}`}
           style={{

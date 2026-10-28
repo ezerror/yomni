@@ -630,7 +630,11 @@ function HostPanelInstance({
       ref={attach}
       data-host-plugin-panel={entry.key}
       style={{
-        height: snapshot.slot === "message" ? "auto" : "100%",
+        height:
+          snapshot.slot === "message" ||
+          snapshot.slot === "pal.conversation.header"
+            ? "auto"
+            : "100%",
         position: "relative",
         display: visible ? "block" : "none",
       }}

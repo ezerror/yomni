@@ -423,6 +423,11 @@ export class UiRegistry {
         ? { commands: Object.freeze([...input.commands]) }
         : {}),
     };
+    if (
+      contribution.slot === "pal.conversation.header" &&
+      (!contribution.hostRenderer || contribution.frontend)
+    )
+      throw new Error("Header entries must own their UI; use hostRenderer");
     if (contribution.slot === "pal.ui.workbench" && contribution.frontend)
       throw new Error(
         "Workbenches must render in the host; use hostRenderer instead of frontend",
@@ -506,6 +511,7 @@ export class UiRegistry {
           [
             "pal.tool.result",
             "pal.conversation.before-composer",
+            "pal.conversation.header",
             "pal.ui.panel",
             "pal.ui.workbench",
           ].includes(contribution.slot)
@@ -544,6 +550,7 @@ export class UiRegistry {
           [
             "pal.tool.result",
             "pal.conversation.before-composer",
+            "pal.conversation.header",
             "pal.ui.panel",
             "pal.ui.workbench",
           ].includes(contribution.slot)
