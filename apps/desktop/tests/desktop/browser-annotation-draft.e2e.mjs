@@ -279,6 +279,9 @@ try {
   });
   const pointerCheck = await app.evaluate(async ({ webContents }, id) => {
     const wc = webContents.fromId(id);
+    const cursor = await wc.executeJavaScript(
+      "getComputedStyle(document.getElementById('target')).cursor",
+    );
     const frame = () =>
       wc.executeJavaScript(
         "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
@@ -299,12 +302,14 @@ try {
     await frame();
     const returned = (await wc.capturePage()).toBitmap();
     return {
+      nativeCursor: cursor.startsWith('url("data:image/svg+xml,'),
       highlighted: !initial.equals(hovered),
       cleared: initial.equals(left),
       restored: !initial.equals(returned),
     };
   }, guestId);
   assert.deepEqual(pointerCheck, {
+    nativeCursor: true,
     highlighted: true,
     cleared: true,
     restored: true,

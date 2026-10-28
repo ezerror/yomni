@@ -97,33 +97,28 @@ export function installBrowserAnnotations(): void {
       .box{position:fixed;box-sizing:border-box;border:2px solid #0069fb;background:rgba(0,105,251,.03);box-shadow:inset 0 0 0 1px #ffffff47;pointer-events:none}
       .region{border-style:dashed}
       .pin{all:initial;position:fixed;width:26px;height:26px;transform:translate(0,-100%);cursor:pointer;pointer-events:auto;color:white;display:grid;place-items:center;font:700 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-      .pin svg,.cursor svg{position:absolute;inset:0;width:26px;height:26px}
+      .pin svg{position:absolute;inset:0;width:26px;height:26px}
       .pin span{position:relative;pointer-events:none}
       .pin:hover{scale:1.08;transform-origin:bottom left}
       .pin:focus-visible{outline:2px solid #0069fb;outline-offset:2px}
-      .cursor{position:fixed;width:26px;height:26px;transform:translate(0,-100%);pointer-events:none}
     `;
     const bubble =
       '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 .825a12.175 12.175 0 0 1 0 24.35H3a2.175 2.175 0 0 1-2.175-2.175V13A12.175 12.175 0 0 1 13 .825Z" fill="#339cff" stroke="white" stroke-width="1.65"/></svg>';
     const highlight = document.createElement("div");
     highlight.className = "box";
     highlight.hidden = !bounds;
-    const cursor = document.createElement("div");
-    cursor.className = "cursor";
-    cursor.innerHTML = bubble;
-    cursor.hidden = true;
     const pins = document.createElement("div");
-    shadow.append(style, highlight, pins, cursor);
+    shadow.append(style, highlight, pins);
     document.documentElement.append(root);
     const cursorStyle = document.createElement("style");
-    cursorStyle.textContent = "html,body,body *{cursor:none!important}";
+    // A native cursor stays attached to the OS pointer across the guest boundary.
+    // A DOM cursor can be stranded when a host overlay receives the next event.
+    const cursorSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><path d="M13 .825a12.175 12.175 0 0 1 0 24.35H3a2.175 2.175 0 0 1-2.175-2.175V13A12.175 12.175 0 0 1 13 .825Z" fill="#339cff" stroke="white" stroke-width="1.65"/></svg>`;
+    cursorStyle.textContent = `html,body,body *{cursor:url("data:image/svg+xml,${encodeURIComponent(cursorSvg)}") 1 25,crosshair!important}`;
     const updateCursorMode = () => {
       if (selecting && !pending && !suspended)
         document.documentElement.append(cursorStyle);
-      else {
-        cursorStyle.remove();
-        cursor.hidden = true;
-      }
+      else cursorStyle.remove();
     };
     const lookup = (selector?: string): Element | undefined => {
       if (!selector) return;
@@ -261,7 +256,6 @@ export function installBrowserAnnotations(): void {
       return element && element !== root ? element : undefined;
     };
     const leave = () => {
-      cursor.hidden = true;
       origin = undefined;
       if (!pending) {
         bounds = undefined;
@@ -282,9 +276,6 @@ export function installBrowserAnnotations(): void {
         return;
       }
       stop(event);
-      cursor.hidden = false;
-      cursor.style.left = `${event.clientX}px`;
-      cursor.style.top = `${event.clientY}px`;
       const x = Math.max(0, Math.min(innerWidth, event.clientX));
       const y = Math.max(0, Math.min(innerHeight, event.clientY));
       region =
