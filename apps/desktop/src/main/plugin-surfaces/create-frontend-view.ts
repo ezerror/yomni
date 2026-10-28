@@ -66,7 +66,16 @@ export async function createFrontendView(
     callback(false),
   );
   partition.setPermissionCheckHandler(() => false);
-  partition.on("will-download", (event) => event.preventDefault());
+  if (!existingState)
+    partition.on("will-download", (event, item, contents) => {
+      // Plugin-generated blobs can be saved through Electron's normal save dialog.
+      // Remote or other-origin downloads remain outside the frontend contract.
+      if (
+        !item.getURL().startsWith(`blob:${origin}/`) ||
+        !contents.getURL().startsWith(`${origin}/`)
+      )
+        event.preventDefault();
+    });
   // 前端只读自己的静态资源；即便启用了 network.fetch，前端也不能绕过后端权限直接联网。
   partition.webRequest.onBeforeRequest((details, callback) => {
     try {
