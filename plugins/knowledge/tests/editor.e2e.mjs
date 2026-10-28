@@ -28,6 +28,15 @@ const saved = () =>
 try {
   await page.getByRole("row", { name: "写作体验.md", exact: true }).dblclick();
   await expect(editor).toBeVisible();
+  await expect(page.getByLabel("标题", { exact: true })).toHaveValue("写作体验");
+  await page.getByLabel("标题", { exact: true }).fill("写作体验 v1.2");
+  await saved();
+  assert.equal((await state()).selected.title, "写作体验 v1.2.md");
+  await page.reload();
+  await page.getByRole("row", { name: "写作体验 v1.2.md", exact: true }).dblclick();
+  await expect(page.getByLabel("标题", { exact: true })).toHaveValue("写作体验 v1.2");
+  await page.getByLabel("标题", { exact: true }).fill("写作体验");
+  await saved();
   await page.getByRole("button", { name: "文档目录", exact: true }).click();
   if (!(await page.getByRole("navigation", { name: "文档目录" }).isVisible()))
     await page.getByRole("button", { name: "文档目录", exact: true }).click();

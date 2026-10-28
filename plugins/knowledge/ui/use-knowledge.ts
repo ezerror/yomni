@@ -5,6 +5,7 @@ import type { WorkbenchView } from "../src/view.ts";
 import type { KnowledgeDocument } from "../src/store.ts";
 import { BLOCK_FORMAT_VERSION, validateBlocks } from "../src/blocks.ts";
 import type { ImportedText } from "./import-document.ts";
+import { documentTitle, documentFilename } from "./document-title.ts";
 
 export type Draft = Pick<
   KnowledgeDocument,
@@ -12,7 +13,7 @@ export type Draft = Pick<
 >;
 const asDraft = (document: KnowledgeDocument): Draft => ({
   id: document.id,
-  title: document.title,
+  title: documentTitle(document.title),
   content: document.content,
   version: document.version,
   ...(document.blocks
@@ -168,7 +169,13 @@ export function useKnowledge(pal: WorkbenchApi) {
     setSaving(true);
     const operation = (async () => {
       try {
-        const next = await act("save", JSON.stringify(current));
+        const next = await act(
+          "save",
+          JSON.stringify({
+            ...current,
+            title: documentFilename(current.title, server.title),
+          }),
+        );
         const document = (next.view.data as WorkbenchView).selected,
           latest = draftRef.current;
         if (document?.id === current.id && latest?.id === current.id)
@@ -502,9 +509,7 @@ export function useKnowledge(pal: WorkbenchApi) {
       const current = draftRef.current;
       if (!current) return;
       const name =
-        current.title
-          .replace(/\.[^.]+$/u, "")
-          .replace(/[<>:"/\\|?*\x00-\x1f]/gu, "_") || "文档";
+        current.title.replace(/[<>:"/\\|?*\x00-\x1f]/gu, "_") || "文档";
       let source =
         format === "json" ? JSON.stringify(current, null, 2) : current.content;
       const images = [
@@ -594,6 +599,10 @@ export function useKnowledge(pal: WorkbenchApi) {
     snapshot,
     data,
     draft,
+    titleLimit:
+      160 -
+      ((selected?.title.length ?? 0) -
+        (selected ? documentTitle(selected.title).length : 0)),
     dirty,
     revision,
     editorReady,

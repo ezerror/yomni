@@ -947,8 +947,9 @@ export function App({
                           label="标题"
                           hideLabel
                           className="knowledge-title"
+                          placeholder="未命名文档"
                           value={c.draft!.title}
-                          maxLength={160}
+                          maxLength={c.titleLimit}
                           onChange={(title) =>
                             c.updateDraft({ ...c.draft!, title })
                           }

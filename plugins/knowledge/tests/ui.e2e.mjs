@@ -290,7 +290,7 @@ try {
     .first()
     .click();
   await expect(page.getByLabel("标题", { exact: true })).toHaveValue(
-    "共享规范.md",
+    "共享规范",
   );
   await expect(
     page.getByRole("tab", { name: "共享", exact: true }),
