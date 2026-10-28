@@ -10,12 +10,6 @@
   margin: 0;
   font-weight: 600;
 }
-.storage-settings-heading p,
-.storage-settings-note {
-  color: var(--mu-muted);
-  font-size: 12px;
-  margin: 4px 0 0;
-}
 .storage-settings-total {
   display: flex;
   align-items: center;

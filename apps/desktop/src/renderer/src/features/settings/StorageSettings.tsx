@@ -94,14 +94,7 @@ export function StorageSettings() {
     <SettingsPage title={zh ? "存储空间" : "Storage"}>
       <div className="storage-settings">
         <div className="storage-settings-heading">
-          <div>
-            <h2>{zh ? "此设备" : "This device"}</h2>
-            <p>
-              {zh
-                ? "查看当前资料目录的存储占用。"
-                : "View storage used by this profile."}
-            </p>
-          </div>
+          <h2>{zh ? "此设备" : "This device"}</h2>
         </div>
         <div className="storage-settings-total">
           <strong>
@@ -150,13 +143,6 @@ export function StorageSettings() {
               color: colors[category],
             }))}
           />
-        )}
-        {usage && (
-          <p className="storage-settings-note">
-            {zh
-              ? "统计当前资料目录内的文件大小，不包含远程项目和符号链接。"
-              : "File sizes in this profile; remote projects and symbolic links are excluded."}
-          </p>
         )}
       </div>
     </SettingsPage>
