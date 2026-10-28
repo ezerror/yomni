@@ -35,11 +35,17 @@ const capture = async (name) => {
 };
 try {
   await expect(page.getByRole("tree", { name: "知识库目录" })).toBeVisible();
-  await expect(page.locator(".mu-library-folder")).toHaveCount(3);
-  await expect(page.locator(".mu-library-document-row")).toHaveCount(3);
+  await expect(
+    page.locator(".mu-library-file-entry[data-kind=folder]"),
+  ).toHaveCount(3);
+  await expect(
+    page.locator(".mu-library-file-entry[data-kind=document]"),
+  ).toHaveCount(3);
   const columns = await page.evaluate(() => {
-    const h = document.querySelector(".mu-library-document-heading").children;
-    const r = document.querySelector(".mu-library-document-row").children;
+    const h = document.querySelector(".mu-library-file-heading").children;
+    const r = document.querySelector(
+      ".mu-library-file-entry[data-kind=document]",
+    ).children;
     return Array.from(h)
       .slice(0, 4)
       .map((item, index) =>
@@ -62,10 +68,14 @@ try {
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("treeitem", { name: /第一周/ })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mu-library-folder")).toHaveCount(2);
+  await expect(
+    page.locator(".mu-library-file-entry[data-kind=folder]"),
+  ).toHaveCount(2);
   await capture("nested-folder");
   await page.getByRole("treeitem", { name: /品牌与设计/ }).click();
-  const first = page.locator(".mu-library-document-name button").first();
+  const first = page
+    .locator(".mu-library-file-entry[data-kind=document]")
+    .first();
   await first.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".bn-editor[contenteditable=true]")).toBeVisible();
@@ -79,7 +89,7 @@ try {
   await capture("preview");
   await page.getByRole("button", { name: "返回文件", exact: true }).click();
   await page
-    .locator(".mu-library-document-row")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
   await expect(

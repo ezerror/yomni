@@ -5,7 +5,7 @@ import { descendants, folderPath } from "../src/tree.ts";
 import type { KnowledgeController } from "./use-knowledge.ts";
 
 export interface FileOperation {
-  kind: "library" | "folder" | "document";
+  kind: "library" | "folder" | "document" | "selection";
   action: "create" | "rename" | "delete" | "move" | "copy";
   id?: string | undefined;
   name?: string | undefined;
@@ -13,8 +13,18 @@ export interface FileOperation {
   parentId?: string | undefined;
   version?: number | undefined;
   area?: LibraryArea | undefined;
+  items?: {
+    id: string;
+    kind: "folder" | "document";
+    version?: number | undefined;
+  }[];
 }
-const kindNames = { library: "知识库", folder: "文件夹", document: "文档" };
+const kindNames = {
+  library: "知识库",
+  folder: "文件夹",
+  document: "文档",
+  selection: "所选项目",
+};
 const actionNames = {
   create: "新建",
   rename: "重命名",
@@ -44,75 +54,113 @@ export function FileDialog({
   }, [operation]);
   const data = c.data,
     target = data?.libraries.find((item) => item.id === libraryId);
-  const excluded =
+  const folderIds =
     operation?.kind === "folder" && operation.id
-      ? descendants(target?.folders ?? [], operation.id)
-      : new Set<string>();
+      ? [operation.id]
+      : (operation?.items ?? [])
+          .filter((item) => item.kind === "folder")
+          .map((item) => item.id);
+  const excluded = new Set(
+    folderIds.flatMap((id) => [...descendants(target?.folders ?? [], id)]),
+  );
   const moving = operation?.action === "move" || operation?.action === "copy",
     deleting = operation?.action === "delete";
   const submit = async () => {
     if (!operation) return;
     const op = operation;
-    const ok = await c.run(async () => {
-      if (op.kind === "library") {
-        await c.act(
-          op.action === "create"
-            ? "createLibrary"
-            : op.action === "rename"
-              ? "renameLibrary"
-              : "deleteLibrary",
-          op.action === "delete"
-            ? op.id
-            : JSON.stringify({
-                ...(op.id ? { id: op.id } : {}),
-                name,
-                area: op.area ?? data?.area ?? "project",
-              }),
-        );
-      } else {
-        if (op.libraryId && op.libraryId !== c.data?.libraryId)
-          await c.act("selectLibrary", op.libraryId);
-        if (op.kind === "folder") {
+    const ok = await c.run(
+      async () => {
+        if (op.kind === "selection") {
+          if (op.libraryId && op.libraryId !== c.data?.libraryId)
+            await c.act("selectLibrary", op.libraryId);
+          for (const item of op.items ?? []) {
+            if (item.kind === "folder") {
+              await c.act(
+                op.action === "delete" ? "deleteFolder" : "moveFolder",
+                op.action === "delete"
+                  ? item.id
+                  : JSON.stringify({ id: item.id, parentId: folderId }),
+              );
+            } else {
+              await c.act(
+                op.action === "delete"
+                  ? "delete"
+                  : op.action === "copy"
+                    ? "copyDocument"
+                    : "moveDocument",
+                JSON.stringify({
+                  id: item.id,
+                  version: item.version,
+                  libraryId,
+                  folderId,
+                }),
+              );
+            }
+          }
+        } else if (op.kind === "library") {
           await c.act(
             op.action === "create"
-              ? "createFolder"
+              ? "createLibrary"
               : op.action === "rename"
-                ? "renameFolder"
-                : op.action === "move"
-                  ? "moveFolder"
-                  : "deleteFolder",
+                ? "renameLibrary"
+                : "deleteLibrary",
             op.action === "delete"
               ? op.id
               : JSON.stringify({
-                  id: op.id,
+                  ...(op.id ? { id: op.id } : {}),
                   name,
-                  parentId: moving
-                    ? folderId
-                    : (op.parentId ?? data?.folderId ?? ""),
+                  area: op.area ?? data?.area ?? "project",
                 }),
           );
-        } else if (op.action === "create") {
-          if (op.parentId !== undefined) await c.act("openFolder", op.parentId);
-          await c.act("create");
-        } else
-          await c.act(
-            op.action === "rename"
-              ? "renameDocument"
-              : moving
-                ? op.action === "copy"
-                  ? "copyDocument"
-                  : "moveDocument"
-                : "delete",
-            JSON.stringify({
-              id: op.id,
-              version: op.version,
-              title: name,
-              libraryId,
-              folderId,
-            }),
-          );
-      }
-    }, "操作未完成，请刷新目录后重试。");
+        } else {
+          if (op.libraryId && op.libraryId !== c.data?.libraryId)
+            await c.act("selectLibrary", op.libraryId);
+          if (op.kind === "folder") {
+            await c.act(
+              op.action === "create"
+                ? "createFolder"
+                : op.action === "rename"
+                  ? "renameFolder"
+                  : op.action === "move"
+                    ? "moveFolder"
+                    : "deleteFolder",
+              op.action === "delete"
+                ? op.id
+                : JSON.stringify({
+                    id: op.id,
+                    name,
+                    parentId: moving
+                      ? folderId
+                      : (op.parentId ?? data?.folderId ?? ""),
+                  }),
+            );
+          } else if (op.action === "create") {
+            if (op.parentId !== undefined)
+              await c.act("openFolder", op.parentId);
+            await c.act("create");
+          } else
+            await c.act(
+              op.action === "rename"
+                ? "renameDocument"
+                : moving
+                  ? op.action === "copy"
+                    ? "copyDocument"
+                    : "moveDocument"
+                  : "delete",
+              JSON.stringify({
+                id: op.id,
+                version: op.version,
+                title: name,
+                libraryId,
+                folderId,
+              }),
+            );
+        }
+      },
+      operation.kind === "selection"
+        ? "部分项目可能已处理。请检查目录中的结果，再重试剩余项目。"
+        : "操作未完成，请刷新目录后重试。",
+    );
     if (ok) {
       onComplete(op);
       onClose();
@@ -168,7 +216,8 @@ export function FileDialog({
         <p className="knowledge-delete-name">{operation?.name}</p>
       ) : moving ? (
         <div className="knowledge-move-fields">
-          {operation?.kind === "document" && (
+          {(operation?.kind === "document" ||
+            (operation?.kind === "selection" && !folderIds.length)) && (
             <Select
               label="目标知识库"
               value={libraryId}

@@ -17,6 +17,24 @@ export interface LibraryFolderCardProps extends Omit<ButtonProps, "children"> {
   countLabel?: string;
   selected?: boolean;
 }
+/** Shared folder artwork; usable by selectable file browsers without nested buttons. */
+export function LibraryFolderArt({ count = 0 }: { count?: number }) {
+  return (
+    <span className="mu-library-folder-art" aria-hidden="true">
+      <span className="mu-library-folder-back" />
+      {count > 0 && (
+        <>
+          <span className="mu-library-folder-paper mu-library-folder-paper-back" />
+          <span className="mu-library-folder-paper mu-library-folder-paper-front">
+            <span />
+          </span>
+        </>
+      )}
+      <span className="mu-library-folder-face" />
+      <span className="mu-library-folder-shine" />
+    </span>
+  );
+}
 export function LibraryFolderCard({
   name,
   count,
@@ -32,19 +50,7 @@ export function LibraryFolderCard({
       className={cx("mu-library-folder", className)}
       aria-pressed={selected}
     >
-      <span className="mu-library-folder-art" aria-hidden="true">
-        <span className="mu-library-folder-back" />
-        {count > 0 && (
-          <>
-            <span className="mu-library-folder-paper mu-library-folder-paper-back" />
-            <span className="mu-library-folder-paper mu-library-folder-paper-front">
-              <span />
-            </span>
-          </>
-        )}
-        <span className="mu-library-folder-face" />
-        <span className="mu-library-folder-shine" />
-      </span>
+      <LibraryFolderArt count={count} />
       <span className="mu-library-folder-name">{name}</span>
       <span className="mu-library-folder-count">{countLabel}</span>
     </Button>

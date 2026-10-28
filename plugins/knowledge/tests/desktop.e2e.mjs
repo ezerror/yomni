@@ -61,7 +61,7 @@ try {
   await h.open();
   await expect(workbench).toBeVisible();
   const deltas = await h.evaluate(
-    "(() => { const a=document.querySelector('.mu-library-document-heading').children,b=document.querySelector('.mu-library-document-row').children;return Array.from(a).slice(0,4).map((e,i)=>Math.abs(e.getBoundingClientRect().left-b[i].getBoundingClientRect().left)); })()",
+    "(() => { const a=document.querySelector('.mu-library-file-heading').children,b=document.querySelector('.mu-library-file-entry[data-kind=document]').children;return Array.from(a).slice(0,4).map((e,i)=>Math.abs(e.getBoundingClientRect().left-b[i].getBoundingClientRect().left)); })()",
   );
   assert(deltas.every((delta) => delta <= 1));
   await h.openTree("品牌与设计");
@@ -75,7 +75,9 @@ try {
   await h.openTree("入职指南");
   await expect
     .poll(() =>
-      h.evaluate("document.querySelectorAll('.mu-library-folder').length"),
+      h.evaluate(
+        "document.querySelectorAll('.mu-library-file-entry[data-kind=folder]').length",
+      ),
     )
     .toBe(2);
   await h.capture("nested-tree");
@@ -83,12 +85,12 @@ try {
   await expect
     .poll(() =>
       h.evaluate(
-        "!!document.querySelector('.mu-library-document-name button:not(:disabled)')",
+        "!!document.querySelector('.mu-library-file-entry[data-kind=document]:not([aria-disabled=true])')",
       ),
     )
     .toBe(true);
   await h.evaluate(
-    "document.querySelector('.mu-library-document-name button').click()",
+    "document.querySelector('.mu-library-file-entry[data-kind=document]').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
   );
   await expect
     .poll(() =>
@@ -153,7 +155,7 @@ try {
     (doc) => doc.title === "原件.txt",
   );
   await h.evaluate(
-    "Array.from(document.querySelectorAll('.mu-library-document-name button')).find(e=>e.textContent.trim()==='原件.txt').click()",
+    "Array.from(document.querySelectorAll('.mu-library-file-entry[data-kind=document]')).find(e=>e.getAttribute('aria-label')==='原件.txt').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
   );
   await expect
     .poll(() =>
@@ -210,13 +212,11 @@ try {
   });
   const xref = pdf.length;
   pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  await page
-    .getByLabel("上传文件", { exact: true })
-    .setInputFiles({
-      name: "宿主PDF.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(pdf),
-    });
+  await page.getByLabel("上传文件", { exact: true }).setInputFiles({
+    name: "宿主PDF.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(pdf),
+  });
   await expect
     .poll(
       async () =>
@@ -225,9 +225,9 @@ try {
     )
     .toBe(true);
   await page
-    .locator(".mu-library-document-name button")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .filter({ hasText: "宿主PDF.pdf" })
-    .click();
+    .dblclick();
   await expect
     .poll(async () => (await h.state()).selected?.content)
     .toContain("ContextHostPDF");

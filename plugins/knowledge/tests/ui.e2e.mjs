@@ -20,7 +20,7 @@ const saved = () =>
   });
 const browserDocument = (name) =>
   page
-    .locator(".mu-library-document-name button")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .filter({ hasText: name })
     .first();
 try {
@@ -86,7 +86,7 @@ try {
   await saved();
   await page.getByRole("button", { name: "返回文件", exact: true }).click();
   await page.reload();
-  await browserDocument("项目验收.md").click();
+  await browserDocument("项目验收.md").dblclick();
   await expect(page.getByLabel("来源网址")).toHaveValue(
     "https://example.com/release",
   );
@@ -95,10 +95,8 @@ try {
   );
 
   await page.getByRole("button", { name: "返回文件", exact: true }).click();
-  await page
-    .getByRole("button", { name: "新建文件夹", exact: true })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "新建", exact: true }).click();
+  await page.getByRole("menuitem", { name: "新建文件夹", exact: true }).click();
   await page.getByLabel("文件夹名称", { exact: true }).fill("入职指南");
   await page.getByLabel("文件夹名称", { exact: true }).press("Enter");
   await expect(
@@ -106,13 +104,11 @@ try {
   ).toBeHidden();
   const folder = (await state()).folders[0];
   await page
-    .locator(".knowledge-folder-grid .mu-library-folder")
+    .locator(".mu-library-file-entry[data-kind=folder]")
     .first()
-    .click();
-  await page
-    .getByRole("button", { name: "新建文件夹", exact: true })
-    .first()
-    .click();
+    .dblclick();
+  await page.getByRole("button", { name: "新建", exact: true }).click();
+  await page.getByRole("menuitem", { name: "新建文件夹", exact: true }).click();
   await page.getByLabel("文件夹名称", { exact: true }).fill("第一周");
   await page.getByLabel("文件夹名称", { exact: true }).press("Enter");
   await expect(
@@ -123,19 +119,17 @@ try {
     folder.id,
   );
   await page
-    .locator(".knowledge-folder-grid .mu-library-folder")
+    .locator(".mu-library-file-entry[data-kind=folder]")
     .first()
-    .click();
+    .dblclick();
   await expect(
     page.getByRole("button", { name: "上传", exact: true }),
   ).toBeEnabled();
-  await page
-    .getByLabel("上传文件", { exact: true })
-    .setInputFiles({
-      name: "欢迎.md",
-      mimeType: "text/markdown",
-      buffer: Buffer.from("# 欢迎\n\n新同事资料，暗号是青檐。"),
-    });
+  await page.getByLabel("上传文件", { exact: true }).setInputFiles({
+    name: "欢迎.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("# 欢迎\n\n新同事资料，暗号是青檐。"),
+  });
   await expect(browserDocument("欢迎.md")).toBeVisible();
   assert.equal(
     (await state()).documents.find((doc) => doc.title === "欢迎.md").folderId,
@@ -143,7 +137,7 @@ try {
   );
   await page.getByRole("treeitem", { name: /项目资料/ }).click();
   await page
-    .locator(".mu-library-document-row")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "移动到…", exact: true }).click();
@@ -153,11 +147,13 @@ try {
     .getByRole("dialog", { name: "移动文档" })
     .getByRole("button", { name: "移动", exact: true })
     .click();
-  await expect(page.locator(".mu-library-document-row")).toHaveCount(0);
+  await expect(
+    page.locator(".mu-library-file-entry[data-kind=document]"),
+  ).toHaveCount(0);
   await page.getByRole("treeitem", { name: /入职指南/ }).click();
   await expect(browserDocument("项目验收.md")).toBeVisible();
   await page
-    .locator(".mu-library-document-row")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
@@ -211,7 +207,7 @@ try {
     },
   );
   await page
-    .locator(".mu-library-document-row")
+    .locator(".mu-library-file-entry[data-kind=document]")
     .first()
     .dispatchEvent("dragstart", { dataTransfer: drag });
   await page
@@ -249,7 +245,7 @@ try {
     .dispatchEvent("drop", { dataTransfer: files });
   await expect(browserDocument("拖放资料.txt")).toBeVisible();
   await files.dispose();
-  await browserDocument("拖放资料.txt").click();
+  await browserDocument("拖放资料.txt").dblclick();
   await docMenu("预览原文件");
   await expect(
     page.getByRole("dialog", { name: "原文件文字预览", exact: true }),
@@ -308,7 +304,9 @@ try {
     .getByRole("dialog", { name: "删除文档", exact: true })
     .getByRole("button", { name: "删除", exact: true })
     .click();
-  await expect(page.locator(".mu-library-document-row")).toHaveCount(0);
+  await expect(
+    page.locator(".mu-library-file-entry[data-kind=document]"),
+  ).toHaveCount(0);
   await actMenu("删除知识库");
   await page
     .getByRole("dialog", { name: "删除知识库", exact: true })

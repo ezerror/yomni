@@ -8,11 +8,12 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  LibraryFolderCard,
-  LibraryDocumentList,
+  LibraryFileBrowser,
   LibraryTree,
   Dialog,
   type LibraryTreeNode,
+  type LibraryFileItem,
+  type LibraryFileView,
   type MenuItem,
 } from "@anypal/ui";
 import {
@@ -52,7 +53,8 @@ type DragItem = {
   kind: "folder" | "document";
   id: string;
   libraryId: string;
-  version?: number;
+  version?: number | undefined;
+  items?: DragItem[];
 };
 const sizeLabel = (bytes: number) =>
   bytes < 1024
@@ -75,6 +77,16 @@ export function App({
   const [settings, setSettings] = useState(false),
     [previewOpen, setPreviewOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [fileView, setFileView] = useState<LibraryFileView>(() => {
+    try {
+      return localStorage.getItem("pal.knowledge.file-view") === "grid"
+        ? "grid"
+        : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const [selection, setSelection] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<"name" | "updated" | "size">("updated"),
     [descending, setDescending] = useState(true);
@@ -104,6 +116,7 @@ export function App({
         ]),
     );
     setPreviewOpen(false);
+    setSelection(new Set());
   }, [data?.libraryId, data?.folderId]);
   const browsing = () => {
     setMode("browse");
@@ -296,7 +309,18 @@ export function App({
       return children.length ? [{ ...node, children }] : [];
     });
   const startDrag = (item: DragItem, event: DragEvent) => {
-    event.dataTransfer.setData(dragType, JSON.stringify(item));
+    const items = selection.has(item.id)
+      ? files
+          .filter((file) => selection.has(file.id))
+          .map((file) => ({
+            kind: file.kind,
+            id: file.id,
+            libraryId: item.libraryId,
+            version: data?.documents.find((doc) => doc.id === file.id)?.version,
+          }))
+      : [item];
+    if (!selection.has(item.id)) setSelection(new Set([item.id]));
+    event.dataTransfer.setData(dragType, JSON.stringify({ ...item, items }));
     event.dataTransfer.effectAllowed = "move";
   };
   const acceptDrop = (event: DragEvent) => {
@@ -334,31 +358,45 @@ export function App({
     } catch {
       return;
     }
-    if (item.kind === "folder" && item.libraryId !== libraryId) {
+    const items = item.items?.length ? item.items : [item];
+    if (
+      items.some(
+        (entry) => entry.kind === "folder" && entry.libraryId !== libraryId,
+      )
+    ) {
       c.setNotice("文件夹可以在同一知识库内移动；跨库整理可移动或复制文档。");
       return;
     }
     const ok = await c.run(async () => {
-      if (item.libraryId !== data?.libraryId)
-        await c.act("selectLibrary", item.libraryId);
-      await c.act(
-        item.kind === "folder" ? "moveFolder" : "moveDocument",
-        JSON.stringify({
-          id: item.id,
-          version: item.version,
-          parentId: folderId,
-          folderId,
-          libraryId,
-        }),
-      );
-      if (data?.libraryId && data.libraryId !== item.libraryId)
-        await c.act("selectLibrary", data.libraryId);
-    }, "无法移动，请检查目标目录是否存在同名内容。");
-    if (ok) browsing();
+      for (const item of items) {
+        if (item.libraryId !== data?.libraryId)
+          await c.act("selectLibrary", item.libraryId);
+        await c.act(
+          item.kind === "folder" ? "moveFolder" : "moveDocument",
+          JSON.stringify({
+            id: item.id,
+            version: item.version,
+            parentId: folderId,
+            folderId,
+            libraryId,
+          }),
+        );
+        if (data?.libraryId && data.libraryId !== item.libraryId)
+          await c.act("selectLibrary", data.libraryId);
+      }
+    }, "移动未全部完成，请检查目标目录是否存在同名内容，再重试剩余项目。");
+    if (ok) {
+      setSelection(new Set());
+      browsing();
+    }
   };
-  const displayedFolders = (data?.folders ?? []).filter(
-    (item) => item.parentId === data?.folderId,
-  );
+  const displayedFolders = (data?.folders ?? [])
+    .filter((item) => item.parentId === data?.folderId)
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, "zh-CN") *
+        (sortBy === "name" && descending ? -1 : 1),
+    );
   const displayedDocuments = (data?.documents ?? [])
     .filter((doc) => (doc.folderId ?? "") === (data?.folderId ?? ""))
     .sort(
@@ -369,6 +407,49 @@ export function App({
             ? a.size - b.size
             : a.updatedAt.localeCompare(b.updatedAt)) * (descending ? -1 : 1),
     );
+  const files: LibraryFileItem[] = [
+    ...displayedFolders.map((folder) => ({
+      id: folder.id,
+      kind: "folder" as const,
+      name: folder.name,
+      count: library?.folderCounts[folder.id] ?? 0,
+    })),
+    ...displayedDocuments.map((doc) => ({
+      id: doc.id,
+      kind: "document" as const,
+      name: doc.title,
+      updated: new Date(doc.updatedAt).toLocaleDateString("zh-CN"),
+      source: doc.source,
+      size: sizeLabel(doc.size),
+      status: (
+        {
+          pending: "等待索引",
+          indexing: "索引中",
+          failed: "索引失败",
+        } as Record<string, string>
+      )[data?.vector.documentStatus[doc.id] ?? ""],
+    })),
+  ];
+  const selectedFiles = files.filter((file) => selection.has(file.id));
+  const selectionOperation = (action: "move" | "copy" | "delete") =>
+    setOperation({
+      kind: "selection",
+      action,
+      libraryId: data?.libraryId,
+      name: selectedFiles.map((file) => file.name).join("、"),
+      items: selectedFiles.map((file) => ({
+        id: file.id,
+        kind: file.kind,
+        version: data?.documents.find((doc) => doc.id === file.id)?.version,
+      })),
+    });
+  const search = () => {
+    if (!c.query.trim()) return;
+    setMode("search");
+    void c.run(async () => {
+      await c.act("search", c.query);
+    }, "搜索失败，请稍后重试。");
+  };
   const editing =
     mode === "editor" &&
     data?.selected &&
@@ -424,41 +505,28 @@ export function App({
                 </Button>
               </Tooltip>
             </header>
-            <form
-              className="knowledge-nav-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (c.query.trim()) {
-                  setTreeQuery("");
-                  setMode("search");
-                  void c.run(async () => {
-                    await c.act("search", c.query);
-                  }, "搜索失败，请稍后重试。");
-                }
-              }}
-            >
+            <div className="knowledge-nav-search">
               <Input
-                label="搜索知识库"
+                label="筛选目录"
                 disabled={c.working}
                 hideLabel
-                leftIcon={<Search size={16} />}
-                value={c.query}
-                onChange={(value) => {
-                  c.setQuery(value);
-                  setTreeQuery(value);
-                }}
-                placeholder="搜索…"
+                leftIcon={<Search size={15} />}
+                value={treeQuery}
+                onChange={setTreeQuery}
+                placeholder="查找知识库或文件夹"
               />
-              <Button
-                className="knowledge-search-submit"
-                type="submit"
-                variant="quiet"
-                size="small"
-                aria-label="搜索"
-              >
-                搜索
-              </Button>
-            </form>
+              {treeQuery && (
+                <Button
+                  className="knowledge-search-submit"
+                  variant="quiet"
+                  size="icon"
+                  aria-label="清除目录筛选"
+                  onClick={() => setTreeQuery("")}
+                >
+                  <X size={12} />
+                </Button>
+              )}
+            </div>
             <Tabs
               variant="segment"
               tone="neutral"
@@ -530,11 +598,13 @@ export function App({
                   if (loc) void drop(event, loc.libraryId, loc.folderId);
                 }}
               />
-              {!nodes.length && (
+              {!filterTree(nodes).length && (
                 <p className="knowledge-nav-empty">
-                  {data?.area === "shared"
-                    ? "还没有共享知识库"
-                    : "当前项目还没有知识库"}
+                  {treeQuery
+                    ? "没有匹配的目录"
+                    : data?.area === "shared"
+                      ? "还没有共享知识库"
+                      : "当前项目还没有知识库"}
                 </p>
               )}
             </div>
@@ -570,12 +640,18 @@ export function App({
             <div className="knowledge-breadcrumb">
               {library ? (
                 <>
+                  <Button
+                    variant="quiet"
+                    size="small"
+                    onClick={() => void selectLibrary(library.id)}
+                  >
+                    {library.name}
+                  </Button>
                   <Menu
                     label="切换知识库"
                     className="knowledge-library-switch"
                     triggerContent={
                       <>
-                        {library.name}
                         <ChevronDown size={13} />
                       </>
                     }
@@ -606,15 +682,69 @@ export function App({
                 </span>
               )}
             </div>
+            <form
+              className="knowledge-content-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                search();
+              }}
+            >
+              <Input
+                label="搜索知识库"
+                hideLabel
+                leftIcon={<Search size={14} />}
+                value={c.query}
+                onChange={c.setQuery}
+                placeholder="搜索项目和共享资料"
+                disabled={c.working}
+              />
+              <Tooltip content="搜索资料">
+                <Button
+                  type="submit"
+                  variant="quiet"
+                  size="icon"
+                  aria-label="搜索"
+                  disabled={c.working || !c.query.trim()}
+                >
+                  <Search size={14} />
+                </Button>
+              </Tooltip>
+            </form>
             <div className="knowledge-header-actions">
-              <Button
-                variant="quiet"
-                size="small"
-                disabled={!library || c.working}
-                onClick={() => makeFolder()}
-              >
-                <Plus size={15} /> 新建文件夹
-              </Button>
+              {library && (
+                <Menu
+                  className="knowledge-new-menu"
+                  label="新建"
+                  triggerContent={
+                    <>
+                      <Plus size={14} />
+                      <span>新建</span>
+                      <ChevronDown size={12} />
+                    </>
+                  }
+                  items={[
+                    {
+                      label: "新建文档",
+                      icon: FilePlus2,
+                      disabled: c.working,
+                      onSelect: () => void createDocument(),
+                    },
+                    {
+                      label: "新建文件夹",
+                      icon: FolderPlus,
+                      disabled: c.working,
+                      onSelect: () => makeFolder(),
+                    },
+                    {
+                      label: "新建知识库",
+                      icon: BookOpen,
+                      separatorBefore: true,
+                      disabled: c.working,
+                      onSelect: () => makeLibrary(),
+                    },
+                  ]}
+                />
+              )}
               <Button
                 variant="primary"
                 size="small"
@@ -918,74 +1048,79 @@ export function App({
               }}
               onDrop={(event) => void drop(event)}
             >
-              <div className="knowledge-section-heading">
-                <h2>文件夹</h2>
-              </div>
-              <div className="knowledge-folder-grid">
-                {displayedFolders.map((folder) => (
-                  <Menu
-                    key={folder.id}
-                    className="knowledge-folder-menu"
-                    label={folder.name + " 的操作"}
-                    items={folderActions(folder.id)}
-                  >
-                    <LibraryFolderCard
-                      name={folder.name}
-                      count={library.folderCounts[folder.id] ?? 0}
-                      onClick={() => void openFolder(folder.id)}
-                      draggable
-                      onDragStart={(event) =>
-                        startDrag(
-                          {
-                            kind: "folder",
-                            id: folder.id,
-                            libraryId: library.id,
-                          },
-                          event,
-                        )
-                      }
-                      onDragOver={(event) => {
-                        acceptDrop(event);
-                        event.currentTarget.dataset.dropTarget = "true";
-                      }}
-                      onDragLeave={(event) =>
-                        delete event.currentTarget.dataset.dropTarget
-                      }
-                      onDrop={(event) => {
-                        delete event.currentTarget.dataset.dropTarget;
-                        void drop(event, library.id, folder.id);
-                      }}
-                    />
-                  </Menu>
-                ))}
-                <Button
-                  variant="quiet"
-                  className="knowledge-new-folder"
-                  onClick={() => makeFolder()}
-                >
-                  <Plus size={22} strokeWidth={1.3} />
-                  <span>新建文件夹</span>
-                </Button>
-              </div>
-              <div className="knowledge-section-heading knowledge-files-heading">
-                <h2>
-                  文件 <small>{displayedDocuments.length}</small>
-                </h2>
-              </div>
-              <LibraryDocumentList
-                items={displayedDocuments.map((doc) => ({
-                  id: doc.id,
-                  name: doc.title,
-                  updated: new Date(doc.updatedAt).toLocaleDateString("zh-CN"),
-                  source: doc.source,
-                  size: sizeLabel(doc.size),
-                }))}
-                onOpen={(id) => void openDocument(id)}
+              <LibraryFileBrowser
+                items={files}
+                view={fileView}
+                onViewChange={(view) => {
+                  setFileView(view);
+                  try {
+                    localStorage.setItem("pal.knowledge.file-view", view);
+                  } catch {}
+                }}
+                selectedIds={selection}
+                onSelectionChange={setSelection}
+                onOpen={(id) => {
+                  if (displayedFolders.some((folder) => folder.id === id))
+                    void openFolder(id);
+                  else void openDocument(id);
+                }}
                 disabled={c.working}
+                selectionActions={
+                  <Menu
+                    label="所选项目操作"
+                    className="knowledge-selection-menu"
+                    triggerContent={
+                      <>
+                        <span>操作</span>
+                        <ChevronDown size={12} />
+                      </>
+                    }
+                    items={[
+                      ...(selectedFiles.length === 1
+                        ? [
+                            {
+                              label: "打开",
+                              onSelect: () => {
+                                const file = selectedFiles[0]!;
+                                if (file.kind === "folder")
+                                  void openFolder(file.id);
+                                else void openDocument(file.id);
+                              },
+                            },
+                          ]
+                        : []),
+                      {
+                        label: "移动到…",
+                        disabled: c.working,
+                        onSelect: () => selectionOperation("move"),
+                      },
+                      ...(selectedFiles.every(
+                        (file) => file.kind === "document",
+                      )
+                        ? [
+                            {
+                              label: "复制到…",
+                              disabled: c.working,
+                              onSelect: () => selectionOperation("copy"),
+                            },
+                          ]
+                        : []),
+                      {
+                        label: "删除",
+                        danger: true,
+                        separatorBefore: true,
+                        disabled: c.working,
+                        onSelect: () => selectionOperation("delete"),
+                      },
+                    ]}
+                  />
+                }
                 actions={(item) =>
-                  documentActions(
-                    data.documents.find((doc) => doc.id === item.id)!,
-                  )
+                  item.kind === "folder"
+                    ? folderActions(item.id)
+                    : documentActions(
+                        data.documents.find((doc) => doc.id === item.id)!,
+                      )
                 }
                 sortBy={sortBy}
                 descending={descending}
@@ -996,27 +1131,47 @@ export function App({
                   setSortBy(key);
                 }}
                 onDragStart={(id, event) => {
-                  const doc = data.documents.find((doc) => doc.id === id)!;
+                  const item = files.find((file) => file.id === id)!;
                   startDrag(
                     {
-                      kind: "document",
+                      kind: item.kind,
                       id,
                       libraryId: library.id,
-                      version: doc.version,
+                      version: data.documents.find((doc) => doc.id === id)
+                        ?.version,
                     },
                     event,
                   );
                 }}
+                onDragOver={(_id, event) => acceptDrop(event)}
+                onDrop={(id, event) => void drop(event, library.id, id)}
                 empty={
                   <>
-                    <p>将文件拖到此处上传，或创建一篇文档。</p>
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      onClick={() => void createDocument()}
-                    >
-                      <FilePlus2 size={14} /> 新建文档
-                    </Button>
+                    <div className="knowledge-empty-icon">
+                      <Upload size={27} strokeWidth={1.3} />
+                    </div>
+                    <h2>这个文件夹还是空的</h2>
+                    <p>将文件拖到这里，或上传你的资料</p>
+                    <div className="knowledge-empty-actions">
+                      <Button
+                        variant="primary"
+                        size="small"
+                        disabled={c.working}
+                        onClick={() => input.current?.click()}
+                      >
+                        <Upload size={14} />
+                        上传文件
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        disabled={c.working}
+                        onClick={() => void createDocument()}
+                      >
+                        <FilePlus2 size={14} />
+                        新建文档
+                      </Button>
+                    </div>
                   </>
                 }
               />
@@ -1034,6 +1189,7 @@ export function App({
           controller={c}
           onClose={() => setOperation(undefined)}
           onComplete={() => {
+            setSelection(new Set());
             browsing();
           }}
         />
