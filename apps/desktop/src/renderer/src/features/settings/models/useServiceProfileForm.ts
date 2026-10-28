@@ -9,6 +9,7 @@ import type {
 import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
 
 export interface ServiceProfileForm {
+  readonly purpose: "chat" | "embedding";
   readonly providerId: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly modelConfigurations: Readonly<Record<string, ModelConfiguration>>;
@@ -23,6 +24,7 @@ export interface ServiceProfileForm {
   readonly availableModels: readonly string[];
 }
 const initialForm: ServiceProfileForm = {
+  purpose: "chat",
   providerId: "openai",
   headers: {},
   modelConfigurations: {},
@@ -48,11 +50,13 @@ export const selectedModelIds = (value: string): string[] => [
 export function useServiceProfileForm(
   profile: ModelProfile | null,
   onSaved: (close: boolean) => Promise<void>,
+  purpose: "chat" | "embedding" = "chat",
 ) {
   const { t } = useTranslation("core");
   const [form, setForm] = useState<ServiceProfileForm>(() =>
     profile
       ? {
+          purpose: profile.purpose ?? "chat",
           providerId: profile.providerId ?? "custom",
           headers: profile.headers ?? {},
           modelConfigurations: profile.modelConfigurations ?? {},
@@ -66,7 +70,7 @@ export function useServiceProfileForm(
           models: profile.models.join("\n"),
           availableModels: profile.availableModels ?? profile.models,
         }
-      : initialForm,
+      : { ...initialForm, purpose },
   );
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -89,9 +93,10 @@ export function useServiceProfileForm(
     if (!preset) return;
     setForm({
       ...initialForm,
+      purpose: form.purpose,
       providerId: value,
       name: preset.name,
-      protocol: preset.protocol,
+      protocol: form.purpose === "embedding" ? "openai-chat" : preset.protocol,
       baseUrl: preset.baseUrl,
     });
     setDirty(true);
@@ -133,6 +138,7 @@ export function useServiceProfileForm(
   }
   const connection = () => ({
     ...(profile ? { profileId: profile.id } : {}),
+    purpose: form.purpose,
     protocol: form.protocol,
     baseUrl: form.baseUrl,
     apiKey: form.apiKey,

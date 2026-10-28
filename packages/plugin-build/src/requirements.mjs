@@ -53,6 +53,8 @@ export function inferHostRequirements(directory, manifest) {
               ts.isInterfaceDeclaration(parent.parent.parent)
             )
               owner = `${parent.parent.parent.name.text}.${parent.parent.name.getText()}`;
+            if (owner === "PluginBackgroundModelsApi" && ["listEmbeddings", "embed"].includes(name))
+              requirements["pal.context.models.embeddings"] = 1;
             for (const prefix of HOST_CAPABILITY_TYPES[owner] ?? []) {
               const key = `${prefix}.${name}`;
               if (!HOST_CAPABILITIES[key])

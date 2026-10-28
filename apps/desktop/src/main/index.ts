@@ -935,7 +935,10 @@ app.whenReady().then(async () => {
     },
     attachments,
     new ComposerStartJournal(join(paths.state, "composer-start-journal.json")),
-    () => models.list(),
+    async () =>
+      (await models.list()).filter(
+        (profile) => profile.purpose !== "embedding",
+      ),
   );
   const notificationHost = (accountNotificationHost = new NotificationHost(
     notifications,
@@ -1194,7 +1197,7 @@ app.whenReady().then(async () => {
           .map((item) => ({ id: item.id, title: item.title })),
         models: await Promise.all(
           (await models.list())
-            .filter((item) => item.enabled)
+            .filter((item) => item.enabled && item.purpose !== "embedding")
             .map(async (item) => ({
               profileId: item.id,
               name: item.name,
@@ -1232,7 +1235,10 @@ app.whenReady().then(async () => {
       )
         throw new Error("Scheduled conversation is unavailable");
       const profile = (await models.list()).find(
-        (item) => item.id === parsed.selection.profileId && item.enabled,
+        (item) =>
+          item.id === parsed.selection.profileId &&
+          item.enabled &&
+          item.purpose !== "embedding",
       );
       if (
         !profile ||

@@ -26,7 +26,9 @@ export function ServiceProfileFields({
           <Select
             label={t("models.service")}
             value={form.providerId}
-            options={MODEL_PROVIDER_PRESETS.map((p) => ({
+            options={MODEL_PROVIDER_PRESETS.filter(
+              (p) => form.purpose === "chat" || p.protocol === "openai-chat",
+            ).map((p) => ({
               value: p.id,
               label: p.name,
               icon: <ModelBrandIcon model={p.id} size={16} />,
@@ -82,33 +84,40 @@ export function ServiceProfileFields({
                 onChange={(value) => update("baseUrl", value)}
               />
             </FormItem>
-            <FormItem label={t("settings.protocol")} labelTone="muted">
-              <Select
-                label={t("settings.protocol")}
-                value={form.protocol}
-                options={[
-                  { value: "openai-chat", label: "OpenAI Chat Completions" },
-                  { value: "anthropic-messages", label: "Anthropic Messages" },
-                ]}
-                onValueChange={(value) =>
-                  update("protocol", value as ModelProtocol)
-                }
-              />
-            </FormItem>
-            <FormItem
-              label={t("settings.contextInputBudget")}
-              labelTone="muted"
-            >
-              <Input
+            {form.purpose === "chat" && (
+              <FormItem label={t("settings.protocol")} labelTone="muted">
+                <Select
+                  label={t("settings.protocol")}
+                  value={form.protocol}
+                  options={[
+                    { value: "openai-chat", label: "OpenAI Chat Completions" },
+                    {
+                      value: "anthropic-messages",
+                      label: "Anthropic Messages",
+                    },
+                  ]}
+                  onValueChange={(value) =>
+                    update("protocol", value as ModelProtocol)
+                  }
+                />
+              </FormItem>
+            )}
+            {form.purpose === "chat" && (
+              <FormItem
                 label={t("settings.contextInputBudget")}
-                hideLabel
-                type="number"
-                min={16000}
-                max={2000000}
-                value={form.contextInputBudget}
-                onChange={(value) => update("contextInputBudget", value)}
-              />
-            </FormItem>
+                labelTone="muted"
+              >
+                <Input
+                  label={t("settings.contextInputBudget")}
+                  hideLabel
+                  type="number"
+                  min={16000}
+                  max={2000000}
+                  value={form.contextInputBudget}
+                  onChange={(value) => update("contextInputBudget", value)}
+                />
+              </FormItem>
+            )}
             {form.protocol === "anthropic-messages" && (
               <FormItem label={t("settings.promptCaching")} span="full">
                 <ToggleRow

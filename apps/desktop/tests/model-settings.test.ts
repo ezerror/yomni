@@ -12,7 +12,15 @@ import {
 import { ModelCatalogService } from "../src/main/services/model-catalog-service";
 import { ModelProfileRepository } from "../src/main/infrastructure/model-profile-repository";
 import { ModelProfileService } from "../src/main/services/model-profile-service";
-import type { ModelProfile } from "@anypal/contracts";
+import type {
+  DiscoverModelsInput,
+  ModelProfile,
+  SaveModelProfileInput,
+} from "@anypal/contracts";
+import {
+  discoverModelsSchema,
+  saveModelProfileSchema,
+} from "../src/main/ipc/model-schemas";
 
 const paths: string[] = [];
 afterEach(async () => {
@@ -48,6 +56,56 @@ const profile: ModelProfile = {
 };
 
 describe("model settings boundaries", () => {
+  it("persists embedding services and probes their embedding endpoint", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pal-embedding-"));
+    paths.push(dir);
+    const repository = new ModelProfileRepository(join(dir, "models.json"), {
+      encrypt: (value) => value,
+      decrypt: (value) => value,
+    });
+    const input = saveModelProfileSchema.parse({
+      name: "Vectors",
+      purpose: "embedding",
+      protocol: "openai-chat",
+      baseUrl: "https://example.test/v1",
+      models: ["text-embedding-3-small"],
+      defaultModel: "text-embedding-3-small",
+    });
+    const saved = await repository.save(input as SaveModelProfileInput);
+    expect((await repository.resolve(saved.id)).purpose).toBe("embedding");
+    expect((await repository.duplicate(saved.id, "Copy")).purpose).toBe(
+      "embedding",
+    );
+    const service = new ModelProfileService(repository);
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ data: [{ id: "text-embedding-3-small" }] }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] })),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const request = discoverModelsSchema.parse({
+      purpose: "embedding",
+      protocol: "openai-chat",
+      baseUrl: saved.baseUrl,
+      seedModels: [],
+    });
+    expect(await service.discover(request as DiscoverModelsInput)).toEqual([
+      "text-embedding-3-small",
+    ]);
+    await service.test({
+      ...(request as DiscoverModelsInput),
+      model: "text-embedding-3-small",
+    });
+    expect(fetch.mock.calls[1]?.[0]).toBe("https://example.test/v1/embeddings");
+    expect(JSON.parse(fetch.mock.calls[1]?.[1].body)).toMatchObject({
+      model: "text-embedding-3-small",
+    });
+  });
   it("keeps catalog defaults separate and never overwrites user budgets", () => {
     const catalog = parseModelCatalog(document);
     const configured = {

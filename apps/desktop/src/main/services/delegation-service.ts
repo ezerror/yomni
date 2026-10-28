@@ -95,7 +95,9 @@ export class DelegationService {
           models: models
             .filter(
               (profile) =>
-                profile.enabled && profile.connection?.kind !== "agent",
+                profile.enabled &&
+                profile.purpose !== "embedding" &&
+                profile.connection?.kind !== "agent",
             )
             .map((profile) => ({
               profileId: profile.id,
@@ -430,6 +432,8 @@ export class DelegationService {
       throw new Error("Invalid subagent model selection");
     const profile = await this.models.resolve(selection.profileId);
     context.signal.throwIfAborted();
+    if (profile.purpose === "embedding")
+      throw new Error("向量模型不能用于对话，请选择对话模型");
     if (profile.connection?.kind === "agent")
       throw new Error(
         "External Agent connections cannot enforce subagent tool restrictions",

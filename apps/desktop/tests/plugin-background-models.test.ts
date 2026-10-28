@@ -73,3 +73,65 @@ test("background lease forwards the selected model without exposing the stored p
   expect((await response.json()).choices[0].message.content).toBe("ok");
   await lease.release();
 });
+
+test("embeddings use explicitly enabled models and preserve input ordering", async () => {
+  const upstream = createServer(async (request, response) => {
+    expect(request.url).toBe("/v1/embeddings");
+    expect(request.headers.authorization).toBe("Bearer secret");
+    let body = "";
+    for await (const chunk of request) body += chunk.toString();
+    expect(JSON.parse(body)).toEqual({
+      model: "vector",
+      input: ["first", "second"],
+    });
+    response.setHeader("content-type", "application/json");
+    response.end(
+      JSON.stringify({
+        data: [
+          { index: 1, embedding: [0, 1] },
+          { index: 0, embedding: [1, 0] },
+        ],
+      }),
+    );
+  });
+  servers.push(upstream);
+  await new Promise<void>((resolve) =>
+    upstream.listen(0, "127.0.0.1", resolve),
+  );
+  const address = upstream.address();
+  if (!address || typeof address === "string") throw new Error("No test port");
+  const profile = {
+    id: "profile",
+    name: "API",
+    enabled: true,
+    protocol: "openai-chat",
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    purpose: "embedding",
+    models: ["vector"],
+    apiKey: "secret",
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [
+      profile,
+      { ...profile, id: "chat", purpose: "chat", models: ["chat"] },
+    ],
+    resolve: async () => profile,
+  } as unknown as ModelProfileService);
+  expect((await models.listEmbeddings()).map((item) => item.id)).toEqual([
+    "profile/vector",
+  ]);
+  expect((await models.list()).map((item) => item.id)).toEqual(["chat/chat"]);
+  expect(
+    await models.embed(
+      "profile/vector",
+      ["first", "second"],
+      new AbortController().signal,
+    ),
+  ).toEqual([
+    [1, 0],
+    [0, 1],
+  ]);
+  await expect(
+    models.embed("profile/chat", ["first"], new AbortController().signal),
+  ).rejects.toThrow();
+});

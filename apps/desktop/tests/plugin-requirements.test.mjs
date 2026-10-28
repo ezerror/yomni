@@ -98,7 +98,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); }`,
+      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -110,6 +110,7 @@ it("infers specific host API members through aliases without requiring hand-writ
       extensions: ["pal.ui.panel"],
     });
     expect(result).toMatchObject({
+      "pal.context.models.embeddings": 1,
       "pal.extension.ui.panel": 1,
       "pal.context.public": 1,
       "pal.toast.show": 1,

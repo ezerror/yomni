@@ -110,6 +110,7 @@ export class ModelProfileService {
     const apiKey =
       input.apiKey?.trim() || (sameEndpoint ? stored.apiKey : "") || "";
     return {
+      ...(input.purpose ? { purpose: input.purpose } : {}),
       protocol: input.protocol,
       baseUrl: input.baseUrl,
       apiKey,

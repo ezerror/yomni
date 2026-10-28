@@ -12,15 +12,17 @@ import {
 
 export function ServiceProfileDialog({
   profile,
+  purpose,
   onClose,
   onSaved,
 }: {
   profile: ModelProfile | null;
+  purpose: "chat" | "embedding";
   onClose(): void;
   onSaved(close: boolean): Promise<void>;
 }) {
   const { t } = useTranslation("core");
-  const editor = useServiceProfileForm(profile, onSaved);
+  const editor = useServiceProfileForm(profile, onSaved, purpose);
   const [advanced, setAdvanced] = useState(false);
   return (
     <Dialog

@@ -13,6 +13,7 @@ const efforts = z.enum([
   "default",
 ]);
 export const saveModelProfileSchema = z.object({
+  purpose: z.enum(["chat", "embedding"]).optional(),
   providerId: z.string().max(100).optional(),
   headers,
   modelConfigurations: z
@@ -79,6 +80,7 @@ export const duplicateProfileSchema = z.object({
 });
 
 export const discoverModelsSchema = z.object({
+  purpose: z.enum(["chat", "embedding"]).optional(),
   headers,
   profileId: idSchema.optional(),
   protocol: z.enum(["openai-chat", "anthropic-messages"]),

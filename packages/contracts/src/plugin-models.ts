@@ -16,4 +16,11 @@ export interface PluginBackgroundModelLease {
 export interface PluginBackgroundModelsApi {
   list(): Promise<readonly PluginBackgroundModel[]>;
   lease(modelId: string): Promise<PluginBackgroundModelLease>;
+  /** Models explicitly enabled for embeddings in model settings. */
+  listEmbeddings(): Promise<readonly PluginBackgroundModel[]>;
+  /** Vectorize texts without exposing provider credentials to the plugin. */
+  embed(
+    modelId: string,
+    texts: readonly string[],
+  ): Promise<readonly (readonly number[])[]>;
 }

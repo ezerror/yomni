@@ -50,6 +50,7 @@ export class ModelProfileRepository {
           "更改服务地址后请重新填写密钥 / Re-enter the key after changing the endpoint",
         );
       const stored: StoredModelProfile = {
+        purpose: input.purpose ?? existing?.purpose ?? "chat",
         providerId: input.providerId ?? "custom",
         headers: input.headers ?? {},
         modelConfigurations: input.modelConfigurations ?? {},
@@ -177,6 +178,13 @@ function requireProfile(
 }
 
 function validateProfile(profile: StoredModelProfile): void {
+  if (
+    profile.purpose !== undefined &&
+    !["chat", "embedding"].includes(profile.purpose)
+  )
+    throw new Error("Invalid model purpose");
+  if (profile.purpose === "embedding" && profile.protocol !== "openai-chat")
+    throw new Error("向量服务需要兼容 OpenAI 的接口");
   validateModelHeaders(profile.headers);
   for (const [model, config] of Object.entries(
     profile.modelConfigurations ?? {},

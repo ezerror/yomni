@@ -13,7 +13,10 @@ export function useModelProfiles() {
     void refresh().catch((cause: unknown) => setError(String(cause)));
   }, [refresh]);
   const enabledProfiles = useMemo(
-    () => profiles.filter((profile) => profile.enabled),
+    () =>
+      profiles.filter(
+        (profile) => profile.enabled && profile.purpose !== "embedding",
+      ),
     [profiles],
   );
   return { profiles, enabledProfiles, refresh, error };

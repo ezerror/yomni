@@ -1273,6 +1273,13 @@ export class PluginService {
                       list: () => background.list(),
                       lease: (modelId: string) =>
                         background.lease(modelId, entry.controller!.signal),
+                      listEmbeddings: () => background.listEmbeddings(),
+                      embed: (modelId: string, texts: readonly string[]) =>
+                        background.embed(
+                          modelId,
+                          texts,
+                          entry.controller!.signal,
+                        ),
                     },
                   };
                 },

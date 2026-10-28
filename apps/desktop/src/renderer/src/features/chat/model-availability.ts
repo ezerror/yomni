@@ -8,6 +8,7 @@ export function modelAvailable(
   return profiles.some(
     (profile) =>
       profile.enabled &&
+      profile.purpose !== "embedding" &&
       profile.id === selection.profileId &&
       profile.models.includes(selection.model),
   );

@@ -26,6 +26,8 @@ export interface ModelRuntimeBudget {
 }
 
 export interface ModelProfile {
+  /** Absent on older profiles, which are conversation models. */
+  readonly purpose?: "chat" | "embedding";
   /** Resolved catalog facts; never persisted as user overrides. */
   readonly modelCatalog?: Readonly<
     Record<string, import("./model-configuration").CatalogModel>
@@ -52,6 +54,7 @@ export interface ModelProfile {
 }
 
 export interface SaveModelProfileInput {
+  readonly purpose?: "chat" | "embedding";
   readonly providerId?: string;
   readonly modelConfigurations?: Readonly<
     Record<string, import("./model-configuration").ModelConfiguration>
@@ -73,6 +76,7 @@ export interface SaveModelProfileInput {
 }
 
 export interface DiscoverModelsInput {
+  readonly purpose?: "chat" | "embedding";
   readonly headers?: Readonly<Record<string, string>>;
   readonly profileId?: string;
   readonly protocol: ModelProtocol;

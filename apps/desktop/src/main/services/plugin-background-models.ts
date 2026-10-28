@@ -17,12 +17,101 @@ const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
 export class PluginBackgroundModels {
   constructor(private readonly models: ModelProfileService) {}
 
+  async listEmbeddings(): Promise<readonly PluginBackgroundModel[]> {
+    const profiles = await this.models.list();
+    return profiles
+      .filter(
+        (profile) =>
+          profile.enabled &&
+          profile.purpose === "embedding" &&
+          profile.protocol === "openai-chat" &&
+          (!profile.connection || profile.connection.kind === "api"),
+      )
+      .flatMap((profile) =>
+        profile.models.map((model) => ({
+          id: `${profile.id}/${model}`,
+          label: model,
+          provider: profile.name,
+        })),
+      );
+  }
+
+  async embed(
+    modelId: string,
+    texts: readonly string[],
+    signal: AbortSignal,
+  ): Promise<readonly (readonly number[])[]> {
+    signal.throwIfAborted();
+    if (
+      !Array.isArray(texts) ||
+      !texts.length ||
+      texts.length > 64 ||
+      texts.some(
+        (value) =>
+          typeof value !== "string" || !value.trim() || value.length > 32000,
+      ) ||
+      texts.reduce((size, value) => size + value.length, 0) > 200000
+    )
+      throw new Error("向量化内容无效或过长");
+    const choice = (await this.listEmbeddings()).find(
+      (item) => item.id === modelId,
+    );
+    if (!choice) throw new Error("向量模型不可用，请在模型设置中启用");
+    const profile = await this.models.resolve(
+      modelId.slice(0, modelId.length - choice.label.length - 1),
+    );
+    const headers = new Headers(resolveHeaderVariables(profile.headers ?? {}));
+    headers.set("content-type", "application/json");
+    if (profile.apiKey)
+      headers.set("authorization", `Bearer ${profile.apiKey}`);
+    const response = await fetch(
+      `${profile.baseUrl.replace(/\/+$/, "")}/embeddings`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ model: choice.label, input: texts }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+      },
+    );
+    if (!response.ok) throw new Error("向量化请求失败，请检查模型连接");
+    const result: unknown = await response.json();
+    const data = (result as { data?: unknown })?.data;
+    if (!Array.isArray(data) || data.length !== texts.length)
+      throw new Error("向量模型返回结果无效");
+    const vectors: number[][] = new Array(texts.length);
+    for (const item of data) {
+      const index = item?.index;
+      const vector = item?.embedding;
+      if (
+        !Number.isSafeInteger(index) ||
+        index < 0 ||
+        index >= texts.length ||
+        vectors[index] ||
+        !Array.isArray(vector) ||
+        !vector.length ||
+        vector.length > 65536 ||
+        vector.some(
+          (value: unknown) =>
+            typeof value !== "number" || !Number.isFinite(value),
+        )
+      )
+        throw new Error("向量模型返回结果无效");
+      vectors[index] = vector;
+    }
+    if (
+      vectors.some((vector) => !vector || vector.length !== vectors[0]!.length)
+    )
+      throw new Error("向量模型返回维度不一致");
+    return vectors;
+  }
+
   async list(): Promise<readonly PluginBackgroundModel[]> {
     const profiles = await this.models.list();
     return profiles
       .filter(
         (profile) =>
           profile.enabled &&
+          profile.purpose !== "embedding" &&
           profile.protocol === "openai-chat" &&
           (!profile.connection || profile.connection.kind === "api"),
       )
@@ -49,7 +138,14 @@ export class PluginBackgroundModels {
     const profile = await this.models.resolve(profileId);
     const token = randomBytes(32).toString("hex");
     const server = createServer((request, response) => {
-      void this.forward(request, response, profile, choice.label, token, signal);
+      void this.forward(
+        request,
+        response,
+        profile,
+        choice.label,
+        token,
+        signal,
+      );
     });
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);

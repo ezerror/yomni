@@ -24,12 +24,20 @@ export class RunInputService {
   constructor(
     private readonly models: ModelProfileService,
     private readonly attachments:
-      Pick<RunAttachmentPort, "resolve"> | undefined,
+      | Pick<RunAttachmentPort, "resolve">
+      | undefined,
   ) {}
 
   async prepare(input: StartRunInput): Promise<PreparedRunInput> {
     const attachments = await this.resolveAttachments(input.attachmentIds);
     const profile = await this.models.resolve(input.selection.profileId);
+    if (profile.purpose === "embedding")
+      throw new HostError(
+        "MODEL_UNAVAILABLE",
+        "run-input",
+        "向量模型不能用于对话，请选择对话模型",
+        false,
+      );
     if (!profile.models.includes(input.selection.model))
       throw new HostError(
         "MODEL_UNAVAILABLE",

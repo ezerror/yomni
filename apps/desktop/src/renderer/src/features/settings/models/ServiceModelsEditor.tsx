@@ -28,7 +28,11 @@ export function ServiceModelsEditor({
   const models = selectedModelIds(form.models);
   const known =
     catalog?.models.filter(
-      (m) => m.providerId === form.providerId && m.output.includes("text"),
+      (m) =>
+        m.providerId === form.providerId &&
+        (form.purpose === "embedding"
+          ? m.output.includes("embedding")
+          : m.output.includes("text")),
     ) ?? [];
   const candidates = [...new Set([...models, ...form.availableModels])].filter(
     (id) =>

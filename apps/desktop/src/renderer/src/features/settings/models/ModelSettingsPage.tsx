@@ -28,7 +28,9 @@ export function ModelSettingsPage({
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState<"models" | "cli" | "accounts">("models");
+  const [page, setPage] = useState<"models" | "embedding" | "cli" | "accounts">(
+    "models",
+  );
   const [addCliRequest, setAddCliRequest] = useState(0);
   const [addAccountRequest, setAddAccountRequest] = useState(0);
   const label = (zh: string, en: string) =>
@@ -44,7 +46,11 @@ export function ModelSettingsPage({
     return () => clearTimeout(timer);
   }, [notice]);
   const apiProfiles = profiles.filter(
-    (p) => !p.connection || p.connection.kind === "api",
+    (p) =>
+      (!p.connection || p.connection.kind === "api") &&
+      (page === "embedding"
+        ? p.purpose === "embedding"
+        : p.purpose !== "embedding"),
   );
   const filtered = apiProfiles.filter((profile) =>
     [
@@ -83,24 +89,31 @@ export function ModelSettingsPage({
         className="api-settings"
         title={label("模型", "Models")}
         description={
-          page === "models"
-            ? t("settings.apiDescription")
-            : page === "cli"
-              ? t("connections.description")
-              : label(
-                  "使用厂商账户额度，由 PAL 执行对话和工具。",
-                  "Use your provider account with PAL's conversation and tools.",
-                )
+          page === "embedding"
+            ? label(
+                "配置供知识库和插件使用的向量服务。",
+                "Configure embedding services for knowledge and plugins.",
+              )
+            : page === "models"
+              ? t("settings.apiDescription")
+              : page === "cli"
+                ? t("connections.description")
+                : label(
+                    "使用厂商账户额度，由 PAL 执行对话和工具。",
+                    "Use your provider account with PAL's conversation and tools.",
+                  )
         }
         actions={
-          page === "models" ? (
+          page === "models" || page === "embedding" ? (
             <Button
               variant="primary"
               disabled={busy}
               onClick={() => setEditing(null)}
             >
               <Plus size={16} />
-              {t("api.add")}
+              {page === "embedding"
+                ? label("添加向量服务", "Add embedding service")
+                : t("api.add")}
             </Button>
           ) : page === "cli" ? (
             <Button
@@ -128,6 +141,9 @@ export function ModelSettingsPage({
         >
           <TabsList aria-label={label("模型页面", "Model pages")}>
             <TabsTrigger value="models">{label("模型", "Models")}</TabsTrigger>
+            <TabsTrigger value="embedding">
+              {label("向量模型", "Embedding models")}
+            </TabsTrigger>
             <TabsTrigger value="cli">
               {label("本地 CLI", "Local CLI")}
             </TabsTrigger>
@@ -136,8 +152,42 @@ export function ModelSettingsPage({
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        {page === "models" && (
+        {(page === "models" || page === "embedding") && (
           <>
+            {page === "embedding" && (
+              <section
+                className="embedding-model-pool"
+                aria-label={label("可用向量模型", "Available embedding models")}
+              >
+                <h3>{label("可用向量模型", "Available embedding models")}</h3>
+                {apiProfiles.some(
+                  (profile) => profile.enabled && profile.models.length,
+                ) ? (
+                  <ul>
+                    {apiProfiles
+                      .filter((profile) => profile.enabled)
+                      .flatMap((profile) =>
+                        profile.models.map((model) => (
+                          <li key={`${profile.id}/${model}`}>
+                            <strong>
+                              {profile.modelConfigurations?.[model]?.alias ||
+                                model}
+                            </strong>
+                            <span>{profile.name}</span>
+                          </li>
+                        )),
+                      )}
+                  </ul>
+                ) : (
+                  <p>
+                    {label(
+                      "暂无可用向量模型。添加向量服务并启用模型后可供插件使用。",
+                      "No embedding models are available. Add a service and enable a model to use it in plugins.",
+                    )}
+                  </p>
+                )}
+              </section>
+            )}
             <div className="api-list-toolbar">
               <Input
                 label={t("api.search")}
@@ -225,6 +275,7 @@ export function ModelSettingsPage({
         {editing !== undefined && (
           <ServiceProfileDialog
             profile={editing}
+            purpose={page === "embedding" ? "embedding" : "chat"}
             onClose={() => setEditing(undefined)}
             onSaved={async (close) => {
               await onChanged();

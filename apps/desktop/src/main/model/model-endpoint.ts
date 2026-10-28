@@ -7,6 +7,7 @@ import {
 } from "@anypal/model-catalog";
 
 export interface ModelEndpoint {
+  readonly purpose?: "chat" | "embedding";
   readonly protocol: ModelProtocol;
   readonly baseUrl: string;
   readonly apiKey: string;
@@ -56,15 +57,45 @@ export class HttpModelEndpoint implements ModelEndpointAdapter {
     const body = (await response.json()) as { data?: { id?: unknown }[] };
     if (!Array.isArray(body.data))
       throw new Error("Invalid model list response");
-    return mergeChatModels(
-      seeds,
-      body.data
-        .map((item) => item?.id)
-        .filter((id): id is string => typeof id === "string"),
-    );
+    const ids = body.data
+      .map((item) => item?.id)
+      .filter((id): id is string => typeof id === "string");
+    if (endpoint.purpose === "embedding")
+      return [...new Set([...seeds, ...ids])];
+    return mergeChatModels(seeds, ids);
   }
 
   async test(endpoint: ModelEndpoint, model: string): Promise<void> {
+    if (endpoint.purpose === "embedding") {
+      const response = await fetch(
+        `${endpoint.baseUrl.replace(/\/+$/, "")}/embeddings`,
+        {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(30_000),
+          headers: {
+            ...endpointHeaders(endpoint),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ model, input: ["PAL model test"] }),
+        },
+      );
+      if (!response.ok)
+        throw new Error(`向量模型调用失败 (HTTP ${response.status})`);
+      const body = (await response.json()) as {
+        data?: { embedding?: unknown }[];
+      };
+      const vector = body.data?.[0]?.embedding;
+      if (
+        !Array.isArray(vector) ||
+        !vector.length ||
+        vector.some(
+          (value) => typeof value !== "number" || !Number.isFinite(value),
+        )
+      )
+        throw new Error("向量模型返回结果无效");
+      return;
+    }
     const response = await fetch(
       completionEndpoint(endpoint.baseUrl, endpoint.protocol),
       {

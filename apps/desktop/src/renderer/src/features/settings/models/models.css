@@ -1,5 +1,37 @@
 @import "./model-editor-motion.css";
 
+.embedding-model-pool {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--mu-line);
+  border-radius: 8px;
+}
+.embedding-model-pool h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.embedding-model-pool p {
+  margin: 0;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.embedding-model-pool ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.embedding-model-pool li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+}
+.embedding-model-pool li span {
+  color: var(--mu-muted);
+}
+
 .service-dialog-actions {
   display: flex;
   gap: 8px;

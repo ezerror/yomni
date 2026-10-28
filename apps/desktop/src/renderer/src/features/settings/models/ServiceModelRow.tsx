@@ -1,5 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { ModelCard, ModelCardSection, ModelCapabilities } from "@anypal/ui";
+import {
+  Input,
+  ModelCard,
+  ModelCardSection,
+  ModelCapabilities,
+} from "@anypal/ui";
 import type { CatalogModel } from "@anypal/contracts";
 import { modelInputModalities } from "@anypal/model-catalog";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
@@ -55,7 +60,9 @@ export function ServiceModelRow({
   })();
   const subtitle = [
     configuration?.alias ? id : undefined,
-    `${zh ? "图像输入：" : "image input: "}${vision}`,
+    form.purpose === "chat"
+      ? `${zh ? "图像输入：" : "image input: "}${vision}`
+      : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -66,21 +73,23 @@ export function ServiceModelRow({
       subtitle={subtitle}
       icon={<ModelBrandIcon model={id} size={20} />}
       badges={
-        <ModelCapabilities
-          input={modelInputModalities(
-            catalogModel,
-            configuration?.supportsImages,
-          )}
-          reasoning={
-            catalogModel?.reasoning ??
-            configuration?.reasoningEfforts?.some((e) => e !== "none")
-          }
-          tools={catalogModel?.tools}
-          contextWindow={
-            form.modelBudgets[id]?.contextWindowTokens ??
-            catalogModel?.contextWindow
-          }
-        />
+        form.purpose === "chat" ? (
+          <ModelCapabilities
+            input={modelInputModalities(
+              catalogModel,
+              configuration?.supportsImages,
+            )}
+            reasoning={
+              catalogModel?.reasoning ??
+              configuration?.reasoningEfforts?.some((e) => e !== "none")
+            }
+            tools={catalogModel?.tools}
+            contextWindow={
+              form.modelBudgets[id]?.contextWindowTokens ??
+              catalogModel?.contextWindow
+            }
+          />
+        ) : undefined
       }
       expanded={expanded}
       onExpandedChange={onExpand}
@@ -104,25 +113,41 @@ export function ServiceModelRow({
       }}
     >
       <ModelCardSection title={t("models.basicSettings")}>
-        <ModelConfigurationFields
-          value={configuration ?? {}}
-          catalogSupportsImages={catalogSupportsImages}
-          catalogModel={catalogModel}
-          onChange={(value) =>
-            update("modelConfigurations", {
-              ...form.modelConfigurations,
-              [id]: value,
-            })
-          }
-        />
+        {form.purpose === "embedding" ? (
+          <Input
+            label={t("models.alias")}
+            value={configuration?.alias ?? ""}
+            maxLength={100}
+            onChange={(alias) =>
+              update("modelConfigurations", {
+                ...form.modelConfigurations,
+                [id]: { ...configuration, alias },
+              })
+            }
+          />
+        ) : (
+          <ModelConfigurationFields
+            value={configuration ?? {}}
+            catalogSupportsImages={catalogSupportsImages}
+            catalogModel={catalogModel}
+            onChange={(value) =>
+              update("modelConfigurations", {
+                ...form.modelConfigurations,
+                [id]: value,
+              })
+            }
+          />
+        )}
       </ModelCardSection>
-      <ModelCardSection title={t("settings.modelBudgets")}>
-        <ModelBudgetFields
-          form={form}
-          model={id}
-          onChange={(value) => update("modelBudgets", value)}
-        />
-      </ModelCardSection>
+      {form.purpose === "chat" && (
+        <ModelCardSection title={t("settings.modelBudgets")}>
+          <ModelBudgetFields
+            form={form}
+            model={id}
+            onChange={(value) => update("modelBudgets", value)}
+          />
+        </ModelCardSection>
+      )}
     </ModelCard>
   );
 }
