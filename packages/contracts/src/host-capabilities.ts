@@ -4,6 +4,7 @@ import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.workbench.hostRenderer": 1,
+  "pal.ui.workbench.openConversation": 1,
   "pal.plugin.connectors": 1,
   "pal.context.artifactDirectories": 1,
   "pal.conversations.history.inheritedOrigins": 1,
@@ -120,6 +121,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.models.generate": 1,
   "pal.permission.models.background": 1,
   "pal.context.models": 1,
+  "pal.context.scheduling": 1,
   "pal.context.models.embeddings": 1,
   "pal.permission.audio.record": 1,
   "pal.permission.process.spawn": 1,

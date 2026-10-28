@@ -1,0 +1,410 @@
+.scheduler-scope {
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  color: var(--mu-ink);
+  background: var(--mu-page);
+}
+.scheduler-scope *,
+.scheduler-form * {
+  box-sizing: border-box;
+}
+.scheduler-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow: hidden;
+}
+.scheduler-fixed,
+.scheduler-task-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.scheduler-header,
+.scheduler-header-actions,
+.scheduler-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scheduler-header {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.scheduler-heading h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.scheduler-scope-filter {
+  width: 220px;
+  max-width: 100%;
+}
+.scheduler-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.scheduler-toolbar > .mu-field {
+  width: 230px;
+  max-width: 100%;
+}
+.scheduler-task-tabs > .mu-tabs-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+  scrollbar-gutter: stable;
+}
+.scheduler-body {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.scheduler-body.has-detail {
+  grid-template-columns: minmax(0, 1fr) 330px;
+}
+.scheduler-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.scheduler-card {
+  min-width: 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 9px;
+  background: var(--mu-card);
+}
+.scheduler-card:hover {
+  border-color: color-mix(in srgb, var(--mu-accent) 40%, var(--mu-line));
+}
+.scheduler-card.selected {
+  border-color: var(--mu-accent);
+}
+.scheduler-card-main {
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.scheduler-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scheduler-card h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.scheduler-card-main > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 8px 0 12px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.scheduler-card-time,
+.scheduler-plan > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.scheduler-card small {
+  display: block;
+  margin-top: 6px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.scheduler-status {
+  flex: none;
+  display: inline-flex;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--mu-muted);
+  background: var(--mu-soft);
+  font-size: 11px;
+}
+.scheduler-status.active,
+.scheduler-status.running,
+.scheduler-status.dispatching {
+  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--mu-accent) 10%, transparent);
+}
+.scheduler-status.error {
+  color: var(--mu-danger);
+}
+.scheduler-status.completed {
+  color: var(--mu-success);
+}
+.scheduler-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 230px;
+  padding: 24px;
+  text-align: center;
+  color: var(--mu-muted);
+}
+.scheduler-empty h2 {
+  margin: 14px 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--mu-ink);
+}
+.scheduler-empty p {
+  max-width: 360px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.scheduler-detail {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--mu-line);
+  border-radius: 9px;
+  background: var(--mu-card);
+}
+.scheduler-detail > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.scheduler-detail > header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.scheduler-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 7px;
+  background: var(--mu-soft);
+}
+.scheduler-plan small,
+.scheduler-plan span {
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.scheduler-plan strong {
+  color: var(--mu-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.scheduler-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.scheduler-detail-actions > .mu-menu-host {
+  margin-left: auto;
+}
+.scheduler-detail-tabs > .mu-tabs-panel {
+  padding: 14px 0 0;
+}
+.scheduler-detail-section h3 {
+  margin: 0 0 10px;
+  color: var(--mu-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.scheduler-detail dl {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.scheduler-detail dt,
+.scheduler-effort {
+  color: var(--mu-muted);
+}
+.scheduler-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.scheduler-effort {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.scheduler-prompt {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.scheduler-prompt-disclosure summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.scheduler-prompt-disclosure summary span {
+  color: var(--mu-accent);
+}
+.scheduler-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.scheduler-history li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--mu-line);
+}
+.scheduler-history summary {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 12px;
+  gap: 4px 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11px;
+}
+.scheduler-history summary::-webkit-details-marker {
+  display: none;
+}
+.scheduler-history summary > time,
+.scheduler-history summary > small {
+  grid-column: 2;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.scheduler-history-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.scheduler-history-chevron {
+  grid-column: 3;
+  grid-row: 1/4;
+  align-self: center;
+}
+.scheduler-history details[open] .scheduler-history-chevron {
+  transform: rotate(180deg);
+}
+.scheduler-history-chat {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mu-muted);
+  cursor: pointer;
+}
+.scheduler-history-detail {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0 0 22px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.scheduler-history-more {
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--mu-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.scheduler-muted {
+  color: var(--mu-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.scheduler-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--mu-danger) 30%, transparent);
+  border-radius: 7px;
+  color: var(--mu-danger);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.scheduler-form {
+  display: grid;
+  gap: 14px;
+}
+.scheduler-form .mu-switch-with-label {
+  font-size: 12px;
+}
+.scheduler-recurrence {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--mu-line);
+  border-radius: 7px;
+}
+.scheduler-custom-period {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.scheduler-weekdays {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.scheduler-weekdays button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 5px;
+  background: var(--mu-control);
+  color: var(--mu-muted);
+  cursor: pointer;
+}
+.scheduler-weekdays button[aria-pressed="true"] {
+  color: var(--mu-accent);
+  border-color: var(--mu-accent);
+}
+@media (max-width: 850px) {
+  .scheduler-page {
+    padding: 16px;
+  }
+  .scheduler-body.has-detail {
+    grid-template-columns: 1fr;
+  }
+  .scheduler-detail {
+    order: -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scheduler-scope * {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}

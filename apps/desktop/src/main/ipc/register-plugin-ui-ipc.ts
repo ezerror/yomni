@@ -911,6 +911,7 @@ export function registerPluginUiIpc(
           "web-layout",
           "web-capture",
           "settings-open",
+          "conversation-open",
           "snapshot",
           "action",
           "read-asset",
@@ -1074,6 +1075,38 @@ export function registerPluginUiIpc(
         .strict()
         .parse(input);
       return webPages().hostLayout(token, layout.bounds, layout.frame);
+    }
+    if (operation === "conversation-open") {
+      const { sessionId } = z
+        .object({ sessionId: z.string().uuid() })
+        .strict()
+        .parse(input);
+      const conversation = await conversations.get(sessionId as SessionId);
+      if (!conversation || conversation.deletedAt)
+        throw new Error("Conversation unavailable");
+      if (
+        conversation.projectId !== panel.projectId &&
+        (descriptor.slot !== "pal.ui.workbench" ||
+          !plugins.canSchedule(
+            panel.owner,
+            conversation.projectId === "independent"
+              ? panel.projectId
+              : conversation.projectId,
+          ) ||
+          (conversation.projectId !== "independent" &&
+            !plugins
+              .uiList(conversation.projectId, conversation.id)
+              .some(
+                (item) =>
+                  item.id === panel.request.id && item.owner === panel.owner,
+              )))
+      )
+        throw new Error("Conversation outside panel scope");
+      event.sender.send("surfaces:open-conversation", {
+        projectId: conversation.projectId,
+        sessionId,
+      });
+      return;
     }
     if (operation === "settings-open") {
       const value = z

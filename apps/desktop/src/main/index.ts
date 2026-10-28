@@ -1327,6 +1327,15 @@ app.whenReady().then(async () => {
       const markSource = async (id: import("@anypal/contracts").SessionId) => {
         if (!source?.owner) return;
         const current = await conversations.get(id);
+        if (
+          validated.sessionId &&
+          (current?.scheduledSource?.owner !== source.owner ||
+            current.scheduledSource.taskId !== source.taskId ||
+            current.scheduledSource.workbenchId !== source.workbenchId ||
+            current.scheduledSource.projectId !==
+              (target.authorizationProjectId ?? target.projectId))
+        )
+          throw new Error("Scheduled conversation is not owned by this task");
         const retainedWorkspace =
           workspace ?? current?.scheduledSource?.workspace;
         await runs.bindScheduledSource(id, {
@@ -1451,8 +1460,10 @@ app.whenReady().then(async () => {
     snapshot: (owner, target, runId) =>
       runs.scheduledRunSnapshot(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
-    start: async (target, prompt, signal) => {
+    start: async (owner, target, prompt, signal) => {
+      target = structuredClone(target);
       signal.throwIfAborted();
+      await runs.scheduledTaskWorkspace(owner, target);
       const input = (await import("./ipc/schemas")).startRunSchema.parse({
         ...target,
         content: prompt,

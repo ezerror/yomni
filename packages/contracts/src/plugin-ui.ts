@@ -29,6 +29,7 @@ export type PluginHostWorkbenchApi = Pick<
   | "onChanged"
   | "onThemeChanged"
   | "openSettings"
+  | "openConversation"
 > & {
   readAsset(path: string): Promise<{ bytes: Uint8Array; mime: string }>;
   saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean>;

@@ -55,6 +55,7 @@ type PanelProps = {
     onChanged(listener: () => void): () => void;
     webPreview: PluginFrontendApi["webPreview"];
     openSettings(page?: string): Promise<void>;
+    openConversation(sessionId: string): Promise<void>;
     menu: {
       show(
         request: import("@anypal/contracts").PanelMenuRequest,
@@ -380,6 +381,13 @@ export function HostPanelRenderer({
                 opened.token,
                 "settings-open",
                 page ? { page } : {},
+              );
+            },
+            openConversation: async (sessionId) => {
+              await window.pal.plugins.hostPanelCall(
+                opened.token,
+                "conversation-open",
+                { sessionId },
               );
             },
             menu: {

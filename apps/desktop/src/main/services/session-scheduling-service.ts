@@ -43,7 +43,7 @@ export class SessionSchedulingService {
         "Scheduled conversation is unavailable",
         false,
       );
-    if (owner && conversation.scheduledSource)
+    if (owner)
       this.assertSource(conversation, target, owner);
     const busy =
       this.runs.isStarting(target.sessionId as SessionId) ||

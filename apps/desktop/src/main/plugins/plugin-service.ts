@@ -25,6 +25,7 @@ import { serviceAgentFactory } from "@anypal/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
+import { schedulingExtension } from "./scheduling-extension";
 import { PluginBackgroundModels } from "../services/plugin-background-models";
 import type { ModelProfileService } from "../services/model-profile-service";
 import {
@@ -1412,6 +1413,11 @@ export class PluginService {
         desktopWindowsExtension(
           (id) => this.runtime.available(id),
           () => this.desktopWindows,
+        ),
+        schedulingExtension(
+          (owner, projectId) => this.runtime.available(owner, projectId),
+          (owner, projectId) => this.runtime.scopeSignal(owner, projectId),
+          () => this.scheduling,
         ),
       ],
     );

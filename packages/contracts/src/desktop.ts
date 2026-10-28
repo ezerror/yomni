@@ -272,6 +272,7 @@ export interface DesktopApi {
         | "web-layout"
         | "web-capture"
         | "settings-open"
+        | "conversation-open"
         | "snapshot"
         | "action"
         | "read-asset"

@@ -19,6 +19,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
+import { schedulingExtension } from "../src/main/plugins/scheduling-extension";
 
 it("ships only PAL declarations and activates every declared default", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-bundled-declarations-"));
@@ -31,6 +32,26 @@ it("ships only PAL declarations and activates every declared default", async () 
       await mkdir(directory, { recursive: true });
       return directory;
     },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    [
+      schedulingExtension(
+        () => true,
+        () => new AbortController().signal,
+        () => ({
+          capture: async () => {
+            throw new Error("No live test run");
+          },
+          start: async () => {
+            throw new Error("No live test run");
+          },
+          inspect: async () => ({ busy: false, outcome: "unknown" as const }),
+        }),
+      ),
+    ],
   );
   registerFileNavigation(runtime);
   registerClipboardCommands(runtime, () => {});
@@ -83,12 +104,7 @@ it("ships only PAL declarations and activates every declared default", async () 
     const wanted = new Set(
       Object.keys(defaults).filter((id) => id !== "pal.find-skills"),
     );
-    const excluded = [
-      "pal.boot-animation",
-      "pal.kanban",
-      "pal.scheduler",
-      "pal.thoughtdag",
-    ];
+    const excluded = ["pal.boot-animation", "pal.kanban", "pal.thoughtdag"];
     expect(lock.plugins.every((plugin) => plugin.id.startsWith("pal."))).toBe(
       true,
     );
@@ -98,9 +114,7 @@ it("ships only PAL declarations and activates every declared default", async () 
     const official = JSON.parse(
       await readFile("config/official-plugins.json", "utf8"),
     );
-    const market = JSON.parse(
-      await readFile("market-source.json", "utf8"),
-    );
+    const market = JSON.parse(await readFile("market-source.json", "utf8"));
     for (const id of excluded) {
       expect(
         packageFiles.some(

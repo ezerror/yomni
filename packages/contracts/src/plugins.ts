@@ -610,6 +610,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Owner-bound scheduling; the host retains conversation, approval and run authority. */
+  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   /** Selected host profile root, including PAL_DATA_DIR and development overrides. */
   readonly userDataPath?: string;
   /** Host-issued external conversation directory; never selected through tool input. */

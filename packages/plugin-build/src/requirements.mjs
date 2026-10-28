@@ -55,6 +55,10 @@ export function inferHostRequirements(directory, manifest) {
               owner = `${parent.parent.parent.name.text}.${parent.parent.name.getText()}`;
             if (owner === "PluginBackgroundModelsApi" && ["listEmbeddings", "embed"].includes(name))
               requirements["pal.context.models.embeddings"] = 1;
+            if (owner === "PluginHostWorkbenchProps" || owner === "PluginHostWorkbenchApi") {
+              requirements["pal.ui.workbench.hostRenderer"] = 1;
+              continue;
+            }
             for (const prefix of HOST_CAPABILITY_TYPES[owner] ?? []) {
               const key = `${prefix}.${name}`;
               if (!HOST_CAPABILITIES[key])

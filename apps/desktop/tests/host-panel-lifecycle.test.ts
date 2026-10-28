@@ -8,6 +8,74 @@ import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 
+it("opens conversations through a live host workbench lease and preserves project scope", async () => {
+  let allowed = false;
+  const conversation = {
+    id: "12345678-1234-4234-8234-123456789abc",
+    projectId: "p",
+    deletedAt: undefined as string | undefined,
+  };
+  registerPluginUiIpc(
+    {
+      uiList: () => [
+        {
+          id: "example.board",
+          owner: "example",
+          slot: "pal.ui.workbench",
+          hostRenderer: "fixture",
+        },
+      ],
+      canSchedule: () => allowed,
+      hostRenderer: async () => "",
+      configurationDirectory: async () => undefined,
+      uiRequest: async () => ({ title: "Tasks", children: [] }),
+      onUiChanged() {},
+    } as never,
+    { get: () => ({ id: "p" }) } as never,
+    { get: async () => conversation } as never,
+    {} as never,
+    {} as never,
+  );
+  const handler = (name: string) =>
+    vi.mocked(ipcMain.handle).mock.calls.findLast(([id]) => id === name)![1];
+  const sender = Object.assign(new EventEmitter(), {
+    id: 3,
+    mainFrame: {},
+    isDestroyed: () => false,
+    send: vi.fn(),
+  });
+  const event = { sender, senderFrame: sender.mainFrame } as never;
+  const { token } = await handler("plugins:host-panel-open")(event, {
+    id: "example.board",
+    projectId: "p",
+    sessionId: "",
+    locale: "en",
+  });
+  const call = async (operation: string, input?: unknown) =>
+    unwrapHostPanelReply(
+      await handler("plugins:host-panel-call")(event, {
+        token,
+        operation,
+        input,
+      }),
+    );
+  await call("conversation-open", { sessionId: conversation.id });
+  expect(sender.send).toHaveBeenCalledWith("surfaces:open-conversation", {
+    projectId: "p",
+    sessionId: conversation.id,
+  });
+  conversation.projectId = "other";
+  await expect(
+    call("conversation-open", { sessionId: conversation.id }),
+  ).rejects.toThrow("outside");
+  allowed = true;
+  await call("conversation-open", { sessionId: conversation.id });
+  await call("close");
+  await expect(
+    call("conversation-open", { sessionId: conversation.id }),
+  ).rejects.toThrow("closed");
+});
+
 it("settles late unmount cleanup after close while keeping closed commands and foreign leases rejected", async () => {
   const release = vi.fn();
   registerPluginUiIpc(

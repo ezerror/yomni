@@ -98,6 +98,12 @@
       "sourceDirectory": "plugins/prompt-manager"
     },
     {
+      "id": "pal.scheduler",
+      "directory": "scheduler",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/scheduler"
+    },
+    {
       "id": "pal.search",
       "directory": "search",
       "repository": "ezerror/pal",

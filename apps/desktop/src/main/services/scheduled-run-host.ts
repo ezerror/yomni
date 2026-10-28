@@ -13,7 +13,12 @@ export type ScheduledRunHostApi = Omit<
   | "archiveWorkspace"
   | "workspaceStatus"
   | "createWorkspaceBranch"
+  | "start"
 > & {
+  start(
+    owner: string,
+    ...args: Parameters<PluginSchedulingApi["start"]>
+  ): ReturnType<PluginSchedulingApi["start"]>;
   workspace?(
     owner: string,
     target: import("@anypal/contracts").ScheduledRunTarget,

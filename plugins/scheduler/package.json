@@ -1,0 +1,49 @@
+{
+  "name": "@anypal/plugin-scheduler",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "One-time and recurring tasks for PAL.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "pal-manifest.json",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": "./dist/index.cjs",
+  "pal": {
+    "id": "pal.scheduler",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "test": "vitest run tests",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
+    "test:ui": "node tests/workbench.e2e.mjs"
+  },
+  "dependencies": {
+    "rrule": "^2.8.1"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.2.17",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "esbuild": "0.25.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/scheduler"
+  }
+}

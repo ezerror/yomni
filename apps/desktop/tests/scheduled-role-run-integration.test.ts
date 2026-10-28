@@ -339,7 +339,7 @@ async function harness(
       return { ...target, sessionId: conversation.id };
     },
     capture: async (context) => service.captureScheduledTarget(context),
-    start: async (target) => {
+    start: async (_owner, target) => {
       if (
         (await conversations.get(target.sessionId as SessionId))
           ?.delegateExecution
@@ -362,6 +362,7 @@ async function harness(
   // Exercise the internal RunService port directly; there is no plugin SDK injection.
   const api: import("@anypal/contracts").PluginSchedulingApi = {
     ...backend,
+    start: (...args) => backend.start(owner, ...args),
     prepare: (target, title, fresh, source) =>
       backend.prepare!(
         target,

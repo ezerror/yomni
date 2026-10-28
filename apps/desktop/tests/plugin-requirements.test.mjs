@@ -18,6 +18,17 @@ import {
   samePluginApproval,
 } from "@anypal/contracts";
 const exec = promisify(execFile);
+it("infers the host workbench contract from published props without inventing member capabilities", async () => {
+  const root=await mkdtemp(join(tmpdir(),"pal-workbench-requirements-"));
+  try {
+    await mkdir(join(root,"ui"));
+    await writeFile(join(root,"tsconfig.json"),JSON.stringify({compilerOptions:{strict:true,module:"ESNext",moduleResolution:"Bundler",paths:{"@anypal/contracts":[resolve("../../packages/contracts/src/index.ts")]}}}));
+    await writeFile(join(root,"ui/workbench.ts"),'import type { PluginHostWorkbenchProps } from "@anypal/contracts"; export function render(props: PluginHostWorkbenchProps) { void props.api.ready(); return props.snapshot; }');
+    const result=inferHostRequirements(root,{apiVersion:1,id:"example.board",name:"Board",version:"1.0.0",main:"dist/index.cjs",permissions:[]});
+    expect(result["pal.ui.workbench.hostRenderer"]).toBe(1);
+    expect(result).not.toHaveProperty("pal.ui.workbench.hostRenderer.api");
+  } finally { await rm(root,{recursive:true,force:true}); }
+});
 it("infers declared file and interaction capabilities without a legacy permissions array", () => {
   const manifest = {
     apiVersion: 1,
