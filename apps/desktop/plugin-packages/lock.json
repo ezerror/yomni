@@ -182,11 +182,11 @@
       }
     },
     {
-      "sha256": "8f3b441d8e64da6b0d2dbb35395b447e65eff73b31a262329558e81323bd6344",
-      "generation": "c6f405f692b6ea08d5e2898b20e4bf932c0ca504e6536bf6e7469d2c9bbdbca4",
+      "sha256": "ba90d2156a0ac042a10975a1ba9ff2e1c47dcb3ebc85e537cef9f22d8df056e4",
+      "generation": "8ca50d49ee1c7c7eef89e3a8f287a2732aaf9fafa7e92c90351d880d9e17aaf0",
       "id": "pal.knowledge",
       "version": "0.14.0",
-      "package": "pal.knowledge-0.14.0-win32-x64-136-c6f405f692b6.pal.tgz",
+      "package": "pal.knowledge-0.14.0-win32-x64-136-8ca50d49ee1c.pal.tgz",
       "packageName": "@anypal/plugin-knowledge",
       "platform": "win32",
       "arch": "x64",
@@ -195,7 +195,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/knowledge",
-        "commit": "cc6c4e92cb67266bd05db24e4bdcb193287b5c3e",
+        "commit": "d3abe7b8306ce3827956ac1e41b1d568841c0863",
         "dirty": true
       }
     },

@@ -848,24 +848,15 @@ body {
   font-size: 11px;
 }
 .knowledge-content-search {
-  position: relative;
   width: min(250px, 100%);
 }
 .knowledge-content-search .mu-input {
   min-height: 29px;
   height: 29px;
-  padding-right: 29px;
   font-size: 11px;
   background: transparent;
   border-color: color-mix(in srgb, var(--mu-line) 70%, transparent);
   box-shadow: none;
-}
-.knowledge-content-search > .mu-button {
-  position: absolute;
-  right: 1px;
-  top: 1px;
-  min-height: 27px;
-  height: 27px;
 }
 .knowledge-breadcrumb > .knowledge-library-switch {
   flex: none;

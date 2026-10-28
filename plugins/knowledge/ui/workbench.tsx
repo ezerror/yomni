@@ -698,17 +698,6 @@ export function App({
                 placeholder="搜索项目和共享资料"
                 disabled={c.working}
               />
-              <Tooltip content="搜索资料">
-                <Button
-                  type="submit"
-                  variant="quiet"
-                  size="icon"
-                  aria-label="搜索"
-                  disabled={c.working || !c.query.trim()}
-                >
-                  <Search size={14} />
-                </Button>
-              </Tooltip>
             </form>
             <div className="knowledge-header-actions">
               <KnowledgeIndexSummary controller={c} onSettings={() => setSettings(true)} />
