@@ -1,3 +1,4 @@
+import { Switch } from "@anypal/ui";
 import {
   FileText,
   Folder,
@@ -106,15 +107,11 @@ export function ExtensionToggle({
   onChange(): void;
 }): React.JSX.Element {
   return (
-    <button
-      className="extension-toggle"
-      role="switch"
-      aria-checked={enabled}
-      aria-label={label}
+    <Switch
+      label={label}
+      checked={enabled}
       disabled={disabled}
-      onClick={onChange}
-    >
-      <span />
-    </button>
+      onCheckedChange={() => onChange()}
+    />
   );
 }

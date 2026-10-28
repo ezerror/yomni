@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "@anypal/ui/icons";
-import { Button, DialogNotice, Icon, Switch, type Locale } from "@anypal/ui";
+import { Button, DialogNotice, Icon, ExtensionDetailHeader, Switch, type Locale } from "@anypal/ui";
 import PluginTrustSample, { roomPlugin, type TrustPlugin } from "./PluginTrustSample";
 
 export interface PluginDetailData { id: string; name: string; description: string; kind: string; enabled: boolean; version?: string; author?: string; extensions?: readonly ("panel" | "conversation.stage")[]; permissions?: readonly string[]; origin?: string; }
@@ -20,9 +20,8 @@ export default function PluginDetailSample({ locale, item = example, onBack }: {
     { id: "browser_read", title: t("读取页面内容", "Read page content"), description: t("读取当前标签页的可见内容。", "Read visible content from the current tab."), schema: browserReadSchema },
   ] : [];
   return <div className="sample-surface sample-plugin-detail"><div className="sample-plugin-detail-inner">
-    <Button variant="quiet" size="small" onClick={onBack}><ArrowLeft size={16} />{t("返回", "Back")}</Button>
-    <Icon size="large" tint="normal" className="sample-plugin-detail-icon"><Compass size={32} /></Icon>
-    <header className="sample-plugin-detail-heading"><div><h1>{item.name}</h1><p>{item.description}</p></div><div><Button variant="outline" size="small" onClick={() => setNotice(t("预览中不会卸载插件。", "Preview mode does not uninstall plugins."))}><Trash2 size={14} />{t("卸载插件", "Uninstall")}</Button><Switch label={t("启用插件", "Enable plugin")} checked={enabled} onCheckedChange={(next) => next ? setTrust(true) : setEnabled(false)} /></div></header>
+    <ExtensionDetailHeader title={item.name} description={item.description} icon={<Compass size={28}/>} onBack={() => onBack?.()} backLabel={t("返回", "Back")} metadata={<><span>v{item.version ?? "0.1.0"}</span><span>{item.author ?? "PAL"}</span></>} actions={<><Button variant="outline" size="small" onClick={() => setNotice(t("预览中不会卸载插件。", "Preview mode does not uninstall plugins."))}><Trash2 size={14}/>{t("卸载插件", "Uninstall")}</Button><Switch label={t("启用插件", "Enable plugin")} checked={enabled} onCheckedChange={next => next ? setTrust(true) : setEnabled(false)}/></>} />
+
     {(item.extensions ?? []).length > 0 && <section className="sample-plugin-detail-points"><h2>{t("界面扩展", "UI extensions")}</h2><div>{item.extensions?.map((point) => <Icon key={point} variant="tag" tint="soft" label={point === "panel" ? t("侧边栏", "Sidebar") : t("对话舞台", "Conversation stage")}><PanelRight size={15} /></Icon>)}{item.id === "browser" && <Icon variant="tag" tint="soft" label={t("设置页面", "Settings page")}><Settings size={15} /></Icon>}</div></section>}
     <div className="sample-plugin-detail-scope"><span>{t("当前项目", "Current project")} · {inherited ? t("继承全局", "Inherits global") : enabled ? t("运行中", "Active") : t("已停用", "Disabled")}</span><Button variant="quiet" size="small" disabled={inherited} onClick={() => setInherited(true)}>{t("继承全局", "Inherit global")}</Button></div>
     {notice && <DialogNotice>{notice}</DialogNotice>}

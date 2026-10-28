@@ -249,34 +249,6 @@
   border-radius: 17px;
   margin-bottom: 18px;
 }
-.extension-toggle {
-  flex-shrink: 0;
-  border: 0;
-  width: 32px;
-  height: 19px;
-  border-radius: 18px;
-  padding: 2px;
-  background: light-dark(#e3e4e7, var(--surface-hover));
-  transition: background 0.15s;
-}
-.extension-toggle span {
-  display: block;
-  width: 15px;
-  height: 15px;
-  background: light-dark(white, var(--surface));
-  border-radius: 50%;
-  box-shadow: 0 1px 2px #0001;
-  transition: transform 0.15s;
-}
-.extension-toggle[aria-checked="true"] {
-  background: light-dark(
-    #3e82ff,
-    color-mix(in srgb, #3e82ff 12%, var(--surface))
-  );
-}
-.extension-toggle[aria-checked="true"] span {
-  transform: translateX(13px);
-}
 .extension-back {
   display: flex;
   align-items: center;
@@ -661,15 +633,6 @@
 :root[data-theme="dark"] .extension-hero {
   background: linear-gradient(130deg, #253346, #2c2c40);
   color: var(--text);
-}
-:root[data-theme="dark"] .extension-toggle {
-  background: var(--border-strong);
-}
-:root[data-theme="dark"] .extension-toggle span {
-  background: #e5e7ed;
-}
-:root[data-theme="dark"] .extension-toggle[aria-checked="true"] {
-  background: var(--button-primary);
 }
 .plugin-market h1 {
   font-size: 23px;
@@ -1172,14 +1135,15 @@
 }
 .plugin-settings-view .extension-list {
   display: grid;
-  gap: 0;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  gap: 12px;
+  margin-top: 18px;
 }
 .plugin-workbench-navigation {
   display: flex;
   align-items: center;
   gap: 28px;
-  min-height: 72px;
+  min-height: 56px;
   max-width: 1160px;
   margin-inline: auto;
   padding-inline: 32px;
@@ -1438,7 +1402,7 @@
   .plugin-workbench-navigation {
     padding-inline: 18px;
     gap: 16px;
-    min-height: 64px;
+    min-height: 52px;
   }
 }
 .plugin-access-catalog {
@@ -1529,3 +1493,17 @@
 .plugin-access-catalog-compact .plugin-access-row {
   padding: 7px 9px;
 }
+
+/* Host geometry; extension identities and cards are shared in packages/ui. */
+.plugin-settings-view > .extension-manager.mu-settings-page,
+.plugin-settings-view > .plugin-market.mu-settings-page { max-width: 1080px; padding: 24px 28px 36px; }
+.plugin-settings-view .extension-collection-toolbar { gap: 12px; flex-wrap: wrap; }
+.plugin-settings-view .extension-list .mu-extension-catalog-item { margin: 0; }
+.plugin-settings-view .mu-extension-detail { max-width: 900px; margin-inline: auto; }
+.plugin-settings-view .mu-extension-detail .plugin-banner { max-height: 240px; border: 1px solid var(--mu-line); border-radius: 10px; background: var(--mu-soft); }
+.plugin-settings-view .mu-extension-detail .plugin-technical-declarations { margin-top: 18px; padding: 12px 0; color: var(--mu-muted); font-size: 12px; }
+.plugin-settings-view .mu-extension-detail .plugin-technical-declarations > summary { cursor: pointer; }
+@media(max-width:640px) { .plugin-settings-view > .extension-manager.mu-settings-page, .plugin-settings-view > .plugin-market.mu-settings-page { padding: 18px 14px 28px; } }
+
+.plugin-settings-view .extension-manager:has(.mu-extension-detail) > .mu-settings-heading { display: none; }
+.extension-add-menu-trigger > .mu-menu-trigger { display: inline-flex; align-items: center; justify-content: center; position: static; transform: none; opacity: 1; width: auto; min-height: 28px; padding: 4px 10px; gap: 6px; border: 1px solid var(--mu-line); background: var(--mu-soft); color: var(--mu-ink); font: inherit; font-size: 12px; }

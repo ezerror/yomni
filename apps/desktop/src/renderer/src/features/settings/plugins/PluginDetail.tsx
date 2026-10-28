@@ -42,7 +42,7 @@ export function PluginDetail({
   const { t } = useTranslation("core");
   const skill = item.manifest.kind === "skill";
   return (
-    <div className="extension-detail">
+    <div className="extension-detail mu-extension-detail">
       <PluginPresentation
         manifest={item.manifest}
         status={item}

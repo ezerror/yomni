@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ManageItem, ManageList } from "@anypal/ui";
+import { ExtensionCatalogItem, ExtensionCatalogList } from "@anypal/ui";
 import type { PluginStatus } from "@anypal/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 
@@ -21,11 +21,9 @@ export function ExtensionList({
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   return (
-    <ManageList className="extension-list">
+    <ExtensionCatalogList className="extension-list">
       {plugins.map((item) => (
-        <ManageItem
-          variant="row"
-          density="compact"
+        <ExtensionCatalogItem
           key={item.manifest.id}
           iconBare={Boolean(item.manifest.icon?.startsWith("data:image/"))}
           icon={
@@ -84,6 +82,6 @@ export function ExtensionList({
           disabled={busy}
         />
       ))}
-    </ManageList>
+    </ExtensionCatalogList>
   );
 }

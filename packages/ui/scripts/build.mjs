@@ -17,6 +17,7 @@ for (const file of [
   "panel-tab-strip.css",
   "scroll-area.css",
   "tasks.css",
+  "extension-presentation.css",
   "tokens.css",
   "styles.css",
   "chat.css",

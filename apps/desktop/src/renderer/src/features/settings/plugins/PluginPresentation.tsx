@@ -6,13 +6,13 @@ import type {
   SkillDefinition,
 } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, FileText } from "@anypal/ui/icons";
+import { FileText } from "@anypal/ui/icons";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { ExtensionPoints } from "./ExtensionPoints";
-import { Button } from "@anypal/ui";
+import { ExtensionDetailHeader } from "@anypal/ui";
 
 export function PluginPresentation({
   manifest,
@@ -32,23 +32,28 @@ export function PluginPresentation({
   const { t } = useTranslation("core");
   return (
     <>
-      <Button variant="quiet" className="extension-back" onClick={onBack}>
-        <ArrowLeft size={16} />
-        {backLabel ?? t("extensions.back")}
-      </Button>
-      <ExtensionIcon
-        icon={manifest.icon}
-        kind={manifest.kind === "skill" ? "skill" : "plugin"}
-        large
-        bare={Boolean(manifest.icon?.startsWith("data:image/"))}
+      <ExtensionDetailHeader
+        title={manifest.name}
+        description={manifest.description}
+        backLabel={backLabel ?? t("extensions.back")}
+        onBack={onBack}
+        icon={
+          <ExtensionIcon
+            icon={manifest.icon}
+            kind={manifest.kind === "skill" ? "skill" : "plugin"}
+            large
+            bare
+          />
+        }
+        metadata={
+          <>
+            <span>v{manifest.version}</span>
+            {manifest.author && <span>{manifest.author}</span>}
+            {status && <span>{t(`plugins.${status.origin}`)}</span>}
+          </>
+        }
+        actions={actions}
       />
-      <header className="extension-detail-heading">
-        <div>
-          <h1>{manifest.name}</h1>
-          <p>{manifest.description}</p>
-        </div>
-        <div className="plugin-detail-actions">{actions}</div>
-      </header>
       {manifest.banner && (
         <img
           className="plugin-banner"

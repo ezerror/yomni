@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   Button,
   CollectionToolbar,
+  Menu,
   DialogNotice,
   Dialog,
   Input,
@@ -132,7 +133,6 @@ function InstalledPluginsPage({
   };
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
-  const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
   const [localInstallPlan, setLocalInstallPlan] = useState<PluginInstallPlan>();
   const packagePreparation = usePluginPackagePreparation();
@@ -258,49 +258,36 @@ function InstalledPluginsPage({
       description={t("extensions.subtitle")}
       actions={
         !detail && !selected ? (
-          <div className="extension-add">
-            <Button
-              variant="primary"
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
-            >
-              {t("extensions.add")}
-              <ChevronDown size={14} />
-            </Button>
-            {adding && (
-              <div className="extension-add-menu">
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setAdding(false);
-                    importPlugin(packagePreparation.importPackage);
-                  }}
-                >
-                  {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setAdding(false);
-                    importPlugin(() => pluginApi.importDirectory());
-                  }}
-                >
-                  {t("plugins.import")}
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setAdding(false);
-                    void perform(() =>
-                      pluginApi.importSkill(undefined, configurationScope),
-                    );
-                  }}
-                >
-                  {t("extensions.importSkill")}
-                </Button>
-              </div>
-            )}
-          </div>
+          <Menu
+            className="extension-add-menu-trigger"
+            label={t("extensions.add")}
+            triggerContent={
+              <>
+                {t("extensions.add")}
+                <ChevronDown size={14} />
+              </>
+            }
+            popupAlign="end"
+            items={[
+              {
+                label: t("plugins.installPackage", {
+                  defaultValue: "安装插件包…",
+                }),
+                onSelect: () => importPlugin(packagePreparation.importPackage),
+              },
+              {
+                label: t("plugins.import"),
+                onSelect: () => importPlugin(() => pluginApi.importDirectory()),
+              },
+              {
+                label: t("extensions.importSkill"),
+                onSelect: () =>
+                  void perform(() =>
+                    pluginApi.importSkill(undefined, configurationScope),
+                  ),
+              },
+            ]}
+          />
         ) : undefined
       }
     >
