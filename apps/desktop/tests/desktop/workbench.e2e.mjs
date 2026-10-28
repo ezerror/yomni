@@ -152,6 +152,32 @@ try {
     0,
   );
   await expect(page.locator(".plugin-frontend-error")).toHaveCount(0);
+  const window = await app.browserWindow(page);
+  const originalSize = await window.evaluate((window) =>
+    window.getContentSize(),
+  );
+  for (const width of [1440, 2560, 640]) {
+    await window.evaluate(
+      (window, width) => window.setContentSize(width, 900),
+      width,
+    );
+    await expect
+      .poll(() =>
+        page.locator("[data-host-plugin-panel]").evaluate((element) => {
+          const actual = element.getBoundingClientRect();
+          const available = element.parentElement.getBoundingClientRect();
+          return (
+            Math.abs(actual.left - available.left) +
+            Math.abs(actual.right - available.right)
+          );
+        }),
+      )
+      .toBeLessThan(1);
+  }
+  await window.evaluate(
+    (window, size) => window.setContentSize(...size),
+    originalSize,
+  );
   await page.screenshot({ path: join(artifacts, "custom.png") });
   await page.evaluate(() =>
     window.pal.plugins.setEnabled("test.workbench", null, false),

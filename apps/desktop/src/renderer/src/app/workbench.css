@@ -99,12 +99,10 @@
   height: 100%;
   overflow: hidden;
 }
-.plugin-workbench > .plugin-frontend {
+.plugin-workbench > [data-host-plugin-panel] {
   flex: 1;
+  min-width: 0;
   height: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
 }
 .plugin-workbench-declarative {
   display: block;
