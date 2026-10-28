@@ -26,6 +26,7 @@ export function mountPublicInteractions(
 [data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 `;
   style.textContent += options.dialogStyles ?? "";
+  style.textContent += `[data-pal-interactions] :focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){outline:none!important}`;
   root.append(style);
   const notices = document.createElement("div");
   notices.className = "pal-notices";

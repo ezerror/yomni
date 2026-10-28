@@ -41,7 +41,17 @@ try {
   const dialog = page.getByRole("dialog", { name: "退出 PAL？" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS("z-index", "211");
-  await dialog.getByRole("button", { name: "关闭" }).click();
+  await expect(dialog).toHaveCSS("outline-style", "none");
+  const closeButton = dialog.getByRole("button", { name: "关闭" });
+  await closeButton.focus();
+  await expect(closeButton).toHaveCSS("outline-style", "none");
+  await expect(closeButton).toHaveCSS("box-shadow", "none");
+  await page.locator(".desktop-dialog-appearance").evaluate((node) => {
+    node.setAttribute("data-theme", "dark");
+  });
+  await dialog.focus();
+  await expect(dialog).toHaveCSS("outline-style", "none");
+  await closeButton.click();
   await expect(dialog).toHaveCount(0);
   await requestClose();
   await dialog.getByRole("button", { name: "取消" }).click();

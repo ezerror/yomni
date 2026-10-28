@@ -1,6 +1,9 @@
 import { publicCommandId } from "@anypal/contracts";
 import { isFrontendCommand } from "@anypal/contracts";
-import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
+import {
+  focusRingReset,
+  publicDialogStyles,
+} from "@anypal/ui/public-dialog-styles";
 import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
 import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
 import { createSlotsApi } from "@anypal/plugin-sdk/slots";
@@ -282,6 +285,9 @@ window.addEventListener(
 window.addEventListener("DOMContentLoaded", () => {
   // The host mounts an inert local bootstrap before assigning the surface binding.
   if (location.pathname.startsWith("/__pal_guest__/")) return;
+  const focusStyle = document.createElement("style");
+  focusStyle.textContent = focusRingReset;
+  document.head.append(focusStyle);
   const call = (operation: string, input: unknown) =>
     ipcRenderer.invoke("pal.command.execute", {
       id: publicCommandId(operation),

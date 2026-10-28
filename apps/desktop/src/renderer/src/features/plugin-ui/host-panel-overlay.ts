@@ -1,4 +1,5 @@
 import tooltipCss from "@anypal/ui/tooltip.css?inline";
+import { focusRingReset } from "@anypal/ui/public-dialog-styles";
 import { createHostPanelMenu } from "./host-panel-menu";
 /** Shared host DOM overlay plane. Mirror scoped styles without moving any live page. */
 export function createHostPanelOverlay(source: ShadowRoot) {
@@ -32,7 +33,8 @@ export function createHostPanelOverlay(source: ShadowRoot) {
   const interactionStyle = document.createElement("style");
   interactionStyle.textContent =
     ".mu-dialog,.mu-dialog-overlay,.mu-menu-surface{pointer-events:auto}" +
-    tooltipCss;
+    tooltipCss +
+    focusRingReset;
   const sync = () => {
     styles.replaceChildren(
       ...Array.from(source.children)

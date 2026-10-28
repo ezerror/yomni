@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { CloseApplicationDialog } from "./app/CloseApplicationDialog";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
+import { focusRingReset } from "@anypal/ui/public-dialog-styles";
 import "./i18n";
 import "./styles.css";
 import "@anypal/ui/scroll-area.css";
@@ -25,6 +26,9 @@ if (!notificationOverlay) {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Renderer root element is missing");
+const focusStyle = document.createElement("style");
+focusStyle.textContent = focusRingReset;
+document.head.append(focusStyle);
 // Outside React StrictMode: an effect replay must never destroy live guest pages.
 const disposeGuests =
   !notificationOverlay && !accountWindow ? mountBrowserGuests() : () => {};

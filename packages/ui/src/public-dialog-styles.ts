@@ -1,3 +1,9 @@
+/** PAL surfaces suppress focus rings while retaining their ordinary decoration. */
+export const focusRingReset = `
+:focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset) { outline: none !important; }
+:focus:not(dialog):not([role="dialog"]):not(#pal-focus-reset#pal-focus-reset#pal-focus-reset),
+:is(.mu-choice-trigger,.search-box):focus-within:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset) { box-shadow: none !important; }
+`;
 /** Shared native-dialog skin for host, ShadowRoot and isolated HTML presenters. */
 export const publicDialogStyles = `
 [data-pal-interactions] dialog.pal-dialog {

@@ -398,3 +398,7 @@
 .mu-storage-bar-label{display:flex;align-items:center;gap:7px;color:var(--mu-ink);font-size:12px}
 .mu-storage-bar-dot{width:8px;height:8px;flex:none;border-radius:50%}
 .mu-storage-bar-value{color:var(--mu-muted);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* Focus never adds an outline or a control halo. */
+:focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){outline:none!important}
+:focus:not(dialog):not([role="dialog"]):not(#pal-focus-reset#pal-focus-reset#pal-focus-reset),:is(.mu-choice-trigger,.search-box):focus-within:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){box-shadow:none!important}

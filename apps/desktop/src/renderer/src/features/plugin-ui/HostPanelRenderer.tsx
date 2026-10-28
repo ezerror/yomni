@@ -2,7 +2,10 @@ import { requestComposerSubmit } from "../../app/composer-submit-requests";
 import { MessageFollowUp } from "./MessageFollowUp";
 import { HostPanelErrorBoundary } from "./HostPanelErrorBoundary";
 import { publicCommandId } from "@anypal/contracts";
-import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
+import {
+  focusRingReset,
+  publicDialogStyles,
+} from "@anypal/ui/public-dialog-styles";
 import { i18n } from "../../i18n";
 import { createHostPanelOverlay } from "./host-panel-overlay";
 import { browserPanelLayout } from "./browser-panel-layout";
@@ -591,6 +594,7 @@ function HostPanelInstance({
         createPortal(
           <>
             <style>{scrollbarCss}</style>
+            <style>{focusRingReset}</style>
             <HostPanelErrorBoundary
               owner={entry.projectId + ":" + entry.key}
               locale={snapshot.locale}
