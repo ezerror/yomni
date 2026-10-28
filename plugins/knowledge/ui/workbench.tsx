@@ -35,7 +35,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { MarkdownView } from "@anypal/ui/markdown";
+import { KnowledgeMarkdown } from "./editor/markdown-preview.tsx";
 import { BLOCK_FORMAT_VERSION } from "../src/blocks.ts";
 import { descendants, folderPath } from "../src/tree.ts";
 import type { LibraryArea } from "../src/libraries.ts";
@@ -926,14 +926,6 @@ export function App({
                     />
                   </div>
                 </div>
-                <Input
-                  label="标题"
-                  hideLabel
-                  className="knowledge-title"
-                  value={c.draft!.title}
-                  maxLength={160}
-                  onChange={(title) => c.updateDraft({ ...c.draft!, title })}
-                />
                 <DocumentContext.Provider
                   value={{
                     documents: data.documents,
@@ -950,11 +942,27 @@ export function App({
                     }}
                   >
                     <BlockEditor
+                      title={
+                        <Input
+                          label="标题"
+                          hideLabel
+                          className="knowledge-title"
+                          value={c.draft!.title}
+                          maxLength={160}
+                          onChange={(title) =>
+                            c.updateDraft({ ...c.draft!, title })
+                          }
+                        />
+                      }
                       content={c.draft!.content}
                       blocks={c.draft!.blocks}
                       theme={theme}
                       focusBlock={c.focusBlock}
                       onReady={c.setEditorReady}
+                      onSave={() => void c.save()}
+                      onComposingChange={c.setComposing}
+                      uploadFile={c.uploadAsset}
+                      resolveFileUrl={c.resolveAsset}
                       onError={c.setNotice}
                       onChange={(blocks, content) =>
                         c.updateDraft({
@@ -985,7 +993,7 @@ export function App({
                       <X size={14} />
                     </Button>
                   </header>
-                  <MarkdownView>{c.draft!.content}</MarkdownView>
+                  <KnowledgeMarkdown content={c.draft!.content} resolveAsset={c.resolveAsset} />
                 </aside>
               )}
             </div>

@@ -19,6 +19,7 @@ for (const file of [
   "tasks.css",
   "extension-presentation.css",
   "library-browser.css",
+  "editor-controls.css",
   "tokens.css",
   "styles.css",
   "chat.css",

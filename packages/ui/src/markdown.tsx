@@ -1,5 +1,6 @@
 "use client";
 import Markdown, { type Components, type Options } from "react-markdown";
+export { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";

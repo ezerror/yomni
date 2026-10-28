@@ -81,6 +81,7 @@ export function blockMarkdown(block: KnowledgeBlock): string {
       return `${fence}${props.language || ""}\n${text}\n${fence}`;
     }
     case "divider": return "---";
+    case "image": return `![${String(props.caption || props.name || "图片").replace(/[\[\]]/g, "")}](${String(props.url || "")})`;
     case "table": {
       const table = block.content as { rows?: { cells: unknown[] }[] } | undefined;
       return (table?.rows ?? []).map((row, index) => {

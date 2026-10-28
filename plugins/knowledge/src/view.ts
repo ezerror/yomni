@@ -50,6 +50,17 @@ export interface WorkbenchView {
     data?: string;
     done?: boolean;
   };
+  assetTransfer?:
+    | {
+        id: string;
+        name?: string;
+        mime?: string;
+        size?: number;
+        offset?: number;
+        data?: string;
+        done?: boolean;
+      }
+    | undefined;
   ocr?: {
     token: string;
     status: "running" | "ready" | "failed";

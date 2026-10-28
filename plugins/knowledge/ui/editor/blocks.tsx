@@ -72,8 +72,8 @@ export const customBlockSpecs = {
   unknownBlock: unknownBlock(),
 };
 
-// File uploads need a persistent attachment service. Keep this editor text-based.
-const { audio: _audio, video: _video, image: _image, file: _file, ...textBlockSpecs } = defaultBlockSpecs;
+// Inline images use the knowledge attachment store; audio/video/file blocks remain unsupported.
+const { audio: _audio, video: _video, file: _file, ...textBlockSpecs } = defaultBlockSpecs;
 // 0.56 declares heading.isToggleable as an optional schema entry, which violates
 // BlockSpecs' PropSchema index signature. Normalize just that upstream type.
 type HeadingProps = { [K in keyof typeof textBlockSpecs.heading.config.propSchema]-?: NonNullable<typeof textBlockSpecs.heading.config.propSchema[K]> };

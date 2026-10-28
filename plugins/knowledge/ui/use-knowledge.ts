@@ -38,6 +38,11 @@ export function useKnowledge(pal: WorkbenchApi) {
     base = useRef<Draft | undefined>(undefined);
   const [revision, setRevision] = useState(0);
   const [editorReady, setEditorReady] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const assetQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const assetCache = useRef(new Map<string, Promise<string>>());
+  const assetUrls = useRef(new Set<string>());
+  const assetEpoch = useRef(0);
   const [working, setWorking] = useState(false),
     busy = useRef(false);
   const [saving, setSaving] = useState(false),
@@ -192,12 +197,13 @@ export function useKnowledge(pal: WorkbenchApi) {
     return operation;
   };
   useEffect(() => {
-    if (!dirty || pendingSave.current || notice || !editorReady) return;
+    if (!dirty || pendingSave.current || notice || !editorReady || composing)
+      return;
     const timer = setTimeout(() => {
       void save();
     }, 900);
     return () => clearTimeout(timer);
-  }, [draft, selected?.version, dirty, saving, notice, editorReady]);
+  }, [draft, selected?.version, dirty, saving, notice, editorReady, composing]);
   const run = async (
     action: () => Promise<unknown>,
     failure: string,
@@ -386,6 +392,111 @@ export function useKnowledge(pal: WorkbenchApi) {
   };
   const download = async (blob: Blob, name: string) =>
     pal.saveFile({ name, bytes: new Uint8Array(await blob.arrayBuffer()) });
+  const assetTask = <T>(task: () => Promise<T>): Promise<T> => {
+    const operation = assetQueue.current.then(task, task);
+    assetQueue.current = operation.catch(() => {});
+    return operation;
+  };
+  useEffect(
+    () => () => {
+      assetEpoch.current++;
+      for (const url of assetUrls.current) URL.revokeObjectURL(url);
+      assetUrls.current.clear();
+      assetCache.current.clear();
+    },
+    [selected?.id],
+  );
+  const uploadAsset = (file: File): Promise<string> =>
+    assetTask(async () => {
+      const document = draftRef.current?.id;
+      if (!document) throw new Error("请先打开文档");
+      if (!file.type.startsWith("image/")) throw new Error("请选择图片文件");
+      let id = "";
+      const request = async (action: string, value: Record<string, unknown>) =>
+        (
+          (await pal.action(action, JSON.stringify({ document, ...value })))
+            .view.data as WorkbenchView
+        ).assetTransfer;
+      const ok = await run(
+        async () => {
+          id = (await request("assetBegin", {
+            name: file.name,
+            mime: file.type,
+            size: file.size,
+          }))!.id;
+          try {
+            for (let offset = 0; offset < file.size; offset += 256 * 1024) {
+              const bytes = new Uint8Array(
+                await file.slice(offset, offset + 256 * 1024).arrayBuffer(),
+              );
+              let binary = "";
+              for (let i = 0; i < bytes.length; i += 32768)
+                binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+              await request("assetAppend", { id, offset, data: btoa(binary) });
+              setProgress({
+                name: file.name,
+                phase: "正在上传图片",
+                percent: Math.round(
+                  ((offset + bytes.length) / file.size) * 100,
+                ),
+              });
+            }
+            await request("assetFinish", { id });
+          } catch (error) {
+            await request("assetCancel", { id }).catch(() => {});
+            throw error;
+          }
+        },
+        "图片上传失败，请检查文件大小后重试。",
+        false,
+      );
+      setProgress(undefined);
+      if (!ok) throw new Error("图片未上传，请重试");
+      return "pal-asset:" + id;
+    });
+  const resolveAsset = (url: string): Promise<string> => {
+    if (!url.startsWith("pal-asset:")) return Promise.resolve(url);
+    const document = draftRef.current?.id;
+    if (!document) return Promise.reject(new Error("文档已关闭"));
+    const id = url.slice("pal-asset:".length),
+      key = document + ":" + id;
+    let existing = assetCache.current.get(key);
+    if (existing) return existing;
+    const epoch = assetEpoch.current;
+    existing = assetTask(async () => {
+      const parts: ArrayBuffer[] = [];
+      let offset = 0,
+        mime = "";
+      for (;;) {
+        const part = (
+          (
+            await pal.action(
+              "assetRead",
+              JSON.stringify({ document, id, offset }),
+            )
+          ).view.data as WorkbenchView
+        ).assetTransfer;
+        if (!part?.data || part.id !== id || part.offset !== offset)
+          throw new Error("图片读取中断，请重新打开文档");
+        const bytes = Uint8Array.from(atob(part.data), (char) =>
+          char.charCodeAt(0),
+        );
+        parts.push(bytes.buffer);
+        offset += bytes.length;
+        mime = part.mime ?? "";
+        if (part.done) break;
+      }
+      if (epoch !== assetEpoch.current) throw new Error("文档已切换");
+      const value = URL.createObjectURL(new Blob(parts, { type: mime }));
+      assetUrls.current.add(value);
+      return value;
+    }).catch((error) => {
+      assetCache.current.delete(key);
+      throw error;
+    });
+    assetCache.current.set(key, existing);
+    return existing;
+  };
   const exportDocument = (format: "md" | "json") =>
     run(async () => {
       const current = draftRef.current;
@@ -394,20 +505,47 @@ export function useKnowledge(pal: WorkbenchApi) {
         current.title
           .replace(/\.[^.]+$/u, "")
           .replace(/[<>:"/\\|?*\x00-\x1f]/gu, "_") || "文档";
+      let source =
+        format === "json" ? JSON.stringify(current, null, 2) : current.content;
+      const images = [
+        ...new Set(source.match(/pal-asset:[a-zA-Z0-9-]+/g) ?? []),
+      ];
+      if (images.length) {
+        const { zipSync, strToU8 } = await import("fflate");
+        const files: Record<string, Uint8Array> = {};
+        for (const image of images) {
+          const blob = await (await fetch(await resolveAsset(image))).blob();
+          const extension =
+            (
+              {
+                "image/png": "png",
+                "image/jpeg": "jpg",
+                "image/webp": "webp",
+                "image/gif": "gif",
+                "image/svg+xml": "svg",
+                "image/avif": "avif",
+              } as Record<string, string>
+            )[blob.type] ?? "img";
+          const path =
+            "assets/" + image.slice("pal-asset:".length) + "." + extension;
+          files[path] = new Uint8Array(await blob.arrayBuffer());
+          source = source.split(image).join(path);
+        }
+        files[name + "." + format] = strToU8(source);
+        const bytes = zipSync(files);
+        await download(
+          new Blob([new Uint8Array(bytes).buffer], { type: "application/zip" }),
+          name + ".zip",
+        );
+        return;
+      }
       await download(
-        new Blob(
-          [
+        new Blob([source], {
+          type:
             format === "json"
-              ? JSON.stringify(current, null, 2)
-              : current.content,
-          ],
-          {
-            type:
-              format === "json"
-                ? "application/json"
-                : "text/markdown;charset=utf-8",
-          },
-        ),
+              ? "application/json"
+              : "text/markdown;charset=utf-8",
+        }),
         name + "." + format,
       );
     }, "导出失败，请重新打开文档后重试。");
@@ -460,6 +598,7 @@ export function useKnowledge(pal: WorkbenchApi) {
     revision,
     editorReady,
     setEditorReady,
+    setComposing,
     working,
     saving,
     notice,
@@ -481,6 +620,8 @@ export function useKnowledge(pal: WorkbenchApi) {
     exportDocument,
     previewOriginal,
     downloadOriginal,
+    uploadAsset,
+    resolveAsset,
   };
 }
 export type KnowledgeController = ReturnType<typeof useKnowledge>;

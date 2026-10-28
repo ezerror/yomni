@@ -8,6 +8,7 @@ import { KnowledgeStore, MAX_DOCUMENT_CHARS } from "./store.ts";
 import type { KnowledgeMatch } from "./search.ts";
 import { VectorIndex, type Embeddings } from "./vector-index.ts";
 import { OriginalStore } from "./originals.ts";
+import { AttachmentStore } from "./attachments.ts";
 import { FolderStore, folderDescendants } from "./folders.ts";
 import { localOcr } from "./ocr.ts";
 import { LibraryStore, type LibraryArea } from "./libraries.ts";
@@ -44,6 +45,7 @@ type ViewState = {
   query: string;
   matches: KnowledgeMatch[];
   transfer?: WorkbenchView["transfer"];
+  assetTransfer?: WorkbenchView["assetTransfer"];
   ocr?: WorkbenchView["ocr"];
   beginning?: boolean;
 };
@@ -52,6 +54,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const root = await initializeStorage(host.storagePath);
   const store = new KnowledgeStore(root),
     originals = new OriginalStore(root, store),
+    attachments = new AttachmentStore(root),
     folders = new FolderStore(root),
     libraries = new LibraryStore(root),
     selections = new SelectionStore(root);
@@ -63,6 +66,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     "abort",
     () => {
       void originals.close().catch(() => {});
+      void attachments.close().catch(() => {});
     },
     { once: true },
   );
@@ -190,7 +194,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       {
         id: "pal.knowledge.workbench",
         slot: "pal.ui.workbench",
-          hostRenderer: "knowledge-workbench",
+        hostRenderer: "knowledge-workbench",
         workbench: {
           title: "Knowledge",
           icon: "files",
@@ -226,6 +230,11 @@ export const activate: PluginModule["activate"] = async (host) => {
           "originalFinish",
           "originalCancel",
           "originalRead",
+          "assetBegin",
+          "assetAppend",
+          "assetFinish",
+          "assetCancel",
+          "assetRead",
           "ocrStart",
         ],
         actionLimits: { maxValueChars: 1_200_000, timeoutMs: 30_000 },
@@ -327,6 +336,9 @@ export const activate: PluginModule["activate"] = async (host) => {
                 },
             ...(selected ? { selected } : {}),
             ...(current.transfer ? { transfer: current.transfer } : {}),
+            ...(current.assetTransfer
+              ? { assetTransfer: current.assetTransfer }
+              : {}),
             ...(current.ocr ? { ocr: current.ocr } : {}),
           };
           return { title: "知识库", children: [], data, live: true };
@@ -480,6 +492,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   if (ids.has(doc.folderId ?? "")) {
                     await store.remove(project, doc.id, doc.version);
                     await originals.remove(project, doc.id);
+                    await attachments.remove(project, doc.id);
                   }
                 await folders.remove(project, id);
                 if (ids.has(current.folderId)) current.folderId = "";
@@ -561,6 +574,14 @@ export const activate: PluginModule["activate"] = async (host) => {
                   )
                     throw new Error("目标目录已有同名文档");
                   const copied = await originals.copy(project, target, id);
+                  try {
+                    await attachments.copy(project, id, target, copied.id);
+                  } catch (error) {
+                    await store.remove(target, copied.id, copied.version);
+                    await originals.remove(target, copied.id);
+                    await attachments.remove(target, copied.id);
+                    throw error;
+                  }
                   if (folderId)
                     await store.move(
                       target,
@@ -571,6 +592,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   if (action.id === "moveDocument") {
                     await store.remove(project, id, doc.version);
                     await originals.remove(project, id);
+                    await attachments.remove(project, id);
                   }
                 }
                 if (current.selectedId === id) delete current.selectedId;
@@ -581,6 +603,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   id = string(value.id, "文档", 80);
                 await store.remove(project, id, integer(value.version, "版本"));
                 await originals.remove(project, id);
+                await attachments.remove(project, id);
                 if (current.selectedId === id) delete current.selectedId;
                 schedule(project);
               } else if (action.id === "setModel") {
@@ -595,6 +618,54 @@ export const activate: PluginModule["activate"] = async (host) => {
                   project,
                   string(action.value, "文档", 80),
                 );
+              } else if (action.id.startsWith("asset")) {
+                const payload = object(action.value),
+                  document = string(payload.document, "文档", 80);
+                if (!(await store.get(project, document)))
+                  throw new Error("附件所属文档不存在");
+                const id =
+                  action.id === "assetBegin"
+                    ? ""
+                    : string(payload.id, "附件", 80);
+                if (action.id === "assetBegin")
+                  current.assetTransfer = {
+                    id: await attachments.begin(
+                      project,
+                      document,
+                      string(payload.name, "名称", 255),
+                      string(payload.mime, "类型", 160),
+                      integer(payload.size, "大小"),
+                    ),
+                  };
+                else if (action.id === "assetAppend")
+                  current.assetTransfer = {
+                    id,
+                    offset: await attachments.append(
+                      project,
+                      document,
+                      id,
+                      payload.offset === 0
+                        ? 0
+                        : integer(payload.offset, "位置"),
+                      string(payload.data, "内容", 600000),
+                    ),
+                  };
+                else if (action.id === "assetFinish")
+                  current.assetTransfer = await attachments.finish(
+                    project,
+                    document,
+                    id,
+                  );
+                else if (action.id === "assetCancel") {
+                  await attachments.cancel(project, document, id);
+                  delete current.assetTransfer;
+                } else if (action.id === "assetRead")
+                  current.assetTransfer = await attachments.read(
+                    project,
+                    document,
+                    id,
+                    payload.offset === 0 ? 0 : integer(payload.offset, "位置"),
+                  );
               } else if (action.id === "originalBegin") {
                 const payload = object(action.value);
                 if (current.beginning || current.transfer?.token)
