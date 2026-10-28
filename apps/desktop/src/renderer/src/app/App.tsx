@@ -784,13 +784,13 @@ function ProjectApp({
             footer={
               mergedNavigation ? (
                 <div className="app-sidebar-navigation-footer">
-                  <PublicTasks />
                   <AccountMenu
                     expanded
                     projectId={projectId}
                     sessionId={uiSessionId}
                     onSettings={setSettings}
                   />
+                  <PublicTasks />
                   <AppUpdateEntry />
                 </div>
               ) : undefined
