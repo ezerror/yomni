@@ -75,7 +75,8 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
       .catch(() => {});
   }, [api, snapshot.locale]);
   const initial = snapshot.view.data as
-    { url?: string; managed?: boolean; bookmarks?: Bookmark[] } | undefined;
+    | { url?: string; managed?: boolean; bookmarks?: Bookmark[] }
+    | undefined;
   const { state, execute, command } = useBrowser(
     api,
     active,
@@ -1162,6 +1163,14 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
                 type: "annotation-remove",
                 id: state.annotations.selection.commentId,
               });
+          }}
+          previewStyle={async (property, value) => {
+            await execute({
+              type: "annotation-style",
+              token: state.annotations!.selection!.token,
+              property,
+              value,
+            });
           }}
           submit={async (comment) => {
             await execute({

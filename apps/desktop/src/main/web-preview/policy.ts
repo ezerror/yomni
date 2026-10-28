@@ -35,6 +35,30 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("annotation-cancel") }).strict(),
   z
     .object({
+      type: z.literal("annotation-style"),
+      token: z.string().uuid(),
+      property: z.enum([
+        "font-family",
+        "font-size",
+        "font-weight",
+        "line-height",
+        "color",
+        "background-color",
+        "opacity",
+        "border-radius",
+        "border-color",
+        "border-width",
+        "width",
+        "height",
+        "padding",
+        "margin",
+        "gap",
+      ]),
+      value: z.string().max(256),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("annotation-submit"),
       token: z.string().uuid(),
       comment: z.string().trim().min(1).max(12000),

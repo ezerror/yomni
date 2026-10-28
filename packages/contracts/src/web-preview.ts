@@ -70,6 +70,11 @@ export interface WebPreviewState {
   canGoForward: boolean;
   error: string;
 }
+export interface AnnotationStyleChange {
+  property: string;
+  previousValue: string;
+  value: string;
+}
 export interface WebPreviewAnnotation {
   token: string;
   mode: "element" | "region";
@@ -83,6 +88,8 @@ export interface WebPreviewAnnotation {
   scroll?: { x: number; y: number };
   commentId?: string;
   comment?: string;
+  styles?: Record<string, string>;
+  styleChanges?: AnnotationStyleChange[];
 }
 export interface WebPreviewAnnotationComment extends WebPreviewAnnotation {
   id: string;
@@ -135,6 +142,7 @@ export interface BrowserAnnotationDraft {
 export type WebPreviewCommand =
   | { type: "annotation-start"; mode: "element" | "region" }
   | { type: "annotation-cancel" }
+  | { type: "annotation-style"; token: string; property: string; value: string }
   | { type: "annotation-submit"; token: string; comment: string }
   | { type: "annotation-dismiss" }
   | { type: "annotation-edit" | "annotation-remove"; id: string }
@@ -153,7 +161,8 @@ export type WebPreviewCommand =
       id: string;
       options?: boolean | undefined;
       anchor?:
-        { x: number; y: number; width: number; height: number } | undefined;
+        | { x: number; y: number; width: number; height: number }
+        | undefined;
     }
   | { type: "context-present"; token: string }
   | { type: "context-action"; token: string; action: WebPreviewContextAction }

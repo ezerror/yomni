@@ -688,3 +688,40 @@
 .browser-viewport {
   position: relative;
 }
+
+.browser-comment-styles {
+  max-height: min(240px, 45vh);
+  overflow-y: auto;
+  border-top: 1px solid var(--mu-line);
+  margin-top: 6px;
+  padding: 4px 2px;
+}
+.browser-comment-styles section {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+.browser-comment-styles strong {
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.browser-comment-styles .mu-field {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.browser-comment-styles .mu-field > label {
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.browser-comment-styles .mu-input-shell {
+  min-height: 26px;
+  height: 26px;
+}
+.browser-comment-styles .mu-input {
+  min-height: 0;
+  height: 24px;
+  font-size: 12px;
+}

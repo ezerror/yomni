@@ -36,6 +36,7 @@ function fixture() {
     viewport: { width: 800, height: 600 },
     text: "Hello",
     selector: "h1",
+    styles: { color: "rgb(0, 0, 0)" },
   };
   const receive = (
     data = payload,
@@ -55,6 +56,9 @@ function fixture() {
     receive,
     token,
     emitter,
+    ipc,
+    frame,
+    send,
     setURL: (value: string) => {
       url = value;
     },
@@ -155,4 +159,29 @@ it("accepts region drags from element mode and updates only pending anchor posit
   } as typeof f.payload);
   expect(f.annotations.state(f.contents)?.selection?.bounds.y).toBe(-20);
   expect(f.capturePage).toHaveBeenCalledTimes(1);
+});
+
+it("records style changes, captures the updated preview, and preserves them when editing", async () => {
+  const f = fixture();
+  f.receive();
+  await Promise.resolve();
+  f.annotations.style(f.contents, f.token, "color", "red");
+  f.annotations.style(f.contents, f.token, "color", "blue");
+  expect(f.annotations.state(f.contents)?.selection?.styleChanges).toEqual([
+    { property: "color", previousValue: "rgb(0, 0, 0)", value: "blue" },
+  ]);
+  const capture = f.annotations.refreshCapture(f.contents, f.token);
+  f.ipc.emit(
+    "browser:annotation-capture-ready",
+    { sender: f.contents, senderFrame: f.frame },
+    { token: f.token },
+  );
+  await capture;
+  expect(f.capturePage).toHaveBeenCalledTimes(2);
+  const saved = f.annotations.save(f.contents, f.token, "Change the color")!;
+  const edited = f.annotations.edit(f.contents, saved.id)!;
+  expect(edited.styleChanges).toEqual(saved.styleChanges);
+  expect(() =>
+    f.annotations.style(f.contents, f.token, "color", "red"),
+  ).toThrow();
 });

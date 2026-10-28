@@ -20,20 +20,20 @@
       }
     },
     {
+      "sha256": "bd93674b8a58888b52084a6a4e28aed4820fbd3853ae6a3633b91a853c199695",
+      "generation": "225c5cc4a781b277e835ffe062a417da8becd82d2fc6338b5d68e656bb97028b",
       "id": "pal.browser",
       "version": "0.1.2",
-      "directory": "browser",
-      "package": "pal.browser-0.1.2-win32-x64-136-37359122f97a.pal.tgz",
+      "package": "pal.browser-0.1.2-win32-x64-136-225c5cc4a781.pal.tgz",
       "packageName": "@anypal/plugin-browser",
-      "sha256": "0557926ae7a2ee8adf6c1cd4776d258abba4ee85bb27a9c8e2da793f7dd14749",
-      "generation": "37359122f97afe9356a9056e855d120528a7fd662d0d90ab9b6527fbe22de07f",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "browser",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/browser",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "b9f38e983fee4137431ea48798e4409028d71d43",
         "dirty": true
       }
     },

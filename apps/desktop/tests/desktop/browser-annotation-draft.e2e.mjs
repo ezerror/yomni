@@ -18,8 +18,11 @@ const record = {
   updatedAt: new Date().toISOString(),
   messages: [],
 };
-await mkdir(join(data, "sessions/conversations"), { recursive: true });
+await mkdir(join(data, "data/conversations/conversations"), {
+  recursive: true,
+});
 await mkdir(join(data, "project"));
+await mkdir(join(data, "data/projects"), { recursive: true });
 const extensionRoot = join(data, "extension");
 await mkdir(extensionRoot);
 await writeFile(
@@ -38,7 +41,7 @@ await writeFile(
 );
 await writeFile(join(extensionRoot, "popup.html"), "<h1>Fixture popup</h1>");
 await writeFile(
-  join(data, "projects.json"),
+  join(data, "data/projects/projects.json"),
   JSON.stringify({
     activeId: "default",
     items: [
@@ -52,11 +55,11 @@ await writeFile(
   }),
 );
 await writeFile(
-  join(data, "sessions/conversations", record.id + ".json"),
+  join(data, "data/conversations/conversations", record.id + ".json"),
   JSON.stringify(record),
 );
 await writeFile(
-  join(data, "sessions/index.json"),
+  join(data, "data/conversations/index.json"),
   JSON.stringify([{ ...record, messages: undefined }]),
 );
 const server = createServer((_req, res) => {
@@ -230,7 +233,34 @@ try {
       .toBe(294);
     await expect(page.locator("[role=dialog]")).toHaveCount(0);
     await page.screenshot({ path: join(output, `annotation-${theme}.png`) });
+    await page.getByRole("button", { name: "调整样式" }).click();
+    await expect(page.locator(".browser-comment-styles")).toBeVisible();
+    await page.screenshot({
+      path: join(output, `annotation-styles-${theme}.png`),
+    });
+    await page.getByRole("button", { name: "调整样式" }).click();
   }
+  const targetColor = () =>
+    app.evaluate(
+      ({ webContents }, id) =>
+        webContents
+          .fromId(id)
+          .executeJavaScript(
+            "getComputedStyle(document.getElementById('target')).color",
+          ),
+      guestId,
+    );
+  const originalColor = await targetColor();
+  await page.getByRole("button", { name: "调整样式" }).click();
+  await page.getByLabel("文字颜色", { exact: true }).fill("rgb(255, 0, 0)");
+  await expect.poll(targetColor).toBe("rgb(255, 0, 0)");
+  await command({ type: "annotation-dismiss" });
+  await expect.poll(targetColor).toBe(originalColor);
+  await select();
+  await page.getByRole("button", { name: "调整样式" }).click();
+  await page.getByLabel("文字颜色", { exact: true }).fill("rgb(255, 0, 0)");
+  await expect.poll(targetColor).toBe("rgb(255, 0, 0)");
+  await page.screenshot({ path: join(output, "annotation-styles-dark.png") });
   await page
     .locator(".browser-comment-editor textarea")
     .fill("Please review this element.");
@@ -240,8 +270,7 @@ try {
     ({ sessionId }) => {
       const entries = Object.entries(localStorage).filter(
         ([key]) =>
-          key.includes(sessionId) &&
-          key.startsWith("pal.composer.draft.v1:"),
+          key.includes(sessionId) && key.startsWith("pal.composer.draft.v1:"),
       );
       return entries
         .map(([, value]) => JSON.parse(value))
@@ -259,6 +288,11 @@ try {
     /Page context for the comment/,
   );
   assert.match(draft.attachments[0].browserAnnotation.context, /#target/);
+  assert.match(
+    draft.attachments[0].browserAnnotation.context,
+    /Style changes:.*rgb\(255, 0, 0\)/,
+  );
+  await expect.poll(targetColor).toBe(originalColor);
   const pill = page.getByRole("button", { name: "1 条批注", exact: true });
   await expect(pill).toBeVisible();
   await pill.hover();
@@ -272,6 +306,7 @@ try {
   await expect(page.locator(".browser-comment-editor textarea")).toHaveValue(
     "Please review this element.",
   );
+  await expect.poll(targetColor).toBe("rgb(255, 0, 0)");
   await page
     .locator(".browser-comment-editor textarea")
     .fill("Revised review comment.");

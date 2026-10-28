@@ -7,6 +7,8 @@ type Selection = {
   selector?: string;
   text?: string;
   scroll?: { x: number; y: number };
+  styles?: Record<string, string>;
+  styleChanges?: { property: string; value: string }[];
 };
 type SavedComment = Selection & { id: string; number: number; url: string };
 
@@ -47,6 +49,43 @@ export function installBrowserAnnotations(): void {
     let target: Element | undefined;
     let region = pending?.mode === "region";
     let frame: number | undefined;
+    const properties = [
+      "font-family",
+      "font-size",
+      "font-weight",
+      "line-height",
+      "color",
+      "background-color",
+      "opacity",
+      "border-radius",
+      "border-color",
+      "border-width",
+      "width",
+      "height",
+      "padding",
+      "margin",
+      "gap",
+    ];
+    const original = new Map<string, { value: string; priority: string }>();
+    let styled: HTMLElement | SVGElement | undefined;
+    const apply = (
+      element: Element | undefined,
+      property: string,
+      value: string,
+    ) => {
+      if (
+        !(element instanceof HTMLElement || element instanceof SVGElement) ||
+        !properties.includes(property)
+      )
+        return;
+      styled = element;
+      if (!original.has(property))
+        original.set(property, {
+          value: element.style.getPropertyValue(property),
+          priority: element.style.getPropertyPriority(property),
+        });
+      element.style.setProperty(property, value);
+    };
     const root = document.createElement("div");
     root.style.cssText =
       "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
@@ -92,6 +131,39 @@ export function installBrowserAnnotations(): void {
         return;
       }
     };
+    const styleMessage = (
+      _event: Electron.IpcRendererEvent,
+      data: { token?: string; property?: string; value?: string },
+    ) => {
+      if (
+        data.token !== token ||
+        !pending ||
+        pending.mode !== "element" ||
+        typeof data.property !== "string" ||
+        typeof data.value !== "string"
+      )
+        return;
+      apply(target ?? lookup(pending.selector), data.property, data.value);
+      schedule();
+    };
+    const captureMessage = (
+      _event: Electron.IpcRendererEvent,
+      data: { token?: string },
+    ) => {
+      if (data.token !== token || !pending) return;
+      root.style.visibility = "hidden";
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (root.isConnected)
+            ipcRenderer.send("browser:annotation-capture-ready", { token });
+        }),
+      );
+    };
+    ipcRenderer.on("browser:annotation-style", styleMessage);
+    ipcRenderer.on("browser:annotation-capture", captureMessage);
+    if (pending?.mode === "element")
+      for (const change of pending.styleChanges ?? [])
+        apply(lookup(pending.selector), change.property, change.value);
     const liveBounds = (selection: Selection): Box => {
       const element =
         selection.mode === "element" ? lookup(selection.selector) : undefined;
@@ -273,6 +345,16 @@ export function installBrowserAnnotations(): void {
           .filter(Boolean)
           .join("\n\n"),
         scroll: { x: scrollX, y: scrollY },
+        ...(!region && target
+          ? {
+              styles: Object.fromEntries(
+                properties.map((property) => [
+                  property,
+                  getComputedStyle(target!).getPropertyValue(property),
+                ]),
+              ),
+            }
+          : {}),
       };
       selecting = false;
       swallowActivation = true;
@@ -335,6 +417,18 @@ export function installBrowserAnnotations(): void {
     observer.observe(document.documentElement);
     cleanup = () => {
       observer.disconnect();
+      ipcRenderer.removeListener("browser:annotation-style", styleMessage);
+      ipcRenderer.removeListener("browser:annotation-capture", captureMessage);
+      if (styled)
+        for (const [property, previous] of original) {
+          if (previous.value)
+            styled.style.setProperty(
+              property,
+              previous.value,
+              previous.priority,
+            );
+          else styled.style.removeProperty(property);
+        }
       if (frame !== undefined) cancelAnimationFrame(frame);
       root.remove();
       cursorStyle.remove();

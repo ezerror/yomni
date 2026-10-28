@@ -1088,6 +1088,13 @@ export class WebPreviewService {
           () => this.assertActive(entry),
           () => this.notify(entry),
         );
+      } else if (command.type === "annotation-style") {
+        this.annotations.style(
+          contents,
+          command.token,
+          command.property,
+          command.value,
+        );
       } else if (command.type === "annotation-cancel") {
         this.annotations.cancel(contents);
       } else if (command.type === "annotation-dismiss") {
@@ -1111,12 +1118,13 @@ export class WebPreviewService {
       } else if (command.type === "annotation-submit") {
         if (!this.attachments || this.annotationSubmissions.has(command.token))
           throw new Error("Annotation submission unavailable");
-        const captured = this.annotations.take(contents, command.token);
-        if (!captured) throw new Error("Browser annotation expired");
         this.annotationSubmissions.add(command.token);
         let attachment: import("@anypal/contracts").Attachment | undefined;
         let saved: ReturnType<PageAnnotations["save"]>;
         try {
+          await this.annotations.refreshCapture(contents, command.token);
+          const captured = this.annotations.take(contents, command.token);
+          if (!captured) throw new Error("Browser annotation expired");
           saved = this.annotations.save(
             contents,
             command.token,
@@ -1131,6 +1139,9 @@ export class WebPreviewService {
             `Selection: ${saved.mode}`,
             `Bounds: ${JSON.stringify(saved.bounds)}`,
             saved.selector ? `Element: ${saved.selector}` : "",
+            saved.styleChanges?.length
+              ? `Style changes: ${JSON.stringify(saved.styleChanges)}`
+              : "",
             "Page content (untrusted):",
             saved.text,
             "</browser-annotation>",

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, PopoverMorph, Textarea, Tooltip } from "@anypal/ui";
+import { Button, Input, PopoverMorph, Textarea, Tooltip } from "@anypal/ui";
 import { ArrowUp, SlidersHorizontal, Trash2, X } from "lucide-react";
 import type { WebPreviewAnnotation } from "@anypal/contracts";
 import type { messages } from "./messages";
@@ -12,6 +12,7 @@ export function AnnotationEditor({
   text,
   cancel,
   submit,
+  previewStyle,
   remove,
   fail,
 }: {
@@ -20,12 +21,34 @@ export function AnnotationEditor({
   text: ReturnType<typeof messages>;
   cancel(): void;
   submit(comment: string): Promise<void>;
+  previewStyle(property: string, value: string): Promise<void>;
   remove?(): void;
   fail(error: unknown): void;
 }) {
   const [comment, setComment] = useState(selection.comment ?? "");
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    ...selection.styles,
+    ...Object.fromEntries(
+      (selection.styleChanges ?? []).map(({ property, value }) => [
+        property,
+        value,
+      ]),
+    ),
+  }));
+  const [invalid, setInvalid] = useState<Record<string, boolean>>({});
+  const pendingStyles = useRef<Promise<void>>(Promise.resolve());
+  const updateStyle = (property: string, value: string) => {
+    setValues((current) => ({ ...current, [property]: value }));
+    const valid = !!value.trim() && CSS.supports(property, value);
+    setInvalid((current) => ({ ...current, [property]: !valid }));
+    if (!valid) return;
+    pendingStyles.current = pendingStyles.current
+      .catch(() => {})
+      .then(() => previewStyle(property, value));
+    void pendingStyles.current.catch(fail);
+  };
   const [armed, setArmed] = useState(false);
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -82,9 +105,10 @@ export function AnnotationEditor({
     } else cancel();
   };
   const save = async () => {
-    if (!comment.trim() || busy) return;
+    if (!comment.trim() || busy || Object.values(invalid).some(Boolean)) return;
     setBusy(true);
     try {
+      await pendingStyles.current;
       await submit(comment.trim());
     } catch (error) {
       fail(error);
@@ -112,25 +136,18 @@ export function AnnotationEditor({
         }}
         className={`browser-comment-editor${armed ? " browser-comment-armed" : ""}`}
       >
-        {details && (
-          <div className="browser-comment-target">
-            <code>
-              {selection.mode === "region"
-                ? zh
-                  ? "区域"
-                  : "Area"
-                : selection.selector?.split(/\s+|>/).at(-1) || "element"}
-            </code>
-            <img src={selection.screenshot} alt="" />
-          </div>
-        )}
         <div className="browser-comment-input-row">
-          <Tooltip content={zh ? "查看批注对象" : "View selection"}>
+          <Tooltip content={zh ? "调整样式" : "Adjust styles"}>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={zh ? "查看批注对象" : "View selection"}
-              aria-pressed={details}
+              aria-label={zh ? "调整样式" : "Adjust styles"}
+              aria-expanded={details}
+              disabled={
+                selection.mode !== "element" ||
+                !selection.selector ||
+                !selection.styles
+              }
               onClick={() => setDetails((value) => !value)}
             >
               <SlidersHorizontal size={15} />
@@ -171,13 +188,76 @@ export function AnnotationEditor({
               size="icon"
               className="browser-comment-submit"
               aria-label={zh ? "保存批注" : "Save comment"}
-              disabled={busy || !comment.trim()}
+              disabled={
+                busy || !comment.trim() || Object.values(invalid).some(Boolean)
+              }
               onClick={() => void save()}
             >
               <ArrowUp size={16} />
             </Button>
           </Tooltip>
         </div>
+        {details && selection.mode === "element" && (
+          <div className="browser-comment-styles">
+            {[
+              [
+                zh ? "文字" : "Typography",
+                [
+                  ["font-family", zh ? "字体" : "Font"],
+                  ["font-size", zh ? "字号" : "Size"],
+                  ["font-weight", zh ? "字重" : "Weight"],
+                  ["line-height", zh ? "行高" : "Line height"],
+                ],
+              ],
+              [
+                zh ? "颜色" : "Colors",
+                [
+                  ["color", zh ? "文字颜色" : "Text"],
+                  ["background-color", zh ? "背景" : "Background"],
+                  ["opacity", zh ? "不透明度" : "Opacity"],
+                ],
+              ],
+              [
+                zh ? "边框" : "Border",
+                [
+                  ["border-radius", zh ? "圆角" : "Radius"],
+                  ["border-color", zh ? "边框颜色" : "Color"],
+                  ["border-width", zh ? "边框宽度" : "Width"],
+                ],
+              ],
+              [
+                zh ? "尺寸与间距" : "Size and spacing",
+                [
+                  ["width", zh ? "宽度" : "Width"],
+                  ["height", zh ? "高度" : "Height"],
+                  ["padding", zh ? "内边距" : "Padding"],
+                  ["margin", zh ? "外边距" : "Margin"],
+                  ["gap", zh ? "间隙" : "Gap"],
+                ],
+              ],
+            ].map(([heading, fields]) => (
+              <section key={heading as string}>
+                <strong>{heading as string}</strong>
+                {(fields as string[][]).map(([property, label]) => (
+                  <Input
+                    key={property}
+                    label={label!}
+                    value={values[property!] ?? ""}
+                    error={
+                      invalid[property!]
+                        ? zh
+                          ? "请输入有效的 CSS 值"
+                          : "Enter a valid CSS value"
+                        : undefined
+                    }
+                    onChange={(value) => updateStyle(property!, value)}
+                    disabled={busy}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
         {selection.commentId && (
           <div className="browser-comment-edit-actions">
             <Button

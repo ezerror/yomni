@@ -16,6 +16,8 @@ export interface PageAnnotationSelection {
   screenshot: string;
   commentId?: string;
   comment?: string;
+  styles?: Record<string, string>;
+  styleChanges?: import("@anypal/contracts").AnnotationStyleChange[];
 }
 export interface PageAnnotationComment extends PageAnnotationSelection {
   id: string;
@@ -93,7 +95,8 @@ export class PageAnnotations {
       }
       const bounds = this.readBounds(data.bounds);
       const viewport = data.viewport as
-        { width?: unknown; height?: unknown } | undefined;
+        | { width?: unknown; height?: unknown }
+        | undefined;
       if (
         !bounds ||
         !viewport ||
@@ -189,6 +192,9 @@ export class PageAnnotations {
                   : 0,
             },
             screenshot: thumbnail.toDataURL(),
+            ...(data.styles && typeof data.styles === "object"
+              ? { styles: data.styles as Record<string, string> }
+              : {}),
           };
           contents.send("browser:annotation-captured", { token });
           entry.changed();
@@ -232,6 +238,115 @@ export class PageAnnotations {
           comments: entry.comments.map(({ value }) => value),
         }
       : undefined;
+  }
+
+  style(
+    contents: WebContents,
+    token: string,
+    property: string,
+    value: string,
+  ): void {
+    const entry = this.entries.get(contents);
+    if (
+      !entry?.selection ||
+      entry.token !== token ||
+      entry.selection.mode !== "element"
+    )
+      throw new Error("Browser annotation expired");
+    entry.assertCurrent();
+    const changes = entry.selection.styleChanges ?? [];
+    const existing = changes.find((item) => item.property === property);
+    const previousValue =
+      existing?.previousValue ?? entry.selection.styles?.[property] ?? "";
+    entry.selection.styleChanges = [
+      ...changes.filter((item) => item.property !== property),
+      { property, previousValue, value },
+    ];
+    contents.send("browser:annotation-style", { token, property, value });
+  }
+
+  async refreshCapture(contents: WebContents, token: string): Promise<void> {
+    const entry = this.entries.get(contents);
+    if (!entry?.selection || entry.token !== token)
+      throw new Error("Browser annotation expired");
+    if (!entry.selection.styleChanges?.length) return;
+    await new Promise<void>((resolve, reject) => {
+      let finished = false;
+      const timer = setTimeout(
+        () => finish(new Error("Capture timed out")),
+        3000,
+      );
+      const finish = (error?: Error) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        contents.ipc.removeListener("browser:annotation-capture-ready", ready);
+        if (!contents.isDestroyed())
+          contents.send("browser:annotation-captured", { token });
+        error ? reject(error) : resolve();
+      };
+      const ready = (
+        event: Electron.IpcMainEvent,
+        data: { token?: unknown },
+      ) => {
+        if (
+          event.sender !== contents ||
+          event.senderFrame !== contents.mainFrame ||
+          data?.token !== token
+        )
+          return;
+        void (async () => {
+          try {
+            if (
+              this.entries.get(contents) !== entry ||
+              entry.token !== token ||
+              !entry.selection
+            )
+              throw new Error("Browser annotation expired");
+            entry.assertCurrent();
+            const { bounds, viewport } = entry.selection;
+            const x = Math.max(0, bounds.x),
+              y = Math.max(0, bounds.y);
+            const width = Math.min(viewport.width, bounds.x + bounds.width) - x;
+            const height =
+              Math.min(viewport.height, bounds.y + bounds.height) - y;
+            if (width < 2 || height < 2)
+              throw new Error("Selection is outside the viewport");
+            const image = await contents.capturePage({ x, y, width, height });
+            if (
+              finished ||
+              image.isEmpty() ||
+              this.entries.get(contents) !== entry ||
+              entry.token !== token ||
+              !entry.selection ||
+              contents.getURL() !== entry.url
+            )
+              throw new Error("Capture failed");
+            const size = image.getSize();
+            const scale = Math.min(1, 1920 / Math.max(size.width, size.height));
+            const result =
+              scale < 1
+                ? image.resize({
+                    width: Math.max(1, Math.round(size.width * scale)),
+                    height: Math.max(1, Math.round(size.height * scale)),
+                  })
+                : image;
+            const buffer = result.toPNG();
+            if (buffer.length > 25 * 1024 * 1024)
+              throw new Error("Capture too large");
+            entry.image = buffer;
+            entry.selection.screenshot = result.toDataURL();
+            finish();
+          } catch (error) {
+            finish(
+              error instanceof Error ? error : new Error("Capture failed"),
+            );
+          }
+        })();
+      };
+      contents.ipc.on("browser:annotation-capture-ready", ready);
+      contents.send("browser:annotation-capture", { token });
+    });
   }
 
   /** Read the captured attachment without consuming the pending selection. */
@@ -372,6 +487,9 @@ export class PageAnnotations {
       bounds: selection.bounds,
       scroll: selection.scroll,
       ...(selection.selector ? { selector: selection.selector } : {}),
+      ...(selection.styleChanges
+        ? { styleChanges: selection.styleChanges }
+        : {}),
     };
   }
 
