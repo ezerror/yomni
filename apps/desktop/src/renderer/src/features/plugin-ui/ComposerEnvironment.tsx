@@ -96,6 +96,7 @@ export function ComposerEnvironment({
         <Button
           size="icon"
           variant="quiet"
+          className="composer-environment-trigger"
           ref={anchor}
           aria-label={
             i18n.language.startsWith("zh")
@@ -103,6 +104,7 @@ export function ComposerEnvironment({
               : "Configure local environment"
           }
           aria-expanded={open}
+          aria-haspopup="dialog"
           disabled={disabled}
           onClick={() => setOpen((value) => !value)}
         >
@@ -114,9 +116,15 @@ export function ComposerEnvironment({
         onOpenChange={setOpen}
         anchor={anchor.current}
         placement="above-end"
-        className="composer-environment-popover"
+        className="composer-environment-popover mu-menu-popover mu-menu-dropdown"
       >
         <MenuSurface
+          role="dialog"
+          aria-label={
+            i18n.language.startsWith("zh")
+              ? "配置本地环境"
+              : "Configure local environment"
+          }
           className="composer-environment"
           style={{
             boxSizing: "border-box",

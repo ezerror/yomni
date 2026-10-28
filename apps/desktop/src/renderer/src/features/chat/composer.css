@@ -1050,9 +1050,6 @@
   width: 264px;
   max-width: calc(100vw - 16px);
   min-width: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 .composer-project-bar {
@@ -1077,6 +1074,13 @@
   flex-shrink: 0;
   width: 28px;
   height: 28px;
+  min-height: 28px;
+}
+.composer-project-bar > .composer-environment-trigger:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+  box-shadow: none;
 }
 .composer-environment > strong {
   display: block;
@@ -1190,21 +1194,14 @@
   background: var(--mu-soft);
 }
 
-/* Compact, theme-neutral composer configuration surface. */
-.composer-environment-popover {
-  --mu-popup-surface: color-mix(in srgb, var(--mu-page) 94%, var(--mu-ink));
-  --mu-popup-hover: color-mix(
-    in srgb,
-    var(--mu-ink) 9%,
-    var(--mu-popup-surface)
-  );
-  border: 1px solid color-mix(in srgb, var(--mu-line) 75%, transparent);
-  border-radius: 16px;
-  background: var(--mu-popup-surface);
-  box-shadow: 0 12px 32px #00000024;
+/* Use the same menu surface as the composer project picker. */
+.composer-environment-popover > .composer-environment.mu-menu-surface {
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
 }
 .composer-environment {
-  padding: 7px !important;
+  padding: 4px !important;
   background: transparent !important;
   font-size: 13px;
 }
