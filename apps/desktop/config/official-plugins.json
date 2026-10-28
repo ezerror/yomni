@@ -62,6 +62,12 @@
       "sourceDirectory": "plugins/interaction"
     },
     {
+      "id": "pal.knowledge",
+      "directory": "knowledge",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/knowledge"
+    },
+    {
       "id": "pal.memory",
       "directory": "memory",
       "repository": "ezerror/pal",

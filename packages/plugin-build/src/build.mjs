@@ -249,6 +249,7 @@ async function buildFrontend(
           entryPoints: [args.path],
           bundle: true,
           write: false,
+          conditions: ["style"],
           minify: true,
           metafile: true,
           logLevel: "silent",

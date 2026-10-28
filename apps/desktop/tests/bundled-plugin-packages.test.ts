@@ -42,6 +42,63 @@ it("ships the browser package and enables it in the default profile", async () =
   );
 });
 
+it("ships knowledge as a default-enabled host renderer with its PDF worker", async () => {
+  const packages = fileURLToPath(
+    new URL("../plugin-packages", import.meta.url),
+  );
+  const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
+  expect(
+    lock.plugins.find((item: { id: string }) => item.id === "pal.knowledge"),
+  ).toMatchObject({
+    directory: "knowledge",
+    packageName: "@anypal/plugin-knowledge",
+    version: "0.14.0",
+  });
+  const defaults = await readFile(
+    new URL("../config/default.yml", import.meta.url),
+    "utf8",
+  );
+  expect(defaults).toContain("pal.knowledge: { enabled: true }");
+  const official = JSON.parse(
+    await readFile(
+      new URL("../config/official-plugins.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  expect(
+    official.plugins.find(
+      (item: { id: string }) => item.id === "pal.knowledge",
+    ),
+  ).toMatchObject({
+    directory: "knowledge",
+    sourceDirectory: "plugins/knowledge",
+  });
+  const root = await unpackBundledPlugins(
+    packages,
+    join(packages, "../artifacts/bundled-plugins"),
+    "0.1.0",
+    ["pal.knowledge"],
+    inventoryRuntime(lock),
+  );
+  const manifest = readPluginManifest(join(root, "knowledge"));
+  expect(manifest.frontends).toBeUndefined();
+  expect(manifest.hostRenderers?.["knowledge-workbench"]).toEqual({
+    root: "dist/ui",
+    entry: "index.js",
+  });
+  expect(
+    manifest.tools?.some(
+      (tool: { id: string }) => tool.id === "knowledge_search",
+    ),
+  ).toBe(true);
+  for (const file of [
+    manifest.main,
+    "dist/ui/index.js",
+    "dist/ui/pdf.worker.js",
+  ])
+    expect(await readFile(join(root, "knowledge", file))).not.toHaveLength(0);
+});
+
 async function fixture(
   run: (root: string, packages: string, cache: string) => Promise<void>,
 ) {

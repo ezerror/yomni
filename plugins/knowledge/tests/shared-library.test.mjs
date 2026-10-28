@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pluginFixture } from "./plugin-fixture.mjs";
+
+test("retrieval searches project/shared libraries and honours a conversation's selected library", async () => {
+  const h = await pluginFixture();
+  try {
+    const a = (
+      await h.act("createLibrary", { area: "project", name: "项目甲" })
+    ).libraryId;
+    await h.act("import", {
+      title: "项目甲.md",
+      content: "共同暗号风铃，项目甲",
+    });
+    const b = (
+      await h.act("createLibrary", { area: "project", name: "项目乙" })
+    ).libraryId;
+    await h.act("import", {
+      title: "项目乙.md",
+      content: "共同暗号风铃，项目乙",
+    });
+    const shared = (
+      await h.act("createLibrary", { area: "shared", name: "公共规范" })
+    ).libraryId;
+    await h.act("import", { title: "共享.md", content: "共同暗号风铃，共享" });
+    const selector = h.plugin.ui[1],
+      session = h.context("project-a", "session-a");
+    const choose = async (value) =>
+      selector.act({ id: "choose", value }, session);
+    const search = () =>
+      h.plugin.tools[0].execute({ query: "共同暗号" }, session);
+    assert.equal((await search()).matches.length, 3);
+    await choose("project");
+    assert.deepEqual(
+      new Set((await search()).matches.map((item) => item.library)),
+      new Set([a, b]),
+    );
+    await choose(shared);
+    assert.deepEqual(
+      (await search()).matches.map((item) => item.library),
+      [shared],
+    );
+    await choose("none");
+    assert.equal((await search()).status, "unavailable");
+    await choose(a);
+    await h.act("deleteLibrary", a);
+    assert.equal((await search()).status, "unavailable");
+    await assert.rejects(
+      () =>
+        selector.act(
+          { id: "choose", value: b },
+          h.context("project-b", "session-b"),
+        ),
+      /不存在/,
+    );
+    const other = await h.plugin.tools[0].execute(
+      { query: "共同暗号" },
+      h.context("project-b", "session-b"),
+    );
+    assert.deepEqual(
+      other.matches.map((item) => item.library),
+      [shared],
+    );
+    const widget = await selector.render({}, session);
+    assert.deepEqual(widget.children, []);
+    assert.equal(selector.hostRenderer, "knowledge-presentation");
+    assert.equal(widget.data.groups.length, 3);
+  } finally {
+    await h.close();
+  }
+});
+
+test("move/copy use explicit library destinations and preserve originals", async () => {
+  const h = await pluginFixture();
+  try {
+    const a = (await h.act("createLibrary", { area: "project", name: "源库" }))
+      .libraryId;
+    const bytes = Buffer.from("文件正文：风铃。");
+    const start = await h.act("originalBegin", {
+      name: "原件.txt",
+      mime: "text/plain",
+      size: bytes.length,
+    });
+    const token = start.transfer.token;
+    await h.act("originalAppend", {
+      token,
+      offset: 0,
+      data: bytes.toString("base64"),
+    });
+    const doc = (
+      await h.act("originalFinish", {
+        token,
+        title: "原件.txt",
+        content: bytes.toString(),
+        sections: [{ label: "正文", line: 1 }],
+      })
+    ).selected;
+    const b = (await h.act("createLibrary", { area: "shared", name: "目标库" }))
+      .libraryId;
+    await h.act("selectLibrary", a);
+    await h.act("moveDocument", {
+      id: doc.id,
+      version: doc.version,
+      libraryId: b,
+      folderId: "",
+    });
+    assert.equal((await h.state()).documents.length, 0);
+    let s = await h.act("selectLibrary", b);
+    assert.equal(s.documents.length, 1);
+    const id = s.documents[0].id;
+    await h.act("select", id);
+    s = await h.act("originalRead", { id, offset: 0 });
+    assert.deepEqual(Buffer.from(s.transfer.data, "base64"), bytes);
+    await h.act("copyDocument", {
+      id,
+      version: s.selected.version,
+      libraryId: a,
+      folderId: "",
+    });
+    assert.equal((await h.act("selectLibrary", a)).documents.length, 1);
+    await assert.rejects(() => h.act("setScope", "project"), /不支持/);
+  } finally {
+    await h.close();
+  }
+});

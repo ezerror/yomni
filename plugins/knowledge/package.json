@@ -1,0 +1,68 @@
+{
+  "name": "@anypal/plugin-knowledge",
+  "version": "0.14.0",
+  "type": "module",
+  "description": "Project knowledge documents and retrieval workbench",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": "./dist/index.cjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "build": "pal-plugin-build . && node tools/copy-pdf-worker.mjs",
+    "pack": "pal-plugin pack .",
+    "test": "node --experimental-transform-types --test tests/*.test.mjs",
+    "test:ui": "npm run build && node tests/ui.e2e.mjs && node tests/browser-layout.e2e.mjs",
+    "test:desktop": "npm run build && node tests/desktop.e2e.mjs",
+    "notices": "node tools/generate-notices.mjs",
+    "test:upgrade": "node tests/upgrade.e2e.mjs",
+    "test:ocr": "node --experimental-transform-types tests/ocr.e2e.mjs",
+    "eval:retrieval": "node --experimental-transform-types tools/evaluate-retrieval.mjs",
+    "test:desktop:layout": "npm run build && node tests/desktop-layout.e2e.mjs",
+    "dev": "node ../../tools/workspace.mjs dev --plugin knowledge",
+    "sync:bundled": "npm --prefix ../.. run sync:plugins -- knowledge"
+  },
+  "devDependencies": {
+    "@blocknote/core": "0.56.0",
+    "@blocknote/mantine": "0.56.0",
+    "@blocknote/react": "0.56.0",
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "fflate": "^0.8.3",
+    "lucide-react": "^1.62.0",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "4.10.38",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "esbuild": "^0.28.2"
+  },
+  "pal": {
+    "id": "pal.knowledge",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/knowledge"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

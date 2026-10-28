@@ -37,3 +37,6 @@
 !plugins/visualize/upstream/**/*.md
 !plugins/visualize/THIRD_PARTY_NOTICES
 !plugins/visualize/LICENSE
+!plugins/knowledge/LICENSE
+!plugins/knowledge/tools/licenses/
+!plugins/knowledge/tools/licenses/*.LICENSE

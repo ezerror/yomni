@@ -182,6 +182,24 @@
       }
     },
     {
+      "sha256": "966a243d53f64138606162718cb6228ba7668b17845b0bc2a6499fbe6440b27c",
+      "generation": "251fe23efab4270b52337ed963a14d33e4cf970431055ecbad5232d1c0b6fc77",
+      "id": "pal.knowledge",
+      "version": "0.14.0",
+      "package": "pal.knowledge-0.14.0-win32-x64-136-251fe23efab4.pal.tgz",
+      "packageName": "@anypal/plugin-knowledge",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "knowledge",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/knowledge",
+        "commit": "9caf04de0ebce570645759e760555ad2ee9154db",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.memory",
       "version": "0.1.6",
       "directory": "memory",
@@ -380,16 +398,16 @@
       }
     },
     {
-      "sha256": "59860b3570568e1e4da0623055e29d345812d7331547c3d42e7c4097cf4461db",
-      "generation": "0ad3188c63c5df257f5bb9012e50cf0cd3208c1675a0bac45234898a5e0546eb",
       "id": "pal.worktrees",
       "version": "0.1.5",
+      "directory": "worktrees",
       "package": "pal.worktrees-0.1.5-win32-x64-136-0ad3188c63c5.pal.tgz",
       "packageName": "@anypal/plugin-worktrees",
+      "sha256": "59860b3570568e1e4da0623055e29d345812d7331547c3d42e7c4097cf4461db",
+      "generation": "0ad3188c63c5df257f5bb9012e50cf0cd3208c1675a0bac45234898a5e0546eb",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",

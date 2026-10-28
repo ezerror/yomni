@@ -81,12 +81,25 @@ it("bundles nested styles and their assets into a host renderer instead of leavi
   );
   await writeFile(
     join(root, "ui/nested.css"),
-    '@font-face{font-family:Fixture;src:url("./fixture.woff2")} .nested{display:grid}',
+    '@import "fixture-style/style.css"; @font-face{font-family:Fixture;src:url("./fixture.woff2")} .nested{display:grid}',
+  );
+  await mkdir(join(root, "node_modules/fixture-style"), { recursive: true });
+  await writeFile(
+    join(root, "node_modules/fixture-style/package.json"),
+    JSON.stringify({
+      name: "fixture-style",
+      exports: { "./style.css": { style: "./main.css" } },
+    }),
+  );
+  await writeFile(
+    join(root, "node_modules/fixture-style/main.css"),
+    ".conditional{color:blue}",
   );
   await writeFile(join(root, "ui/fixture.woff2"), "FONT_BYTES");
   await buildPlugin(root);
   const module = await readFile(join(root, "dist/ui/main.js"), "utf8");
   expect(module).toContain(".nested{display:grid}");
+  expect(module).toContain(".conditional{color:#00f}");
   expect(module).toMatch(/data:font\/woff2[;,]/);
   expect(module).not.toContain("@import");
   expect(module).not.toContain("./fixture.woff2");
