@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { knowledgeChunks, searchKnowledge, type KnowledgeMatch } from "./search.ts";
 import type { KnowledgeDocument, KnowledgeStore } from "./store.ts";
+import type { DocumentIndexProgress, IndexStatus, VectorSnapshot } from "./index-status.ts";
 
 export interface Embeddings {
   listEmbeddings(): Promise<readonly { id: string; label: string; provider: string }[]>;
@@ -11,8 +12,18 @@ export interface Embeddings {
 type Chunk = ReturnType<typeof knowledgeChunks>[number] & { vector: readonly number[] };
 type Entry = { version: number; chunks: Chunk[] };
 type State = { model: string; documents: Record<string, Entry> };
-type Status = "disabled" | "pending" | "indexing" | "ready" | "failed";
-type Runtime = { state: State; status: Status; error?: string; revision: number; running?: Promise<void>; activeDocument?: string; failures: Record<string, number> };
+type Runtime = { state: State; status: IndexStatus; error?: string; searchError?: string; revision: number; running?: Promise<void>; activeDocument?: string; failures: Record<string, number>; progress: Record<string, DocumentIndexProgress & { version: number }> };
+
+function indexingError(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ENOSPC") return "存储空间不足，请释放空间后重试。";
+  if (code === "EACCES" || code === "EPERM") return "无法写入索引，请检查资料目录权限后重试。";
+  const message = error instanceof Error ? error.message : "";
+  if (/401|403|unauthori|api.?key|凭证/i.test(message)) return "模型认证失败，请检查凭证后重试。";
+  if (/timeout|timed out|超时/i.test(message)) return "模型请求超时，请检查连接后重试。";
+  if (/返回结果无效|维度/.test(message)) return "模型返回的向量无效，请检查模型配置后重试。";
+  return "索引未完成，请检查向量模型连接后重试。";
+}
 
 /** Derived project index; authoritative documents stay in KnowledgeStore. */
 export class VectorIndex {
@@ -43,7 +54,7 @@ export class VectorIndex {
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
         }
-        return { state, status: state.model ? "pending" : "disabled", revision: 0, failures: {} };
+        return { state, status: state.model ? "pending" : "disabled", revision: 0, failures: {}, progress: {} };
       })();
       this.projects.set(project, pending);
     }
@@ -68,23 +79,53 @@ export class VectorIndex {
     runtime.revision++;
     runtime.state = { model, documents: {} };
     runtime.failures = {};
+    runtime.progress = {};
     delete runtime.activeDocument;
     runtime.status = model ? "pending" : "disabled";
     delete runtime.error;
+    delete runtime.searchError;
     await this.persist(project, runtime.state);
     this.changed();
     if (model) void this.schedule(project);
   }
-  async snapshot(project: string) {
+  async snapshot(project: string): Promise<VectorSnapshot> {
     const runtime = await this.load(project);
     const available = await this.models?.listEmbeddings().catch(() => []) ?? [];
     if (runtime.status === "pending" && !runtime.running) void this.schedule(project);
     const documents = await this.store.list(project);
-    const documentStatus: Record<string, Status> = Object.fromEntries(documents.map((document) => [document.id,
-      !runtime.state.model ? "disabled" : runtime.state.documents[document.id]?.version === document.version ? "ready"
-        : runtime.activeDocument === document.id ? "indexing"
-          : runtime.failures[document.id] === document.version ? "failed" : "pending"] as [string, Status]));
-    return { model: runtime.state.model, status: runtime.status, error: runtime.error, models: available, documentStatus };
+    const details: Record<string, DocumentIndexProgress> = {};
+    const counts: Record<IndexStatus, number> = { disabled: 0, pending: 0, indexing: 0, ready: 0, failed: 0, empty: 0 };
+    for (const document of documents) {
+      const total = knowledgeChunks(document).length;
+      const cached = runtime.state.documents[document.id];
+      const valid = cached?.version === document.version;
+      const progress = runtime.progress[document.id];
+      const current = progress?.version === document.version ? progress : undefined;
+      const status: IndexStatus = !runtime.state.model ? "disabled" : !total ? "empty" : valid && cached.chunks.length ? "ready"
+        : runtime.activeDocument === document.id && current ? "indexing"
+          : runtime.failures[document.id] === document.version ? "failed" : "pending";
+      details[document.id] = {
+        status,
+        chunkCount: status === "ready" ? cached!.chunks.length : 0,
+        completedChunks: status === "ready" ? cached!.chunks.length : status === "disabled" ? 0 : current?.completedChunks ?? 0,
+        totalChunks: total,
+        ...(status === "indexing" && current?.stage ? { stage: current.stage } : {}),
+        ...(status === "failed" ? { error: current?.error ?? "索引未完成，请检查向量模型连接后重试。" } : {}),
+      };
+      counts[status]++;
+    }
+    return {
+      model: runtime.state.model, modelAvailable: available.some(model => model.id === runtime.state.model),
+      status: runtime.state.model && documents.length && counts.empty === documents.length ? "empty" : runtime.status,
+      error: runtime.error ?? runtime.searchError, models: available, documents: details,
+      documentStatus: Object.fromEntries(Object.entries(details).map(([id, detail]) => [id, detail.status])),
+      summary: { total: documents.length, counts,
+        completedChunks: Object.values(details).reduce((sum, detail) => sum + detail.completedChunks, 0),
+        totalChunks: Object.values(details).reduce((sum, detail) => sum + detail.totalChunks, 0),
+        chunkCount: Object.values(details).reduce((sum, detail) => sum + detail.chunkCount, 0),
+        activeDocument: runtime.activeDocument,
+      },
+    };
   }
   async rebuild(project: string) {
     const runtime = await this.load(project);
@@ -95,6 +136,13 @@ export class VectorIndex {
     const document = await this.store.get(project, id);
     if (!document || !runtime.state.model) throw new Error("文档或向量模型不可用");
     delete runtime.failures[id];
+    delete runtime.progress[id];
+    void this.schedule(project);
+  }
+  async retryFailed(project: string) {
+    const runtime = await this.load(project);
+    runtime.failures = {};
+    for (const [id, progress] of Object.entries(runtime.progress)) if (progress.status === "failed") delete runtime.progress[id];
     void this.schedule(project);
   }
   async schedule(project: string) {
@@ -103,7 +151,7 @@ export class VectorIndex {
     if (!runtime.state.model) return;
     runtime.status = "pending";
     this.changed();
-    if (runtime.running) return;
+    if (runtime.running) return runtime.running;
     runtime.running = this.process(project, runtime).finally(() => { delete runtime.running; });
     await runtime.running;
   }
@@ -122,26 +170,49 @@ export class VectorIndex {
           if (runtime.revision !== revision) break;
           const cached = runtime.state.documents[document.id];
           if (cached?.version === document.version) { next.documents[document.id] = cached; continue; }
+          if (runtime.failures[document.id] === document.version) { failures[document.id] = document.version; continue; }
           runtime.activeDocument = document.id;
           delete runtime.failures[document.id];
+          const chunks = knowledgeChunks(document);
+          const progress: Runtime["progress"][string] = runtime.progress[document.id] = {
+            version: document.version, status: "indexing", chunkCount: 0,
+            totalChunks: chunks.length, completedChunks: 0, stage: "embedding",
+          };
           this.changed();
           try {
-            const chunks = knowledgeChunks(document);
             const indexed: Chunk[] = [];
+            let dimensions = 0;
             for (let offset = 0; offset < chunks.length; offset += 20) {
               const batch = chunks.slice(offset, offset + 20);
               const vectors = await this.models.embed(model, batch.map((chunk) => chunk.text));
-              if (vectors.length !== batch.length) throw new Error("向量模型返回结果无效");
+              if (runtime.revision !== revision) break;
+              if (vectors.length !== batch.length || vectors.some(vector => {
+                if (!dimensions) dimensions = vector?.length ?? 0;
+                return !dimensions || vector.length !== dimensions || !vector.every(Number.isFinite) || !vector.some(value => value !== 0);
+              })) throw new Error("向量模型返回结果无效");
               indexed.push(...batch.map((chunk, index) => ({ ...chunk, vector: vectors[index]! })));
+              progress.completedChunks = indexed.length;
+              this.changed();
             }
+            if (runtime.revision !== revision) break;
             next.documents[document.id] = { version: document.version, chunks: indexed };
             if (runtime.revision === revision) {
-              runtime.state = { model, documents: { ...runtime.state.documents, [document.id]: next.documents[document.id]! } };
-              await this.persist(project, runtime.state);
+              progress.stage = "persisting";
+              this.changed();
+              const updated = { model, documents: { ...runtime.state.documents, [document.id]: next.documents[document.id]! } };
+              await this.persist(project, updated);
+              if (runtime.revision !== revision) break;
+              runtime.state = updated;
+              progress.status = chunks.length ? "ready" : "empty";
+              progress.chunkCount = indexed.length;
             }
-          } catch {
+          } catch (error) {
+            if (runtime.revision !== revision) break;
+            delete next.documents[document.id];
             failures[document.id] = document.version;
             runtime.failures[document.id] = document.version;
+            progress.status = "failed";
+            progress.error = indexingError(error);
           } finally { delete runtime.activeDocument; this.changed(); }
         }
         if (runtime.revision !== revision) continue;
@@ -150,7 +221,7 @@ export class VectorIndex {
         runtime.state = next;
         runtime.failures = failures;
         runtime.status = Object.keys(failures).length ? "failed" : "ready";
-        if (runtime.status === "failed") runtime.error = "部分文档索引未完成，请检查向量模型连接后重试。";
+        if (runtime.status === "failed") runtime.error = "部分文档索引未完成，请查看失败项并重试。";
         else delete runtime.error;
         this.changed();
         return;
@@ -171,6 +242,7 @@ export class VectorIndex {
     if (!runtime.state.model || !this.models) return lexical.slice(0, limit);
     try {
       const vector = (await this.models.embed(runtime.state.model, [query]))[0];
+      delete runtime.searchError;
       if (!vector?.length) return lexical.slice(0, limit);
       const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
       const semantic: KnowledgeMatch[] = [];
@@ -195,8 +267,7 @@ export class VectorIndex {
       });
       return [...fused.values()].sort((a, b) => b.score - a.score).slice(0, Math.max(1, Math.min(limit, 12)));
     } catch {
-      runtime.status = "failed";
-      runtime.error = "向量检索未完成，当前显示关键词结果。请检查模型连接后重试。";
+      runtime.searchError = "向量检索未完成，当前显示关键词结果。请检查模型连接后重试。";
       this.changed();
       return lexical.slice(0, limit);
     }

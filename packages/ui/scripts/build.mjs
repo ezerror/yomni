@@ -20,6 +20,7 @@ for (const file of [
   "extension-presentation.css",
   "library-browser.css",
   "editor-controls.css",
+  "indexing-status.css",
   "tokens.css",
   "styles.css",
   "chat.css",

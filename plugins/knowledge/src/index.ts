@@ -224,6 +224,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           "setModel",
           "reindex",
           "retryDocument",
+          "retryFailed",
           "refreshModels",
           "originalBegin",
           "originalAppend",
@@ -329,10 +330,13 @@ export const activate: PluginModule["activate"] = async (host) => {
               ? await vectors.snapshot(current.libraryId)
               : {
                   model: "",
+                  modelAvailable: false,
                   status: "disabled",
                   models:
                     (await models?.listEmbeddings().catch(() => [])) ?? [],
                   documentStatus: {},
+                  documents: {},
+                  summary: { total: 0, counts: { disabled: 0, pending: 0, indexing: 0, ready: 0, failed: 0, empty: 0 }, completedChunks: 0, totalChunks: 0, chunkCount: 0 },
                 },
             ...(selected ? { selected } : {}),
             ...(current.transfer ? { transfer: current.transfer } : {}),
@@ -618,6 +622,8 @@ export const activate: PluginModule["activate"] = async (host) => {
                   project,
                   string(action.value, "文档", 80),
                 );
+              } else if (action.id === "retryFailed") {
+                await vectors.retryFailed(project);
               } else if (action.id.startsWith("asset")) {
                 const payload = object(action.value),
                   document = string(payload.document, "文档", 80);

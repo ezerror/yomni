@@ -11,6 +11,7 @@ import {
   LibraryFileBrowser,
   LibraryTree,
   Dialog,
+  IndexingStatusBadge,
   type LibraryTreeNode,
   type LibraryFileItem,
   type LibraryFileView,
@@ -47,6 +48,7 @@ import { useKnowledge } from "./use-knowledge.ts";
 import { RetrievalSettings } from "./retrieval-settings.tsx";
 import { FileDialog, type FileOperation } from "./file-dialog.tsx";
 import type { WorkbenchApi } from "./host-api.ts";
+import { KnowledgeIndexSummary } from "./index-status.tsx";
 
 const dragType = "application/x-pal-knowledge";
 type DragItem = {
@@ -168,6 +170,10 @@ export function App({
       icon: FileText,
       onSelect: () => void openDocument(doc.id),
     },
+    ...(data?.vector.documents[doc.id]?.status === "failed" ? [{
+      label: "重试索引",
+      onSelect: () => void c.run(async () => { await c.act("retryDocument", doc.id); }, "重试失败，请检查模型连接。"),
+    }] : []),
     ...(["rename", "move", "copy"] as const).map((action) => ({
       label: { rename: "重命名", move: "移动到…", copy: "复制到…" }[action],
       onSelect: () =>
@@ -421,13 +427,7 @@ export function App({
       updated: new Date(doc.updatedAt).toLocaleDateString("zh-CN"),
       source: doc.source,
       size: sizeLabel(doc.size),
-      status: (
-        {
-          pending: "等待索引",
-          indexing: "索引中",
-          failed: "索引失败",
-        } as Record<string, string>
-      )[data?.vector.documentStatus[doc.id] ?? ""],
+      status: data?.vector.documents[doc.id] ? <IndexingStatusBadge {...data.vector.documents[doc.id]!} /> : undefined,
     })),
   ];
   const selectedFiles = files.filter((file) => selection.has(file.id));
@@ -711,6 +711,7 @@ export function App({
               </Tooltip>
             </form>
             <div className="knowledge-header-actions">
+              <KnowledgeIndexSummary controller={c} onSettings={() => setSettings(true)} />
               {library && (
                 <Menu
                   className="knowledge-new-menu"
@@ -865,6 +866,10 @@ export function App({
                     <ArrowLeft size={14} /> 返回文件
                   </Button>
                   <div>
+                    {data.vector.documents[data.selected!.id] && <IndexingStatusBadge
+                      {...data.vector.documents[data.selected!.id]!}
+                      status={c.dirty && data.vector.model ? "pending" : data.vector.documents[data.selected!.id]!.status}
+                    />}
                     <span role="status">
                       {c.saving
                         ? "正在保存…"

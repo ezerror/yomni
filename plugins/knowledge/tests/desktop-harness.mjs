@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 export async function startDesktop({
   knowledgeArchive,
   enableKnowledge = true,
+  embeddingHandler,
 } = {}) {
   const root = resolve(import.meta.dirname, ".."),
     host = resolve(
@@ -61,14 +62,13 @@ export async function startDesktop({
       );
     } else {
       response.setHeader("content-type", "application/json");
-      response.end(
-        JSON.stringify({
-          data: value.input.map((_text, index) => ({
-            index,
-            embedding: [1, 0],
-          })),
-        }),
-      );
+      try {
+        const vectors = embeddingHandler ? await embeddingHandler(value.input) : value.input.map(() => [1, 0]);
+        response.end(JSON.stringify({ data: vectors.map((embedding, index) => ({ index, embedding })) }));
+      } catch {
+        response.statusCode = 503;
+        response.end(JSON.stringify({ error: { message: "Fixture embedding service unavailable" } }));
+      }
     }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));

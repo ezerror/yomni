@@ -95,6 +95,7 @@ export function RetrievalSettings({
                     ready: "索引已就绪",
                     failed: "索引失败",
                     disabled: "未启用",
+                    empty: "无可索引内容",
                   }[data.vector.status]
                 }
               </span>
@@ -104,7 +105,7 @@ export function RetrievalSettings({
                   size="small"
                   onClick={() =>
                     void run(async () => {
-                      await act("reindex");
+                      await act("retryFailed");
                     }, "重建索引失败，请检查模型连接。")
                   }
                 >

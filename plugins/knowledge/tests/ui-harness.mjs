@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, extname } from "node:path";
 import { createRequire } from "node:module";
 
-export async function startKnowledgeUi(seed) {
+export async function startKnowledgeUi(seed, options = {}) {
   const require = createRequire(import.meta.url);
   const markdown = await build({
     entryPoints: [require.resolve("@anypal/ui/markdown.css")],
@@ -53,6 +53,7 @@ export async function startKnowledgeUi(seed) {
         { id: "example/vector", label: "vector", provider: "Example" },
       ],
       embed: async (_model, texts) => {
+        if (options.embed) return options.embed(_model, texts);
         if (indexFailure) throw Error("fixture embedding failure");
         return texts.map((text) => (/风铃|验收/.test(text) ? [1, 0] : [0, 1]));
       },

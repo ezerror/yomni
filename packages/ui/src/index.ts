@@ -84,3 +84,4 @@ export * from "./storage-bar.js";
 export * from "./library-browser.js";
 export * from "./library-file-browser.js";
 export * from "./editor-controls.js";
+export * from "./indexing-status.js";

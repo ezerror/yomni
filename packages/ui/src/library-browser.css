@@ -412,6 +412,8 @@
   flex: none;
   font-size: 10px;
   color: var(--mu-muted);
+  min-width: 0;
+  max-width: 100%;
 }
 .mu-library-file-source,
 .mu-library-file-updated,
@@ -488,12 +490,13 @@
   line-height: 18px;
 }
 .mu-library-file-browser[data-view="grid"] .mu-library-file-status {
-  position: absolute;
-  top: 70px;
-  background: var(--mu-page);
-  border-radius: 4px;
-  padding: 1px 4px;
+  position: static;
+  order: 1;
+  padding: 0;
+  font-size: 10px;
 }
+.mu-library-file-browser[data-view="grid"]:has(.mu-library-file-status) .mu-library-file-entry { height: 170px; }
+.mu-library-file-browser[data-view="grid"] .mu-index-status { flex-wrap: wrap; justify-content: center; gap: 2px 5px; white-space: normal; }
 .mu-library-file-browser[data-view="grid"] .mu-library-file-source {
   max-width: 100%;
   font-size: 10px;

@@ -2,6 +2,7 @@ import type { KnowledgeDocument } from "./store.ts";
 import type { KnowledgeMatch } from "./search.ts";
 import type { KnowledgeFolder } from "./folders.ts";
 import type { LibraryArea } from "./libraries.ts";
+import type { VectorSnapshot } from "./index-status.ts";
 
 export interface LibrarySummary {
   id: string;
@@ -33,16 +34,7 @@ export interface WorkbenchView {
   query: string;
   matches: KnowledgeMatch[];
   maxDocumentChars: number;
-  vector: {
-    model: string;
-    status: "disabled" | "pending" | "indexing" | "ready" | "failed";
-    error?: string | undefined;
-    models: readonly { id: string; label: string; provider: string }[];
-    documentStatus: Record<
-      string,
-      "disabled" | "pending" | "indexing" | "ready" | "failed"
-    >;
-  };
+  vector: VectorSnapshot;
   transfer?: {
     token?: string;
     id?: string;

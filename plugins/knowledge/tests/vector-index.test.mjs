@@ -9,7 +9,7 @@ import { VectorIndex } from "../src/vector-index.ts";
 const waitReady = async (index, project) => {
   for (let count = 0; count < 100; count++) {
     const status = await index.snapshot(project);
-    if (["ready", "failed"].includes(status.status)) return status;
+    if (["ready", "failed", "empty"].includes(status.status)) return status;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error("index did not settle");
@@ -54,8 +54,8 @@ test("failed indexing retains lexical search and can be retried", async () => {
     assert.equal((await waitReady(index, "project")).status, "failed");
     assert.equal((await index.search("project", await store.list("project"), "验收代号")).length, 1);
     failing = false;
-    await index.schedule("project");
-    assert.equal((await index.snapshot("project")).status, "ready");
+    await index.retryFailed("project");
+    assert.equal((await waitReady(index, "project")).status, "ready");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
