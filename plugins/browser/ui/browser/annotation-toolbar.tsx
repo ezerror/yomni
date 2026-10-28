@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, PopoverMorph, Tooltip } from "@anypal/ui";
 import {
@@ -40,7 +40,15 @@ export function AnnotationToolbar({
   onExit(): void;
 }) {
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
-  const [position, setPosition] = useState({ x: 1, y: 1 });
+  const [position, setPosition] = useState({ x: 0.5, y: 1 });
+  const drag = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    start: { x: number; y: number };
+    width: number;
+    height: number;
+  } | null>(null);
   const label = (chinese: string, english: string) => (zh ? chinese : english);
   return (
     <>
@@ -50,7 +58,7 @@ export function AnnotationToolbar({
           className="browser-annotation-toolbar-anchor"
           style={{
             left: `${position.x * 100}%`,
-            top: `calc(${position.y * 100}% - 8px)`,
+            top: `calc(${position.y * 100}% - 28px)`,
           }}
         />,
         viewport,
@@ -58,7 +66,8 @@ export function AnnotationToolbar({
       <PopoverMorph
         open={!!anchor}
         anchor={anchor}
-        placement="above-end"
+        placement="above-center"
+        repositionKey={`${position.x}:${position.y}`}
         onOpenChange={() => {}}
         className="browser-annotation-toolbar"
       >
@@ -72,27 +81,65 @@ export function AnnotationToolbar({
               size="icon"
               aria-label={label("移动工具栏", "Move toolbar")}
               onPointerDown={(event) => {
+                const panel = event.currentTarget.closest(
+                  ".browser-annotation-toolbar",
+                ) as HTMLElement | null;
+                drag.current = {
+                  pointerId: event.pointerId,
+                  x: event.clientX,
+                  y: event.clientY,
+                  start: position,
+                  width: panel?.offsetWidth ?? 0,
+                  height: panel?.offsetHeight ?? 0,
+                };
                 event.currentTarget.setPointerCapture(event.pointerId);
               }}
               onPointerMove={(event) => {
-                if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                const current = drag.current;
+                if (
+                  !current ||
+                  current.pointerId !== event.pointerId ||
+                  !event.currentTarget.hasPointerCapture(event.pointerId)
+                )
                   return;
                 const rect = viewport.getBoundingClientRect();
+                const half = Math.min(
+                  0.5,
+                  (current.width / 2 + 8) / rect.width,
+                );
+                const top = Math.min(1, (current.height + 34) / rect.height);
                 setPosition({
                   x: Math.max(
-                    0,
-                    Math.min(1, (event.clientX - rect.left) / rect.width),
+                    half,
+                    Math.min(
+                      1 - half,
+                      current.start.x +
+                        (event.clientX - current.x) / rect.width,
+                    ),
                   ),
                   y: Math.max(
-                    0,
-                    Math.min(1, (event.clientY - rect.top) / rect.height),
+                    top,
+                    Math.min(
+                      1,
+                      current.start.y +
+                        (event.clientY - current.y) / rect.height,
+                    ),
                   ),
                 });
+              }}
+              onPointerUp={() => {
+                drag.current = null;
+              }}
+              onPointerCancel={() => {
+                drag.current = null;
+              }}
+              onLostPointerCapture={() => {
+                drag.current = null;
               }}
               onKeyDown={(event) => {
                 if (event.key === "Home") {
                   event.preventDefault();
-                  setPosition({ x: 1, y: 1 });
+                  setPosition({ x: 0.5, y: 1 });
                   return;
                 }
                 const delta = {

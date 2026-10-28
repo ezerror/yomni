@@ -211,6 +211,72 @@ try {
       { exact: true },
     ),
   ).toBeVisible();
+  const hint = page
+    .locator(".mu-tooltip")
+    .filter({ hasText: "点击任意位置添加批注" });
+  await expect(hint).toHaveCSS("border-radius", "20px");
+  await expect(hint).toHaveCSS("padding", "4px 8px");
+  const toolbar = page.locator(".browser-annotation-toolbar");
+  const viewport = page.locator(".browser-viewport");
+  await expect(toolbar).toBeVisible();
+  const toolbarBox = await toolbar.boundingBox();
+  const viewportBox = await viewport.boundingBox();
+  assert(
+    Math.abs(
+      toolbarBox.x +
+        toolbarBox.width / 2 -
+        (viewportBox.x + viewportBox.width / 2),
+    ) < 3,
+  );
+  assert(
+    viewportBox.y + viewportBox.height - (toolbarBox.y + toolbarBox.height) >=
+      25,
+  );
+  const dragHandle = page.getByRole("button", {
+    name: "移动工具栏",
+    exact: true,
+  });
+  const handleBox = await dragHandle.boundingBox();
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2,
+    handleBox.y + handleBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2 - 40,
+    handleBox.y + handleBox.height / 2 - 60,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect
+    .poll(async () => {
+      const b = await toolbar.boundingBox();
+      return Math.round(b.y - toolbarBox.y);
+    })
+    .toBeLessThan(-45);
+  await expect
+    .poll(async () => {
+      const b = await toolbar.boundingBox();
+      return Math.round(b.x - toolbarBox.x);
+    })
+    .toBeLessThan(-25);
+  await dragHandle.focus();
+  await page.keyboard.press("Home");
+  await expect
+    .poll(async () => {
+      const b = await toolbar.boundingBox();
+      return Math.abs(b.y - toolbarBox.y);
+    })
+    .toBeLessThan(2);
+  await dragHandle.hover();
+  const dragTooltip = page
+    .locator(".mu-tooltip")
+    .filter({ hasText: "拖动工具栏" });
+  await expect(dragTooltip).toBeVisible();
+  await expect(dragTooltip).toHaveCSS("border-radius", "20px");
+  await page.screenshot({
+    path: join(output, "annotation-toolbar-tooltip.png"),
+  });
   const pointerCheck = await app.evaluate(async ({ webContents }, id) => {
     const wc = webContents.fromId(id);
     const frame = () =>
@@ -311,6 +377,13 @@ try {
       .toBe(294);
     await expect(page.locator("[role=dialog]")).toHaveCount(0);
     await page.screenshot({ path: join(output, `annotation-${theme}.png`) });
+    await page.getByRole("button", { name: "调整样式" }).hover();
+    const styleTooltip = page
+      .locator(".mu-tooltip")
+      .filter({ hasText: "调整样式" });
+    await expect(styleTooltip).toBeVisible();
+    await expect(styleTooltip).toHaveCSS("border-radius", "20px");
+    await expect(styleTooltip).toHaveAttribute("data-theme", theme);
     await page.getByRole("button", { name: "调整样式" }).click();
     await expect(page.locator(".browser-comment-styles")).toBeVisible();
     await page.screenshot({

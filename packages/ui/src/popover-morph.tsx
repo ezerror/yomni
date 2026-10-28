@@ -19,7 +19,9 @@ export interface PopoverMorphProps {
   /** Align the popup's start edge with the trigger instead of opening beside it. */
   align?: "start" | "end";
   /** Position relative to the trigger using the measured popup size. */
-  placement?: "above-start" | "above-end" | "right-end";
+  placement?: "above-start" | "above-center" | "above-end" | "right-end";
+  /** Recalculate after an anchor moves without changing size. */
+  repositionKey?: unknown;
 }
 
 /** A portal that grows from its trigger or a pointer position. */
@@ -31,6 +33,7 @@ export function PopoverMorph({
   className,
   align = "end",
   placement,
+  repositionKey,
 }: PopoverMorphProps) {
   const panel = useRef<HTMLDivElement>(null);
   // Stay in the same theme/ShadowRoot, but escape paint containment and clipping.
@@ -62,7 +65,9 @@ export function PopoverMorph({
           : bounds.left - popup.offsetWidth - 6
         : placement === "above-end"
           ? bounds.right - popup.offsetWidth
-          : bounds.left;
+          : placement === "above-center"
+            ? bounds.left + bounds.width / 2 - popup.offsetWidth / 2
+            : bounds.left;
       const left = Math.max(
         8,
         Math.min(preferredLeft, window.innerWidth - popup.offsetWidth - 8),
@@ -94,7 +99,7 @@ export function PopoverMorph({
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [open, anchor, placement]);
+  }, [open, anchor, placement, repositionKey]);
   const { reduced, duration, offset, intensity } = useUiMotion();
   useEffect(() => {
     if (!open) return;
