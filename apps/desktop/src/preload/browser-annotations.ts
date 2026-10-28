@@ -260,8 +260,27 @@ export function installBrowserAnnotations(): void {
       }
       return element && element !== root ? element : undefined;
     };
+    const leave = () => {
+      cursor.hidden = true;
+      origin = undefined;
+      if (!pending) {
+        bounds = undefined;
+        target = undefined;
+        region = false;
+        paint();
+      }
+    };
     const move = (event: PointerEvent) => {
       if (!active(event)) return;
+      if (
+        event.clientX < 0 ||
+        event.clientX >= innerWidth ||
+        event.clientY < 0 ||
+        event.clientY >= innerHeight
+      ) {
+        leave();
+        return;
+      }
       stop(event);
       cursor.hidden = false;
       cursor.style.left = `${event.clientX}px`;
@@ -416,7 +435,7 @@ export function installBrowserAnnotations(): void {
     };
     const blur = () => {
       suspended = false;
-      origin = undefined;
+      leave();
       updateCursorMode();
     };
     captured = (value) => {
@@ -445,6 +464,7 @@ export function installBrowserAnnotations(): void {
       if (frame !== undefined) cancelAnimationFrame(frame);
       root.remove();
       cursorStyle.remove();
+      document.documentElement.removeEventListener("pointerleave", leave);
       window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);
@@ -458,6 +478,7 @@ export function installBrowserAnnotations(): void {
       captured = undefined;
       cleanup = undefined;
     };
+    document.documentElement.addEventListener("pointerleave", leave);
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);

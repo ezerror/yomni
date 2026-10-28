@@ -211,6 +211,65 @@ try {
       { exact: true },
     ),
   ).toBeVisible();
+  const pointerCheck = await app.evaluate(async ({ webContents }, id) => {
+    const wc = webContents.fromId(id);
+    const frame = () =>
+      wc.executeJavaScript(
+        "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+      );
+    const point = await wc.executeJavaScript(
+      "(() => { const r = document.getElementById('target').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()",
+    );
+    await frame();
+    const initial = (await wc.capturePage()).toBitmap();
+    wc.sendInputEvent({ type: "mouseMove", ...point });
+    await frame();
+    const hovered = (await wc.capturePage()).toBitmap();
+    wc.sendInputEvent({ type: "mouseLeave", x: -1, y: point.y });
+    await frame();
+    const left = (await wc.capturePage()).toBitmap();
+    wc.sendInputEvent({ type: "mouseEnter", ...point });
+    wc.sendInputEvent({ type: "mouseMove", ...point });
+    await frame();
+    const returned = (await wc.capturePage()).toBitmap();
+    return {
+      highlighted: !initial.equals(hovered),
+      cleared: initial.equals(left),
+      restored: !initial.equals(returned),
+    };
+  }, guestId);
+  assert.deepEqual(pointerCheck, {
+    highlighted: true,
+    cleared: true,
+    restored: true,
+  });
+  await app.evaluate(async ({ webContents }, id) => {
+    const wc = webContents.fromId(id);
+    const point = await wc.executeJavaScript(
+      "(() => { const r = document.getElementById('target').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()",
+    );
+    wc.sendInputEvent({
+      type: "mouseDown",
+      ...point,
+      button: "left",
+      clickCount: 1,
+    });
+    wc.sendInputEvent({ type: "mouseMove", x: point.x + 20, y: point.y + 20 });
+    wc.sendInputEvent({ type: "mouseLeave", x: -1, y: point.y });
+    wc.sendInputEvent({ type: "mouseEnter", ...point });
+    wc.sendInputEvent({
+      type: "mouseUp",
+      ...point,
+      button: "left",
+      clickCount: 1,
+    });
+    await wc.executeJavaScript(
+      "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+    );
+  }, guestId);
+  expect(
+    (await command({ type: "state" })).annotations?.selection,
+  ).toBeUndefined();
   await app.evaluate(({ webContents }, id) => {
     webContents
       .fromId(id)
