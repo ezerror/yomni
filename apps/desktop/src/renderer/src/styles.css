@@ -865,3 +865,8 @@ body:has(.native-workbench) {
 :root[data-theme="dark"] .new-button:hover {
   background: var(--accent-soft);
 }
+
+.desktop-dialog-appearance .mu-dialog-overlay,
+.desktop-dialog-appearance .mu-dialog {
+  pointer-events: auto;
+}

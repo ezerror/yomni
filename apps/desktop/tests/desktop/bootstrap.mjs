@@ -11,15 +11,32 @@ if (process.env.PAL_TEST_CONVERSATION_FAULTS === "1") {
   ipcMain.on("pal-test:fail-conversation-list", () => {
     failNext = true;
   });
-  ipcMain.on("pal-test:recover-conversation-list", () => { failNext = false; });
+  ipcMain.on("pal-test:recover-conversation-list", () => {
+    failNext = false;
+  });
   ipcMain.handle = (channel, handler) =>
     register(channel, (event, ...args) => {
       if (channel === "conversations:list" && failNext) {
-          throw new Error(
+        throw new Error(
           "Service call timed out: pal.app-conversations.catalog",
         );
       }
       return handler(event, ...args);
     });
+}
+if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
+  let pending = false;
+  ipcMain.handle("desktop-shell:close-state", () => ({
+    open: pending,
+    tray: true,
+  }));
+  ipcMain.handle("desktop-shell:close-choice", (_event, choice) => {
+    pending = false;
+    if (choice === "exit") app.quit();
+  });
+  ipcMain.on("pal-test:request-close", (event) => {
+    pending = true;
+    event.sender.send("desktop-shell:close-request");
+  });
 }
 await import("../../out/main/index.js");

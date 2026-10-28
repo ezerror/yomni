@@ -20,8 +20,10 @@ import { PROJECT_CHANGE_EVENT } from "./project-events";
 
 export function DesktopAppearanceProvider({
   children,
+  overlay = false,
 }: {
   children: ReactNode;
+  overlay?: boolean;
 }) {
   const [preferences, setPreferences] = useState(readThemePreferences);
   const [, refreshTheme] = useState(0);
@@ -72,8 +74,14 @@ export function DesktopAppearanceProvider({
   const theme = pluginThemeSnapshot(preferences);
   // The native titlebar/portals sit outside this provider's DOM scope.
   useEffect(() => {
-    document.documentElement.style.setProperty("--mu-chrome-page", theme.colors.page ?? "var(--mu-page, var(--surface))");
-    document.documentElement.style.setProperty("--mu-chrome-ink", theme.colors.ink ?? "var(--mu-ink, var(--text))");
+    document.documentElement.style.setProperty(
+      "--mu-chrome-page",
+      theme.colors.page ?? "var(--mu-page, var(--surface))",
+    );
+    document.documentElement.style.setProperty(
+      "--mu-chrome-ink",
+      theme.colors.ink ?? "var(--mu-ink, var(--text))",
+    );
   }, [theme.colors.page, theme.colors.ink]);
   const themeStyle = theme.pluginId
     ? {
@@ -106,7 +114,7 @@ export function DesktopAppearanceProvider({
   const activeMode = resolvedThemeMode(preferences.mode);
   return (
     <UiProvider
-      className={`desktop-appearance${theme.pluginId ? " theme-plugin-active" : ""}`}
+      className={`${overlay ? "desktop-dialog-appearance" : "desktop-appearance"}${theme.pluginId ? " theme-plugin-active" : ""}`}
       theme={preferences.mode}
       locale={i18n.language.startsWith("zh") ? "zh-CN" : "en"}
       accent={theme.accent}
@@ -137,6 +145,15 @@ export function DesktopAppearanceProvider({
       style={
         {
           "--mu-accent": theme.accent,
+          ...(overlay
+            ? {
+                "--mu-z-popup": 200,
+                position: "fixed",
+                inset: 0,
+                zIndex: 2147483600,
+                pointerEvents: "none",
+              }
+            : {}),
           ...themeStyle,
           visibility: loadedPluginId !== pluginId ? "hidden" : undefined,
         } as unknown as CSSProperties

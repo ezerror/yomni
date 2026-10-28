@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { CloseApplicationDialog } from "./app/CloseApplicationDialog";
+import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
 import "./i18n";
 import "./styles.css";
 import "@anypal/ui/scroll-area.css";
@@ -47,7 +48,9 @@ createRoot(root).render(
             </Suspense>
           </AccountGate>
         )}
-        <CloseApplicationDialog />
+        <DesktopAppearanceProvider overlay>
+          <CloseApplicationDialog />
+        </DesktopAppearanceProvider>
       </>
     )}
   </StrictMode>,
