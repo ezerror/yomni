@@ -1,4 +1,5 @@
 import { StorageUsageService } from "./services/storage-usage-service";
+import { LocalEmbeddingService } from "./services/local-embedding-service";
 import { ipcMain } from "electron";
 import { mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
@@ -512,6 +513,10 @@ app.whenReady().then(async () => {
     ),
     modelCatalog,
   );
+  models.localEmbeddings = new LocalEmbeddingService(
+    join(paths.root, "data", "models", "embeddings"),
+  );
+  app.once("before-quit", () => models.localEmbeddings?.close());
   const vendorAccounts = new AccountService(
     new AccountStore(
       join(paths.accounts, "vendor-accounts.json"),

@@ -40,6 +40,64 @@ export function ModelSettingsPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [localModels, setLocalModels] = useState<
+    Awaited<ReturnType<typeof window.pal.models.localEmbeddings>>
+  >([]);
+  const [localBusy, setLocalBusy] = useState("");
+  useEffect(() => {
+    if (page !== "embedding") return;
+    let active = true;
+    const refresh = () =>
+      void window.pal.models
+        .localEmbeddings()
+        .then((models) => {
+          if (active) setLocalModels(models);
+        })
+        .catch(() => {
+          if (active) setError("无法读取本地向量模型，请重新打开设置。");
+        });
+    refresh();
+    const timer = setInterval(refresh, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [page]);
+  async function installLocal(model: string) {
+    setLocalBusy(model);
+    setError("");
+    try {
+      await window.pal.models.installLocalEmbedding(model);
+      setLocalModels(await window.pal.models.localEmbeddings());
+      setNotice(label("本地向量模型已就绪", "Local embedding model is ready"));
+    } catch {
+      setError(
+        label(
+          "本地模型未能安装，请检查 uv 是否可用及网络连接后重试。",
+          "Could not install the local model. Check uv and your network connection, then retry.",
+        ),
+      );
+    } finally {
+      setLocalBusy("");
+    }
+  }
+  async function toggleLocal(model: string, enabled: boolean) {
+    setLocalBusy(model);
+    setError("");
+    try {
+      await window.pal.models.setLocalEmbeddingEnabled(model, enabled);
+      setLocalModels(await window.pal.models.localEmbeddings());
+    } catch {
+      setError(
+        label(
+          "无法更改本地模型状态，请重试。",
+          "Could not change the local model state. Try again.",
+        ),
+      );
+    } finally {
+      setLocalBusy("");
+    }
+  }
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 2600);
@@ -160,10 +218,19 @@ export function ModelSettingsPage({
                 aria-label={label("可用向量模型", "Available embedding models")}
               >
                 <h3>{label("可用向量模型", "Available embedding models")}</h3>
-                {apiProfiles.some(
+                {localModels.some((model) => model.enabled) ||
+                apiProfiles.some(
                   (profile) => profile.enabled && profile.models.length,
                 ) ? (
                   <ul>
+                    {localModels
+                      .filter((model) => model.enabled)
+                      .map((model) => (
+                        <li key={`onnx/${model.id}`}>
+                          <strong>{model.label}</strong>
+                          <span>ONNX (Local)</span>
+                        </li>
+                      ))}
                     {apiProfiles
                       .filter((profile) => profile.enabled)
                       .flatMap((profile) =>
@@ -186,6 +253,39 @@ export function ModelSettingsPage({
                     )}
                   </p>
                 )}
+              </section>
+            )}
+            {page === "embedding" && (
+              <section
+                className="embedding-local"
+                aria-label={label("本地向量模型", "Local embedding models")}
+              >
+                <h3>{label("本地 ONNX", "Local ONNX")}</h3>
+                {localModels.map((model) => (
+                  <div className="embedding-local-row" key={model.id}>
+                    <span>
+                      <strong>{model.label}</strong>
+                      <small>{model.size}</small>
+                    </span>
+                    <Button
+                      size="small"
+                      disabled={model.installing || !!localBusy}
+                      onClick={() =>
+                        model.installed
+                          ? void toggleLocal(model.id, !model.enabled)
+                          : void installLocal(model.id)
+                      }
+                    >
+                      {model.installed
+                        ? model.enabled
+                          ? label("停用", "Disable")
+                          : label("启用", "Enable")
+                        : model.installing || localBusy === model.id
+                          ? label("下载中…", "Downloading…")
+                          : label("下载并启用", "Download and enable")}
+                    </Button>
+                  </div>
+                ))}
               </section>
             )}
             <div className="api-list-toolbar">

@@ -135,3 +135,34 @@ test("embeddings use explicitly enabled models and preserve input ordering", asy
     models.embed("profile/chat", ["first"], new AbortController().signal),
   ).rejects.toThrow();
 });
+
+test("local ONNX embeddings use the same plugin API without entering chat model lists", async () => {
+  const local = {
+    list: async () => [
+      {
+        id: "BAAI/bge-small-zh-v1.5",
+        label: "BGE",
+        installed: true,
+        enabled: true,
+        installing: false,
+        size: "90 MB",
+      },
+    ],
+    embed: async (model: string, texts: readonly string[]) => {
+      expect(model).toBe("BAAI/bge-small-zh-v1.5");
+      return texts.map(() => [0.5, 0.5]);
+    },
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [],
+    localEmbeddings: local,
+  } as unknown as ModelProfileService);
+  const entries = await models.listEmbeddings();
+  expect(entries.map((item) => item.id)).toEqual([
+    "onnx/BAAI/bge-small-zh-v1.5",
+  ]);
+  expect(await models.list()).toEqual([]);
+  expect(
+    await models.embed(entries[0]!.id, ["中文"], new AbortController().signal),
+  ).toEqual([[0.5, 0.5]]);
+});

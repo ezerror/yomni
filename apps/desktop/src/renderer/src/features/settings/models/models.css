@@ -31,6 +31,29 @@
 .embedding-model-pool li span {
   color: var(--mu-muted);
 }
+.embedding-local {
+  margin: 14px 0;
+}
+.embedding-local h3 {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+.embedding-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+.embedding-local-row span {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.embedding-local-row small {
+  color: var(--mu-muted);
+}
 
 .service-dialog-actions {
   display: flex;

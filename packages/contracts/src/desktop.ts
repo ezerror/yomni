@@ -543,6 +543,18 @@ export interface DesktopApi {
     ): () => void;
   };
   readonly models: {
+    localEmbeddings(): Promise<
+      readonly {
+        id: string;
+        label: string;
+        size: string;
+        installed: boolean;
+        enabled: boolean;
+        installing: boolean;
+      }[]
+    >;
+    installLocalEmbedding(model: string): Promise<void>;
+    setLocalEmbeddingEnabled(model: string, enabled: boolean): Promise<void>;
     setEnabled(profileId: string, enabled: boolean): Promise<ModelProfile>;
     deleteProfile(profileId: string): Promise<void>;
     duplicateProfile(profileId: string, name: string): Promise<ModelProfile>;

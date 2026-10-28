@@ -13,6 +13,26 @@ import {
 } from "./model-schemas";
 const idSchema = z.string().uuid();
 export function registerModelIpc(models: ModelProfileService): void {
+  ipcMain.handle(
+    "models:local-embeddings",
+    () => models.localEmbeddings?.list() ?? [],
+  );
+  ipcMain.handle("models:install-local-embedding", (_event, raw: unknown) => {
+    if (!models.localEmbeddings) throw new Error("本地向量服务不可用");
+    return models.localEmbeddings.install(
+      z.string().min(1).max(200).parse(raw),
+    );
+  });
+  ipcMain.handle(
+    "models:set-local-embedding-enabled",
+    (_event, raw: unknown) => {
+      if (!models.localEmbeddings) throw new Error("本地向量服务不可用");
+      const input = z
+        .object({ model: z.string().min(1).max(200), enabled: z.boolean() })
+        .parse(raw);
+      return models.localEmbeddings.setEnabled(input.model, input.enabled);
+    },
+  );
   ipcMain.handle("models:list-profiles", () => models.list());
   ipcMain.handle("models:set-enabled", (_event, input: unknown) => {
     const { id, enabled } = profileEnabledSchema.parse(input);

@@ -21,6 +21,7 @@ import type { AccountService } from "../vendor-accounts/account-service";
 import type { ModelAdapter, StartRunInput } from "@anypal/contracts";
 
 export class ModelProfileService {
+  localEmbeddings?: import("./local-embedding-service").LocalEmbeddingService;
   private readonly runtime = new ModelRuntimeFactory(() => this.accounts);
   constructor(
     private readonly repository: ModelProfileRepository,

@@ -19,21 +19,31 @@ export class PluginBackgroundModels {
 
   async listEmbeddings(): Promise<readonly PluginBackgroundModel[]> {
     const profiles = await this.models.list();
-    return profiles
-      .filter(
-        (profile) =>
-          profile.enabled &&
-          profile.purpose === "embedding" &&
-          profile.protocol === "openai-chat" &&
-          (!profile.connection || profile.connection.kind === "api"),
-      )
-      .flatMap((profile) =>
-        profile.models.map((model) => ({
-          id: `${profile.id}/${model}`,
-          label: model,
-          provider: profile.name,
-        })),
-      );
+    const local = ((await this.models.localEmbeddings?.list()) ?? [])
+      .filter((model) => model.enabled)
+      .map((model) => ({
+        id: `onnx/${model.id}`,
+        label: model.label,
+        provider: "ONNX (Local)",
+      }));
+    return [
+      ...local,
+      ...profiles
+        .filter(
+          (profile) =>
+            profile.enabled &&
+            profile.purpose === "embedding" &&
+            profile.protocol === "openai-chat" &&
+            (!profile.connection || profile.connection.kind === "api"),
+        )
+        .flatMap((profile) =>
+          profile.models.map((model) => ({
+            id: `${profile.id}/${model}`,
+            label: model,
+            provider: profile.name,
+          })),
+        ),
+    ];
   }
 
   async embed(
@@ -57,6 +67,14 @@ export class PluginBackgroundModels {
       (item) => item.id === modelId,
     );
     if (!choice) throw new Error("向量模型不可用，请在模型设置中启用");
+    if (modelId.startsWith("onnx/")) {
+      if (!this.models.localEmbeddings) throw new Error("本地向量服务不可用");
+      return this.models.localEmbeddings.embed(
+        modelId.slice(5),
+        texts,
+        AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+      );
+    }
     const profile = await this.models.resolve(
       modelId.slice(0, modelId.length - choice.label.length - 1),
     );

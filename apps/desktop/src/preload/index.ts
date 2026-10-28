@@ -797,6 +797,14 @@ const api: DesktopApi = {
     },
   },
   models: {
+    localEmbeddings: () => ipcRenderer.invoke("models:local-embeddings"),
+    installLocalEmbedding: (model: string) =>
+      ipcRenderer.invoke("models:install-local-embedding", model),
+    setLocalEmbeddingEnabled: (model: string, enabled: boolean) =>
+      ipcRenderer.invoke("models:set-local-embedding-enabled", {
+        model,
+        enabled,
+      }),
     setEnabled: (id: string, enabled: boolean) =>
       ipcRenderer.invoke("models:set-enabled", { id, enabled }),
     deleteProfile: (id: string) => ipcRenderer.invoke("models:delete", id),
