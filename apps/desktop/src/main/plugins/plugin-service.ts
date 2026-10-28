@@ -1471,9 +1471,24 @@ export class PluginService {
         return source && manifestFingerprint(source.manifest);
       },
       this.options.importChatFile,
-      (context) =>
-        this.options.artifactDirectories?.writableRoots(context) ??
-        Promise.resolve([]),
+      async (context) => {
+        const directories = this.options.artifactDirectories;
+        if (!directories) return [];
+        const owners = [...this.sources.values()]
+          .filter((source) =>
+            source.manifest.permissions.includes("pal.storage.write") &&
+            this.runtime.available(source.manifest.id, context.projectId),
+          )
+          .map((source) => ({
+            id: source.manifest.id,
+            lifetime: AbortSignal.any([
+              this.runtime.scopeSignal(source.manifest.id, context.projectId),
+              this.publicCapabilities.accountSignal,
+            ]),
+          }));
+        await directories.restoreExisting(context, owners);
+        return directories.writableRoots(context);
+      },
     );
     await profileStartup("plugins.file-grants", () =>
       this.fileCommands!.initialize(),

@@ -53,7 +53,7 @@ describe("expanded region visibility", () => {
 
 describe("right region drag", () => {
   it("reserves 480px for the conversation when resizing either sidebar", () => {
-    expect(leftSidebarWidth(NaN)).toBe(340);
+    expect(leftSidebarWidth(NaN)).toBe(320);
     expect(leftSidebarWidth(700)).toBe(520);
     expect(leftSidebarWidth(400, 780)).toBe(300);
     expect(leftSidebarWidth(400, 1000)).toBe(400);

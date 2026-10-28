@@ -1,6 +1,6 @@
-// Reference screenshot measurements converted from 150% display scaling.
+// Content sidebar width measured from the Codex runtime; the 52px rail is separate.
 export const LEFT_SIDEBAR_MIN_WIDTH = 240;
-export const LEFT_SIDEBAR_DEFAULT_WIDTH = 340;
+export const LEFT_SIDEBAR_DEFAULT_WIDTH = 320;
 export const LEFT_SIDEBAR_MAX_WIDTH = 520;
 export const RIGHT_PANEL_MIN_WIDTH = 325;
 export const MAIN_CONTENT_MIN_WIDTH = 480;

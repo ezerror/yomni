@@ -99,13 +99,7 @@ export const activate: PluginModule["activate"] = async host => {
       async render(_request, context) {
         if (!context.projectId) throw new WorktreeError("请先打开一个项目。");
         const settings = await composerSettings.read(context.projectId);
-        let branch: string;
-        try { branch = settings.ref === "HEAD" ? await manager.currentBranch(workspace(context), context.signal) : settings.ref; }
-        catch (error) {
-          context.signal.throwIfAborted();
-          if (!/not a git repository/i.test(String(error))) throw error;
-          return { title: "配置本地环境", badge: "此计算机", children: [{ type: "text" as const, text: "当前目录不是 Git 项目，使用本地目录。", tone: "muted" as const }] };
-        }
+        const branch = settings.ref === "HEAD" ? await manager.currentBranch(workspace(context), context.signal) : settings.ref;
         const screen = environmentScreen.get(context.projectId) ?? "main";
         const listed = screen === "branches" ? await manager.listBranches(workspace(context), context.signal) : undefined;
         const localBranches = listed?.branches.filter(value => !listed.remoteBranches.includes(value)) ?? [];

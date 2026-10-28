@@ -179,6 +179,54 @@ it("grants only issued conversation source roots and revokes them with plugin li
     commit(join(directory.writablePath, "after-disable.html")),
   ).rejects.toThrow("PermissionDenied");
 });
+it("restores existing conversation sources after a host restart", async () => {
+  let artifacts: ArtifactDirectories;
+  const lifetime = new AbortController();
+  const f = await fixture(async (context) => {
+    await artifacts.restoreExisting(context, [
+      { id: "example.visual", lifetime: lifetime.signal },
+    ]);
+    return artifacts.writableRoots(context);
+  });
+  const storage = join(f.root, "plugin-storage");
+  const conversation = async (context: ToolContext) =>
+    context.sessionId === "session" && context.projectId === "project"
+      ? ({
+          id: "session",
+          projectId: "project",
+          createdAt: "2026-10-27T00:00:00Z",
+        } as never)
+      : null;
+  const context = {
+    projectId: "project",
+    sessionId: "session",
+    runId: "run",
+    workspacePath: f.a,
+    signal: f.scope.signal,
+  };
+  artifacts = new ArtifactDirectories(storage, conversation);
+  const directory = await artifacts.directory(
+    "example.visual",
+    context,
+    lifetime.signal,
+  );
+  const path = join(directory.writablePath, "scene.html");
+  await writeFile(path, "<p>Visualization</p>");
+
+  artifacts = new ArtifactDirectories(storage, conversation);
+  expect(
+    ((await f.call("example.a", "pal.fs.read", { path })) as any).content,
+  ).toBe("<p>Visualization</p>");
+  await expect(
+    artifacts.restoreExisting({ ...context, sessionId: "other" }, [
+      { id: "example.visual", lifetime: lifetime.signal },
+    ]),
+  ).rejects.toThrow("Bound conversation");
+  lifetime.abort();
+  await expect(f.call("example.a", "pal.fs.read", { path })).rejects.toThrow(
+    "PermissionDenied",
+  );
+});
 it("commits binary changes and creates parents without changing encoding bytes", async () => {
   const f = await fixture();
   const snapshot = (await f.call("example.a", "pal.fs.read", {

@@ -20,16 +20,16 @@
       }
     },
     {
-      "sha256": "5acd5a935587f27f9fae5e059c6a1c47a0486105bbd06c5c9a10738d2061bc96",
-      "generation": "2f56fc21981f60f43c47f1993d37ca45029e006ba8d145902adae1638c33036e",
       "id": "pal.browser",
       "version": "0.1.2",
+      "directory": "browser",
       "package": "pal.browser-0.1.2-win32-x64-136-2f56fc21981f.pal.tgz",
       "packageName": "@anypal/plugin-browser",
+      "sha256": "5acd5a935587f27f9fae5e059c6a1c47a0486105bbd06c5c9a10738d2061bc96",
+      "generation": "2f56fc21981f60f43c47f1993d37ca45029e006ba8d145902adae1638c33036e",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "browser",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/browser",
@@ -92,16 +92,16 @@
       }
     },
     {
-      "sha256": "5bddbb1c41202270410210a711ed47dfa696c28ed4dfb1c7eac072b2d855656a",
-      "generation": "9647225b03b771379eae989dbb4025177db50de5ae848ddac7c38458e35f9335",
       "id": "pal.filesystem",
       "version": "0.4.2",
+      "directory": "filesystem",
       "package": "pal.filesystem-0.4.2-win32-x64-136-9647225b03b7.pal.tgz",
       "packageName": "@anypal/plugin-filesystem",
+      "sha256": "5bddbb1c41202270410210a711ed47dfa696c28ed4dfb1c7eac072b2d855656a",
+      "generation": "9647225b03b771379eae989dbb4025177db50de5ae848ddac7c38458e35f9335",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "filesystem",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/filesystem",
@@ -326,16 +326,16 @@
       }
     },
     {
-      "sha256": "5b96ce880b9d1759464534402e0584326682620e22206fb916c6fd94343224ca",
-      "generation": "cfc987f241cf08cbb2171a14410c3d4443f23a05b71b908a1738cc70c9749afe",
       "id": "pal.visualize",
       "version": "0.1.0",
+      "directory": "visualize",
       "package": "pal.visualize-0.1.0-win32-x64-136-cfc987f241cf.pal.tgz",
       "packageName": "@anypal/plugin-visualize",
+      "sha256": "5b96ce880b9d1759464534402e0584326682620e22206fb916c6fd94343224ca",
+      "generation": "cfc987f241cf08cbb2171a14410c3d4443f23a05b71b908a1738cc70c9749afe",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "visualize",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/visualize",
@@ -365,26 +365,26 @@
       "id": "pal.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "pal.websearch-0.1.2-win32-x64-136-7a2c1c86a642.pal.tgz",
+      "package": "pal.websearch-0.1.2-win32-x64-136-59712da02982.pal.tgz",
       "packageName": "@anypal/plugin-websearch",
-      "sha256": "506eff5100c8bbc17677a6f2894aca9bb5770ec744c84f939ee54b9602684b0c",
-      "generation": "7a2c1c86a642f6157e50715d3cde9ef759aaa9fd2fd821c33cc72b0c6375eb80",
+      "sha256": "d66dd1b05ef4c8486b312240fc7da69474ae0d92eb288ab7c5a32e186701f56d",
+      "generation": "59712da029824a5a94b37cae4fed96956a5ed7e2d980d7b7f154addaac36d188",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "babf539984101c0402419f847dd58c2838514801",
         "dirty": true
       }
     },
     {
-      "sha256": "493c2c28482d795bfa890f1fb37c9260510c79bb4699a1267cd794418a3bc407",
-      "generation": "dc058bdcb9d06d579b56321ca3117372106da1c9b3b7c3f3483927d82976b28d",
+      "sha256": "59860b3570568e1e4da0623055e29d345812d7331547c3d42e7c4097cf4461db",
+      "generation": "0ad3188c63c5df257f5bb9012e50cf0cd3208c1675a0bac45234898a5e0546eb",
       "id": "pal.worktrees",
       "version": "0.1.5",
-      "package": "pal.worktrees-0.1.5-win32-x64-136-dc058bdcb9d0.pal.tgz",
+      "package": "pal.worktrees-0.1.5-win32-x64-136-0ad3188c63c5.pal.tgz",
       "packageName": "@anypal/plugin-worktrees",
       "platform": "win32",
       "arch": "x64",
@@ -393,7 +393,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",
-        "commit": "7a050416ab325ad18ea56a200badf247ff0f63fb",
+        "commit": "babf539984101c0402419f847dd58c2838514801",
         "dirty": true
       }
     }

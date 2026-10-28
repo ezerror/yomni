@@ -1,6 +1,7 @@
 import type { Page } from "puppeteer-core";
 import { webUrl } from "@anypal/plugin-sdk";
 import { readSiteFavicon } from "./page-icon";
+import { observeBingSearch } from "./bing-diagnostics";
 export type EngineId = "duckduckgo" | "bing";
 export interface SearchResult {
   title: string;
@@ -111,7 +112,8 @@ export async function extractSearch(
         }
       } else {
         let current:
-          { title: string; url: string; snippet: string } | undefined;
+          | { title: string; url: string; snippet: string }
+          | undefined;
         for (const row of Array.from(
           document.querySelectorAll("table tr"),
         ).slice(0, 500)) {
@@ -237,29 +239,45 @@ export async function searchWeb(
   signal: AbortSignal,
   trace?: (phase: string, details?: Record<string, unknown>) => void,
 ) {
-  const url =
-    engine === "bing"
-      ? `https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${limit}`
-      : `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
-  trace?.("navigation.start", { engine, host: new URL(url).hostname });
-  const response = await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 0,
-  });
-  trace?.("navigation.loaded", {
-    status: response?.status(),
-    host: new URL(page.url()).hostname,
-  });
-  await page
-    .waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: 5000 })
-    .catch(() => trace?.("navigation.idle-timeout"));
-  if (response && response.status() >= 400)
-    throw new Error(`HTTP_${response.status()}`);
-  const result = await extractSearch(page, engine, query, limit);
-  trace?.("extraction.completed", {
-    status: result.status,
-    results: result.results.length,
-  });
-  signal.throwIfAborted();
-  return result;
+  const observation =
+    engine === "bing" && trace
+      ? await observeBingSearch(page, trace)
+      : undefined;
+  try {
+    const url =
+      engine === "bing"
+        ? `https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${limit}`
+        : `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
+    trace?.("navigation.start", { engine, host: new URL(url).hostname });
+    const response = await page.goto(url, {
+      waitUntil: "domcontentloaded",
+      timeout: 0,
+    });
+    trace?.("navigation.loaded", {
+      status: response?.status(),
+      host: new URL(page.url()).hostname,
+    });
+    await page
+      .waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: 5000 })
+      .catch(() => trace?.("navigation.idle-timeout"));
+    if (response && response.status() >= 400)
+      throw new Error(`HTTP_${response.status()}`);
+    await observation
+      ?.snapshot(response)
+      .catch((error: unknown) =>
+        trace?.("bing.diagnostics.failed", { error: String(error) }),
+      );
+    const result = await extractSearch(page, engine, query, limit);
+    trace?.("extraction.completed", {
+      status: result.status,
+      results: result.results.length,
+      ...(observation
+        ? { titles: result.results.map((item) => item.title) }
+        : {}),
+    });
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    await observation?.close().catch(() => {});
+  }
 }

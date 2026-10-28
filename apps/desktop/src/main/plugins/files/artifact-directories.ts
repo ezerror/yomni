@@ -61,13 +61,14 @@ export class ArtifactDirectories {
     owner: string,
     context: ToolContext,
     lifetime: AbortSignal,
+    existingOnly = false,
   ): Promise<PluginArtifactDirectory> {
     lifetime.throwIfAborted();
     const conversation = await this.bound(context);
     const date = new Date(conversation.createdAt);
     if (!Number.isFinite(date.getTime()))
       throw new Error("Invalid conversation date");
-    await mkdir(this.storageRoot, { recursive: true });
+    if (!existingOnly) await mkdir(this.storageRoot, { recursive: true });
     const root = await realpath(this.storageRoot);
     let path = root;
     for (const part of [
@@ -80,9 +81,10 @@ export class ArtifactDirectories {
       "sources",
     ]) {
       path = join(path, part);
-      await mkdir(path).catch((error) => {
-        if (error.code !== "EEXIST") throw error;
-      });
+      if (!existingOnly)
+        await mkdir(path).catch((error) => {
+          if (error.code !== "EEXIST") throw error;
+        });
       const info = await lstat(path);
       if (
         !info.isDirectory() ||
@@ -123,5 +125,28 @@ export class ArtifactDirectories {
     if (!matches.length) return [];
     await this.bound(context);
     return matches.map(([, entry]) => entry.path);
+  }
+
+  /** Reissue only existing roots for available plugins in the bound conversation. */
+  async restoreExisting(
+    context: ToolContext,
+    owners: readonly { id: string; lifetime: AbortSignal }[],
+  ): Promise<void> {
+    if (!context.projectId || !context.sessionId) return;
+    for (const owner of owners) {
+      if (owner.lifetime.aborted) continue;
+      const key = JSON.stringify([
+        owner.id,
+        context.projectId,
+        context.sessionId,
+      ]);
+      const current = this.issued.get(key);
+      if (current && !current.lifetime.aborted) continue;
+      try {
+        await this.directory(owner.id, context, owner.lifetime, true);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    }
   }
 }
