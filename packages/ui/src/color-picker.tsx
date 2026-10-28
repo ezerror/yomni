@@ -2,6 +2,7 @@
 import { useId, useState, type CSSProperties, type PointerEvent } from "react";
 import { Popover } from "radix-ui";
 import { cx, useUi } from "./provider.js";
+import { focusPopoverSurface } from "./popover-focus.js";
 
 export const DEFAULT_ACCENT = "#3978F6";
 export const DEFAULT_COLOR_PRESETS = ["#3978F6", "#6E49D8", "#0969C9", "#19834A", "#DF8C15", "#CF4E0A", "#D93962", "#DD0934", "#008783", "#4046C9", "#70B71A"] as const;
@@ -59,7 +60,7 @@ export function ColorPicker({ label, value, onChange, disabled, className, prese
       <span className="mu-color-picker-swatch" style={{ background: color }} aria-hidden="true" />
       <span>{color}</span>
     </Popover.Trigger>
-    <Popover.Portal container={portal ?? undefined}><Popover.Content id={id} className="mu-color-picker-content" align="end" sideOffset={8} collisionPadding={12}>
+    <Popover.Portal container={portal ?? undefined}><Popover.Content id={id} className="mu-color-picker-content" align="end" sideOffset={8} collisionPadding={12} onOpenAutoFocus={focusPopoverSurface}>
       {presets.length > 0 && <div className="mu-color-picker-presets" aria-label={`${label} presets`}>{presets.map((preset) => { const normalized = normalizeHexColor(preset); return normalized && <button key={normalized} type="button" aria-label={normalized} aria-pressed={normalized === color} style={{ background: normalized }} onClick={() => emit(normalized)} />; })}</div>}
       <div className="mu-color-picker-square" style={{ "--mu-picker-hue": `hsl(${hsv.h} 100% 50%)` } as CSSProperties} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); updateSquare(event); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) updateSquare(event); }} role="slider" aria-label={`${label} saturation and brightness`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hsv.s * 100)} tabIndex={0} onKeyDown={(event) => { const step = event.shiftKey ? .1 : .01; if (event.key === "ArrowLeft") emit(fromHsv(hsv.h, Math.max(0, hsv.s - step), hsv.v)); else if (event.key === "ArrowRight") emit(fromHsv(hsv.h, Math.min(1, hsv.s + step), hsv.v)); else if (event.key === "ArrowUp") emit(fromHsv(hsv.h, hsv.s, Math.min(1, hsv.v + step))); else if (event.key === "ArrowDown") emit(fromHsv(hsv.h, hsv.s, Math.max(0, hsv.v - step))); else return; event.preventDefault(); }}>
         <span className="mu-color-picker-handle" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%` }} />

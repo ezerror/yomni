@@ -15,6 +15,7 @@ import {
 import { Button, IconButton, Select } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { cx, UiProvider, useUi } from "./provider.js";
+import { focusPopoverSurface } from "./popover-focus.js";
 
 export interface ProgressProps {
   completed: number;
@@ -413,6 +414,7 @@ function TaskCenterContent({
       </Tooltip>
       <Popover.Portal container={portal}>
         <Popover.Content
+          onOpenAutoFocus={focusPopoverSurface}
           className="pal-task-center"
           side="right"
           align="end"

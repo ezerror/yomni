@@ -6,6 +6,7 @@ import { cx, useUi, useUiReducedMotion } from "./provider.js";
 import { AgentContextWindow } from "./agent-context-window.js";
 import { contextUsageSummary } from "./context-usage-data.js";
 import { contextUsageComposition } from "./context-usage-composition.js";
+import { focusPopoverSurface } from "./popover-focus.js";
 export { AgentContextWindow } from "./agent-context-window.js";
 export { contextUsageSummary } from "./context-usage-data.js";
 export { contextUsageComposition } from "./context-usage-composition.js";
@@ -117,6 +118,7 @@ export function AgentContextUsage({
       <Popover.Portal container={portal} forceMount={present || undefined}>
         <Popover.Content
           ref={content}
+          onOpenAutoFocus={focusPopoverSurface}
           inert={!open}
           aria-hidden={!open}
           onTransitionEnd={(event) => {

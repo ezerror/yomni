@@ -4,6 +4,7 @@ import { Popover } from "radix-ui";
 import { CircleHelp, Plus, Trash2 } from "./icons.js";
 import { Button, Input } from "./primitives.js";
 import { useUi } from "./provider.js";
+import { focusPopoverSurface } from "./popover-focus.js";
 
 export interface HeaderPreset { name: string; value: string; }
 export const defaultHeaderPresets: readonly HeaderPreset[] = [
@@ -21,7 +22,7 @@ export function VariableInput({ label, value, onChange, variables }: VariableInp
   ];
   const title = locale === "en" ? "Available variables" : "可用变量";
   return <Popover.Root open={open} onOpenChange={setOpen}><div className="mu-variable-input"><Input ref={input} label={label} hideLabel value={value} onChange={onChange} placeholder={locale === "en" ? "Value" : "值"} rightIcon={<Popover.Trigger asChild><button type="button" className="mu-variable-trigger" aria-label={title}><CircleHelp size={17} /></button></Popover.Trigger>} />
-    <Popover.Portal container={portal ?? undefined}><Popover.Content sideOffset={6} align="end" collisionPadding={12} className="mu-variable-popover"><strong>{title}</strong><p>{locale === "en" ? "Insert at the cursor. Variables are replaced when the request is sent." : "点击插入到值中，发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。"}</p>{options.map((option) => <button type="button" key={option.token} onClick={() => { const start = input.current?.selectionStart ?? value.length; const end = input.current?.selectionEnd ?? start; onChange(value.slice(0, start) + option.token + value.slice(end)); setOpen(false); input.current?.focus(); }}><code>{option.token}</code><span>{option.description}</span></button>)}</Popover.Content></Popover.Portal>
+    <Popover.Portal container={portal ?? undefined}><Popover.Content sideOffset={6} align="end" collisionPadding={12} className="mu-variable-popover" onOpenAutoFocus={focusPopoverSurface}><strong>{title}</strong><p>{locale === "en" ? "Insert at the cursor. Variables are replaced when the request is sent." : "点击插入到值中，发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。"}</p>{options.map((option) => <button type="button" key={option.token} onClick={() => { const start = input.current?.selectionStart ?? value.length; const end = input.current?.selectionEnd ?? start; onChange(value.slice(0, start) + option.token + value.slice(end)); setOpen(false); input.current?.focus(); }}><code>{option.token}</code><span>{option.description}</span></button>)}</Popover.Content></Popover.Portal>
   </div></Popover.Root>;
 }
 
