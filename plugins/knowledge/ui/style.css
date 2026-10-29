@@ -344,7 +344,7 @@ body {
 .knowledge-import-progress progress {
   height: 4px;
   width: 100px;
-  accent-color: var(--mu-accent);
+  accent-color: var(--mu-ink);
 }
 .knowledge-editor-layout {
   display: grid;

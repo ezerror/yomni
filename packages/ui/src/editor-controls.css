@@ -19,7 +19,7 @@
 }
 .mu-editor-toolbar .mu-button[aria-pressed="true"] {
   background: var(--mu-soft);
-  color: var(--mu-accent);
+  color: var(--mu-ink);
 }
 .mu-editor-toolbar .mu-menu-trigger {
   position: static;

@@ -23,8 +23,8 @@
   background: var(--mu-soft);
 }
 .mu-library-folder[data-drop-target="true"] {
-  background: color-mix(in srgb, #4299ef 9%, var(--mu-page));
-  border-color: #74b3ec;
+  background: var(--mu-soft);
+  border-color: var(--mu-muted);
 }
 .mu-library-folder-art {
   position: relative;
@@ -326,8 +326,8 @@
   position: absolute;
   pointer-events: none;
   z-index: 2;
-  border: 1px solid var(--mu-accent);
-  background: color-mix(in srgb, var(--mu-accent) 12%, transparent);
+  border: 1px solid var(--mu-muted);
+  background: color-mix(in srgb, var(--mu-ink) 7%, transparent);
   border-radius: 3px;
 }
 .mu-library-file-heading,
@@ -381,11 +381,14 @@
   opacity: 0.55;
 }
 .mu-library-file-entry[data-drop-target="true"] {
-  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
+  background: color-mix(in srgb, var(--mu-ink) 12%, var(--mu-page));
 }
 .mu-library-file-check {
   display: flex;
   align-items: center;
+}
+.mu-library-file-browser .mu-checkbox input {
+  accent-color: var(--mu-ink);
 }
 .mu-library-file-check .mu-checkbox,
 .mu-library-file-toolbar > .mu-checkbox {
