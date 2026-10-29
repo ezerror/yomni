@@ -472,6 +472,33 @@ try {
     .toBe("connected");
   await assertMasked();
   await capture("desktop-list-light");
+  await page
+    .getByRole("button", { name: "编辑 MQTT 桌面验收", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "编辑通道", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
+  await page.getByLabel("名称", { exact: true }).fill("MQTT 已修改");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal(
+    (await state()).data.accounts[0].id,
+    accountId,
+    "Editing updates the saved account",
+  );
+  await page
+    .getByRole("button", { name: "编辑 MQTT 已修改", exact: true })
+    .click();
+  await expect(page.getByLabel("名称", { exact: true })).toHaveValue(
+    "MQTT 已修改",
+  );
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
+  await capture("desktop-edit-reopened-light");
+  await page.getByLabel("名称", { exact: true }).fill("MQTT 桌面验收");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await assertMasked();
   await expect.poll(() => subscriptions.size).toBe(1);
   incoming(
     "desktop-message-1",
@@ -518,15 +545,14 @@ try {
   await capture("desktop-detail-light");
   await page.getByRole("button", { name: "通道操作", exact: true }).click();
   await expect(
-    page.getByRole("menuitem", { name: "编辑通道", exact: true }),
+    page.getByRole("menuitem", { name: "重新连接", exact: true }),
   ).toBeVisible();
   await capture("desktop-menu-light");
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("menuitem", { name: "编辑通道", exact: true }),
+    page.getByRole("menuitem", { name: "重新连接", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "通道操作", exact: true }).click();
-  await page.getByRole("menuitem", { name: "编辑通道", exact: true }).click();
+  await page.getByRole("button", { name: "编辑通道", exact: true }).click();
   await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
   await page.getByRole("button", { name: "测试连接", exact: true }).click();
   await expect(page.getByText("连接验证成功。", { exact: true })).toBeVisible({
@@ -615,6 +641,19 @@ try {
     .getByRole("button", { name: "返回", exact: true })
     .click();
   await capture("desktop-list-dark-narrow");
+  const editSaved = page.getByRole("button", {
+    name: "编辑 MQTT 桌面验收",
+    exact: true,
+  });
+  await expect(editSaved).toBeVisible();
+  await editSaved.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "编辑通道", exact: true }),
+  ).toBeVisible();
+  await capture("desktop-edit-reopened-dark-narrow");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
   await expect(page.locator(".channels-grid .mu-catalog-card")).toHaveCount(10);
   await capture("desktop-catalog-dark-narrow");

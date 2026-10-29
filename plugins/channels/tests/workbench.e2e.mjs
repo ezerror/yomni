@@ -173,6 +173,60 @@ try {
   assert.ok(
     !(await page.content()).includes("this-token-must-never-reach-the-page"),
   );
+  const originalTeam = (await runtime.store.accounts()).find(
+    (account) => account.name === "Team assistant",
+  );
+  const editTeam = page.getByRole("button", {
+    name: "Edit Team assistant",
+    exact: true,
+  });
+  await expect(editTeam).toBeVisible();
+  await editTeam.click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit channel", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Team assistant",
+  );
+  await expect(page.getByLabel("Bot Token", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Bot Token", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "Saved, leave blank to keep",
+  );
+  await page.getByLabel("Name", { exact: true }).fill("Team assistant edited");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Edit Team assistant edited", exact: true })
+    .click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Team assistant edited",
+  );
+  await expect(page.getByLabel("Bot Token", { exact: true })).toHaveValue("");
+  const updatedTeam = (await runtime.store.accounts()).find(
+    (account) => account.id === originalTeam.id,
+  );
+  assert.equal(updatedTeam.name, "Team assistant edited");
+  assert.equal(
+    updatedTeam.fields.bot_token,
+    "this-token-must-never-reach-the-page",
+  );
+  assert.ok(
+    !(await page.content()).includes("this-token-must-never-reach-the-page"),
+  );
+  await capture("channels-edit-from-list-light");
+  await page.getByLabel("Name", { exact: true }).fill("Team assistant");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Edit Team assistant", exact: true }),
+  ).toBeVisible();
+  assert.equal(
+    (await runtime.store.accounts()).find(
+      (account) => account.id === originalTeam.id,
+    ).name,
+    "Team assistant",
+  );
   await page
     .getByLabel("Search channels", { exact: true })
     .fill("no-channel-matches-this-query");
@@ -210,12 +264,17 @@ try {
   await expect.poll(() => opened).toBe("fixture-session");
   await page.getByRole("button", { name: "Channel actions" }).click();
   await expect(
-    page.getByRole("menuitem", { name: "Edit channel" }),
+    page.getByRole("menuitem", { name: "Reconnect", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Remove channel", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Edit channel", exact: true }),
+  ).toHaveCount(0);
   await capture("channels-menu-light");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Channel actions" }).click();
-  await page.getByRole("menuitem", { name: "Edit channel" }).click();
+  await page.getByRole("button", { name: "Edit channel", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByLabel("Bot Token", { exact: true })).toHaveValue("");
   await capture("channels-editor-light");
@@ -248,6 +307,19 @@ try {
   await expect(
     page.getByText("Personal assistant", { exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Edit Personal assistant", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit channel", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Personal assistant",
+  );
+  await expect(page.getByLabel("Token", { exact: true })).toHaveValue("");
+  await capture("channels-reopen-saved-light");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.request.post(`${base}/theme`, { data: "dark" });
   await page.request.post(`${base}/locale`, { data: "zh-CN" });
   await expect(
@@ -261,6 +333,22 @@ try {
   await expect(page.locator(".mu-catalog-card")).toHaveCount(2);
   await page.setViewportSize({ width: 560, height: 760 });
   await capture("channels-list-narrow-dark");
+  const narrowEdit = page.getByRole("button", {
+    name: "编辑 Team assistant",
+    exact: true,
+  });
+  await expect(narrowEdit).toBeVisible();
+  await narrowEdit.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "编辑通道", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("名称", { exact: true })).toHaveValue(
+    "Team assistant",
+  );
+  await capture("channels-edit-from-list-narrow-dark");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "添加通道", exact: true }).click();
   await capture("channels-editor-narrow-dark");
   await page.getByRole("combobox", { name: "通道", exact: true }).click();
@@ -319,7 +407,7 @@ try {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log(
-    "Channels UI passed: catalogue, detail, menu, credentials, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
+    "Channels UI passed: catalogue, explicit list/detail editing, saved edits and preserved credentials, menu, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
   );
 } finally {
   controller.abort();

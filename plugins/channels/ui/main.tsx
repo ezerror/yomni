@@ -156,6 +156,10 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
     });
   };
   const account = data.accounts.find((item) => item.id === selected);
+  const edit = (item: PublicAccount) => {
+    setError("");
+    setEditor({ ...item, draftId: item.id });
+  };
   const status = (item: PublicAccount) => {
     const state =
       data.statuses[item.id]?.state ??
@@ -245,32 +249,35 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                   <ArrowLeftIcon size={14} />
                   {t("Back", "返回")}
                 </Button>
-                <Menu
-                  size="compact"
-                  label={t("Channel actions", "通道操作")}
-                  items={[
-                    {
-                      label: t("Edit channel", "编辑通道"),
-                      icon: PencilIcon,
-                      onSelect: () => {
-                        setError("");
-                        setEditor({ ...account, draftId: account.id });
+                <div className="channels-detail-actions">
+                  <Button
+                    size="small"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => edit(account)}
+                  >
+                    <PencilIcon size={14} />
+                    {t("Edit channel", "编辑通道")}
+                  </Button>
+                  <Menu
+                    size="compact"
+                    label={t("Channel actions", "通道操作")}
+                    items={[
+                      {
+                        label: t("Reconnect", "重新连接"),
+                        icon: ArrowsClockwiseIcon,
+                        disabled: busy || !account.enabled,
+                        onSelect: () => void act("reconnect", account.id),
                       },
-                    },
-                    {
-                      label: t("Reconnect", "重新连接"),
-                      icon: ArrowsClockwiseIcon,
-                      disabled: busy || !account.enabled,
-                      onSelect: () => void act("reconnect", account.id),
-                    },
-                    {
-                      label: t("Remove channel", "移除通道"),
-                      icon: TrashIcon,
-                      separatorBefore: true,
-                      onSelect: () => setRemove(account),
-                    },
-                  ]}
-                />
+                      {
+                        label: t("Remove channel", "移除通道"),
+                        icon: TrashIcon,
+                        separatorBefore: true,
+                        onSelect: () => setRemove(account),
+                      },
+                    ]}
+                  />
+                </div>
               </div>
               <div className="channels-detail-heading">
                 <ChannelIcon kind={account.kind} size={28} />
@@ -477,12 +484,30 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                         </span>
                       }
                       action={
-                        <Switch
-                          label={t(`Enable ${item.name}`, `启用 ${item.name}`)}
-                          checked={item.enabled}
-                          disabled={busy}
-                          onCheckedChange={() => void act("toggle", item.id)}
-                        />
+                        <div className="channels-card-actions">
+                          <Button
+                            size="small"
+                            variant="quiet"
+                            aria-label={t(
+                              `Edit ${item.name}`,
+                              `编辑 ${item.name}`,
+                            )}
+                            disabled={busy}
+                            onClick={() => edit(item)}
+                          >
+                            <PencilIcon size={14} />
+                            {t("Edit", "编辑")}
+                          </Button>
+                          <Switch
+                            label={t(
+                              `Enable ${item.name}`,
+                              `启用 ${item.name}`,
+                            )}
+                            checked={item.enabled}
+                            disabled={busy}
+                            onCheckedChange={() => void act("toggle", item.id)}
+                          />
+                        </div>
                       }
                       onOpen={() => {
                         setError("");

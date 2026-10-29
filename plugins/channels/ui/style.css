@@ -79,6 +79,13 @@
   justify-content: space-between;
   align-items: center;
 }
+.channels-card-actions,
+.channels-detail-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
 .channels-detail-heading {
   display: flex;
   gap: 12px;
