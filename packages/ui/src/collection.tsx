@@ -13,7 +13,7 @@ export interface CollectionToolbarProps {
   search: ReactNode;
   filters?: ReactNode;
   actions?: ReactNode;
-  layout?: "stacked" | "inline";
+  layout?: "stacked" | "inline" | "split";
   className?: string;
 }
 

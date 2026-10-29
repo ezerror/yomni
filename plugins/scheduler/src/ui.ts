@@ -103,6 +103,7 @@ export function schedulerUi(
             jobs,
             ...options,
             selectedJobId: request.resource,
+            currentProjectId: context.projectId,
             canCreate: !!scheduling?.target,
           },
           children: [],

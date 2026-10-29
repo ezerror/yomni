@@ -186,42 +186,53 @@ try {
     .getByRole("button", { name: "新建任务", exact: true })
     .focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".mu-dialog-overlay")).toHaveCount(0);
   await page.getByLabel("任务名称", { exact: true }).fill("内置调度验收");
   await page
     .getByLabel("任务内容", { exact: true })
     .fill("Return a short completion message.");
   await capture("desktop-editor");
+  await expect(
+    page.getByRole("heading", { name: "定时任务", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "保存任务", exact: true })
+    .scrollIntoViewIfNeeded();
+  await capture("desktop-editor-bottom");
   assert(
     await page
       .getByLabel("任务内容", { exact: true })
       .evaluate((input) => input.clientHeight >= 60),
     "Actual prompt editor remains multiline",
   );
-  const formStyle = await page.getByRole("dialog").evaluate((dialog) => {
-    const button = dialog.querySelector(".mu-button-primary");
-    const probe = document.createElement("span");
-    probe.style.color = "var(--mu-accent)";
-    button.append(probe);
-    const accent = getComputedStyle(probe).color;
-    probe.remove();
-    return {
-      width: dialog.getBoundingClientRect().width,
-      accent,
-      button: getComputedStyle(button).backgroundColor,
-      font: getComputedStyle(button).fontFamily,
-      overflow: dialog.scrollWidth - dialog.clientWidth,
-    };
-  });
+  const formStyle = await page
+    .locator(".scheduler-editor")
+    .evaluate((dialog) => {
+      const button = dialog.querySelector(".mu-button-primary");
+      const probe = document.createElement("span");
+      probe.style.color = "var(--mu-accent)";
+      button.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        width: dialog.getBoundingClientRect().width,
+        accent,
+        button: getComputedStyle(button).backgroundColor,
+        font: getComputedStyle(button).fontFamily,
+        overflow: dialog.scrollWidth - dialog.clientWidth,
+      };
+    });
   assert.equal(
     formStyle.button,
     formStyle.accent,
     "Actual dialog keeps the host accent",
   );
-  assert.equal(formStyle.width, 600);
+  assert(formStyle.width > 600, "Editor uses the full collection width");
   assert(formStyle.overflow <= 1);
   await page.getByRole("switch", { name: "立即执行", exact: true }).click();
   await page.getByRole("button", { name: "保存任务", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   const state = async () =>
     page.evaluate(() =>
       window.pal.plugins.uiRequest({
@@ -272,6 +283,14 @@ try {
   await capture("desktop-menu");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem", { name: "编辑任务" })).toHaveCount(0);
+  await page.getByRole("button", { name: "任务管理", exact: true }).click();
+  await page.getByRole("menuitem", { name: "编辑任务", exact: true }).click();
+  await expect(page.getByLabel("任务名称", { exact: true })).toHaveValue(
+    "内置调度验收",
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await capture("desktop-edit-existing");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.evaluate(() =>
     localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
   );
@@ -293,8 +312,8 @@ try {
     .getByRole("button", { name: "新建任务", exact: true })
     .click();
   await capture("desktop-editor-dark");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   await page.getByRole("button", { name: "查看任务：内置调度验收" }).click();
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find((window) =>
@@ -337,7 +356,11 @@ try {
     .getByRole("button", { name: "新建任务", exact: true })
     .click();
   await capture("desktop-editor-dark-narrow");
-  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "保存任务", exact: true })
+    .scrollIntoViewIfNeeded();
+  await capture("desktop-editor-dark-narrow-bottom");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.evaluate(() =>
     localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" })),
   );

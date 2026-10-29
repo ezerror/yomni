@@ -249,16 +249,29 @@ try {
         .querySelector(".mu-input-shell")
         .getBoundingClientRect();
       const project = toolbar
-        .querySelector(".mu-choice-trigger")
+        .querySelector(".mu-select-trigger")
         .getBoundingClientRect();
       return {
         search: search.y + search.height / 2,
         project: project.y + project.height / 2,
+        searchWidth: search.width,
+        distance: project.left - search.right,
       };
     });
   assert.ok(
     Math.abs(controls.search - controls.project) <= 1,
     "search and project filter must share a baseline",
+  );
+  assert(
+    Math.abs(controls.searchWidth - 320) <= 1,
+    "Search keeps the connector page width",
+  );
+  assert(
+    controls.distance > 100,
+    "Project scope sits at the right of the toolbar",
+  );
+  await expect(page.locator(".scheduler-task-tabs")).toHaveClass(
+    /mu-tabs-underline/,
   );
   await capture("workbench-empty-light");
   await expect(
@@ -269,6 +282,8 @@ try {
     .getByRole("button", { name: "新建任务", exact: true });
   await newTask.focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("任务名称", { exact: true })).toBeFocused();
   const saveStyle = await page
     .getByRole("button", { name: "保存任务", exact: true })
     .evaluate((button) => {
@@ -304,7 +319,7 @@ try {
   await page.getByRole("option", { name: "每天", exact: true }).click();
   await page.getByLabel("时间", { exact: true }).fill("09:30");
   await page.getByRole("button", { name: "保存任务", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   await page.getByRole("button", { name: "查看任务：每日项目回顾" }).click();
   await page
     .locator(".scheduler-detail")
@@ -336,14 +351,33 @@ try {
   ).toBeEnabled();
   await checkLayout();
   await capture("workbench-light");
-  await page.getByRole("combobox", { name: "归属项目", exact: true }).click();
-  await page.getByRole("option", { name: "PAL", exact: true }).click();
+  await page.getByRole("combobox", { name: "管理范围", exact: true }).click();
+  await page.getByRole("option", { name: "当前项目", exact: true }).click();
   await expect(page.getByRole("tab", { name: /^全部/ })).toHaveAccessibleName(
     "全部 0",
   );
   await expect(page.locator(".scheduler-detail")).toHaveCount(0);
   await expect(page.getByText("没有匹配的任务", { exact: true })).toBeVisible();
   await capture("workbench-filter-empty");
+  await page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "新建任务", exact: true })
+    .click();
+  const projectChoice = await page
+    .getByRole("combobox", { name: "归属项目", exact: true })
+    .evaluate((input) =>
+      [input.value, input.placeholder, input.parentElement.textContent].join(
+        " ",
+      ),
+    );
+  assert(
+    projectChoice.includes("PAL"),
+    "New tasks preselect the project selected in Scope",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "管理范围", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "返回任务列表", exact: true }).click();
   await page.getByRole("button", { name: "清除筛选", exact: true }).click();
   await page.getByRole("button", { name: "查看任务：每日项目回顾" }).click();
   await page.getByRole("button", { name: "任务管理", exact: true }).click();
@@ -361,6 +395,13 @@ try {
   await expect(
     page.getByRole("menuitem", { name: "编辑任务", exact: true }),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "任务管理", exact: true }).click();
+  await page.getByRole("menuitem", { name: "编辑任务", exact: true }).click();
+  await expect(page.getByLabel("任务名称", { exact: true })).toHaveValue(
+    "每日项目回顾",
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.getByRole("button", { name: "新建任务", exact: true }).click();
   await page.getByRole("combobox", { name: "重复", exact: true }).click();
   await page.getByRole("option", { name: "每周", exact: true }).click();
@@ -406,8 +447,12 @@ try {
     "dialog controls must inherit host font tokens",
   );
   await capture("workbench-form-light");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "保存任务", exact: true })
+    .scrollIntoViewIfNeeded();
+  await capture("workbench-form-light-bottom");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   await page.request.post(`http://127.0.0.1:${server.address().port}/theme`, {
     data: "dark",
   });
@@ -439,8 +484,8 @@ try {
   await page.getByRole("option", { name: "每周", exact: true }).click();
   await checkLayout();
   await capture("workbench-form-narrow-dark");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   await page.request.post(`http://127.0.0.1:${server.address().port}/locale`, {
     data: "en",
   });
@@ -460,7 +505,9 @@ try {
     page.getByText("No matching tasks", { exact: true }),
   ).toBeVisible();
   await search.fill("");
-  await page.getByRole("combobox", { name: "Project", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Manage scope", exact: true })
+    .click();
   await expect(
     page.getByRole("option", { name: "All projects", exact: true }),
   ).toBeVisible();
@@ -476,12 +523,10 @@ try {
     .locator(".mu-management-header")
     .getByRole("button", { name: "New task", exact: true })
     .click();
-  await expect(
-    page.getByRole("dialog", { name: "New scheduled task", exact: true }),
-  ).toBeVisible();
+  await expect(page.locator(".scheduler-editor")).toBeVisible();
   await checkLayout();
   await capture("workbench-form-narrow-en");
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   assert.deepEqual(errors, []);
   console.log(
     "PASS: host workbench, persisted schedule, execution, navigation, font inheritance, menus, weekly form, keyboard controls, themes, English locale and narrow layout.",

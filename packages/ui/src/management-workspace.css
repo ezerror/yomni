@@ -7,6 +7,122 @@
   min-height: 0;
   min-width: 0;
 }
+.mu-management-collection {
+  --mu-management-width: var(--mu-settings-wide-width, 1120px);
+  --mu-management-inset: 32px;
+}
+.mu-management-collection > .mu-management-content {
+  padding-top: 28px;
+  padding-bottom: 48px;
+  overflow: auto;
+}
+.mu-management-collection .mu-management-header {
+  margin-bottom: 24px;
+  border: 0;
+  background: transparent;
+}
+.mu-management-collection .mu-management-header-content {
+  padding: 0;
+  min-height: 32px;
+  align-items: center;
+}
+.mu-management-collection .mu-management-header h1 {
+  font-size: 18px;
+  font-weight: 500;
+}
+.mu-management-collection
+  .mu-management-header
+  .mu-button:not(.mu-icon-button) {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.mu-management-collection .mu-tabs > .mu-tabs-nav {
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.mu-management-collection .mu-tabs-list {
+  gap: 20px;
+}
+.mu-management-collection .mu-tabs-trigger {
+  min-height: 40px;
+  font-size: 13px;
+}
+.mu-management-collection .mu-collection-toolbar-split {
+  flex: none;
+  margin-bottom: 26px;
+}
+.mu-collection-toolbar-split .mu-collection-search {
+  flex: 0 1 320px;
+  min-width: min(180px, 100%);
+}
+.mu-collection-toolbar-split .mu-collection-actions {
+  margin-left: auto;
+  align-items: center;
+}
+.mu-collection-toolbar-split .mu-input-shell {
+  min-height: 32px;
+  height: 32px;
+}
+.mu-collection-toolbar-split input.mu-input {
+  min-height: 0;
+  height: 30px;
+  font-size: 12px;
+}
+.mu-collection-toolbar-split .mu-button {
+  min-height: 30px;
+}
+.mu-collection-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mu-collection-scope > span {
+  color: var(--mu-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mu-collection-scope .mu-select-trigger {
+  min-width: 138px;
+  max-width: 220px;
+  min-height: 32px;
+  font-size: 12px;
+}
+.mu-collection-state.mu-collection-state-outlined,
+.mu-collection-state.mu-collection-state-outlined.mu-collection-state-fill {
+  border: 1px dashed var(--mu-line);
+  border-radius: 12px;
+  min-height: 300px;
+  padding: 48px 20px;
+  gap: 18px;
+}
+.mu-collection-state.mu-collection-state-outlined strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.mu-collection-state.mu-collection-state-outlined .mu-button-primary {
+  background: var(--mu-ink);
+  border-color: var(--mu-ink);
+  color: var(--mu-page);
+  box-shadow: none;
+}
+.mu-collection-state.mu-collection-state-outlined
+  .mu-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mu-ink) 88%, var(--mu-page));
+  color: var(--mu-page);
+}
+.mu-collection-state-outlined .mu-collection-state-icon {
+  width: 36px;
+  height: 36px;
+}
+.mu-management-collection .mu-dialog-inline.mu-dialog-form {
+  flex-shrink: 0;
+  width: 100%;
+  max-height: none;
+  border-radius: 12px;
+  box-shadow: none;
+}
 .mu-management-header {
   flex: none;
   background: var(--mu-page);

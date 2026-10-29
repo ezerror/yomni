@@ -37,20 +37,6 @@
 .scheduler-page .mu-collection-workspace-body {
   border: 0;
 }
-.scheduler-scope-filter {
-  width: 180px;
-  max-width: 100%;
-}
-.scheduler-scope-filter > label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .scheduler-toolbar {
   gap: 8px;
   margin-bottom: 8px;
@@ -58,9 +44,6 @@
 .scheduler-task-tabs > .mu-tabs-nav {
   flex: none;
   margin-bottom: 12px;
-}
-.scheduler-toolbar .mu-collection-search {
-  flex-basis: 220px;
 }
 .scheduler-task-tabs > .mu-tabs-panel {
   flex: 1;
@@ -370,14 +353,6 @@
 .scheduler-weekdays button[aria-pressed="true"] {
   color: var(--mu-reference-color);
   background: var(--mu-soft);
-}
-@media (max-width: 640px) {
-  .scheduler-toolbar .mu-collection-search {
-    flex-basis: 160px;
-  }
-  .scheduler-scope-filter {
-    width: 150px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .scheduler-scope * {

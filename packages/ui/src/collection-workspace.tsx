@@ -125,6 +125,7 @@ export function CollectionState({
   title,
   icon,
   fill = false,
+  variant = "default",
   description,
   action,
   busy = false,
@@ -133,6 +134,7 @@ export function CollectionState({
   title: string;
   icon?: ReactNode;
   fill?: boolean;
+  variant?: "default" | "outlined";
   description?: string;
   action?: ReactNode;
   busy?: boolean;
@@ -140,11 +142,19 @@ export function CollectionState({
 }) {
   return (
     <div
-      className={cx("mu-collection-state", fill && "mu-collection-state-fill")}
+      className={cx(
+        "mu-collection-state",
+        fill && "mu-collection-state-fill",
+        variant === "outlined" && "mu-collection-state-outlined",
+      )}
       role={error ? "alert" : "status"}
       aria-busy={busy}
     >
-      {icon && <span className="mu-collection-state-icon" aria-hidden="true">{icon}</span>}
+      {icon && (
+        <span className="mu-collection-state-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
       <strong>{title}</strong>
       {description && <p>{description}</p>}
       {action}

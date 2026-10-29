@@ -16,7 +16,8 @@ import {
   IconButton,
   Card,
   CollectionToolbar,
-  CollectionWorkspace,
+  CollectionScope,
+  Select,
   CollectionState,
   CollectionDetailLayout,
   ManagementWorkspace,
@@ -50,6 +51,7 @@ import { ChatIcon as MessageSquare } from "@phosphor-icons/react/dist/csr/Chat";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
 import uiCss from "@anypal/ui/styles.css";
@@ -102,6 +104,7 @@ type Data = {
   }[];
   canCreate: boolean;
   selectedJobId?: string;
+  currentProjectId?: string;
 };
 const localTime = (time: number) => {
   const date = new Date(time - new Date(time).getTimezoneOffset() * 60000);
@@ -242,6 +245,36 @@ function Scheduler({
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [`--mu-${key}`, value]),
   ) as CSSProperties;
+  const createButton = useRef<HTMLButtonElement>(null);
+  const closeEditor = () => {
+    setEditor(null);
+    setError("");
+    requestAnimationFrame(() =>
+      createButton.current?.focus({ preventScroll: true }),
+    );
+  };
+  const scopeControl = (
+    <CollectionScope label={t("Scope", "管理范围")}>
+      <Select
+        label={t("Manage scope", "管理范围")}
+        value={projectFilter}
+        disabled={busy || !!editor}
+        width="compact"
+        onValueChange={setProjectFilter}
+        options={[
+          { value: "all", label: t("All projects", "全部项目") },
+          { value: "independent", label: t("No project", "未归属项目") },
+          ...(data?.projects ?? []).map((item) => ({
+            value: item.id,
+            label:
+              item.id === data?.currentProjectId
+                ? t("Current project", "当前项目")
+                : item.name,
+          })),
+        ]}
+      />
+    </CollectionScope>
+  );
   const summaryTabs = [
     ["all", t("All", "全部")],
     ["active", t("Scheduled", "待执行")],
@@ -263,82 +296,45 @@ function Scheduler({
     >
       <ManagementWorkspace
         className="scheduler-page"
+        variant="collection"
         title={t("Scheduled tasks", "定时任务")}
         actions={
-          <>
-            <Tooltip content={t("Refresh", "刷新")}>
-              <IconButton
-                size="icon"
-                variant="quiet"
-                aria-label={t("Refresh", "刷新")}
-                disabled={busy}
-                onClick={() => void act("refresh")}
+          !editor && (
+            <>
+              <Tooltip content={t("Refresh", "刷新")}>
+                <IconButton
+                  size="icon"
+                  variant="quiet"
+                  aria-label={t("Refresh", "刷新")}
+                  disabled={busy}
+                  onClick={() => void act("refresh")}
+                >
+                  <RefreshCw size={15} />
+                </IconButton>
+              </Tooltip>
+              <Button
+                size="small"
+                variant="outline"
+                ref={createButton}
+                disabled={busy || !data?.canCreate}
+                onClick={() => {
+                  setError("");
+                  setEditor("new");
+                }}
               >
-                <RefreshCw size={15} />
-              </IconButton>
-            </Tooltip>
-            <Button
-              size="small"
-              variant="outline"
-              disabled={busy || !data?.canCreate}
-              onClick={() => {
-                setError("");
-                setEditor("new");
-              }}
-            >
-              <Plus size={15} />
-              {t("New task", "新建任务")}
-            </Button>
-          </>
+                <Plus size={15} />
+                {t("New task", "新建任务")}
+              </Button>
+            </>
+          )
         }
       >
-        <CollectionWorkspace
-          label={t("Task list", "任务列表")}
-          toolbar={
-            <CollectionToolbar
-              layout="inline"
-              className="scheduler-toolbar"
-              search={
-                <Input
-                  label={t("Search tasks", "搜索任务")}
-                  hideLabel
-                  value={query}
-                  onChange={setQuery}
-                  placeholder={t(
-                    "Search title or prompt",
-                    "搜索名称或任务内容",
-                  )}
-                  leftIcon={<Search size={15} />}
-                />
-              }
-              filters={
-                <Combobox
-                  size="small"
-                  className="scheduler-scope-filter"
-                  label={t("Project", "归属项目")}
-                  value={projectFilter}
-                  onValueChange={setProjectFilter}
-                  options={[
-                    { value: "all", label: t("All projects", "全部项目") },
-                    {
-                      value: "independent",
-                      label: t("No project", "未归属项目"),
-                    },
-                    ...(data?.projects ?? []).map((item) => ({
-                      value: item.id,
-                      label: item.name,
-                    })),
-                  ]}
-                />
-              }
-            />
-          }
-        >
+        {!editor && (
           <Tabs
             size="small"
             value={filter}
             onValueChange={setFilter}
-            variant="quiet"
+            variant="underline"
             className="scheduler-task-tabs"
           >
             <TabsList aria-label={t("Task status", "任务状态")}>
@@ -360,6 +356,21 @@ function Scheduler({
                 </TabsTrigger>
               ))}
             </TabsList>
+            <CollectionToolbar
+              layout="split"
+              className="scheduler-toolbar"
+              search={
+                <Input
+                  label={t("Search tasks", "搜索任务")}
+                  hideLabel
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={t("Search tasks", "搜索任务")}
+                  leftIcon={<Search size={15} />}
+                />
+              }
+              actions={scopeControl}
+            />
             {error && (
               <div className="scheduler-error" role="alert">
                 <AlertCircle size={17} />
@@ -376,6 +387,7 @@ function Scheduler({
                     {loadError ? (
                       <CollectionState
                         fill
+                        variant="outlined"
                         icon={<AlertCircle />}
                         title={t("Unable to load tasks", "无法加载任务")}
                         error
@@ -393,6 +405,7 @@ function Scheduler({
                     ) : !data ? (
                       <CollectionState
                         fill
+                        variant="outlined"
                         icon={<Clock />}
                         title={t("Loading…", "正在加载…")}
                         busy
@@ -400,6 +413,7 @@ function Scheduler({
                     ) : !filtered.length ? (
                       <CollectionState
                         fill
+                        variant="outlined"
                         icon={jobs.length ? <Search /> : <Clock />}
                         title={
                           jobs.length
@@ -410,12 +424,12 @@ function Scheduler({
                           !jobs.length ? (
                             <Button
                               size="small"
-                              variant="outline"
+                              variant="primary"
                               disabled={busy || !data.canCreate}
                               onClick={() => setEditor("new")}
                             >
-                              <Plus size={16} />
-                              {t("New task", "新建任务")}
+                              {t("Create task", "创建任务")}
+                              <ArrowRight size={14} />
                             </Button>
                           ) : (
                             <Button
@@ -512,28 +526,49 @@ function Scheduler({
               />
             </TabsContent>
           </Tabs>
-        </CollectionWorkspace>
+        )}
+        {editor && (
+          <>
+            <CollectionToolbar
+              layout="split"
+              className="scheduler-toolbar"
+              search={
+                <Button variant="quiet" disabled={busy} onClick={closeEditor}>
+                  <ArrowLeft size={15} />
+                  {t("Back to tasks", "返回任务列表")}
+                </Button>
+              }
+              actions={scopeControl}
+            />
+
+            <ScheduleEditor
+              key={editor === "new" ? "new" : editor.id}
+              job={editor === "new" ? undefined : editor}
+              data={data}
+              initialProjectId={
+                projectFilter === "all" ? "independent" : projectFilter
+              }
+              zh={zh}
+              busy={busy}
+              error={error}
+              close={closeEditor}
+              save={async (value) => {
+                if (
+                  await act(
+                    editor === "new" ? "create" : "edit",
+                    JSON.stringify(value),
+                  )
+                ) {
+                  setFilter("all");
+                  setQuery("");
+                  closeEditor();
+                }
+              }}
+            />
+          </>
+        )}
       </ManagementWorkspace>
-      {editor && (
-        <ScheduleEditor
-          key={editor === "new" ? "new" : editor.id}
-          job={editor === "new" ? undefined : editor}
-          data={data}
-          zh={zh}
-          busy={busy}
-          error={error}
-          close={() => setEditor(null)}
-          save={async (value) => {
-            if (
-              await act(
-                editor === "new" ? "create" : "edit",
-                JSON.stringify(value),
-              )
-            )
-              setEditor(null);
-          }}
-        />
-      )}
+
       <Dialog
         open={!!remove}
         onOpenChange={(open) => {
@@ -966,6 +1001,7 @@ function ScheduleDetails({
 function ScheduleEditor({
   job,
   data,
+  initialProjectId,
   zh,
   busy,
   error,
@@ -974,6 +1010,7 @@ function ScheduleEditor({
 }: {
   job?: ScheduledJob;
   data?: Data;
+  initialProjectId: string;
   zh: boolean;
   busy: boolean;
   error: string;
@@ -1010,7 +1047,7 @@ function ScheduleEditor({
     Intl.DateTimeFormat().resolvedOptions().timeZone;
   const calendar = !["once", "interval"].includes(repeatMode);
   const [projectId, setProjectId] = useState(
-      job?.target.projectId ?? "independent",
+      job?.target.projectId ?? initialProjectId,
     ),
     [modelIndex, setModelIndex] = useState("0"),
     [validation, setValidation] = useState("");
@@ -1062,6 +1099,7 @@ function ScheduleEditor({
           ? t("Edit task", "编辑任务")
           : t("New scheduled task", "新建定时任务")
       }
+      presentation="inline"
       className="scheduler-editor"
       size="form"
       icon={<Clock size={16} />}
@@ -1164,6 +1202,7 @@ function ScheduleEditor({
           <div className="scheduler-form-fields">
             <Input
               label={t("Task name", "任务名称")}
+              autoFocus
               value={title}
               onChange={setTitle}
               maxLength={200}

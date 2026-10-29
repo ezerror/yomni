@@ -35,13 +35,31 @@ export function ManagementWorkspace({
   actions,
   children,
   className,
+  variant = "workbench",
 }: {
   title: string;
   navigation?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  variant?: "workbench" | "collection";
 }) {
+  if (variant === "collection")
+    return (
+      <div
+        className={cx(
+          "mu-management-workspace",
+          "mu-management-collection",
+          className,
+        )}
+      >
+        <div className="mu-management-content">
+          <ManagementHeader title={title} actions={actions} />
+          {navigation}
+          {children}
+        </div>
+      </div>
+    );
   return (
     <div className={cx("mu-management-workspace", className)}>
       <ManagementHeader
@@ -103,4 +121,20 @@ export function CollectionDetailLayout({
 /** Short fields share a row; full-width fields remain outside this group. */
 export function DialogFormGrid({ children }: { children: ReactNode }) {
   return <div className="mu-dialog-form-grid">{children}</div>;
+}
+
+/** A scope selector paired with the collection search or detail back action. */
+export function CollectionScope({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mu-collection-scope">
+      <span>{label}</span>
+      {children}
+    </div>
+  );
 }
