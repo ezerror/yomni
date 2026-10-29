@@ -6,7 +6,16 @@ import { packageDigest } from "../../src/main/plugins/packages/package-digest";
 
 /** Invoked with the actual desktop Electron executable in run-as-node mode. */
 async function main() {
-  const [archive, cache, output, resultFile] = process.argv.slice(2);
+  const [archive, cache, output, resultFile, approvalJson] =
+    process.argv.slice(2);
+  const approvedBuilds: unknown = approvalJson ? JSON.parse(approvalJson) : [];
+  if (
+    !Array.isArray(approvedBuilds) ||
+    approvedBuilds.some((value) => typeof value !== "string")
+  )
+    throw new Error(
+      "Dependency build approvals must be exact package versions",
+    );
   if (
     !archive ||
     !cache ||
@@ -27,6 +36,8 @@ async function main() {
     packageDigest(await readFile(archive)),
     signal,
     (line) => process.stdout.write(line),
+    undefined,
+    approvedBuilds,
   );
   if (!prepared.ready)
     throw new Error(

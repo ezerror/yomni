@@ -46,6 +46,7 @@ export * from "./prompt-document";
 export * from "./connections";
 export * from "./composer";
 export * from "./plugin-scheduling";
+export * from "./plugin-conversation-runs";
 export * from "./plugin-delegation";
 export * from "./conversation-executors";
 export * from "./plugin-database";

@@ -1,0 +1,658 @@
+[
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_channel_id",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps stable distinct account identities and excludes unknown private fields from public views$"
+      }
+    ],
+    "reason": "PAL uses persistent native UUID accounts instead of ephemeral EchoChannel hex identifiers; identity remains distinct and stable after save."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_lifecycle",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity cleans each adapter once across disconnect and credential probes$"
+      }
+    ],
+    "reason": "The adapter factory lifecycle is driven by native accounts; disconnect and probe each close their owned adapter once."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_reply_text",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
+      }
+    ],
+    "reason": "A durable accepted ingress produces the native reply through its bound transport; duplicates cannot start another reply."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_parse_inbound_string",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "The test exercises EchoChannel-specific Python string parsing. PAL requires a normalized ChannelMessage at the host callback; each actual platform parser has its own executable source mapping."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_parse_inbound_message_passthrough",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "The Python overload returning the identical InboundMessage object is not exposed by PAL; transports always provide typed native envelopes rather than a Python model pass-through API."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_handle_inbound",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
+      }
+    ],
+    "reason": "The full native run path is exercised rather than the Python async-generator processor interface."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_platform_preprocessing_runs_before_shared_group_policy",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity shares recent context policy across platforms and preprocesses before activation$"
+      }
+    ],
+    "reason": "Platform-normalized mentions activate the common policy before the native run, and background context is preserved."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_push_text",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/enterprise-parity.test.ts",
+        "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
+      }
+    ],
+    "reason": "An outbound adapter without a callback envelope sends to its explicit chat; PAL does not expose the Python manager method."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_resolve_push_subject_merges_known_and_strips_ephemeral",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/framework-parity.test.ts",
+        "titlePattern": "^Octop framework parity never persists callback tokens or webhooks in durable native routes$"
+      }
+    ],
+    "reason": "PAL persists only stable route identity and never saves stale reply tokens/webhooks; transport routing metadata is explicit."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_enqueue_without_callback_warns",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "A PAL adapter cannot be created without its mandatory host.receive capability, so there is no callback-less enqueue API or warning path to reproduce."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_set_enqueue_callback",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
+      }
+    ],
+    "reason": "The mandatory ChannelAdapterHost.receive callback replaces mutable Python enqueue registration and reaches the native processor."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_clean_output_strips_think_tags",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
+      }
+    ],
+    "reason": "Closed raw think blocks are removed before transport output."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_clean_output_unclosed_think",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
+      }
+    ],
+    "reason": "An unfinished think block is withheld and PAL emits its localized completion acknowledgment."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_handle_inbound_delta_accumulation",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/framework-parity.test.ts",
+        "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
+      }
+    ],
+    "reason": "The native host supplies cumulative snapshots, so PAL relays each snapshot once instead of accumulating Python DELTA events again."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_handle_inbound_media_download",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity downloads passive media while URLs are live and never fetches it again at activation$"
+      }
+    ],
+    "reason": "Platform media is materialized as bytes while the URL is live and passed to native attachment ownership; no plugin filesystem backend is exposed."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_thinking_event_with_show_thinking_true",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
+      }
+    ],
+    "reason": "Enabled native reasoning is forwarded separately from answer and tool buffers."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_thinking_event_with_show_thinking_false",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
+      }
+    ],
+    "reason": "Disabled reasoning is excluded; PAL still acknowledges a completed empty run instead of silently producing no final status."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_thinking_delta_accumulation_with_show_thinking_true",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
+      }
+    ],
+    "reason": "The host owns reasoning delta accumulation; the channel uses the current reasoning snapshot without concatenating it twice."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_thinking_delta_discarded_with_show_thinking_false",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
+      }
+    ],
+    "reason": "Native reasoning snapshots remain hidden when the explicit account toggle is disabled."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_flush_sends_accumulated_delta",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/framework-parity.test.ts",
+        "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
+      }
+    ],
+    "reason": "Native cumulative snapshots replace Python FLUSH events; only complete current snapshot text is relayed."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_flush_sends_accumulated_thinking_and_delta",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
+      }
+    ],
+    "reason": "Snapshot answer and reasoning buffers remain separate; explicit Python phase-event ordering is replaced by host snapshots."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_flush_on_empty_buffer",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/framework-parity.test.ts",
+        "titlePattern": "^Octop framework parity ignores empty running buffers and host private state rather than emitting phantom content$"
+      }
+    ],
+    "reason": "Empty running snapshots emit no content; host-private state does not become a phantom answer."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_thinking_delta_and_delta_separate_buffers",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
+      }
+    ],
+    "reason": "The answer, reasoning, and tool buffers are verified independently at the native run boundary."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_message_event_respects_rate_limiting",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
+      }
+    ],
+    "reason": "All partial/final frames belonging to one reply share a single quota reservation."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_error_event_respects_rate_limiting",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity uses configured placeholder text for a failed native run$"
+      }
+    ],
+    "reason": "A native failed run uses the configured failure placeholder and consumes one logical-reply quota slot."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_clean_output_called_for_raw_think_tags",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
+      }
+    ],
+    "reason": "The integrated runtime strips raw think markup, not just a standalone parser helper."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_wecom_forced_show_thinking_false",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
+      }
+    ],
+    "reason": "The default account hides thinking on WeCom; PAL retains its explicit persisted display toggle rather than a private Python constructor override."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_weixin_forced_show_thinking_false",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
+      }
+    ],
+    "reason": "The default Weixin account hides thinking, while explicit PAL display configuration remains authoritative."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestBaseChannel.test_constraint_respected_across_event_sequence",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
+      }
+    ],
+    "reason": "Tool progress and raw/native thinking cannot re-enable a disabled display buffer during the event sequence."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestLoadMediaBytes.test_data_field_wins_over_local_path_and_url",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
+      }
+    ],
+    "reason": "Typed inline bytes take priority over a remote URL; arbitrary backend local_path access is not part of the PAL attachment contract."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestLoadMediaBytes.test_local_path_without_backend_raises",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "PAL deliberately does not allow arbitrary plugin local_path reads. Host-owned attachment bytes replace the private Python MediaBackend API."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestLoadMediaBytes.test_invalid_base64_raises_value_error",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "ChannelAttachment.data is a Uint8Array, not a base64 string. Platform-specific encoded-media validation is tested in its own adapter, rather than inventing a new generic decode API."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestLoadMediaBytes.test_local_path_falls_through_when_no_data",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "Host attachment ownership materializes file bytes before the channel snapshot; the Python filesystem backend selection API does not exist in this plugin."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestLoadMediaBytes.test_url_only_caches_to_backend",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity downloads passive media while URLs are live and never fetches it again at activation$"
+      }
+    ],
+    "reason": "The equivalent lifetime guarantee uses cached bytes rather than a private MediaBackend path and avoids a second expired-URL download."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestRateLimitAcquisition.test_reply_text_acquires_once",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
+      }
+    ],
+    "reason": "A user-visible reply reserves one slot even when it updates several transport frames."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestRateLimitAcquisition.test_push_text_acquires_once",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
+      }
+    ],
+    "reason": "PAL quota belongs to the logical reply, not each low-level send; proactive transport routing is separately exercised."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestRateLimitAcquisition.test_reply_content_acquires_once_for_multi_part",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
+      }
+    ],
+    "reason": "A single native reply containing all four media kinds consumes exactly one quota slot."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestRateLimitAcquisition.test_send_media_internal_text_fallback_no_double_acquire",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
+      }
+    ],
+    "reason": "Media fan-out is performed inside one adapter.send call and cannot acquire the runtime quota again."
+  },
+  {
+    "sourceFile": "tests/test_channel.py",
+    "sourceTest": "TestRateLimitAcquisition.test_no_limiter_no_acquire",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity does not acquire a quota when the channel has no send limiter$"
+      }
+    ],
+    "reason": "The native runtime does not invoke rate acquisition when the platform has no limiter."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_channel_kind_matches_builtin_map",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
+      }
+    ],
+    "reason": "All ten kinds are verified against the actual published catalog."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_from_dict_strips_strings_and_ignores_unknown",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
+      }
+    ],
+    "reason": "Known credential strings are normalized; PAL deliberately retains private adapter options while public snapshots whitelist declared fields."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_qq_alias_client_secret_to_secret",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
+      }
+    ],
+    "reason": "The QQ client_secret alias becomes the canonical secret before validation."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_explicit_field_wins_over_alias",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
+      }
+    ],
+    "reason": "An explicit canonical secret remains ahead of its alias."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_dingtalk_aliases",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
+      }
+    ],
+    "reason": "The reference app_key/app_secret names map to PAL canonical client_id/client_secret."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_missing_credentials_reports_empty_fields",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity validates configured credentials while allowing disabled drafts$"
+      }
+    ],
+    "reason": "PAL validates missing required credentials with actionable generic errors; field-list exposure is not the public error format."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_base_missing_credentials_default_empty",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "Python abstract ChannelConfig construction has no PAL equivalent; every persisted native account has an actual channel kind and its declared required credential schema."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_weixin_from_dict_flat_token",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
+      }
+    ],
+    "reason": "PAL supports its flat token DTO and a validated accounts array; the adapter resolves the token without synthesizing a Python config class."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_weixin_from_dict_accounts_array",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
+      }
+    ],
+    "reason": "Valid configured account entries are retained without accepting tokenless records."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_weixin_skips_tokenless_accounts_and_reports_missing",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
+      }
+    ],
+    "reason": "Tokenless records are removed before activation and enabled accounts without usable tokens are rejected."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_weixin_no_token_reports_missing",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
+      }
+    ],
+    "reason": "Enabled Weixin credentials cannot consist only of an account identifier."
+  },
+  {
+    "sourceFile": "tests/test_channel_config.py",
+    "sourceTest": "test_channel_credentials_error_carries_structured_data",
+    "status": "not-applicable",
+    "palTests": [],
+    "reason": "PAL public actions use an actionable generic credential error without returning Python exception attributes; required-field rejection is covered separately."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_mention_recent_buffers_passive_messages_and_attaches_them_to_mention",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity shares recent context policy across platforms and preprocesses before activation$"
+      }
+    ],
+    "reason": "Background messages are included only on an activated mention, and the shared policy works across platforms."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_mention_recent_retains_a_passive_file_only_message",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity retains passive file-only group messages until the next mention$"
+      }
+    ],
+    "reason": "A passive PDF with no text remains available as native input to the next mention."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_mention_only_never_retains_passive_group_chatter",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity does not retain history under mention_only policy$"
+      }
+    ],
+    "reason": "Mention-only policy never stores passive chatter as model input."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_always_activation_requires_explicit_full_visibility",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"
+      }
+    ],
+    "reason": "Always activation needs an explicit full-visibility policy."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_full_visibility_can_activate_every_group_message",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"
+      }
+    ],
+    "reason": "Full visibility plus always activation starts a native run for an unmentioned group message."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_context_expires_and_is_cleared_after_reply",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity expires group context and clears it after a successful reply$"
+      }
+    ],
+    "reason": "Expired context is discarded and successful replies clear prior history."
+  },
+  {
+    "sourceFile": "tests/test_group_context.py",
+    "sourceTest": "test_per_group_override_can_disable_history",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/core-parity.test.ts",
+        "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"
+      }
+    ],
+    "reason": "Per-conversation history:none overrides the account group policy."
+  }
+]

@@ -38,6 +38,24 @@
       }
     },
     {
+      "sha256": "2cf4fbf77c8ca02d23b5ccce002798490ae5b7c512b2df53570f60fa99d2d3db",
+      "generation": "19105872ae45c43f65d2cfe8d6d03e4c8aac01252dbf44848564b957a14f86d8",
+      "id": "pal.channels",
+      "version": "0.1.0",
+      "package": "pal.channels-0.1.0-win32-x64-136-19105872ae45.pal.tgz",
+      "packageName": "@anypal/plugin-channels",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "channels",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/channels",
+        "commit": "16ec5a63feeb86abf74b15c6677c057f96b61992",
+        "dirty": true
+      }
+    },
+    {
       "sha256": "2d0f67a6596a05e61029fe16075f4c27410600d9825ed2e209366d0aa7ab4b1e",
       "generation": "ccae084aff25adc46dc6f121f29b4bfebf4081d79489307f46fa4f9e69854f54",
       "id": "pal.computer-use",
@@ -167,17 +185,17 @@
       "id": "pal.interaction",
       "version": "0.1.1",
       "directory": "interaction",
-      "package": "pal.interaction-0.1.1-win32-x64-136-a16e87bc519c.pal.tgz",
+      "package": "pal.interaction-0.1.1-win32-x64-136-41cfef7e46bb.pal.tgz",
       "packageName": "@anypal/plugin-interaction",
-      "sha256": "e156468f75fa06025c65fdf8b2ece7224cc901b37f0f09c1ec2f1356ccfbc694",
-      "generation": "a16e87bc519ce6d8da876b1646125c667981f0a51c17dbdf3ab6be61a6b3ebce",
+      "sha256": "003497878cf5428f92367a14ca18a0d8d78cb63f23c2b7d66a0629cdcee15ff4",
+      "generation": "41cfef7e46bb347737cc759b8e91a84e6917bf8aac1c8710c5d8dcdcf2792f80",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/interaction",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "8fe31cf9d2af2661f686e79cb3a022cc47903a8c",
         "dirty": true
       }
     },

@@ -352,7 +352,9 @@ const manifestSchema = z.object({
         requiredPermissions: z.array(permissionSchema),
         approvalGroup: z.string().min(1).max(100).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
-        contextCategory: z.enum(["tools", "agents", "mcp", "skills"]).optional(),
+        contextCategory: z
+          .enum(["tools", "agents", "mcp", "skills"])
+          .optional(),
         concurrency: z.literal("independent-read").optional(),
         workspaceEffects: z.enum(["none", "input"]).optional(),
       }),
@@ -399,8 +401,18 @@ const manifestSchema = z.object({
           contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
           transport: z.enum(["clone", "reference"]).optional(),
           autoBind: z.boolean().optional(),
+          bindingMode: z.literal("dynamic").optional(),
         })
-        .strict(),
+        .strict()
+        .refine(
+          (value) =>
+            value.bindingMode !== "dynamic" ||
+            (value.optional === true && value.autoBind === true),
+          {
+            message: "Dynamic services require optional automatic binding",
+            path: ["bindingMode"],
+          },
+        ),
     )
     .optional(),
   provides: z

@@ -16,6 +16,7 @@ export type PluginPermission =
   | "pal.history.read"
   | "pal.history.write"
   | "pal.runs.observe"
+  | "pal.runs.interact"
   | "pal.runs.intercept"
   | "pal.tools.intercept"
   | "pal.notifications.show"
@@ -406,6 +407,10 @@ export interface PluginServiceRequirement {
   readonly optional?: boolean;
   /** Resolve by contract only when exactly one enabled provider matches. Explicit bindings win. */
   readonly autoBind?: boolean;
+  /** Optional automatic aliases may refresh without reactivation. Read services[alias]
+   * for each operation; a previously obtained handle remains pinned to its provider.
+   * Requires optional=true and autoBind=true. Omitted aliases keep activation-time binding. */
+  readonly bindingMode?: "dynamic";
 }
 
 export interface PluginContributions extends AgentPluginContributions {

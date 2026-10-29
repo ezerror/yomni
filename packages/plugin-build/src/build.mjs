@@ -430,6 +430,8 @@ async function buildFrontend(
           ".woff": "file",
           ".woff2": "file",
           ".otf": "file",
+          ".svg": "dataurl",
+          ".png": "dataurl",
         },
         assetNames: "assets/[name]-[hash]",
         format: hostModule ? "esm" : "iife",

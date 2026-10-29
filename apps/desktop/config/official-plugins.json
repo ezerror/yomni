@@ -2,6 +2,12 @@
   "format": 1,
   "plugins": [
     {
+      "id": "pal.channels",
+      "directory": "channels",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/channels"
+    },
+    {
       "id": "pal.agents",
       "directory": "agents",
       "repository": "ezerror/pal",

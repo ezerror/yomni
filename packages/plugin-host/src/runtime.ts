@@ -378,6 +378,32 @@ export class PluginRuntime {
       entry.controller?.signal,
       true,
     );
+    const activation = entry.controller?.signal;
+    for (const [alias, requirement] of Object.entries(
+      entry.source.manifest.consumes ?? {},
+    )) {
+      if (requirement.bindingMode !== "dynamic") continue;
+      Object.defineProperty(handles, alias, {
+        enumerable: true,
+        configurable: true,
+        get: () => {
+          if (
+            !activation ||
+            activation.aborted ||
+            entry.controller?.signal !== activation
+          )
+            return undefined;
+          return this.services.handles(
+            id,
+            { [alias]: requirement },
+            undefined,
+            entry.serviceBindings,
+            activation,
+            true,
+          )[alias];
+        },
+      });
+    }
     return Object.keys(handles).length ? { services: handles } : {};
   }
   /** Surface adapter: use the consumer's declared alias and current binding. */
@@ -589,7 +615,11 @@ export class PluginRuntime {
     );
   }
   scopeSignal(id: string, projectId?: string): AbortSignal {
-    if (!this.available(id, projectId)) throw new Error("PLUGIN_DISABLED");
+    // Initialization may allocate project-bound resources before activate() returns.
+    // Use the same admission rules as service consumers; teardown still revokes
+    // these scopes if activation fails or the plugin/project becomes unavailable.
+    if (!this.consumerAvailable(id, projectId))
+      throw new Error("PLUGIN_DISABLED");
     let scopes = this.scopeControllers.get(id);
     if (!scopes) {
       scopes = new Map();
@@ -609,6 +639,7 @@ export class PluginRuntime {
     wanted: ReadonlySet<string>,
     bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
   ): Promise<void> {
+    const previousBindings = this.bindings;
     this.bindings = structuredClone(bindings);
     // Revoke schemas and abort cooperatively before invoking plugin teardown.
     for (const [id, entry] of this.entries) {
@@ -618,11 +649,33 @@ export class PluginRuntime {
       ).some(
         ([alias, requirement]) =>
           requirement.autoBind &&
+          (requirement.bindingMode !== "dynamic" ||
+            !!previousBindings[id]?.[alias] ||
+            !!this.bindings[id]?.[alias]) &&
           (discovered[alias]?.provider !==
             entry.serviceBindings?.[alias]?.provider ||
             discovered[alias]?.service !==
               entry.serviceBindings?.[alias]?.service),
       );
+      // Optional automatic discovery is admission metadata, not a dependency.
+      // A caller may reacquire its alias after a provider appears/disappears;
+      // previously obtained handles still retain their provider-instance lease.
+      const refreshed = { ...(entry.serviceBindings ?? {}) };
+      for (const [alias, requirement] of Object.entries(
+        entry.source.manifest.consumes ?? {},
+      )) {
+        if (
+          !requirement.autoBind ||
+          !requirement.optional ||
+          requirement.bindingMode !== "dynamic" ||
+          previousBindings[id]?.[alias] ||
+          this.bindings[id]?.[alias]
+        )
+          continue;
+        if (discovered[alias]) refreshed[alias] = discovered[alias];
+        else delete refreshed[alias];
+      }
+      entry.serviceBindings = refreshed;
       if (
         !wanted.has(id) ||
         autoBindingChanged ||
@@ -862,8 +915,8 @@ export class PluginRuntime {
         await this.start(dep.id, wanted, new Set(visiting));
       }
       // An optional service carries no dependency edge, so nothing has forced
-      // its provider to start yet, and a handle is injected once at activation
-      // and never re-issued. Order the provider first, softly: a provider that
+      // its provider to start yet. Static handles are injected at activation;
+      // dynamic aliases reacquire through their lazy getter. Order the provider first, softly: a provider that
       // cannot start must leave the optional service silently absent instead
       // of failing the consumer.
       for (const [name, requirement] of Object.entries(

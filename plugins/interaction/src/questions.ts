@@ -36,6 +36,9 @@ export interface Answer {
 }
 interface Pending {
   question: Question;
+  context: ToolContext;
+  description?: string;
+  relayAnswers: Record<string, unknown>;
   finish(answer: Answer): void;
 }
 export function normalizeQuestion(raw: unknown): Question {
@@ -145,7 +148,11 @@ export class Questions {
     const item = this.pending.get(key);
     return item ? { question: item.question } : this.finished.get(key);
   }
-  async ask(raw: unknown, context: ToolContext): Promise<Answer> {
+  async ask(
+    raw: unknown,
+    context: ToolContext,
+    description?: string,
+  ): Promise<Answer> {
     const question = normalizeQuestion(raw);
     const signal = AbortSignal.any([context.signal, this.host.signal]);
     signal.throwIfAborted();
@@ -178,7 +185,13 @@ export class Questions {
         resolve(answer);
       };
       const cancelled = () => finish(this.cancelled(question));
-      this.pending.set(key, { question, finish });
+      this.pending.set(key, {
+        question,
+        finish,
+        context,
+        relayAnswers: {},
+        ...(description ? { description } : {}),
+      });
       signal.addEventListener("abort", cancelled, { once: true });
       this.host.invalidateUi?.(context.sessionId);
       if (signal.aborted) cancelled();
@@ -201,6 +214,96 @@ export class Questions {
             console.warn("Question notification failed", error),
           );
     });
+  }
+  /** A declared service exposes each outstanding question using the original run scope. */
+  relayList(
+    projectId: string,
+    sessionId: string,
+    runId: string,
+  ): import("@anypal/contracts").ConversationRunInteraction[] {
+    return [...this.pending.values()]
+      .filter(
+        (item) =>
+          item.context.projectId === projectId &&
+          item.context.sessionId === sessionId &&
+          item.context.runId === runId &&
+          !item.context.signal.aborted,
+      )
+      .flatMap((item) =>
+        item.question.questions
+          .filter((question) => !item.relayAnswers[question.id])
+          .map((question) => ({
+            id: JSON.stringify([item.context.toolCallId, question.id]),
+            kind: "question" as const,
+            title: question.title,
+            ...(item.description ? { description: item.description } : {}),
+            ...(question.options.length
+              ? {
+                  choices: question.options.map(({ id, title }) => ({
+                    id,
+                    title,
+                  })),
+                }
+              : {}),
+            questions: [question],
+          })),
+      );
+  }
+  relayRespond(
+    projectId: string,
+    sessionId: string,
+    runId: string,
+    id: string,
+    value: boolean | string | null,
+    signal: AbortSignal,
+  ): void {
+    signal.throwIfAborted();
+    const [callId, questionId] = JSON.parse(id) as [string, string];
+    const item = this.pending.get(
+      this.key(callId, { projectId, sessionId, runId, signal }),
+    );
+    if (!item || item.context.runId !== runId || item.context.signal.aborted)
+      throw new Error("Question is no longer pending in this run");
+    const question = item.question.questions.find(
+      (entry) => entry.id === questionId,
+    );
+    if (!question || item.relayAnswers[questionId])
+      throw new Error("Question is no longer pending");
+    if (value === null || value === false || value === "reject") {
+      this.respond(callId, undefined, item.context, true);
+      return;
+    }
+    // Full structured answers remain available for multiselect or richer clients.
+    if (typeof value === "string" && value.trim().startsWith("{")) {
+      const parsed = JSON.parse(value) as { answers?: unknown };
+      if (parsed.answers) {
+        this.respond(callId, value, item.context);
+        return;
+      }
+    }
+    const text =
+      value === true ? (question.options[0]?.id ?? "") : String(value);
+    const ids = text.split(/[,\s]+/).filter(Boolean);
+    const selected =
+      ids.length > 0 &&
+      ids.every((id) => question.options.some((option) => option.id === id));
+    const answer = {
+      questionId,
+      selectedIds: selected ? ids : [],
+      ...(selected ? {} : { otherText: text }),
+    };
+    const previous = item.relayAnswers;
+    const answers = { ...previous, [questionId]: answer };
+    // Validate partial selections now; the original response validator settles the batch.
+    if (selected && !question.multiSelect && ids.length > 1)
+      throw new Error("Choose one option");
+    if (!selected && !question.allowOther && !question.freeText)
+      throw new Error("Choose an available option");
+    if (!text.trim() || text.length > 1000)
+      throw new Error("Answer required, with at most 1000 characters");
+    if (Object.keys(answers).length === item.question.questions.length)
+      this.respond(callId, JSON.stringify({ answers }), item.context);
+    else item.relayAnswers = answers;
   }
   respond(
     callId: string,

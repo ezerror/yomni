@@ -405,6 +405,10 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  /** Execution lifetime for a declared service caller, independent of an RPC lease. */
+  scopeSignal(owner: string, projectId?: string) {
+    return this.runtime.scopeSignal(owner, projectId);
+  }
   /** Domain providers consume declared data slots through the same admission rules as UI mounts. */
   dataSlot(
     owner: string,
