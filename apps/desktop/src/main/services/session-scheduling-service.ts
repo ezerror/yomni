@@ -173,6 +173,11 @@ export class SessionSchedulingService {
       outcome: result.outcome,
       text: text.slice(0, 100000),
       runId,
+      ...(current.run.metrics ? { metrics: {
+        usage: structuredClone(current.run.metrics.usage),
+        usageSource: current.run.metrics.usageSource,
+        durationMs: current.run.metrics.durationMs,
+      } } : {}),
       ...(result.truncated || text.length > 100000 ? { truncated: true } : {}),
       ...(live?.eventSequence !== undefined
         ? { eventSequence: live.eventSequence }

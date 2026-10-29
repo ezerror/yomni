@@ -12,6 +12,7 @@ import { archiveInterruptedOutput } from "./interrupted-output";
 import { HostError } from "../infrastructure/host-error";
 import { SessionQueueClaims } from "./session-queue-claims";
 import { SessionDraftStore } from "./session-draft-store";
+import { isTaskSourcePresentation } from "./task-source-presentation";
 import {
   commitToolExecution,
   recoverToolExecution,
@@ -1178,12 +1179,25 @@ export class ConversationService {
       )
         throw new Error("Invalid task conversation mode");
       if (
+        source.presentation !== undefined &&
+        !isTaskSourcePresentation(source.presentation)
+      )
+        throw new Error("Invalid task conversation presentation");
+      if (
         current.scheduledSource &&
         (current.scheduledSource.owner !== source.owner ||
           current.scheduledSource.taskId !== source.taskId ||
           current.scheduledSource.workbenchId !== source.workbenchId ||
           current.scheduledSource.projectId !== source.projectId ||
           current.scheduledSource.baseCommit !== source.baseCommit ||
+          current.scheduledSource.presentation?.label !==
+            source.presentation?.label ||
+          current.scheduledSource.presentation?.icon !==
+            source.presentation?.icon ||
+          current.scheduledSource.presentation?.panel?.id !==
+            source.presentation?.panel?.id ||
+          current.scheduledSource.presentation?.panel?.resource !==
+            source.presentation?.panel?.resource ||
           current.scheduledSource.workspace?.path !== source.workspace?.path ||
           current.scheduledSource.workspace?.kind !== source.workspace?.kind)
       )

@@ -32,6 +32,7 @@ class Boundary extends React.Component<
 export function ToolPresentationSlot({
   phase,
   callId,
+  preview,
   fallback,
   state = "running",
   open = true,
@@ -39,6 +40,7 @@ export function ToolPresentationSlot({
 }: {
   phase: "approval" | "result";
   callId: string;
+  preview?: import("@anypal/contracts").ToolInputPreview | undefined;
   fallback: React.ReactNode;
   state?: "running" | "done" | "failed" | "interrupted";
   open?: boolean;
@@ -156,7 +158,7 @@ export function ToolPresentationSlot({
               mount={entry.mount}
               item={item}
               context={entry.snapshot.context}
-              presentation={{ state, open, onOpenChange, fallback }}
+              presentation={{ state, open, onOpenChange, fallback, preview }}
             />
           </Boundary>
         );
@@ -186,8 +188,10 @@ function Component({
     open: boolean;
     onOpenChange(value: boolean): void;
     fallback: React.ReactNode;
+    preview?: import("@anypal/contracts").ToolInputPreview | undefined;
   };
 }) {
+  const { openConversation } = usePluginUi();
   const [component, setComponent] =
     React.useState<React.ComponentType<Record<string, unknown>>>();
   const [error, setError] = React.useState<unknown>();
@@ -223,12 +227,13 @@ function Component({
     return {
       signal: controller?.signal,
       command,
+      openConversation,
       onInvalidate: (listener: () => void) =>
         window.pal.plugins.onUiChanged((event) => {
           if (!event.owner || event.owner === item.owner) listener();
         }),
     };
-  }, [mount, item.handle, controller, presentation.state]);
+  }, [mount, item.handle, controller, presentation.state, openConversation]);
   if (error) throw error;
   return component && controller && !controller.signal.aborted ? (
     React.createElement(component, {

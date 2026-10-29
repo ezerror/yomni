@@ -47,6 +47,12 @@ export function schedulingExtension(
           authorize(scope(target)).inspect(target, runId, owner),
         capture: (context) =>
           authorize(context.projectId ?? "").capture(context),
+        stop: (target, runId) =>
+          authorize(scope(target)).stop!(owner, target, runId),
+        result: (target, runId) =>
+          authorize(scope(target)).result!(owner, target, runId),
+        snapshot: (target, runId) =>
+          authorize(scope(target)).snapshot!(owner, target, runId),
         start: (target, prompt, signal) => {
           const projectId = scope(target);
           return authorize(projectId).start(

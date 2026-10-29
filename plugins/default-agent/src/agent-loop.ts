@@ -125,7 +125,9 @@ export class AgentLoop implements AgentRuntime {
         ...promptSections.map((item) => ({
           ...item,
           kind:
-            item.owner === "host"
+            item.purpose === "mode"
+              ? ("mode" as const)
+              : item.owner === "host"
               ? ("runtime" as const)
               : ("guidance" as const),
         })),

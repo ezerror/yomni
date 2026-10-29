@@ -124,6 +124,7 @@ export class PromptSectionRegistry {
               owner,
               id: declaration.id,
               source: declaration.description,
+              ...(declaration.purpose ? { purpose: declaration.purpose } : {}),
               text: bounded,
               ...(declaration.contextCategory
                 ? { contextCategory: declaration.contextCategory }

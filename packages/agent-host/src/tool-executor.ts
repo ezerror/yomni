@@ -68,8 +68,13 @@ export class ToolExecutor implements AgentToolExecutor {
     return item && Date.now() - item.at < 30 * 60_000 ? item : undefined;
   }
   private readonly active = new Map<string, ToolCall>();
+  private readonly inputPreviews = new Map<string, { call: ToolCall; at: number }>();
   activeCall(sessionId: string, callId: string): ToolCall | undefined {
     return this.active.get(JSON.stringify([sessionId, callId]));
+  }
+  previewCall(sessionId: string, callId: string): ToolCall | undefined {
+    const entry = this.inputPreviews.get(JSON.stringify([sessionId, callId]));
+    return entry && Date.now() - entry.at < 10 * 60_000 ? entry.call : undefined;
   }
   ownsActiveCall(owner: string, context: ToolContext): boolean {
     const call =
@@ -204,6 +209,7 @@ export class ToolExecutor implements AgentToolExecutor {
     if (!tool) return undefined;
     try {
       if (call.reset) {
+        this.inputPreviews.delete(JSON.stringify([context.sessionId, call.id]));
         tool.contribution.clearInputPreview?.({
           ...context,
           toolCallId: call.id,
@@ -211,10 +217,36 @@ export class ToolExecutor implements AgentToolExecutor {
         return undefined;
       }
       if (!tool.contribution.observeInputDelta) return undefined;
-      return await tool.contribution.observeInputDelta(call.delta, {
+      const preview = await tool.contribution.observeInputDelta(call.delta, {
         ...context,
         toolCallId: call.id,
       });
+      let bounded = preview;
+      if (preview?.data) {
+        try {
+          if (JSON.stringify(preview.data).length > 100_000) {
+            const { data: _data, ...rest } = preview;
+            bounded = rest;
+          }
+        } catch {
+          const { data: _data, ...rest } = preview;
+          bounded = rest;
+        }
+      }
+      if (bounded?.data) {
+        const key = JSON.stringify([context.sessionId, call.id]);
+        this.inputPreviews.set(key, {
+          call: {
+            id: call.id,
+            name: tool.contribution.definition.id,
+            input: { __streamingPreview: bounded },
+          },
+          at: Date.now(),
+        });
+        if (this.inputPreviews.size > 128)
+          this.inputPreviews.delete(this.inputPreviews.keys().next().value!);
+      }
+      return bounded;
     } catch {
       // Presentation cannot interrupt model generation or tool execution.
       return undefined;
@@ -227,6 +259,7 @@ export class ToolExecutor implements AgentToolExecutor {
     maxResultBytes?: number,
     maxResultTokens?: number,
   ): Promise<string> {
+    this.inputPreviews.delete(JSON.stringify([context.sessionId, call.id]));
     // Bind the authoritative call identity before commands read the async context.
     context = { ...context, toolCallId: call.id };
     return this.registry.withContext(context, () =>

@@ -23,6 +23,7 @@ import {
   Plus,
   Lightbulb,
   Target,
+  GitBranch,
 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@anypal/contracts";
@@ -37,6 +38,7 @@ import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { BrowserAnnotationAttachments } from "./BrowserAnnotationAttachments";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
+import { usePluginComposerModes } from "./usePluginComposerModes";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
@@ -253,6 +255,29 @@ export function ChatComposer({
     input,
     slashMatch?.[1] ?? null,
   );
+  const pluginModes = usePluginComposerModes();
+  const activePluginMode = pluginModes.modes.find((mode) => mode.enabled);
+  const changePluginMode = async (id: string, enabled: boolean) => {
+    try {
+      if (enabled) {
+        for (const mode of pluginModes.modes)
+          if (mode.enabled && mode.id !== id)
+            await pluginModes.setMode(mode.id, false);
+        onExecutionMode("default");
+      }
+      await pluginModes.setMode(id, enabled);
+    } catch {
+      onAttachmentError?.(i18n.language.startsWith("zh")
+        ? "无法切换输入模式，请重试。"
+        : "Couldn't switch the input mode. Try again.");
+    }
+  };
+  const changeExecutionMode = async (mode: "default" | "plan" | "goal") => {
+    if (mode !== "default")
+      for (const item of pluginModes.modes)
+        if (item.enabled) await changePluginMode(item.id, false);
+    onExecutionMode(mode);
+  };
   const mentionNavigation = useRef<MentionNavigation>(null);
   const mention = /(?:^|\s)@([^\s@]*)$/.exec(beforeCaret);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
@@ -285,6 +310,14 @@ export function ChatComposer({
             aliases: ["goal"],
           },
         ]
+      : []),
+    ...(!running
+      ? pluginModes.modes.map((mode) => ({
+          id: `plugin-mode:${mode.id}`,
+          title: mode.title,
+          description: mode.description,
+          aliases: [mode.alias],
+        }))
       : []),
     ...(!selectionLocked
       ? [
@@ -400,7 +433,17 @@ export function ChatComposer({
       return;
     }
     if (id === "host.plan" || id === "host.goal") {
-      onExecutionMode(id === "host.plan" ? "plan" : "goal");
+      await changeExecutionMode(id === "host.plan" ? "plan" : "goal");
+      onInput(input.replace(/^\/\S+\s*/, ""));
+      textarea.current?.focus();
+      return;
+    }
+    if (id.startsWith("plugin-mode:")) {
+      const mode = pluginModes.modes.find(
+        (item) => item.id === id.slice("plugin-mode:".length),
+      );
+      if (!mode) return;
+      await changePluginMode(mode.id, !mode.enabled);
       onInput(input.replace(/^\/\S+\s*/, ""));
       textarea.current?.focus();
       return;
@@ -1345,8 +1388,8 @@ export function ChatComposer({
                     </small>
                   </span>
                   <span className="composer-command-alias">
-                    {"skill" in item
-                      ? item.skill.origin === "bundled"
+                    {item.id.startsWith("skill:")
+                      ? commands.skills.find((skill) => `skill:${skill.id}` === item.id)?.origin === "bundled"
                         ? i18n.language.startsWith("zh")
                           ? "内置"
                           : "Built-in"
@@ -1431,6 +1474,21 @@ export function ChatComposer({
                 <Paperclip size={15} />
                 <span>{t("attachments.add")}</span>
               </button>
+              {pluginModes.modes.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  aria-pressed={mode.enabled}
+                  disabled={running || pending || pluginModes.busy}
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")!.open = false;
+                    void changePluginMode(mode.id, !mode.enabled);
+                  }}
+                >
+                  <GitBranch size={15} aria-hidden="true" />
+                  <span>{mode.title}{mode.enabled ? " ✓" : ""}</span>
+                </button>
+              ))}
             </div>
           </details>
           <ApprovalModeMenu />
@@ -1451,8 +1509,22 @@ export function ChatComposer({
               <button
                 type="button"
                 disabled={running || pending || commandBusy}
-                onClick={() => onExecutionMode("default")}
+                onClick={() => void changeExecutionMode("default")}
                 title={t("conversation.removeMode")}
+                aria-label={t("conversation.removeMode")}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {activePluginMode && (
+            <span className="composer-mode-chip">
+              <GitBranch size={14} aria-hidden="true" />
+              <span>{activePluginMode.title}</span>
+              <button
+                type="button"
+                disabled={running || pending || pluginModes.busy}
+                onClick={() => void changePluginMode(activePluginMode.id, false)}
                 aria-label={t("conversation.removeMode")}
               >
                 <X size={13} aria-hidden="true" />

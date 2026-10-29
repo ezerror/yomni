@@ -24,6 +24,7 @@ profiles:
       pal.search: { enabled: true }
       pal.todo: { enabled: true }
       pal.scheduler: { enabled: true }
+      pal.workflow: { enabled: true }
       pal.usage: { enabled: true }
       pal.websearch: { enabled: true }
       pal.browser: { enabled: true }

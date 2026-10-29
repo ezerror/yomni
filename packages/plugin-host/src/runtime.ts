@@ -992,7 +992,16 @@ export class PluginRuntime {
               this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
           },
           runBackground: (context, task) => {
-            const parent = this.commands.currentContext();
+            const current = this.commands.currentContext();
+            const parent =
+              current &&
+              current.projectId === context.projectId &&
+              current.sessionId === context.sessionId &&
+              current.runId === context.runId &&
+              current.workspacePath === context.workspacePath &&
+              current.toolCallId === context.toolCallId
+                ? current
+                : null;
             const callers = parent
               ? (this.commands.authority(parent)?.callers ?? [])
               : [];
@@ -1014,6 +1023,7 @@ export class PluginRuntime {
                   this.commands.withBackgroundContext(
                     { ...context, signal },
                     () => task(signal),
+                    parent,
                   ),
                 );
               },

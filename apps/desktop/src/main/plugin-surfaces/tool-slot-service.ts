@@ -106,11 +106,13 @@ export class ToolSlotService {
       this.bindings.delete(token);
       return null;
     }
-    const { request, context, pendingApproval } = await this.hydrate(
+    const { request, context, pendingApproval, previewOnly } = await this.hydrate(
       entry.binding,
       entry.controller.signal,
     );
     entry.controller.signal.throwIfAborted();
+    if (previewOnly && input.operation === "invoke")
+      throw new Error("Tool preview is read only");
     if (
       context.projectId !== entry.projectId ||
       context.workspacePath !== entry.workspacePath
@@ -153,7 +155,7 @@ export class ToolSlotService {
         input,
         context,
         request,
-        entry.binding.phase === "approval" || pendingApproval,
+        entry.binding.phase === "approval" || pendingApproval || previewOnly,
       ),
       entry.controller.signal,
     );
@@ -172,6 +174,7 @@ export class ToolSlotService {
       throw new Error("Tool presentation scope changed");
     let call, result: string | undefined;
     let pendingApproval = false;
+    let previewOnly = false;
     if (binding.phase === "approval") {
       const pending = this.approvals
         .list()
@@ -197,13 +200,17 @@ export class ToolSlotService {
             item.call.id === binding.callId,
         );
       pendingApproval = !!pending;
+      const recorded = conversation.messages
+        .flatMap((message) => message.toolCalls ?? [])
+        .find((item) => item.id === binding.callId);
+      const preview = this.executor.previewCall(conversation.id, binding.callId);
+      previewOnly = !active && !completed && !pending && !recorded && !!preview;
       call =
         active ??
         completed?.call ??
         pending?.call ??
-        conversation.messages
-          .flatMap((message) => message.toolCalls ?? [])
-          .find((item) => item.id === binding.callId);
+        recorded ??
+        preview;
       if (!call) throw new Error("Tool call unavailable");
       if (!active)
         result =
@@ -231,6 +238,7 @@ export class ToolSlotService {
     return {
       request,
       pendingApproval,
+      previewOnly,
       context: {
         sessionId: conversation.id,
         projectId: project.id,

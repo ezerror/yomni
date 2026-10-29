@@ -37,6 +37,9 @@ function harness(permissions = ["pal.runs.schedule"]) {
     target: vi.fn(async () => target),
     inspect: vi.fn(async () => ({ busy: false, outcome: "completed" })),
     start: vi.fn(async () => ({ runId: "run" })),
+    stop: vi.fn(async () => {}),
+    result: vi.fn(async () => ({ outcome: "completed", text: "done" })),
+    snapshot: vi.fn(async () => ({ outcome: "completed", text: "done", tools: [] })),
   } as unknown as ScheduledRunHostApi;
   const available = vi.fn(() => true);
   const api = schedulingExtension(
@@ -61,6 +64,11 @@ it("requires declared scheduling permission and binds the host-resolved owner", 
   });
   await api.inspect(target, "run");
   expect(host.inspect).toHaveBeenCalledWith(target, "run", "example.schedule");
+  await api.snapshot!(target, "run");
+  await api.result!(target, "run");
+  await api.stop!(target, "run");
+  for (const operation of [host.snapshot, host.result, host.stop])
+    expect(operation).toHaveBeenCalledWith("example.schedule", target, "run");
 });
 it("checks the actual project while independent tasks retain their authorization project", async () => {
   const { api, available, host } = harness();

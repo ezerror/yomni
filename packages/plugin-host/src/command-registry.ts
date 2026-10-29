@@ -438,8 +438,12 @@ export class CommandRegistry {
   currentContext(): ToolContext | undefined {
     return this.dispatcher.currentContext();
   }
-  withBackgroundContext<T>(context: ToolContext, operation: () => T): T {
-    return this.dispatcher.withBackgroundContext(context, operation);
+  withBackgroundContext<T>(
+    context: ToolContext,
+    operation: () => T,
+    parent?: ToolContext | null,
+  ): T {
+    return this.dispatcher.withBackgroundContext(context, operation, parent);
   }
   admitTask(
     owner: string,

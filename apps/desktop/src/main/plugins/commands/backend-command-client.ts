@@ -17,7 +17,18 @@ export function backendCommandClient(options: {
 }): NonNullable<PluginContext["command"]> {
   return (context) => {
     options.activation.throwIfAborted();
-    const current = options.registry.currentContext() ?? options.current();
+    const invoked = options.registry.currentContext();
+    const tool = options.current();
+    const current = !context
+      ? (invoked ?? tool)
+      : invoked &&
+          invoked.projectId === context.projectId &&
+          invoked.sessionId === context.sessionId &&
+          invoked.workspacePath === context.workspacePath &&
+          invoked.runId === context.runId &&
+          invoked.toolCallId === context.toolCallId
+        ? invoked
+        : tool;
     context ??= current;
     if (
       !current ||

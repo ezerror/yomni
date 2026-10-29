@@ -156,6 +156,104 @@ it("managed backend commands survive closing the source tool channel, then revok
     account.abort();
   }
 });
+it("starts a child background command without inheriting an unrelated caller budget", async () => {
+  const tools = new ToolRegistry();
+  const runtime = new AgentPluginRuntime(
+    tools,
+    () => true,
+    async () => "unused",
+  );
+  let host!: PluginContext;
+  runtime.add({
+    manifest: {
+      declarations: {
+        consumes: {
+          commands: [
+            { id: "pal.process.read", reason: "Read child process output" },
+          ],
+        },
+      },
+      apiVersion: 1,
+      id: "example.task",
+      name: "Task",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: ["pal.process.spawn"],
+    },
+    load: async () => ({
+      activate: async (context) => {
+        host = context;
+      },
+    }),
+  });
+  await runtime.reconcile(new Set(["example.task"]));
+  const lifetime = new AbortController();
+  const parent = {
+    projectId: "p",
+    sessionId: "parent",
+    runId: "parent-run",
+    signal: lifetime.signal,
+  };
+  const child = {
+    projectId: "p",
+    sessionId: "child",
+    runId: "child-run",
+    toolCallId: "child-tool",
+    signal: lifetime.signal,
+  };
+  let result: unknown;
+  const bind = backendCommandClient({
+    owner: "example.task",
+    activation: host.signal,
+    registry: runtime.commands,
+    current: () => tools.currentContext(),
+    scope: () => runtime.scopeSignal("example.task", "p"),
+    account: () => lifetime.signal,
+    bindOperation() {},
+  });
+  runtime.commands.register(
+    "pal.process",
+    [{
+      id: "pal.process.read",
+      title: "read",
+      visibility: "public",
+      inputSchema: { type: "object" },
+      requiredPermissions: ["pal.process.spawn"],
+      run: () => "child result",
+    }],
+    lifetime.signal,
+    true,
+  );
+  runtime.commands.register(
+    "example.task",
+    [{
+      id: "example.task.parent",
+      title: "parent",
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+      run: () => tools.withContext(child, () => {
+        host.runBackground!(child, async (signal) => {
+          result = await bind({ ...child, signal }).execute("pal.process.read", {});
+        });
+      }),
+    }],
+    lifetime.signal,
+  );
+  try {
+    await runtime.commands.executeBound(
+      "example.task",
+      "example.task.parent",
+      {},
+      parent,
+      { id: "example.task", sessionId: parent.sessionId, locale: "en" },
+      ["example.task.parent"],
+    );
+    await vi.waitFor(() => expect(result).toBe("child result"));
+  } finally {
+    await runtime.close();
+    lifetime.abort();
+  }
+});
 it("rolls back a host resource when cancellation wins before result delivery", async () => {
   const source = new AbortController();
   const settled = vi.fn();

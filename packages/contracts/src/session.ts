@@ -183,6 +183,7 @@ export interface Conversation extends ConversationSummary {
     readonly taskId: string;
     readonly workbenchId: string;
     readonly projectId: string;
+    readonly presentation?: import("./plugin-scheduling").TaskSourcePresentation;
     readonly baseCommit?: string;
     readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace;
     readonly conversationMode?: "native";

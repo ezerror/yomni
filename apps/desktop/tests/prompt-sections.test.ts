@@ -49,6 +49,34 @@ const dynamic: PromptSectionDeclaration = {
   mode: "dynamic",
 };
 
+it("delivers selected mode guidance only while its tool is available", async () => {
+  const registry = new PromptSectionRegistry(
+    () => true,
+    (id) => id === "flow_generate",
+  );
+  registry.register(
+    "example.mode",
+    [
+      {
+        id: "composer-mode",
+        description: "Selected mode",
+        mode: "dynamic",
+        purpose: "mode",
+        when: { anyToolAvailable: ["flow_generate"] },
+      },
+    ],
+    [{ id: "composer-mode", provide: async () => "Design the graph first." }],
+  );
+  expect(
+    await registry.collect({ ...request(), availableToolIds: [] }),
+  ).toEqual([]);
+  expect(
+    await registry.collect({ ...request(), availableToolIds: ["flow_generate"] }),
+  ).toMatchObject([
+    { owner: "example.mode", id: "composer-mode", purpose: "mode", text: "Design the graph first." },
+  ]);
+});
+
 it("rejects the removed entry, category-only declarations, duplicate IDs and mixed static/dynamic metadata", () => {
   for (const extra of [
     { agentGuidance: "old" },

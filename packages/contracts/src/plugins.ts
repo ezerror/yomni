@@ -236,6 +236,8 @@ export interface ToolInputPreview {
   readonly text?: string;
   readonly added?: number;
   readonly removed?: number;
+  /** Bounded, presentation-only data for the owning tool's live renderer. */
+  readonly data?: Readonly<Record<string, unknown>>;
 }
 
 export interface ToolContext {
@@ -582,6 +584,8 @@ export interface PromptSectionRequest {
 }
 
 export interface PromptSection {
+  /** Guidance from a user-selected composer mode. */
+  readonly purpose?: "mode";
   readonly contextCategory?: import("./context-breakdown").ContextCategory;
   /** Stable identifier within the owning plugin. */
   readonly id: string;
@@ -591,10 +595,11 @@ export interface PromptSection {
 }
 
 /**
- * Appended to the system policy as project material. Contributions can only add
- * text; the base policy is never replaced, and explicit user requests outrank it.
+ * Appended to the system policy. Mode guidance represents an actively selected
+ * composer mode; explicit user requests still outrank plugin material.
  */
 export type PromptSectionDeclaration = {
+  readonly purpose?: "mode";
   readonly contextCategory?: import("./context-breakdown").ContextCategory;
   readonly id: string;
   readonly description: string;

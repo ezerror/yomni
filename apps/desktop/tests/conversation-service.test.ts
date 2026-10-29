@@ -120,6 +120,11 @@ describe("conversation draft lifecycle", () => {
       workbenchId: "workbench",
       projectId: "default",
       conversationMode: "native" as const,
+      presentation: {
+        label: "Project task",
+        icon: "workflow" as const,
+        panel: { id: "example.canvas", resource: "flow-1" },
+      },
     };
     await service.setScheduledSource(conversation.id, source);
     expect((await service.get(conversation.id))?.scheduledSource).toEqual(
@@ -149,6 +154,30 @@ describe("conversation draft lifecycle", () => {
         projectId: "other",
       }),
     ).rejects.toThrow();
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        presentation: { label: "Another task", icon: "workflow" },
+      }),
+    ).rejects.toThrow("another scheduled task");
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        presentation: {
+          ...source.presentation,
+          panel: { id: "example.canvas", resource: "flow-2" },
+        },
+      }),
+    ).rejects.toThrow("another scheduled task");
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        presentation: {
+          ...source.presentation,
+          panel: { id: "", resource: "flow-1" },
+        },
+      }),
+    ).rejects.toThrow("Invalid task conversation presentation");
     const { conversationMode: _mode, ...workbenchSource } = source;
     await expect(
       service.setScheduledSource(conversation.id, workbenchSource),

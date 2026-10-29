@@ -40,6 +40,7 @@ function fixture() {
     approvals as never,
     {
       activeCall: () => (active ? call : undefined),
+      previewCall: () => undefined,
       completedCall: () =>
         active
           ? undefined
@@ -315,6 +316,21 @@ it("a result placeholder before approval is readonly and becomes writable only a
   executor.activeCall = () => f.call;
   await f.service.call(1, token, { operation: "snapshot", mount: "unused" });
   expect(f.plugins.toolSlotCall.mock.calls[1]![4]).toBe(false);
+});
+it("mounts a streamed tool preview without allowing commands before execution", async () => {
+  const f = fixture();
+  f.approvals.list.mockReturnValue([]);
+  const executor = (f.service as any).executor;
+  executor.activeCall = () => undefined;
+  executor.completedCall = () => undefined;
+  executor.previewCall = () => ({ id: "call-a", name: "terminal_execute", input: { __streamingPreview: { data: { node: "a" } } } });
+  const { token } = await f.service.open(1, { ...f.binding, phase: "result", callId: "call-a" });
+  await f.service.call(1, token, { operation: "mount", slot: "pal.app-tools.ui.tool.result", context: {} });
+  expect(f.plugins.toolSlotCall.mock.calls[0]![3].tool.input.__streamingPreview.data).toEqual({ node: "a" });
+  expect(f.plugins.toolSlotCall.mock.calls[0]![4]).toBe(true);
+  await expect(f.service.call(1, token, { operation: "invoke", mount: "unused", handle: "unused", command: "terminal.read", input: {} }))
+    .rejects.toThrow(/read only/);
+  expect(f.plugins.toolSlotCall).toHaveBeenCalledTimes(1);
 });
 it("moving a conversation to a different project revokes its old presentation binding", async () => {
   const f = fixture();

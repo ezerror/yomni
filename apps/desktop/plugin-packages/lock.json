@@ -59,17 +59,17 @@
       "id": "pal.default-agent",
       "version": "0.1.2",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.2-win32-x64-136-2cdecde7fbcc.pal.tgz",
+      "package": "pal.default-agent-0.1.2-win32-x64-136-6a3e2783fd26.pal.tgz",
       "packageName": "@anypal/plugin-default-agent",
-      "sha256": "6056ea78382e624da92a2abac14d5a8ef66b4590f64b1d516d860c6c69fa1082",
-      "generation": "2cdecde7fbcc46ed2749c599b5ac2223d04641de51839d11f020634f2cff79ab",
+      "sha256": "a535f1d46660f7728b75a93b2aa4fa3faab9507877f75b3f72315926bb6a4858",
+      "generation": "6a3e2783fd2605a72d56a496641f68891ae087ee59bf4b7cbf891f43f3f94d08",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "417b26b1059c6c6f76665fa0fdfa0c4a9bb11142",
         "dirty": true
       }
     },
@@ -430,6 +430,24 @@
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",
         "commit": "babf539984101c0402419f847dd58c2838514801",
+        "dirty": true
+      }
+    },
+    {
+      "id": "pal.workflow",
+      "version": "0.1.0",
+      "directory": "workflow",
+      "package": "pal.workflow-0.1.0-win32-x64-136-0ab6bc2c7854.pal.tgz",
+      "packageName": "@anypal/plugin-workflow",
+      "sha256": "58e02d1c6e333456bb20faab3b01ec7b0e492ca24f822d553cddf15dd91edd86",
+      "generation": "0ab6bc2c7854cbb6e9e8c8f8ba02cbc7e11a5066c72e704e5519df05900e2ebf",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/workflow",
+        "commit": "417b26b1059c6c6f76665fa0fdfa0c4a9bb11142",
         "dirty": true
       }
     },

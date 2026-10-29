@@ -83,6 +83,7 @@ import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-sto
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
+import { isTaskSourcePresentation } from "./services/task-source-presentation";
 import { WorkspaceBindingService } from "./services/workspace-binding-service";
 import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
@@ -1305,6 +1306,11 @@ app.whenReady().then(async () => {
       )
         throw new Error("Invalid task conversation mode");
       if (
+        source?.presentation !== undefined &&
+        !isTaskSourcePresentation(source.presentation)
+      )
+        throw new Error("Invalid task conversation presentation");
+      if (
         source?.workspace &&
         source.checkout !== "branch" &&
         source.checkout !== "detached"
@@ -1347,6 +1353,14 @@ app.whenReady().then(async () => {
           ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}),
           ...(source.conversationMode
             ? { conversationMode: source.conversationMode }
+            : {}),
+          ...(source.presentation
+            ? {
+                presentation: {
+                  ...source.presentation,
+                  label: source.presentation.label.trim(),
+                },
+              }
             : {}),
         });
       };

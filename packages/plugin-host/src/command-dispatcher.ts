@@ -54,11 +54,13 @@ export class CommandDispatcher {
     return this.invocations.getStore();
   }
   /** Host task handoff replaces the short request signal, retaining its policy. */
-  withBackgroundContext<T>(context: ToolContext, operation: () => T): T {
-    const current = this.currentContext();
-    if (!current) return operation();
-    const bound = Object.freeze({ ...current, ...context });
-    const authority = this.policies.get(current);
+  withBackgroundContext<T>(
+    context: ToolContext,
+    operation: () => T,
+    parent: ToolContext | null = this.currentContext() ?? null,
+  ): T {
+    const bound = Object.freeze({ ...(parent ?? {}), ...context });
+    const authority = parent ? this.policies.get(parent) : undefined;
     if (authority) this.policies.set(bound, authority);
     return this.invocations.run(bound, operation);
   }

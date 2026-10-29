@@ -242,6 +242,13 @@ export interface PluginUiDescriptor {
   readonly requiredPermissions?: readonly PluginPermission[];
   /** Opt-in centered overlay immediately above the conversation composer. */
   beforeComposerLayout?: "floating";
+  /** An owner-bound mode shown in the composer menu and slash commands. */
+  composerMode?: {
+    title: string;
+    description?: string | undefined;
+    alias: string;
+    action: string;
+  };
   /** Same-owner callable commands available through the isolated frontend bridge. */
   capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];

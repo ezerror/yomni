@@ -505,7 +505,8 @@ export function registerPluginUiIpc(
         contribution.scope === "project";
       const projectExtension =
         contribution &&
-        [
+        ((contribution.slot === "pal.conversation.before-composer" &&
+          contribution.scope === "project") || [
           "pal.sidebar.footer.action",
           "pal.settings.general.item",
           "pal.settings.theme.item",
@@ -514,7 +515,7 @@ export function registerPluginUiIpc(
           "pal.conversation.welcome.body",
           "pal.conversation.composer.dock",
           "pal.window.overlay",
-        ].includes(contribution.slot);
+        ].includes(contribution.slot));
       const projectComposer =
         contribution?.slot === "pal.conversation.composer" &&
         !!contribution.audioInput;

@@ -5,6 +5,7 @@ const common = {
   contextCategory: z.enum(CONTEXT_CATEGORIES).optional(),
   id: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(500),
+  purpose: z.literal("mode").optional(),
   when: z
     .object({
       anyToolAvailable: z

@@ -159,6 +159,15 @@ export function ToolTimeline({
           <ToolPresentationSlot
             phase="result"
             callId={call.id}
+            preview={
+              call.input &&
+              typeof call.input === "object" &&
+              "__streamingPreview" in call.input
+                ? (call.input as {
+                    __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
+                  }).__streamingPreview
+                : undefined
+            }
             state={state}
             open={awaitingInput || expanded.has(call.id)}
             onOpenChange={(value) => toggle(call.id, value)}

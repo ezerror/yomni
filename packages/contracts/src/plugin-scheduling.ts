@@ -42,6 +42,8 @@ export interface ScheduledContextManifest {
 
 /** Resumable presentation snapshot; does not expose tool arguments or approval authority. */
 export interface ScheduledRunSnapshot extends ScheduledRunResult {
+  /** Metrics for this exact owner-bound run, when available. */
+  readonly metrics?: Pick<import("./session").RunMetrics, "usage" | "usageSource" | "durationMs">;
   readonly runId?: string;
   readonly eventSequence?: number;
   readonly waitingForInput?: boolean;
@@ -82,9 +84,20 @@ export interface ScheduledTaskWorkspace {
   /** Released paths must not be used for execution. */
   readonly released?: true;
 }
+/** Display and optional navigation for any plugin-owned task conversation. */
+export interface TaskSourcePresentation {
+  readonly label: string;
+  readonly icon?: "clock" | "workflow";
+  readonly panel?: {
+    readonly id: string;
+    readonly resource?: string;
+  };
+}
 export interface ScheduledTaskSource {
   readonly taskId: string;
   readonly workbenchId: string;
+  /** Optional display metadata for a plugin-owned task conversation. */
+  readonly presentation?: TaskSourcePresentation;
   /** Ignored by the plugin API; bound to the calling plugin by the host. */
   readonly owner?: string;
   readonly workspace?: "git-worktree";

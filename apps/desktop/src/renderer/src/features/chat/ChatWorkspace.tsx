@@ -74,6 +74,7 @@ import {
   MessagesSquare,
   Sparkles,
   Clock,
+  Workflow,
   GitBranch,
   FileText,
   UserRound,
@@ -526,34 +527,79 @@ export function ChatWorkspace({
     ? roleName
       ? t("conversation.roleTaskSourceNamed", { name: roleName })
       : t("conversation.roleTaskSource")
-    : t("conversation.scheduledSource");
+    : (conversation?.scheduledSource?.presentation?.label ??
+      t("conversation.scheduledSource"));
+  const source = conversation?.scheduledSource;
+  const sourceHeader =
+    source &&
+    descriptors.find(
+      (item) =>
+        item.id === source.workbenchId &&
+        item.owner === source.owner &&
+        item.slot === "pal.conversation.header",
+    );
+  const sourceWorkbench =
+    source &&
+    descriptors.find(
+      (item) =>
+        item.id === source.workbenchId &&
+        item.owner === source.owner &&
+        item.slot === "pal.ui.workbench",
+    );
+  const sourcePanelTarget = source?.presentation?.panel;
+  const sourcePanel =
+    sourcePanelTarget &&
+    descriptors.find(
+      (item) =>
+        item.id === sourcePanelTarget.id &&
+        item.owner === source?.owner &&
+        item.slot === "pal.ui.panel",
+    );
+  const sourceBadgeContent = source && (
+    <>
+      {nativeRoleTask ? (
+        <UserRound size={12} />
+      ) : source.presentation?.icon === "workflow" ? (
+        <Workflow size={12} />
+      ) : (
+        <Clock size={12} />
+      )}
+      <span>{sourceLabel}</span>
+    </>
+  );
+  const sourceBadgeClass = `scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`;
   const sourceBadge = conversation?.executionBinding ? (
     <span className="scheduled-conversation-badge role-task-conversation-badge">
       <UserRound size={12} />
       <span>{conversation.executionBinding.name}</span>
     </span>
-  ) : (
-    conversation?.scheduledSource && (
+  ) : source &&
+    (sourceHeader || sourcePanel || sourceWorkbench ? (
       <button
         type="button"
-        className={`scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`}
-        title={sourceLabel}
+        className={sourceBadgeClass}
         onClick={() => {
-          const header = descriptors.find(
-            (item) =>
-              item.id === conversation.scheduledSource!.workbenchId &&
-              item.owner === conversation.scheduledSource!.owner &&
-              item.slot === "pal.conversation.header",
-          );
-          if (header) openPluginUi(header.id);
-          else onOpenScheduledTask(conversation.scheduledSource!);
+          if (sourceHeader) openPluginUi(sourceHeader.id);
+          else if (sourcePanel && sourcePanelTarget)
+            panels.open(
+              sourcePanel.id,
+              sourceLabel,
+              sourcePanelTarget.resource,
+              undefined,
+              "right",
+            );
+          else onOpenScheduledTask(source);
         }}
       >
-        {nativeRoleTask ? <UserRound size={12} /> : <Clock size={12} />}
-        <span>{sourceLabel}</span>
+        {sourceBadgeContent}
       </button>
-    )
-  );
+    ) : (
+      <span
+        className={`${sourceBadgeClass} scheduled-conversation-badge-static`}
+      >
+        {sourceBadgeContent}
+      </span>
+    ));
   const taskSource =
     roleExecution &&
     !conversation?.delegationSource &&
