@@ -6,28 +6,30 @@ import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "pal-skill-settings-"));
 const data = join(root, "app");
 const home = join(root, "home");
+const plugins = join(root, "empty-plugins");
 const artifacts = resolve(
   "artifacts/desktop",
   `configuration-scopes-${Date.now()}`,
 );
 await mkdir(artifacts, { recursive: true });
 await mkdir(data, { recursive: true });
+await mkdir(plugins);
 const shared = join(home, ".agents", "skills", "find-skills");
 await mkdir(shared, { recursive: true });
 await writeFile(
   join(shared, "SKILL.md"),
-  await readFile(resolve("skills/find-skills/SKILL.md")),
+  "---\nname: find-skills\ndescription: Shared skill fixture\n---\nFind a skill for the requested task.",
 );
 const bootstrap = join(root, "bootstrap.mjs");
 await writeFile(
   bootstrap,
   `import { app } from "electron";
 app.setPath("userData", process.env.PAL_TEST_DATA);
-app.on("browser-window-created", (_event, window) => { window.show = () => {}; });
 await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});
 `,
 );
@@ -43,6 +45,7 @@ const env = {
   ...process.env,
   PAL_TEST_DATA: data,
   PAL_DATA_DIR: "",
+  PAL_PLUGINS_DIR: plugins,
   USERPROFILE: home,
   HOME: home,
   ELECTRON_RENDERER_URL: "",
@@ -52,8 +55,12 @@ let app;
 let page;
 try {
   app = await electron.launch({ args: [root], env });
-  page = await app.firstWindow();
+  page = await setupAdministrator(app, await accountPage(app), {
+    username: "configuration-test",
+    password: "Configuration-fixture-2026",
+  });
   page.setDefaultTimeout(15000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForFunction(() => Boolean(window.pal));
   const id = await page.evaluate(async () => {
     await window.pal.projects.select("independent");
@@ -65,10 +72,14 @@ try {
     if (!updated.ok) throw new Error(updated.error.message);
     return result.value.id;
   });
-  const installed = join(
-    data,
-    "conversation-workspaces",
+  const workspace = await page.evaluate(
+    (id) => window.pal.conversations.workspace("independent", id),
     id,
+  );
+  assert(workspace.ok && workspace.value.path, JSON.stringify(workspace));
+  const workspacePath = workspace.value.path;
+  const installed = join(
+    workspacePath,
     ".agents",
     "skills",
     "custom-interview",
@@ -83,11 +94,7 @@ try {
     .getByText("Skill discovery fixture", { exact: true })
     .first()
     .click();
-  await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "插件", exact: true })
-    .click();
+  await page.locator('[data-workbench-id="plugins"]').click();
   await page.getByRole("tab", { name: /^技能/ }).click();
   await expect(
     page.locator(".extension-list").getByText("find-skills", { exact: true }),
@@ -98,25 +105,18 @@ try {
       .getByText("custom-interview", { exact: true }),
   ).toHaveCount(1);
   const row = page
-    .locator(".extension-list .mu-manage-item")
+    .locator(".extension-list article")
     .filter({ hasText: "custom-interview" });
   await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   // A catalog refresh updates settings while the page stays mounted.
-  const extra = join(
-    data,
-    "conversation-workspaces",
-    id,
-    ".agents",
-    "skills",
-    "another-fixture",
-  );
+  const extra = join(workspacePath, ".agents", "skills", "another-fixture");
   await mkdir(extra, { recursive: true });
   await writeFile(
     join(extra, "SKILL.md"),
     "---\nname: another-fixture\ndescription: New fixture\n---\nFollow the requested task.",
   );
   await page.evaluate(
-    (id) => window.pal.plugins.list("independent", id),
+    (id) => window.pal.plugins.list("independent", id, { refresh: true }),
     id,
   );
   await expect(
@@ -130,7 +130,7 @@ try {
     "false",
   );
   await page.evaluate(
-    (id) => window.pal.plugins.list("independent", id),
+    (id) => window.pal.plugins.list("independent", id, { refresh: true }),
     id,
   );
   await expect(row.getByRole("switch")).toHaveAttribute(
@@ -139,9 +139,11 @@ try {
   );
   const workspaceConfig = join(
     data,
-    "conversation-workspaces",
-    id,
-    ".pal",
+    "data",
+    "settings",
+    "configuration",
+    "sessions",
+    `scope-${id}`,
     "config.yml",
   );
   assert.equal(
@@ -165,7 +167,7 @@ try {
   assert(!otherNames.includes("custom-interview"));
   const scopePicker = page.locator(".extension-scope").getByRole("combobox");
   await scopePicker.click();
-  await page.getByText("全局默认", { exact: true }).click();
+  await page.getByRole("option", { name: "所有工作区", exact: true }).click();
   await expect(
     page
       .locator(".extension-list")
@@ -235,9 +237,7 @@ try {
   await count.fill("7");
   await count.press("Tab");
   await expect(page.locator(".plugin-config")).toContainText("已保存");
-  await expect(page.locator(".plugin-config")).toContainText(
-    join("conversation-workspaces", id, ".pal", "config.yml"),
-  );
+  await expect(page.locator(".plugin-config")).toContainText(workspaceConfig);
   assert.equal(
     parse(await readFile(workspaceConfig, "utf8")).profiles.default.plugins[
       "test.configuration"
@@ -245,14 +245,14 @@ try {
     7,
   );
   await scopePicker.click();
-  await page.getByText("全局默认", { exact: true }).click();
+  await page.getByRole("option", { name: "所有工作区", exact: true }).click();
   await expect(count).toHaveValue("1");
   await count.fill("3");
   await count.press("Tab");
   await expect(page.locator(".plugin-config")).toContainText("已保存");
   assert.equal(
-    parse(await readFile(join(data, "config.yml"), "utf8")).profiles.default
-      .plugins["test.configuration"].config.count,
+    parse(await readFile(join(data, "data", "settings", "config.yml"), "utf8"))
+      .profiles.default.plugins["test.configuration"].config.count,
     3,
   );
   await scopePicker.click();
@@ -263,8 +263,47 @@ try {
     .getByRole("button", { name: "恢复继承" })
     .click();
   await expect(count).toHaveValue("3");
-  const toolSwitch = page.locator(".extension-tools").getByRole("switch");
-  await toolSwitch.click();
+  await expect(page.locator(".extension-detail .extension-tools")).toHaveCount(
+    0,
+  );
+  await expect(
+    page.locator(".extension-detail").getByRole("switch"),
+  ).toHaveCount(1);
+  const capture = async (name) => {
+    for (const mode of ["light", "dark"]) {
+      await page.evaluate((mode) => {
+        localStorage.setItem(
+          "pal.theme",
+          JSON.stringify({ mode, lightThemeId: "pal", darkThemeId: "pal" }),
+        );
+        window.dispatchEvent(new Event("pal.theme-change"));
+      }, mode);
+      await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
+        "data-theme",
+        mode,
+      );
+      await page.screenshot({
+        path: join(artifacts, `${name}-${mode}.png`),
+        animations: "disabled",
+      });
+    }
+  };
+  await capture("plugin-detail");
+  await page.setViewportSize({ width: 720, height: 900 });
+  await capture("plugin-detail-narrow");
+  await page.setViewportSize({ width: 1160, height: 900 });
+  await page.locator('[data-workbench-id="connectors"]').click();
+  await expect(page.locator(".connector-scope")).toContainText("当前对话");
+  await page
+    .locator(".connector-settings article")
+    .getByRole("button", { name: "Configuration fixture", exact: true })
+    .click();
+  const toolSwitch = page
+    .locator(".connector-tools-panel .extension-tools")
+    .getByRole("switch");
+  await expect(toolSwitch).toHaveAttribute("aria-checked", "true");
+  await toolSwitch.focus();
+  await page.keyboard.press("Enter");
   await expect(toolSwitch).toHaveAttribute("aria-checked", "false");
   assert.equal(
     parse(await readFile(workspaceConfig, "utf8")).profiles.default.tools
@@ -283,17 +322,22 @@ try {
     true,
   );
   await page
-    .locator(".extension-tools")
+    .locator(".connector-tools-panel .extension-tools")
     .getByRole("button", { name: "继承全局" })
-    .click();
+    .focus();
+  await capture("connector-tool-disabled");
+  await page.keyboard.press("Enter");
   await expect(toolSwitch).toHaveAttribute("aria-checked", "true");
-  await page.locator(".extension-scope").scrollIntoViewIfNeeded();
-  await page.screenshot({
-    path: join(artifacts, "conversation-settings.png"),
-    animations: "disabled",
-  });
+  await capture("connector-detail");
+  await page.setViewportSize({ width: 720, height: 900 });
+  await capture("connector-detail-narrow");
+  await page.locator(".connector-scope").getByRole("combobox").click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await capture("connector-scope-menu-narrow");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   console.log(
-    "PASS: scoped discovery, live settings refresh, global/conversation YAML edits, inherited parameters and isolated tool switches",
+    "PASS: scoped discovery, live settings refresh, global/conversation YAML edits, inherited parameters, connector-only tool switches, keyboard inheritance, light/dark and narrow layouts",
     artifacts,
   );
 } catch (cause) {

@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@anypal/contracts";
 import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
-import { ToolOverrides } from "./ToolOverrides";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button, DialogNotice } from "@anypal/ui";
@@ -40,7 +39,6 @@ export function PluginDetail({
   onRestorePackage,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
-  const skill = item.manifest.kind === "skill";
   return (
     <div className="extension-detail mu-extension-detail">
       <PluginPresentation
@@ -131,16 +129,6 @@ export function PluginDetail({
             canWrite={item.manifest.permissions.includes("pal.fs.write")}
           />
         )}
-      {!skill && (
-        <ToolOverrides
-          owner={item.manifest.id}
-          scope={{
-            projectId: scope === "global" ? null : projectId,
-            ...(sessionId ? { sessionId } : {}),
-          }}
-          disabled={busy || !enabled}
-        />
-      )}
       {item.pendingGrant && (
         <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>
       )}
