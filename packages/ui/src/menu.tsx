@@ -511,6 +511,7 @@ export function Menu({
   onOpenChange,
   popupPlacement,
   popupAlign,
+  size = "default",
   contextOnly = false,
   disabled = false,
 }: {
@@ -523,6 +524,7 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
   popupPlacement?: "above-start" | "right-end";
   popupAlign?: "start" | "end";
+  size?: "default" | "compact";
   /** Reuse the same portal, keyboard navigation and theme for blank-space menus. */
   contextOnly?: boolean;
   disabled?: boolean;
@@ -598,7 +600,7 @@ export function Menu({
         </button>
       )}
       <PopoverMorph
-        className={"mu-menu-popover mu-menu-" + origin}
+        className={cx("mu-menu-popover", "mu-menu-" + origin, size === "compact" && "mu-menu-compact")}
         open={open}
         onOpenChange={changeOpen}
         anchor={anchor}

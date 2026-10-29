@@ -25,11 +25,7 @@
   min-height: 0;
   min-width: 0;
 }
-.scheduler-page > .mu-settings-heading {
-  flex: none;
-  align-items: center;
-}
-.scheduler-page > .mu-collection-workspace,
+.scheduler-page .mu-collection-workspace,
 .scheduler-page .mu-collection-workspace-body,
 .scheduler-page .mu-collection-main {
   display: flex;
@@ -40,11 +36,6 @@
 }
 .scheduler-page .mu-collection-workspace-body {
   border: 0;
-}
-.scheduler-page .mu-settings-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .scheduler-scope-filter {
   width: 180px;
@@ -78,14 +69,6 @@
   padding: 0;
   scrollbar-gutter: stable;
 }
-.scheduler-body {
-  display: grid;
-  gap: 20px;
-  align-items: start;
-}
-.scheduler-body.has-detail {
-  grid-template-columns: minmax(0, 1fr) 320px;
-}
 .scheduler-cards {
   display: grid;
   grid-template-columns: 1fr;
@@ -104,8 +87,8 @@
   background: var(--mu-soft);
 }
 .scheduler-card.selected {
-  border-color: color-mix(in srgb, var(--mu-accent) 45%, var(--mu-line));
-  background: color-mix(in srgb, var(--mu-accent) 4%, var(--mu-page));
+  border-color: var(--mu-line);
+  background: var(--mu-soft);
 }
 .scheduler-card > .scheduler-card-main {
   display: block;
@@ -141,7 +124,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin: 4px 0 8px;
+  margin: 5px 0 8px;
   color: var(--mu-muted);
   font-size: 12px;
 }
@@ -150,22 +133,21 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
 }
-.scheduler-card small {
+.scheduler-card-cadence {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 3px;
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-status {
   flex: none;
   display: inline-flex;
   padding: 2px 0;
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .scheduler-status.active,
@@ -181,8 +163,6 @@
 }
 .scheduler-detail {
   min-width: 0;
-  padding-left: 20px;
-  border-left: 1px solid var(--mu-line);
 }
 .scheduler-detail > header {
   display: flex;
@@ -196,6 +176,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 500;
+  color: var(--mu-ink);
   overflow-wrap: anywhere;
 }
 .scheduler-plan {
@@ -206,7 +187,7 @@
 .scheduler-plan small,
 .scheduler-plan span {
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-plan strong {
   color: var(--mu-ink);
@@ -221,7 +202,6 @@
   margin: 12px 0;
 }
 .scheduler-menu-wrap {
-  margin-left: auto;
   flex: none;
 }
 .scheduler-menu > .mu-menu-trigger {
@@ -237,7 +217,7 @@
 .scheduler-detail-section h3 {
   margin: 0 0 10px;
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 .scheduler-detail dl {
@@ -258,7 +238,7 @@
 .scheduler-effort {
   display: block;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-prompt {
   margin: 0;
@@ -290,7 +270,7 @@
   gap: 4px 8px;
   cursor: pointer;
   list-style: none;
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-history summary::-webkit-details-marker {
   display: none;
@@ -299,7 +279,7 @@
 .scheduler-history summary > small {
   grid-column: 2;
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-history-state {
   display: flex;
@@ -322,7 +302,7 @@
   gap: 5px;
   padding: 10px 0 0 22px;
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .scheduler-history-more {
   margin-top: 6px;
@@ -330,7 +310,7 @@
 }
 .scheduler-muted {
   color: var(--mu-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .scheduler-error {
@@ -349,14 +329,29 @@
   display: grid;
   gap: 12px;
 }
+.scheduler-form-fields {
+  display: grid;
+  gap: 12px;
+}
+.scheduler-conversation-mode {
+  align-self: end;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+.scheduler-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  color: var(--mu-muted);
+}
 .scheduler-form .mu-switch-with-label {
   font-size: 12px;
 }
 .scheduler-recurrence {
   display: grid;
   gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--mu-line);
 }
 .scheduler-custom-period {
   display: grid;
@@ -376,25 +371,7 @@
   color: var(--mu-reference-color);
   background: var(--mu-soft);
 }
-@media (max-width: 850px) {
-  .scheduler-body.has-detail {
-    grid-template-columns: 1fr;
-  }
-  .scheduler-detail {
-    order: -1;
-    padding: 0 0 16px;
-    border: 0;
-    border-bottom: 1px solid var(--mu-line);
-  }
-}
 @media (max-width: 640px) {
-  .scheduler-scope .scheduler-page.mu-settings-page {
-    padding: 12px;
-  }
-  .scheduler-page > .mu-settings-heading {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
   .scheduler-toolbar .mu-collection-search {
     flex-basis: 160px;
   }

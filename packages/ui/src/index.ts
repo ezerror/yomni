@@ -38,6 +38,7 @@ export * from "./card.js";
 export * from "./collection.js";
 export * from "./activity-list.js";
 export * from "./collection-workspace.js";
+export * from "./management-workspace.js";
 export * from "./model-card.js";
 export * from "./request-headers.js";
 export * from "./agent-question.js";

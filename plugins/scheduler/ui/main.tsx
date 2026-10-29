@@ -18,7 +18,11 @@ import {
   CollectionToolbar,
   CollectionWorkspace,
   CollectionState,
+  CollectionDetailLayout,
+  ManagementWorkspace,
   Dialog,
+  DialogSection,
+  DialogFormGrid,
   Input,
   Textarea,
   Switch,
@@ -31,7 +35,6 @@ import {
   TabsContent,
   Menu,
 } from "@anypal/ui";
-import { SettingsPage } from "@anypal/ui/settings";
 import { ClockIcon as Clock } from "@phosphor-icons/react/dist/csr/Clock";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
@@ -46,6 +49,7 @@ import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 import { ChatIcon as MessageSquare } from "@phosphor-icons/react/dist/csr/Chat";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
 import uiCss from "@anypal/ui/styles.css";
@@ -132,7 +136,7 @@ function Scheduler({
   const [editor, setEditor] = useState<ScheduledJob | "new" | null>(null),
     [remove, setRemove] = useState<ScheduledJob | null>(null);
   const zh = !snapshot?.locale.startsWith("en"),
-    t = (cn: string, en: string) => (zh ? cn : en);
+    t = (en: string, cn: string) => (zh ? cn : en);
   const rawData = snapshot?.view.data as Data | undefined;
   const data = rawData && {
     ...rawData,
@@ -157,14 +161,13 @@ function Scheduler({
       setQuery("");
     }
   }, [data?.selectedJobId]);
-  const detail = jobs.find((job) => job.id === selected);
   const labels: Record<string, string> = {
-    active: t("等待执行", "Scheduled"),
-    paused: t("已暂停", "Paused"),
-    dispatching: t("正在启动", "Starting"),
-    running: t("执行中", "Running"),
-    completed: t("已完成", "Completed"),
-    error: t("需处理", "Needs attention"),
+    active: t("Scheduled", "等待执行"),
+    paused: t("Paused", "已暂停"),
+    dispatching: t("Starting", "正在启动"),
+    running: t("Running", "执行中"),
+    completed: t("Completed", "已完成"),
+    error: t("Needs attention", "需处理"),
   };
   const status = (job: ScheduledJob) => (job.uncertain ? "error" : job.status);
   const date = (time: number) =>
@@ -176,25 +179,31 @@ function Scheduler({
     });
   const cadence = (job: ScheduledJob) =>
     job.recurrence
-      ? `${{ daily: t("每天", "Daily"), weekdays: t("工作日", "Weekdays"), weekly: t("每周", "Weekly"), custom: t("自定义", "Custom") }[job.recurrence.kind]} · ${job.recurrence.time}`
+      ? `${{ daily: t("Daily", "每天"), weekdays: t("Weekdays", "工作日"), weekly: t("Weekly", "每周"), custom: t("Custom", "自定义") }[job.recurrence.kind]} · ${job.recurrence.time}`
       : !job.intervalMs
-        ? t("单次任务", "One-time")
+        ? t("One-time", "单次任务")
         : job.intervalMs % 3600000 === 0
           ? t(
-              `每 ${job.intervalMs / 3600000} 小时`,
               `Every ${job.intervalMs / 3600000} hours`,
+              `每 ${job.intervalMs / 3600000} 小时`,
             )
           : t(
-              `每 ${job.intervalMs / 60000} 分钟`,
               `Every ${job.intervalMs / 60000} minutes`,
+              `每 ${job.intervalMs / 60000} 分钟`,
             );
+  const projectJobs = useMemo(
+    () =>
+      jobs.filter(
+        (job) =>
+          projectFilter === "all" || job.target.projectId === projectFilter,
+      ),
+    [jobs, projectFilter],
+  );
   const filtered = useMemo(
     () =>
-      jobs
+      projectJobs
         .filter(
           (job) =>
-            (projectFilter === "all" ||
-              job.target.projectId === projectFilter) &&
             (filter === "all" ||
               (filter === "running"
                 ? ["running", "dispatching"].includes(status(job))
@@ -204,8 +213,13 @@ function Scheduler({
               .includes(query.toLowerCase()),
         )
         .sort((a, b) => a.nextAt - b.nextAt),
-    [data, filter, query, projectFilter],
+    [projectJobs, filter, query],
   );
+  const detail = filtered.find((job) => job.id === selected);
+  useEffect(() => {
+    if (selected && !filtered.some((job) => job.id === selected))
+      setSelected(null);
+  }, [filtered, selected]);
   async function act(id: string, value?: string) {
     if (working.current) return false;
     working.current = true;
@@ -229,12 +243,12 @@ function Scheduler({
       .map(([key, value]) => [`--mu-${key}`, value]),
   ) as CSSProperties;
   const summaryTabs = [
-    ["all", t("全部", "All")],
-    ["active", t("待执行", "Scheduled")],
-    ["running", t("执行中", "Running")],
-    ["paused", t("暂停", "Paused")],
-    ["error", t("需处理", "Attention")],
-    ["completed", t("已完成", "Completed")],
+    ["all", t("All", "全部")],
+    ["active", t("Scheduled", "待执行")],
+    ["running", t("Running", "执行中")],
+    ["paused", t("Paused", "暂停")],
+    ["error", t("Attention", "需处理")],
+    ["completed", t("Completed", "已完成")],
   ];
   return (
     <UiProvider
@@ -247,17 +261,16 @@ function Scheduler({
       portalContainer={overlayRoot}
       className="scheduler-scope"
     >
-      <SettingsPage
+      <ManagementWorkspace
         className="scheduler-page"
-        variant="collection"
-        title={t("定时任务", "Scheduled tasks")}
+        title={t("Scheduled tasks", "定时任务")}
         actions={
           <>
-            <Tooltip content={t("刷新", "Refresh")}>
+            <Tooltip content={t("Refresh", "刷新")}>
               <IconButton
                 size="icon"
                 variant="quiet"
-                aria-label={t("刷新", "Refresh")}
+                aria-label={t("Refresh", "刷新")}
                 disabled={busy}
                 onClick={() => void act("refresh")}
               >
@@ -266,33 +279,34 @@ function Scheduler({
             </Tooltip>
             <Button
               size="small"
-              variant="primary"
+              variant="outline"
+              disabled={busy || !data?.canCreate}
               onClick={() => {
                 setError("");
                 setEditor("new");
               }}
             >
               <Plus size={15} />
-              {t("新建任务", "New task")}
+              {t("New task", "新建任务")}
             </Button>
           </>
         }
       >
         <CollectionWorkspace
-          label={t("任务列表", "Task list")}
+          label={t("Task list", "任务列表")}
           toolbar={
             <CollectionToolbar
               layout="inline"
               className="scheduler-toolbar"
               search={
                 <Input
-                  label={t("搜索任务", "Search tasks")}
+                  label={t("Search tasks", "搜索任务")}
                   hideLabel
                   value={query}
                   onChange={setQuery}
                   placeholder={t(
-                    "搜索名称或任务内容",
                     "Search title or prompt",
+                    "搜索名称或任务内容",
                   )}
                   leftIcon={<Search size={15} />}
                 />
@@ -301,14 +315,14 @@ function Scheduler({
                 <Combobox
                   size="small"
                   className="scheduler-scope-filter"
-                  label={t("归属项目", "Project")}
+                  label={t("Project", "归属项目")}
                   value={projectFilter}
                   onValueChange={setProjectFilter}
                   options={[
-                    { value: "all", label: t("全部项目", "All projects") },
+                    { value: "all", label: t("All projects", "全部项目") },
                     {
                       value: "independent",
-                      label: t("未归属项目", "No project"),
+                      label: t("No project", "未归属项目"),
                     },
                     ...(data?.projects ?? []).map((item) => ({
                       value: item.id,
@@ -327,15 +341,15 @@ function Scheduler({
             variant="quiet"
             className="scheduler-task-tabs"
           >
-            <TabsList aria-label={t("任务状态", "Task status")}>
+            <TabsList aria-label={t("Task status", "任务状态")}>
               {summaryTabs.map(([key, label]) => (
                 <TabsTrigger
                   key={key}
                   value={key!}
                   count={
                     key === "all"
-                      ? jobs.length
-                      : jobs.filter((job) =>
+                      ? projectJobs.length
+                      : projectJobs.filter((job) =>
                           key === "running"
                             ? ["running", "dispatching"].includes(status(job))
                             : status(job) === key,
@@ -346,127 +360,160 @@ function Scheduler({
                 </TabsTrigger>
               ))}
             </TabsList>
-            {(error || loadError) && (
+            {error && (
               <div className="scheduler-error" role="alert">
                 <AlertCircle size={17} />
-                {error || loadError}
+                {error}
               </div>
             )}
             <TabsContent value={filter}>
-              <div className={`scheduler-body${detail ? " has-detail" : ""}`}>
-                <section
-                  className="scheduler-cards"
-                  aria-label={t("任务列表", "Task list")}
-                >
-                  {!data ? (
-                    <CollectionState title={t("正在加载…", "Loading…")} busy />
-                  ) : !filtered.length ? (
-                    <CollectionState
-                      title={
-                        jobs.length
-                          ? t("没有匹配的任务", "No matching tasks")
-                          : t("暂无定时任务", "No scheduled tasks")
-                      }
-                      action={
-                        !jobs.length ? (
+              <CollectionDetailLayout
+                list={
+                  <section
+                    className="scheduler-cards"
+                    aria-label={t("Task list", "任务列表")}
+                  >
+                    {loadError ? (
+                      <CollectionState
+                        fill
+                        icon={<AlertCircle />}
+                        title={t("Unable to load tasks", "无法加载任务")}
+                        error
+                        action={
                           <Button
                             size="small"
                             variant="outline"
-                            onClick={() => setEditor("new")}
+                            disabled={busy}
+                            onClick={() => void act("refresh")}
                           >
-                            <Plus size={16} />
-                            {t("创建第一个任务", "Create your first task")}
+                            {t("Try again", "重试")}
                           </Button>
-                        ) : (
-                          <Button
-                            size="small"
-                            variant="quiet"
-                            onClick={() => {
-                              setFilter("all");
-                              setProjectFilter("all");
-                              setQuery("");
-                            }}
-                          >
-                            {t("清除筛选", "Clear filters")}
-                          </Button>
-                        )
-                      }
-                    />
-                  ) : (
-                    filtered.map((job) => (
-                      <Card
-                        key={job.id}
-                        className={`scheduler-card${selected === job.id ? " selected" : ""}`}
-                      >
-                        <Button
-                          variant="quiet"
-                          type="button"
-                          className="scheduler-card-main"
-                          aria-pressed={selected === job.id}
-                          aria-label={t(
-                            `查看任务：${job.title}`,
-                            `View task: ${job.title}`,
-                          )}
-                          onClick={() => setSelected(job.id)}
+                        }
+                      />
+                    ) : !data ? (
+                      <CollectionState
+                        fill
+                        icon={<Clock />}
+                        title={t("Loading…", "正在加载…")}
+                        busy
+                      />
+                    ) : !filtered.length ? (
+                      <CollectionState
+                        fill
+                        icon={jobs.length ? <Search /> : <Clock />}
+                        title={
+                          jobs.length
+                            ? t("No matching tasks", "没有匹配的任务")
+                            : t("No scheduled tasks", "暂无定时任务")
+                        }
+                        action={
+                          !jobs.length ? (
+                            <Button
+                              size="small"
+                              variant="outline"
+                              disabled={busy || !data.canCreate}
+                              onClick={() => setEditor("new")}
+                            >
+                              <Plus size={16} />
+                              {t("New task", "新建任务")}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="small"
+                              variant="quiet"
+                              onClick={() => {
+                                setFilter("all");
+                                setProjectFilter("all");
+                                setQuery("");
+                              }}
+                            >
+                              {t("Clear filters", "清除筛选")}
+                            </Button>
+                          )
+                        }
+                      />
+                    ) : (
+                      filtered.map((job) => (
+                        <Card
+                          key={job.id}
+                          className={`scheduler-card${selected === job.id ? " selected" : ""}`}
                         >
-                          <div className="scheduler-card-top">
-                            <h2>{job.title}</h2>
-                            <span className={`scheduler-status ${status(job)}`}>
-                              {labels[status(job)]}
-                            </span>
-                          </div>
-                          <p>{job.prompt}</p>
-                          <div className="scheduler-card-time">
-                            <Clock size={14} />
-                            <span>
-                              {["completed", "error"].includes(status(job))
-                                ? t("计划时间", "Scheduled")
-                                : ["running", "dispatching"].includes(
-                                      job.status,
-                                    )
-                                  ? t("本次执行", "Current run")
-                                  : job.status === "paused"
-                                    ? t("暂停前计划", "Paused schedule")
-                                    : t("下次执行", "Next run")}{" "}
-                              · {date(job.nextAt)}
-                            </span>
-                          </div>
-                          <small>
-                            <Repeat size={13} />
-                            {cadence(job)}
-                          </small>
-                        </Button>
-                      </Card>
-                    ))
-                  )}
-                </section>
-                {detail && (
-                  <ScheduleDetails
-                    key={detail.id}
-                    job={detail}
-                    projects={data?.projects ?? []}
-                    zh={zh}
-                    locale={snapshot?.locale ?? "zh-CN"}
-                    busy={busy}
-                    status={status(detail)}
-                    label={labels[status(detail)]!}
-                    date={date}
-                    cadence={cadence}
-                    act={act}
-                    close={() => setSelected(null)}
-                    edit={() => {
-                      setError("");
-                      setEditor(detail);
-                    }}
-                    remove={() => setRemove(detail)}
-                    onError={setError}
-                  />
-                )}
-              </div>
+                          <Button
+                            variant="quiet"
+                            type="button"
+                            className="scheduler-card-main"
+                            aria-pressed={selected === job.id}
+                            aria-label={t(
+                              `View task: ${job.title}`,
+                              `查看任务：${job.title}`,
+                            )}
+                            onClick={() => setSelected(job.id)}
+                          >
+                            <div className="scheduler-card-top">
+                              <h2>{job.title}</h2>
+                              <span
+                                className={`scheduler-status ${status(job)}`}
+                              >
+                                {labels[status(job)]}
+                              </span>
+                            </div>
+                            <p>{job.prompt}</p>
+                            <div className="scheduler-card-meta">
+                              <div className="scheduler-card-time">
+                                <Clock size={14} />
+                                <span>
+                                  {["completed", "error"].includes(status(job))
+                                    ? t("Scheduled", "计划时间")
+                                    : ["running", "dispatching"].includes(
+                                          job.status,
+                                        )
+                                      ? t("Current run", "本次执行")
+                                      : job.status === "paused"
+                                        ? t("Paused schedule", "暂停前计划")
+                                        : t("Next run", "下次执行")}{" "}
+                                  · {date(job.nextAt)}
+                                </span>
+                              </div>
+                              <span className="scheduler-card-cadence">
+                                <Repeat size={13} />
+                                {cadence(job)}
+                              </span>
+                            </div>
+                          </Button>
+                        </Card>
+                      ))
+                    )}
+                  </section>
+                }
+                detail={
+                  detail && (
+                    <ScheduleDetails
+                      key={detail.id}
+                      job={detail}
+                      projects={data?.projects ?? []}
+                      zh={zh}
+                      locale={snapshot?.locale ?? "zh-CN"}
+                      busy={busy}
+                      status={status(detail)}
+                      label={labels[status(detail)]!}
+                      date={date}
+                      cadence={cadence}
+                      act={act}
+                      close={() => setSelected(null)}
+                      edit={() => {
+                        setError("");
+                        setEditor(detail);
+                      }}
+                      remove={() => setRemove(detail)}
+                      onError={setError}
+                    />
+                  )
+                }
+              />
             </TabsContent>
           </Tabs>
         </CollectionWorkspace>
-      </SettingsPage>
+      </ManagementWorkspace>
       {editor && (
         <ScheduleEditor
           key={editor === "new" ? "new" : editor.id}
@@ -492,15 +539,15 @@ function Scheduler({
         onOpenChange={(open) => {
           if (!open) setRemove(null);
         }}
-        title={t("移除定时任务", "Remove scheduled task")}
+        title={t("Remove scheduled task", "移除定时任务")}
         description={t(
-          "仅移除计划，不删除执行对话，也不会中止正在运行的任务。",
           "Removes the plan only; keeps the conversation and does not cancel an active run.",
+          "仅移除计划，不删除执行对话，也不会中止正在运行的任务。",
         )}
         footer={
           <>
             <Button variant="quiet" onClick={() => setRemove(null)}>
-              {t("取消", "Cancel")}
+              {t("Cancel", "取消")}
             </Button>
             <Button
               variant="primary"
@@ -515,7 +562,7 @@ function Scheduler({
                   });
               }}
             >
-              {t("确认移除", "Remove")}
+              {t("Remove", "确认移除")}
             </Button>
           </>
         }
@@ -558,7 +605,7 @@ function ScheduleDetails({
   remove(): void;
   onError(message: string): void;
 }) {
-  const t = (cn: string, en: string) => (zh ? cn : en);
+  const t = (en: string, cn: string) => (zh ? cn : en);
   const [allHistory, setAllHistory] = useState(false);
   const [detailTab, setDetailTab] = useState("info");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -593,16 +640,28 @@ function ScheduleDetails({
   return (
     <section
       className="scheduler-detail"
-      aria-label={t("任务详情", "Task details")}
+      aria-label={t("Task details", "任务详情")}
     >
       <header>
-        <h2>{job.title}</h2>
-        <span className={`scheduler-status ${status}`}>{label}</span>
-        <Tooltip content={t("关闭详情", "Close details")}>
+        <Tooltip content={t("Back to tasks", "返回任务列表")}>
           <IconButton
             variant="quiet"
             size="icon"
-            aria-label={t("关闭详情", "Close details")}
+            className="mu-collection-detail-back"
+            aria-label={t("Back to tasks", "返回任务列表")}
+            onClick={close}
+          >
+            <ArrowLeft size={15} />
+          </IconButton>
+        </Tooltip>
+        <h2>{job.title}</h2>
+        <span className={`scheduler-status ${status}`}>{label}</span>
+        <Tooltip content={t("Close details", "关闭详情")}>
+          <IconButton
+            variant="quiet"
+            size="icon"
+            className="mu-collection-detail-close"
+            aria-label={t("Close details", "关闭详情")}
             onClick={close}
           >
             <X size={16} />
@@ -613,12 +672,12 @@ function ScheduleDetails({
         <small>
           {(job.status === "completed" && !job.intervalMs && !job.recurrence) ||
           job.status === "error"
-            ? t("计划时间", "Scheduled time")
+            ? t("Scheduled time", "计划时间")
             : job.status === "paused"
-              ? t("计划已暂停", "Schedule paused")
+              ? t("Schedule paused", "计划已暂停")
               : ["running", "dispatching"].includes(job.status)
-                ? t("本次执行", "Current run")
-                : t("下次执行", "Next run")}
+                ? t("Current run", "本次执行")
+                : t("Next run", "下次执行")}
         </small>
         <strong>{date(job.nextAt)}</strong>
         <span>
@@ -630,12 +689,12 @@ function ScheduleDetails({
         {editable(job) && (
           <Button
             size="small"
-            variant="primary"
+            variant="outline"
             disabled={busy}
             onClick={() => void act("runNow", job.id)}
           >
             <Play size={13} />
-            {t("立即执行", "Run now")}
+            {t("Run now", "立即执行")}
           </Button>
         )}
         {["active", "running"].includes(job.status) && !job.uncertain && (
@@ -646,7 +705,7 @@ function ScheduleDetails({
             onClick={() => void act("pause", job.id)}
           >
             <Pause size={13} />
-            {t("暂停计划", "Pause schedule")}
+            {t("Pause schedule", "暂停计划")}
           </Button>
         )}
         {job.status === "paused" && editable(job) && (
@@ -657,27 +716,28 @@ function ScheduleDetails({
             onClick={() => void act("resume", job.id)}
           >
             <Play size={13} />
-            {t("恢复计划", "Resume schedule")}
+            {t("Resume schedule", "恢复计划")}
           </Button>
         )}
         <Tooltip
-          content={t("任务管理", "Task management")}
+          content={t("Task management", "任务管理")}
           open={menuOpen ? false : undefined}
         >
           <span className="scheduler-menu-wrap">
             <Menu
               className="scheduler-menu"
+              size="compact"
               onOpenChange={setMenuOpen}
-              label={t("任务管理", "Task management")}
+              label={t("Task management", "任务管理")}
               items={[
                 {
-                  label: t("编辑任务", "Edit task"),
+                  label: t("Edit task", "编辑任务"),
                   icon: Pencil,
                   disabled: busy || !editable(job),
                   onSelect: edit,
                 },
                 {
-                  label: t("移除任务", "Remove task"),
+                  label: t("Remove task", "移除任务"),
                   icon: Trash2,
                   danger: true,
                   separatorBefore: true,
@@ -702,7 +762,7 @@ function ScheduleDetails({
           disabled={busy}
           onClick={() => void act("recover", job.id)}
         >
-          {t("已核对结果，恢复计划", "Reviewed outcome, recover")}
+          {t("Reviewed outcome, recover", "已核对结果，恢复计划")}
         </Button>
       )}
       <Tabs
@@ -712,26 +772,26 @@ function ScheduleDetails({
         variant="underline"
         className="scheduler-detail-tabs"
       >
-        <TabsList aria-label={t("任务详情分类", "Task detail sections")}>
+        <TabsList aria-label={t("Task detail sections", "任务详情分类")}>
           <TabsTrigger value="info">
-            {t("任务信息", "Task information")}
+            {t("Task information", "任务信息")}
           </TabsTrigger>
           <TabsTrigger value="settings">
-            {t("执行配置", "Execution settings")}
+            {t("Execution settings", "执行配置")}
           </TabsTrigger>
           <TabsTrigger value="history" count={records.length}>
-            {t("执行记录", "Run history")}
+            {t("Run history", "执行记录")}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="info">
           {" "}
           <section className="scheduler-detail-section">
-            <h3>{t("任务内容", "Prompt")}</h3>
+            <h3>{t("Prompt", "任务内容")}</h3>
             {job.prompt.length > 220 ? (
               <details className="scheduler-prompt-disclosure">
                 <summary>
                   {job.prompt.slice(0, 100)}…{" "}
-                  <span>{t("展开全文", "Read more")}</span>
+                  <span>{t("Read more", "展开全文")}</span>
                 </summary>
                 <p className="scheduler-prompt">{job.prompt}</p>
               </details>
@@ -744,25 +804,25 @@ function ScheduleDetails({
           {" "}
           <section className="scheduler-detail-section">
             <dl>
-              <dt>{t("归属项目", "Project")}</dt>
+              <dt>{t("Project", "归属项目")}</dt>
               <dd>
                 {job.target.projectId === "independent"
-                  ? t("不在项目中工作", "Work without a project")
+                  ? t("Work without a project", "不在项目中工作")
                   : (projects.find((item) => item.id === job.target.projectId)
-                      ?.name ?? t("项目不可用", "Project unavailable"))}
+                      ?.name ?? t("Project unavailable", "项目不可用"))}
               </dd>
-              <dt>{t("模型", "Model")}</dt>
+              <dt>{t("Model", "模型")}</dt>
               <dd>
                 {job.target.selection.model}
                 <span className="scheduler-effort">
-                  {t("思考", "Reasoning")} · {effort}
+                  {t("Reasoning", "思考")} · {effort}
                 </span>
               </dd>
-              <dt>{t("对话方式", "Conversation")}</dt>
+              <dt>{t("Conversation", "对话方式")}</dt>
               <dd>
                 {job.newConversationEachRun
-                  ? t("每次新建对话", "New conversation each run")
-                  : t("复用任务对话", "Reuse task conversation")}
+                  ? t("New conversation each run", "每次新建对话")
+                  : t("Reuse task conversation", "复用任务对话")}
               </dd>
             </dl>
           </section>
@@ -771,7 +831,10 @@ function ScheduleDetails({
           {" "}
           <section className="scheduler-detail-section">
             {!records.length ? (
-              <p className="scheduler-muted">{t("尚未执行", "No runs yet")}</p>
+              <CollectionState
+                icon={<Clock />}
+                title={t("No runs yet", "尚未执行")}
+              />
             ) : (
               <ol className="scheduler-history">
                 {(allHistory ? records : records.slice(0, 3)).map(
@@ -789,12 +852,12 @@ function ScheduleDetails({
                     const outcome =
                       (
                         {
-                          started: t("执行中", "Running"),
-                          completed: t("已完成", "Completed"),
-                          failed: t("执行失败", "Failed"),
-                          "dispatch failed": t("启动失败", "Dispatch failed"),
-                          cancelled: t("已取消", "Cancelled"),
-                          interrupted: t("已中断", "Interrupted"),
+                          started: t("Running", "执行中"),
+                          completed: t("Completed", "已完成"),
+                          failed: t("Failed", "执行失败"),
+                          "dispatch failed": t("Dispatch failed", "启动失败"),
+                          cancelled: t("Cancelled", "已取消"),
+                          interrupted: t("Interrupted", "已中断"),
                         } as Record<string, string>
                       )[record.outcome] ?? record.outcome;
                     return (
@@ -816,8 +879,8 @@ function ScheduleDetails({
                               {record.sessionId && (
                                 <Tooltip
                                   content={t(
-                                    "打开执行对话",
                                     "Open run conversation",
+                                    "打开执行对话",
                                   )}
                                 >
                                   <IconButton
@@ -825,8 +888,8 @@ function ScheduleDetails({
                                     variant="quiet"
                                     className="scheduler-history-chat"
                                     aria-label={t(
-                                      "打开执行对话",
                                       "Open run conversation",
+                                      "打开执行对话",
                                     )}
                                     onClick={(event) => {
                                       event.preventDefault();
@@ -846,16 +909,16 @@ function ScheduleDetails({
                             />
                             <small>
                               {record.durationMs !== undefined
-                                ? `${t("耗时", "Duration")} ${(record.durationMs / 1000).toFixed(1)}${t("秒", "s")}`
-                                : t("详情", "Details")}
+                                ? `${t("Duration", "耗时")} ${(record.durationMs / 1000).toFixed(1)}${t("s", "秒")}`
+                                : t("Details", "详情")}
                             </small>
                           </summary>
                           <div className="scheduler-history-detail">
                             <time>
                               {record.startedAt !== undefined ||
                               record.outcome === "started"
-                                ? t("开始", "Started")
-                                : t("记录时间", "Recorded")}{" "}
+                                ? t("Started", "开始")
+                                : t("Recorded", "记录时间")}{" "}
                               ·{" "}
                               {new Date(
                                 record.startedAt ?? record.at,
@@ -863,7 +926,7 @@ function ScheduleDetails({
                             </time>
                             {record.finishedAt !== undefined && (
                               <time>
-                                {t("结束", "Finished")} ·{" "}
+                                {t("Finished", "结束")} ·{" "}
                                 {new Date(record.finishedAt).toLocaleString(
                                   locale,
                                   { hour12: false },
@@ -886,10 +949,10 @@ function ScheduleDetails({
                 onClick={() => setAllHistory(!allHistory)}
               >
                 {allHistory
-                  ? t("收起记录", "Show less")
+                  ? t("Show less", "收起记录")
                   : t(
-                      `查看全部 ${records.length} 次执行`,
                       `View all ${records.length} runs`,
+                      `查看全部 ${records.length} 次执行`,
                     )}
               </Button>
             )}
@@ -917,7 +980,7 @@ function ScheduleEditor({
   close(): void;
   save(value: unknown): Promise<void>;
 }) {
-  const t = (cn: string, en: string) => (zh ? cn : en);
+  const t = (en: string, cn: string) => (zh ? cn : en);
   const [title, setTitle] = useState(job?.title ?? ""),
     [prompt, setPrompt] = useState(job?.prompt ?? ""),
     [at, setAt] = useState(
@@ -996,15 +1059,16 @@ function ScheduleEditor({
       }}
       title={
         job
-          ? t("编辑任务", "Edit task")
-          : t("新建定时任务", "New scheduled task")
+          ? t("Edit task", "编辑任务")
+          : t("New scheduled task", "新建定时任务")
       }
       className="scheduler-editor"
-      size="compact"
+      size="form"
+      icon={<Clock size={16} />}
       footer={
         <>
           <Button variant="quiet" disabled={busy} onClick={close}>
-            {t("取消", "Cancel")}
+            {t("Cancel", "取消")}
           </Button>
           <Button
             variant="primary"
@@ -1020,7 +1084,7 @@ function ScheduleEditor({
                 (!Number.isFinite(timestamp) || timestamp <= Date.now())
               ) {
                 setValidation(
-                  t("请选择未来的执行时间。", "Choose a future time."),
+                  t("Choose a future time.", "请选择未来的执行时间。"),
                 );
                 return;
               }
@@ -1032,8 +1096,8 @@ function ScheduleEditor({
               ) {
                 setValidation(
                   t(
-                    "重复间隔须为 1 分钟至 365 天。",
                     "Interval must be 1 minute to 365 days.",
+                    "重复间隔须为 1 分钟至 365 天。",
                   ),
                 );
                 return;
@@ -1048,8 +1112,8 @@ function ScheduleEditor({
               ) {
                 setValidation(
                   t(
-                    "请选择时间及至少一个星期。",
                     "Choose a time and at least one weekday.",
+                    "请选择时间及至少一个星期。",
                   ),
                 );
                 return;
@@ -1090,233 +1154,254 @@ function ScheduleEditor({
               });
             }}
           >
-            {t("保存任务", "Save task")}
+            {t("Save task", "保存任务")}
           </Button>
         </>
       }
     >
       <div className="scheduler-form">
-        <Input
-          label={t("任务名称", "Task name")}
-          value={title}
-          onChange={setTitle}
-          maxLength={200}
-        />
-        <Textarea
-          label={t("任务内容", "Prompt")}
-          value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
-          maxLength={100000}
-          rows={4}
-        />
-        <Combobox
-          size="small"
-          label={t("归属项目", "Project")}
-          value={projectId}
-          onValueChange={setProjectId}
-          options={[
-            {
-              value: "independent",
-              label: t("不在项目中工作", "Work without a project"),
-            },
-            ...(data?.projects ?? []).map((item) => ({
-              value: item.id,
-              label: item.name,
-            })),
-          ]}
-        />
-        <Tooltip
-          content={
-            newConversationEachRun
-              ? t(
-                  "每次从新上下文执行；不指定项目时也创建新目录。",
-                  "Fresh context each run; a new directory too when no project is selected.",
-                )
-              : t(
-                  "首次创建任务专属对话，后续复用其历史与目录。",
-                  "Creates a dedicated conversation on the first run and reuses it afterwards.",
-                )
-          }
-        >
-          <div>
-            <Switch
-              label={t("每次启用新对话", "Start a new conversation each time")}
-              checked={newConversationEachRun}
-              onCheckedChange={setNewConversationEachRun}
-              showLabel
+        <DialogSection title={t("Task", "任务")}>
+          <div className="scheduler-form-fields">
+            <Input
+              label={t("Task name", "任务名称")}
+              value={title}
+              onChange={setTitle}
+              maxLength={200}
+            />
+            <Textarea
+              label={t("Prompt", "任务内容")}
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
+              maxLength={100000}
+              rows={3}
             />
           </div>
-        </Tooltip>
-        <Combobox
-          size="small"
-          label={t("执行模型", "Model")}
-          value={modelIndex}
-          onValueChange={setModelIndex}
-          options={choices.map((item, index) => ({
-            value: String(index),
-            label: item.name,
-          }))}
-        />
-        <Combobox
-          size="small"
-          label={t("思考强度", "Reasoning effort")}
-          value={reasoningEffort}
-          onValueChange={(value) =>
-            setReasoningEffort(value as typeof reasoningEffort)
-          }
-          options={efforts.map((value) => ({
-            value,
-            label: zh
-              ? ((
+        </DialogSection>
+        <DialogSection title={t("Execution", "执行配置")}>
+          <div className="scheduler-form-fields">
+            <DialogFormGrid>
+              <Combobox
+                size="small"
+                label={t("Project", "归属项目")}
+                value={projectId}
+                onValueChange={setProjectId}
+                options={[
                   {
-                    none: "无",
-                    minimal: "最小",
-                    low: "低",
-                    medium: "中",
-                    high: "高",
-                    xhigh: "极高",
-                  } as Record<string, string>
-                )[value] ?? value)
-              : value,
-          }))}
-        />
-        <Tooltip
-          content={t(
-            "保存后立即启动一次；周期任务后续按所选日程执行。",
-            "Runs once after saving; repeating tasks continue at the selected interval.",
-          )}
-        >
-          <div>
-            <Switch
-              label={t("立即执行", "Run immediately")}
-              checked={immediate}
-              onCheckedChange={setImmediate}
-              showLabel
-            />
-          </div>
-        </Tooltip>
-        {!immediate && !calendar && (
-          <Input
-            label={t("首次执行时间", "First run")}
-            type="datetime-local"
-            value={at}
-            onChange={setAt}
-          />
-        )}
-        <div className="scheduler-recurrence">
-          <Combobox
-            size="small"
-            label={t("重复", "Repeat")}
-            value={repeatMode}
-            onValueChange={setRepeatMode}
-            options={[
-              ["once", t("不重复", "Once")],
-              ["interval", t("间隔", "Interval")],
-              ["daily", t("每天", "Daily")],
-              ["weekdays", t("工作日", "Weekdays")],
-              ["weekly", t("每周", "Weekly")],
-              ["custom", t("自定义", "Custom")],
-            ].map(([value, label]) => ({ value: value!, label: label! }))}
-          />
-          {repeatMode === "interval" && (
-            <Input
-              label={t("重复间隔", "Interval")}
-              type="number"
-              min={1}
-              max={525600}
-              value={minutes}
-              onChange={setMinutes}
-              unit={t("分钟", "minutes")}
-            />
-          )}
-          {calendar && (
-            <Input
-              label={t("时间", "Time")}
-              type="time"
-              value={time}
-              onChange={setTime}
-              hint={timezone}
-            />
-          )}
-          {repeatMode === "custom" && !advanced && (
-            <div className="scheduler-custom-period">
-              <Input
-                label={t("每隔", "Every")}
-                type="number"
-                min={1}
-                max={365}
-                value={every}
-                onChange={setEvery}
+                    value: "independent",
+                    label: t("Work without a project", "不在项目中工作"),
+                  },
+                  ...(data?.projects ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
               />
               <Combobox
                 size="small"
-                label={t("单位", "Unit")}
-                value={unit}
-                onValueChange={(value) => setUnit(value as typeof unit)}
-                options={[
-                  { value: "day", label: t("天", "Days") },
-                  { value: "week", label: t("周", "Weeks") },
-                  { value: "month", label: t("月", "Months") },
-                ]}
+                label={t("Model", "执行模型")}
+                value={modelIndex}
+                onValueChange={setModelIndex}
+                options={choices.map((item, index) => ({
+                  value: String(index),
+                  label: item.name,
+                }))}
               />
-            </div>
-          )}
-          {(repeatMode === "weekly" ||
-            (repeatMode === "custom" && unit === "week" && !advanced)) && (
-            <div
-              className="scheduler-weekdays"
-              role="group"
-              aria-label={t("执行星期", "Run weekdays")}
-            >
-              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-                <Button
-                  size="small"
-                  variant={days.includes(day) ? "secondary" : "quiet"}
-                  key={day}
-                  type="button"
-                  aria-pressed={days.includes(day)}
-                  onClick={() =>
-                    setDays((current) =>
-                      current.includes(day)
-                        ? current.filter((item) => item !== day)
-                        : [...current, day],
-                    )
-                  }
-                >
-                  {zh
-                    ? ["日", "一", "二", "三", "四", "五", "六"][day]
-                    : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][day]}
-                </Button>
-              ))}
-            </div>
-          )}
-          {repeatMode === "custom" && (
-            <>
-              <Switch
-                label={t("高级 RRULE", "Advanced RRULE")}
-                checked={advanced}
-                onCheckedChange={setAdvanced}
-                showLabel
+            </DialogFormGrid>
+            <DialogFormGrid>
+              <Combobox
+                size="small"
+                label={t("Reasoning effort", "思考强度")}
+                value={reasoningEffort}
+                onValueChange={(value) =>
+                  setReasoningEffort(value as typeof reasoningEffort)
+                }
+                options={efforts.map((value) => ({
+                  value,
+                  label: zh
+                    ? ((
+                        {
+                          none: "无",
+                          minimal: "最小",
+                          low: "低",
+                          medium: "中",
+                          high: "高",
+                          xhigh: "极高",
+                        } as Record<string, string>
+                      )[value] ?? value)
+                    : value,
+                }))}
               />
-              {advanced && (
-                <Input
-                  label="RRULE"
-                  value={rrule}
-                  onChange={setRrule}
-                  hint={t(
-                    "如 FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=9;BYMINUTE=0（高级规则优先于时间）",
-                    "Example: FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=9;BYMINUTE=0 (overrides time)",
-                  )}
-                />
+              <Tooltip
+                content={
+                  newConversationEachRun
+                    ? t(
+                        "Fresh context each run; a new directory too when no project is selected.",
+                        "每次从新上下文执行；不指定项目时也创建新目录。",
+                      )
+                    : t(
+                        "Creates a dedicated conversation on the first run and reuses it afterwards.",
+                        "首次创建任务专属对话，后续复用其历史与目录。",
+                      )
+                }
+              >
+                <div className="scheduler-conversation-mode">
+                  <Switch
+                    label={t(
+                      "Start a new conversation each time",
+                      "每次启用新对话",
+                    )}
+                    checked={newConversationEachRun}
+                    onCheckedChange={setNewConversationEachRun}
+                    showLabel
+                  />
+                </div>
+              </Tooltip>
+            </DialogFormGrid>
+          </div>
+        </DialogSection>
+        <DialogSection title={t("Schedule", "时间规则")}>
+          <div className="scheduler-form-fields">
+            <Tooltip
+              content={t(
+                "Runs once after saving; repeating tasks continue at the selected interval.",
+                "保存后立即启动一次；周期任务后续按所选日程执行。",
               )}
-            </>
-          )}
-        </div>
+            >
+              <div>
+                <Switch
+                  label={t("Run immediately", "立即执行")}
+                  checked={immediate}
+                  onCheckedChange={setImmediate}
+                  showLabel
+                />
+              </div>
+            </Tooltip>
+            <div className="scheduler-recurrence">
+              <DialogFormGrid>
+                {!immediate && !calendar && (
+                  <Input
+                    label={t("First run", "首次执行时间")}
+                    type="datetime-local"
+                    value={at}
+                    onChange={setAt}
+                  />
+                )}
+                <Combobox
+                  size="small"
+                  label={t("Repeat", "重复")}
+                  value={repeatMode}
+                  onValueChange={setRepeatMode}
+                  options={[
+                    ["once", t("Once", "不重复")],
+                    ["interval", t("Interval", "间隔")],
+                    ["daily", t("Daily", "每天")],
+                    ["weekdays", t("Weekdays", "工作日")],
+                    ["weekly", t("Weekly", "每周")],
+                    ["custom", t("Custom", "自定义")],
+                  ].map(([value, label]) => ({ value: value!, label: label! }))}
+                />
+                {repeatMode === "interval" && (
+                  <Input
+                    label={t("Interval", "重复间隔")}
+                    type="number"
+                    min={1}
+                    max={525600}
+                    value={minutes}
+                    onChange={setMinutes}
+                    unit={t("minutes", "分钟")}
+                  />
+                )}
+                {calendar && (
+                  <Input
+                    label={t("Time", "时间")}
+                    type="time"
+                    value={time}
+                    onChange={setTime}
+                    hint={timezone}
+                  />
+                )}
+              </DialogFormGrid>
+              {repeatMode === "custom" && !advanced && (
+                <div className="scheduler-custom-period">
+                  <Input
+                    label={t("Every", "每隔")}
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={every}
+                    onChange={setEvery}
+                  />
+                  <Combobox
+                    size="small"
+                    label={t("Unit", "单位")}
+                    value={unit}
+                    onValueChange={(value) => setUnit(value as typeof unit)}
+                    options={[
+                      { value: "day", label: t("Days", "天") },
+                      { value: "week", label: t("Weeks", "周") },
+                      { value: "month", label: t("Months", "月") },
+                    ]}
+                  />
+                </div>
+              )}
+              {(repeatMode === "weekly" ||
+                (repeatMode === "custom" && unit === "week" && !advanced)) && (
+                <div
+                  className="scheduler-weekdays"
+                  role="group"
+                  aria-label={t("Run weekdays", "执行星期")}
+                >
+                  {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+                    <Button
+                      size="small"
+                      variant={days.includes(day) ? "secondary" : "quiet"}
+                      key={day}
+                      type="button"
+                      aria-pressed={days.includes(day)}
+                      onClick={() =>
+                        setDays((current) =>
+                          current.includes(day)
+                            ? current.filter((item) => item !== day)
+                            : [...current, day],
+                        )
+                      }
+                    >
+                      {zh
+                        ? ["日", "一", "二", "三", "四", "五", "六"][day]
+                        : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][day]}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {repeatMode === "custom" && (
+                <>
+                  <Switch
+                    label={t("Advanced RRULE", "高级 RRULE")}
+                    checked={advanced}
+                    onCheckedChange={setAdvanced}
+                    showLabel
+                  />
+                  {advanced && (
+                    <Input
+                      label="RRULE"
+                      value={rrule}
+                      onChange={setRrule}
+                      hint={t(
+                        "Example: FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=9;BYMINUTE=0 (overrides time)",
+                        "如 FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=9;BYMINUTE=0（高级规则优先于时间）",
+                      )}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </DialogSection>
         {!choices.length && (
           <p className="scheduler-muted">
             {t(
-              "请先在设置中配置可用模型，无需提前创建对话。",
               "Configure an enabled model in Settings; no existing conversation is required.",
+              "请先在设置中配置可用模型，无需提前创建对话。",
             )}
           </p>
         )}

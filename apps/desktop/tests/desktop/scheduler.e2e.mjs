@@ -6,12 +6,15 @@ import { tmpdir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { createTestRenderer } from "./dev-renderer.mjs";
 
 const host = resolve(import.meta.dirname, "../..");
+process.chdir(host);
 const require = createRequire(join(host, "package.json"));
 const data = await mkdtemp(join(tmpdir(), "pal-builtin-scheduler-desktop-"));
 const artifacts = join(host, "artifacts/scheduler");
 await mkdir(artifacts, { recursive: true });
+const renderer = await createTestRenderer(data);
 const bundled = await prepareBundledPlugins([
   "pal.scheduler",
   "pal.default-agent",
@@ -51,7 +54,7 @@ try {
       PAL_DATA_DIR: data,
       PAL_PLUGINS_DIR: bundled,
       PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
-      ELECTRON_RENDERER_URL: "",
+      ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
     },
   });
   page = await app.firstWindow();
@@ -146,6 +149,29 @@ try {
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   await open();
+  const capture = async (name) => {
+    await page.mouse.move(60, 42);
+    await page.waitForTimeout(450);
+    await page.screenshot({
+      path: join(artifacts, name + ".png"),
+      animations: "disabled",
+    });
+  };
+  await expect(page.locator(".mu-collection-state-fill")).toBeVisible();
+  await capture("desktop-empty-light");
+  const baseline = await page.locator(".scheduler-page").evaluate((root) => {
+    const header = root
+      .querySelector(".mu-management-header h1")
+      .getBoundingClientRect();
+    const toolbar = root
+      .querySelector(".scheduler-toolbar")
+      .getBoundingClientRect();
+    return Math.abs(header.left - toolbar.left);
+  });
+  assert(
+    baseline <= 1,
+    "Header and collection share the public content baseline",
+  );
   assert.equal(
     await app.evaluate(
       ({ webContents }) =>
@@ -155,15 +181,44 @@ try {
     ),
     0,
   );
-  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "新建任务", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
   await page.getByLabel("任务名称", { exact: true }).fill("内置调度验收");
   await page
     .getByLabel("任务内容", { exact: true })
     .fill("Return a short completion message.");
-  await page.screenshot({
-    path: join(artifacts, "desktop-editor.png"),
-    animations: "disabled",
+  await capture("desktop-editor");
+  assert(
+    await page
+      .getByLabel("任务内容", { exact: true })
+      .evaluate((input) => input.clientHeight >= 60),
+    "Actual prompt editor remains multiline",
+  );
+  const formStyle = await page.getByRole("dialog").evaluate((dialog) => {
+    const button = dialog.querySelector(".mu-button-primary");
+    const probe = document.createElement("span");
+    probe.style.color = "var(--mu-accent)";
+    button.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      width: dialog.getBoundingClientRect().width,
+      accent,
+      button: getComputedStyle(button).backgroundColor,
+      font: getComputedStyle(button).fontFamily,
+      overflow: dialog.scrollWidth - dialog.clientWidth,
+    };
   });
+  assert.equal(
+    formStyle.button,
+    formStyle.accent,
+    "Actual dialog keeps the host accent",
+  );
+  assert.equal(formStyle.width, 600);
+  assert(formStyle.overflow <= 1);
   await page.getByRole("switch", { name: "立即执行", exact: true }).click();
   await page.getByRole("button", { name: "保存任务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -191,10 +246,10 @@ try {
   ).toBeVisible();
   await open();
   await page.getByRole("button", { name: "查看任务：内置调度验收" }).click();
-  await page.screenshot({
-    path: join(artifacts, "desktop-light.png"),
-    animations: "disabled",
-  });
+  await capture("desktop-light");
+  await expect(
+    page.getByRole("button", { name: "返回任务列表", exact: true }),
+  ).toBeHidden();
   const fonts = await page
     .locator(".scheduler-card h2")
     .evaluate((heading) => ({
@@ -214,10 +269,7 @@ try {
       }),
     )
     .toBe("1");
-  await page.screenshot({
-    path: join(artifacts, "desktop-menu.png"),
-    animations: "disabled",
-  });
+  await capture("desktop-menu");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem", { name: "编辑任务" })).toHaveCount(0);
   await page.evaluate(() =>
@@ -235,10 +287,14 @@ try {
     1,
     "A renderer reload retains the persisted built-in schedule",
   );
-  await page.screenshot({
-    path: join(artifacts, "desktop-dark.png"),
-    animations: "disabled",
-  });
+  await capture("desktop-dark");
+  await page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "新建任务", exact: true })
+    .click();
+  await capture("desktop-editor-dark");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "查看任务：内置调度验收" }).click();
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find((window) =>
@@ -247,6 +303,10 @@ try {
     window?.setSize(760, 820);
   });
   await page.waitForFunction(() => innerWidth <= 800);
+  await expect(page.locator(".scheduler-cards")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "返回任务列表", exact: true }),
+  ).toBeVisible();
   const overflow = await page.locator(".scheduler-page").evaluate((root) => {
     const bounds = root.getBoundingClientRect();
     return [
@@ -262,10 +322,29 @@ try {
     false,
     "Scheduler content fits the narrow desktop workspace",
   );
-  await page.screenshot({
-    path: join(artifacts, "desktop-dark-narrow.png"),
-    animations: "disabled",
-  });
+  await capture("desktop-dark-narrow");
+  await page.getByRole("button", { name: "返回任务列表", exact: true }).click();
+  await expect(page.locator(".scheduler-cards")).toBeVisible();
+  await capture("desktop-list-dark-narrow");
+  await page
+    .getByRole("textbox", { name: "搜索任务", exact: true })
+    .fill("no matching schedule");
+  await expect(page.locator(".mu-collection-state-fill")).toBeVisible();
+  await capture("desktop-filter-empty-dark");
+  await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+  await page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "新建任务", exact: true })
+    .click();
+  await capture("desktop-editor-dark-narrow");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() =>
+    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" })),
+  );
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
+  await open();
+  await capture("desktop-list-light-narrow");
   console.log(
     "PASS: bundled/default/granted scheduler, host DOM mount, actual task run through local model fixture, exact history navigation and persistence across reload.",
   );
@@ -277,6 +356,7 @@ try {
 } finally {
   await app?.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await app?.close().catch(() => {});
+  await renderer?.close();
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
   const checked = relative(resolve(tmpdir()), resolve(data));

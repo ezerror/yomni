@@ -7,6 +7,7 @@ import {
   Button,
   CollectionToolbar,
   Menu,
+  ManagementHeader,
   DialogNotice,
   Dialog,
   Input,
@@ -59,9 +60,11 @@ export function PluginSettingsPage({
   const zh = i18n.language.startsWith("zh");
   return (
     <UiProvider className="plugin-settings-view mu-settings-codex">
-      <header className="plugin-workbench-header">
-        <div className="plugin-workbench-navigation">
-          <h1>{zh ? "插件" : "Plugins"}</h1>
+      <ManagementHeader
+        title={zh ? "插件" : "Plugins"}
+        className="plugin-workbench-header"
+        contentClassName="plugin-workbench-navigation"
+        navigation={
           <Tabs
             variant="underline"
             value={page}
@@ -82,9 +85,11 @@ export function PluginSettingsPage({
               </TabsTrigger>
             </TabsList>
           </Tabs>
+        }
+        actions={
           <div className="plugin-workbench-actions" ref={setActionsHost} />
-        </div>
-      </header>
+        }
+      />
       {page === "installed" ? (
         <InstalledPluginsPage
           projectId={projectId}

@@ -123,12 +123,16 @@ export function CollectionTable<T>({
 
 export function CollectionState({
   title,
+  icon,
+  fill = false,
   description,
   action,
   busy = false,
   error = false,
 }: {
   title: string;
+  icon?: ReactNode;
+  fill?: boolean;
   description?: string;
   action?: ReactNode;
   busy?: boolean;
@@ -136,10 +140,11 @@ export function CollectionState({
 }) {
   return (
     <div
-      className="mu-collection-state"
+      className={cx("mu-collection-state", fill && "mu-collection-state-fill")}
       role={error ? "alert" : "status"}
       aria-busy={busy}
     >
+      {icon && <span className="mu-collection-state-icon" aria-hidden="true">{icon}</span>}
       <strong>{title}</strong>
       {description && <p>{description}</p>}
       {action}

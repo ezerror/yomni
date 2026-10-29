@@ -290,11 +290,11 @@
       }
     },
     {
-      "sha256": "69ecdfc360f67d7f298fb4b4579de5caee360564fe1176710ed83cb3a92c0817",
-      "generation": "77c6e6f9909781178e0de0750de0710b3d0083ae26a43e442ab84d0cb022cbc3",
+      "sha256": "e1f672bd7b17b0e3d33539c0ad5873ca1cc4cc48fc3c5e2c98b1e452e4900dfd",
+      "generation": "afaecd354baeea80066aac9c0801c896f872bdc7ead41ec4dfa0edfe4b97d868",
       "id": "pal.scheduler",
       "version": "0.1.0",
-      "package": "pal.scheduler-0.1.0-win32-x64-136-77c6e6f99097.pal.tgz",
+      "package": "pal.scheduler-0.1.0-win32-x64-136-afaecd354bae.pal.tgz",
       "packageName": "@anypal/plugin-scheduler",
       "platform": "win32",
       "arch": "x64",
@@ -303,7 +303,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/scheduler",
-        "commit": "dd137a1308338183d9b3b05f9063d417d94fa3f8",
+        "commit": "3a0e7695dcb6df07e36e64a5f7eb2e16def4b4c9",
         "dirty": true
       }
     },

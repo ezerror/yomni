@@ -261,7 +261,41 @@ try {
     "search and project filter must share a baseline",
   );
   await capture("workbench-empty-light");
-  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await expect(
+    page.locator(".mu-collection-state-fill .mu-collection-state-icon"),
+  ).toBeVisible();
+  const newTask = page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "新建任务", exact: true });
+  await newTask.focus();
+  await page.keyboard.press("Enter");
+  const saveStyle = await page
+    .getByRole("button", { name: "保存任务", exact: true })
+    .evaluate((button) => {
+      const style = getComputedStyle(button);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--mu-accent)";
+      button.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        color: style.backgroundColor,
+        accent,
+        radius: style.borderRadius,
+      };
+    });
+  assert.equal(
+    saveStyle.color,
+    saveStyle.accent,
+    "form primary action follows its scoped accent",
+  );
+  assert.equal(saveStyle.radius, "6px");
+  assert(
+    await page
+      .getByLabel("任务内容", { exact: true })
+      .evaluate((input) => input.clientHeight >= 60),
+    "prompt keeps a multiline editing area",
+  );
   await page.getByLabel("任务名称", { exact: true }).fill("每日项目回顾");
   await page
     .getByLabel("任务内容", { exact: true })
@@ -302,11 +336,27 @@ try {
   ).toBeEnabled();
   await checkLayout();
   await capture("workbench-light");
+  await page.getByRole("combobox", { name: "归属项目", exact: true }).click();
+  await page.getByRole("option", { name: "PAL", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /^全部/ })).toHaveAccessibleName(
+    "全部 0",
+  );
+  await expect(page.locator(".scheduler-detail")).toHaveCount(0);
+  await expect(page.getByText("没有匹配的任务", { exact: true })).toBeVisible();
+  await capture("workbench-filter-empty");
+  await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+  await page.getByRole("button", { name: "查看任务：每日项目回顾" }).click();
   await page.getByRole("button", { name: "任务管理", exact: true }).click();
   await expect(
     page.getByRole("menuitem", { name: "编辑任务", exact: true }),
   ).toBeVisible();
   await capture("workbench-menu-light");
+  assert.ok(
+    (await page
+      .locator(".mu-menu-compact")
+      .evaluate((node) => node.getBoundingClientRect().width)) < 184,
+    "short action menu uses the compact width",
+  );
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("menuitem", { name: "编辑任务", exact: true }),
@@ -314,6 +364,27 @@ try {
   await page.getByRole("button", { name: "新建任务", exact: true }).click();
   await page.getByRole("combobox", { name: "重复", exact: true }).click();
   await page.getByRole("option", { name: "每周", exact: true }).click();
+  const repeatBounds = await page
+    .getByRole("combobox", { name: "重复", exact: true })
+    .evaluate((input) => {
+      const rect = input.closest(".mu-choice-trigger").getBoundingClientRect();
+      return { y: rect.y, height: rect.height };
+    });
+  const timeBounds = await page
+    .getByLabel("时间", { exact: true })
+    .evaluate((input) => {
+      const rect = input.closest(".mu-input-shell").getBoundingClientRect();
+      return { y: rect.y, height: rect.height };
+    });
+  assert(
+    Math.abs(repeatBounds.y - timeBounds.y) <= 2,
+    "paired fields align even when time has a timezone hint: " +
+      JSON.stringify({ repeatBounds, timeBounds }),
+  );
+  assert(
+    Math.abs(repeatBounds.height - timeBounds.height) <= 1,
+    "paired form controls use the same compact height",
+  );
   const weekdays = page.getByRole("group", { name: "执行星期", exact: true });
   const monday = weekdays.getByRole("button", { name: "一", exact: true });
   const before = await monday.getAttribute("aria-pressed");
@@ -346,8 +417,23 @@ try {
   );
   await capture("workbench-dark");
   await page.setViewportSize({ width: 560, height: 820 });
+  await expect(page.locator(".scheduler-cards")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "返回任务列表", exact: true }),
+  ).toBeVisible();
   await checkLayout();
   await capture("workbench-narrow-dark");
+  await page.getByRole("button", { name: "返回任务列表", exact: true }).click();
+  await expect(page.locator(".scheduler-cards")).toBeVisible();
+  await capture("workbench-narrow-list-dark");
+  const taskRow = page.getByRole("button", { name: "查看任务：每日项目回顾" });
+  await taskRow.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "返回任务列表", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(taskRow).toBeFocused();
   await page.getByRole("button", { name: "新建任务", exact: true }).click();
   await page.getByRole("combobox", { name: "重复", exact: true }).click();
   await page.getByRole("option", { name: "每周", exact: true }).click();
@@ -386,6 +472,16 @@ try {
   ).toHaveCount(0);
   await checkLayout();
   await capture("workbench-narrow-en");
+  await page
+    .locator(".mu-management-header")
+    .getByRole("button", { name: "New task", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "New scheduled task", exact: true }),
+  ).toBeVisible();
+  await checkLayout();
+  await capture("workbench-form-narrow-en");
+  await page.keyboard.press("Escape");
   assert.deepEqual(errors, []);
   console.log(
     "PASS: host workbench, persisted schedule, execution, navigation, font inheritance, menus, weekly form, keyboard controls, themes, English locale and narrow layout.",
