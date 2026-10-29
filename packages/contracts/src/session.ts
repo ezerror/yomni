@@ -50,9 +50,22 @@ export interface AttachmentExtraction {
   readonly attachment: Attachment;
   readonly revision: string;
   readonly text: string;
-  readonly format: "text" | "pdf" | "docx";
+  readonly format:
+    | "text"
+    | "pdf"
+    | "docx"
+    | "doc"
+    | "pptx"
+    | "ppt"
+    | "xlsx"
+    | "xls"
+    | "xlsb"
+    | "xlsm"
+    | "ods"
+    | "audio";
   readonly truncated: boolean;
   readonly pages?: number;
+  readonly durationSeconds?: number;
   readonly warnings: readonly string[];
 }
 

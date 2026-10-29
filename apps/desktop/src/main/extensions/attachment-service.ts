@@ -13,22 +13,14 @@ import {
 } from "./attachment-text";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { readExactFile } from "../infrastructure/read-exact-file";
+import { detectAttachmentMime } from "./attachment-format";
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-const types: Record<string, string> = {
-  zip: "application/zip",
-  md: "text/markdown",
-  json: "application/json",
-  txt: "text/plain",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-  pdf: "application/pdf",
-  csv: "text/csv",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
+export type AttachmentExtractor = (
+  metadata: Attachment,
+  bytes: Buffer,
+  signal?: AbortSignal,
+) => Promise<AttachmentExtraction>;
 export interface MaterialScope {
   owner: string;
   projectId: string;
@@ -47,11 +39,18 @@ export class AttachmentService {
     files: readonly {
       name: string;
       bytes: Uint8Array;
+      mimeType?: string | undefined;
       previewText?: string | undefined;
     }[],
   ): Promise<Attachment[]> {
     return this.collectBatch(files, (file) =>
-      this.upload(file.name, file.bytes, file.previewText),
+      this.upload(
+        file.name,
+        file.bytes,
+        file.previewText,
+        undefined,
+        file.mimeType,
+      ),
     );
   }
 
@@ -160,6 +159,7 @@ export class AttachmentService {
     bytes: Uint8Array,
     previewText?: string,
     browserAnnotation?: BrowserAnnotationMetadata,
+    mimeType?: string,
   ): Promise<Attachment> {
     if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
       throw new Error("Invalid attachment filename");
@@ -171,9 +171,7 @@ export class AttachmentService {
       size: bytes.byteLength,
       ...(previewText ? { previewText: previewText.trim().slice(0, 120) } : {}),
       ...(browserAnnotation ? { browserAnnotation } : {}),
-      mimeType:
-        types[name.split(".").pop()!.toLowerCase()] ??
-        "application/octet-stream",
+      mimeType: await detectAttachmentMime(name, bytes, mimeType),
     };
     const directory = join(this.root, attachment.id);
     await mkdir(directory, { recursive: true });
@@ -216,6 +214,7 @@ export class AttachmentService {
         buffer,
         original.previewText,
         original.browserAnnotation,
+        original.mimeType,
       );
     } finally {
       await file.close();
@@ -238,6 +237,25 @@ export class AttachmentService {
       info.size > MAX_ATTACHMENT_BYTES
     )
       throw new Error("Attachment data changed");
+    // Older uploads lost their MIME hint and were saved as .bin. Recover their
+    // actual type on access without rewriting the user's stored filename.
+    if (metadata.mimeType === "application/octet-stream") {
+      const handle = await open(path, "r");
+      try {
+        const bytes = await readExactFile(
+          handle,
+          metadata.size,
+          "Attachment data changed",
+        );
+        return {
+          ...metadata,
+          mimeType: await detectAttachmentMime(metadata.name, bytes),
+          path,
+        };
+      } finally {
+        await handle.close();
+      }
+    }
     return { ...metadata, path };
   }
   async resolve(ids: readonly string[] = []): Promise<Attachment[]> {
@@ -276,6 +294,7 @@ export class AttachmentService {
   async extract(
     id: string,
     signal?: AbortSignal,
+    externalExtractor?: AttachmentExtractor,
   ): Promise<AttachmentExtraction> {
     signal?.throwIfAborted();
     const { path, ...metadata } = await this.get(id);
@@ -294,12 +313,29 @@ export class AttachmentService {
         "Attachment changed while extracting text",
       );
       const key = `${id}:${metadata.mimeType}:${attachmentTextRevision(bytes)}`;
-      let result = this.extracted.get(key);
+      let result = externalExtractor ? undefined : this.extracted.get(key);
       this.extracted.delete(key);
       signal?.throwIfAborted();
-      if (!result) result = await this.extractor(metadata, bytes, signal);
+      if (!result)
+        result = await (externalExtractor ?? this.extractor)(
+          metadata,
+          bytes,
+          signal,
+        );
       signal?.throwIfAborted();
-      this.extracted.set(key, result);
+      if (externalExtractor) {
+        const current = await readExactFile(
+          file,
+          metadata.size,
+          "Attachment data changed while parsing",
+        );
+        if (attachmentTextRevision(current) !== attachmentTextRevision(bytes))
+          throw new Error(
+            "Attachment changed while parsing; read the attachment again",
+          );
+      }
+      signal?.throwIfAborted();
+      if (!externalExtractor) this.extracted.set(key, result);
       while (this.extracted.size > 4)
         this.extracted.delete(this.extracted.keys().next().value!);
       return structuredClone({ ...result, attachment: metadata });
@@ -307,15 +343,20 @@ export class AttachmentService {
       await file.close();
     }
   }
-  async read(id: string, offset = 0, signal?: AbortSignal): Promise<unknown> {
+  async read(
+    id: string,
+    offset = 0,
+    signal?: AbortSignal,
+    externalExtractor?: AttachmentExtractor,
+  ): Promise<unknown> {
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw new Error("Invalid attachment text offset");
-    const item = await this.get(id);
+    const { path: _path, ...item } = await this.get(id);
     if (item.mimeType.startsWith("image/"))
       throw new Error(
         "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
       );
-    const result = await this.extract(id, signal);
+    const result = await this.extract(id, signal, externalExtractor);
     if (
       offset > 0 &&
       /[\uDC00-\uDFFF]/.test(result.text[offset] ?? "") &&
@@ -339,6 +380,9 @@ export class AttachmentService {
       format: result.format,
       truncated: result.truncated,
       ...(result.pages !== undefined ? { pages: result.pages } : {}),
+      ...(result.durationSeconds !== undefined
+        ? { durationSeconds: result.durationSeconds }
+        : {}),
       warnings: result.warnings,
     };
   }

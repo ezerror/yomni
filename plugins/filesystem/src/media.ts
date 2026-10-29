@@ -1,8 +1,8 @@
 import { open } from "./files";
-import { Worker } from "node:worker_threads";
-import { extname, join } from "@anypal/plugin-sdk/workspace-path";
+import { extname } from "@anypal/plugin-sdk/workspace-path";
 import type { ToolContext } from "@anypal/plugin-sdk";
 import { readOptions } from "./read-options";
+import { extractMedia } from "./media-extractor";
 
 export const mediaExtensions = new Set([
   "png",
@@ -65,39 +65,12 @@ export async function readMedia(
     await file.close();
   }
   context.signal.throwIfAborted();
-  const worker = new Worker(join(resourcePath, "dist/media.worker.cjs"), {
-    workerData: { resourcePath },
-    resourceLimits: { maxOldGenerationSizeMb: 256 },
-  });
-  const result = await new Promise<Record<string, any>>((resolve, reject) => {
-    let settled = false;
-    const finish = (error?: Error, value?: Record<string, any>) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      context.signal.removeEventListener("abort", abort);
-      void worker.terminate();
-      error ? reject(error) : resolve(value!);
-    };
-    const abort = () => finish(new Error("Media extraction aborted"));
-    const timer = setTimeout(
-      () => finish(new Error("Media extraction exceeded 30 seconds")),
-      30_000,
-    );
-    context.signal.addEventListener("abort", abort, { once: true });
-    worker.once("error", (error) => finish(error));
-    worker.once("exit", (code) => {
-      if (!settled) finish(new Error(`Media extractor exited (${code})`));
-    });
-    worker.once("message", (message) =>
-      finish(
-        message.error ? new Error(message.error) : undefined,
-        message.value,
-      ),
-    );
-    if (context.signal.aborted) abort();
-    else worker.postMessage({ bytes, extension: extensionOf(target) });
-  });
+  const result = await extractMedia(
+    bytes,
+    extensionOf(target),
+    context.signal,
+    resourcePath,
+  );
   if (result.type === "image") return { ...result, path: input.path, version };
   // A single Office paragraph can be larger than the response budget; keep it readable in pages.
   const lines = (result.text as string).split(/\r?\n/).flatMap((line) => {

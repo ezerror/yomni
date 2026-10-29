@@ -66,9 +66,13 @@ export async function extractAttachmentText(
     pages: number | undefined;
   const warnings: string[] = [];
   if (
-    ["text/plain", "text/markdown", "text/csv", "application/json"].includes(
-      metadata.mimeType,
-    )
+    [
+      "text/plain",
+      "text/markdown",
+      "text/csv",
+      "text/tab-separated-values",
+      "application/json",
+    ].includes(metadata.mimeType)
   ) {
     const encoding =
       bytes[0] === 0xff && bytes[1] === 0xfe
@@ -138,7 +142,9 @@ export async function extractAttachmentText(
     format = "docx";
   } else
     throw new Error(
-      "Attachment format has no text extractor; images require visual recognition",
+      metadata.mimeType.startsWith("image/")
+        ? "Images require visual recognition; inspect the image included in the message."
+        : "This attachment format cannot be read as text. Use PDF, Word, Excel, PowerPoint or a supported audio file.",
     );
   const truncated = text.length > MAX_EXTRACTED_CHARS;
   return {

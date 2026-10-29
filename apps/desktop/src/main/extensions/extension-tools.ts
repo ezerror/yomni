@@ -9,6 +9,7 @@ import type { ConversationService } from "../services/conversation-service";
 import type { PluginService } from "../plugins/plugin-service";
 import type { McpService } from "../mcp/mcp-service";
 import { AttachmentService } from "./attachment-service";
+import { AttachmentReader } from "./attachment-reader";
 import { SkillInstaller, type InstallSource } from "./skill-installer";
 import { parseMcpSource } from "./mcp-source";
 
@@ -115,7 +116,7 @@ export class ExtensionTools {
         id: "attachment_read",
         title: "读取对话附件",
         description:
-          "Read a user attachment by ID from the current conversation. Extracts text, PDF and DOCX; returns bounded text, source revision and a managed local path. Offsets are UTF-16 text units; use nextOffset to continue. Images require visual recognition and unsupported binary formats are rejected.",
+          "Read an attachment by ID from this conversation. Extracts text/PDF/DOCX and uses enabled document or speech providers for Word, Excel, PowerPoint and audio transcription. Returns bounded text, source revision, warnings and continuation offset (UTF-16 units). Read the content before claiming a file is unsupported. Audio transcription covers speech, not music or environmental sounds. Images are supplied visually. Missing readers or speech models report how to enable them.",
         requiredPermissions: ["pal.storage.read"],
         inputSchema: {
           type: "object",
@@ -127,13 +128,22 @@ export class ExtensionTools {
           },
         },
       },
+      // Provider consent and local speech inference can outlive the default
+      // 60-second tool budget. Individual parsers retain their shorter limits.
+      prepare: async (input, context) => {
+        await this.checkAttachment(
+          (input as { attachmentId: string }).attachmentId,
+          context,
+        );
+        return { input, preview: input, executionTimeoutMs: 300_000 };
+      },
       execute: async (input, context) => {
         const args = input as { attachmentId: string; offset?: number };
         await this.checkAttachment(args.attachmentId, context);
-        return this.attachments.read(
+        return new AttachmentReader(this.attachments, this.plugins).read(
           args.attachmentId,
+          context,
           args.offset,
-          context.signal,
         );
       },
     });

@@ -29,6 +29,7 @@ export * from "./web-preview";
 export * from "./terminal";
 export * from "./localization";
 export * from "./session";
+export * from "./attachment-content";
 export * from "./run-changes";
 export * from "./projects";
 export * from "./workspace-bindings";

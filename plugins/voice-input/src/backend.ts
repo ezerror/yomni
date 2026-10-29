@@ -162,6 +162,7 @@ export function runProcess(
 }
 
 export class SpeechBackend {
+  private decoderAvailable: boolean | undefined;
   private streams = new Map<
     string,
     {
@@ -204,6 +205,18 @@ export class SpeechBackend {
       return false;
     }
   }
+  async decoderReady(signal: AbortSignal): Promise<boolean> {
+    signal.throwIfAborted();
+    if (this.decoderAvailable !== undefined) return this.decoderAvailable;
+    try {
+      await runProcess(this.python, ["-c", "import av"], signal);
+      this.decoderAvailable = true;
+    } catch {
+      signal.throwIfAborted();
+      this.decoderAvailable = false;
+    }
+    return this.decoderAvailable;
+  }
   async install(
     python: string,
     signal: AbortSignal,
@@ -226,6 +239,8 @@ export class SpeechBackend {
         "--disable-pip-version-check",
         "sherpa-onnx==1.13.8",
         "numpy>=1.26,<3",
+        "--only-binary=av",
+        "av==16.1.0",
       ],
       signal,
     );
@@ -277,7 +292,12 @@ export class SpeechBackend {
       }
     }
     report({ stage: "verify" });
-    await runProcess(this.python, ["-c", "import sherpa_onnx, numpy"], signal);
+    await runProcess(
+      this.python,
+      ["-c", "import sherpa_onnx, numpy, av"],
+      signal,
+    );
+    this.decoderAvailable = true;
     signal.throwIfAborted();
     for (const model of new Set(models))
       await writeFile(
@@ -324,6 +344,9 @@ export class SpeechBackend {
   }
   close() {
     for (const id of this.streams.keys()) this.closeStream(id);
+  }
+  get hasActiveStreams(): boolean {
+    return this.streams.size > 0;
   }
   async preview(
     id: string,

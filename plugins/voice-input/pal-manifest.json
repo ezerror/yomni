@@ -7,11 +7,10 @@
     "pal.process.spawn",
     "pal.network.fetch",
     "pal.storage.read",
-    "pal.storage.write"
+    "pal.storage.write",
+    "pal.fs.read"
   ],
-  "extensions": [
-    "pal.conversation.composer"
-  ],
+  "extensions": ["pal.conversation.composer", "pal.conversation.composer.dock"],
   "locales": {
     "zh-CN": {
       "name": "本地语音输入",
@@ -23,11 +22,7 @@
       "type": "enum",
       "title": "Final recognition model",
       "default": "sensevoice",
-      "options": [
-        "sensevoice",
-        "zipformer-small",
-        "zipformer-bilingual"
-      ],
+      "options": ["sensevoice", "zipformer-small", "zipformer-bilingual"],
       "description": "SenseVoice: multilingual final recognition. Zipformer small: lightweight Chinese. Zipformer bilingual: Chinese and English. Download only the selected models.",
       "locales": {
         "zh-CN": {
@@ -52,10 +47,7 @@
       "type": "enum",
       "title": "Live recognition model",
       "default": "zipformer-small",
-      "options": [
-        "zipformer-small",
-        "zipformer-bilingual"
-      ],
+      "options": ["zipformer-small", "zipformer-bilingual"],
       "locales": {
         "zh-CN": {
           "title": "实时识别模型",
@@ -67,11 +59,7 @@
       "type": "enum",
       "title": "Text cleanup",
       "default": "basic",
-      "options": [
-        "none",
-        "basic",
-        "ollama"
-      ],
+      "options": ["none", "basic", "ollama"],
       "description": "Basic: conservative spacing cleanup without another model. Ollama: optional installed local text model, no cloud API.",
       "locales": {
         "zh-CN": {
@@ -97,10 +85,7 @@
       "type": "enum",
       "title": "Model download source",
       "default": "huggingface.co",
-      "options": [
-        "huggingface.co",
-        "hf-mirror.com"
-      ],
+      "options": ["huggingface.co", "hf-mirror.com"],
       "locales": {
         "zh-CN": {
           "title": "模型下载源"
@@ -122,14 +107,7 @@
       "type": "enum",
       "title": "Recognition language",
       "default": "auto",
-      "options": [
-        "auto",
-        "zh",
-        "en",
-        "yue",
-        "ja",
-        "ko"
-      ],
+      "options": ["auto", "zh", "en", "yue", "ja", "ko"],
       "locales": {
         "zh-CN": {
           "title": "识别语言"
@@ -149,9 +127,7 @@
       }
     }
   },
-  "contributions": [
-    "composer"
-  ],
+  "contributions": ["composer"],
   "declarations": {
     "provides": {
       "commands": [
@@ -160,9 +136,7 @@
           "title": "读取语音状态",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.storage.read"
-          ],
+          "requiredPermissions": ["pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -220,10 +194,7 @@
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "locale",
-              "query"
-            ],
+            "required": ["locale", "query"],
             "properties": {
               "locale": {
                 "type": "string",
@@ -235,18 +206,12 @@
               },
               "audioTask": {
                 "type": "string",
-                "enum": [
-                  "transcribe",
-                  "polish"
-                ]
+                "enum": ["transcribe", "polish"]
               },
               "audio": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "mimeType",
-                  "base64"
-                ],
+                "required": ["mimeType", "base64"],
                 "properties": {
                   "mimeType": {
                     "const": "audio/wav"
@@ -262,10 +227,7 @@
               "audioSession": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "id",
-                  "operation"
-                ],
+                "required": ["id", "operation"],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -273,10 +235,7 @@
                     "maxLength": 200
                   },
                   "operation": {
-                    "enum": [
-                      "chunk",
-                      "close"
-                    ]
+                    "enum": ["chunk", "close"]
                   },
                   "sequence": {
                     "type": "integer",
@@ -287,12 +246,57 @@
               }
             }
           }
+        },
+        {
+          "requiredPermissions": [
+            "pal.fs.read",
+            "pal.storage.read",
+            "pal.process.spawn"
+          ],
+          "title": "Transcribe audio attachment",
+          "readOnly": true,
+          "visibility": "public",
+          "inputSchema": {
+            "properties": {
+              "attachmentId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F-]{36}$"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 255,
+                "type": "string"
+              },
+              "mimeType": {
+                "minLength": 1,
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "required": ["attachmentId", "name", "mimeType"],
+            "type": "object"
+          },
+          "id": "pal.voice-input.transcribe-attachment"
         }
       ],
       "ui": [
         {
           "id": "pal.voice-input.microphone",
           "slot": "pal.conversation.composer"
+        },
+        {
+          "id": "pal.voice-input.decoder-setup",
+          "slot": "pal.conversation.composer.dock"
+        }
+      ],
+      "providers": [
+        {
+          "title": "Local speech recognition",
+          "command": "pal.voice-input.transcribe-attachment",
+          "capability": "pal.host.attachments.transcribe-audio",
+          "id": "pal.voice-input.attachment-transcription",
+          "version": 1
         }
       ]
     },
@@ -317,6 +321,10 @@
         {
           "id": "pal.tasks.result",
           "reason": "在宿主任务生命周期中执行插件模型安装"
+        },
+        {
+          "reason": "Read the authorized audio attachment for local transcription",
+          "id": "pal.host.resources.read"
         }
       ]
     }
@@ -328,6 +336,9 @@
     "pal.context.command": 1,
     "pal.context.public": 1,
     "pal.tasks.submit": 1,
-    "pal.ui.audio.prepareCommand": 1
+    "pal.ui.audio.prepareCommand": 1,
+    "pal.plugin.providers": 1,
+    "pal.resources.binary": 1,
+    "pal.host.attachments.transcribe-audio": 1
   }
 }
