@@ -21,6 +21,7 @@ interface Peer {
   socket: Socket;
   clientId?: string;
   clean?: boolean;
+  sessionPresent?: boolean;
   acknowledgements: number[];
 }
 
@@ -83,6 +84,7 @@ async function fixture(
             .subarray(clientOffset + 2, clientOffset + 2 + clientLength)
             .toString();
           const resumed = !peer.clean && options.resumed && peers.length > 1;
+          peer.sessionPresent = !!resumed;
           const connack = Buffer.from([0x20, 2, resumed ? 1 : 0, 0]);
           socket.write(
             options.early
@@ -133,6 +135,7 @@ async function fixture(
       host: "127.0.0.1",
       port: address.port,
       transport: "mqtt",
+      tls_enabled: false,
       qos: 1,
       clean_session: options.clean ?? true,
     },
@@ -277,18 +280,50 @@ describe("MQTT inbound delivery identities", () => {
     },
   );
 
-  it("retains pending delivery identities while the broker resumes a persistent session", async () => {
+  it("accepts an acknowledged slot reused with only DUP 1 visible after session resume", async () => {
     const value = await fixture({ clean: false, resumed: true });
-    await value.send([{ payload: "pending retry" }]);
-    await value.reconnect();
-    await value.send([{ payload: "pending retry", dup: true }]);
-    expect(value.received).toHaveLength(1);
+    await value.send([{ payload: "run again" }]);
+    // The broker has received PUBACK, so it can reuse slot 17 for a new command.
+    expect(value.peers[0].acknowledgements).toEqual([17]);
+    const peer = await value.reconnect();
+    expect(peer.clean).toBe(false);
+    expect(peer.sessionPresent).toBe(true);
+    // The new command's DUP 0 copy was not seen before disconnect. Its retry is
+    // the first visible copy, despite having the old slot, topic and payload.
     await value.send([
-      { payload: "pending retry" },
-      { payload: "pending retry", dup: true },
+      { payload: "run again", dup: true },
+      { payload: "run again", dup: true },
     ]);
     expect(value.received).toHaveLength(2);
     expect(value.executed.size).toBe(2);
+    expect(peer.acknowledgements).toEqual([17, 17]);
+    await value.send([
+      { payload: "run again" },
+      { payload: "run again", dup: true },
+    ]);
+    expect(value.received).toHaveLength(3);
+    expect(value.executed.size).toBe(3);
+  });
+
+  it("preserves business IDs for downstream persistent dedupe after session resume", async () => {
+    const value = await fixture({ clean: false, resumed: true });
+    const payload = JSON.stringify({
+      id: "persistent-command",
+      text: "run once across reconnects",
+    });
+    await value.send([{ payload }]);
+    await value.reconnect();
+    await value.send([
+      { payload, dup: true },
+      { payload, dup: true },
+    ]);
+    // Connection-local transport filtering admits the first retry. The stable
+    // business ID lets the runtime's durable ledger identify the same command.
+    expect(value.received.map((message) => message.id)).toEqual([
+      "persistent-command",
+      "persistent-command",
+    ]);
+    expect(value.executed.size).toBe(1);
   });
 
   it("does not expire a delivery inside the same session merely because wall time advances", async () => {
@@ -309,5 +344,25 @@ describe("MQTT inbound delivery identities", () => {
     );
     expect(value.received).toHaveLength(1);
     expect(value.received[0].text).toBe("queued on connection");
+  });
+
+  it("forgets acknowledged slots before queued DUP packets on resumed CONNACK", async () => {
+    const value = await fixture({
+      clean: false,
+      resumed: true,
+      early: { payload: "queued on connection", packetId: 41, dup: true },
+    });
+    await vi.waitFor(() =>
+      expect(value.peers[0].acknowledgements).toEqual([41]),
+    );
+    const peer = await value.reconnect();
+    expect(peer.sessionPresent).toBe(true);
+    await vi.waitFor(() => expect(peer.acknowledgements).toEqual([41]));
+    expect(value.received).toHaveLength(2);
+    expect(value.executed.size).toBe(2);
+    await value.send([
+      { payload: "queued on connection", packetId: 41, dup: true },
+    ]);
+    expect(value.received).toHaveLength(2);
   });
 });

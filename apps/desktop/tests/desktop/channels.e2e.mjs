@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { createRequire } from "node:module";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
@@ -21,12 +21,21 @@ const bundled = await prepareBundledPlugins(
   ["pal.channels", "pal.default-agent", "pal.interaction"],
   join(profile, "bundled-plugins"),
 );
+const channelsArchive = JSON.parse(
+  await readFile(join(desktop, "plugin-packages/lock.json"), "utf8"),
+).plugins.find((plugin) => plugin.id === "pal.channels");
 const secret = "isolated-mqtt-password-never-in-frontend";
 const username = "channels-test";
 const password = "isolated-channels-test-123";
 const subscriptions = new Map();
 const sockets = new Set();
 const outbound = [];
+const sessions = new Map();
+const connections = [];
+const pubacks = [];
+const publications = [];
+const qos1Evidence = { started: false, assertions: {}, stages: {} };
+let publicationSequence = 0;
 let mqttConnections = 0;
 let modelRequests = 0;
 let app,
@@ -47,13 +56,89 @@ function mqttPacket(command, payload) {
   return Buffer.concat([Buffer.from([command, ...remaining]), payload]);
 }
 
+function mqttString(payload, offset = 0) {
+  const length = payload.readUInt16BE(offset);
+  return {
+    value: payload.subarray(offset + 2, offset + 2 + length).toString(),
+    offset: offset + 2 + length,
+  };
+}
+
+function sendQos1(session, publication, duplicate) {
+  assert(
+    session.socket && !session.socket.destroyed,
+    "A live MQTT session receives the publication",
+  );
+  const topic = Buffer.from(publication.topic);
+  const prefix = Buffer.alloc(2);
+  prefix.writeUInt16BE(topic.length);
+  const packetId = Buffer.alloc(2);
+  packetId.writeUInt16BE(publication.packetId);
+  publications.push({
+    clientId: session.clientId,
+    packetId: publication.packetId,
+    sequence: publication.sequence,
+    duplicate,
+    text: publication.text,
+  });
+  return mqttPacket(
+    duplicate ? 0x3a : 0x32,
+    Buffer.concat([
+      prefix,
+      topic,
+      packetId,
+      Buffer.from(JSON.stringify({ text: publication.text })),
+    ]),
+  );
+}
+
+function queueQos1(session, packetId, text) {
+  assert(
+    !session.pending.has(packetId),
+    "The server may reuse a QoS 1 identifier only after its previous PUBACK",
+  );
+  const publication = {
+    packetId,
+    text,
+    topic: "devices/robot/in",
+    sequence: ++publicationSequence,
+  };
+  session.pending.set(packetId, publication);
+  return publication;
+}
+
+function activePersistentSession() {
+  const active = [...sessions.values()].filter(
+    (session) =>
+      !session.clean &&
+      session.socket &&
+      !session.socket.destroyed &&
+      session.topics.get("devices/+/in") === 1,
+  );
+  assert.equal(
+    active.length,
+    1,
+    "Exactly one persistent session has the QoS 1 subscription",
+  );
+  return active[0];
+}
+
 const broker = createTcpServer((socket) => {
   mqttConnections++;
   sockets.add(socket);
   socket.on("error", () => {});
+  let connection;
   socket.on("close", () => {
     sockets.delete(socket);
     subscriptions.delete(socket);
+    if (connection?.session.socket === socket) {
+      connection.session.socket = undefined;
+      if (
+        connection.clean &&
+        sessions.get(connection.clientId) === connection.session
+      )
+        sessions.delete(connection.clientId);
+    }
   });
   let buffered = Buffer.alloc(0);
   socket.on("data", (incoming) => {
@@ -78,21 +163,64 @@ const broker = createTcpServer((socket) => {
         type = header >> 4;
       const payload = buffered.subarray(position, position + size);
       buffered = buffered.subarray(position + size);
-      if (type === 1) socket.write(Buffer.from([0x20, 2, 0, 0]));
-      else if (type === 8) {
+      if (type === 1) {
+        const protocol = mqttString(payload);
+        assert.equal(protocol.value, "MQTT");
+        assert.equal(payload[protocol.offset], 4, "Fixture uses MQTT 3.1.1");
+        const flags = payload[protocol.offset + 1];
+        const clean = Boolean(flags & 2);
+        const clientId = mqttString(payload, protocol.offset + 4).value;
+        const previous = sessions.get(clientId);
+        const sessionPresent = !clean && Boolean(previous);
+        const session = sessionPresent
+          ? previous
+          : { clientId, topics: new Map(), pending: new Map() };
+        if (previous?.socket && previous.socket !== socket)
+          previous.socket.destroy();
+        session.clean = clean;
+        session.socket = socket;
+        sessions.set(clientId, session);
+        connection = {
+          clientId,
+          clean,
+          sessionPresent,
+          session,
+          number: mqttConnections,
+        };
+        connections.push({
+          clientId,
+          clean,
+          sessionPresent,
+          number: mqttConnections,
+        });
+        if (session.topics.size)
+          subscriptions.set(socket, [...session.topics.keys()]);
+        socket.write(Buffer.from([0x20, 2, sessionPresent ? 1 : 0, 0]));
+        // Restored subscriptions and unacknowledged server publications belong
+        // to the persistent session, before any optional client resubscribe.
+        if (sessionPresent && session.pending.size) {
+          const packets = [...session.pending.values()].flatMap(
+            (publication) => [
+              sendQos1(session, publication, true),
+              sendQos1(session, publication, true),
+            ],
+          );
+          socket.write(Buffer.concat(packets));
+        }
+      } else if (type === 8) {
         const topics = [];
+        const granted = [];
         for (let index = 2; index + 2 < payload.length; ) {
-          const length = payload.readUInt16BE(index);
-          index += 2;
-          topics.push(payload.subarray(index, index + length).toString());
-          index += length + 1;
+          const topic = mqttString(payload, index);
+          const requested = payload[topic.offset];
+          topics.push(topic.value);
+          granted.push(requested);
+          connection.session.topics.set(topic.value, requested);
+          index = topic.offset + 1;
         }
         subscriptions.set(socket, topics);
         socket.write(
-          mqttPacket(
-            0x90,
-            Buffer.from([payload[0], payload[1], ...topics.map(() => 0)]),
-          ),
+          mqttPacket(0x90, Buffer.from([payload[0], payload[1], ...granted])),
         );
       } else if (type === 3) {
         const length = payload.readUInt16BE(0);
@@ -101,11 +229,22 @@ const broker = createTcpServer((socket) => {
         outbound.push({
           topic: payload.subarray(2, 2 + length).toString(),
           text: payload.subarray(offset).toString(),
+          qos,
+          clientId: connection?.clientId,
         });
         if (qos === 1)
           socket.write(
             Buffer.from([0x40, 2, payload[2 + length], payload[3 + length]]),
           );
+      } else if (type === 4) {
+        const packetId = payload.readUInt16BE(0);
+        const publication = connection.session.pending.get(packetId);
+        pubacks.push({
+          clientId: connection.clientId,
+          packetId,
+          sequence: publication?.sequence,
+        });
+        connection.session.pending.delete(packetId);
       } else if (type === 12) socket.write(Buffer.from([0xd0, 0]));
       else if (type === 14) socket.end();
     }
@@ -656,6 +795,182 @@ try {
     .toBe(true);
   assert.equal((await state()).data.routes.length, 1);
   assert.equal((await state()).data.routes[0].sessionId, route.sessionId);
+  assert.equal(
+    modelRequests,
+    2,
+    "Original business-ID flows perform two real model requests",
+  );
+  qos1Evidence.started = true;
+  qos1Evidence.baselineModelRequests = modelRequests;
+  qos1Evidence.packetId = 77;
+  qos1Evidence.archive = {
+    generation: channelsArchive.generation,
+    sha256: channelsArchive.sha256,
+    source: channelsArchive.source,
+  };
+  await page
+    .getByRole("button", { name: "编辑 MQTT 桌面验收", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "编辑通道", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("服务质量", { exact: true }).fill("1");
+  const cleanSession = page.getByRole("switch", {
+    name: "清理会话",
+    exact: true,
+  });
+  await expect(cleanSession).toBeChecked();
+  await cleanSession.click();
+  await expect(cleanSession).not.toBeChecked();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect
+    .poll(async () => (await state()).data.statuses[accountId]?.state, {
+      timeout: 30000,
+    })
+    .toBe("connected");
+  await expect
+    .poll(
+      () =>
+        [...sessions.values()].filter(
+          (session) =>
+            !session.clean &&
+            session.socket &&
+            !session.socket.destroyed &&
+            session.topics.get("devices/+/in") === 1,
+        ).length,
+      { timeout: 30000 },
+    )
+    .toBe(1);
+  await assertMasked();
+  const persistent = activePersistentSession();
+  qos1Evidence.clientId = persistent.clientId;
+  qos1Evidence.assertions.persistentSessionSubscribedAtQos1 = true;
+  const textWithoutBusinessId =
+    "Execute this ordinary MQTT message without an application ID.";
+  const packetId = qos1Evidence.packetId;
+  const ackCount = () =>
+    pubacks.filter(
+      (ack) =>
+        ack.clientId === persistent.clientId && ack.packetId === packetId,
+    ).length;
+  const waitModelReply = async (expected, stage) => {
+    try {
+      await expect
+        .poll(
+          () =>
+            outbound.some(
+              (item) =>
+                item.qos === 1 &&
+                item.text.includes(
+                  `Channels desktop execution completed (${expected}).`,
+                ),
+            ),
+          { timeout: 45000 },
+        )
+        .toBe(true);
+    } finally {
+      qos1Evidence.stages[stage] = {
+        expectedModelRequests: expected,
+        actualModelRequests: modelRequests,
+        pubacks: ackCount(),
+        qos1Replies: outbound.filter((item) => item.qos === 1).length,
+      };
+    }
+    await page.waitForTimeout(1000);
+    assert.equal(
+      modelRequests,
+      expected,
+      `${stage}: count actual HTTP model executions, not transport bookkeeping`,
+    );
+    assert.equal(
+      outbound.filter((item) =>
+        item.text.includes("Channels desktop execution completed"),
+      ).length,
+      expected,
+      `${stage}: exactly one model reply per actual execution`,
+    );
+  };
+  // Both transmissions leave the broker before either PUBACK can return, so
+  // the DUP packet is a valid retry of the same outstanding publication.
+  const firstQos1 = queueQos1(persistent, packetId, textWithoutBusinessId);
+  persistent.socket.write(
+    Buffer.concat([
+      sendQos1(persistent, firstQos1, false),
+      sendQos1(persistent, firstQos1, true),
+    ]),
+  );
+  await expect.poll(ackCount).toBe(2);
+  await waitModelReply(3, "firstPublicationAndDuplicate");
+  qos1Evidence.assertions.firstDuplicateRunsOnce = true;
+  const sameIdNewPublication = queueQos1(
+    persistent,
+    packetId,
+    textWithoutBusinessId,
+  );
+  persistent.socket.write(sendQos1(persistent, sameIdNewPublication, false));
+  await expect.poll(ackCount).toBe(3);
+  await waitModelReply(4, "samePacketIdNewDup0");
+  qos1Evidence.assertions.reusedIdentifierNewDup0RunsAgain = true;
+  assert.equal(
+    persistent.pending.size,
+    0,
+    "Broker has received PUBACK for the previous publication before identifier reuse",
+  );
+  // This is a different publication with the same packet ID and payload. Its
+  // first transport attempt is lost before reaching the client. The resumed
+  // session therefore delivers its first observable copy with DUP=1.
+  const lostInitialTransmission = queueQos1(
+    persistent,
+    packetId,
+    textWithoutBusinessId,
+  );
+  qos1Evidence.stages.queuedBeforeDisconnect = {
+    sequence: lostInitialTransmission.sequence,
+    modelRequests,
+    priorPubacks: ackCount(),
+    firstAttemptReachedClient: false,
+  };
+  const disconnectedSocket = persistent.socket;
+  const connectionCountBeforeResume = connections.length;
+  disconnectedSocket.destroy();
+  await expect
+    .poll(() => connections.length, { timeout: 15000 })
+    .toBeGreaterThan(connectionCountBeforeResume);
+  const resumed = connections.at(-1);
+  assert.equal(
+    resumed.clientId,
+    persistent.clientId,
+    "Persistent reconnect retains the MQTT client ID",
+  );
+  assert.equal(
+    resumed.clean,
+    false,
+    "Persistent reconnect uses cleanSession=false",
+  );
+  assert.equal(
+    resumed.sessionPresent,
+    true,
+    "Broker resumes the retained session and subscription",
+  );
+  qos1Evidence.assertions.resumedSamePersistentSession = true;
+  await expect.poll(ackCount, { timeout: 15000 }).toBe(5);
+  await waitModelReply(5, "resumedFirstDup1AndDuplicate");
+  qos1Evidence.assertions.resumedFirstDup1RunsAndSubsequentDuplicateDoesNot = true;
+  assert.equal(
+    (await state()).data.routes[0].sessionId,
+    route.sessionId,
+    "QoS 1 recovery keeps the native PAL conversation",
+  );
+  qos1Evidence.assertions.nativeConversationPreserved = true;
+  qos1Evidence.finalModelRequests = modelRequests;
+  qos1Evidence.pubacks = pubacks.filter(
+    (ack) => ack.clientId === persistent.clientId,
+  );
+  qos1Evidence.publications = publications.filter(
+    (publication) => publication.clientId === persistent.clientId,
+  );
+  await capture("desktop-qos1-conversation-list-light");
   await page.evaluate(() =>
     localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
   );
@@ -738,6 +1053,7 @@ try {
     modelRequests,
     mqttConnections,
     mqttReplies: outbound.length,
+    qos1: qos1Evidence,
     accountId,
     sessionId: route.sessionId,
     profile,
@@ -753,11 +1069,36 @@ try {
     join(artifacts, "desktop-result.json"),
     JSON.stringify(evidence, null, 2),
   );
+  await writeFile(
+    join(artifacts, "desktop-qos1-green-result.json"),
+    JSON.stringify({ passed: true, ...qos1Evidence }, null, 2),
+  );
   console.log(
-    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable dedupe/route across Electron restart, masked credentials, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
+    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 delivery retries/identifier reuse/persistent-session recovery without business IDs, masked credentials, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
   );
   console.log(JSON.stringify(evidence));
 } catch (error) {
+  await writeFile(
+    join(artifacts, "desktop-qos1-red-result.json"),
+    JSON.stringify(
+      {
+        passed: false,
+        failure: String(error),
+        modelRequests,
+        archive: {
+          generation: channelsArchive.generation,
+          sha256: channelsArchive.sha256,
+          source: channelsArchive.source,
+        },
+        ...qos1Evidence,
+        connections,
+        pubacks,
+        publications,
+      },
+      null,
+      2,
+    ),
+  );
   await page
     ?.screenshot({ path: join(artifacts, "desktop-failure.png") })
     .catch(() => {});
@@ -770,6 +1111,9 @@ try {
       subscriptions: subscriptions.size,
       modelRequests,
       outbound,
+      qos1: qos1Evidence,
+      connections,
+      pubacks,
     }),
   );
   console.error("Main output:", mainOutput.join("").slice(-10000));

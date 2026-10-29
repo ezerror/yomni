@@ -738,6 +738,7 @@ describe("real transport lifecycles with local platform endpoints", () => {
         host: "127.0.0.1",
         port,
         transport: "mqtt",
+        tls_enabled: false,
         qos: 0,
         username: "user",
         password: " secret ",
@@ -769,6 +770,7 @@ describe("binding and credential validation", () => {
       account("mqtt", {
         host: "127.0.0.1",
         transport: "mqtt",
+        tls_enabled: false,
         password: "secret",
       }),
       host(),

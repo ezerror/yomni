@@ -58,10 +58,10 @@ describe("credential boolean defaults", () => {
     }
   });
 
-  it("does not replace MQTT's transport-dependent defaults or explicit false values", () => {
-    expect(normalizeFields("mqtt", { transport: "mqtt" })).not.toHaveProperty(
-      "tls_enabled",
-    );
+  it("persists MQTT's visible TLS default and retains explicit false values", () => {
+    expect(normalizeFields("mqtt", { transport: "mqtt" })).toMatchObject({
+      tls_enabled: true,
+    });
     expect(
       normalizeFields("mqtt", { tls_enabled: false, clean_session: false }),
     ).toMatchObject({ tls_enabled: false, clean_session: false });

@@ -187,13 +187,16 @@ export const channelCatalog: ChannelDefinition[] = [
         placeholder: "devices/{client_id}/out",
       }),
       field("transport", "Transport", "传输协议", {
-        placeholder: "mqtts / mqtt / wss / ws",
+        placeholder: "tcp / websockets",
       }),
       field("qos", "Quality of service", "服务质量", {
         type: "number",
         placeholder: "2",
       }),
-      field("tls_enabled", "Use TLS", "启用 TLS", { type: "boolean" }),
+      field("tls_enabled", "Use TLS", "启用 TLS", {
+        type: "boolean",
+        defaultValue: true,
+      }),
       field("tls_ca_pem", "CA certificate (PEM)", "CA 证书（PEM）", {
         type: "textarea",
       }),

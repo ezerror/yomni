@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { connect, type IClientOptions, type MqttClient } from "mqtt";
 import type { ChannelAdapterFactory, ChannelMessage } from "../types";
-import { adapterScope, field, object, required } from "./enterprise-common";
+import { adapterScope, field, object } from "./enterprise-common";
+import { resolveMqttConnection } from "./mqtt-connection";
 
 export function parseMqttMessage(
   topic: string,
@@ -35,9 +36,12 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
   const scope = adapterScope(host);
   let client: MqttClient | undefined;
   // Packet IDs are reusable delivery slots, not application message IDs. Keep
-  // only the newest publication in each 16-bit slot (at most 65,535 entries).
-  // No wall-clock expiry: a resumed session can retry an old unacknowledged
-  // publication. A new DUP=0 publication always replaces the previous slot.
+  // only the newest publication in each 16-bit slot for this connection (at
+  // most 65,535 entries). No wall-clock expiry; DUP=0 always replaces a slot.
+  // A resumed session can reuse an acknowledged slot for a new publication
+  // whose first visible copy has DUP=1. Client-side PUBACK/packetsend does not
+  // prove the broker received it, so transport IDs cannot safely span reconnects.
+  // Cross-connection dedupe requires the payload's stable business ID.
   const deliveries = new Map<number, { fingerprint: string; id: string }>();
   scope.signal.addEventListener("abort", () => deliveries.clear(), {
     once: true,
@@ -77,7 +81,7 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
     return value as 0 | 1 | 2;
   };
   const connection = async (probe: boolean) => {
-    const hostname = required(account, "host");
+    const { url, tls } = resolveMqttConnection(account.fields);
     const username = field(account, "username");
     const password =
       typeof account.fields.password === "string"
@@ -86,20 +90,6 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
     // MQTT 3.1.1 requires the User Name flag when the Password flag is set.
     if (password && !username)
       throw new Error("Enter a broker username when using a password.");
-    const transport = field(account, "transport") || "tcp";
-    const tls =
-      account.fields.tls_enabled !== undefined
-        ? account.fields.tls_enabled !== false
-        : !["mqtt", "ws"].includes(transport);
-    const protocol = ["mqtt", "mqtts", "ws", "wss"].includes(transport)
-      ? transport
-      : transport === "websockets"
-        ? tls
-          ? "wss"
-          : "ws"
-        : tls
-          ? "mqtts"
-          : "mqtt";
     const options: IClientOptions = {
       clientId: `pal-${account.id.slice(0, 20)}-${randomUUID().slice(0, 8)}`,
       clean: account.fields.clean_session !== false,
@@ -122,30 +112,13 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
       if (field(account, "tls_keyfile"))
         options.key = await readFile(field(account, "tls_keyfile"));
     }
-    const url = new URL(
-      hostname.includes("://") ? hostname : `${protocol}://${hostname}`,
-    );
-    if (!url.port)
-      url.port = String(
-        account.fields.port ||
-          (protocol === "wss"
-            ? 443
-            : protocol === "ws"
-              ? 80
-              : tls
-                ? 8883
-                : 1883),
-      );
-    const value = connect(url.toString(), options);
+    const value = connect(url, options);
     if (!probe) {
-      // Observe CONNACK before MQTT.js can emit queued session publications;
-      // its higher-level "connect" event can wait for outgoing-store replay.
+      // Reset even when sessionPresent=true: a completed slot may already name
+      // another publication. Observe CONNACK before queued PUBLISH packets;
+      // MQTT.js can defer "connect" until its outgoing-store replay finishes.
       value.on("packetreceive", (packet) => {
-        if (
-          packet.cmd === "connack" &&
-          packet.returnCode === 0 &&
-          (options.clean || !packet.sessionPresent)
-        )
+        if (packet.cmd === "connack" && packet.returnCode === 0)
           deliveries.clear();
       });
       value.on("message", (topic, payload, packet) => {
