@@ -27,7 +27,20 @@ export function parseTelegramMessage(
   const chat = object(message.chat);
   const sender = object(message.from);
   if (!message.message_id || !chat.id || sender.is_bot) return;
-  const text = String(message.text ?? message.caption ?? "");
+  const originalText = String(message.text ?? message.caption ?? "");
+  // Entity metadata is optional on both text and captions. Match only the
+  // leading command token, leaving its arguments and body mentions untouched.
+  const addressed = originalText.match(
+    /^(\s*\/[a-z0-9_]+)@([a-z0-9_]+)(?=\s|$)/i,
+  );
+  if (
+    addressed &&
+    (!username || addressed[2].toLowerCase() !== username.toLowerCase())
+  )
+    return;
+  const text = addressed
+    ? addressed[1] + originalText.slice(addressed[0].length)
+    : originalText;
   const group = chat.type === "group" || chat.type === "supergroup";
   const attachments: ChannelAttachment[] = [];
   for (const key of ["photo", "document", "video", "voice", "audio"] as const) {
@@ -66,6 +79,7 @@ export function parseTelegramMessage(
     group,
     mentioned:
       !group ||
+      Boolean(addressed) ||
       Boolean(
         username && text.toLowerCase().includes(`@${username.toLowerCase()}`),
       ) ||

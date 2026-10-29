@@ -406,6 +406,58 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual(errors, []);
+  await empty.button.click();
+  await page.getByRole("combobox", { name: "Channel", exact: true }).click();
+  await page.getByRole("option", { name: "Discord", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Discord defaults");
+  await page
+    .getByLabel("Bot Token", { exact: true })
+    .fill("discord-fixture-token");
+  await expect(
+    page.getByRole("switch", { name: "Allow all channels", exact: true }),
+  ).toBeChecked();
+  await capture("channels-discord-defaults-light");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const discord = (await runtime.store.accounts()).find(
+    (item) => item.name === "Discord defaults",
+  );
+  assert.equal(
+    discord.fields.allow_all_channels,
+    true,
+    "The visible default is persisted without touching the switch",
+  );
+  await page
+    .getByRole("button", { name: "Edit Discord defaults", exact: true })
+    .click();
+  const allowAll = page.getByRole("switch", {
+    name: "Allow all channels",
+    exact: true,
+  });
+  await expect(allowAll).toBeChecked();
+  await allowAll.click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal(
+    (await runtime.store.accounts()).find((item) => item.id === discord.id)
+      .fields.allow_all_channels,
+    false,
+  );
+  await page
+    .getByRole("button", { name: "Edit Discord defaults", exact: true })
+    .click();
+  await expect(
+    page.getByRole("switch", { name: "Allow all channels", exact: true }),
+  ).not.toBeChecked();
+  await page.request.post(`${base}/theme`, { data: "dark" });
+  await page.request.post(`${base}/locale`, { data: "zh-CN" });
+  await expect(
+    page.getByRole("switch", { name: "允许所有频道", exact: true }),
+  ).not.toBeChecked();
+  await capture("channels-discord-restricted-dark-zh");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.deepEqual(errors, []);
   console.log(
     "Channels UI passed: catalogue, explicit list/detail editing, saved edits and preserved credentials, menu, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
   );

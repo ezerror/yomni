@@ -8,6 +8,7 @@ export interface ChannelField {
   required?: boolean;
   type?: "number" | "boolean" | "list" | "json" | "textarea";
   placeholder?: string;
+  defaultValue?: boolean;
 }
 export interface ChannelDefinition {
   kind: ChannelKind;
@@ -144,6 +145,7 @@ export const channelCatalog: ChannelDefinition[] = [
       }),
       field("allow_all_channels", "Allow all channels", "允许所有频道", {
         type: "boolean",
+        defaultValue: true,
       }),
       field("allowed_channel_ids", "Allowed channels", "允许的频道", {
         type: "list",
@@ -217,6 +219,8 @@ export function normalizeFields(
   const next = { ...fields };
   for (const item of definition(kind).fields) {
     const value = next[item.key];
+    if (value === undefined && item.defaultValue !== undefined)
+      next[item.key] = item.defaultValue;
     if (item.type === "list" && typeof value === "string")
       next[item.key] = [...new Set(value.split(/[,\s]+/).filter(Boolean))];
     if (item.type === "number" && value !== undefined && value !== "") {

@@ -131,7 +131,7 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
       const allowedChannels = list(account.fields.allowed_channel_ids);
       if (message.group) {
         if (
-          account.fields.allow_all_channels !== true &&
+          (account.fields.allow_all_channels ?? true) !== true &&
           !allowedChannels.includes(message.conversationId) &&
           !allowedChannels.includes(String(data.parent_id || ""))
         )

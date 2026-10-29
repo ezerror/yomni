@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { connect, type IClientOptions, type MqttClient } from "mqtt";
 import type { ChannelAdapterFactory, ChannelMessage } from "../types";
@@ -34,6 +34,42 @@ export function parseMqttMessage(
 export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
   const scope = adapterScope(host);
   let client: MqttClient | undefined;
+  // Packet IDs are reusable delivery slots, not application message IDs. Keep
+  // only the newest publication in each 16-bit slot (at most 65,535 entries).
+  // No wall-clock expiry: a resumed session can retry an old unacknowledged
+  // publication. A new DUP=0 publication always replaces the previous slot.
+  const deliveries = new Map<number, { fingerprint: string; id: string }>();
+  scope.signal.addEventListener("abort", () => deliveries.clear(), {
+    once: true,
+  });
+  const delivery = (
+    topic: string,
+    payload: Buffer,
+    packet: { qos: number; messageId?: number; dup?: boolean },
+  ) => {
+    const packetId = packet.messageId;
+    // MQTT.js owns the QoS 2 handshake. QoS 0 has no packet identifier and each
+    // publication must remain distinct unless its payload supplies a business ID.
+    if (
+      packet.qos !== 1 ||
+      typeof packetId !== "number" ||
+      !Number.isInteger(packetId) ||
+      packetId < 1 ||
+      packetId > 65535
+    )
+      return;
+    const fingerprint = createHash("sha256")
+      .update(topic)
+      .update("\0")
+      .update(payload)
+      .digest("hex");
+    const previous = deliveries.get(packetId);
+    if (packet.dup && previous?.fingerprint === fingerprint)
+      return { id: previous.id, duplicate: true };
+    const current = { fingerprint, id: randomUUID() };
+    deliveries.set(packetId, current);
+    return { id: current.id, duplicate: false };
+  };
   const qos = (): 0 | 1 | 2 => {
     const value = Number(account.fields.qos ?? 2);
     if (![0, 1, 2].includes(value))
@@ -101,6 +137,29 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
                 : 1883),
       );
     const value = connect(url.toString(), options);
+    if (!probe) {
+      // Observe CONNACK before MQTT.js can emit queued session publications;
+      // its higher-level "connect" event can wait for outgoing-store replay.
+      value.on("packetreceive", (packet) => {
+        if (
+          packet.cmd === "connack" &&
+          packet.returnCode === 0 &&
+          (options.clean || !packet.sessionPresent)
+        )
+          deliveries.clear();
+      });
+      value.on("message", (topic, payload, packet) => {
+        if (scope.signal.aborted) return;
+        const identity = delivery(topic, payload, packet);
+        if (identity?.duplicate) return;
+        const message = parseMqttMessage(
+          topic,
+          payload.toString(),
+          identity?.id,
+        );
+        if (message) void host.receive(message).catch(scope.report);
+      });
+    }
     const abort = () => {
       void value.endAsync(true).catch(() => {});
     };
@@ -158,15 +217,6 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
       });
       current.on("connect", () => {
         if (!scope.signal.aborted) host.status("connected");
-      });
-      current.on("message", (topic, payload, packet) => {
-        if (scope.signal.aborted) return;
-        const message = parseMqttMessage(
-          topic,
-          payload.toString(),
-          packet.dup ? `${topic}:${packet.messageId}` : undefined,
-        );
-        if (message) void host.receive(message).catch(scope.report);
       });
       const grants = await current.subscribeAsync(subscription, { qos: qos() });
       if (grants.some((grant) => Number(grant.qos) === 128))

@@ -442,6 +442,62 @@ try {
     "Every channel has its own brand icon",
   );
   await capture("desktop-catalog-light");
+  await page.getByRole("button", { name: "Discord", exact: true }).click();
+  const discordEditor = page.getByRole("dialog", {
+    name: "添加通道",
+    exact: true,
+  });
+  await expect(
+    discordEditor.getByRole("switch", { name: "允许所有频道", exact: true }),
+  ).toBeChecked();
+  await discordEditor
+    .getByLabel("机器人令牌", { exact: true })
+    .fill("discord-fixture-token");
+  await discordEditor
+    .getByRole("switch", { name: "启用", exact: true })
+    .click();
+  await capture("desktop-discord-defaults-light");
+  await discordEditor
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal(
+    (await state()).data.accounts[0].fields.allow_all_channels,
+    true,
+  );
+  await page.getByRole("button", { name: "编辑 Discord", exact: true }).click();
+  const discordEdit = page.getByRole("dialog", {
+    name: "编辑通道",
+    exact: true,
+  });
+  const discordAll = discordEdit.getByRole("switch", {
+    name: "允许所有频道",
+    exact: true,
+  });
+  await expect(discordAll).toBeChecked();
+  await discordAll.click();
+  await discordEdit.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal(
+    (await state()).data.accounts[0].fields.allow_all_channels,
+    false,
+  );
+  await page.getByRole("button", { name: "编辑 Discord", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "允许所有频道", exact: true }),
+  ).not.toBeChecked();
+  await capture("desktop-discord-restricted-light");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Discord", exact: true }).click();
+  await page.getByRole("button", { name: "通道操作", exact: true }).click();
+  await page.getByRole("menuitem", { name: "移除通道", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "移除通道", exact: true })
+    .getByRole("button", { name: "移除", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal((await state()).data.accounts.length, 0);
+  await page.getByRole("tab", { name: /所有通道/ }).click();
   await page.getByRole("button", { name: "MQTT", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "添加通道" })).toBeVisible();
   await page.getByLabel("名称", { exact: true }).fill("MQTT 桌面验收");

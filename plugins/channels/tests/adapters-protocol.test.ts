@@ -561,6 +561,7 @@ describe("real transport lifecycles with local platform endpoints", () => {
     const adapter = createDiscordAdapter(
       account("discord", {
         bot_token: "token",
+        allow_all_channels: false,
         allowed_channel_ids: ["allowed"],
       }),
       bound,

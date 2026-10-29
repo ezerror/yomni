@@ -1047,7 +1047,9 @@ function CredentialField({
       <Switch
         showLabel
         label={label}
-        checked={value !== false}
+        checked={
+          typeof value === "boolean" ? value : (item.defaultValue ?? true)
+        }
         onCheckedChange={onChange}
       />
     );
