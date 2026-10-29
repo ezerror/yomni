@@ -37,23 +37,27 @@ export function createHostPanelOverlay(source: ShadowRoot) {
     focusRingReset;
   const sync = () => {
     styles.replaceChildren(
-      ...Array.from(source.children)
-        .filter((node) => node.tagName === "STYLE")
-        .map((node) => node.cloneNode(true)),
+      ...Array.from(source.querySelectorAll("style"), (node) =>
+        node.cloneNode(true),
+      ),
     );
   };
   sync();
   shadow.append(styles, interactionStyle, portal);
   document.body.append(host);
   const menu = createHostPanelMenu(portal);
+  const containsStyle = (node: Node) =>
+    node instanceof Element &&
+    (node.tagName === "STYLE" || node.querySelector("style") !== null);
   const observer = new MutationObserver((records) => {
     if (
       records.some(
         (record) =>
-          record.target === source ||
           (record.target instanceof Element &&
             record.target.closest("style")) ||
-          record.target.parentElement?.tagName === "STYLE",
+          record.target.parentElement?.closest("style") ||
+          (record.type === "childList" &&
+            [...record.addedNodes, ...record.removedNodes].some(containsStyle)),
       )
     )
       sync();

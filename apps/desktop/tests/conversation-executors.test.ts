@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext, ToolContext, StartRunInput } from "@anypal/contracts";
-import { EXECUTOR_SOURCE_SLOT } from "@anypal/contracts";
+import type {
+  PluginContext,
+  ToolContext,
+  StartRunInput,
+} from "@anypal/contracts";
+import {
+  EXECUTOR_SOURCE_SLOT,
+  EXECUTOR_CATALOG_CONTRACT,
+  HOST_CAPABILITIES,
+  requiredHostCapabilities,
+  hostCompatibilityIssues,
+} from "@anypal/contracts";
 import {
   executorSource,
   EXECUTOR_OWNER,
@@ -22,6 +32,34 @@ const selection = {
   reasoningEffort: "medium" as const,
 };
 describe("public conversation executor catalog", () => {
+  it("admits the executor catalog read permission as a supported host capability for unrelated consumers", () => {
+    for (const id of ["example.catalog-consumer", "other.task-manager"]) {
+      const manifest = parsePluginManifest({
+        id,
+        name: "Executor catalog consumer",
+        version: "1.0.0",
+        apiVersion: 1,
+        main: "index.cjs",
+        permissions: ["pal.app-executors.read"],
+        consumes: {
+          executors: { ...EXECUTOR_CATALOG_CONTRACT, autoBind: true },
+        },
+        declarations: {},
+      });
+      expect(requiredHostCapabilities(manifest)).toMatchObject({
+        "pal.permission.app-executors.read": 1,
+      });
+      expect(hostCompatibilityIssues(manifest)).toEqual([]);
+      const {
+        "pal.permission.app-executors.read": _executorRead,
+        ...withoutExecutorRead
+      } = HOST_CAPABILITIES;
+      expect(hostCompatibilityIssues(manifest, withoutExecutorRead)).toEqual([
+        "Unsupported host capability: pal.permission.app-executors.read@1",
+      ]);
+    }
+  });
+
   it("does not let a retained plugin API use a replacement activation", async () => {
     const lifetime = new AbortController();
     const list = vi.fn(async () => []);

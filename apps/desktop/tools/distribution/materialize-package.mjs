@@ -9,9 +9,12 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 export async function materializePackage(source, destination, installation) {
   const boundary = await realpath(installation);
   const copies = new Map();
-  const inside = (path) => {
+  const isInside = (path) => {
     const part = relative(boundary, path);
-    if (part.startsWith("..") || isAbsolute(part))
+    return !part.startsWith("..") && !isAbsolute(part);
+  };
+  const inside = (path) => {
+    if (!isInside(path))
       throw new Error("Plugin dependency escapes its prepared installation");
   };
   const visit = async (input, output) => {
@@ -43,7 +46,12 @@ export async function materializePackage(source, destination, installation) {
       )
         throw new Error("Invalid plugin dependency name");
       let dependency;
+      const optional =
+        pkg.optionalDependencies?.[name] ||
+        pkg.peerDependenciesMeta?.[name]?.optional;
       for (const parent of sourceRequire.resolve.paths(name) ?? []) {
+        // Missing optional packages must not be supplied by an ancestor host install.
+        if (optional && !isInside(join(parent, name))) continue;
         try {
           await readFile(join(parent, name, "package.json"));
           dependency = await realpath(join(parent, name));
@@ -53,11 +61,7 @@ export async function materializePackage(source, destination, installation) {
         }
       }
       if (!dependency) {
-        if (
-          pkg.optionalDependencies?.[name] ||
-          pkg.peerDependenciesMeta?.[name]?.optional
-        )
-          continue;
+        if (optional) continue;
         throw new Error(`Prepared plugin dependency missing: ${name}`);
       }
       inside(dependency);

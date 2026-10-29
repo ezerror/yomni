@@ -10,6 +10,7 @@ import {
   selectConditionBranch,
   handoffFrom,
   topologicalOrder,
+  validateContextMode,
   type WorkflowNode,
 } from "./graph";
 import type { FlowRecord, NodeState } from "./store";
@@ -113,14 +114,10 @@ export class WorkflowRunner {
   ): Promise<WorkflowOutcome> {
     const flow = this.store.flow(flowId);
     const runs = this.host.scheduling;
-    if (
-      !flow ||
-      !runs?.prepare ||
-      !runs.start ||
-      !runs.snapshot
-    )
+    if (!flow || !runs?.prepare || !runs.start || !runs.snapshot)
       throw new Error("工作流运行服务暂不可用，请检查插件权限。");
     if (flow.status === "completed") return this.outcome(flow);
+    validateContextMode(flow.graph, flow.contextMode);
     const order = topologicalOrder(flow.graph);
     const byId = new Map(flow.graph.nodes.map((node) => [node.id, node]));
     let firstFailure: { id: string; error: string } | undefined;
@@ -158,11 +155,18 @@ export class WorkflowRunner {
           return;
         const activeEdges = predecessors.filter((edge) => {
           const source = flow.nodes[edge.source];
-          return source?.status === "completed" &&
-            (edge.when === undefined || (source.branchId ?? String(source.branchResult)) === edge.when);
+          return (
+            source?.status === "completed" &&
+            (edge.when === undefined ||
+              (source.branchId ?? String(source.branchResult)) === edge.when)
+          );
         });
         if (predecessors.length && !activeEdges.length) {
-          flow.nodes[node.id] = { ...flow.nodes[node.id], status: "skipped", finishedAt: new Date().toISOString() };
+          flow.nodes[node.id] = {
+            ...flow.nodes[node.id],
+            status: "skipped",
+            finishedAt: new Date().toISOString(),
+          };
           await this.persist(flow);
           return;
         }
@@ -242,18 +246,39 @@ export class WorkflowRunner {
   ): Promise<void> {
     signal.throwIfAborted();
     const state = flow.nodes[node.id] ?? { status: "pending" as const };
+    if (node.kind === "trigger") {
+      flow.nodes[node.id] = {
+        status: "completed",
+        finishedAt: new Date().toISOString(),
+      };
+      await this.persist(flow);
+      return;
+    }
     if (node.kind === "condition") {
-      const sourceId = flow.graph.edges.find((edge) => edge.target === node.id)!.source;
+      const sourceId = flow.graph.edges.find(
+        (edge) => edge.target === node.id,
+      )!.source;
       const sourceState = flow.nodes[sourceId]!;
       const branchId = selectConditionBranch(node.condition!, sourceState);
       const match = branchId === "true";
-      const sourceLabel = flow.graph.nodes.find((item) => item.id === sourceId)?.label ?? sourceId;
+      const sourceLabel =
+        flow.graph.nodes.find((item) => item.id === sourceId)?.label ??
+        sourceId;
       flow.nodes[node.id] = {
-        ...state, status: "completed", branchId,
-        branchResult: branchId === "true" || branchId === "false" ? match : undefined,
+        ...state,
+        status: "completed",
+        branchId,
+        branchResult:
+          branchId === "true" || branchId === "false" ? match : undefined,
         output: branchId,
-        handoff: [`命中分支：${branchId}`, `${sourceLabel} 的结果：\n${sourceState.handoff ?? sourceState.output ?? ""}`].join("\n\n").slice(-20_000),
-        error: undefined, finishedAt: new Date().toISOString(),
+        handoff: [
+          `命中分支：${branchId}`,
+          `${sourceLabel} 的结果：\n${sourceState.handoff ?? sourceState.output ?? ""}`,
+        ]
+          .join("\n\n")
+          .slice(-20_000),
+        error: undefined,
+        finishedAt: new Date().toISOString(),
       };
       await this.persist(flow);
       return;
@@ -272,7 +297,7 @@ export class WorkflowRunner {
     const prompt = guidance
       ? `${basePrompt}\n\n## 用户续跑说明\n\n${guidance}`
       : basePrompt;
-    const taskPrompt = `${prompt}\n\n完成任务后，请用简洁的 <handoff> 文档总结结果和验证依据，供后续节点使用。`;
+    const taskPrompt = `${prompt}\n\nAfter completing the task, summarize the outcome and verification in a concise <handoff> document for successor nodes.`;
     let target: ScheduledRunTarget;
     let started: { runId: string };
     if (resumePrompt !== undefined && state.target && state.runId) {
@@ -284,14 +309,30 @@ export class WorkflowRunner {
           status: "completed",
           output: output.slice(-20_000),
           handoff: handoffFrom(output).slice(-20_000),
-          ...(previous.metrics ? { usage: { inputTokens: previous.metrics.usage.inputTokens, outputTokens: previous.metrics.usage.outputTokens, source: previous.metrics.usageSource } } : {}),
+          ...(previous.metrics
+            ? {
+                usage: {
+                  inputTokens: previous.metrics.usage.inputTokens,
+                  outputTokens: previous.metrics.usage.outputTokens,
+                  source: previous.metrics.usageSource,
+                },
+              }
+            : {}),
           finishedAt: new Date().toISOString(),
         };
         await this.persist(flow);
         return;
       }
     }
-    if (flow.contextMode === "shared") {
+    if (resumePrompt !== undefined && state.target && state.runId) {
+      target = state.target;
+      started = await runs.start(
+        target,
+        taskPrompt,
+        signal,
+        node.executor ? { executor: node.executor } : undefined,
+      );
+    } else if (flow.contextMode === "shared") {
       const existing = Object.values(flow.nodes).find(
         (item) => item.target,
       )?.target;
@@ -307,15 +348,22 @@ export class WorkflowRunner {
           true,
           {
             taskId: flow.taskId ?? flow.id,
-            workbenchId: "pal.workflow",
+            workbenchId: "pal.workflow.workbench",
+            conversationMode: "native",
             presentation: {
-              label: "工作流节点",
+              label: "Workflow node",
+              locales: { "zh-CN": { title: "工作流节点" } },
               icon: "workflow",
               panel: { id: "pal.workflow.canvas", resource: flow.id },
             },
           },
         ));
-      started = await runs.start(target, taskPrompt, signal);
+      started = await runs.start(
+        target,
+        taskPrompt,
+        signal,
+        node.executor ? { executor: node.executor } : undefined,
+      );
     } else {
       const selection = {
         ...flow.selection,
@@ -331,15 +379,22 @@ export class WorkflowRunner {
         true,
         {
           taskId: flow.taskId ?? flow.id,
-          workbenchId: "pal.workflow",
+          workbenchId: "pal.workflow.workbench",
+          conversationMode: "native",
           presentation: {
-            label: "工作流节点",
+            label: "Workflow node",
+            locales: { "zh-CN": { title: "工作流节点" } },
             icon: "workflow",
             panel: { id: "pal.workflow.canvas", resource: flow.id },
           },
         },
       );
-      started = await runs.start(target, taskPrompt, signal);
+      started = await runs.start(
+        target,
+        taskPrompt,
+        signal,
+        node.executor ? { executor: node.executor } : undefined,
+      );
     }
     flow.nodes[node.id] = {
       ...state,
@@ -364,7 +419,15 @@ export class WorkflowRunner {
           status: "completed",
           output: output.slice(-20_000),
           handoff: handoffFrom(output).slice(-20_000),
-          ...(snapshot.metrics ? { usage: { inputTokens: snapshot.metrics.usage.inputTokens, outputTokens: snapshot.metrics.usage.outputTokens, source: snapshot.metrics.usageSource } } : {}),
+          ...(snapshot.metrics
+            ? {
+                usage: {
+                  inputTokens: snapshot.metrics.usage.inputTokens,
+                  outputTokens: snapshot.metrics.usage.outputTokens,
+                  source: snapshot.metrics.usageSource,
+                },
+              }
+            : {}),
           finishedAt: new Date().toISOString(),
         };
         await this.persist(flow);
@@ -374,13 +437,24 @@ export class WorkflowRunner {
     }
   }
 
-  private async executeScript(flow: FlowRecord, node: WorkflowNode, state: NodeState, signal: AbortSignal): Promise<void> {
+  private async executeScript(
+    flow: FlowRecord,
+    node: WorkflowNode,
+    state: NodeState,
+    signal: AbortSignal,
+  ): Promise<void> {
     if (!node.script || !this.host.command || !this.host.runBackground)
       throw new Error("脚本运行服务暂不可用，请检查插件权限。");
     const workspacePath = flow.workspacePath;
     if (!workspacePath)
-      throw new Error("工作流没有绑定工作目录，请在项目中重新创建或更新工作流。");
-    flow.nodes[node.id] = { ...state, status: "running", startedAt: new Date().toISOString() };
+      throw new Error(
+        "工作流没有绑定工作目录，请在项目中重新创建或更新工作流。",
+      );
+    flow.nodes[node.id] = {
+      ...state,
+      status: "running",
+      startedAt: new Date().toISOString(),
+    };
     await this.persist(flow);
     const script = node.script;
     const context = {
@@ -391,45 +465,74 @@ export class WorkflowRunner {
       signal,
       label: `运行脚本：${node.label}`,
     };
-    const result = await new Promise<{ stdout: string; stderr: string; exitCode: number | null; reason?: string }>((resolve, reject) => {
+    const result = await new Promise<{
+      stdout: string;
+      stderr: string;
+      exitCode: number | null;
+      reason?: string;
+    }>((resolve, reject) => {
       this.host.runBackground!(context, async (backgroundSignal) => {
         try {
           const command = this.host.command!(context);
-          const started = await command.execute("pal.process.start", {
-            mode: "pipe", executable: script.executable, args: script.args,
-            cwd: workspacePath, scope: context.sessionId ? "session" : "project", lifetime: "request",
-            timeoutMs: script.timeoutMs, maxBufferChars: 1024 * 1024,
-          }) as ProcessSnapshot;
+          const started = (await command.execute("pal.process.start", {
+            mode: "pipe",
+            executable: script.executable,
+            args: script.args,
+            cwd: workspacePath,
+            scope: context.sessionId ? "session" : "project",
+            lifetime: "request",
+            timeoutMs: script.timeoutMs,
+            maxBufferChars: 1024 * 1024,
+          })) as ProcessSnapshot;
           let cursor = started.baseCursor;
-          let stdout = "", stderr = "";
-          const stop = () => { void command.execute("pal.process.stop", { processId: started.processId }).catch(() => {}); };
+          let stdout = "",
+            stderr = "";
+          const stop = () => {
+            void command
+              .execute("pal.process.stop", { processId: started.processId })
+              .catch(() => {});
+          };
           backgroundSignal.addEventListener("abort", stop, { once: true });
           signal.addEventListener("abort", stop, { once: true });
           try {
             while (true) {
               backgroundSignal.throwIfAborted();
               signal.throwIfAborted();
-              const read = await command.execute("pal.process.read", {
-                processId: started.processId, cursor, maxChars: 65536, waitMs: 1000,
-              }) as ProcessReadResult;
-              if (read.lostOutput) throw new Error("脚本输出超出缓冲区，请减少输出量。");
+              const read = (await command.execute("pal.process.read", {
+                processId: started.processId,
+                cursor,
+                maxChars: 65536,
+                waitMs: 1000,
+              })) as ProcessReadResult;
+              if (read.lostOutput)
+                throw new Error("脚本输出超出缓冲区，请减少输出量。");
               cursor = read.nextCursor;
               for (const chunk of read.chunks) {
                 if (chunk.stream === "stderr") stderr += chunk.data;
                 else stdout += chunk.data;
               }
-              if (stdout.length + stderr.length > 200_000) throw new Error("脚本输出超过 20 万字符上限。");
+              if (stdout.length + stderr.length > 200_000)
+                throw new Error("脚本输出超过 20 万字符上限。");
               if (read.status === "exited" && !read.hasMore) {
-                resolve({ stdout, stderr, exitCode: read.exit?.code ?? null, reason: read.exit?.reason });
+                resolve({
+                  stdout,
+                  stderr,
+                  exitCode: read.exit?.code ?? null,
+                  reason: read.exit?.reason,
+                });
                 return;
               }
             }
           } finally {
             backgroundSignal.removeEventListener("abort", stop);
             signal.removeEventListener("abort", stop);
-            await command.execute("pal.process.release", { processId: started.processId }).catch(() => {});
+            await command
+              .execute("pal.process.release", { processId: started.processId })
+              .catch(() => {});
           }
-        } catch (error) { reject(error); }
+        } catch (error) {
+          reject(error);
+        }
       });
     });
     const handoff = [
@@ -437,23 +540,38 @@ export class WorkflowRunner {
       `退出码：${result.exitCode ?? "无"}${result.reason ? `（${result.reason}）` : ""}`,
       result.stdout ? `标准输出：\n${result.stdout}` : "",
       result.stderr ? `错误输出：\n${result.stderr}` : "",
-    ].filter(Boolean).join("\n\n").slice(-20_000);
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(-20_000);
     flow.nodes[node.id] = {
-      ...flow.nodes[node.id], output: result.stdout.slice(-20_000),
-      stderr: result.stderr.slice(-20_000), exitCode: result.exitCode,
-      handoff, finishedAt: new Date().toISOString(),
-      status: result.exitCode === 0 || (result.exitCode !== null && script.continueOnNonZero) ? "completed" : "failed",
+      ...flow.nodes[node.id],
+      output: result.stdout.slice(-20_000),
+      stderr: result.stderr.slice(-20_000),
+      exitCode: result.exitCode,
+      handoff,
+      finishedAt: new Date().toISOString(),
+      status:
+        result.exitCode === 0 ||
+        (result.exitCode !== null && script.continueOnNonZero)
+          ? "completed"
+          : "failed",
       error: undefined,
     };
     await this.persist(flow);
-    if (result.exitCode === null || (result.exitCode !== 0 && !script.continueOnNonZero))
-      throw new Error(`脚本退出码 ${result.exitCode ?? "未知"}${result.reason ? `：${result.reason}` : ""}`);
+    if (
+      result.exitCode === null ||
+      (result.exitCode !== 0 && !script.continueOnNonZero)
+    )
+      throw new Error(
+        `脚本退出码 ${result.exitCode ?? "未知"}${result.reason ? `：${result.reason}` : ""}`,
+      );
   }
 
   private async persist(flow: FlowRecord): Promise<void> {
     flow.updatedAt = new Date().toISOString();
     await this.store.saveFlow(flow);
-    this.host.invalidateUi?.(flow.parentSessionId);
+    this.host.invalidateUi?.(flow.parentSessionId || undefined);
     for (const sessionId of new Set(
       Object.values(flow.nodes)
         .map((node) => node.sessionId)
@@ -490,7 +608,8 @@ export class WorkflowRunner {
         error: state.error ?? "节点未完成",
         ...(state.sessionId ? { conversationId: state.sessionId } : {}),
       };
-      result.resumable = failed.kind === "script" || Boolean(state.target && state.runId);
+      result.resumable =
+        failed.kind === "script" || Boolean(state.target && state.runId);
     }
     return result;
   }

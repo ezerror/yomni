@@ -246,6 +246,7 @@ export interface PluginUiDescriptor {
   composerMode?: {
     title: string;
     description?: string | undefined;
+    locales?: import("./localization").MetadataLocales;
     alias: string;
     action: string;
   };

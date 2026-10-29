@@ -1,5 +1,9 @@
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool, type PluginModule } from "@anypal/plugin-sdk";
+import {
+  definePlugin,
+  declaredTool,
+  type PluginModule,
+} from "@anypal/plugin-sdk";
 import type { PluginUiContribution, ToolContext } from "@anypal/contracts";
 import { canViewWorkflowCanvas, WorkflowService } from "./service";
 import { WORKFLOW_MODE_GUIDANCE } from "./mode-guidance";
@@ -18,6 +22,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     input: unknown,
     context: ToolContext,
     toolCallId?: string,
+    projectWide = false,
   ) => {
     const value = input as { action?: unknown; value?: unknown };
     if (
@@ -32,6 +37,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
       context,
       toolCallId,
+      projectWide,
     );
   };
   const ui: PluginUiContribution[] = [
@@ -40,16 +46,21 @@ export const activate: PluginModule["activate"] = async (host) => {
       slot: "pal.conversation.before-composer",
       scope: "project",
       composerMode: {
-        title: "工作流",
-        description: "生成可编辑的并行任务画布",
+        title: "Workflow",
+        description: "Design an editable workflow",
+        locales: {
+          "zh-CN": { title: "工作流", description: "设计可编辑的工作流" },
+        },
         alias: "workflow",
         action: "toggleMode",
       },
       requiredPermissions: permissions,
       actions: ["toggleMode"],
-      async render(_request, context) {
+      async render(request, context) {
         return {
-          title: "工作流模式",
+          title: request.locale.startsWith("zh")
+            ? "工作流模式"
+            : "Workflow mode",
           data: { enabled: current.snapshot(context).mode },
           children: [],
           live: true,
@@ -74,12 +85,18 @@ export const activate: PluginModule["activate"] = async (host) => {
         if (!canViewWorkflowCanvas(flow, context))
           throw new Error("工作流画布不可用，请从原会话重新打开。");
         return {
-          title: flow.graph.title || "工作流画布",
+          title:
+            flow.graph.title ||
+            (request.locale.startsWith("zh")
+              ? "工作流画布"
+              : "Workflow canvas"),
           data: {
             flow,
-            canEdit: flow.status === "draft" && flow.parentSessionId === context.sessionId,
-            models: context.projectId && host.scheduling?.options
-              ? (await host.scheduling.options(context.projectId).catch(() => undefined))?.models ?? [] : [],
+            canEdit:
+              flow.status === "draft" &&
+              flow.parentSessionId === context.sessionId,
+            ...(await current.options(context)),
+            locale: request.locale,
           },
           children: [],
           live: true,
@@ -88,29 +105,46 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
     },
     {
-      id: "pal.workflow.panel",
-      slot: "pal.ui.panel",
-      scope: "project",
-      hostRenderer: "workflow-panel-host",
-      requiredPermissions: permissions,
-      launcher: {
-        title: "工作流",
-        description: "创建和管理定时工作流",
-        icon: "box",
+      id: "pal.workflow.workbench",
+      slot: "pal.ui.workbench",
+      hostRenderer: "workbench",
+      requiredPermissions: [...permissions, "pal.runs.schedule"],
+      workbench: {
+        title: "Workflows",
+        icon: "waypoints",
+        order: -90,
+        locales: { "zh-CN": { title: "工作流" } },
       },
-      commands: ["pal.workflow.presentation.act"],
+      actions: [
+        "createWorkflow",
+        "updateWorkflow",
+        "removeWorkflow",
+        "runWorkflow",
+        "stop",
+        "resume",
+        "refresh",
+      ],
+      actionLimits: { maxValueChars: 150000, timeoutMs: 10000 },
       viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
-      async render(_request, context) {
-        const snapshot = current.snapshot(context);
-        const models =
-          context.projectId && host.scheduling?.options
-            ? await host.scheduling
-                .options(context.projectId)
-                .catch(() => undefined)
-            : undefined;
+      async act(input, context) {
+        await action(
+          { action: input.id, value: input.value },
+          context,
+          undefined,
+          true,
+        );
+      },
+      async render(request, context) {
         return {
-          title: "工作流",
-          data: { ...snapshot, models: models?.models ?? [] },
+          title: request.locale.startsWith("zh") ? "工作流" : "Workflows",
+          data: {
+            ...current.snapshot(context, undefined, true),
+            ...(await current.options(context)),
+            selectedWorkflowId: request.resource,
+            currentProjectId: context.projectId,
+            canCreate: !!host.scheduling?.target,
+            locale: request.locale,
+          },
           children: [],
           live: true,
           width: "wide",
@@ -131,9 +165,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         async run(input, execution) {
           if (declaration.id.endsWith(".read"))
             return {
-              ...current.snapshot(execution.context, execution.request.toolCallId),
-              models: execution.context.projectId && host.scheduling?.options
-                ? (await host.scheduling.options(execution.context.projectId).catch(() => undefined))?.models ?? [] : [],
+              ...current.snapshot(
+                execution.context,
+                execution.request.toolCallId,
+              ),
+              ...(await current.options(execution.context)),
             };
           return action(input, execution.context, execution.request.toolCallId);
         },
@@ -146,7 +182,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: [
       {
         definition: tool("workflow_generate"),
-        observeInputDelta: (delta, context) => streamingPreview.accept(delta, context),
+        observeInputDelta: (delta, context) =>
+          streamingPreview.accept(delta, context),
         clearInputPreview: (context) => streamingPreview.clear(context),
         async prepare(input) {
           return { input, preview: null, executionTimeoutMs: 1_800_000 };

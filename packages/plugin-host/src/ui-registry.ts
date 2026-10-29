@@ -444,15 +444,49 @@ export class UiRegistry {
         !contribution.actions?.includes(contribution.composerMode.action)
       )
         throw new Error("Composer mode requires a before-composer UI action");
-      contribution.composerMode = z
+      const { locales, ...metadata } = z
         .object({
           title: z.string().min(1).max(80),
           description: z.string().max(240).optional(),
+          locales: z
+            .record(
+              z
+                .object({
+                  name: z.string().max(80).optional(),
+                  title: z.string().min(1).max(80).optional(),
+                  description: z.string().max(240).optional(),
+                })
+                .strict(),
+            )
+            .optional(),
           alias: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
           action: z.string().min(1).max(120),
         })
         .strict()
         .parse(contribution.composerMode);
+      contribution.composerMode = {
+        ...metadata,
+        ...(locales
+          ? {
+              locales: Object.fromEntries(
+                Object.entries(locales).map(([locale, messages]) => [
+                  locale,
+                  {
+                    ...(messages.name !== undefined
+                      ? { name: messages.name }
+                      : {}),
+                    ...(messages.title !== undefined
+                      ? { title: messages.title }
+                      : {}),
+                    ...(messages.description !== undefined
+                      ? { description: messages.description }
+                      : {}),
+                  },
+                ]),
+              ),
+            }
+          : {}),
+      };
     }
     if (
       contribution.messagePresentation !== undefined &&
@@ -633,9 +667,13 @@ export class UiRegistry {
     if (
       contribution.scope !== undefined &&
       (!["project", "conversation"].includes(contribution.scope) ||
-        !["pal.ui.panel", "pal.conversation.before-composer"].includes(contribution.slot))
+        !["pal.ui.panel", "pal.conversation.before-composer"].includes(
+          contribution.slot,
+        ))
     )
-      throw new Error("Project scope requires a panel or before-composer contribution");
+      throw new Error(
+        "Project scope requires a panel or before-composer contribution",
+      );
     if (contribution.slot === "pal.ui.workbench") {
       z.object({
         title: z.string().min(1).max(200),
@@ -1027,7 +1065,8 @@ export class UiRegistry {
           ...(capabilities
             ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
             : {}),
-          ...(slot === "pal.ui.panel" || slot === "pal.conversation.before-composer"
+          ...(slot === "pal.ui.panel" ||
+          slot === "pal.conversation.before-composer"
             ? {
                 scope: scope ?? ("conversation" as const),
               }
@@ -1047,7 +1086,9 @@ export class UiRegistry {
           id,
           slot,
           ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
-          ...(composerMode ? { composerMode: { ...composerMode } } : {}),
+          ...(composerMode
+            ? { composerMode: structuredClone(composerMode) }
+            : {}),
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
           ...(messagePresentation ? { messagePresentation } : {}),

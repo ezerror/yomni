@@ -1474,33 +1474,22 @@ app.whenReady().then(async () => {
     snapshot: (owner, target, runId) =>
       runs.scheduledRunSnapshot(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
-    start: async (owner, target, prompt, signal) => {
+    start: async (owner, target, prompt, signal, options) => {
       target = structuredClone(target);
+      options = options ? structuredClone(options) : undefined;
       signal.throwIfAborted();
-      await runs.scheduledTaskWorkspace(owner, target);
       const input = (await import("./ipc/schemas")).startRunSchema.parse({
         ...target,
         content: prompt,
+        ...(options?.executor ? { executor: options.executor } : {}),
       });
-      const conversation = await conversations.get(
-        input.sessionId as import("@anypal/contracts").SessionId,
+      return runs.startScheduledRun(
+        owner,
+        { ...target, selection: input.selection },
+        input.content,
+        signal,
+        input.executor ? { executor: input.executor } : undefined,
       );
-      if (
-        !conversation ||
-        conversation.deletedAt ||
-        conversation.archived ||
-        conversation.projectId !== input.projectId
-      )
-        throw new Error("Scheduled conversation is unavailable");
-      if (conversation.delegateExecution)
-        throw new Error(
-          "Use the host conversation input path to follow up on a role task",
-        );
-      signal.throwIfAborted();
-      return runs.start({
-        ...input,
-        sessionId: input.sessionId as import("@anypal/contracts").SessionId,
-      });
     },
   };
 

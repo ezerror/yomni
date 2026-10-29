@@ -15,6 +15,7 @@ export type ScheduledRunHostApi = Omit<
   | "createWorkspaceBranch"
   | "start"
 > & {
+  /** Keeps the public executor option intact while binding the actual task owner. */
   start(
     owner: string,
     ...args: Parameters<PluginSchedulingApi["start"]>

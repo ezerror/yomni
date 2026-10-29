@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeMetadata } from "@anypal/contracts";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 
 export function usePluginComposerModes() {
@@ -66,7 +67,7 @@ export function usePluginComposerModes() {
   }
   return {
     modes: modes.map((item) => ({
-      ...item.composerMode!,
+      ...localizeMetadata(item.composerMode!, i18n.language),
       id: item.id,
       enabled: enabled[item.id] === true,
     })),

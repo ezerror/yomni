@@ -2,7 +2,7 @@
   "name": "@anypal/plugin-workflow",
   "version": "0.1.0",
   "type": "module",
-  "description": "Visual and scheduled agent workflows",
+  "description": "Visual workflows with manual triggers and selectable agents",
   "license": "MIT",
   "files": [
     "pal-manifest.json",

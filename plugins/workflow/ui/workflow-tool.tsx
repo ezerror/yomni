@@ -2,10 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Button, Textarea, ToolExecution } from "@anypal/ui";
 import { MessageSquarePlus, X } from "@anypal/ui/icons";
 import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
+import type { ConversationExecutorCatalog } from "@anypal/contracts";
 import type { FlowRecord } from "../src/store";
 import { normalizeGraph } from "../src/graph";
 import type { WorkflowGraph } from "../src/graph";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
+import { workflowError, workflowText } from "./i18n";
 
 export default function WorkflowTool({
   call,
@@ -26,9 +28,16 @@ export default function WorkflowTool({
   openConversation?(sessionId: string): Promise<boolean>;
 }) {
   const snapshot = data as
-    | { flow?: FlowRecord; pending?: boolean; active?: boolean; models?: WorkflowModelOption[] }
+    | {
+        flow?: FlowRecord;
+        pending?: boolean;
+        active?: boolean;
+        models?: WorkflowModelOption[];
+        executors?: ConversationExecutorCatalog;
+      }
     | undefined;
   const flow = snapshot?.flow;
+  const t = workflowText(locale);
   const [graph, setGraph] = useState(flow?.graph);
   const [feedback, setFeedback] = useState("");
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -45,7 +54,7 @@ export default function WorkflowTool({
       normalizeGraph(graph);
       setValidationError("");
     } catch (cause) {
-      setValidationError(cause instanceof Error ? cause.message : "请检查工作流节点和连线。");
+      setValidationError(workflowError(cause, locale));
       return false;
     }
     return await action("updateGraph", { flowId: flow.id, graph });
@@ -82,11 +91,16 @@ export default function WorkflowTool({
           <WorkflowCanvas
             graph={graph}
             models={snapshot?.models}
+            executors={snapshot?.executors}
+            locale={locale}
             selection={flow.selection}
             contextMode={flow.contextMode}
             states={flow.nodes}
             editable={flow.status === "draft"}
-            onChange={(next) => { setGraph(next); setValidationError(""); }}
+            onChange={(next) => {
+              setGraph(next);
+              setValidationError("");
+            }}
             onOpenConversation={(id) => void openConversation?.(id)}
             onOpenSidebar={() => void openSidebar()}
           />
@@ -97,7 +111,11 @@ export default function WorkflowTool({
                 : "Check the workflow and try again."}
             </p>
           )}
-          {validationError && <p className="pal-wf-validation-error" role="alert">{validationError}</p>}
+          {validationError && (
+            <p className="pal-wf-validation-error" role="alert">
+              {validationError}
+            </p>
+          )}
           {flow.status === "draft" && (
             <div className="pal-wf-actions">
               <Button
@@ -124,30 +142,54 @@ export default function WorkflowTool({
               </Button>
             </div>
           )}
-          {flow.status === "draft" && snapshot?.pending && (
-            feedbackOpen ? <div className="pal-wf-feedback pal-wf-review">
-              <div className="pal-wf-review-heading"><span><MessageSquarePlus size={15} />{zh ? "让 Agent 修改" : "Request a revision"}</span><Button size="icon" variant="quiet" aria-label={zh ? "关闭修改意见" : "Close revision"} onClick={() => setFeedbackOpen(false)}><X size={15} /></Button></div>
-              <Textarea
-                label={zh ? "希望调整什么？" : "What should change?"}
-                value={feedback}
-                onChange={(event) => setFeedback(event.target.value)}
-                rows={3}
-              />
-              <Button className="pal-wf-review-submit"
-                size="small" variant="primary"
-                disabled={busy || !feedback.trim()}
-                onClick={() =>
-                  void action("feedback", { flowId: flow.id, text: feedback })
-                }
-              >
-                {zh ? "交给 Agent 修改" : "Request revision"}
-              </Button>
-            </div> : <div className="pal-wf-feedback-trigger">
-              <Button size="small" variant="quiet" onClick={() => setFeedbackOpen(true)}>
-                <MessageSquarePlus size={14} />{zh ? "提出修改意见" : "Request changes"}
-              </Button>
-            </div>
-          )}
+          {flow.status === "draft" &&
+            snapshot?.pending &&
+            (feedbackOpen ? (
+              <div className="pal-wf-feedback pal-wf-review">
+                <div className="pal-wf-review-heading">
+                  <span>
+                    <MessageSquarePlus size={15} />
+                    {zh ? "让 Agent 修改" : "Request a revision"}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="quiet"
+                    aria-label={zh ? "关闭修改意见" : "Close revision"}
+                    onClick={() => setFeedbackOpen(false)}
+                  >
+                    <X size={15} />
+                  </Button>
+                </div>
+                <Textarea
+                  label={zh ? "希望调整什么？" : "What should change?"}
+                  value={feedback}
+                  onChange={(event) => setFeedback(event.target.value)}
+                  rows={3}
+                />
+                <Button
+                  className="pal-wf-review-submit"
+                  size="small"
+                  variant="primary"
+                  disabled={busy || !feedback.trim()}
+                  onClick={() =>
+                    void action("feedback", { flowId: flow.id, text: feedback })
+                  }
+                >
+                  {zh ? "交给 Agent 修改" : "Request revision"}
+                </Button>
+              </div>
+            ) : (
+              <div className="pal-wf-feedback-trigger">
+                <Button
+                  size="small"
+                  variant="quiet"
+                  onClick={() => setFeedbackOpen(true)}
+                >
+                  <MessageSquarePlus size={14} />
+                  {zh ? "提出修改意见" : "Request changes"}
+                </Button>
+              </div>
+            ))}
           {flow.status === "running" && (
             <Button
               size="small"
@@ -183,8 +225,17 @@ export default function WorkflowTool({
         </div>
       ) : previewGraph ? (
         <div className="pal-wf-result pal-wf-generating">
-          <div className="pal-wf-generating-status" role="status">正在生成工作流 · {previewGraph.nodes.length} 个节点 · {previewGraph.edges.length} 条连线</div>
-          <WorkflowCanvas graph={previewGraph} editable={false} generating />
+          <div className="pal-wf-generating-status" role="status">
+            {t("Generating workflow", "正在生成工作流")} (
+            {previewGraph.nodes.length} {t("nodes", "节点")},{" "}
+            {previewGraph.edges.length} {t("connections", "连线")})
+          </div>
+          <WorkflowCanvas
+            graph={previewGraph}
+            locale={locale}
+            editable={false}
+            generating
+          />
         </div>
       ) : (
         <p>

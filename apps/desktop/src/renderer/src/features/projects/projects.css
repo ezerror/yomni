@@ -94,6 +94,43 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.conversation-source-badges {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(480px, 50vw);
+  margin-left: 10px;
+  gap: 6px;
+}
+.conversation-source-badges .scheduled-conversation-badge {
+  min-width: 0;
+  max-width: min(240px, 30vw);
+  margin-left: 0;
+  border-color: var(--mu-line);
+  background: var(--mu-soft);
+  color: var(--mu-muted);
+}
+.conversation-source-badges .scheduled-conversation-badge.mu-button {
+  min-height: 24px;
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.conversation-source-badges .scheduled-conversation-badge svg {
+  flex-shrink: 0;
+}
+.conversation-source-badges .scheduled-conversation-badge span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversation-source-badges .scheduled-conversation-badge.mu-button:hover {
+  background: color-mix(in srgb, var(--mu-ink) 8%, var(--mu-card));
+  color: var(--mu-ink);
+}
+.conversation-source-badges .scheduled-conversation-badge-static {
+  cursor: default;
+}
 .composer-project-divider {
   margin: 5px 8px;
   border: 0;

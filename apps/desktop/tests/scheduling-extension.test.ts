@@ -39,7 +39,11 @@ function harness(permissions = ["pal.runs.schedule"]) {
     start: vi.fn(async () => ({ runId: "run" })),
     stop: vi.fn(async () => {}),
     result: vi.fn(async () => ({ outcome: "completed", text: "done" })),
-    snapshot: vi.fn(async () => ({ outcome: "completed", text: "done", tools: [] })),
+    snapshot: vi.fn(async () => ({
+      outcome: "completed",
+      text: "done",
+      tools: [],
+    })),
   } as unknown as ScheduledRunHostApi;
   const available = vi.fn(() => true);
   const api = schedulingExtension(
@@ -96,4 +100,31 @@ it("retains the original activation lifetime and combines run cancellation", asy
   entry.controller = new AbortController();
   expect(() => api.inspect(target)).toThrow();
   expect(host.inspect).not.toHaveBeenCalled();
+});
+
+it("passes provider-independent executor references only with delegation permission", async () => {
+  const options = {
+    executor: { source: "other.provider.source", id: "worker" },
+  };
+  const denied = harness();
+  expect(() =>
+    denied.api.start(target, "Prompt", new AbortController().signal, options),
+  ).toThrow("pal.runs.delegate");
+  expect(denied.host.start).not.toHaveBeenCalled();
+
+  const { api, host, scope } = harness([
+    "pal.runs.schedule",
+    "pal.runs.delegate",
+  ]);
+  await api.start(target, "Prompt", new AbortController().signal, options);
+  expect(host.start).toHaveBeenCalledWith(
+    "example.schedule",
+    target,
+    "Prompt",
+    expect.any(AbortSignal),
+    options,
+  );
+  const signal = vi.mocked(host.start).mock.calls[0]![3];
+  scope.abort();
+  expect(signal.aborted).toBe(true);
 });

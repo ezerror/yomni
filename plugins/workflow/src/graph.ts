@@ -1,4 +1,7 @@
-import type { ModelSelection } from "@anypal/contracts";
+import type {
+  ConversationExecutorRef,
+  ModelSelection,
+} from "@anypal/contracts";
 
 export interface WorkflowNode {
   id: string;
@@ -6,9 +9,15 @@ export interface WorkflowNode {
   prompt: string;
   instructions?: string;
   description: string;
-  /** Omitted by graphs saved before script nodes were introduced. */
-  kind?: "agent" | "script" | "condition";
-  script?: { executable: string; args: string[]; timeoutMs: number; continueOnNonZero?: boolean };
+  kind?: "trigger" | "agent" | "script" | "condition";
+  trigger?: { type: "manual" };
+  executor?: ConversationExecutorRef;
+  script?: {
+    executable: string;
+    args: string[];
+    timeoutMs: number;
+    continueOnNonZero?: boolean;
+  };
   condition?: WorkflowConditionRule | { cases: WorkflowConditionCase[] };
   profileId?: string;
   model?: string;
@@ -28,11 +37,17 @@ export interface WorkflowConditionRule {
   operator: "equals" | "notEquals" | "contains" | "notContains";
   value: string;
 }
-export interface WorkflowConditionCase extends WorkflowConditionRule { id: string }
+export interface WorkflowConditionCase extends WorkflowConditionRule {
+  id: string;
+}
 
-export function conditionCases(condition: WorkflowNode["condition"]): WorkflowConditionCase[] {
+export function conditionCases(
+  condition: WorkflowNode["condition"],
+): WorkflowConditionCase[] {
   if (!condition) return [];
-  return "cases" in condition ? condition.cases : [{ id: "true", ...condition }];
+  return "cases" in condition
+    ? condition.cases
+    : [{ id: "true", ...condition }];
 }
 
 export function conditionElseId(condition: WorkflowNode["condition"]): string {
@@ -46,27 +61,43 @@ export interface WorkflowGraph {
 }
 
 export type WorkflowContextMode = "handoff" | "none" | "shared";
-export type WorkflowSchedule =
-  | { type: "once"; executeAt: string; wakeWhenClosed?: boolean }
-  | {
-      type: "recurring";
-      mode: "interval";
-      intervalMs: number;
-      wakeWhenClosed?: boolean;
-    }
-  | {
-      type: "recurring";
-      mode: "daily";
-      hour: number;
-      minute: number;
-      wakeWhenClosed?: boolean;
-    };
 
-function parseConditionRule(value: Record<string, unknown>, label: string): WorkflowConditionRule {
-  if ((value.field !== "output" && value.field !== "exitCode") ||
-    !["equals", "notEquals", "contains", "notContains"].includes(String(value.operator)) ||
-    typeof value.value !== "string" || !value.value.trim() || value.value.length > 1000 ||
-    (value.field === "exitCode" && (!/^-?\d+$/.test(value.value.trim()) || !["equals", "notEquals"].includes(String(value.operator)))))
+export function validateContextMode(
+  graph: WorkflowGraph,
+  mode: WorkflowContextMode,
+): void {
+  if (mode !== "shared") return;
+  const executors = new Set(
+    graph.nodes
+      .filter((node) => !node.kind || node.kind === "agent")
+      .map((node) =>
+        node.executor
+          ? JSON.stringify([node.executor.source, node.executor.id])
+          : "default",
+      ),
+  );
+  if (executors.size > 1)
+    throw new Error(
+      "Shared conversations require the same agent for every task. Choose handoff or isolated context to use different agents.",
+    );
+}
+
+function parseConditionRule(
+  value: Record<string, unknown>,
+  label: string,
+): WorkflowConditionRule {
+  if (
+    (value.field !== "output" && value.field !== "exitCode") ||
+    !["equals", "notEquals", "contains", "notContains"].includes(
+      String(value.operator),
+    ) ||
+    typeof value.value !== "string" ||
+    !value.value.trim() ||
+    value.value.length > 1000 ||
+    (value.field === "exitCode" &&
+      (!/^-?\d+$/.test(value.value.trim()) ||
+        !["equals", "notEquals"].includes(String(value.operator))))
+  )
     throw new Error(`判断节点 ${label} 的比较规则无效。`);
   return {
     field: value.field as WorkflowConditionRule["field"],
@@ -81,10 +112,12 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
   const input = raw as Record<string, unknown>;
   if (
     !Array.isArray(input.nodes) ||
-    input.nodes.length < 1 ||
-    input.nodes.length > 30
+    input.nodes.length < 2 ||
+    input.nodes.length > 31
   )
-    throw new Error("工作流需要 1 至 30 个节点。");
+    throw new Error(
+      "A workflow requires one manual trigger and 1 to 30 tasks.",
+    );
   if (input.edges !== undefined && !Array.isArray(input.edges))
     throw new Error("工作流连线内容无效。");
   const inlineEdges = input.nodes.flatMap((value) => {
@@ -94,14 +127,20 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     if (!Array.isArray(node.dependsOn) || node.dependsOn.length > 30)
       throw new Error("节点依赖内容无效。");
     return node.dependsOn.map((dependency) => {
-      if (!dependency || typeof dependency !== "object" || Array.isArray(dependency))
+      if (
+        !dependency ||
+        typeof dependency !== "object" ||
+        Array.isArray(dependency)
+      )
         throw new Error("节点依赖内容无效。");
-      return { ...dependency as Record<string, unknown>, target: node.id };
+      return { ...(dependency as Record<string, unknown>), target: node.id };
     });
   });
-  const edgeInput = [...inlineEdges, ...(input.edges as unknown[] | undefined ?? [])];
-  if (edgeInput.length > 100)
-    throw new Error("工作流连线数量超出限制。");
+  const edgeInput = [
+    ...inlineEdges,
+    ...((input.edges as unknown[] | undefined) ?? []),
+  ];
+  if (edgeInput.length > 100) throw new Error("工作流连线数量超出限制。");
   const ids = new Set<string>();
   const nodes = input.nodes.map((value, index): WorkflowNode => {
     if (!value || typeof value !== "object" || Array.isArray(value))
@@ -109,54 +148,135 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     const node = value as Record<string, unknown>;
     const id = typeof node.id === "string" ? node.id.trim() : "";
     const label = typeof node.label === "string" ? node.label.trim() : "";
-    const kind = node.kind === "script" || node.kind === "condition" ? node.kind : "agent";
-    if (node.kind !== undefined && !["agent", "script", "condition"].includes(String(node.kind)))
+    const kind =
+      node.kind === "trigger" ||
+      node.kind === "script" ||
+      node.kind === "condition"
+        ? node.kind
+        : "agent";
+    if (
+      node.kind !== undefined &&
+      !["trigger", "agent", "script", "condition"].includes(String(node.kind))
+    )
       throw new Error(`节点 ${index + 1} 的类型无效。`);
     const prompt = typeof node.prompt === "string" ? node.prompt.trim() : "";
-    const instructions = typeof node.instructions === "string" ? node.instructions.trim() : "";
+    const instructions =
+      typeof node.instructions === "string" ? node.instructions.trim() : "";
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || ids.has(id))
       throw new Error(`节点 ${index + 1} 的 ID 无效或重复。`);
-    if (!label || label.length > 120 || (kind === "agent" && !prompt) || prompt.length > 32000 || instructions.length > 16000)
+    if (
+      !label ||
+      label.length > 120 ||
+      (kind === "agent" && !prompt) ||
+      prompt.length > 32000 ||
+      instructions.length > 16000
+    )
       throw new Error(`节点 ${index + 1} 缺少标题或提示词。`);
     let script: WorkflowNode["script"];
     let condition: WorkflowNode["condition"];
+    let executor: ConversationExecutorRef | undefined;
+    if (kind === "trigger") {
+      const trigger = node.trigger as Record<string, unknown> | undefined;
+      if (
+        !trigger ||
+        typeof trigger !== "object" ||
+        Array.isArray(trigger) ||
+        trigger.type !== "manual"
+      )
+        throw new Error("Only a manual workflow trigger is available.");
+    } else if (node.trigger !== undefined) {
+      throw new Error("Only trigger nodes can contain trigger settings.");
+    }
+    if (node.executor !== undefined) {
+      const reference = node.executor as Record<string, unknown>;
+      if (
+        kind !== "agent" ||
+        !reference ||
+        typeof reference !== "object" ||
+        Array.isArray(reference) ||
+        typeof reference.source !== "string" ||
+        !reference.source.trim() ||
+        reference.source.length > 200 ||
+        typeof reference.id !== "string" ||
+        !reference.id.trim() ||
+        reference.id.length > 200
+      )
+        throw new Error("Choose an available agent for the agent task.");
+      executor = { source: reference.source.trim(), id: reference.id.trim() };
+    }
     if (kind === "script") {
-      if (!node.script || typeof node.script !== "object" || Array.isArray(node.script))
+      if (
+        !node.script ||
+        typeof node.script !== "object" ||
+        Array.isArray(node.script)
+      )
         throw new Error(`脚本节点 ${label} 缺少执行配置。`);
       const value = node.script as Record<string, unknown>;
-      const executable = typeof value.executable === "string" ? value.executable.trim() : "";
-      if (!executable || executable.length > 4096 ||
-        !Array.isArray(value.args) || value.args.length > 256 ||
-        !value.args.every((arg) => typeof arg === "string" && arg.length <= 32768))
+      const executable =
+        typeof value.executable === "string" ? value.executable.trim() : "";
+      if (
+        !executable ||
+        executable.length > 4096 ||
+        !Array.isArray(value.args) ||
+        value.args.length > 256 ||
+        !value.args.every(
+          (arg) => typeof arg === "string" && arg.length <= 32768,
+        )
+      )
         throw new Error(`脚本节点 ${label} 的程序或参数无效。`);
-      const timeoutMs = value.timeoutMs === undefined ? 300_000 : value.timeoutMs;
-      if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 1_800_000)
-        throw new Error(`脚本节点 ${label} 的超时时间必须在 1 秒至 30 分钟之间。`);
-      if (value.continueOnNonZero !== undefined && typeof value.continueOnNonZero !== "boolean")
+      const timeoutMs =
+        value.timeoutMs === undefined ? 300_000 : value.timeoutMs;
+      if (
+        typeof timeoutMs !== "number" ||
+        !Number.isInteger(timeoutMs) ||
+        timeoutMs < 1000 ||
+        timeoutMs > 1_800_000
+      )
+        throw new Error(
+          `脚本节点 ${label} 的超时时间必须在 1 秒至 30 分钟之间。`,
+        );
+      if (
+        value.continueOnNonZero !== undefined &&
+        typeof value.continueOnNonZero !== "boolean"
+      )
         throw new Error(`脚本节点 ${label} 的退出码选项无效。`);
-      script = { executable, args: value.args as string[], timeoutMs,
-        ...(value.continueOnNonZero ? { continueOnNonZero: true } : {}) };
+      script = {
+        executable,
+        args: value.args as string[],
+        timeoutMs,
+        ...(value.continueOnNonZero ? { continueOnNonZero: true } : {}),
+      };
     } else if (node.script !== undefined) {
       throw new Error(`节点 ${label} 不能包含脚本配置。`);
     }
     if (kind === "condition") {
-      if (!node.condition || typeof node.condition !== "object" || Array.isArray(node.condition))
+      if (
+        !node.condition ||
+        typeof node.condition !== "object" ||
+        Array.isArray(node.condition)
+      )
         throw new Error(`判断节点 ${label} 缺少条件。`);
       const value = node.condition as Record<string, unknown>;
       if (Array.isArray(value.cases)) {
         if (value.cases.length < 1 || value.cases.length > 8)
           throw new Error(`判断节点 ${label} 需要 1 至 8 个条件。`);
         const caseIds = new Set<string>();
-        condition = { cases: value.cases.map((raw): WorkflowConditionCase => {
-          if (!raw || typeof raw !== "object" || Array.isArray(raw))
-            throw new Error(`判断节点 ${label} 的条件无效。`);
-          const entry = raw as Record<string, unknown>;
-          const caseId = typeof entry.id === "string" ? entry.id.trim() : "";
-          if (!/^[a-zA-Z0-9_-]{1,32}$/.test(caseId) || ["else", "true", "false"].includes(caseId) || caseIds.has(caseId))
-            throw new Error(`判断节点 ${label} 的条件 ID 无效或重复。`);
-          caseIds.add(caseId);
-          return { id: caseId, ...parseConditionRule(entry, label) };
-        }) };
+        condition = {
+          cases: value.cases.map((raw): WorkflowConditionCase => {
+            if (!raw || typeof raw !== "object" || Array.isArray(raw))
+              throw new Error(`判断节点 ${label} 的条件无效。`);
+            const entry = raw as Record<string, unknown>;
+            const caseId = typeof entry.id === "string" ? entry.id.trim() : "";
+            if (
+              !/^[a-zA-Z0-9_-]{1,32}$/.test(caseId) ||
+              ["else", "true", "false"].includes(caseId) ||
+              caseIds.has(caseId)
+            )
+              throw new Error(`判断节点 ${label} 的条件 ID 无效或重复。`);
+            caseIds.add(caseId);
+            return { id: caseId, ...parseConditionRule(entry, label) };
+          }),
+        };
       } else {
         condition = parseConditionRule(value, label);
       }
@@ -179,6 +299,8 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
       prompt,
       ...(instructions ? { instructions } : {}),
       kind,
+      ...(kind === "trigger" ? { trigger: { type: "manual" as const } } : {}),
+      ...(executor ? { executor } : {}),
       ...(script ? { script } : {}),
       ...(condition ? { condition } : {}),
       description:
@@ -231,7 +353,10 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     const when = edge.when;
     if (kindById.get(source) === "condition") {
       const sourceNode = nodes.find((node) => node.id === source)!;
-      const allowed = [...conditionCases(sourceNode.condition).map((item) => item.id), conditionElseId(sourceNode.condition)];
+      const allowed = [
+        ...conditionCases(sourceNode.condition).map((item) => item.id),
+        conditionElseId(sourceNode.condition),
+      ];
       if (typeof when !== "string" || !allowed.includes(when))
         throw new Error("判断节点的连线必须标记为已有条件或 ELSE 分支。");
     } else if (when !== undefined) {
@@ -242,11 +367,24 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
   for (const node of nodes.filter((item) => item.kind === "condition")) {
     const incoming = edges.filter((edge) => edge.target === node.id);
     const outgoing = edges.filter((edge) => edge.source === node.id);
-    if (incoming.length !== 1 || outgoing.length < 1 || outgoing.length > conditionCases(node.condition).length + 1 ||
-      new Set(outgoing.map((edge) => edge.when)).size !== outgoing.length)
-      throw new Error(`判断节点 ${node.label} 需要一个前置节点，以及不重复的条件分支。`);
-    if (conditionCases(node.condition).some((item) => item.field === "exitCode") && kindById.get(incoming[0]!.source) !== "script")
-      throw new Error(`判断节点 ${node.label} 读取退出码时，前置节点必须是脚本。`);
+    if (
+      incoming.length !== 1 ||
+      outgoing.length < 1 ||
+      outgoing.length > conditionCases(node.condition).length + 1 ||
+      new Set(outgoing.map((edge) => edge.when)).size !== outgoing.length
+    )
+      throw new Error(
+        `判断节点 ${node.label} 需要一个前置节点，以及不重复的条件分支。`,
+      );
+    if (
+      conditionCases(node.condition).some(
+        (item) => item.field === "exitCode",
+      ) &&
+      kindById.get(incoming[0]!.source) !== "script"
+    )
+      throw new Error(
+        `判断节点 ${node.label} 读取退出码时，前置节点必须是脚本。`,
+      );
   }
   const graph = {
     title:
@@ -255,6 +393,20 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     edges,
   };
   topologicalOrder(graph);
+  const triggers = nodes.filter((node) => node.kind === "trigger");
+  if (triggers.length !== 1)
+    throw new Error("A workflow requires exactly one manual trigger.");
+  const trigger = triggers[0]!;
+  if (edges.some((edge) => edge.target === trigger.id))
+    throw new Error("The manual trigger cannot have incoming connections.");
+  const reachable = new Set([trigger.id]);
+  for (const id of topologicalOrder(graph)) {
+    if (!reachable.has(id)) continue;
+    for (const edge of edges.filter((item) => item.source === id))
+      reachable.add(edge.target);
+  }
+  if (reachable.size !== nodes.length)
+    throw new Error("Connect every task to the manual trigger before saving.");
   return graph;
 }
 
@@ -288,39 +440,6 @@ export function topologicalOrder(graph: WorkflowGraph): string[] {
   return order;
 }
 
-export function nextScheduleTime(
-  schedule: WorkflowSchedule,
-  now: number,
-): number | null {
-  if (schedule.type === "once") {
-    const at = Date.parse(schedule.executeAt);
-    if (!Number.isFinite(at)) throw new Error("一次性执行时间无效。");
-    return at > now ? at : null;
-  }
-  if (schedule.mode === "interval") {
-    if (
-      !Number.isInteger(schedule.intervalMs) ||
-      schedule.intervalMs < 60_000 ||
-      schedule.intervalMs > 31_622_400_000
-    )
-      throw new Error("重复间隔必须在 1 分钟至 366 天之间。");
-    return now + schedule.intervalMs;
-  }
-  if (
-    !Number.isInteger(schedule.hour) ||
-    schedule.hour < 0 ||
-    schedule.hour > 23 ||
-    !Number.isInteger(schedule.minute) ||
-    schedule.minute < 0 ||
-    schedule.minute > 59
-  )
-    throw new Error("每日执行时间无效。");
-  const next = new Date(now);
-  next.setHours(schedule.hour, schedule.minute, 0, 0);
-  if (next.getTime() <= now) next.setDate(next.getDate() + 1);
-  return next.getTime();
-}
-
 export function handoffFrom(text: string): string {
   const match = text.match(/<handoff>([\s\S]*?)<\/handoff>/i);
   if (match?.[1]?.trim()) return match[1].trim();
@@ -338,14 +457,19 @@ export function evaluateCondition(
   condition: WorkflowConditionRule,
   source: { output?: string; exitCode?: number | null },
 ): boolean {
-  const actual = condition.field === "exitCode"
-    ? String(source.exitCode ?? "")
-    : source.output ?? "";
+  const actual =
+    condition.field === "exitCode"
+      ? String(source.exitCode ?? "")
+      : (source.output ?? "");
   switch (condition.operator) {
-    case "equals": return actual === condition.value;
-    case "notEquals": return actual !== condition.value;
-    case "contains": return actual.includes(condition.value);
-    case "notContains": return !actual.includes(condition.value);
+    case "equals":
+      return actual === condition.value;
+    case "notEquals":
+      return actual !== condition.value;
+    case "contains":
+      return actual.includes(condition.value);
+    case "notContains":
+      return !actual.includes(condition.value);
   }
 }
 
@@ -366,8 +490,19 @@ export function buildNodePrompt(
   scriptOutput = "",
 ): string {
   let prompt = node.prompt.replaceAll("{{SCRIPT_OUTPUT}}", scriptOutput);
-  if (node.instructions?.trim()) prompt += `\n\n## 补充指令\n\n${node.instructions.trim()}`;
-  if (contextMode !== "handoff" && !graph.edges.some((edge) => edge.target === node.id && graph.nodes.some((source) => source.id === edge.source && source.kind === "script"))) return prompt;
+  if (node.instructions?.trim())
+    prompt += `\n\n## 补充指令\n\n${node.instructions.trim()}`;
+  if (
+    contextMode !== "handoff" &&
+    !graph.edges.some(
+      (edge) =>
+        edge.target === node.id &&
+        graph.nodes.some(
+          (source) => source.id === edge.source && source.kind === "script",
+        ),
+    )
+  )
+    return prompt;
   const sections = graph.edges
     .filter((edge) => edge.target === node.id)
     .map((edge) => {

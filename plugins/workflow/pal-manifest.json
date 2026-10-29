@@ -7,10 +7,10 @@
   "locales": {
     "zh-CN": {
       "name": "工作流",
-      "description": "设计、运行和定时执行依赖图中的 Agent 与脚本任务。"
+      "description": "设计和手动运行由智能体、脚本与条件分支组成的工作流。"
     },
     "en": {
-      "description": "Design, run and schedule dependency-aware agent and script workflows."
+      "description": "Design and manually run workflows with agents, scripts and conditional branches."
     }
   },
   "permissions": [
@@ -20,21 +20,26 @@
     "pal.storage.write",
     "pal.history.read",
     "pal.runs.observe",
-    "pal.process.spawn"
+    "pal.process.spawn",
+    "pal.app-executors.read"
   ],
-  "extensions": ["pal.conversation.before-composer", "pal.ui.panel"],
+  "extensions": [
+    "pal.conversation.before-composer",
+    "pal.ui.panel",
+    "pal.ui.workbench"
+  ],
   "hostRenderers": {
     "workflow-presentation": {
       "root": "dist/ui",
       "entry": "workflow-presentation.js"
     },
-    "workflow-panel-host": {
-      "root": "dist/ui",
-      "entry": "workflow-panel-host.js"
-    },
     "workflow-canvas-host": {
       "root": "dist/ui",
       "entry": "workflow-canvas-host.js"
+    },
+    "workbench": {
+      "root": "dist/ui",
+      "entry": "workbench.js"
     }
   },
   "requiresHost": {
@@ -45,37 +50,61 @@
     "pal.plugin.slots": 1,
     "pal.plugin.declarations": 1,
     "pal.extension.conversation.before-composer": 1,
-    "pal.extension.ui.panel": 1
+    "pal.extension.ui.panel": 1,
+    "pal.ui.workbench.hostRenderer": 1,
+    "pal.ui.workbench.openConversation": 1,
+    "pal.conversations.executors": 1,
+    "pal.context.scheduling.executor": 1,
+    "pal.context.services": 1,
+    "pal.conversation.composerMode.locales": 1,
+    "pal.context.scheduling.presentation.locales": 1
   },
   "tools": [
     {
       "id": "workflow_generate",
-      "title": "生成工作流",
-      "description": "Submit a complete acyclic workflow graph for the current conversation. In Workflow Mode, call this even when the user does not mention workflows. Emit nodes in dependency order and put dependsOn=[{source,when?}] on each node so nodes and links appear live; a separate edges array is optional. Use kind=script for each known deterministic project command such as an existing test, build or check; use executable and argv, never a shell command string or invented command. Set continueOnNonZero only when a following condition must inspect the exit code. Agent nodes need a self-contained prompt. A kind=condition node reads one predecessor and uses ordered condition.cases=[{id,field,operator,value}] with outgoing when=<case id> and optional when=else; first matching case wins and unmatched paths skip. Legacy condition={field,operator,value} with when=true/false remains accepted. The graph waits for user review and Execute. Agent nodes run in PAL conversations, scripts through the public host process command.",
+      "title": "Generate workflow",
+      "description": "Submit a complete acyclic workflow graph for user review. Include exactly one kind=trigger node with trigger={type:manual}, no incoming links, and connect every task to it. The trigger may fan out to parallel tasks. There may be 1 to 30 task nodes plus the trigger. Emit nodes in dependency order and use dependsOn=[{source,when?}] so the graph appears live; edges is optional. For known deterministic project commands use kind=script with executable and args, never shell command strings or invented commands. Agent tasks require a self-contained prompt and may select an executor={source,id} from the public agent catalog; omission uses the default assistant and model selection. A condition reads one predecessor using ordered condition.cases; outgoing when uses the case ID or else. The graph waits for user review and Execute. Scripts use public host process commands.",
       "executionKind": "interaction",
       "requiredPermissions": [],
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "title": { "type": "string", "maxLength": 120 },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
           "nodes": {
             "type": "array",
-            "minItems": 1,
-            "maxItems": 30,
+            "minItems": 2,
+            "maxItems": 31,
             "items": {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "id": { "type": "string", "minLength": 1, "maxLength": 64 },
-                "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
                 "prompt": {
                   "type": "string",
                   "minLength": 0,
                   "maxLength": 32000
                 },
-                "instructions": { "type": "string", "maxLength": 16000 },
-                "description": { "type": "string", "maxLength": 500 },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 16000
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                },
                 "dependsOn": {
                   "type": "array",
                   "maxItems": 30,
@@ -83,22 +112,50 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                      "source": { "type": "string" },
-                      "when": { "type": "string", "maxLength": 32 },
-                      "delayMs": { "type": "integer", "minimum": 0, "maximum": 31622400000 }
+                      "source": {
+                        "type": "string"
+                      },
+                      "when": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "delayMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31622400000
+                      }
                     },
                     "required": ["source"]
                   }
                 },
-                "kind": { "enum": ["agent", "script", "condition"] },
+                "kind": {
+                  "enum": ["trigger", "agent", "script", "condition"]
+                },
                 "script": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "executable": { "type": "string", "minLength": 1, "maxLength": 4096 },
-                    "args": { "type": "array", "maxItems": 256, "items": { "type": "string", "maxLength": 32768 } },
-                    "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 1800000 },
-                    "continueOnNonZero": { "type": "boolean" }
+                    "executable": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "args": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 32768
+                      }
+                    },
+                    "timeoutMs": {
+                      "type": "integer",
+                      "minimum": 1000,
+                      "maximum": 1800000
+                    },
+                    "continueOnNonZero": {
+                      "type": "boolean"
+                    }
                   },
                   "required": ["executable", "args"]
                 },
@@ -106,30 +163,107 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "field": { "enum": ["output", "exitCode"] },
-                    "operator": { "enum": ["equals", "notEquals", "contains", "notContains"] },
-                    "value": { "type": "string", "minLength": 1, "maxLength": 1000 },
-                    "cases": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "object", "additionalProperties": false, "properties": {
-                      "id": { "type": "string", "minLength": 1, "maxLength": 32 },
-                      "field": { "enum": ["output", "exitCode"] },
-                      "operator": { "enum": ["equals", "notEquals", "contains", "notContains"] },
-                      "value": { "type": "string", "minLength": 1, "maxLength": 1000 }
-                    }, "required": ["id", "field", "operator", "value"] } }
+                    "field": {
+                      "enum": ["output", "exitCode"]
+                    },
+                    "operator": {
+                      "enum": ["equals", "notEquals", "contains", "notContains"]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "cases": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "field": {
+                            "enum": ["output", "exitCode"]
+                          },
+                          "operator": {
+                            "enum": [
+                              "equals",
+                              "notEquals",
+                              "contains",
+                              "notContains"
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          }
+                        },
+                        "required": ["id", "field", "operator", "value"]
+                      }
+                    }
                   },
-                  "anyOf": [{ "required": ["cases"] }, { "required": ["field", "operator", "value"] }]
+                  "anyOf": [
+                    {
+                      "required": ["cases"]
+                    },
+                    {
+                      "required": ["field", "operator", "value"]
+                    }
+                  ]
                 },
-                "profileId": { "type": "string" },
-                "model": { "type": "string" },
+                "profileId": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
                 "reasoningEffort": {
                   "enum": ["none", "minimal", "low", "medium", "high", "xhigh"]
                 },
                 "position": {
                   "type": "object",
                   "properties": {
-                    "x": { "type": "number" },
-                    "y": { "type": "number" }
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
                   },
                   "required": ["x", "y"]
+                },
+                "trigger": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "manual"
+                    }
+                  },
+                  "required": ["type"]
+                },
+                "executor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": ["source", "id"]
                 }
               },
               "required": ["id", "label"]
@@ -142,9 +276,16 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "source": { "type": "string" },
-                "target": { "type": "string" },
-                "when": { "type": "string", "maxLength": 32 },
+                "source": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "when": {
+                  "type": "string",
+                  "maxLength": 32
+                },
                 "delayMs": {
                   "type": "integer",
                   "minimum": 0,
@@ -160,15 +301,20 @@
     },
     {
       "id": "workflow_resume",
-      "title": "续跑工作流",
+      "title": "Resume workflow",
       "description": "Continue a failed workflow node in its original conversation, then run remaining dependencies. Ask the user before calling. Use flowId from the failed workflow result. An optional continuePrompt conveys the user's repair guidance.",
       "requiredPermissions": ["pal.runs.schedule", "pal.runs.delegate"],
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "flowId": { "type": "string" },
-          "continuePrompt": { "type": "string", "maxLength": 32000 }
+          "flowId": {
+            "type": "string"
+          },
+          "continuePrompt": {
+            "type": "string",
+            "maxLength": 32000
+          }
         },
         "required": ["flowId"]
       }
@@ -179,15 +325,18 @@
       "commands": [
         {
           "id": "pal.workflow.presentation.read",
-          "title": "读取工作流",
+          "title": "Read workflow",
           "visibility": "private",
           "readOnly": true,
           "requiredPermissions": ["pal.storage.read"],
-          "inputSchema": { "type": "object", "additionalProperties": false }
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false
+          }
         },
         {
           "id": "pal.workflow.presentation.act",
-          "title": "操作工作流",
+          "title": "Update workflow",
           "visibility": "private",
           "readOnly": false,
           "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
@@ -195,8 +344,13 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "action": { "type": "string" },
-              "value": { "type": "string", "maxLength": 150000 }
+              "action": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 150000
+              }
             },
             "required": ["action"]
           }
@@ -214,9 +368,9 @@
           "description": "Open a conversation workflow canvas in a side panel"
         },
         {
-          "id": "pal.workflow.panel",
-          "slot": "pal.ui.panel",
-          "description": "Manage and run scheduled workflows"
+          "id": "pal.workflow.workbench",
+          "slot": "pal.ui.workbench",
+          "description": "Create and manually run reusable workflows"
         }
       ]
     },
@@ -224,7 +378,10 @@
       "slots": [
         {
           "id": "pal.workflow.tool",
-          "target": { "slot": "pal.app-tools.ui.tool.result", "version": 1 },
+          "target": {
+            "slot": "pal.app-tools.ui.tool.result",
+            "version": 1
+          },
           "content": {
             "toolNames": ["workflow_generate", "workflow_resume"],
             "component": {
@@ -240,10 +397,22 @@
         }
       ],
       "commands": [
-        { "id": "pal.process.start", "reason": "在项目工作目录启动已配置的脚本节点" },
-        { "id": "pal.process.read", "reason": "读取脚本节点的退出码与输出" },
-        { "id": "pal.process.stop", "reason": "停止已取消的脚本节点" },
-        { "id": "pal.process.release", "reason": "释放脚本进程资源" },
+        {
+          "id": "pal.process.start",
+          "reason": "在项目工作目录启动已配置的脚本节点"
+        },
+        {
+          "id": "pal.process.read",
+          "reason": "读取脚本节点的退出码与输出"
+        },
+        {
+          "id": "pal.process.stop",
+          "reason": "停止已取消的脚本节点"
+        },
+        {
+          "id": "pal.process.release",
+          "reason": "释放脚本进程资源"
+        },
         {
           "id": "pal.frontend.context",
           "reason": "在已声明插件界面读取当前会话和项目"
@@ -257,7 +426,16 @@
       "description": "Workflow-mode orchestration guidance",
       "mode": "dynamic",
       "purpose": "mode",
-      "when": { "anyToolAvailable": ["workflow_generate"] }
+      "when": {
+        "anyToolAvailable": ["workflow_generate"]
+      }
     }
-  ]
+  ],
+  "consumes": {
+    "executors": {
+      "contract": "pal.conversations.executors",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  }
 }

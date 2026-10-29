@@ -1,0 +1,339 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { _electron as electron, expect } from "@playwright/test";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+
+const host = resolve(import.meta.dirname, "../..");
+process.chdir(host);
+const require = createRequire(join(host, "package.json"));
+const data = await mkdtemp(join(tmpdir(), "pal-workflow-workbench-"));
+const artifacts = join(host, "artifacts/workflow-workbench");
+await mkdir(artifacts, { recursive: true });
+const bundled = await prepareBundledPlugins([
+  "pal.workflow",
+  "pal.default-agent",
+  "pal.agents",
+]);
+const requests = [];
+const server = createServer(async (request, response) => {
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  if (request.url?.endsWith("/chat/completions")) {
+    requests.push(JSON.parse(body));
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "<handoff>Selected reviewer completed the workflow task.</handoff>" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+    );
+  } else {
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify({ data: [{ id: "workflow-fixture" }] }));
+  }
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+let app, page;
+const errors = [];
+try {
+  const env = {
+    ...process.env,
+    PAL_TEST_DATA: data,
+    PAL_DATA_DIR: data,
+    PAL_PLUGINS_DIR: bundled,
+    PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
+    ELECTRON_RENDERER_URL: "",
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
+  app = await electron.launch({
+    executablePath: require("electron"),
+    cwd: host,
+    args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
+    env,
+  });
+  page = await app.firstWindow();
+  await page.waitForFunction(() => !!window.pal);
+  const account = await page.evaluate(() => window.pal.userAccounts.session());
+  if (account.setupRequired)
+    await page.evaluate(() =>
+      window.pal.userAccounts.setup({
+        username: "workflow-test",
+        displayName: "Workflow test",
+        password: "isolated-workflow-test-2026",
+      }),
+    );
+  await expect
+    .poll(
+      async () => {
+        for (const window of app.windows()) {
+          if (
+            await window
+              .locator(".workspace")
+              .isVisible()
+              .catch(() => false)
+          ) {
+            page = window;
+            return true;
+          }
+        }
+        return false;
+      },
+      { timeout: 60000 },
+    )
+    .toBe(true);
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
+  await page.evaluate(async (baseUrl) => {
+    localStorage.setItem("pal.locale", "en");
+    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
+    await window.pal.models.saveProfile({
+      name: "Workflow fixture",
+      protocol: "openai-chat",
+      baseUrl,
+      models: ["workflow-fixture"],
+      defaultModel: "workflow-fixture",
+    });
+    for (const id of ["pal.workflow", "pal.default-agent", "pal.agents"]) {
+      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      if (!ticket.ok) throw Error(JSON.stringify(ticket));
+      const enabled = await window.pal.plugins.setEnabled(
+        id,
+        null,
+        true,
+        ticket.value.token,
+      );
+      if (!enabled.ok) throw Error(JSON.stringify(enabled));
+    }
+  }, baseUrl);
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
+  const open = async (label = "Workflows") => {
+    await page
+      .getByRole("navigation", { name: /Workbench navigation|工作台导航/ })
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    await expect(page.locator(".pal-wf-workbench")).toBeVisible();
+  };
+  const snapshot = () =>
+    page.evaluate(() =>
+      window.pal.plugins.uiRequest({
+        id: "pal.workflow.workbench",
+        projectId: "default",
+        sessionId: "",
+        locale: "en",
+      }),
+    );
+  const capture = async (name) => {
+    await page.mouse.move(50, 42);
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: join(artifacts, `${name}.png`),
+      animations: "disabled",
+    });
+  };
+  const descriptors = await page.evaluate(() =>
+    window.pal.plugins.uiList("default", ""),
+  );
+  assert(!descriptors.some((item) => item.id === "pal.workflow.panel"));
+  assert(
+    descriptors.some(
+      (item) =>
+        item.id === "pal.workflow.workbench" &&
+        item.slot === "pal.ui.workbench",
+    ),
+  );
+  await open();
+  await capture("desktop-empty-light");
+  await page.getByRole("button", { name: "New workflow", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page
+    .getByLabel("Workflow name", { exact: true })
+    .fill("Selected reviewer workflow");
+  await expect(
+    page.locator('.react-flow__node[data-id="manual-trigger"]'),
+  ).toBeVisible();
+  await page.locator('.react-flow__node[data-id="manual-trigger"]').click();
+  await expect(page.getByLabel("Trigger", { exact: true })).toContainText(
+    "Manual execution",
+  );
+  await expect(
+    page.getByRole("button", { name: "Delete node", exact: true }),
+  ).toHaveCount(0);
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await page.getByRole("combobox", { name: "Agent", exact: true }).click();
+  await capture("desktop-agent-picker-light");
+  await page.getByRole("option", { name: "代码审查员", exact: true }).click();
+  await page
+    .getByLabel("Prompt", { exact: true })
+    .fill("Review this isolated fixture and return a brief handoff.");
+  await capture("desktop-editor-light");
+  await page
+    .getByRole("button", { name: "Save workflow", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Run workflow", exact: true }),
+  ).toBeEnabled();
+  const saved = (await snapshot()).data.workflows[0];
+  assert(saved.graph.nodes.find((node) => node.kind === "agent").executor);
+  assert.equal(
+    saved.graph.nodes.filter((node) => node.kind === "trigger").length,
+    1,
+  );
+  await page.getByRole("button", { name: "Run workflow", exact: true }).click();
+  await expect
+    .poll(async () => (await snapshot()).data.flows[0]?.status, {
+      timeout: 30000,
+    })
+    .toBe("completed");
+  assert.equal(requests.length, 1);
+  assert(
+    JSON.stringify(requests[0].messages).includes("审查用户指定的代码"),
+    "The selected provider's reviewer instructions reach the real model pipeline",
+  );
+  const first = (await snapshot()).data.flows[0];
+  assert.equal(
+    Object.values(first.nodes).filter((node) => node.sessionId).length,
+    1,
+  );
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await capture("desktop-run-light");
+  await page
+    .getByRole("button", { name: "Open conversation", exact: true })
+    .click();
+  await expect(
+    page
+      .getByText("Selected reviewer completed the workflow task.", {
+        exact: true,
+      })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Open.*Workflow node/ }).click();
+  await expect(page.locator(".pal-wf-side-panel")).toBeVisible();
+  await capture("desktop-executor-source-canvas");
+  await open();
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
+  await open();
+  await page
+    .locator(".pal-wf-definition-grid")
+    .getByRole("button", { name: "Selected reviewer workflow", exact: true })
+    .click();
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await expect(
+    page.getByRole("combobox", { name: "Agent", exact: true }),
+  ).toHaveAttribute("placeholder", "代码审查员");
+  await page.getByRole("button", { name: "Run workflow", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await snapshot()).data.flows.filter(
+          (flow) => flow.status === "completed",
+        ).length,
+      { timeout: 30000 },
+    )
+    .toBe(2);
+  const second = (await snapshot()).data.flows.find(
+    (flow) => flow.id !== first.id,
+  );
+  assert.notEqual(
+    second.nodes["task-1"].sessionId,
+    first.nodes["task-1"].sessionId,
+  );
+  await page
+    .getByRole("button", { name: "Back to workflow", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Back to workflows", exact: true })
+    .click();
+  await capture("desktop-list-light");
+  await page
+    .getByRole("button", {
+      name: "Selected reviewer workflow actions",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Edit workflow", exact: true }),
+  ).toBeVisible();
+  await capture("desktop-menu-light");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menuitem", { name: "Edit workflow", exact: true }),
+  ).toHaveCount(0);
+  await page.evaluate(() => {
+    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" }));
+    localStorage.setItem("pal.locale", "zh-CN");
+  });
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
+  await open("工作流");
+  await expect(page.locator(".pal-wf-workbench")).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await capture("desktop-list-dark");
+  await page
+    .locator(".pal-wf-definition-grid")
+    .getByRole("button", { name: "Selected reviewer workflow", exact: true })
+    .click();
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await expect(page.getByLabel("提示词", { exact: true })).toHaveValue(
+    "Review this isolated fixture and return a brief handoff.",
+  );
+  await capture("desktop-editor-dark");
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((window) => window.isVisible())
+      ?.setSize(780, 840),
+  );
+  await page.waitForFunction(() => innerWidth <= 800);
+  await capture("desktop-editor-dark-narrow");
+  const overflow = await page
+    .locator(".pal-wf-workbench")
+    .evaluate((root) => root.scrollWidth - root.clientWidth);
+  assert(overflow <= 1, `Workflow workbench overflows by ${overflow}px`);
+  assert.equal(errors.length, 0, errors.join("\n"));
+  await writeFile(
+    join(artifacts, "result.json"),
+    JSON.stringify(
+      {
+        requests: requests.length,
+        workflows: (await snapshot()).data.workflows.length,
+        runs: (await snapshot()).data.flows.length,
+        executor: saved.graph.nodes.find((node) => node.kind === "agent")
+          .executor,
+        screenshots: artifacts,
+        errors,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    "PASS: host workbench creation, manual trigger, selected agent execution, independent repeated runs, persistence, menus, locale, themes and narrow desktop.",
+  );
+} catch (error) {
+  await page
+    ?.screenshot({ path: join(artifacts, "desktop-failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app?.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await app?.close().catch(() => {});
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
+  const checked = relative(resolve(tmpdir()), resolve(data));
+  if (!checked || checked.startsWith("..") || isAbsolute(checked))
+    throw new Error("Unexpected workflow test directory");
+  await rm(data, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
+}
