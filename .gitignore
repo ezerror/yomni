@@ -8,6 +8,8 @@
 .tmp/
 *.log
 /.codegraph/
+/.codex/
+/apps/desktop/electron.vite.config.*.mjs
 .env
 .env.*
 !.env.example
