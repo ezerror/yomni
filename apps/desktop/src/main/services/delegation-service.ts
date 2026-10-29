@@ -15,6 +15,7 @@ import type { ToolExecutor } from "@anypal/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { ModelProfileService } from "./model-profile-service";
+import { publicModelOption } from "./public-model-option";
 import { randomUUID } from "node:crypto";
 
 interface Child {
@@ -99,17 +100,18 @@ export class DelegationService {
                 profile.purpose !== "embedding" &&
                 profile.connection?.kind !== "agent",
             )
-            .map((profile) => ({
-              profileId: profile.id,
-              name: profile.name,
-              models: [
-                ...new Set([
-                  profile.defaultModel,
-                  ...profile.models,
-                  ...(profile.availableModels ?? []),
-                ]),
-              ].filter(Boolean),
-            })),
+            .map((profile) =>
+              publicModelOption(
+                profile,
+                [
+                  ...new Set([
+                    profile.defaultModel,
+                    ...profile.models,
+                    ...(profile.availableModels ?? []),
+                  ]),
+                ].filter(Boolean),
+              ),
+            ),
         };
       },
       spawn: (context, definition, task) =>

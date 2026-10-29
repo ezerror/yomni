@@ -3,6 +3,9 @@ import type {
   ModelSelection,
 } from "@anypal/contracts";
 
+export const WORKFLOW_REASONING_EFFORTS: readonly ModelSelection["reasoningEffort"][] =
+  ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"];
+
 export interface WorkflowNode {
   id: string;
   label: string;
@@ -288,9 +291,7 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     const effort = node.reasoningEffort;
     if (
       effort !== undefined &&
-      !["none", "minimal", "low", "medium", "high", "xhigh"].includes(
-        String(effort),
-      )
+      !WORKFLOW_REASONING_EFFORTS.some((item) => item === effort)
     )
       throw new Error(`节点 ${label} 的思考等级无效。`);
     return {

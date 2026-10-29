@@ -15,6 +15,19 @@ import {
 import { WorkflowRunner } from "./runner";
 import type { FlowRecord, WorkflowStore } from "./store";
 
+const workflowOptions = async () => ({
+  conversations: [],
+  models: [
+    {
+      profileId: "profile",
+      name: "Profile",
+      models: ["model"],
+      efforts: { model: ["medium" as const] },
+      defaultEfforts: { model: "medium" as const },
+    },
+  ],
+});
+
 // Existing graph scenarios describe tasks; this fixture supplies their explicit manual root.
 function normalizeGraph(value: unknown) {
   const raw = value as {
@@ -398,6 +411,7 @@ it.each([
         },
       }),
       scheduling: {
+        options: workflowOptions,
         prepare: async (target: ScheduledRunTarget) => ({
           ...target,
           sessionId: "child",
@@ -519,6 +533,7 @@ it.each([0, 2, null])(
               : {},
       }),
       scheduling: {
+        options: workflowOptions,
         prepare: async (target: ScheduledRunTarget, title: string) => ({
           ...target,
           sessionId: title,
@@ -628,6 +643,7 @@ it.each([
     const host = {
       signal: new AbortController().signal,
       scheduling: {
+        options: workflowOptions,
         prepare: async (target: ScheduledRunTarget, title: string) => ({
           ...target,
           sessionId: title,
@@ -702,6 +718,7 @@ it("starts independent roots together and waits before their successor", async (
   let sequence = 0;
   const labels = new Map<string, string>();
   const runs: PluginSchedulingApi = {
+    options: workflowOptions,
     async prepare(
       target: ScheduledRunTarget,
       title: string,
@@ -805,6 +822,7 @@ it.each([
     const host = {
       signal: new AbortController().signal,
       scheduling: {
+        options: workflowOptions,
         prepare: async (
           target: ScheduledRunTarget,
           _title: string,
@@ -891,6 +909,7 @@ it("continues a failed node in its existing bound task conversation", async () =
   let freshStarts = 0;
   let preparedConversations = 0;
   const runs = {
+    options: workflowOptions,
     prepare: async (target: ScheduledRunTarget) => {
       preparedConversations++;
       return { ...target, sessionId: "new" };

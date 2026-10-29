@@ -45,6 +45,18 @@ async function fixture() {
     storagePath: directory,
     signal,
     scheduling: {
+      options: async () => ({
+        conversations: [],
+        models: [
+          {
+            profileId: "profile",
+            name: "Profile",
+            models: ["model"],
+            efforts: { model: ["medium"] },
+            defaultEfforts: { model: "medium" },
+          },
+        ],
+      }),
       target: async (
         projectId: string,
         sessionId: string,

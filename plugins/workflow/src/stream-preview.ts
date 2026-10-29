@@ -1,5 +1,10 @@
 import type { ToolContext, ToolInputPreview } from "@anypal/contracts";
-import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from "./graph";
+import {
+  WORKFLOW_REASONING_EFFORTS,
+  type WorkflowEdge,
+  type WorkflowGraph,
+  type WorkflowNode,
+} from "./graph";
 
 type Pending = { raw: string; updatedAt: number };
 
@@ -153,6 +158,15 @@ function previewGraph(raw: string): WorkflowGraph | undefined {
       ...(typeof item.model === "string"
         ? { model: item.model.slice(0, 100) }
         : {}),
+      ...(WORKFLOW_REASONING_EFFORTS.some(
+        (value) => value === item.reasoningEffort,
+      )
+        ? {
+            reasoningEffort: item.reasoningEffort as NonNullable<
+              WorkflowNode["reasoningEffort"]
+            >,
+          }
+        : {}),
       ...(kind === "script" && script
         ? {
             script: {
@@ -178,8 +192,8 @@ function previewGraph(raw: string): WorkflowGraph | undefined {
                     .filter((entry): entry is Record<string, unknown> =>
                       Boolean(
                         entry &&
-                          typeof entry === "object" &&
-                          !Array.isArray(entry),
+                        typeof entry === "object" &&
+                        !Array.isArray(entry),
                       ),
                     )
                     .slice(0, 8)

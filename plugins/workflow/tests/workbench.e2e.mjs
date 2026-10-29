@@ -26,6 +26,33 @@ const selection = {
   model: "Fixture model",
   reasoningEffort: "medium",
 };
+const modelOptions = [
+  {
+    profileId: "fixture",
+    name: "Local",
+    models: [
+      "Fixture model",
+      "None model",
+      "Default model",
+      "Maximum model",
+      "Compatible model",
+    ],
+    efforts: {
+      "Fixture model": ["medium", "high"],
+      "None model": ["none"],
+      "Default model": ["default"],
+      "Maximum model": ["max"],
+      "Compatible model": ["medium", "high"],
+    },
+    defaultEfforts: {
+      "Fixture model": "high",
+      "None model": "none",
+      "Default model": "default",
+      "Maximum model": "max",
+      "Compatible model": "medium",
+    },
+  },
+];
 const changed = () => {
   for (const response of listeners) response.write("data: changed\n\n");
 };
@@ -75,14 +102,7 @@ const plugin = await pluginModule.activate({
   scheduling: {
     options: async () => ({
       conversations: [],
-      models: [
-        {
-          profileId: "fixture",
-          name: "Local",
-          models: ["Fixture model"],
-          efforts: { "Fixture model": ["medium", "high"] },
-        },
-      ],
+      models: modelOptions,
     }),
     target: async (projectId, sessionId, chosen) => ({
       projectId,
@@ -93,11 +113,21 @@ const plugin = await pluginModule.activate({
       ...target,
       sessionId: target.sessionId || randomUUID(),
     }),
-    start: async (_target, prompt, signal, options) => {
+    start: async (target, prompt, signal, options) => {
       signal.throwIfAborted();
+      assert(
+        modelOptions[0].efforts[target.selection.model].includes(
+          target.selection.reasoningEffort,
+        ),
+        "The runner must pass a supported effort for the final node model",
+      );
       if (options?.executor && !available)
         throw new Error("Selected executor unavailable");
-      dispatched.push({ prompt, executor: options?.executor });
+      dispatched.push({
+        prompt,
+        executor: options?.executor,
+        selection: target.selection,
+      });
       return { runId: randomUUID() };
     },
     snapshot: async () => ({
@@ -266,6 +296,51 @@ try {
   await page
     .getByRole("textbox", { name: "Prompt", exact: true })
     .fill("Review the project and report defects.");
+  for (const [model, label] of [
+    ["None model", "None"],
+    ["Default model", "Model default"],
+    ["Maximum model", "Maximum"],
+  ]) {
+    await page
+      .getByRole("combobox", { name: "Node model", exact: true })
+      .click();
+    await page.getByRole("option", { name: model, exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Node reasoning effort", exact: true })
+      .click();
+    await expect(
+      page.getByRole("option", { name: label, exact: true }),
+    ).toBeVisible();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  }
+  await page.getByRole("combobox", { name: "Node model", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Fixture model", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Node reasoning effort", exact: true })
+    .click();
+  await page.getByRole("option", { name: "High", exact: true }).click();
+  await page.getByRole("combobox", { name: "Node model", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Compatible model", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
+  ).toHaveText("High");
+  await page
+    .getByRole("combobox", { name: "Node reasoning effort", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Use workflow effort (High)", exact: true })
+    .click();
+  await page.getByRole("combobox", { name: "Node model", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Default model", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
+  ).toHaveText("Use workflow effort (Model default)");
   await page.getByRole("combobox", { name: "Agent", exact: true }).click();
   await expect(
     page.getByRole("option", { name: "Code reviewer", exact: true }),
@@ -316,6 +391,8 @@ try {
     executor,
     "The selected public executor reference must reach scheduling.start",
   );
+  assert.equal(dispatched[0].selection.model, "Default model");
+  assert.equal(dispatched[0].selection.reasoningEffort, "default");
   await page.locator('.react-flow__node[data-id="task-1"]').click();
   await page
     .getByRole("button", { name: "Open conversation", exact: true })
@@ -385,9 +462,9 @@ try {
     `workflow workbench browser acceptance passed; screenshots: ${artifacts}`,
   );
 } finally {
+  await browser?.close();
   controller.abort();
   await Promise.allSettled([...background]);
-  await browser?.close();
   for (const response of listeners) response.end();
   await new Promise((done) => server.close(done));
   await pluginModule.deactivate?.();

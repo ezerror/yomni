@@ -145,6 +145,9 @@ export interface PluginSchedulingApi {
       efforts?: Readonly<
         Record<string, readonly ModelSelection["reasoningEffort"][]>
       >;
+      defaultEfforts?: Readonly<
+        Record<string, ModelSelection["reasoningEffort"]>
+      >;
     }[];
   }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */

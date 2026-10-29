@@ -24,6 +24,7 @@ import {
 import type {
   ConversationExecutorCatalog,
   ConversationExecutorRef,
+  ModelSelection,
 } from "@anypal/contracts";
 import {
   Button,
@@ -60,23 +61,27 @@ import {
   type WorkflowNode,
 } from "../src/graph";
 import type { NodeState } from "../src/store";
+import {
+  resolveWorkflowNodeSelection,
+  type WorkflowModelOption,
+} from "../src/model-selection";
+export type { WorkflowModelOption } from "../src/model-selection";
 import { ConditionSettings } from "./condition-settings";
-import { workflowError, workflowStatus, workflowText } from "./i18n";
+import {
+  workflowEffort,
+  workflowError,
+  workflowStatus,
+  workflowText,
+} from "./i18n";
 import flowCss from "@xyflow/react/dist/style.css";
 import css from "./workflow.css";
 import markdownCss from "@anypal/ui/markdown.css";
 
-export type WorkflowModelOption = {
-  profileId: string;
-  name: string;
-  models: readonly string[];
-  efforts?: Readonly<Record<string, readonly string[]>>;
-};
 type Props = {
   graph: WorkflowGraph;
   models?: readonly WorkflowModelOption[];
   executors?: ConversationExecutorCatalog;
-  selection?: { profileId: string; model: string };
+  selection?: ModelSelection;
   contextMode?: "handoff" | "none" | "shared";
   locale?: string;
   states?: Record<string, NodeState>;
@@ -312,7 +317,7 @@ function CanvasContent({
   models = noModels,
   executors,
   selection,
-  contextMode,
+  contextMode = "handoff",
   locale: localeProp,
   states,
   editable,
@@ -453,8 +458,39 @@ function CanvasContent({
     (item) => edgeId(item.source, item.target, item.when) === selectedEdge,
   );
   const selectedProfile = models.find(
-    (item) => item.profileId === (node?.profileId || selection?.profileId),
+    (item) =>
+      item.profileId ===
+      (contextMode === "shared"
+        ? selection?.profileId
+        : node?.profileId || selection?.profileId),
   );
+  const selectedModel =
+    contextMode === "shared"
+      ? selection?.model
+      : node?.model || selection?.model;
+  const selectedEfforts = selectedModel
+    ? (selectedProfile?.efforts?.[selectedModel] ?? [])
+    : [];
+  let resolvedSelection: ModelSelection | undefined;
+  let inheritedSelection: ModelSelection | undefined;
+  if (node && selection && (!node.kind || node.kind === "agent")) {
+    try {
+      resolvedSelection = resolveWorkflowNodeSelection(
+        selection,
+        node,
+        models,
+        contextMode,
+      );
+      inheritedSelection = resolveWorkflowNodeSelection(
+        selection,
+        { ...node, reasoningEffort: undefined },
+        models,
+        contextMode,
+      );
+    } catch {
+      /* Unavailable model choices remain visible for correction. */
+    }
+  }
   const sourceNode = graph.nodes.find((item) => item.id === edge?.source);
   const updateNode = (id: string, patch: Partial<WorkflowNode>) =>
     onChange?.({
@@ -463,6 +499,23 @@ function CanvasContent({
         item.id === id ? { ...item, ...patch } : item,
       ),
     });
+  const updateNodeModel = (patch: Partial<WorkflowNode>) => {
+    if (!node) return;
+    const next = { ...node, ...patch };
+    if (selection && node.reasoningEffort !== undefined) {
+      try {
+        patch.reasoningEffort = resolveWorkflowNodeSelection(
+          selection,
+          next,
+          models,
+          contextMode,
+        ).reasoningEffort;
+      } catch (cause) {
+        setMessage(workflowError(cause, locale));
+      }
+    }
+    updateNode(node.id, patch);
+  };
   const updateExecutor = (reference?: ConversationExecutorRef) => {
     if (!node) return;
     onChange?.({
@@ -1072,14 +1125,23 @@ function CanvasContent({
                             disabled={
                               !models.length || contextMode === "shared"
                             }
-                            onValueChange={(value) =>
-                              updateNode(node.id, {
-                                profileId:
-                                  value === "inherit" ? undefined : value,
-                                model: undefined,
-                                reasoningEffort: undefined,
-                              })
-                            }
+                            onValueChange={(value) => {
+                              const profileId =
+                                value === "inherit" ? undefined : value;
+                              const profile = models.find(
+                                (item) =>
+                                  item.profileId ===
+                                  (profileId || selection?.profileId),
+                              );
+                              updateNodeModel({
+                                profileId,
+                                model: profile?.models.includes(
+                                  selection?.model ?? "",
+                                )
+                                  ? undefined
+                                  : profile?.models[0],
+                              });
+                            }}
                             options={[
                               {
                                 value: "inherit",
@@ -1123,9 +1185,8 @@ function CanvasContent({
                               !selectedProfile || contextMode === "shared"
                             }
                             onValueChange={(value) =>
-                              updateNode(node.id, {
+                              updateNodeModel({
                                 model: value === "inherit" ? undefined : value,
-                                reasoningEffort: undefined,
                               })
                             }
                             options={[
@@ -1153,6 +1214,41 @@ function CanvasContent({
                                   ]
                                 : []),
                             ]}
+                          />
+                        </label>
+                        <label className="pal-wf-field">
+                          <span>{t("Reasoning effort", "思考等级")}</span>
+                          <Select
+                            label={t("Node reasoning effort", "节点思考等级")}
+                            value={
+                              contextMode === "shared" ||
+                              node.reasoningEffort === undefined
+                                ? "inherit"
+                                : (resolvedSelection?.reasoningEffort ??
+                                  node.reasoningEffort)
+                            }
+                            disabled={
+                              contextMode === "shared" ||
+                              !selectedEfforts.length
+                            }
+                            options={[
+                              {
+                                value: "inherit",
+                                label: `${t("Use workflow effort", "使用工作流等级")}${inheritedSelection ? ` (${workflowEffort(inheritedSelection.reasoningEffort, locale)})` : ""}`,
+                              },
+                              ...selectedEfforts.map((value) => ({
+                                value,
+                                label: workflowEffort(value, locale),
+                              })),
+                            ]}
+                            onValueChange={(value) =>
+                              updateNode(node.id, {
+                                reasoningEffort:
+                                  value === "inherit"
+                                    ? undefined
+                                    : (value as ModelSelection["reasoningEffort"]),
+                              })
+                            }
                           />
                         </label>
                         <Textarea

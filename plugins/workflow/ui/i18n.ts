@@ -3,6 +3,24 @@ export const workflowText =
   (english: string, chinese: string) =>
     locale.startsWith("zh") ? chinese : english;
 
+export function workflowEffort(effort: string, locale: string): string {
+  const t = workflowText(locale);
+  return (
+    (
+      {
+        none: t("None", "无"),
+        minimal: t("Minimal", "最低"),
+        low: t("Low", "低"),
+        medium: t("Medium", "中"),
+        high: t("High", "高"),
+        xhigh: t("Extra high", "极高"),
+        max: t("Maximum", "最高"),
+        default: t("Model default", "模型默认"),
+      } as Record<string, string>
+    )[effort] ?? t("Unavailable", "不可用")
+  );
+}
+
 export function workflowError(cause: unknown, locale: string): string {
   const t = workflowText(locale);
   const detail = String(cause);

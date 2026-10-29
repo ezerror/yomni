@@ -35,9 +35,15 @@ import {
 } from "@anypal/ui/icons";
 import type { WorkflowContextMode, WorkflowGraph } from "../src/graph";
 import { normalizeGraph, validateContextMode } from "../src/graph";
+import { resolveWorkflowNodeSelection } from "../src/model-selection";
 import type { FlowRecord, WorkflowDefinition } from "../src/store";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
-import { workflowError, workflowStatus, workflowText } from "./i18n";
+import {
+  workflowEffort,
+  workflowError,
+  workflowStatus,
+  workflowText,
+} from "./i18n";
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";
 import css from "./workbench.css";
@@ -118,8 +124,8 @@ export default function WorkflowWorkbench({
     const selected = models.find((item) => item.profileId === value.profileId);
     return (
       !!selected?.models.includes(value.model) &&
-      (!selected.efforts?.[value.model]?.length ||
-        selected.efforts[value.model].includes(value.reasoningEffort))
+      !!selected.efforts?.[value.model]?.length &&
+      selected.efforts[value.model].includes(value.reasoningEffort)
     );
   };
   const run = flows.find((item) => item.id === selectedRun);
@@ -173,16 +179,31 @@ export default function WorkflowWorkbench({
     }
   };
   const create = () => {
-    const profile = models[0];
-    const model = profile?.models[0] ?? "";
+    const profile = models.find((item) =>
+      item.models.some((model) => item.efforts?.[model]?.length),
+    );
+    const model = profile?.models.find(
+      (item) => profile.efforts?.[item]?.length,
+    );
+    const efforts = model ? profile?.efforts?.[model] : undefined;
+    if (!profile || !model || !efforts?.length) {
+      setError(
+        t(
+          "Choose an available model configuration before creating a workflow.",
+          "请先配置可用模型，再创建工作流。",
+        ),
+      );
+      return;
+    }
+    const preferred = profile.defaultEfforts?.[model];
     setEditor({
       graph: newWorkflowGraph(locale),
       contextMode: "handoff",
       selection: {
-        profileId: profile?.profileId ?? "",
+        profileId: profile.profileId,
         model,
-        reasoningEffort: (profile?.efforts?.[model]?.[0] ??
-          "medium") as ModelSelection["reasoningEffort"],
+        reasoningEffort:
+          preferred && efforts.includes(preferred) ? preferred : efforts[0]!,
       },
     });
     setDirty(true);
@@ -193,6 +214,16 @@ export default function WorkflowWorkbench({
     setEditor((current) => (current ? { ...current, ...patch } : current));
     setDirty(true);
     setError("");
+  };
+  const changeModel = (selection: ModelSelection) => {
+    try {
+      change({
+        selection: resolveWorkflowNodeSelection(selection, {}, models),
+      });
+    } catch (cause) {
+      change({ selection });
+      setError(workflowError(cause, locale));
+    }
   };
   const save = async () => {
     if (!editor) return;
@@ -525,14 +556,7 @@ export default function WorkflowWorkbench({
                       (item) => item.profileId === profileId,
                     );
                     const model = selected?.models[0] ?? "";
-                    change({
-                      selection: {
-                        profileId,
-                        model,
-                        reasoningEffort: (selected?.efforts?.[model]?.[0] ??
-                          "medium") as ModelSelection["reasoningEffort"],
-                      },
-                    });
+                    changeModel({ ...editor.selection, profileId, model });
                   }}
                 />
               </label>
@@ -560,14 +584,7 @@ export default function WorkflowWorkbench({
                       : []),
                   ]}
                   onValueChange={(model) =>
-                    change({
-                      selection: {
-                        ...editor.selection,
-                        model,
-                        reasoningEffort: (profile?.efforts?.[model]?.[0] ??
-                          "medium") as ModelSelection["reasoningEffort"],
-                      },
-                    })
+                    changeModel({ ...editor.selection, model })
                   }
                 />
               </label>
@@ -577,26 +594,15 @@ export default function WorkflowWorkbench({
                   label={t("Workflow reasoning effort", "工作流思考等级")}
                   value={editor.selection.reasoningEffort}
                   options={[
-                    ...(
-                      profile?.efforts?.[editor.selection.model] ?? ["medium"]
-                    ).map((item) => ({
-                      value: item,
-                      label:
-                        (
-                          {
-                            none: t("None", "无"),
-                            minimal: t("Minimal", "最低"),
-                            low: t("Low", "低"),
-                            medium: t("Medium", "中"),
-                            high: t("High", "高"),
-                            xhigh: t("Extra high", "极高"),
-                            max: t("Maximum", "最高"),
-                          } as Record<string, string>
-                        )[item] ?? item,
-                    })),
+                    ...(profile?.efforts?.[editor.selection.model] ?? []).map(
+                      (item) => ({
+                        value: item,
+                        label: workflowEffort(item, locale),
+                      }),
+                    ),
                     ...(editor.selection.reasoningEffort &&
                     !(
-                      profile?.efforts?.[editor.selection.model] ?? ["medium"]
+                      profile?.efforts?.[editor.selection.model] ?? []
                     ).includes(editor.selection.reasoningEffort)
                       ? [
                           {

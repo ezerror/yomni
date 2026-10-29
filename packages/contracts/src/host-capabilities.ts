@@ -16,7 +16,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.form.extended": 1,
   "pal.runs.delegate.roles": 1,
   "pal.context.delegation": 1,
-  "pal.context.delegation.options": 1,
+  "pal.context.delegation.options": 2,
   "pal.context.delegation.roles": 1,
   "pal.context.delegation.spawn": 1,
   "pal.context.delegation.list": 1,

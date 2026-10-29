@@ -15,6 +15,10 @@ import {
 } from "./graph";
 import type { FlowRecord, NodeState } from "./store";
 import { WorkflowStore } from "./store";
+import {
+  resolveWorkflowNodeSelection,
+  type WorkflowModelOption,
+} from "./model-selection";
 
 const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -137,6 +141,15 @@ export class WorkflowRunner {
     delete flow.error;
     await this.persist(flow);
     const tasks = new Map<string, Promise<void>>();
+    let modelOptions: Promise<readonly WorkflowModelOption[]> | undefined;
+    const models = () =>
+      (modelOptions ??= runs.options
+        ? runs.options(flow.projectId).then((options) => options.models)
+        : Promise.reject(
+            new Error(
+              "Workflow model options are unavailable. Re-enable the plugin and try again.",
+            ),
+          ));
     const sharedOrder = flow.contextMode === "shared" ? order : [];
     const runNode = (node: WorkflowNode): Promise<void> => {
       const task = (async () => {
@@ -195,6 +208,7 @@ export class WorkflowRunner {
             completedOutputs,
             runs,
             signal,
+            models,
             node.id === resumeNodeId ? continuePrompt : undefined,
           );
           completedOutputs.set(node.id, flow.nodes[node.id]?.handoff ?? "");
@@ -242,6 +256,7 @@ export class WorkflowRunner {
     outputs: ReadonlyMap<string, string>,
     runs: PluginSchedulingApi,
     signal: AbortSignal,
+    models: () => Promise<readonly WorkflowModelOption[]>,
     resumePrompt?: string,
   ): Promise<void> {
     signal.throwIfAborted();
@@ -342,7 +357,12 @@ export class WorkflowRunner {
           {
             projectId: flow.projectId,
             sessionId: "",
-            selection: flow.selection,
+            selection: resolveWorkflowNodeSelection(
+              flow.selection,
+              node,
+              await models(),
+              "shared",
+            ),
           },
           flow.graph.title || "工作流",
           true,
@@ -365,14 +385,12 @@ export class WorkflowRunner {
         node.executor ? { executor: node.executor } : undefined,
       );
     } else {
-      const selection = {
-        ...flow.selection,
-        ...(node.profileId ? { profileId: node.profileId } : {}),
-        ...(node.model ? { model: node.model } : {}),
-        ...(node.reasoningEffort
-          ? { reasoningEffort: node.reasoningEffort }
-          : {}),
-      };
+      const selection = resolveWorkflowNodeSelection(
+        flow.selection,
+        node,
+        await models(),
+        flow.contextMode,
+      );
       target = await runs.prepare!(
         { projectId: flow.projectId, sessionId: "", selection },
         node.label,

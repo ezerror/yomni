@@ -14,13 +14,16 @@ describe("streaming workflow preview", () => {
     const preview = new StreamingWorkflowPreview();
     expect(
       preview.accept(
-        '{"nodes":[{"id":"manual","label":"Manual trigger","kind":"trigger","trigger":{"type":"manual"}},{"id":"work","label":"Work","executor":{"source":"example.agents","id":"writer"},"dependsOn":[{"source":"manual"}]}',
+        '{"nodes":[{"id":"manual","label":"Manual trigger","kind":"trigger","trigger":{"type":"manual"}},{"id":"work","label":"Work","executor":{"source":"example.agents","id":"writer"},"reasoningEffort":"max","dependsOn":[{"source":"manual"}]}',
         context,
       )?.data?.workflowGraph,
     ).toMatchObject({
       nodes: [
         { kind: "trigger", trigger: { type: "manual" } },
-        { executor: { source: "example.agents", id: "writer" } },
+        {
+          executor: { source: "example.agents", id: "writer" },
+          reasoningEffort: "max",
+        },
       ],
       edges: [{ source: "manual", target: "work" }],
     });

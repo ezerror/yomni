@@ -31,6 +31,7 @@ import { configureResourceArtifacts } from "./infrastructure/resource-artifacts"
 import { SandboxDocuments } from "./plugin-surfaces/sandbox-documents";
 import { ArtifactDirectories } from "./plugins/files/artifact-directories";
 import { modelEfforts } from "@anypal/model-catalog";
+import { publicModelOption } from "./services/public-model-option";
 import {
   cliFileResolver,
   cliImageResolver,
@@ -1204,16 +1205,14 @@ app.whenReady().then(async () => {
         models: await Promise.all(
           (await models.list())
             .filter((item) => item.enabled && item.purpose !== "embedding")
-            .map(async (item) => ({
-              profileId: item.id,
-              name: item.name,
-              models: [...new Set([item.defaultModel, ...item.models])].filter(
-                Boolean,
+            .map(async (item) =>
+              publicModelOption(
+                item,
+                [...new Set([item.defaultModel, ...item.models])].filter(
+                  Boolean,
+                ),
               ),
-              efforts: Object.fromEntries(
-                item.models.map((model) => [model, modelEfforts(item, model)]),
-              ),
-            })),
+            ),
         ),
       };
     },

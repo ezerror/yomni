@@ -92,8 +92,31 @@ try {
       name: "Workflow fixture",
       protocol: "openai-chat",
       baseUrl,
-      models: ["workflow-fixture"],
+      models: [
+        "workflow-fixture",
+        "workflow-none",
+        "workflow-default",
+        "workflow-max",
+      ],
       defaultModel: "workflow-fixture",
+      modelConfigurations: {
+        "workflow-fixture": {
+          reasoningEfforts: ["high", "medium"],
+          defaultReasoningEffort: "high",
+        },
+        "workflow-none": {
+          reasoningEfforts: ["none"],
+          defaultReasoningEffort: "none",
+        },
+        "workflow-default": {
+          reasoningEfforts: ["default"],
+          defaultReasoningEffort: "default",
+        },
+        "workflow-max": {
+          reasoningEfforts: ["max"],
+          defaultReasoningEffort: "max",
+        },
+      },
     });
     for (const id of ["pal.workflow", "pal.default-agent", "pal.agents"]) {
       const ticket = await window.pal.plugins.prepareEnable(id, null, true);
@@ -133,6 +156,73 @@ try {
       animations: "disabled",
     });
   };
+  // Exercise the real independent settings page, not only the store/schema fixtures.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("pal.open-settings", {
+        detail: { pluginId: "pal.agents" },
+      }),
+    ),
+  );
+  let settings;
+  await expect
+    .poll(
+      () => {
+        settings = app
+          .context()
+          .pages()
+          .find(
+            (candidate) =>
+              candidate.url().startsWith("pal-plugin-ui://") &&
+              candidate.url().includes("settings.html"),
+          );
+        return !!settings;
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  settings.setDefaultTimeout(15000);
+  settings.on("pageerror", (error) => errors.push(error.message));
+  for (const [model, effort] of [
+    ["workflow-default", "default"],
+    ["workflow-max", "max"],
+    ["workflow-default", "default"],
+  ]) {
+    await settings.getByRole("button", { name: /实现规划师/ }).click();
+    const chooser = settings.getByRole("combobox", { name: /^(Model|模型)$/ });
+    await chooser.fill(model);
+    await settings.getByRole("option", { name: model, exact: true }).click();
+    await settings
+      .getByRole("button", { name: "保存更改", exact: true })
+      .click();
+    await expect(settings.getByRole("status")).toHaveText(
+      "已保存，将在新会话中生效",
+    );
+    const savedRole = await settings.evaluate(() =>
+      palPlugin.command.execute("pal.agents.settings.read", {}),
+    );
+    assert.equal(
+      savedRole.rows.find((row) => row.id === "planner").selection
+        .reasoningEffort,
+      effort,
+    );
+    await settings.reload();
+    await settings.getByRole("button", { name: /实现规划师/ }).click();
+    await expect(
+      settings.getByRole("combobox", { name: /^(Reasoning effort|推理强度)$/ }),
+    ).toContainText(
+      effort === "default" ? /Model default|模型默认/ : /Maximum|最高/,
+    );
+    await settings.screenshot({
+      path: join(artifacts, `desktop-agent-${effort}-settings.png`),
+      animations: "disabled",
+    });
+    await settings
+      .getByRole("button", { name: "智能体与团队", exact: true })
+      .click();
+  }
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
   const descriptors = await page.evaluate(() =>
     window.pal.plugins.uiList("default", ""),
   );
@@ -165,6 +255,13 @@ try {
   await page.getByRole("combobox", { name: "Agent", exact: true }).click();
   await capture("desktop-agent-picker-light");
   await page.getByRole("option", { name: "代码审查员", exact: true }).click();
+  await page.getByRole("combobox", { name: "Node model", exact: true }).click();
+  await page
+    .getByRole("option", { name: "workflow-none", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
+  ).toContainText(/none/i);
   await page
     .getByLabel("Prompt", { exact: true })
     .fill("Review this isolated fixture and return a brief handoff.");
@@ -176,6 +273,7 @@ try {
     page.getByRole("button", { name: "Run workflow", exact: true }),
   ).toBeEnabled();
   const saved = (await snapshot()).data.workflows[0];
+  assert.equal(saved.selection.reasoningEffort, "high");
   assert(saved.graph.nodes.find((node) => node.kind === "agent").executor);
   assert.equal(
     saved.graph.nodes.filter((node) => node.kind === "trigger").length,
@@ -193,6 +291,8 @@ try {
     "The selected provider's reviewer instructions reach the real model pipeline",
   );
   const first = (await snapshot()).data.flows[0];
+  assert.equal(first.nodes["task-1"].target.selection.reasoningEffort, "none");
+  assert.equal(requests[0].model, "workflow-none");
   assert.equal(
     Object.values(first.nodes).filter((node) => node.sessionId).length,
     1,
@@ -244,6 +344,42 @@ try {
     second.nodes["task-1"].sessionId,
     first.nodes["task-1"].sessionId,
   );
+  await page
+    .getByRole("button", { name: "Back to workflow", exact: true })
+    .click();
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await page.getByRole("combobox", { name: "Agent", exact: true }).click();
+  await page.getByRole("option", { name: "实现规划师", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save workflow", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Run workflow", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await snapshot()).data.flows.filter(
+          (flow) => flow.status === "completed",
+        ).length,
+      { timeout: 30000 },
+    )
+    .toBe(3);
+  const third = (await snapshot()).data.flows.find(
+    (flow) => flow.id !== first.id && flow.id !== second.id,
+  );
+  const bound = await page.evaluate(
+    (id) => window.pal.conversations.get(id),
+    third.nodes["task-1"].sessionId,
+  );
+  assert(bound.ok && bound.value);
+  assert.equal(
+    bound.value.executionBinding.execution.selection.reasoningEffort,
+    "default",
+  );
+  assert.equal(
+    bound.value.executionBinding.execution.selection.model,
+    "workflow-default",
+  );
+  assert.equal(requests[2].model, "workflow-default");
   await page
     .getByRole("button", { name: "Back to workflow", exact: true })
     .click();

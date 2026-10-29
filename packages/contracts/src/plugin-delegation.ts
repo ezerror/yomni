@@ -1,15 +1,10 @@
-import type { ModelSelection } from "./models";
+import type { ModelSelection, ReasoningEffort } from "./models";
 import type { RunLimits } from "./agent-runtime";
 import type { ToolContext } from "./plugins";
 import type { SessionId, RunId } from "./session";
 
 export type AgentIcon =
-  | "bot"
-  | "code"
-  | "compass"
-  | "book"
-  | "sparkles"
-  | "users";
+  "bot" | "code" | "compass" | "book" | "sparkles" | "users";
 
 /** Definitions are configuration, never an authority to grant tools or workspace access. */
 export interface DelegateDefinition {
@@ -72,6 +67,8 @@ export interface PluginDelegationApi {
       profileId: string;
       name: string;
       models: readonly string[];
+      efforts?: Readonly<Record<string, readonly ReasoningEffort[]>>;
+      defaultEfforts?: Readonly<Record<string, ReasoningEffort>>;
     }[];
   }>;
   spawn(

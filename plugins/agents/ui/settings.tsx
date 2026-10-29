@@ -38,6 +38,13 @@ import {
 } from "@anypal/ui/icons";
 import type { PluginDelegationApi } from "@anypal/contracts";
 import type { Profile } from "../src/store.ts";
+import {
+  availableReasoningEfforts,
+  isSelectionAvailable,
+  MODEL_SELECTION_UNAVAILABLE_MESSAGE,
+  reasoningEffortLabel,
+  selectAgentModel,
+} from "../src/model-selection.ts";
 import "@anypal/ui/styles.css";
 
 type Scope = "personal" | "project";
@@ -80,8 +87,12 @@ const clean = (row: Row): Profile => {
   const { scope: _, ...profile } = row;
   return profile;
 };
-const messageOf = (error: unknown) => {
+const messageOf = (error: unknown, locale: string) => {
   const text = error instanceof Error ? error.message : "";
+  if (text.includes(MODEL_SELECTION_UNAVAILABLE_MESSAGE))
+    return locale.startsWith("zh")
+      ? "请选择可用模型及其支持的推理强度后保存。"
+      : MODEL_SELECTION_UNAVAILABLE_MESSAGE;
   const expected = text.match(
     /(?:配置已|请|此配置|工具配置|模型配置|执行限制|智能体数量)[^\n]*/,
   )?.[0];
@@ -93,6 +104,9 @@ const messageOf = (error: unknown) => {
 
 function AgentSettings() {
   const { snapshot, error: bridgeError } = usePluginSnapshot();
+  const locale = snapshot?.locale ?? "en";
+  const t = (english: string, chinese: string) =>
+    locale.startsWith("zh") ? chinese : english;
   const [state, setState] = useState<State>();
   const [editing, setEditing] = useState<Editing>();
   const [busy, setBusy] = useState(false);
@@ -141,7 +155,7 @@ function AgentSettings() {
         }
       }
     } catch (e) {
-      setError(messageOf(e));
+      setError(messageOf(e, locale));
     } finally {
       setBusy(false);
     }
@@ -220,6 +234,15 @@ function AgentSettings() {
   }
   async function save(andLeave = false) {
     if (!editing || busy) return;
+    if (!isSelectionAvailable(state?.options, editing.profile.selection)) {
+      setError(
+        t(
+          "Choose an available model and one of its supported reasoning efforts before saving.",
+          "请选择可用模型及其支持的推理强度后保存。",
+        ),
+      );
+      return;
+    }
     if (!editing.profile.name.trim() || !editing.profile.prompt.trim()) {
       setError("请填写名称和工作指令后保存。");
       return;
@@ -250,7 +273,7 @@ function AgentSettings() {
       setNotice("已保存，将在新会话中生效");
       setDiscard(false);
     } catch (e) {
-      setError(messageOf(e));
+      setError(messageOf(e, locale));
       setDiscard(false);
     } finally {
       setBusy(false);
@@ -286,18 +309,22 @@ function AgentSettings() {
       setNotice(kind === "copy" ? "已创建副本" : "已更新配置");
       setOperation(undefined);
     } catch (e) {
-      setError(messageOf(e));
+      setError(messageOf(e, locale));
       setOperation(undefined);
     } finally {
       setBusy(false);
     }
   }
   const options = state?.options;
+  const availableEfforts = profile?.selection
+    ? availableReasoningEfforts(options, profile.selection)
+    : [];
+  const selectionAvailable = isSelectionAvailable(options, profile?.selection);
   const modelValue = profile?.selection
     ? JSON.stringify([profile.selection.profileId, profile.selection.model])
     : "inherit";
   const models = [
-    { value: "inherit", label: "沿用会话模型" },
+    { value: "inherit", label: t("Use conversation model", "沿用会话模型") },
     ...(options?.models ?? []).flatMap((p) =>
       p.models.map((model) => ({
         value: JSON.stringify([p.profileId, model]),
@@ -307,7 +334,10 @@ function AgentSettings() {
     ),
   ];
   if (!models.some((model) => model.value === modelValue))
-    models.push({ value: modelValue, label: "已配置模型（当前不可用）" });
+    models.push({
+      value: modelValue,
+      label: t("Configured model unavailable", "已配置模型（当前不可用）"),
+    });
   const tools = (options?.tools ?? []).map((tool) => ({
     value: tool.id,
     label: tool.title,
@@ -355,7 +385,7 @@ function AgentSettings() {
       accent={snapshot?.theme?.accent}
       density="compact"
       className="agent-settings-ui mu-settings-codex"
-      locale="zh-CN"
+      locale={locale.startsWith("zh") ? "zh-CN" : "en"}
       style={Object.fromEntries(
         Object.entries(snapshot?.theme?.colors ?? {})
           .filter(([key]) =>
@@ -432,7 +462,7 @@ function AgentSettings() {
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={!dirty || busy}
+                  disabled={!dirty || busy || !selectionAvailable}
                   loading={busy}
                   onClick={() => void save()}
                 >
@@ -514,39 +544,64 @@ function AgentSettings() {
             </p>
           </SettingsEditorSection>
           <SettingsEditorSection
-            title="模型与工具"
-            description="设置执行任务使用的模型，以及可以调用的工具。"
+            title={t("Model and tools", "模型与工具")}
+            description={t(
+              "Choose the model and tools used for this agent's tasks.",
+              "设置执行任务使用的模型，以及可以调用的工具。",
+            )}
           >
             <Combobox
-              label="模型"
+              label={t("Model", "模型")}
               options={models}
               value={modelValue}
               onValueChange={(value) => {
                 if (value === "inherit") patch({ selection: undefined });
                 else {
                   const [profileId, model] = JSON.parse(value);
-                  patch({
-                    selection: {
-                      profileId,
-                      model,
-                      reasoningEffort:
-                        profile.selection?.reasoningEffort ?? "medium",
-                    },
-                  });
+                  try {
+                    patch({
+                      selection: selectAgentModel(
+                        options,
+                        profileId,
+                        model,
+                        profile.selection,
+                      ),
+                    });
+                    setError("");
+                  } catch {
+                    setError(
+                      t(
+                        "This model has no available reasoning options. Refresh and choose another model.",
+                        "此模型没有可用推理选项，请刷新后选择其他模型。",
+                      ),
+                    );
+                  }
                 }
               }}
             />
             {profile.selection && (
               <Select
-                label="推理强度"
+                label={t("Reasoning effort", "推理强度")}
                 value={profile.selection.reasoningEffort}
                 options={[
-                  { value: "none", label: "无" },
-                  { value: "minimal", label: "最低" },
-                  { value: "low", label: "低" },
-                  { value: "medium", label: "中" },
-                  { value: "high", label: "高" },
-                  { value: "xhigh", label: "最高" },
+                  ...availableEfforts.map((value) => ({
+                    value,
+                    label: reasoningEffortLabel(value, locale),
+                  })),
+                  ...(!availableEfforts.includes(
+                    profile.selection.reasoningEffort,
+                  )
+                    ? [
+                        {
+                          value: profile.selection.reasoningEffort,
+                          label: t(
+                            "Configured effort unavailable",
+                            "已配置推理强度不可用",
+                          ),
+                          disabled: true,
+                        },
+                      ]
+                    : []),
                 ]}
                 onValueChange={(value) =>
                   patch({
@@ -559,6 +614,14 @@ function AgentSettings() {
                   })
                 }
               />
+            )}
+            {!selectionAvailable && (
+              <DialogNotice tone="error">
+                {t(
+                  "Choose an available model and one of its supported reasoning efforts before saving.",
+                  "请选择可用模型及其支持的推理强度后保存。",
+                )}
+              </DialogNotice>
             )}
             <Select
               label="工具范围"
