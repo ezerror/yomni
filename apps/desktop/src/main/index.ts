@@ -30,7 +30,7 @@ import { startDevelopmentBridge } from "./plugins/development-bridge";
 import { configureResourceArtifacts } from "./infrastructure/resource-artifacts";
 import { SandboxDocuments } from "./plugin-surfaces/sandbox-documents";
 import { ArtifactDirectories } from "./plugins/files/artifact-directories";
-import { modelEfforts } from "@anypal/model-catalog";
+import { validateSelectionReasoning } from "./services/run-input-service";
 import { publicModelOption } from "./services/public-model-option";
 import {
   cliFileResolver,
@@ -1252,12 +1252,7 @@ app.whenReady().then(async () => {
         )
       )
         throw new Error("Scheduled model is unavailable");
-      if (
-        !modelEfforts(profile, parsed.selection.model).includes(
-          parsed.selection.reasoningEffort,
-        )
-      )
-        throw new Error("Scheduled reasoning effort is unavailable");
+      validateSelectionReasoning(profile, parsed.selection);
       return {
         projectId,
         sessionId: conversation?.id ?? "",

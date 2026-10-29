@@ -57,7 +57,8 @@
     "pal.context.scheduling.executor": 1,
     "pal.context.services": 1,
     "pal.conversation.composerMode.locales": 1,
-    "pal.context.scheduling.presentation.locales": 1
+    "pal.context.scheduling.presentation.locales": 1,
+    "pal.context.scheduling.model-options": 1
   },
   "tools": [
     {
@@ -273,6 +274,11 @@
                     }
                   },
                   "required": ["source", "id"]
+                },
+                "cliReasoning": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "Native CLI reasoning option ID. Empty string explicitly follows the CLI default; omit to inherit the workflow selection. Native IDs such as default and max are explicit values."
                 }
               },
               "required": ["id", "label"]

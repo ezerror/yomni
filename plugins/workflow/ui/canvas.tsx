@@ -76,6 +76,11 @@ import {
 import flowCss from "@xyflow/react/dist/style.css";
 import css from "./workflow.css";
 import markdownCss from "@anypal/ui/markdown.css";
+import {
+  FOLLOW_CLI_VALUE,
+  workflowNativeValue,
+  workflowNativeLabel,
+} from "./model-options";
 
 type Props = {
   graph: WorkflowGraph;
@@ -471,6 +476,10 @@ function CanvasContent({
   const selectedEfforts = selectedModel
     ? (selectedProfile?.efforts?.[selectedModel] ?? [])
     : [];
+  const cliModel = selectedProfile?.cliReasoningOptions !== undefined;
+  const cliOptions = selectedModel
+    ? (selectedProfile?.cliReasoningOptions?.[selectedModel] ?? [])
+    : [];
   let resolvedSelection: ModelSelection | undefined;
   let inheritedSelection: ModelSelection | undefined;
   if (node && selection && (!node.kind || node.kind === "agent")) {
@@ -483,7 +492,7 @@ function CanvasContent({
       );
       inheritedSelection = resolveWorkflowNodeSelection(
         selection,
-        { ...node, reasoningEffort: undefined },
+        { ...node, reasoningEffort: undefined, cliReasoning: undefined },
         models,
         contextMode,
       );
@@ -501,15 +510,38 @@ function CanvasContent({
     });
   const updateNodeModel = (patch: Partial<WorkflowNode>) => {
     if (!node) return;
-    const next = { ...node, ...patch };
-    if (selection && node.reasoningEffort !== undefined) {
+    let next = { ...node, ...patch };
+    const nextProfile = models.find(
+      (item) => item.profileId === (next.profileId || selection?.profileId),
+    );
+    const switchingToCli =
+      !cliModel && nextProfile?.cliReasoningOptions !== undefined;
+    if (switchingToCli) {
+      patch.reasoningEffort = undefined;
+      patch.cliReasoning = undefined;
+      next = { ...node, ...patch };
+    }
+    if (selection) {
       try {
-        patch.reasoningEffort = resolveWorkflowNodeSelection(
+        const resolved = resolveWorkflowNodeSelection(
           selection,
           next,
           models,
           contextMode,
-        ).reasoningEffort;
+        );
+        const profile = models.find(
+          (item) => item.profileId === resolved.profileId,
+        );
+        if (profile?.cliReasoningOptions !== undefined) {
+          if (
+            !switchingToCli &&
+            (node.cliReasoning !== undefined ||
+              node.reasoningEffort !== undefined)
+          )
+            patch.cliReasoning = resolved.cliReasoning ?? "";
+        } else patch.cliReasoning = undefined;
+        if (!switchingToCli && node.reasoningEffort !== undefined)
+          patch.reasoningEffort = resolved.reasoningEffort;
       } catch (cause) {
         setMessage(workflowError(cause, locale));
       }
@@ -1218,38 +1250,87 @@ function CanvasContent({
                         </label>
                         <label className="pal-wf-field">
                           <span>{t("Reasoning effort", "思考等级")}</span>
-                          <Select
-                            label={t("Node reasoning effort", "节点思考等级")}
-                            value={
-                              contextMode === "shared" ||
-                              node.reasoningEffort === undefined
-                                ? "inherit"
-                                : (resolvedSelection?.reasoningEffort ??
-                                  node.reasoningEffort)
-                            }
-                            disabled={
-                              contextMode === "shared" ||
-                              !selectedEfforts.length
-                            }
-                            options={[
-                              {
-                                value: "inherit",
-                                label: `${t("Use workflow effort", "使用工作流等级")}${inheritedSelection ? ` (${workflowEffort(inheritedSelection.reasoningEffort, locale)})` : ""}`,
-                              },
-                              ...selectedEfforts.map((value) => ({
-                                value,
-                                label: workflowEffort(value, locale),
-                              })),
-                            ]}
-                            onValueChange={(value) =>
-                              updateNode(node.id, {
-                                reasoningEffort:
-                                  value === "inherit"
-                                    ? undefined
-                                    : (value as ModelSelection["reasoningEffort"]),
-                              })
-                            }
-                          />
+                          {cliModel ? (
+                            <Select
+                              label={t("Node reasoning effort", "节点思考等级")}
+                              value={
+                                contextMode === "shared" ||
+                                (node.cliReasoning === undefined &&
+                                  node.reasoningEffort === undefined)
+                                  ? "inherit"
+                                  : workflowNativeValue(
+                                      resolvedSelection?.cliReasoning,
+                                    )
+                              }
+                              disabled={contextMode === "shared"}
+                              options={[
+                                {
+                                  value: "inherit",
+                                  label: `${t("Use workflow effort", "使用工作流等级")} (${workflowNativeLabel(inheritedSelection?.cliReasoning, cliOptions, locale)})`,
+                                },
+                                {
+                                  value: FOLLOW_CLI_VALUE,
+                                  label: workflowNativeLabel(
+                                    undefined,
+                                    [],
+                                    locale,
+                                  ),
+                                },
+                                ...cliOptions.map((option) => ({
+                                  value: workflowNativeValue(option.id),
+                                  label: option.label,
+                                })),
+                              ]}
+                              onValueChange={(value) =>
+                                updateNode(node.id, {
+                                  reasoningEffort: undefined,
+                                  cliReasoning:
+                                    value === "inherit"
+                                      ? undefined
+                                      : value === FOLLOW_CLI_VALUE
+                                        ? ""
+                                        : cliOptions.find(
+                                            (option) =>
+                                              workflowNativeValue(option.id) ===
+                                              value,
+                                          )?.id,
+                                })
+                              }
+                            />
+                          ) : (
+                            <Select
+                              label={t("Node reasoning effort", "节点思考等级")}
+                              value={
+                                contextMode === "shared" ||
+                                node.reasoningEffort === undefined
+                                  ? "inherit"
+                                  : (resolvedSelection?.reasoningEffort ??
+                                    node.reasoningEffort)
+                              }
+                              disabled={
+                                contextMode === "shared" ||
+                                !selectedEfforts.length
+                              }
+                              options={[
+                                {
+                                  value: "inherit",
+                                  label: `${t("Use workflow effort", "使用工作流等级")}${inheritedSelection ? ` (${workflowEffort(inheritedSelection.reasoningEffort, locale)})` : ""}`,
+                                },
+                                ...selectedEfforts.map((value) => ({
+                                  value,
+                                  label: workflowEffort(value, locale),
+                                })),
+                              ]}
+                              onValueChange={(value) =>
+                                updateNode(node.id, {
+                                  reasoningEffort:
+                                    value === "inherit"
+                                      ? undefined
+                                      : (value as ModelSelection["reasoningEffort"]),
+                                })
+                              }
+                            />
+                          )}
                         </label>
                         <Textarea
                           label={t("Prompt", "提示词")}

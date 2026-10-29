@@ -1,4 +1,4 @@
-import type { ModelSelection, StartedRun } from "./models";
+import type { ModelSelection, PluginModelOption, StartedRun } from "./models";
 import type { ToolContext } from "./plugins";
 import type { DelegateDefinition } from "./plugin-delegation";
 import type { ConversationExecutorRef } from "./conversation-executors";
@@ -138,17 +138,7 @@ export interface PluginSchedulingApi {
     isolatedWorkspaces?: boolean;
     projects?: readonly { id: string; name: string }[];
     conversations: readonly { id: string; title: string }[];
-    models: readonly {
-      profileId: string;
-      name: string;
-      models: readonly string[];
-      efforts?: Readonly<
-        Record<string, readonly ModelSelection["reasoningEffort"][]>
-      >;
-      defaultEfforts?: Readonly<
-        Record<string, ModelSelection["reasoningEffort"]>
-      >;
-    }[];
+    models: readonly PluginModelOption[];
   }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */
   prepare?(

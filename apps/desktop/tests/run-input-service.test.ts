@@ -126,6 +126,108 @@ describe("RunInputService", () => {
     });
   });
 
+  it("accepts exact native CLI IDs without requiring API reasoning grades or rewriting default", async () => {
+    const { service, profile } = harness("text/plain", { cli: true });
+    Object.assign(profile, {
+      modelConfigurations: {
+        model: {
+          reasoningEfforts: [],
+          cliReasoningOptions: [
+            { id: "vendor:custom-depth", label: "Custom depth" },
+            { id: "default", label: "Native default" },
+            { id: "max", label: "Maximum" },
+          ],
+        },
+      },
+    });
+    for (const cliReasoning of ["vendor:custom-depth", "default", "max"]) {
+      const value: StartRunInput = {
+        ...input,
+        selection: { ...input.selection, cliReasoning },
+      };
+      expect((await service.prepare(value)).profile).toBe(profile);
+      expect(value.selection.cliReasoning).toBe(cliReasoning);
+    }
+    for (const cliReasoning of ["unknown", "vendor:custom-depth "]) {
+      await expect(
+        service.prepare({
+          ...input,
+          selection: { ...input.selection, cliReasoning },
+        }),
+      ).rejects.toMatchObject({
+        code: "MODEL_UNAVAILABLE",
+        source: "run-input",
+        retryable: false,
+      });
+    }
+  });
+
+  it("allows follow CLI when native reasoning metadata is empty or missing", async () => {
+    const { service, profile } = harness("text/plain", { cli: true });
+    for (const modelConfigurations of [
+      { model: { reasoningEfforts: [], cliReasoningOptions: [] } },
+      { model: { reasoningEfforts: [] } },
+      {},
+    ]) {
+      Object.assign(profile, { modelConfigurations });
+      for (const cliReasoning of [undefined, ""]) {
+        expect(
+          (
+            await service.prepare({
+              ...input,
+              selection: { ...input.selection, cliReasoning },
+            })
+          ).profile,
+        ).toBe(profile);
+      }
+      await expect(
+        service.prepare({
+          ...input,
+          selection: { ...input.selection, cliReasoning: "default" },
+        }),
+      ).rejects.toMatchObject({ code: "MODEL_UNAVAILABLE" });
+    }
+  });
+
+  it("keeps API reasoning validation independent of CLI-native metadata", async () => {
+    const { service, profile } = harness("text/plain");
+    Object.assign(profile, {
+      modelConfigurations: {
+        model: {
+          reasoningEfforts: ["high"],
+          cliReasoningOptions: [{ id: "custom", label: "Custom" }],
+        },
+      },
+    });
+    expect(
+      (
+        await service.prepare({
+          ...input,
+          selection: {
+            ...input.selection,
+            reasoningEffort: "high",
+            cliReasoning: "unrelated",
+          },
+        })
+      ).profile,
+    ).toBe(profile);
+    await expect(
+      service.prepare({
+        ...input,
+        selection: {
+          ...input.selection,
+          reasoningEffort: "low",
+          cliReasoning: "custom",
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: "MODEL_UNAVAILABLE",
+      source: "run-input",
+      retryable: false,
+      message: "所选推理级别未对该模型启用",
+    });
+  });
+
   it("classifies unavailable attachment storage as retryable", async () => {
     const { models } = harness("text/plain");
     const service = new RunInputService(models as never, undefined);

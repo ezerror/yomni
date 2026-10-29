@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
@@ -36,6 +36,14 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 let app, page;
 const errors = [];
+const cliLog = join(data, "cli-requests.jsonl");
+const cliTurns = async () => {
+  const source = await readFile(cliLog, "utf8").catch((error) => {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  });
+  return source.trim() ? source.trim().split("\n").map(JSON.parse) : [];
+};
 try {
   const env = {
     ...process.env,
@@ -44,6 +52,7 @@ try {
     PAL_PLUGINS_DIR: bundled,
     PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
     ELECTRON_RENDERER_URL: "",
+    PAL_TEST_CLI_REQUESTS: cliLog,
   };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({
@@ -130,6 +139,20 @@ try {
       if (!enabled.ok) throw Error(JSON.stringify(enabled));
     }
   }, baseUrl);
+  await page.evaluate(
+    async (executable) => {
+      const connection = await window.pal.connections.save({
+        name: "Workflow CLI fixture",
+        adapterId: "codex",
+        executable,
+        authentication: "cli",
+        enabled: true,
+        models: ["workflow-cli-a", "workflow-cli-b"],
+      });
+      await window.pal.connections.inspect(connection.id);
+    },
+    join(host, "tests/fixtures/workflow-cli-rpc.mjs"),
+  );
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   const open = async (label = "Workflows") => {
@@ -433,12 +456,173 @@ try {
     .locator(".pal-wf-workbench")
     .evaluate((root) => root.scrollWidth - root.clientWidth);
   assert(overflow <= 1, `Workflow workbench overflows by ${overflow}px`);
+
+  // A private stdio fixture exercises the production CLI adapter and request path.
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((window) => window.isVisible())
+      ?.setSize(1400, 900),
+  );
+  await page.evaluate(() => {
+    localStorage.setItem("pal.locale", "en");
+    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
+  });
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
+  await open();
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  const cliWorkflowName = "Native CLI reasoning workflow";
+  await page.getByLabel("Workflow name", { exact: true }).fill(cliWorkflowName);
+  const choose = async (label, name) => {
+    await page.getByRole("combobox", { name: label, exact: true }).click();
+    await page
+      .getByRole("option", { name, exact: typeof name === "string" })
+      .click();
+  };
+  await choose("Workflow model configuration", "Workflow CLI fixture");
+  await choose("Workflow reasoning effort", "low");
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await page
+    .getByLabel("Prompt", { exact: true })
+    .fill("Report the chosen CLI reasoning setting.");
+  await choose("Node model", "workflow-cli-b");
+  await choose("Node reasoning effort", "xhigh");
+  const saveReopenRun = async (expectedModel, expectedEffort, name) => {
+    await page
+      .getByRole("button", { name: "Save workflow", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Run workflow", exact: true }),
+    ).toBeEnabled();
+    const definition = (await snapshot()).data.workflows.find(
+      (item) => item.title === cliWorkflowName,
+    );
+    assert(definition);
+    await page.reload();
+    await expect(page.locator(".workspace")).toBeVisible();
+    await open();
+    await page
+      .locator(".pal-wf-definition-grid")
+      .getByRole("button", { name: cliWorkflowName, exact: true })
+      .click();
+    await page.locator('.react-flow__node[data-id="task-1"]').click();
+    await capture(`desktop-cli-${name}-reopened`);
+    if (name === "max") {
+      await page
+        .getByRole("combobox", { name: "Node reasoning effort", exact: true })
+        .click();
+      await capture("desktop-cli-native-options");
+      await page.keyboard.press("Escape");
+    }
+    const count = (await cliTurns()).length;
+    await page
+      .getByRole("button", { name: "Run workflow", exact: true })
+      .click();
+    await expect
+      .poll(async () => (await cliTurns()).length, { timeout: 30000 })
+      .toBe(count + 1);
+    await expect
+      .poll(
+        async () => {
+          const flows = (await snapshot()).data.flows.filter(
+            (item) => item.taskId === definition.id,
+          );
+          return flows.some((item) => item.status === "running")
+            ? "running"
+            : flows[0]?.status;
+        },
+        { timeout: 30000 },
+      )
+      .toBe("completed");
+    const turns = await cliTurns();
+    assert.equal(turns.length, count + 1);
+    assert.equal(turns.at(-1).model, expectedModel);
+    assert.equal(turns.at(-1).effort, expectedEffort);
+    if (expectedEffort === undefined)
+      assert(!Object.hasOwn(turns.at(-1), "effort"));
+    await page
+      .getByRole("button", { name: "Back to workflow", exact: true })
+      .click();
+    await page.locator('.react-flow__node[data-id="task-1"]').click();
+    return definition;
+  };
+  const switched = await saveReopenRun(
+    "workflow-cli-b",
+    "xhigh",
+    "model-switch",
+  );
+  assert.equal(switched.selection.cliReasoning, "low");
+  assert.equal(
+    switched.graph.nodes.find((node) => node.id === "task-1").cliReasoning,
+    "xhigh",
+  );
+
+  await choose("Node model", "Use workflow model");
+  await choose("Node reasoning effort", /^Use workflow effort/);
+  await choose("Workflow reasoning effort", "default");
+  const defaultSaved = await saveReopenRun(
+    "workflow-cli-a",
+    "default",
+    "default",
+  );
+  assert.equal(defaultSaved.selection.cliReasoning, "default");
+
+  await choose("Node reasoning effort", "max");
+  const maxSaved = await saveReopenRun("workflow-cli-a", "max", "max");
+  assert.equal(
+    maxSaved.graph.nodes.find((node) => node.id === "task-1").cliReasoning,
+    "max",
+  );
+
+  await choose("Node reasoning effort", /Follow CLI/);
+  const followSaved = await saveReopenRun(
+    "workflow-cli-a",
+    undefined,
+    "follow",
+  );
+  assert.equal(
+    followSaved.graph.nodes.find((node) => node.id === "task-1").cliReasoning,
+    "",
+  );
+
+  await choose("Node reasoning effort", "native:auto");
+  await saveReopenRun("workflow-cli-a", "native:auto", "custom-id");
+
+  await choose("Node reasoning effort", /^Use workflow effort/);
+  await choose("Workflow model", "workflow-cli-b");
+  const cleared = await saveReopenRun(
+    "workflow-cli-b",
+    undefined,
+    "incompatible-switch",
+  );
+  assert.equal(cleared.selection.cliReasoning, undefined);
+
+  await choose("Workflow model configuration", "Workflow fixture");
+  await choose("Workflow model", "workflow-fixture");
+  await page
+    .getByRole("button", { name: "Save workflow", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Run workflow", exact: true }),
+  ).toBeEnabled();
+  const apiAgain = (await snapshot()).data.workflows.find(
+    (item) => item.title === cliWorkflowName,
+  );
+  assert.equal(apiAgain.selection.cliReasoning, undefined);
+  const apiCount = requests.length;
+  await page.getByRole("button", { name: "Run workflow", exact: true }).click();
+  await expect
+    .poll(() => requests.length, { timeout: 30000 })
+    .toBe(apiCount + 1);
+  assert.equal(requests.at(-1).model, "workflow-fixture");
+  assert.equal((await cliTurns()).length, 6);
   assert.equal(errors.length, 0, errors.join("\n"));
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(
       {
         requests: requests.length,
+        cliRequests: await cliTurns(),
         workflows: (await snapshot()).data.workflows.length,
         runs: (await snapshot()).data.flows.length,
         executor: saved.graph.nodes.find((node) => node.kind === "agent")
@@ -451,7 +635,7 @@ try {
     ),
   );
   console.log(
-    "PASS: host workbench creation, manual trigger, selected agent execution, independent repeated runs, persistence, menus, locale, themes and narrow desktop.",
+    "PASS: workbench, selected agent, native CLI model switches and persisted default/max/custom/follow requests, repeated runs, menus, locale, themes and narrow desktop.",
   );
 } catch (error) {
   await page

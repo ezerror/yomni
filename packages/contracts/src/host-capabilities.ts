@@ -124,6 +124,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.models.background": 1,
   "pal.context.models": 1,
   "pal.context.scheduling": 1,
+  "pal.context.scheduling.model-options": 1,
   "pal.context.scheduling.executor": 1,
   "pal.context.scheduling.presentation.locales": 1,
   "pal.context.models.embeddings": 1,

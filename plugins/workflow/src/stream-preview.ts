@@ -158,6 +158,9 @@ function previewGraph(raw: string): WorkflowGraph | undefined {
       ...(typeof item.model === "string"
         ? { model: item.model.slice(0, 100) }
         : {}),
+      ...(typeof item.cliReasoning === "string"
+        ? { cliReasoning: item.cliReasoning.slice(0, 100) }
+        : {}),
       ...(WORKFLOW_REASONING_EFFORTS.some(
         (value) => value === item.reasoningEffort,
       )
@@ -192,8 +195,8 @@ function previewGraph(raw: string): WorkflowGraph | undefined {
                     .filter((entry): entry is Record<string, unknown> =>
                       Boolean(
                         entry &&
-                        typeof entry === "object" &&
-                        !Array.isArray(entry),
+                          typeof entry === "object" &&
+                          !Array.isArray(entry),
                       ),
                     )
                     .slice(0, 8)

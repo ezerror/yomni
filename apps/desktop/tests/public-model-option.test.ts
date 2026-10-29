@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   HOST_CAPABILITIES,
   hostCompatibilityIssues,
+  type ModelProfile,
   type PluginManifest,
 } from "@anypal/contracts";
 import { publicModelOption } from "../src/main/services/public-model-option";
@@ -61,4 +62,75 @@ it("advertises delegation option revision 2 while retaining compatibility for re
       requiresHost: { "pal.context.delegation.options": 1 },
     }),
   ).toEqual([]);
+});
+
+it("preserves opaque native CLI choices, including default and empty metadata, for unrelated adapters", () => {
+  const native = {
+    id: "vendor:depth/custom",
+    label: "Custom depth",
+    token: "secret-token",
+  };
+  for (const adapterId of ["example.cli", "other.protocol"]) {
+    const profile: ModelProfile = {
+      ...reasoningOptionProfile,
+      connection: { kind: "agent", adapterId, instanceId: "connection" },
+      defaultModel: "native",
+      models: ["native", "empty", "missing"],
+      modelConfigurations: {
+        native: {
+          reasoningEfforts: [],
+          cliReasoningOptions: [
+            native,
+            { id: "default", label: "Native default" },
+            { id: "max", label: "Maximum" },
+          ],
+        },
+        empty: { reasoningEfforts: [], cliReasoningOptions: [] },
+      },
+    };
+    const option = publicModelOption(profile, profile.models);
+    expect(option.cliReasoningOptions).toEqual({
+      native: [
+        { id: "vendor:depth/custom", label: "Custom depth" },
+        { id: "default", label: "Native default" },
+        { id: "max", label: "Maximum" },
+      ],
+      empty: [],
+      missing: [],
+    });
+    expect(option.efforts.native).toEqual([]);
+    expect(option.defaultEfforts.native).toBe("none");
+    expect(JSON.stringify(option)).not.toContain("secret");
+    option.cliReasoningOptions!.native![0]!.label = "Changed by consumer";
+    expect(native.label).toBe("Custom depth");
+  }
+  const api = publicModelOption(
+    {
+      ...reasoningOptionProfile,
+      modelConfigurations: { plain: { cliReasoningOptions: [native] } },
+    },
+    ["plain"],
+  );
+  expect(api).not.toHaveProperty("cliReasoningOptions");
+});
+
+it("advertises native scheduling model option metadata without changing delegation option revision", () => {
+  const manifest: PluginManifest = {
+    apiVersion: 1,
+    id: "example.native-picker",
+    name: "Native picker",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+    requiresHost: { "pal.context.scheduling.model-options": 1 },
+  };
+  expect(hostCompatibilityIssues(manifest)).toEqual([]);
+  const {
+    "pal.context.scheduling.model-options": _nativeOptions,
+    ...withoutNativeOptions
+  } = HOST_CAPABILITIES;
+  expect(hostCompatibilityIssues(manifest, withoutNativeOptions)).toEqual([
+    "Unsupported host capability: pal.context.scheduling.model-options@1",
+  ]);
+  expect(HOST_CAPABILITIES["pal.context.delegation.options"]).toBe(2);
 });

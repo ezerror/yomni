@@ -47,6 +47,11 @@ import {
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";
 import css from "./workbench.css";
+import {
+  FOLLOW_CLI_VALUE,
+  workflowNativeValue,
+  workflowNativeLabel,
+} from "./model-options";
 
 export interface WorkflowWorkbenchData {
   workflows: WorkflowDefinition[];
@@ -122,6 +127,14 @@ export default function WorkflowWorkbench({
   const models = data?.models ?? [];
   const validSelection = (value: ModelSelection) => {
     const selected = models.find((item) => item.profileId === value.profileId);
+    if (selected?.cliReasoningOptions !== undefined)
+      return (
+        selected.models.includes(value.model) &&
+        (value.cliReasoning === undefined ||
+          (selected.cliReasoningOptions[value.model] ?? []).some(
+            (option) => option.id === value.cliReasoning,
+          ))
+      );
     return (
       !!selected?.models.includes(value.model) &&
       !!selected.efforts?.[value.model]?.length &&
@@ -131,13 +144,24 @@ export default function WorkflowWorkbench({
   const run = flows.find((item) => item.id === selectedRun);
   const current = workflows.find((item) => item.id === editor?.workflowId);
   const open = (item: WorkflowDefinition) => {
+    let selection = { ...item.selection };
+    try {
+      selection = resolveWorkflowNodeSelection(selection, {}, models);
+    } catch {
+      /* Keep unavailable model identities visible. */
+    }
     setEditor({
       workflowId: item.id,
       graph: structuredClone(item.graph),
       contextMode: item.contextMode,
-      selection: { ...item.selection },
+      selection,
     });
-    setDirty(false);
+    setDirty(
+      selection.profileId !== item.selection.profileId ||
+        selection.model !== item.selection.model ||
+        selection.reasoningEffort !== item.selection.reasoningEffort ||
+        selection.cliReasoning !== item.selection.cliReasoning,
+    );
     setSelectedRun(undefined);
     setError("");
   };
@@ -180,13 +204,23 @@ export default function WorkflowWorkbench({
   };
   const create = () => {
     const profile = models.find((item) =>
-      item.models.some((model) => item.efforts?.[model]?.length),
+      item.models.some(
+        (model) =>
+          item.cliReasoningOptions !== undefined ||
+          item.efforts?.[model]?.length,
+      ),
     );
     const model = profile?.models.find(
-      (item) => profile.efforts?.[item]?.length,
+      (item) =>
+        profile.cliReasoningOptions !== undefined ||
+        profile.efforts?.[item]?.length,
     );
     const efforts = model ? profile?.efforts?.[model] : undefined;
-    if (!profile || !model || !efforts?.length) {
+    if (
+      !profile ||
+      !model ||
+      (profile.cliReasoningOptions === undefined && !efforts?.length)
+    ) {
       setError(
         t(
           "Choose an available model configuration before creating a workflow.",
@@ -196,15 +230,22 @@ export default function WorkflowWorkbench({
       return;
     }
     const preferred = profile.defaultEfforts?.[model];
-    setEditor({
-      graph: newWorkflowGraph(locale),
-      contextMode: "handoff",
-      selection: {
+    const initialSelection = resolveWorkflowNodeSelection(
+      {
         profileId: profile.profileId,
         model,
         reasoningEffort:
-          preferred && efforts.includes(preferred) ? preferred : efforts[0]!,
+          preferred && efforts?.includes(preferred)
+            ? preferred
+            : (efforts?.[0] ?? "none"),
       },
+      {},
+      models,
+    );
+    setEditor({
+      graph: newWorkflowGraph(locale),
+      contextMode: "handoff",
+      selection: initialSelection,
     });
     setDirty(true);
     setError("");
@@ -590,39 +631,75 @@ export default function WorkflowWorkbench({
               </label>
               <label className="pal-wf-field">
                 <span>{t("Reasoning effort", "思考等级")}</span>
-                <Select
-                  label={t("Workflow reasoning effort", "工作流思考等级")}
-                  value={editor.selection.reasoningEffort}
-                  options={[
-                    ...(profile?.efforts?.[editor.selection.model] ?? []).map(
-                      (item) => ({
-                        value: item,
-                        label: workflowEffort(item, locale),
-                      }),
-                    ),
-                    ...(editor.selection.reasoningEffort &&
-                    !(
-                      profile?.efforts?.[editor.selection.model] ?? []
-                    ).includes(editor.selection.reasoningEffort)
-                      ? [
-                          {
-                            value: editor.selection.reasoningEffort,
-                            label: t("Effort unavailable", "思考等级不可用"),
-                            disabled: true,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onValueChange={(reasoningEffort) =>
-                    change({
-                      selection: {
-                        ...editor.selection,
-                        reasoningEffort:
-                          reasoningEffort as ModelSelection["reasoningEffort"],
+                {profile?.cliReasoningOptions !== undefined ? (
+                  <Select
+                    label={t("Workflow reasoning effort", "工作流思考等级")}
+                    value={workflowNativeValue(editor.selection.cliReasoning)}
+                    options={[
+                      {
+                        value: FOLLOW_CLI_VALUE,
+                        label: workflowNativeLabel(undefined, [], locale),
                       },
-                    })
-                  }
-                />
+                      ...(
+                        profile.cliReasoningOptions[editor.selection.model] ??
+                        []
+                      ).map((option) => ({
+                        value: workflowNativeValue(option.id),
+                        label: option.label,
+                      })),
+                    ]}
+                    onValueChange={(value) => {
+                      const { cliReasoning: _previous, ...selection } =
+                        editor.selection;
+                      const id = (
+                        profile.cliReasoningOptions?.[editor.selection.model] ??
+                        []
+                      ).find(
+                        (option) => workflowNativeValue(option.id) === value,
+                      )?.id;
+                      change({
+                        selection: {
+                          ...selection,
+                          ...(id !== undefined ? { cliReasoning: id } : {}),
+                        },
+                      });
+                    }}
+                  />
+                ) : (
+                  <Select
+                    label={t("Workflow reasoning effort", "工作流思考等级")}
+                    value={editor.selection.reasoningEffort}
+                    options={[
+                      ...(profile?.efforts?.[editor.selection.model] ?? []).map(
+                        (item) => ({
+                          value: item,
+                          label: workflowEffort(item, locale),
+                        }),
+                      ),
+                      ...(editor.selection.reasoningEffort &&
+                      !(
+                        profile?.efforts?.[editor.selection.model] ?? []
+                      ).includes(editor.selection.reasoningEffort)
+                        ? [
+                            {
+                              value: editor.selection.reasoningEffort,
+                              label: t("Effort unavailable", "思考等级不可用"),
+                              disabled: true,
+                            },
+                          ]
+                        : []),
+                    ]}
+                    onValueChange={(reasoningEffort) =>
+                      change({
+                        selection: {
+                          ...editor.selection,
+                          reasoningEffort:
+                            reasoningEffort as ModelSelection["reasoningEffort"],
+                        },
+                      })
+                    }
+                  />
+                )}
               </label>
             </section>
             <WorkflowCanvas

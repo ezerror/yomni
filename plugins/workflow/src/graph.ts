@@ -25,6 +25,8 @@ export interface WorkflowNode {
   profileId?: string;
   model?: string;
   reasoningEffort?: ModelSelection["reasoningEffort"];
+  /** Empty string explicitly follows the CLI default; omission inherits the workflow. */
+  cliReasoning?: string;
   position: { x: number; y: number };
 }
 
@@ -290,6 +292,11 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
     const position = node.position as { x?: unknown; y?: unknown } | undefined;
     const effort = node.reasoningEffort;
     if (
+      node.cliReasoning !== undefined &&
+      (typeof node.cliReasoning !== "string" || node.cliReasoning.length > 100)
+    )
+      throw new Error(`Node ${label} has an invalid CLI reasoning option.`);
+    if (
       effort !== undefined &&
       !WORKFLOW_REASONING_EFFORTS.some((item) => item === effort)
     )
@@ -316,6 +323,9 @@ export function normalizeGraph(raw: unknown): WorkflowGraph {
         : {}),
       ...(effort
         ? { reasoningEffort: effort as ModelSelection["reasoningEffort"] }
+        : {}),
+      ...(typeof node.cliReasoning === "string"
+        ? { cliReasoning: node.cliReasoning }
         : {}),
       position: {
         x:

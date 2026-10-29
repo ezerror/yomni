@@ -1,4 +1,4 @@
-import type { ModelProfile } from "@anypal/contracts";
+import type { ModelProfile, PluginModelOption } from "@anypal/contracts";
 import { modelDefaultEffort, modelEfforts } from "@anypal/model-catalog";
 
 /** Public picker metadata, without endpoint configuration or credentials. */
@@ -16,5 +16,17 @@ export function publicModelOption(
     defaultEfforts: Object.fromEntries(
       models.map((model) => [model, modelDefaultEffort(profile, model)]),
     ),
-  };
+    ...(profile.connection?.kind === "agent"
+      ? {
+          cliReasoningOptions: Object.fromEntries(
+            models.map((model) => [
+              model,
+              (
+                profile.modelConfigurations?.[model]?.cliReasoningOptions ?? []
+              ).map(({ id, label }) => ({ id, label })),
+            ]),
+          ),
+        }
+      : {}),
+  } satisfies PluginModelOption;
 }

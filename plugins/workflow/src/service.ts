@@ -12,7 +12,11 @@ import {
   type WorkflowGraph,
 } from "./graph";
 import { WorkflowRunner, type WorkflowOutcome } from "./runner";
-import { normalizeWorkflowNodeSelections } from "./model-selection";
+import {
+  normalizeWorkflowNodeSelections,
+  resolveWorkflowNodeSelection,
+  type WorkflowModelOption,
+} from "./model-selection";
 import {
   WorkflowStore,
   type FlowRecord,
@@ -119,17 +123,24 @@ export class WorkflowService {
       throw new Error("工作流需要当前项目和会话。");
     let graph = normalizeGraph(input);
     const target = await this.host.scheduling.capture(context);
+    const models = await this.modelOptions(context.projectId);
+    const selection = resolveWorkflowNodeSelection(
+      target.selection,
+      {},
+      models,
+    );
     graph = await this.normalizeNodeModels(
       graph,
-      target.selection,
+      selection,
       "handoff",
       context.projectId,
+      models,
     );
     const flow = this.newFlow(
       context.projectId,
       context.sessionId,
       graph,
-      target.selection,
+      selection,
       { toolCallId: context.toolCallId, workspacePath: context.workspacePath },
     );
     await this.store.saveFlow(flow);
@@ -339,10 +350,15 @@ export class WorkflowService {
     const graph = normalizeGraph(value.graph);
     const mode = contextMode(value.contextMode);
     validateContextMode(graph, mode);
+    const models = await this.modelOptions(context.projectId!);
     const target = await this.host.scheduling.target(
       context.projectId!,
       "",
-      asObject(value.selection) as unknown as ModelSelection,
+      resolveWorkflowNodeSelection(
+        asObject(value.selection) as unknown as ModelSelection,
+        {},
+        models,
+      ),
     );
     const timestamp = new Date().toISOString();
     const workflow: WorkflowDefinition = {
@@ -361,6 +377,7 @@ export class WorkflowService {
         target.selection,
         mode,
         context.projectId!,
+        models,
       ),
       contextMode: mode,
       selection: target.selection,
@@ -376,19 +393,25 @@ export class WorkflowService {
     selection: ModelSelection,
     mode: WorkflowContextMode,
     projectId: string,
+    models?: readonly WorkflowModelOption[],
   ): Promise<WorkflowGraph> {
     if (!graph.nodes.some((node) => !node.kind || node.kind === "agent"))
       return graph;
+    return normalizeWorkflowNodeSelections(
+      graph,
+      selection,
+      models ?? (await this.modelOptions(projectId)),
+      mode,
+    );
+  }
+  private async modelOptions(
+    projectId: string,
+  ): Promise<readonly WorkflowModelOption[]> {
     if (!this.host.scheduling?.options)
       throw new Error(
         "Workflow model options are unavailable. Re-enable the plugin and try again.",
       );
-    return normalizeWorkflowNodeSelections(
-      graph,
-      selection,
-      (await this.host.scheduling.options(projectId)).models,
-      mode,
-    );
+    return (await this.host.scheduling.options(projectId)).models;
   }
   private changeWorkflow<T>(change: () => Promise<T>): Promise<T> {
     const operation = this.workflowWrites.catch(() => {}).then(change);

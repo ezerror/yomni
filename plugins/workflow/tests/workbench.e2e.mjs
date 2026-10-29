@@ -52,6 +52,22 @@ const modelOptions = [
       "Compatible model": "medium",
     },
   },
+  {
+    profileId: "cli",
+    name: "Native CLI",
+    models: ["Native A", "Native B"],
+    cliReasoningOptions: {
+      "Native A": [
+        "low",
+        "high",
+        "xhigh",
+        "default",
+        "max",
+        "custom native id",
+      ].map((id) => ({ id, label: `Native ${id}` })),
+      "Native B": [{ id: "high", label: "Native high" }],
+    },
+  },
 ];
 const changed = () => {
   for (const response of listeners) response.write("data: changed\n\n");
@@ -107,7 +123,15 @@ const plugin = await pluginModule.activate({
     target: async (projectId, sessionId, chosen) => ({
       projectId,
       sessionId,
-      selection: chosen,
+      // IPC schema parsing changes object key order without changing the selection.
+      selection: {
+        ...(chosen.cliReasoning !== undefined
+          ? { cliReasoning: chosen.cliReasoning }
+          : {}),
+        profileId: chosen.profileId,
+        model: chosen.model,
+        reasoningEffort: chosen.reasoningEffort,
+      },
     }),
     prepare: async (target) => ({
       ...target,
@@ -115,12 +139,23 @@ const plugin = await pluginModule.activate({
     }),
     start: async (target, prompt, signal, options) => {
       signal.throwIfAborted();
-      assert(
-        modelOptions[0].efforts[target.selection.model].includes(
-          target.selection.reasoningEffort,
-        ),
-        "The runner must pass a supported effort for the final node model",
+      const profile = modelOptions.find(
+        (item) => item.profileId === target.selection.profileId,
       );
+      if (profile.cliReasoningOptions !== undefined) {
+        assert(
+          target.selection.cliReasoning === undefined ||
+            profile.cliReasoningOptions[target.selection.model].some(
+              (option) => option.id === target.selection.cliReasoning,
+            ),
+        );
+      } else
+        assert(
+          profile.efforts[target.selection.model].includes(
+            target.selection.reasoningEffort,
+          ),
+          "The runner must pass a supported effort for the final node model",
+        );
       if (options?.executor && !available)
         throw new Error("Selected executor unavailable");
       dispatched.push({
@@ -457,6 +492,134 @@ try {
     1,
     "Removing a definition must preserve run history",
   );
+  // Native reasoning values must survive both workflow and node editors without API enum coercion.
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  await page
+    .getByLabel("Workflow name", { exact: true })
+    .fill("Native reasoning");
+  await page.locator('.react-flow__node[data-id="task-1"]').click();
+  await page
+    .getByRole("textbox", { name: "Prompt", exact: true })
+    .fill("Exercise native reasoning");
+  const choose = async (label, option) => {
+    await page.getByRole("combobox", { name: label, exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  const inspect = async () => {
+    if (
+      !(await page
+        .getByRole("combobox", { name: "Node reasoning effort", exact: true })
+        .count())
+    )
+      await page.locator('.react-flow__node[data-id="task-1"]').click();
+  };
+  const save = async () => {
+    await page
+      .getByRole("button", { name: "Save workflow", exact: true })
+      .click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Run workflow", exact: true }),
+    ).toBeEnabled();
+  };
+  const runNative = async (expected) => {
+    const before = dispatched.length;
+    await page
+      .getByRole("button", { name: "Run workflow", exact: true })
+      .click();
+    await expect.poll(() => dispatched.length).toBe(before + 1);
+    await expect(
+      page.locator(".pal-wf-detail-toolbar .pal-wf-run-status"),
+    ).toHaveText("Completed");
+    assert.equal(dispatched.at(-1).selection.cliReasoning, expected);
+    await page
+      .getByRole("button", { name: "Back to workflow", exact: true })
+      .click();
+  };
+  await choose("Workflow model configuration", "Native CLI");
+  await expect(
+    page.getByRole("combobox", {
+      name: "Workflow reasoning effort",
+      exact: true,
+    }),
+  ).toHaveText("Follow CLI default");
+  await choose("Workflow reasoning effort", "Native default");
+  await save();
+  await inspect();
+  await expect(
+    page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
+  ).toHaveText("Use workflow effort (Native default)");
+  await runNative("default");
+  for (const [label, id] of [
+    ["Native max", "max"],
+    ["Follow CLI default", ""],
+    ["Native custom native id", "custom native id"],
+  ]) {
+    await inspect();
+    await choose("Node reasoning effort", label);
+    await save();
+    const persisted = (await snapshot()).view.data.workflows[0];
+    assert.equal(persisted.selection.cliReasoning, "default");
+    assert.equal(
+      persisted.graph.nodes.find((node) => node.kind === "agent").cliReasoning,
+      id,
+    );
+    await page
+      .getByRole("button", { name: "Back to workflows", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Native reasoning", exact: true })
+      .click();
+    await inspect();
+    await expect(
+      page.getByRole("combobox", {
+        name: "Node reasoning effort",
+        exact: true,
+      }),
+    ).toHaveText(label);
+    await runNative(id || undefined);
+  }
+  await inspect();
+  await page.request.post(`${base}/theme`, { data: "dark" });
+  await page.request.post(`${base}/locale`, { data: "zh-CN" });
+  await page
+    .getByRole("combobox", { name: "节点思考等级", exact: true })
+    .click();
+  await expect(
+    page.getByRole("option", { name: "跟随 CLI 默认", exact: true }),
+  ).toBeVisible();
+  await capture("workflow-cli-native-picker-dark-zh");
+  await page.keyboard.press("Escape");
+  await page.request.post(`${base}/locale`, { data: "en" });
+  await page.request.post(`${base}/theme`, { data: "light" });
+  await choose("Workflow model", "Native B");
+  await expect(
+    page.getByRole("combobox", {
+      name: "Workflow reasoning effort",
+      exact: true,
+    }),
+  ).toHaveText("Follow CLI default");
+  await save();
+  assert.equal(
+    (await snapshot()).view.data.workflows[0].selection.cliReasoning,
+    undefined,
+  );
+  await choose("Workflow model configuration", "Local");
+  await save();
+  const apiWorkflow = (await snapshot()).view.data.workflows[0];
+  assert(!("cliReasoning" in apiWorkflow.selection));
+  assert(
+    !(
+      "cliReasoning" in
+      apiWorkflow.graph.nodes.find((node) => node.kind === "agent")
+    ),
+  );
+  await inspect();
+  await choose("Node reasoning effort", "High");
+  await choose("Node model configuration", "Native CLI");
+  await expect(
+    page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
+  ).toHaveText("Use workflow effort (Follow CLI default)");
   assert.deepEqual(errors, []);
   console.log(
     `workflow workbench browser acceptance passed; screenshots: ${artifacts}`,
