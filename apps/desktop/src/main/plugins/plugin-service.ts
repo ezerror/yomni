@@ -2,6 +2,7 @@ import { delegationContext } from "./plugin-delegation-context";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerConnectionTaskCommands } from "../connections/connection-task-commands";
 import { registerResourceCommands } from "./commands/resource-commands";
+import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
 import { HOST_RENDERER_ASSET_MAX_BYTES } from "./frontend-assets";
 import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
@@ -1481,9 +1482,10 @@ export class PluginService {
         const directories = this.options.artifactDirectories;
         if (!directories) return [];
         const owners = [...this.sources.values()]
-          .filter((source) =>
-            source.manifest.permissions.includes("pal.storage.write") &&
-            this.runtime.available(source.manifest.id, context.projectId),
+          .filter(
+            (source) =>
+              source.manifest.permissions.includes("pal.storage.write") &&
+              this.runtime.available(source.manifest.id, context.projectId),
           )
           .map((source) => ({
             id: source.manifest.id,
@@ -1590,6 +1592,7 @@ export class PluginService {
       }),
     );
     registerFileNavigation(this.runtime);
+    registerAttachmentCapabilities(this.runtime);
     registerBrowserNavigation(this.runtime);
     registerClipboardCommands(this.runtime, (text) =>
       clipboard.writeText(text),

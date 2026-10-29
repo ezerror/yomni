@@ -730,8 +730,10 @@ app.whenReady().then(async () => {
       !context.projectId ||
       conversation?.deletedAt ||
       conversation?.projectId !== context.projectId ||
-      !conversation.messages.some((message) =>
-        message.attachments?.some((file) => file.id === id),
+      ![...conversation.messages, ...(conversation.pendingInputs ?? [])].some(
+        (message) =>
+          message.role === "user" &&
+          message.attachments?.some((file) => file.id === id),
       )
     )
       throw new Error("RESOURCE_ATTACHMENT_OUTSIDE_CONVERSATION");

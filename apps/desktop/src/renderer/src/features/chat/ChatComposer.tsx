@@ -49,6 +49,15 @@ const clipboardExtension: Readonly<Record<string, string>> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "application/pdf": "pdf",
+  "audio/aac": "aac",
+  "audio/flac": "flac",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/webm": "weba",
 };
 
 function richText(node: Node): string {
@@ -158,7 +167,8 @@ function uploadName(file: File, index: number): string {
 
 interface Props {
   readonly skill?:
-    import("../../app/composer-draft-store").ComposerSkill | undefined;
+    | import("../../app/composer-draft-store").ComposerSkill
+    | undefined;
   readonly onSkill: (
     skill: import("../../app/composer-draft-store").ComposerSkill | undefined,
   ) => void;
@@ -267,9 +277,11 @@ export function ChatComposer({
       }
       await pluginModes.setMode(id, enabled);
     } catch {
-      onAttachmentError?.(i18n.language.startsWith("zh")
-        ? "无法切换输入模式，请重试。"
-        : "Couldn't switch the input mode. Try again.");
+      onAttachmentError?.(
+        i18n.language.startsWith("zh")
+          ? "无法切换输入模式，请重试。"
+          : "Couldn't switch the input mode. Try again.",
+      );
     }
   };
   const changeExecutionMode = async (mode: "default" | "plan" | "goal") => {
@@ -526,9 +538,7 @@ export function ChatComposer({
           ),
         ),
       ];
-      const added = ids.length
-        ? await window.pal.attachments.resolve(ids)
-        : [];
+      const added = ids.length ? await window.pal.attachments.resolve(ids) : [];
       const merged = [
         ...new Map(
           [...attachments, ...added].map((file) => [file.id, file]),
@@ -701,6 +711,7 @@ export function ChatComposer({
               selectedFiles.map(async (file, index) => ({
                 name: uploadName(file, index),
                 bytes: new Uint8Array(await file.arrayBuffer()),
+                ...(file.type ? { mimeType: file.type } : {}),
                 ...(index === 0 && pastedText
                   ? {
                       previewText: pastedText
@@ -1389,7 +1400,9 @@ export function ChatComposer({
                   </span>
                   <span className="composer-command-alias">
                     {item.id.startsWith("skill:")
-                      ? commands.skills.find((skill) => `skill:${skill.id}` === item.id)?.origin === "bundled"
+                      ? commands.skills.find(
+                          (skill) => `skill:${skill.id}` === item.id,
+                        )?.origin === "bundled"
                         ? i18n.language.startsWith("zh")
                           ? "内置"
                           : "Built-in"
@@ -1486,7 +1499,10 @@ export function ChatComposer({
                   }}
                 >
                   <GitBranch size={15} aria-hidden="true" />
-                  <span>{mode.title}{mode.enabled ? " ✓" : ""}</span>
+                  <span>
+                    {mode.title}
+                    {mode.enabled ? " ✓" : ""}
+                  </span>
                 </button>
               ))}
             </div>
@@ -1524,7 +1540,9 @@ export function ChatComposer({
               <button
                 type="button"
                 disabled={running || pending || pluginModes.busy}
-                onClick={() => void changePluginMode(activePluginMode.id, false)}
+                onClick={() =>
+                  void changePluginMode(activePluginMode.id, false)
+                }
                 aria-label={t("conversation.removeMode")}
               >
                 <X size={13} aria-hidden="true" />
@@ -1567,7 +1585,11 @@ export function ChatComposer({
               onChange={onSelection}
               onSettings={onSettings}
             />
-            <ContextUsage context={context} compacting={compacting} model={liveMetrics?.model} />
+            <ContextUsage
+              context={context}
+              compacting={compacting}
+              model={liveMetrics?.model}
+            />
             <PluginComposerActionsSlot
               disabled={pending || uploading || commandBusy}
               onVoiceChange={setVoice}

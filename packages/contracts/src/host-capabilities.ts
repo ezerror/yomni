@@ -3,6 +3,8 @@ import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "pal.host.attachments.extract-document": 1,
+  "pal.host.attachments.transcribe-audio": 1,
   "pal.ui.workbench.hostRenderer": 1,
   "pal.ui.workbench.openConversation": 1,
   "pal.plugin.connectors": 1,

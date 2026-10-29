@@ -18,6 +18,16 @@ import {
 } from "./backend";
 import type { SpeechModel, StreamingModel } from "./streaming";
 import { cleanTranscript, polishLocally } from "./text-polish";
+import { createHash } from "node:crypto";
+import { decodeAudioAttachment } from "./audio-decoding";
+
+interface AudioAttachmentResult {
+  text: string;
+  format: "audio";
+  truncated: false;
+  warnings: string[];
+  durationSeconds: number;
+}
 
 export const activate: PluginModule["activate"] = async (host) => {
   const backend = new SpeechBackend(join(host.storagePath, "sensevoice"));
@@ -25,6 +35,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     recognizing = false,
     error = "";
   let progress: InstallProgress | undefined;
+  const attachmentTranscripts = new Map<string, AudioAttachmentResult>();
   const permissions = [
     "pal.audio.record",
     "pal.process.spawn",
@@ -56,7 +67,14 @@ export const activate: PluginModule["activate"] = async (host) => {
       ),
     };
   };
-  host.signal.addEventListener("abort", () => backend.close(), { once: true });
+  host.signal.addEventListener(
+    "abort",
+    () => {
+      backend.close();
+      attachmentTranscripts.clear();
+    },
+    { once: true },
+  );
 
   const commands = (context: ToolContext) => {
     const client = host.command?.(context);
@@ -156,7 +174,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     }
     if (!request.audio) throw new Error("Recording required");
     if (request.audioSession?.operation === "chunk") {
-      if (!config.realtime || installing)
+      if (!config.realtime || installing || recognizing)
         throw new Error("Live transcription is unavailable");
       const text = await backend.preview(
         streamKey!,
@@ -184,8 +202,107 @@ export const activate: PluginModule["activate"] = async (host) => {
       recognizing = false;
     }
   };
+  const transcribeAttachment = async (
+    input: { attachmentId: string; name: string; mimeType: string },
+    execution: PluginCommandExecution,
+  ): Promise<AudioAttachmentResult> => {
+    const context = execution.context;
+    if (installing || recognizing || backend.hasActiveStreams)
+      throw new Error(
+        "Speech recognition is busy. Wait for the current recording or transcription, then retry.",
+      );
+    const config = await settings(context.projectId);
+    if (installing || recognizing || backend.hasActiveStreams)
+      throw new Error(
+        "Speech recognition is busy. Wait for the current recording or transcription, then retry.",
+      );
+    recognizing = true;
+    const signal = AbortSignal.any([
+      context.signal,
+      host.signal,
+      host.scopeSignal?.(context.projectId) ?? host.signal,
+      AbortSignal.timeout(180_000),
+    ]);
+    try {
+      if (!(await backend.ready(config.model)))
+        throw new Error(
+          "Install the local speech model using the voice input setup action, then retry this attachment.",
+        );
+      signal.throwIfAborted();
+      await context.reportProgress?.("Reading audio attachment");
+      const resource = (await execution.command.execute(
+        "pal.host.resources.read",
+        {
+          path: `attachment:${input.attachmentId}`,
+        },
+      )) as { data: string };
+      signal.throwIfAborted();
+      const bytes = Buffer.from(resource.data, "base64");
+      const key = createHash("sha256")
+        .update("attachment-audio-v1\0")
+        .update(
+          JSON.stringify([
+            config.model,
+            String(config.values.language ?? "auto"),
+          ]),
+        )
+        .update(bytes)
+        .digest("hex");
+      const cached = attachmentTranscripts.get(key);
+      if (cached) {
+        attachmentTranscripts.delete(key);
+        attachmentTranscripts.set(key, cached);
+        return structuredClone(cached);
+      }
+      await context.reportProgress?.("Decoding audio attachment");
+      const decoded = await decodeAudioAttachment(
+        bytes,
+        backend.python,
+        signal,
+      );
+      await context.reportProgress?.("Transcribing audio attachment");
+      let text: string;
+      try {
+        text = await backend.transcribe(
+          decoded.audio,
+          String(config.values.language ?? "auto"),
+          config.threads,
+          signal,
+          config.model,
+        );
+      } catch (cause) {
+        signal.throwIfAborted();
+        console.warn("[voice-input:attachment-transcription]", cause);
+        throw new Error(
+          "The local speech model could not transcribe this recording. Retry, or run voice input setup to repair the model.",
+        );
+      }
+      signal.throwIfAborted();
+      const result: AudioAttachmentResult = {
+        text,
+        format: "audio",
+        truncated: false,
+        warnings: [
+          "Speech transcript only; non-speech sounds are not described.",
+        ],
+        durationSeconds: decoded.durationSeconds,
+      };
+      attachmentTranscripts.set(key, result);
+      while (attachmentTranscripts.size > 4)
+        attachmentTranscripts.delete(
+          attachmentTranscripts.keys().next().value!,
+        );
+      return structuredClone(result);
+    } finally {
+      recognizing = false;
+    }
+  };
   const install = async (context: ToolContext) => {
     if (installing) return;
+    if (recognizing || backend.hasActiveStreams)
+      throw new Error(
+        "Wait for the current recording or transcription before updating the speech runtime.",
+      );
     const tasks = host.public?.(context).tasks;
     if (!tasks) throw new Error("Host task service unavailable");
     installing = true;
@@ -225,6 +342,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       AbortSignal.timeout(20 * 60 * 1000),
     ]);
     try {
+      attachmentTranscripts.clear();
       await backend.install(
         String(config.values.pythonExecutable ?? "python"),
         signal,
@@ -263,6 +381,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
         run: async (input, execution) => {
+          if (definition.id === "pal.voice-input.transcribe-attachment")
+            return transcribeAttachment(
+              input as Parameters<typeof transcribeAttachment>[0],
+              execution,
+            );
           if (definition.id === "pal.voice-input.status")
             return status(execution.request, execution.context);
           if (definition.id === "pal.voice-input.install")
@@ -272,6 +395,8 @@ export const activate: PluginModule["activate"] = async (host) => {
           return transcribe(input as ComposerRequest, execution.context);
         },
       });
+    for (const provider of manifest.declarations.provides.providers)
+      pal.providers.register(provider);
     pal.ui.register({
       id: "pal.voice-input.microphone",
       slot: "pal.conversation.composer",
@@ -286,6 +411,38 @@ export const activate: PluginModule["activate"] = async (host) => {
           "pal.voice-input.status",
           {},
         ) as Promise<PluginUiView>,
+    });
+    pal.ui.register({
+      id: "pal.voice-input.decoder-setup",
+      slot: "pal.conversation.composer.dock",
+      requiredPermissions: permissions,
+      actions: ["prepare"],
+      render: async (request, context) => {
+        const config = await settings(context.projectId);
+        const ready = await backend.ready(config.model);
+        const available =
+          !ready || installing || (await backend.decoderReady(context.signal));
+        return {
+          title: "",
+          header: false,
+          hidden: available,
+          children: available
+            ? []
+            : [
+                {
+                  type: "button",
+                  label: request.locale.startsWith("zh")
+                    ? "更新音频解码器"
+                    : "Update audio decoder",
+                  action: "prepare",
+                  quiet: true,
+                },
+              ],
+        };
+      },
+      act: async (_action, context) => {
+        await commands(context).execute("pal.voice-input.install", {});
+      },
     });
   }).activate(host);
   return {

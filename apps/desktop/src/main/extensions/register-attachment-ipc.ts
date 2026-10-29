@@ -66,6 +66,7 @@ export function registerAttachmentIpc(service: AttachmentService) {
         z
           .object({
             name: z.string().min(1).max(255),
+            mimeType: z.string().min(1).max(200).optional(),
             previewText: z.string().max(120).optional(),
             bytes: z
               .instanceof(Uint8Array)

@@ -95,18 +95,18 @@
       "id": "pal.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
-      "package": "pal.filesystem-0.4.2-win32-x64-136-9647225b03b7.pal.tgz",
+      "package": "pal.filesystem-0.4.2-win32-x64-136-8d557cfe1d91.pal.tgz",
       "packageName": "@anypal/plugin-filesystem",
-      "sha256": "5bddbb1c41202270410210a711ed47dfa696c28ed4dfb1c7eac072b2d855656a",
-      "generation": "9647225b03b771379eae989dbb4025177db50de5ae848ddac7c38458e35f9335",
+      "sha256": "370aedafba2a467972263a5cfb5036e89e2e709c05745c94fa655524f0e0c770",
+      "generation": "8d557cfe1d91a73e3925780c5b43771a3954d65311c9a06758941eee97b9ea96",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/filesystem",
-        "commit": "6084941c610d968c88288e5ae7cd445ab13729c4",
-        "dirty": false
+        "commit": "8fe31cf9d2af2661f686e79cb3a022cc47903a8c",
+        "dirty": true
       }
     },
     {
@@ -401,17 +401,17 @@
       "id": "pal.voice-input",
       "version": "0.1.1",
       "directory": "voice-input",
-      "package": "pal.voice-input-0.1.1-win32-x64-136-27725e8745c5.pal.tgz",
+      "package": "pal.voice-input-0.1.1-win32-x64-136-9273e638e793.pal.tgz",
       "packageName": "@anypal/plugin-voice-input",
-      "sha256": "304ab72966777abe68871180ab4323af14f36a6e2b5085f1e0fb35077984d237",
-      "generation": "27725e8745c5b093b04af05bb72f3c207bdaaf9ed055bd753b6abfbfdb641010",
+      "sha256": "777c25a1a4d6a3ad0f25538fd42d353005cd3834517bd907ecfe69bef68465d9",
+      "generation": "9273e638e7934768de74ab94238fa135b6cd61592aa1b2a059d73982255bd2d4",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/voice-input",
-        "commit": "4e9dd5aff2b8e9462a3d3277aa42d9116f44054f",
+        "commit": "8fe31cf9d2af2661f686e79cb3a022cc47903a8c",
         "dirty": true
       }
     },

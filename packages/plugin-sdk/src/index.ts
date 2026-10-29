@@ -31,7 +31,16 @@ export type {
   PromptDocumentEditor,
   PluginPromptDocumentsApi,
 } from "@anypal/contracts";
-export type { Attachment, AttachmentExtraction } from "@anypal/contracts";
+export type {
+  Attachment,
+  AttachmentExtraction,
+  AttachmentContentInput,
+  AttachmentContentResult,
+} from "@anypal/contracts";
+export {
+  ATTACHMENT_DOCUMENT_CAPABILITY,
+  ATTACHMENT_AUDIO_CAPABILITY,
+} from "@anypal/contracts";
 export type {
   PluginTerminalPort,
   TerminalAttachment,

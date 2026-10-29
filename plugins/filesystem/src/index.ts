@@ -13,8 +13,16 @@ import { workspaceMentions } from "./composer";
 import { withFileCommands } from "./files";
 import { FileChangeEvents } from "./change-events";
 import { StreamingFilePreview } from "./stream-preview";
+import {
+  DocumentAttachmentExtractor,
+  type DocumentAttachmentInput,
+} from "./attachment-document";
 
 export const activate: PluginModule["activate"] = async (host) => {
+  const documents = new DocumentAttachmentExtractor();
+  host.signal.addEventListener("abort", () => documents.clear(), {
+    once: true,
+  });
   const changeEvents = new FileChangeEvents(
     (context) =>
       host.serviceEvents?.hasSubscribers(
@@ -42,6 +50,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     return commands;
   };
   const registered = await definePlugin((pal) => {
+    for (const provider of manifest.declarations.provides.providers)
+      pal.providers.register(provider);
     for (const definition of manifest.declarations.provides.commands.filter(
       (c) => !c.id.includes(".presentation."),
     )) {
@@ -49,8 +59,20 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...(definition as PluginCommandDeclaration),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
-        run: (input, execution) =>
-          withFileCommands(execution.command, async () => {
+        run: (input, execution) => {
+          if (definition.id === "pal.filesystem.extract-attachment") {
+            if (!host.resourcePath)
+              throw new Error(
+                "The document parser is unavailable. Reinstall the Filesystem plugin and try again",
+              );
+            return documents.read(
+              input as DocumentAttachmentInput,
+              execution.command,
+              execution.context.signal,
+              host.resourcePath,
+            );
+          }
+          return withFileCommands(execution.command, async () => {
             const action = definition.id.slice("pal.filesystem.".length);
             if (action === "read")
               return readWorkspace(input, execution.context, host.resourcePath);
@@ -59,7 +81,8 @@ export const activate: PluginModule["activate"] = async (host) => {
               input,
               execution.context,
             );
-          }),
+          });
+        },
       });
     }
     registerPresentation(pal);

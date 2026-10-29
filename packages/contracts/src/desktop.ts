@@ -113,6 +113,7 @@ export interface DesktopApi {
       files: readonly {
         name: string;
         bytes: Uint8Array;
+        mimeType?: string;
         previewText?: string;
       }[],
     ): Promise<readonly import("./session").Attachment[]>;
