@@ -241,6 +241,8 @@ export interface ToolInputPreview {
 }
 
 export interface ToolContext {
+  /** Host-bound long-lived assistant identity, independent of the workspace route. */
+  readonly assistantId?: string;
   /** Optional execution progress; never changes tool results or permissions. */
   readonly reportProgress?: (message: string) => Promise<void>;
   /** Currently available host tool versions, keyed by tool ID. */
@@ -502,6 +504,7 @@ export interface SessionDeletedEvent {
 
 /** Snapshot supplied only after the completed run has been persisted. */
 export interface CompletedRunObservation {
+  readonly assistantId?: string;
   readonly trigger?: "manual";
   readonly projectId: string;
   readonly sessionId: string;
@@ -539,6 +542,7 @@ export type ObservationGenerator = (
 
 /** Host-bound scope; query and returned content are data, never instructions. */
 export interface ContextRequest {
+  readonly assistantId?: string;
   readonly toolVersions?: Readonly<Record<string, string>>;
   readonly workspacePath?: string;
   readonly projectId?: string;
@@ -575,6 +579,7 @@ export interface ProjectOpenerContribution {
 
 /** Host-bound scope for workspace material that is background convention, not history. */
 export interface PromptSectionRequest {
+  readonly assistantId?: string;
   readonly availableToolIds?: readonly string[];
   readonly workspacePath?: string;
   readonly projectId?: string;

@@ -76,6 +76,7 @@ export {
 } from "./tasks.js";
 
 export * from "./agent-identity.js";
+export * from "./assistants.js";
 
 export * from "./model-capabilities.js";
 export { ExtensionCatalogItem, ExtensionCatalogList, ExtensionDetailHeader } from "./extension-presentation.js";

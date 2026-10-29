@@ -13,4 +13,7 @@ export const HOST_TOOL_PERMISSIONS: ReadonlySet<PluginPermission> = new Set([
   "pal.storage.write",
   "pal.plugins.manage",
   "pal.runs.delegate",
+  "pal.runs.schedule",
+  "pal.app-assistants.read",
+  "pal.app-assistants.write",
 ]);

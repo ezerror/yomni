@@ -44,9 +44,14 @@ export async function materializePackage(source, destination, installation) {
         throw new Error("Invalid plugin dependency name");
       let dependency;
       for (const parent of sourceRequire.resolve.paths(name) ?? []) {
+        // A missing optional peer may exist in the development host. It is not
+        // part of this sealed installation and must not enter product assembly.
+        const candidate = join(parent, name);
+        const local = relative(boundary, candidate);
+        if (local.startsWith("..") || isAbsolute(local)) continue;
         try {
-          await readFile(join(parent, name, "package.json"));
-          dependency = await realpath(join(parent, name));
+          await readFile(join(candidate, "package.json"));
+          dependency = await realpath(candidate);
           break;
         } catch (error) {
           if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;

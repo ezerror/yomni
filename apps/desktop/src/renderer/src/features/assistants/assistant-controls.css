@@ -1,0 +1,68 @@
+.assistant-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.assistant-controls > span {
+  display: flex;
+}
+.assistant-controls .mu-icon-button.mu-button,
+.assistant-controls .mu-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  height: 26px;
+  padding: 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mu-muted);
+  box-shadow: none;
+}
+.assistant-controls .mu-icon-button.mu-button:hover,
+.assistant-controls .mu-menu-trigger:hover,
+.assistant-controls .mu-menu-trigger[aria-expanded="true"] {
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+}
+.assistant-controls .mu-button.mu-icon-button:focus-visible,
+.assistant-controls .mu-menu-trigger:focus-visible {
+  outline: none;
+  box-shadow: none;
+  background: var(--mu-soft);
+}
+.assistant-default-controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.assistant-default-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.assistant-default-field > span {
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-dialog.mu-assistant-dialog .assistant-default-controls .mu-choice-trigger {
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.mu-dialog.mu-assistant-dialog
+  .assistant-default-controls
+  .mu-choice-trigger:focus-within {
+  border-color: var(--mu-line);
+  box-shadow: none;
+}
+.assistant-default-controls .mu-dialog-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

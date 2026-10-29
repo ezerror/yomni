@@ -48,6 +48,7 @@ export type ModelStreamEvent =
     };
 
 export interface ModelRequest {
+  readonly assistantId?: string;
   /** Ephemeral tool progress, scoped to this run and delivered by the host. */
   readonly reportToolProgress?: (
     toolCallId: string,

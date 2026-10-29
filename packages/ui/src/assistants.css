@@ -1,0 +1,270 @@
+.mu-select-trigger.mu-assistant-mode-switch {
+  min-width: 0;
+  min-height: 28px;
+  max-width: 100%;
+  gap: 6px;
+  padding: 4px 7px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+}
+.mu-select-trigger.mu-assistant-mode-switch:hover,
+.mu-select-trigger.mu-assistant-mode-switch[data-state="open"] {
+  border-color: transparent;
+  background: var(--mu-soft);
+}
+.mu-assistant-mode-switch > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mu-assistant-list {
+  min-width: 0;
+  color: var(--mu-ink);
+}
+.mu-assistant-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 4px 0 8px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.mu-assistant-list-heading .mu-icon-button,
+.mu-assistant-memory-actions .mu-icon-button {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 5px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.mu-assistant-list-items {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mu-assistant-list-item.mu-button {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mu-ink);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 400;
+}
+.mu-assistant-list-item.mu-button:hover,
+.mu-assistant-list-item.mu-button[aria-current="page"] {
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+}
+.mu-assistant-list-item > svg {
+  flex: none;
+  color: var(--mu-muted);
+}
+.mu-assistant-list-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mu-assistant-list-copy > span,
+.mu-assistant-list-copy > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mu-assistant-list-copy > small {
+  color: var(--mu-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.mu-assistant-empty {
+  padding: 16px 8px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-assistant-list-error {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-assistant-list-error > .mu-button {
+  width: fit-content;
+  justify-self: start;
+}
+.mu-dialog.mu-assistant-dialog {
+  width: min(460px, calc(100vw - 24px));
+  border-radius: 10px;
+}
+.mu-assistant-dialog .mu-dialog-header {
+  padding: 14px 16px 10px;
+}
+.mu-assistant-dialog .mu-dialog-body {
+  padding: 2px 16px 14px;
+}
+.mu-assistant-dialog .mu-dialog-footer {
+  padding: 10px 16px;
+}
+.mu-assistant-settings-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.mu-assistant-settings-form .mu-textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.mu-assistant-settings-form .mu-toggle-row {
+  min-height: 32px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+}
+.mu-assistant-dialog .mu-field {
+  min-width: 0;
+}
+.mu-assistant-dialog .mu-field > label {
+  font-size: 12px;
+}
+.mu-assistant-dialog .mu-input {
+  font-size: 12px;
+  border-radius: 6px;
+}
+.mu-assistant-dialog .mu-button-small {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.mu-dialog.mu-assistant-dialog .mu-dialog-footer .mu-button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.mu-assistant-memory {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.mu-assistant-memory-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+.mu-assistant-memory-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--mu-line);
+  border-radius: 7px;
+}
+.mu-assistant-memory-editor .mu-textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.mu-assistant-memory-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mu-assistant-memory-editor-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mu-assistant-memory-editor-footer .mu-select-trigger {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.mu-assistant-memory-entries {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.mu-assistant-memory-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--mu-line);
+}
+.mu-assistant-memory-entry:last-child {
+  border-bottom: 0;
+}
+.mu-assistant-memory-copy {
+  flex: 1;
+  min-width: 0;
+}
+.mu-assistant-memory-copy > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.mu-assistant-memory-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 5px;
+  color: var(--mu-muted);
+  font-size: 10px;
+}
+.mu-assistant-memory-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.mu-select-trigger.mu-assistant-mode-switch:focus,
+.mu-select-trigger.mu-assistant-mode-switch:focus-visible,
+.mu-assistant-list .mu-button:focus,
+.mu-assistant-list .mu-button:focus-visible,
+.mu-assistant-list .mu-button.mu-icon-button:focus-visible,
+.mu-dialog.mu-assistant-dialog :focus,
+.mu-dialog.mu-assistant-dialog :focus-visible,
+.mu-dialog.mu-assistant-dialog .mu-button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.mu-assistant-list .mu-button:focus-visible {
+  background: var(--mu-soft);
+}
+.mu-assistant-dialog .mu-input:focus {
+  border-color: var(--mu-line);
+}
+@media (max-width: 420px) {
+  .mu-assistant-dialog .mu-dialog-header {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .mu-assistant-dialog .mu-dialog-body {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .mu-assistant-dialog .mu-dialog-footer {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

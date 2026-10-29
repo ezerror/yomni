@@ -4,7 +4,22 @@ import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { ChatApp, Button } from "@anypal/ui";
+import {
+  ChatApp,
+  Button,
+  AssistantModeSwitch,
+  AssistantList,
+  type AssistantMode,
+} from "@anypal/ui";
+import {
+  useAssistants,
+  type AssistantsController,
+} from "../features/assistants/useAssistants";
+import { useAssistantControls } from "../features/assistants/AssistantControls";
+import { useAssistantTasks } from "../features/assistants/useAssistantTasks";
+import type { AssistantSummary } from "@anypal/contracts";
+import { reportOperationError } from "../features/errors/operation-error-events";
+import "../features/assistants/assistant-i18n";
 import { ActivityBar } from "./ActivityBar";
 import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
@@ -84,6 +99,41 @@ export function App(): React.JSX.Element {
   useBrowserAnnotations();
   const projects = useProjects();
   const account = useWorkspaceAccount();
+  const assistants = useAssistants();
+  const [assistantOpening, setAssistantOpening] = useState(false);
+  const assistantOpenVersion = useRef(0);
+  const [mode, setMode] = useState<AssistantMode>(() =>
+    localStorage.getItem(`pal:workspace-mode:${account}`) === "assistant"
+      ? "assistant"
+      : "project",
+  );
+  const [assistantId, setAssistantId] = useState(
+    () => localStorage.getItem(`pal:last-assistant:${account}`) ?? "",
+  );
+  const assistant =
+    assistants.items.find((item) => item.id === assistantId) ??
+    assistants.items[0];
+  const projectReturn = useRef<
+    { projectId: string; scope: string } | undefined
+  >(undefined);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(`pal:project-mode-return:${account}`) ?? "null",
+      );
+      if (
+        saved &&
+        typeof saved.projectId === "string" &&
+        typeof saved.scope === "string"
+      )
+        projectReturn.current = saved;
+    } catch {}
+  }, [account]);
+  useEffect(() => {
+    localStorage.setItem(`pal:workspace-mode:${account}`, mode);
+    if (assistant)
+      localStorage.setItem(`pal:last-assistant:${account}`, assistant.id);
+  }, [mode, assistant?.id, account]);
   const navigationKey = `pal:workspace-scope:${account}`;
   const [scope, setScope] = useState(() => {
     try {
@@ -143,15 +193,139 @@ export function App(): React.JSX.Element {
     key: number;
     attention?: boolean | undefined;
   }>();
+  async function openAssistant(id: string, fresh = false, projectId?: string) {
+    const version = ++assistantOpenVersion.current;
+    setAssistantOpening(true);
+    try {
+      if (mode === "project" && projects.snapshot) {
+        projectReturn.current = {
+          projectId: projects.snapshot.activeId,
+          scope,
+        };
+        localStorage.setItem(
+          `pal:project-mode-return:${account}`,
+          JSON.stringify(projectReturn.current),
+        );
+      }
+      const conversation = await assistants.open(id, {
+        fresh,
+        ...(projectId ? { projectId } : {}),
+      });
+      if (version !== assistantOpenVersion.current) return;
+      if (conversation.projectId !== projects.snapshot?.activeId)
+        await projects.perform(async () => {
+          const result = await window.pal.projects.select(
+            conversation.projectId,
+          );
+          if (!result.ok) throw new Error(result.error.message);
+        });
+      if (version !== assistantOpenVersion.current) return;
+      setAssistantId(id);
+      setMode("assistant");
+      setNavigation({
+        projectId: conversation.projectId,
+        target: { type: "conversation", sessionId: conversation.id },
+        key: Date.now(),
+      });
+    } catch (error) {
+      if (version !== assistantOpenVersion.current) return;
+      try {
+        const current = await assistants.refresh();
+        if (
+          version !== assistantOpenVersion.current ||
+          !current.some((item) => item.id === id)
+        )
+          return;
+      } catch {
+        return;
+      }
+      reportOperationError(error);
+    } finally {
+      if (version === assistantOpenVersion.current) setAssistantOpening(false);
+    }
+  }
+  async function changeMode(next: AssistantMode) {
+    if (next === mode) return;
+    if (next === "assistant") {
+      if (assistant) await openAssistant(assistant.id);
+      else setMode("assistant");
+      return;
+    }
+    setMode("project");
+    assistantOpenVersion.current++;
+    setAssistantOpening(false);
+    setNavigation(undefined);
+    const previous = projectReturn.current;
+    if (
+      previous &&
+      (previous.projectId === "independent" ||
+        projects.snapshot?.items.some((item) => item.id === previous.projectId))
+    )
+      await projects.perform(async () => {
+        const result = await window.pal.projects.select(previous.projectId);
+        if (!result.ok) throw new Error(result.error.message);
+        setScope(previous.scope);
+        const previousSession = localStorage.getItem(
+          `pal:last-conversation:${JSON.stringify([account, previous.projectId])}`,
+        );
+        if (previousSession)
+          setNavigation({
+            projectId: previous.projectId,
+            target: { type: "conversation", sessionId: previousSession },
+            key: Date.now(),
+          });
+      });
+  }
+  useEffect(() => {
+    if (
+      assistants.loading ||
+      assistants.loadError ||
+      !assistantId ||
+      assistants.items.some((item) => item.id === assistantId)
+    )
+      return;
+    setAssistantId(assistant?.id ?? "");
+    if (mode === "assistant") {
+      assistantOpenVersion.current++;
+      setAssistantOpening(false);
+      setNavigation(undefined);
+    }
+  }, [
+    assistantId,
+    assistant?.id,
+    assistants.items,
+    assistants.loading,
+    assistants.loadError,
+    mode,
+  ]);
+  useEffect(() => {
+    if (mode === "assistant" && assistant && !navigation)
+      void openAssistant(assistant.id);
+  }, [mode, assistant?.id, navigation]);
+  useEffect(() => {
+    if (navigation?.target.type !== "conversation") return;
+    let alive = true;
+    void conversationApi
+      .get(navigation.target.sessionId as import("@anypal/contracts").SessionId)
+      .then((conversation) => {
+        if (!alive || !conversation) return;
+        if (conversation.assistant) {
+          setAssistantId(conversation.assistant.id);
+          setMode("assistant");
+        } else setMode("project");
+      })
+      .catch(reportOperationError);
+    return () => {
+      alive = false;
+    };
+  }, [navigation?.key]);
   useEffect(
     () =>
       window.pal.surfaces.onOpenConversation((value) => {
         void (async () => {
           if (value.projectId !== projects.snapshot?.activeId)
             await projects.perform(async () => {
-              const result = await window.pal.projects.select(
-                value.projectId,
-              );
+              const result = await window.pal.projects.select(value.projectId);
               if (!result.ok) throw Error(result.error.message);
             });
           setNavigation({
@@ -173,9 +347,7 @@ export function App(): React.JSX.Element {
             value.projectId !== projects.snapshot?.activeId
           )
             await projects.perform(async () => {
-              const result = await window.pal.projects.select(
-                value.projectId!,
-              );
+              const result = await window.pal.projects.select(value.projectId!);
               if (!result.ok) throw Error(result.error.message);
             });
           setNavigation({ ...value, key: Date.now() });
@@ -201,6 +373,19 @@ export function App(): React.JSX.Element {
     <>
       <OperationErrorOverlay />
       <ProjectApp
+        mode={mode}
+        assistantOpening={assistantOpening}
+        onModeChange={(value) => {
+          void changeMode(value);
+        }}
+        assistants={assistants}
+        assistant={mode === "assistant" ? assistant : undefined}
+        onSelectAssistant={(id) => {
+          void openAssistant(id);
+        }}
+        onNewAssistantChat={() =>
+          assistant ? openAssistant(assistant.id, true) : Promise.resolve()
+        }
         projectId={projects.snapshot.activeId}
         projectBusy={projects.busy}
         scope={scope}
@@ -210,9 +395,7 @@ export function App(): React.JSX.Element {
           void (async () => {
             if (item.projectId !== projects.snapshot?.activeId)
               await projects.perform(async () => {
-                const result = await window.pal.projects.select(
-                  item.projectId,
-                );
+                const result = await window.pal.projects.select(item.projectId);
                 if (!result.ok) throw Error(result.error.message);
               });
             setNavigation({
@@ -232,7 +415,11 @@ export function App(): React.JSX.Element {
             snapshot={projects.snapshot!}
             busy={projects.busy}
             perform={projects.perform}
-            onSelectProject={changeScope}
+            onSelectProject={(value) =>
+              mode === "assistant" && assistant
+                ? void openAssistant(assistant.id, false, value)
+                : void changeScope(value)
+            }
           />
         )}
         picker={(renderConversations, onNew, conversationItems) => (
@@ -258,6 +445,13 @@ export function App(): React.JSX.Element {
   );
 }
 function ProjectApp({
+  assistantOpening,
+  mode,
+  onModeChange,
+  assistants,
+  assistant,
+  onSelectAssistant,
+  onNewAssistantChat,
   scope,
   projectItems,
   onScopeChange,
@@ -268,6 +462,13 @@ function ProjectApp({
   projectSelector,
   navigation,
 }: {
+  assistantOpening: boolean;
+  mode: AssistantMode;
+  onModeChange: (mode: AssistantMode) => void;
+  assistants: AssistantsController;
+  assistant?: AssistantSummary | undefined;
+  onSelectAssistant: (id: string) => void;
+  onNewAssistantChat: () => Promise<void>;
   scope: string;
   projectItems: import("@anypal/contracts").ProjectSnapshot["items"];
   onScopeChange: (value: string) => Promise<boolean>;
@@ -299,9 +500,28 @@ function ProjectApp({
     () => [...projectItems.map((item) => item.id), "independent"],
     [projectItems],
   );
-  const conversations = useConversations(projectId, listProjects);
+  const conversations = useConversations(projectId, listProjects, assistant);
+  const completedNavigation = useRef<number | undefined>(undefined);
+  if (
+    navigation?.target.type === "conversation" &&
+    navigation.target.sessionId === conversations.active?.id
+  )
+    completedNavigation.current = navigation.key;
+  const conversationNavigationPending =
+    navigation?.target.type === "conversation" &&
+    completedNavigation.current !== navigation.key;
   const uiSessionId = scopedUiSession(projectId, conversations.active);
   const api = useModelProfiles();
+  const assistantTasks = useAssistantTasks(assistants.items);
+  const { t: assistantText } = useTranslation("assistants");
+  const assistantControls = useAssistantControls({
+    assistants,
+    active: assistant,
+    profiles: api.enabledProfiles,
+    projectId,
+    onCreated: (created) => onSelectAssistant(created.id),
+    onOpenConversation: (conversation) => onOpenConversation(conversation),
+  });
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
@@ -315,6 +535,11 @@ function ProjectApp({
   }>();
   async function newDraft(targetProject = "independent"): Promise<void> {
     if (projectBusy) return;
+    if (mode === "assistant") {
+      await onNewAssistantChat();
+      return;
+    }
+    if (navigation) completedNavigation.current = navigation.key;
     if (projectId !== targetProject && !(await onScopeChange(targetProject)))
       return;
     conversations.newDraft(targetProject);
@@ -363,6 +588,10 @@ function ProjectApp({
   }, [settings, preferredPresentation]);
   const pageSettings = settings !== null && settingsPresentation === "page";
   const [workbench, setWorkbench] = useState("home");
+  useEffect(() => {
+    setSettings(null);
+    setWorkbench("home");
+  }, [mode, assistant?.id]);
   const [workbenchResource, setWorkbenchResource] = useState<string>();
   const [workbenchError, setWorkbenchError] = useState("");
   const [workbenches, setWorkbenches] = useState<
@@ -617,11 +846,9 @@ function ProjectApp({
       unread.has(item.id) && !item.archived && !item.hidden && !item.deletedAt,
   ).length;
   useEffect(() => {
-    void window.pal.desktopShell
-      .setUnreadCount(unreadCount)
-      .catch((error) => {
-        console.warn("Taskbar unread sync failed", error);
-      });
+    void window.pal.desktopShell.setUnreadCount(unreadCount).catch((error) => {
+      console.warn("Taskbar unread sync failed", error);
+    });
   }, [unreadCount]);
   useConversationReadTracking(
     !settings && !activeWorkbench && !builtinWorkbenchPage
@@ -717,6 +944,7 @@ function ProjectApp({
     >
       {showActivityBar && (
         <ActivityBar
+          tasks={<PublicTasks additionalSource={assistantTasks} />}
           accountMenu={
             <AccountMenu
               projectId={projectId}
@@ -753,6 +981,44 @@ function ProjectApp({
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
+            modeControl={
+              <AssistantModeSwitch
+                value={mode}
+                onChange={onModeChange}
+                labels={{
+                  label: assistantText("mode"),
+                  project: assistantText("projects"),
+                  assistant: assistantText("assistants"),
+                }}
+              />
+            }
+            content={
+              mode === "assistant" ? (
+                <AssistantList
+                  items={assistants.items}
+                  activeId={assistant?.id ?? null}
+                  onSelect={onSelectAssistant}
+                  onCreate={assistantControls.openCreate}
+                  busy={assistants.busy}
+                  loading={assistants.loading}
+                  error={
+                    assistants.loadError
+                      ? assistantText("loadFailed")
+                      : undefined
+                  }
+                  onRetry={() => {
+                    void assistants.refresh().catch(() => {});
+                  }}
+                  labels={{
+                    title: assistantText("assistants"),
+                    create: assistantText("create"),
+                    empty: assistantText("empty"),
+                    loading: assistantText("loading"),
+                    retry: assistantText("retry"),
+                  }}
+                />
+              ) : undefined
+            }
             projectId={projectId}
             sessionId={conversations.active?.id ?? ""}
             showNotifications={sidebarVisible}
@@ -790,7 +1056,7 @@ function ProjectApp({
                     sessionId={uiSessionId}
                     onSettings={setSettings}
                   />
-                  <PublicTasks />
+                  <PublicTasks additionalSource={assistantTasks} />
                   <AppUpdateEntry />
                 </div>
               ) : undefined
@@ -1124,6 +1390,19 @@ function ProjectApp({
                 <PanelDock>
                   <div className="workbench-chat">
                     <StreamingChatWorkspace
+                      conversationPending={
+                        projectBusy ||
+                        assistantOpening ||
+                        conversationNavigationPending ||
+                        (mode === "assistant" &&
+                          (!assistant ||
+                            conversations.active?.assistant?.id !==
+                              assistant.id))
+                      }
+                      assistant={assistant}
+                      assistantActions={
+                        assistant ? assistantControls.header : undefined
+                      }
                       projectName={
                         Object.fromEntries(
                           projectItems.map((item) => [
@@ -1213,6 +1492,7 @@ function ProjectApp({
                       attentionTarget={attentionTarget}
                       streamStore={streamStore}
                       conversation={
+                        !(mode === "assistant" && !assistant) &&
                         conversations.active?.projectId === projectId
                           ? conversations.active
                           : null
@@ -1282,13 +1562,26 @@ function ProjectApp({
                   {workbenchError}
                 </p>
               )}
+              {assistantControls.dialogs}
             </PanelProvider>
           </PluginUiProvider>
           {(api.error || conversations.error) && (
             <p role="alert" className="app-error">
               {api.error || conversations.error}
               {!api.error && conversations.error && (
-                <Button onClick={() => void conversations.retryRefresh()}>
+                <Button
+                  onClick={() => {
+                    if (
+                      conversationNavigationPending &&
+                      navigation?.target.type === "conversation"
+                    )
+                      void conversations.select(
+                        navigation.target
+                          .sessionId as import("@anypal/contracts").SessionId,
+                      );
+                    else void conversations.retryRefresh();
+                  }}
+                >
                   {t("conversation.retryRefresh")}
                 </Button>
               )}

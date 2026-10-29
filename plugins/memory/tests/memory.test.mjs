@@ -57,6 +57,27 @@ async function fixture(t) {
     signal: new AbortController().signal,
   };
 }
+test("assistant ownership bypasses project extraction and recall", async (t) => {
+  const f = await fixture(t);
+  f.engine.recall = async () => {
+    throw new Error("Assistant context must not query Hindsight");
+  };
+  await f.memory.observe({ ...event(), assistantId: "assistant-one" });
+  await f.memory.tick(f.signal);
+  assert.equal(Object.keys(f.store.sources).length, 0);
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(
+    await f.memory.context({
+      projectId: "project-a",
+      assistantId: "assistant-one",
+      query: "主题偏好",
+      maxChars: 1000,
+      signal: f.signal,
+    }),
+    [],
+  );
+});
+
 test("duplicate and concurrent observations persist once; never extract assistant guesses", async (t) => {
   const f = await fixture(t);
   await Promise.all(Array.from({ length: 8 }, () => f.memory.observe(event())));

@@ -2,6 +2,8 @@ import type { PluginSource } from "@anypal/plugin-host";
 import type { PluginService } from "../plugin-service";
 import { EXECUTOR_READ } from "./executors";
 import { EXECUTOR_CATALOG_CONTRACT } from "@anypal/contracts";
+import { ASSISTANTS_CONTRACT } from "@anypal/contracts";
+import { ASSISTANTS_READ, ASSISTANTS_WRITE } from "./assistants";
 import {
   CONVERSATION_READ,
   CONVERSATION_WRITE,
@@ -24,6 +26,8 @@ export function appShellSource(
       activationScope: "global",
       declarations: {},
       permissions: [
+        ASSISTANTS_READ,
+        ASSISTANTS_WRITE,
         EXECUTOR_READ,
         "pal.app-projects.read",
         "pal.app-projects.write",
@@ -31,6 +35,7 @@ export function appShellSource(
         CONVERSATION_WRITE,
       ],
       consumes: {
+        assistants: { ...ASSISTANTS_CONTRACT, autoBind: true },
         executors: { ...EXECUTOR_CATALOG_CONTRACT, autoBind: true },
         projects: {
           contract: "pal.projects.catalog",
@@ -76,6 +81,7 @@ export function appShellSource(
           };
           void observe("projects");
           void observe("conversations");
+          void observe("assistants");
           return {};
         },
       };

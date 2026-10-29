@@ -13,6 +13,51 @@ import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { materializePackage } from "../tools/distribution/materialize-package.mjs";
 
+it.each([true, false])(
+  "keeps ancestor host packages outside the prepared graph (optional=%s)",
+  async (optional) => {
+    const root = await mkdtemp(join(tmpdir(), "pal-materialize-peer-"));
+    const installation = join(root, "installation");
+    const source = join(installation, "node_modules", "fixture");
+    const hostPeer = join(root, "node_modules", "host-only-peer");
+    const destination = join(root, "product");
+    try {
+      await mkdir(source, { recursive: true });
+      await mkdir(hostPeer, { recursive: true });
+      await writeFile(
+        join(hostPeer, "package.json"),
+        JSON.stringify({ name: "host-only-peer", version: "1.0.0" }),
+      );
+      await writeFile(
+        join(source, "package.json"),
+        JSON.stringify({
+          name: "fixture",
+          version: "1.0.0",
+          peerDependencies: { "host-only-peer": "*" },
+          ...(optional
+            ? { peerDependenciesMeta: { "host-only-peer": { optional: true } } }
+            : {}),
+        }),
+      );
+      if (optional) {
+        await materializePackage(source, destination, installation);
+        await expect(
+          lstat(join(destination, "node_modules", "host-only-peer")),
+        ).rejects.toMatchObject({ code: "ENOENT" });
+      } else {
+        await expect(
+          materializePackage(source, destination, installation),
+        ).rejects.toThrow("Prepared plugin dependency missing: host-only-peer");
+      }
+    } finally {
+      const checked = relative(resolve(tmpdir()), root);
+      if (!checked || checked.startsWith("..") || isAbsolute(checked))
+        throw new Error("Unsafe test cleanup");
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
 it("runs after relocation with conflicting versions and dependency cycles, without source links", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-materialize-"));
   const installation = join(root, "installation");

@@ -20,6 +20,7 @@ export class Memory {
   observe(event: CompletedRunObservation) {
     return this.lock(async () => {
       if (
+        event.assistantId ||
         !this.store.config.configured ||
         !this.store.config.automatic ||
         event.outcome !== "completed"
@@ -153,6 +154,7 @@ export class Memory {
   }
   async context(request: ContextRequest) {
     if (
+      request.assistantId ||
       !request.projectId ||
       !request.query.trim() ||
       request.maxChars < 180 ||

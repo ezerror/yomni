@@ -106,6 +106,7 @@ export class AgentLoop implements AgentRuntime {
             ).map((tool) => tool.id),
             sessionId: request.sessionId,
             runId: request.runId,
+            ...(request.assistantId ? { assistantId: request.assistantId } : {}),
             ...(request.projectId ? { projectId: request.projectId } : {}),
             ...(request.workspacePath
               ? { workspacePath: request.workspacePath }
@@ -180,6 +181,7 @@ export class AgentLoop implements AgentRuntime {
         const snippets = await this.#collectContext({
           sessionId: request.sessionId,
           runId: request.runId,
+          ...(request.assistantId ? { assistantId: request.assistantId } : {}),
           ...(request.projectId ? { projectId: request.projectId } : {}),
           query:
             [...messages]
@@ -288,6 +290,7 @@ export class AgentLoop implements AgentRuntime {
                 runId: request.runId,
                 signal: request.signal,
                 toolCallId: event.id,
+                ...(request.assistantId ? { assistantId: request.assistantId } : {}),
                 ...(request.projectId ? { projectId: request.projectId } : {}),
                 ...(request.workspacePath
                   ? { workspacePath: request.workspacePath }
@@ -440,6 +443,7 @@ export class AgentLoop implements AgentRuntime {
           const result = await this.#executor!.execute(
             call,
             {
+              ...(request.assistantId ? { assistantId: request.assistantId } : {}),
               ...(request.projectId ? { projectId: request.projectId } : {}),
               sessionId: request.sessionId,
               runId: request.runId,

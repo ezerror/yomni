@@ -182,6 +182,7 @@ export class JsonConversationRepository implements ConversationRepository {
 
   private summary(conversation: Conversation): ConversationSummary {
     return {
+      ...(conversation.assistant ? { assistant: conversation.assistant } : {}),
       ...(conversation.delegationSource
         ? { delegationSource: conversation.delegationSource }
         : {}),

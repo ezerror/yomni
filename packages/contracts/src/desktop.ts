@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly assistants: import("./assistants").AssistantsApi;
   readonly storage: {
     read(): Promise<import("./storage").StorageSnapshot>;
     refresh(): Promise<import("./storage").StorageSnapshot>;

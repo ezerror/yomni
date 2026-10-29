@@ -4,6 +4,10 @@ import {
 } from "../src/main/plugins/embedded/executors";
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
   CONVERSATION_CATALOG_CONTRACT,
   CONVERSATION_OPERATIONS_CONTRACT,
@@ -11,6 +15,7 @@ import {
   type ConversationCatalogEvent,
   type PluginContext,
   type SessionId,
+  type AssistantSummary,
 } from "@anypal/contracts";
 import {
   CONVERSATION_READ,
@@ -24,8 +29,14 @@ import {
 import { projectsSource } from "../src/main/plugins/embedded/projects";
 import { ProjectService } from "../src/main/projects/project-service";
 import { ConversationService } from "../src/main/services/conversation-service";
+import { AssistantService } from "../src/main/services/assistant-service";
+import { AssistantMemoryService } from "../src/main/services/assistant-memory-service";
+import { assistantSource } from "../src/main/plugins/embedded/assistants";
 
 it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
+  const directory = await mkdtemp(
+    join(tmpdir(), "pal-embedded-conversations-"),
+  );
   const sessionId = "aee48aaf-974c-4bd4-9b93-56e77809a18b" as SessionId;
   const initial: Conversation = {
     id: sessionId,
@@ -93,15 +104,45 @@ it("routes the shell and external conversation observers through declared projec
     }),
   });
   const notifications: { alias: string; value: unknown }[] = [];
-  const runtime = new PluginRuntime(
-    [],
+  const assistants = new AssistantService(
+    join(directory, "assistants"),
+    {
+      conversations,
+      runs: () => ({
+        start: async () => {
+          throw new Error("unused");
+        },
+        cancel: () => {},
+        isSessionBusy: () => false,
+      }),
+      selection: async () => ({
+        profileId: "test",
+        model: "test",
+        reasoningEffort: "medium",
+      }),
+      validateProject: (id) => {
+        projects.get(id);
+      },
+    },
+    new AssistantMemoryService(join(directory, "memory")),
+  );
+  await assistants.initialize();
+  const assistantProvider = assistantSource(() => assistants, {
+    conversation: (id) => conversations.get(id),
+    resolve: async () => {
+      throw new Error("unused");
+    },
+  });
+  const runtime = new AgentPluginRuntime(
+    new ToolRegistry(),
     () => true,
-    async () => "unused",
+    async () => directory,
   );
   runtime.add(
     executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
   );
   runtime.add(projectProvider);
+  runtime.add(assistantProvider);
   runtime.add(conversationProvider.source);
   runtime.add(
     appShellSource((alias, value) => notifications.push({ alias, value })),
@@ -136,6 +177,7 @@ it("routes the shell and external conversation observers through declared projec
   const wanted = new Set([
     EXECUTOR_OWNER,
     projectProvider.manifest.id,
+    assistantProvider.manifest.id,
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
     "example.observer",
@@ -146,6 +188,19 @@ it("routes the shell and external conversation observers through declared projec
       runtime.list().every((entry) => entry.state === "active"),
       JSON.stringify(runtime.list()),
     ).toBe(true);
+    const assistantApi = runtime.serviceHandle(APP_SHELL_OWNER, "assistants");
+    const library = (await assistantApi.call(
+      "list",
+      {},
+    )) as readonly AssistantSummary[];
+    expect(library).toHaveLength(1);
+    await assistantApi.call("update", {
+      id: library[0]!.id,
+      name: "Personal assistant",
+    });
+    await vi.waitFor(() =>
+      expect(notifications).toContainEqual({ alias: "assistants", value: {} }),
+    );
     expect(
       Object.values(conversationProvider.source.manifest.provides!)
         .map((service) => service.contract)
@@ -158,17 +213,25 @@ it("routes the shell and external conversation observers through declared projec
     ]);
     const read = handles!.conversations!;
     const list = conversations.list.bind(conversations);
-    vi.spyOn(conversations, "list").mockImplementationOnce(async (projectId) => {
-      await new Promise(resolve => setTimeout(resolve, 6000));
-      return list(projectId);
-    });
+    vi.spyOn(conversations, "list").mockImplementationOnce(
+      async (projectId) => {
+        await new Promise((resolve) => setTimeout(resolve, 6000));
+        return list(projectId);
+      },
+    );
     vi.useFakeTimers();
     try {
-      const slow = read.call("list", { projectId: "default" }, { projectId: "default" });
+      const slow = read.call(
+        "list",
+        { projectId: "default" },
+        { projectId: "default" },
+      );
       const checked = expect(slow).resolves.toEqual([initial]);
       await vi.advanceTimersByTimeAsync(6001);
       await checked;
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(handles!.edits).toBeUndefined();
     const write = runtime.serviceHandle(
@@ -275,6 +338,8 @@ it("routes the shell and external conversation observers through declared projec
     await expect(read.call("get", { id: sessionId })).rejects.toThrow();
   } finally {
     await runtime.close();
+    await assistants.dispose();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

@@ -59,17 +59,17 @@
       "id": "pal.default-agent",
       "version": "0.1.2",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.2-win32-x64-136-6a3e2783fd26.pal.tgz",
+      "package": "pal.default-agent-0.1.2-win32-x64-136-837d65d3cbd3.pal.tgz",
       "packageName": "@anypal/plugin-default-agent",
-      "sha256": "a535f1d46660f7728b75a93b2aa4fa3faab9507877f75b3f72315926bb6a4858",
-      "generation": "6a3e2783fd2605a72d56a496641f68891ae087ee59bf4b7cbf891f43f3f94d08",
+      "sha256": "bb0a03c74cc07394a7995c1546ae4ff7c71a51780d1ead91c460947dac02c60c",
+      "generation": "837d65d3cbd3d41c66c5ee150a7b27a1fce93cafb5b682345cfdb926377718f2",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "417b26b1059c6c6f76665fa0fdfa0c4a9bb11142",
+        "commit": "8fe31cf9d2af2661f686e79cb3a022cc47903a8c",
         "dirty": true
       }
     },
@@ -200,20 +200,20 @@
       }
     },
     {
+      "sha256": "acb3147c0f7828ed4685f032b23aeaf789102841a253a971a289329d4a0c809d",
+      "generation": "7486ec45c923deafd51ff4271814f5c286088005b1814464fcffe52ee91544bf",
       "id": "pal.memory",
       "version": "0.1.6",
-      "directory": "memory",
-      "package": "pal.memory-0.1.6-win32-x64-136-01869b27fe92.pal.tgz",
+      "package": "pal.memory-0.1.6-win32-x64-136-7486ec45c923.pal.tgz",
       "packageName": "@anypal/plugin-memory",
-      "sha256": "c38c54360a3911a2b27ee3503a326ccd9f22a87ab3fe4332712685e76b007d7a",
-      "generation": "01869b27fe92d81d591a48da9ca4f0d2cb030c90445cff4924be686b7b6e8230",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "memory",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/memory",
-        "commit": "dabc03ba4f953b4d85c079edc2908e259948fda1",
+        "commit": "8fe31cf9d2af2661f686e79cb3a022cc47903a8c",
         "dirty": true
       }
     },

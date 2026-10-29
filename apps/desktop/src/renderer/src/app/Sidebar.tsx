@@ -19,6 +19,8 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly modeControl?: React.ReactNode;
+  readonly content?: React.ReactNode;
   readonly projectId: string;
   readonly sessionId: string;
   readonly showNotifications?: boolean;
@@ -36,6 +38,8 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  modeControl,
+  content,
   projectId,
   sessionId,
   showNotifications = true,
@@ -87,7 +91,7 @@ export function Sidebar({
         <AnimatedSidebarContent>
           <AnimatedSidebarHeader>
             <span className="app-sidebar-brand">
-              <PalBrand />
+              {modeControl ?? <PalBrand />}
             </span>
             {showNotifications && <NotificationEntry anchored />}
             <Tooltip
@@ -122,64 +126,68 @@ export function Sidebar({
           </Tooltip>
           {navigation}
           <div className="app-sidebar-work-scroll">
-            {personal.length > 0 && (
-              <SidebarSection id="pinned">
-                <ConversationList
-                  {...shared}
-                  flat
-                  initialLimit={8}
-                  scopeLabel={t("conversations.pinned")}
-                  scopeKey="personal"
-                  items={personal}
-                  archived={false}
-                  onArchiveView={() => {}}
-                />
-              </SidebarSection>
-            )}
-            {layout === "projects" && projects}
-            <SidebarSection id="recent">
-              <ConversationList
-                {...shared}
-                flat
-                scopeLabel={t("navigation.recentWork")}
-                scrollActive={
-                  items.find((item) => item.id === activeId)?.projectId ===
-                  "independent"
-                }
-                onNew={onNewIndependent}
-                layout={layout}
-                onLayout={setLayout}
-                showProjectChats={showProjectChats}
-                onShowProjectChats={
-                  layout === "projects"
-                    ? () =>
-                        setShowProjectChats((value) => {
-                          localStorage.setItem(
-                            "pal.sidebar.recent-projects",
-                            String(!value),
-                          );
-                          return !value;
-                        })
-                    : undefined
-                }
-                scopeKey="recent-work"
-                resetKey={resetKey}
-                items={items.filter(
-                  (item) =>
-                    !(
-                      item.pinned &&
-                      item.pinScope !== "project" &&
-                      !item.archived &&
-                      !item.hidden
-                    ) &&
-                    (layout === "merged" ||
-                      showProjectChats ||
-                      item.projectId === "independent"),
+            {content ?? (
+              <>
+                {personal.length > 0 && (
+                  <SidebarSection id="pinned">
+                    <ConversationList
+                      {...shared}
+                      flat
+                      initialLimit={8}
+                      scopeLabel={t("conversations.pinned")}
+                      scopeKey="personal"
+                      items={personal}
+                      archived={false}
+                      onArchiveView={() => {}}
+                    />
+                  </SidebarSection>
                 )}
-                archived={false}
-                onArchiveView={() => {}}
-              />
-            </SidebarSection>
+                {layout === "projects" && projects}
+                <SidebarSection id="recent">
+                  <ConversationList
+                    {...shared}
+                    flat
+                    scopeLabel={t("navigation.recentWork")}
+                    scrollActive={
+                      items.find((item) => item.id === activeId)?.projectId ===
+                      "independent"
+                    }
+                    onNew={onNewIndependent}
+                    layout={layout}
+                    onLayout={setLayout}
+                    showProjectChats={showProjectChats}
+                    onShowProjectChats={
+                      layout === "projects"
+                        ? () =>
+                            setShowProjectChats((value) => {
+                              localStorage.setItem(
+                                "pal.sidebar.recent-projects",
+                                String(!value),
+                              );
+                              return !value;
+                            })
+                        : undefined
+                    }
+                    scopeKey="recent-work"
+                    resetKey={resetKey}
+                    items={items.filter(
+                      (item) =>
+                        !(
+                          item.pinned &&
+                          item.pinScope !== "project" &&
+                          !item.archived &&
+                          !item.hidden
+                        ) &&
+                        (layout === "merged" ||
+                          showProjectChats ||
+                          item.projectId === "independent"),
+                    )}
+                    archived={false}
+                    onArchiveView={() => {}}
+                  />
+                </SidebarSection>
+              </>
+            )}
           </div>
           <div
             className="app-sidebar-plugin-above-footer"

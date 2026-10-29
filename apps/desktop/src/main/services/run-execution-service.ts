@@ -235,6 +235,7 @@ export class RunExecutionService {
         sessionId: input.sessionId,
         runId,
         messages: context.messages,
+        ...(input.assistantId ? { assistantId: input.assistantId } : {}),
         tools: [],
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,

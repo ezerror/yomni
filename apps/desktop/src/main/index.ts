@@ -76,6 +76,10 @@ import { registerTerminal } from "./terminal/register-terminal";
 import { appIcon } from "./window/app-icon";
 import { is } from "@electron-toolkit/utils";
 import { registerIpc, registerThemeIpc } from "./ipc/register-ipc";
+import { registerAssistantIpc } from "./ipc/register-assistant-ipc";
+import { AssistantService } from "./services/assistant-service";
+import { AssistantMemoryService } from "./services/assistant-memory-service";
+import { assistantSource } from "./plugins/embedded/assistants";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
 import { JsonProjectRepository } from "./infrastructure/json-project-repository";
 import { NodeWorkspaceDirectory } from "./infrastructure/node-workspace-directory";
@@ -539,6 +543,40 @@ app.whenReady().then(async () => {
       ),
   );
   configureResourceArtifacts(paths.pluginStorage, artifactDirectories);
+  const assistants = new AssistantService(
+    join(paths.root, "data", "assistants"),
+    {
+      conversations,
+      runs: () => runs,
+      validateProject: (id) => {
+        projects.get(id);
+      },
+      selection: async () => {
+        const profile = (await models.list()).find(
+          (item) =>
+            item.enabled &&
+            item.purpose !== "embedding" &&
+            item.connection?.kind !== "agent",
+        );
+        if (!profile)
+          throw new Error(
+            "Configure a conversation model before starting an assistant task.",
+          );
+        const model = profile.defaultModel || profile.models[0];
+        if (!model)
+          throw new Error("Choose a model before starting an assistant task.");
+        return {
+          profileId: profile.id,
+          model,
+          reasoningEffort: modelEfforts(profile, model)[0] ?? "default",
+        };
+      },
+    },
+    new AssistantMemoryService(
+      join(paths.root, "data", "assistants", "memory"),
+    ),
+  );
+  await assistants.initialize();
   const registry = new ToolRegistry();
   const plugins: PluginService = new PluginService(
     join(paths.plugins, "plugins.json"),
@@ -550,6 +588,13 @@ app.whenReady().then(async () => {
       models,
       artifactDirectories,
       embeddedSources: [
+        assistantSource(() => assistants, {
+          resolve: (reference, context) =>
+            executorCatalog.resolve(reference, context),
+          conversation: (id) => conversations.get(id),
+          capture: async (context) =>
+            runs.captureScheduledTarget(context).selection,
+        }),
         executorSource(() => executorCatalog),
         conversationData.source,
         workspaceBindingsSource(workspaceBindings),
@@ -1102,6 +1147,28 @@ app.whenReady().then(async () => {
     journal,
     (event) => {
       conversationData.publishRunEvent(event);
+      void assistants
+        .onRunEvent(event)
+        .catch((error) =>
+          console.warn("Assistant result delivery failed", error),
+        );
+      if (
+        ["run.completed", "run.failed", "run.cancelled"].includes(event.type)
+      ) {
+        void (async () => {
+          const conversation = await conversations.get(event.sessionId);
+          if (
+            conversation?.assistant &&
+            conversation.projectId !== "independent" &&
+            !projects
+              .snapshot()
+              .items.some((project) => project.id === conversation.projectId)
+          )
+            await conversations.detachAssistantProject(conversation.projectId);
+        })().catch((error) =>
+          console.warn("Assistant project release failed", error),
+        );
+      }
       if (event.type === "run.failed") {
         void conversations
           .get(event.sessionId)
@@ -1139,9 +1206,43 @@ app.whenReady().then(async () => {
     executor,
     runtimeWorkspace,
     attachments,
-    (request) => plugins.collectContext(request),
-    (request) => plugins.collectPromptSections(request),
-    (event, generate, signal) => plugins.observeRun(event, generate, signal),
+    async (request) => {
+      const conversation = await conversations.get(
+        request.sessionId as import("@anypal/contracts").SessionId,
+      );
+      return plugins.collectContext({
+        ...request,
+        ...(conversation?.assistant
+          ? { assistantId: conversation.assistant.id }
+          : {}),
+      });
+    },
+    async (request) => {
+      const conversation = await conversations.get(
+        request.sessionId as import("@anypal/contracts").SessionId,
+      );
+      return plugins.collectPromptSections({
+        ...request,
+        ...(conversation?.assistant
+          ? { assistantId: conversation.assistant.id }
+          : {}),
+      });
+    },
+    async (event, generate, signal) => {
+      const conversation = await conversations.get(
+        event.sessionId as import("@anypal/contracts").SessionId,
+      );
+      return plugins.observeRun(
+        {
+          ...event,
+          ...(conversation?.assistant
+            ? { assistantId: conversation.assistant.id }
+            : {}),
+        },
+        generate,
+        signal,
+      );
+    },
     {
       owners: () => plugins.sessionCleanupOwners(),
       setPending: (owners) => plugins.setCleanupPending(owners),
@@ -1167,6 +1268,11 @@ app.whenReady().then(async () => {
       workspaceBindings.bind(projectId, sessionId, resource),
   });
   plugins.delegation = runs.delegation;
+  runs.assistantExecutor = (id) => assistants.get(id).executor;
+  assistants.startTimer();
+  app.once("before-quit", () => {
+    void assistants.dispose();
+  });
   runs.resolveExecutor = (reference, context) =>
     executorCatalog.resolve(reference, context);
   runs.executorAvailable = (reference, context) =>
@@ -1180,6 +1286,7 @@ app.whenReady().then(async () => {
     appShellClient(plugins),
     composerStartGuard,
   );
+  registerAssistantIpc(appShellClient(plugins));
   plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
     paths.taskWorktrees,
     (projectId) => projects.workspacePath(projectId),
@@ -1516,7 +1623,12 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.warn("[Observation replay initialization]", error);
     });
-  const projectRemoval = new ProjectRemovalService(projects, plugins);
+  const projectRemoval = new ProjectRemovalService(projects, {
+    forgetProject: async (id) => {
+      await conversations.detachAssistantProject(id);
+      await plugins.forgetProject(id);
+    },
+  });
   await projectRemoval.replayPending();
   registerProjectIpc(appShellClient(plugins));
   const updates = new AppUpdateService({

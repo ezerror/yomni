@@ -1,6 +1,7 @@
 import { registerComposerSubmit } from "../../app/composer-submit-requests";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
+import { assistantComposerScope } from "../assistants/conversation-mode";
 import { useStableEvent } from "./useStableEvent";
 import { conversationModel, saveConversationModel } from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
@@ -39,6 +40,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   Conversation,
+  AssistantSummary,
   ChatMessage,
   ModelProfile,
   ModelSelection,
@@ -71,6 +73,7 @@ import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
 import {
   Folder,
+  Bot,
   MessagesSquare,
   Sparkles,
   Clock,
@@ -114,6 +117,9 @@ import {
 } from "../../app/composer-draft-store";
 
 interface Props {
+  readonly assistant?: AssistantSummary | undefined;
+  readonly assistantActions?: React.ReactNode;
+  readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
@@ -167,6 +173,9 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  assistant,
+  assistantActions,
+  conversationPending = false,
   projectName,
   workbenchView,
   workbenchBusy = false,
@@ -249,7 +258,8 @@ export function ChatWorkspace({
   const draftExecution = executionDraftKey
     ? readComposerDraft(executionDraftKey).execution
     : undefined;
-  const sessionModel = conversationModel(conversation, selectedModel);
+  const sessionModel =
+    assistant?.selection ?? conversationModel(conversation, selectedModel);
   useEffect(() => {
     if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
     try {
@@ -501,11 +511,12 @@ export function ChatWorkspace({
     conversation?.executionBinding?.execution ??
     conversation?.delegateExecution;
   const selection =
-    !activeComposerDraft && roleExecution
+    assistant?.selection ??
+    (!activeComposerDraft && roleExecution
       ? roleExecution.selection
       : workbenchView
         ? nextModel
-        : sessionModel;
+        : sessionModel);
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
   );
@@ -573,7 +584,8 @@ export function ChatWorkspace({
       <UserRound size={12} />
       <span>{conversation.executionBinding.name}</span>
     </span>
-  ) : source &&
+  ) : (
+    source &&
     (sourceHeader || sourcePanel || sourceWorkbench ? (
       <button
         type="button"
@@ -599,7 +611,8 @@ export function ChatWorkspace({
       >
         {sourceBadgeContent}
       </span>
-    ));
+    ))
+  );
   const taskSource =
     roleExecution &&
     !conversation?.delegationSource &&
@@ -734,7 +747,10 @@ export function ChatWorkspace({
     skill,
     setSkill,
   } = useComposerDraft(
-    projectId,
+    assistantComposerScope(
+      projectId,
+      !workbenchView ? assistant?.id : undefined,
+    ),
     activeComposerDraft ? undefined : conversation?.id,
     nodeDraftScope,
     draftGeneration,
@@ -1365,7 +1381,7 @@ export function ChatWorkspace({
       return {
         ...(await onSend(
           content,
-          selected,
+          assistant?.selection ?? selected,
           attachmentIds,
           contextMode,
           contextInput,
@@ -1501,6 +1517,10 @@ export function ChatWorkspace({
     modeOverride?: import("@anypal/contracts").StartRunInput["executionMode"],
     throwOnFailure = false,
   ): Promise<void> {
+    if (conversationPending) {
+      if (throwOnFailure) throw new Error(t("assistants:conversationLoading"));
+      return;
+    }
     const timingTraceId = crypto.randomUUID();
     const sendAt = performance.now();
     void window.pal.runs
@@ -1734,6 +1754,8 @@ export function ChatWorkspace({
     }
   }
   const submitPanelDraft = useStableEvent(async () => {
+    if (conversationPending)
+      throw new Error(t("assistants:conversationLoading"));
     if (
       pendingRef.current ||
       (workbenchView && !activeComposerDraft && (running || workbenchBusy)) ||
@@ -1787,10 +1809,16 @@ export function ChatWorkspace({
       pendingRef.current = true;
       setPending(true);
       return (async () => {
-        updateComposerDraft(composerDraftKey(projectId, conversation.id), {
-          input: message.content,
-          attachments: message.attachments ?? [],
-        });
+        updateComposerDraft(
+          composerDraftKey(
+            assistantComposerScope(projectId, assistant?.id),
+            conversation.id,
+          ),
+          {
+            input: message.content,
+            attachments: message.attachments ?? [],
+          },
+        );
         const preview = unwrapHostResult(
           await window.pal.conversations.previewMessageDeletion(
             conversation.id,
@@ -2138,6 +2166,7 @@ export function ChatWorkspace({
   return (
     <section
       ref={detailLayout.ref}
+      aria-busy={conversationPending || undefined}
       data-native-detail-narrow={
         workbenchView ? detailLayout.narrow : undefined
       }
@@ -2221,9 +2250,11 @@ export function ChatWorkspace({
       <ChatTopbar
         className="topbar"
         titleIcon={
-          conversation &&
-          conversation.projectId !== "independent" &&
-          !workbenchView ? (
+          assistant && !workbenchView ? (
+            <Bot size={15} aria-hidden="true" />
+          ) : conversation &&
+            conversation.projectId !== "independent" &&
+            !workbenchView ? (
             <Tooltip content={projectName ?? projectId}>
               <span
                 className="conversation-project-icon"
@@ -2237,11 +2268,11 @@ export function ChatWorkspace({
         title={
           workbenchView?.workbench
             ? localizeMetadata(workbenchView.workbench, i18n.language).title
-            : (conversation?.title ?? t("conversation.new"))
+            : (assistant?.name ?? conversation?.title ?? t("conversation.new"))
         }
         titleAccessory={
           <>
-            {sourceBadge}
+            {!assistant && sourceBadge}
             {conversation?.delegationSource && (
               <button
                 type="button"
@@ -2274,6 +2305,7 @@ export function ChatWorkspace({
         }
         actions={
           <>
+            {!workbenchView && assistantActions}
             {conversationViewSwitch}
             {workbenchView?.conversationView?.sessionMountAction &&
               modelKey &&
@@ -2641,18 +2673,19 @@ export function ChatWorkspace({
                 {!centered && !conversation?.messages.length && !running && (
                   <ConversationWelcome
                     className="empty-state"
-                    icon={<AppMark />}
-                    title={t("conversation.emptyTitle")}
+                    icon={assistant ? <Bot size={24} /> : <AppMark />}
+                    title={assistant?.name ?? t("conversation.emptyTitle")}
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
                     executorEnabled={
+                      !assistant &&
                       !workbenchView &&
                       !activeComposerDraft &&
                       !conversation?.executionBinding
                     }
                     projectSelector={projectSelector}
-                    disabled={pending || running}
+                    disabled={conversationPending || pending || running}
                   />
                 )}
                 <MessageFollowUp.Provider
@@ -2902,18 +2935,19 @@ export function ChatWorkspace({
               <>
                 <ConversationWelcome
                   className="empty-state"
-                  icon={<AppMark />}
-                  title={t("conversation.emptyTitle")}
+                  icon={assistant ? <Bot size={24} /> : <AppMark />}
+                  title={assistant?.name ?? t("conversation.emptyTitle")}
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}
                   executorEnabled={
+                    !assistant &&
                     !workbenchView &&
                     !activeComposerDraft &&
                     !conversation?.executionBinding
                   }
                   projectSelector={projectSelector}
-                  disabled={pending || running}
+                  disabled={conversationPending || pending || running}
                 />
               </>
             )}
@@ -3266,10 +3300,14 @@ export function ChatWorkspace({
               onInput={setInput}
               selection={selection}
               onSelection={changeSelection}
-              selectionLocked={!activeComposerDraft && !!roleExecution}
+              selectionLocked={
+                !activeComposerDraft &&
+                (!!roleExecution || !!assistant?.selection)
+              }
               profiles={profiles}
               running={!activeComposerDraft && running}
               pending={
+                conversationPending ||
                 pending ||
                 (!!workbenchView &&
                   !activeComposerDraft &&
@@ -3277,7 +3315,7 @@ export function ChatWorkspace({
                 (!!activeComposerDraft &&
                   composerDraftStartBlocked(activeComposerDraft))
               }
-              waitForCompletion={!!workbenchView}
+              waitForCompletion={!!workbenchView || conversationPending}
               onSettings={onOpenSettings}
               onSend={() => void send()}
               onCommandMessage={async (id) => {
