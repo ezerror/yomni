@@ -533,15 +533,14 @@ function CanvasContent({
           (item) => item.profileId === resolved.profileId,
         );
         if (profile?.cliReasoningOptions !== undefined) {
-          if (
-            !switchingToCli &&
-            (node.cliReasoning !== undefined ||
-              node.reasoningEffort !== undefined)
-          )
+          patch.reasoningEffort = undefined;
+          if (!switchingToCli && node.cliReasoning !== undefined)
             patch.cliReasoning = resolved.cliReasoning ?? "";
-        } else patch.cliReasoning = undefined;
-        if (!switchingToCli && node.reasoningEffort !== undefined)
-          patch.reasoningEffort = resolved.reasoningEffort;
+        } else {
+          patch.cliReasoning = undefined;
+          if (node.reasoningEffort !== undefined)
+            patch.reasoningEffort = resolved.reasoningEffort;
+        }
       } catch (cause) {
         setMessage(workflowError(cause, locale));
       }
@@ -1255,8 +1254,7 @@ function CanvasContent({
                               label={t("Node reasoning effort", "节点思考等级")}
                               value={
                                 contextMode === "shared" ||
-                                (node.cliReasoning === undefined &&
-                                  node.reasoningEffort === undefined)
+                                node.cliReasoning === undefined
                                   ? "inherit"
                                   : workflowNativeValue(
                                       resolvedSelection?.cliReasoning,

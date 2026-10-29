@@ -225,6 +225,7 @@
                   "type": "string"
                 },
                 "reasoningEffort": {
+                  "description": "API reasoning effort override. CLI tasks use cliReasoning instead; API grades are never converted to native CLI IDs.",
                   "enum": [
                     "none",
                     "minimal",

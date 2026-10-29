@@ -24,6 +24,7 @@ export interface WorkflowNode {
   condition?: WorkflowConditionRule | { cases: WorkflowConditionCase[] };
   profileId?: string;
   model?: string;
+  /** API reasoning override; CLI tasks use cliReasoning instead. */
   reasoningEffort?: ModelSelection["reasoningEffort"];
   /** Empty string explicitly follows the CLI default; omission inherits the workflow. */
   cliReasoning?: string;

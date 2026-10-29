@@ -428,6 +428,81 @@ async function fixture() {
 }
 
 describe("workflow CLI selections reach native Codex turn requests", () => {
+  it.each([
+    {
+      apiModel: "automatic",
+      apiEffort: "default",
+      cliModel: "native-model",
+      nativeChoice: "max",
+    },
+    {
+      apiModel: "power",
+      apiEffort: "high",
+      cliModel: "high-model",
+      nativeChoice: "xhigh",
+    },
+  ] as const)(
+    "does not turn a saved API $apiEffort node grade into native reasoning when the workflow switches to CLI",
+    async ({ apiModel, apiEffort, cliModel, nativeChoice }) => {
+      const f = await fixture();
+      const nodes = [task("api-grade", { reasoningEffort: apiEffort })];
+      const id = await f.create(
+        {
+          profileId: reasoningOptionProfile.id,
+          model: apiModel,
+          reasoningEffort: apiEffort,
+        },
+        nodes,
+      );
+      const apiDefinition = await f.reopen(id);
+      expect(
+        apiDefinition.graph.nodes.find((node) => node.id === "api-grade"),
+      ).toHaveProperty("reasoningEffort", apiEffort);
+
+      const followCli: ModelSelection = {
+        profileId: cliProfile.id,
+        model: cliModel,
+        reasoningEffort: apiEffort,
+      };
+      await f.update(id, followCli, nodes);
+      const followDefinition = await f.reopen(id);
+      await f.run(id);
+      expect(f.turns()[0]).toMatchObject({ model: cliModel });
+      expect(f.turns()[0]).not.toHaveProperty("effort");
+      const inherited = followDefinition.graph.nodes.find(
+        (node) => node.id === "api-grade",
+      );
+      expect(inherited).not.toHaveProperty("reasoningEffort");
+      expect(inherited).not.toHaveProperty("cliReasoning");
+
+      // Forward the actual reopened payload. Missing native selection must stay
+      // inherited, rather than becoming an explicit empty-string Follow choice.
+      const reopenedNodes = followDefinition.graph.nodes
+        .filter((node) => node.kind === "agent")
+        .map((node) => ({ ...task(node.id), ...node, kind: "agent" as const }));
+      await f.update(
+        id,
+        {
+          ...followCli,
+          reasoningEffort: nativeChoice,
+          cliReasoning: nativeChoice,
+        },
+        reopenedNodes,
+      );
+      const chosenDefinition = await f.reopen(id);
+      const chosenNode = chosenDefinition.graph.nodes.find(
+        (node) => node.id === "api-grade",
+      );
+      expect(chosenNode).not.toHaveProperty("reasoningEffort");
+      expect(chosenNode).not.toHaveProperty("cliReasoning");
+      await f.run(id);
+      expect(f.turns()[1]).toMatchObject({
+        model: cliModel,
+        effort: nativeChoice,
+      });
+    },
+  );
+
   it("clears an unsupported global low choice on model change, then executes a newly saved xhigh choice", async () => {
     const f = await fixture();
     const id = await f.create(lowSelection);
@@ -490,6 +565,28 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
   });
 
   it.each(["default", "max"] as const)(
+    "preserves an explicitly selected native %s node override when API-grade inference is disabled",
+    async (native) => {
+      const f = await fixture();
+      const id = await f.create(lowSelection, [
+        task("native-override", {
+          model: "native-model",
+          cliReasoning: native,
+        }),
+      ]);
+      const stored = await f.reopen(id);
+      expect(
+        stored.graph.nodes.find((node) => node.id === "native-override"),
+      ).toHaveProperty("cliReasoning", native);
+      await f.run(id);
+      expect(f.turns()[0]).toMatchObject({
+        model: "native-model",
+        effort: native,
+      });
+    },
+  );
+
+  it.each(["default", "max"] as const)(
     "keeps an explicit native %s distinct from following CLI defaults after save and reopen",
     async (native) => {
       const f = await fixture();
@@ -521,7 +618,11 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
     const resetId = await f.create(lowSelection, [
       task("follow-cli", { cliReasoning: "" }),
     ]);
-    await f.reopen(resetId);
+    expect(
+      (await f.reopen(resetId)).graph.nodes.find(
+        (node) => node.id === "follow-cli",
+      ),
+    ).toHaveProperty("cliReasoning", "");
     await f.run(resetId);
     expect(f.turns()[1]).not.toHaveProperty("effort");
   });
@@ -540,8 +641,8 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
     const nodeId = await f.create(lowSelection, [
       task("api-task", {
         profileId: reasoningOptionProfile.id,
-        model: "plain",
-        reasoningEffort: "none",
+        model: "power",
+        reasoningEffort: "high",
         cliReasoning: "low",
       }),
     ]);
@@ -549,8 +650,18 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
       (row) => row.id === "api-task",
     );
     expect(node).not.toHaveProperty("cliReasoning");
+    expect(node).toMatchObject({
+      profileId: reasoningOptionProfile.id,
+      model: "power",
+      reasoningEffort: "high",
+    });
     await f.run(nodeId);
     expect(f.apiDispatches).toHaveLength(2);
+    expect(f.apiDispatches[1]).toMatchObject({
+      profileId: reasoningOptionProfile.id,
+      model: "power",
+      reasoningEffort: "high",
+    });
     expect(
       f.apiDispatches.every(
         (selection) => !Object.hasOwn(selection, "cliReasoning"),

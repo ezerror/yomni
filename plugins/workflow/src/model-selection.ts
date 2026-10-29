@@ -50,16 +50,14 @@ export function resolveWorkflowNodeSelection(
   const candidate =
     overrides.cliReasoning !== undefined
       ? overrides.cliReasoning || undefined
-      : overrides.reasoningEffort !== undefined
-        ? overrides.reasoningEffort
-        : inheritedCliReasoning;
+      : inheritedCliReasoning;
   return candidate !== undefined &&
     nativeOptions.some((option) => option.id === candidate)
     ? { ...resolved, cliReasoning: candidate }
     : resolved;
 }
 
-/** Keep inheritance implicit; repair only explicit effort values that no longer fit. */
+/** Keep API and native reasoning separate while preserving implicit inheritance. */
 export function normalizeWorkflowNodeSelections(
   graph: WorkflowGraph,
   base: ModelSelection,
@@ -85,16 +83,14 @@ export function normalizeWorkflowNodeSelections(
         return node.reasoningEffort !== undefined
           ? { ...apiNode, reasoningEffort: selection.reasoningEffort }
           : apiNode;
-      return node.cliReasoning !== undefined ||
-        node.reasoningEffort !== undefined
-        ? {
-            ...node,
-            ...(node.reasoningEffort !== undefined
-              ? { reasoningEffort: selection.reasoningEffort }
-              : {}),
-            cliReasoning: selection.cliReasoning ?? "",
-          }
-        : node;
+      const {
+        reasoningEffort: _apiEffort,
+        cliReasoning: _nativeEffort,
+        ...cliNode
+      } = node;
+      return node.cliReasoning !== undefined
+        ? { ...cliNode, cliReasoning: selection.cliReasoning ?? "" }
+        : cliNode;
     }),
   };
 }

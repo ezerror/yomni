@@ -620,6 +620,49 @@ try {
   await expect(
     page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
   ).toHaveText("Use workflow effort (Follow CLI default)");
+  await choose("Node model configuration", "Use workflow configuration");
+  await choose("Node model", "Use workflow model");
+  for (const [apiModel, apiEffort] of [
+    ["Fixture model", "High"],
+    ["Default model", "Model default"],
+  ]) {
+    await choose("Workflow model configuration", "Local");
+    await choose("Workflow model", apiModel);
+    await inspect();
+    await choose("Node reasoning effort", apiEffort);
+    await save();
+    await choose("Workflow model configuration", "Native CLI");
+    await inspect();
+    await expect(
+      page.getByRole("combobox", {
+        name: "Node reasoning effort",
+        exact: true,
+      }),
+    ).toHaveText("Use workflow effort (Follow CLI default)");
+    await save();
+    const node = (await snapshot()).view.data.workflows[0].graph.nodes.find(
+      (item) => item.kind === "agent",
+    );
+    assert(!Object.hasOwn(node, "reasoningEffort"));
+    assert(!Object.hasOwn(node, "cliReasoning"));
+    await page
+      .getByRole("button", { name: "Back to workflows", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Native reasoning", exact: true })
+      .click();
+    await inspect();
+    await expect(
+      page.getByRole("combobox", {
+        name: "Node reasoning effort",
+        exact: true,
+      }),
+    ).toHaveText("Use workflow effort (Follow CLI default)");
+    await runNative(undefined);
+    await choose("Workflow reasoning effort", "Native max");
+    await save();
+    await runNative("max");
+  }
   assert.deepEqual(errors, []);
   console.log(
     `workflow workbench browser acceptance passed; screenshots: ${artifacts}`,

@@ -45,9 +45,9 @@ const models: readonly WorkflowModelOption[] = [
   {
     profileId: "api",
     name: "API",
-    models: ["api-model"],
-    efforts: { "api-model": ["high"] },
-    defaultEfforts: { "api-model": "high" },
+    models: ["api-model", "api-default"],
+    efforts: { "api-model": ["high"], "api-default": ["default"] },
+    defaultEfforts: { "api-model": "high", "api-default": "default" },
   },
 ];
 const base: ModelSelection = {
@@ -125,11 +125,58 @@ it("distinguishes workflow inheritance, explicit Follow CLI and native IDs after
   ).not.toHaveProperty("cliReasoning");
 });
 
-it("maps explicit tool effort to a supported native ID but does not revive inherited low for an incompatible explicit effort", () => {
+it.each(["default", "high"] as const)(
+  "does not turn an API node's %s grade into a native override when the workflow switches to CLI",
+  (reasoningEffort) => {
+    const configured = graph({ reasoningEffort });
+    const { cliReasoning: _native, ...followCli } = base;
+    const selections: ModelSelection[] = [
+      followCli,
+      { ...base, cliReasoning: "max" },
+    ];
+    for (const selection of selections) {
+      expect(
+        resolveWorkflowNodeSelection(selection, configured.nodes[1]!, models)
+          .cliReasoning,
+      ).toBe(selection.cliReasoning);
+      const persisted = JSON.parse(
+        JSON.stringify(
+          normalizeWorkflowNodeSelections(
+            configured,
+            selection,
+            models,
+            "handoff",
+          ),
+        ),
+      );
+      expect(persisted.nodes[1]).not.toHaveProperty("reasoningEffort");
+      expect(persisted.nodes[1]).not.toHaveProperty("cliReasoning");
+      expect(
+        resolveWorkflowNodeSelection(
+          { ...base, cliReasoning: "xhigh" },
+          persisted.nodes[1],
+          models,
+        ).cliReasoning,
+      ).toBe("xhigh");
+    }
+    expect(configured.nodes[1]?.reasoningEffort).toBe(reasoningEffort);
+    const independent = graph({
+      profileId: "api",
+      model: reasoningEffort === "default" ? "api-default" : "api-model",
+      reasoningEffort,
+    });
+    expect(
+      normalizeWorkflowNodeSelections(independent, base, models, "handoff")
+        .nodes[1]?.reasoningEffort,
+    ).toBe(reasoningEffort);
+  },
+);
+
+it("ignores API reasoning grades when resolving native inheritance and explicit Follow CLI", () => {
   expect(
     resolveWorkflowNodeSelection(base, { reasoningEffort: "default" }, models)
       .cliReasoning,
-  ).toBe("default");
+  ).toBe("low");
   expect(
     resolveWorkflowNodeSelection(
       base,
@@ -142,8 +189,8 @@ it("maps explicit tool effort to a supported native ID but does not revive inher
       base,
       { model: "low-only", reasoningEffort: "xhigh" },
       models,
-    ),
-  ).not.toHaveProperty("cliReasoning");
+    ).cliReasoning,
+  ).toBe("low");
   expect(
     resolveWorkflowNodeSelection(
       base,
@@ -152,6 +199,29 @@ it("maps explicit tool effort to a supported native ID but does not revive inher
     ),
   ).not.toHaveProperty("cliReasoning");
 });
+
+it.each(["max", ""])(
+  "cleans inactive API grades without changing explicit native value %s",
+  (cliReasoning) => {
+    const configured = graph({ reasoningEffort: "default", cliReasoning });
+    const normalized = normalizeWorkflowNodeSelections(
+      configured,
+      base,
+      models,
+      "handoff",
+    );
+    expect(normalized.nodes[1]).not.toHaveProperty("reasoningEffort");
+    expect(normalized.nodes[1]?.cliReasoning).toBe(cliReasoning);
+    expect(
+      resolveWorkflowNodeSelection(base, normalized.nodes[1]!, models)
+        .cliReasoning,
+    ).toBe(cliReasoning || undefined);
+    expect(
+      normalizeWorkflowNodeSelections(configured, base, models, "shared")
+        .nodes[1],
+    ).toEqual(configured.nodes[1]);
+  },
+);
 
 it("clears native state on API selections and does not guess a native ID from an inherited API grade", () => {
   const api = resolveWorkflowNodeSelection(
@@ -195,8 +265,8 @@ it("keeps node inheritance implicit, persists explicit Follow CLI and ignores sh
       base,
       models,
       "handoff",
-    ).nodes[1]?.cliReasoning,
-  ).toBe("max");
+    ).nodes[1],
+  ).not.toHaveProperty("cliReasoning");
   expect(
     resolveWorkflowNodeSelection(
       base,

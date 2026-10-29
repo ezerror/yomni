@@ -35,7 +35,10 @@ import {
 } from "@anypal/ui/icons";
 import type { WorkflowContextMode, WorkflowGraph } from "../src/graph";
 import { normalizeGraph, validateContextMode } from "../src/graph";
-import { resolveWorkflowNodeSelection } from "../src/model-selection";
+import {
+  normalizeWorkflowNodeSelections,
+  resolveWorkflowNodeSelection,
+} from "../src/model-selection";
 import type { FlowRecord, WorkflowDefinition } from "../src/store";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
 import {
@@ -257,9 +260,17 @@ export default function WorkflowWorkbench({
     setError("");
   };
   const changeModel = (selection: ModelSelection) => {
+    if (!editor) return;
     try {
+      const next = resolveWorkflowNodeSelection(selection, {}, models);
       change({
-        selection: resolveWorkflowNodeSelection(selection, {}, models),
+        selection: next,
+        graph: normalizeWorkflowNodeSelections(
+          editor.graph,
+          next,
+          models,
+          editor.contextMode,
+        ),
       });
     } catch (cause) {
       change({ selection });

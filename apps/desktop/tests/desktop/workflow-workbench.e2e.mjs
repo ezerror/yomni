@@ -615,7 +615,75 @@ try {
     .poll(() => requests.length, { timeout: 30000 })
     .toBe(apiCount + 1);
   assert.equal(requests.at(-1).model, "workflow-fixture");
-  assert.equal((await cliTurns()).length, 6);
+  await expect
+    .poll(
+      async () =>
+        (await snapshot()).data.flows.some(
+          (flow) =>
+            flow.taskId === apiAgain.id &&
+            flow.selection.profileId === apiAgain.selection.profileId &&
+            flow.status === "completed",
+        ),
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  await page
+    .getByRole("button", { name: "Back to workflow", exact: true })
+    .click();
+  for (const [apiModel, apiEffort, storedEffort] of [
+    ["workflow-fixture", "High", "high"],
+    ["workflow-default", "Model default", "default"],
+  ]) {
+    await choose("Workflow model configuration", "Workflow fixture");
+    await choose("Workflow model", apiModel);
+    await page.locator('.react-flow__node[data-id="task-1"]').click();
+    await choose("Node reasoning effort", apiEffort);
+    await page
+      .getByRole("button", { name: "Save workflow", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Run workflow", exact: true }),
+    ).toBeEnabled();
+    const apiDefinition = (await snapshot()).data.workflows.find(
+      (item) => item.title === cliWorkflowName,
+    );
+    assert.equal(
+      apiDefinition.graph.nodes.find((node) => node.id === "task-1")
+        .reasoningEffort,
+      storedEffort,
+    );
+    await choose("Workflow model configuration", "Workflow CLI fixture");
+    await page.locator('.react-flow__node[data-id="task-1"]').click();
+    await expect(
+      page.getByRole("combobox", {
+        name: "Node reasoning effort",
+        exact: true,
+      }),
+    ).toContainText("Use workflow effort (Follow CLI default)");
+    const inherited = await saveReopenRun(
+      "workflow-cli-a",
+      undefined,
+      `api-${storedEffort}-to-cli`,
+    );
+    const inheritedNode = inherited.graph.nodes.find(
+      (node) => node.id === "task-1",
+    );
+    assert(!Object.hasOwn(inheritedNode, "reasoningEffort"));
+    assert(!Object.hasOwn(inheritedNode, "cliReasoning"));
+    await choose("Workflow reasoning effort", "max");
+    const updated = await saveReopenRun(
+      "workflow-cli-a",
+      "max",
+      `api-${storedEffort}-inherit-max`,
+    );
+    assert(
+      !Object.hasOwn(
+        updated.graph.nodes.find((node) => node.id === "task-1"),
+        "cliReasoning",
+      ),
+    );
+  }
+  assert.equal((await cliTurns()).length, 10);
   assert.equal(errors.length, 0, errors.join("\n"));
   await writeFile(
     join(artifacts, "result.json"),
