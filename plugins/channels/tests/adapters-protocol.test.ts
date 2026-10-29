@@ -371,13 +371,14 @@ describe("real transport lifecycles with local platform endpoints", () => {
       msg_id: "m",
       index: 0,
     });
-    expect(sent[1]).toMatchObject({
+    const finalFrame = sent.find((frame) => frame.input_state === 10);
+    expect(finalFrame).toMatchObject({
       input_state: 10,
       stream_msg_id: "stream-id",
       msg_seq: sent[0].msg_seq,
-      index: 1,
-      content_raw: "final\n",
+      content_raw: "\nfinal\n",
     });
+    expect(finalFrame.index).toBeGreaterThan(0);
     await adapter.stop();
   });
   it("connects DingTalk Stream, ACKs ping/callback and downloads authenticated media", async () => {

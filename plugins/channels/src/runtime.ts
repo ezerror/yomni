@@ -17,6 +17,14 @@ import type {
   ConnectionState,
 } from "./types";
 import { ChannelStore, messageKey, routeKey, type ChannelRoute } from "./store";
+import {
+  constraintsFor,
+  placeholderText,
+  RateLimiter,
+  ReplyTimeoutGuard,
+  TypingKeepalive,
+} from "./channel-constraints";
+import { GroupContextBuffer, groupActivates } from "./group-context";
 
 export interface ChannelInteraction {
   id: string;
@@ -78,6 +86,9 @@ interface LiveAccount {
   adapter: ChannelAdapter;
   controller: AbortController;
   account: ChannelAccount;
+  limiter?: RateLimiter;
+  replySlots: Map<string, Promise<void>>;
+  stop(): Promise<void>;
 }
 interface PendingInteraction {
   code: string;
@@ -93,10 +104,7 @@ export class ChannelRuntime {
   private running = new Map<string, AbortController>();
   private pending = new Map<string, PendingInteraction>();
   private generations = new Map<string, number>();
-  private groupHistory = new Map<
-    string,
-    { sender: string; text: string; at: number }[]
-  >();
+  private groupHistory = new GroupContextBuffer();
   private setupFlows = new Map<string, LiveAccount>();
   private locale = "en";
   constructor(
@@ -175,23 +183,34 @@ export class ChannelRuntime {
           this.state(account.id, state, reason ? "connection" : undefined);
       },
     });
+    let stopped: Promise<void> | undefined;
+    const stopAdapter = () =>
+      (stopped ??= Promise.resolve().then(() => adapter.stop()));
     controller.signal.addEventListener(
       "abort",
       () => {
-        void adapter
-          .stop()
-          .catch((error) => console.warn("Channel cleanup failed", error));
+        void stopAdapter().catch((error) =>
+          console.warn("Channel cleanup failed", error),
+        );
       },
       { once: true },
     );
-    return { account, adapter, controller };
+    const rate = constraintsFor(account, this.locale).send_rate_limit;
+    return {
+      account,
+      adapter,
+      controller,
+      stop: stopAdapter,
+      replySlots: new Map(),
+      ...(rate ? { limiter: new RateLimiter(rate[0], rate[1]) } : {}),
+    };
   }
   async disconnect(id: string): Promise<void> {
     const current = this.live.get(id);
     this.live.delete(id);
     if (current) {
       current.controller.abort();
-      await current.adapter.stop();
+      await current.stop();
     }
     for (const route of await this.store.routes())
       if (current && route.accountId === id) {
@@ -210,7 +229,7 @@ export class ChannelRuntime {
   async shutdown(): Promise<void> {
     for (const live of this.setupFlows.values()) {
       live.controller.abort();
-      await live.adapter.stop().catch(() => {});
+      await live.stop().catch(() => {});
     }
     this.setupFlows.clear();
     await Promise.all([...this.live.keys()].map((id) => this.disconnect(id)));
@@ -222,7 +241,7 @@ export class ChannelRuntime {
       await live.adapter.probe();
     } finally {
       live.controller.abort();
-      await live.adapter.stop();
+      await live.stop();
     }
   }
   async setup(
@@ -234,7 +253,7 @@ export class ChannelRuntime {
       const previous = this.setupFlows.get(key);
       if (previous) {
         previous.controller.abort();
-        await previous.adapter.stop();
+        await previous.stop();
       }
       this.setupFlows.set(key, this.createAdapter(account));
     }
@@ -250,7 +269,7 @@ export class ChannelRuntime {
     ) {
       this.setupFlows.delete(key);
       live.controller.abort();
-      await live.adapter.stop();
+      await live.stop();
     }
     return result;
   }
@@ -281,74 +300,31 @@ export class ChannelRuntime {
     const key = routeKey(account.id, message);
     let inbound = message;
     if (message.group) {
-      const configured = account.fields.group_context;
-      const policy =
-        configured && typeof configured === "object"
-          ? (configured as Record<string, unknown>)
-          : {};
-      const overrides =
-        policy.groups && typeof policy.groups === "object"
-          ? (policy.groups as Record<string, Record<string, unknown>>)[
-              message.conversationId
-            ]
-          : undefined;
-      const group = {
-        enabled: true,
-        visibility: "auto",
-        activation: "mention",
-        history: "recent",
-        history_limit: 10,
-        history_ttl_seconds: 300,
-        clear_after_reply: true,
-        ...policy,
-        ...overrides,
-      };
-      if (account.kind === "qq") {
-        const now = Date.now(),
-          ttl = Math.max(0, Number(group.history_ttl_seconds)) * 1000;
-        const history = (this.groupHistory.get(key) ?? []).filter(
-          (item) => !ttl || now - item.at < ttl,
+      // Controls bypass pending model work and passive-media downloads.
+      const control =
+        /^\/(help|status|stop|reset|new|approve|deny|answer)(?:\s|$)/i.test(
+          message.text.trim(),
         );
-        const activate =
-          message.mentioned ||
-          (group.enabled &&
-            group.visibility === "all" &&
-            group.activation === "always");
-        const limit = Math.max(0, Number(group.history_limit));
-        const context =
-          group.enabled &&
-          limit > 0 &&
-          group.visibility !== "mention_only" &&
-          group.history !== "none"
-            ? history.slice(-limit)
-            : [];
-        if (message.text)
-          history.push({
-            sender: message.senderName || this.t("Member", "群成员"),
-            text: message.text,
-            at: now,
-          });
-        this.groupHistory.set(
-          key,
-          history.slice(
-            -Math.max(1, Math.min(50, Number(group.history_limit) || 10)),
-          ),
-        );
-        if (!activate) {
+      try {
+        const prepared = control
+          ? groupActivates(account, message)
+            ? message
+            : undefined
+          : await this.groupHistory.prepare(
+              key,
+              account,
+              message,
+              originController.signal,
+              this.locale,
+            );
+        if (!prepared) {
           await this.store.complete(id);
           return;
         }
-        if (context.length)
-          inbound = {
-            ...message,
-            text: `${this.t("Recent group messages:", "近期群聊消息：")}\n${context.map((item) => `${item.sender}: ${item.text}`).join("\n")}\n\n${message.text}`,
-          };
-      } else if (
-        !message.mentioned &&
-        account.fields.group_activation !== "always"
-      ) {
-        await this.store.complete(id);
-        return;
+        inbound = prepared;
+      } catch (error) {
+        await this.store.complete(id, true);
+        throw error;
       }
     }
     const command = message.text
@@ -397,15 +373,7 @@ export class ChannelRuntime {
         try {
           await this.run(account, inbound, key, id, originController.signal);
           await this.store.complete(id);
-          if (
-            account.kind === "qq" &&
-            (
-              account.fields.group_context as
-                | Record<string, unknown>
-                | undefined
-            )?.clear_after_reply !== false
-          )
-            this.groupHistory.delete(key);
+          this.groupHistory.replied(key, account, inbound);
         } catch (error) {
           await this.store.complete(id, true);
           if (!this.signal.aborted && !originController.signal.aborted) {
@@ -436,10 +404,27 @@ export class ChannelRuntime {
     message: ChannelMessage,
     text: string,
     extra: Partial<ChannelReply> = {},
+    signal?: AbortSignal,
   ): Promise<void> {
-    await this.live
-      .get(id)
-      ?.adapter.send(message, { text, final: true, ...extra });
+    const live = this.live.get(id);
+    if (!live) return;
+    const lifetime = signal
+      ? AbortSignal.any([signal, live.controller.signal])
+      : live.controller.signal;
+    try {
+      if (live.limiter) {
+        let slot = extra.key ? live.replySlots.get(extra.key) : undefined;
+        if (!slot) {
+          slot = live.limiter.acquire(lifetime);
+          if (extra.key) live.replySlots.set(extra.key, slot);
+        }
+        await slot;
+      }
+      lifetime.throwIfAborted();
+      await live.adapter.send(message, { text, final: true, ...extra });
+    } finally {
+      if (extra.final && extra.key) live.replySlots.delete(extra.key);
+    }
   }
   private async control(
     account: ChannelAccount,
@@ -607,6 +592,11 @@ export class ChannelRuntime {
       originSignal,
     ]);
     this.running.set(key, controller);
+    const behavior = constraintsFor(account, this.locale);
+    const live = this.live.get(account.id);
+    let timeoutGuard: ReplyTimeoutGuard | undefined;
+    let keepalive: TypingKeepalive | undefined;
+    let placeholderPending: Promise<void> | undefined;
     let route: ChannelRoute | undefined;
     let startedRunId: string | undefined;
     try {
@@ -646,6 +636,13 @@ export class ChannelRuntime {
         }),
       );
       signal.throwIfAborted();
+      if (live?.adapter.beginReply) {
+        const slot = live.limiter?.acquire(signal) ?? Promise.resolve();
+        live.replySlots.set(idempotencyKey, slot);
+        await slot;
+        signal.throwIfAborted();
+        await live.adapter.beginReply(message, signal);
+      }
       const result = await this.ports.start(
         account,
         route.sessionId,
@@ -654,9 +651,38 @@ export class ChannelRuntime {
         idempotencyKey,
       );
       startedRunId = result.runId;
+      const reserved = live?.replySlots.get(idempotencyKey);
+      if (reserved) {
+        live!.replySlots.set(result.runId, reserved);
+        live!.replySlots.delete(idempotencyKey);
+      }
       if (signal.aborted) {
         await this.ports.stop(route.projectId, route.sessionId, result.runId);
         return;
+      }
+      if (behavior.timeout_strategy === "placeholder") {
+        timeoutGuard = new ReplyTimeoutGuard(behavior.reply_timeout, () => {
+          if (signal.aborted) return;
+          placeholderPending = this.send(
+            account.id,
+            message,
+            placeholderText(behavior),
+            { key: result.runId, final: false },
+            signal,
+          );
+          return placeholderPending;
+        });
+        timeoutGuard.start();
+      }
+      if (live?.adapter.typing) {
+        keepalive = new TypingKeepalive(
+          behavior.typing_keepalive_interval,
+          () => {
+            signal.throwIfAborted();
+            return live.adapter.typing!(message);
+          },
+        );
+        keepalive.start();
       }
       route.activeRunId = result.runId;
       route.updatedAt = Date.now();
@@ -664,6 +690,8 @@ export class ChannelRuntime {
       let last = "",
         sentAt = 0;
       const announced = new Set<string>();
+      let seenToolCount = 0,
+        hadTools = false;
       for (;;) {
         signal.throwIfAborted();
         const snapshot = await this.ports.snapshot(
@@ -701,10 +729,27 @@ export class ChannelRuntime {
           );
         }
         const final = snapshot.status !== "running";
+        const count = snapshot.toolHints?.length ?? 0;
+        const newTools = count > seenToolCount;
+        if (newTools) {
+          seenToolCount = count;
+          hadTools = true;
+          if (!final)
+            await this.send(
+              account.id,
+              message,
+              "",
+              { key: result.runId, final: false, reset: true },
+              signal,
+            );
+        }
+        const cleanText = (newTools && !final ? "" : snapshot.text)
+          .replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "")
+          .trim();
         const text = [
-          account.showThinking ? snapshot.thinking : undefined,
-          account.showToolHints ? snapshot.toolHints?.join("\n") : undefined,
-          snapshot.text,
+          behavior.show_thinking ? snapshot.thinking : undefined,
+          behavior.show_tool_hints ? snapshot.toolHints?.join("\n") : undefined,
+          cleanText,
         ]
           .filter(Boolean)
           .join("\n\n");
@@ -714,12 +759,22 @@ export class ChannelRuntime {
             text !== last &&
             Date.now() - sentAt > 750)
         ) {
+          if (cleanText || final) {
+            timeoutGuard?.cancel();
+            await placeholderPending?.catch(() => {});
+          }
           const fallback =
             snapshot.status === "error"
-              ? this.t(
-                  "The run failed. Open this conversation in PAL to review it.",
-                  "运行失败，请在 PAL 中打开此对话查看。",
-                )
+              ? (
+                  account.fields.constraints as
+                    | { placeholder_texts?: unknown }
+                    | undefined
+                )?.placeholder_texts
+                ? placeholderText(behavior)
+                : this.t(
+                    "The run failed. Open this conversation in PAL to review it.",
+                    "运行失败，请在 PAL 中打开此对话查看。",
+                  )
               : snapshot.status === "cancelled"
                 ? this.t("Stopped.", "已停止。")
                 : this.t("Done.", "已完成。");
@@ -730,8 +785,10 @@ export class ChannelRuntime {
             {
               key: result.runId,
               final,
+              ...(final && hadTools ? { reset: true } : {}),
               ...(final ? { attachments: snapshot.attachments } : {}),
             },
+            signal,
           );
           last = text;
           sentAt = Date.now();
@@ -751,6 +808,11 @@ export class ChannelRuntime {
             console.warn("Channel run cancellation failed", cause),
           );
     } finally {
+      timeoutGuard?.cancel();
+      keepalive?.stop();
+      controller.abort();
+      if (startedRunId) live?.replySlots.delete(startedRunId);
+      live?.replySlots.delete(idempotencyKey);
       if (this.running.get(key) === controller) this.running.delete(key);
       for (const [code, request] of this.pending)
         if (request.key === key) this.pending.delete(code);

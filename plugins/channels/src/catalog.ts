@@ -135,6 +135,10 @@ export const channelCatalog: ChannelDefinition[] = [
       field("http_proxy_auth", "Proxy credentials", "代理凭证", {
         secret: true,
       }),
+      field("show_typing", "Show typing", "显示输入状态", {
+        type: "boolean",
+        defaultValue: true,
+      }),
     ],
   },
   {
@@ -214,6 +218,18 @@ export const channelCatalog: ChannelDefinition[] = [
   },
 ];
 
+for (const channel of channelCatalog) {
+  channel.fields.push(
+    field("constraints", "Reply limits", "回复限制", { type: "json" }),
+  );
+  if (!channel.fields.some((item) => item.key === "group_context"))
+    channel.fields.push(
+      field("group_context", "Group context policy", "群上下文策略", {
+        type: "json",
+      }),
+    );
+}
+
 export function definition(kind: ChannelKind): ChannelDefinition {
   const found = channelCatalog.find((item) => item.kind === kind);
   if (!found) throw new Error("Unknown channel type");
@@ -223,7 +239,26 @@ export function normalizeFields(
   kind: ChannelKind,
   fields: Record<string, unknown>,
 ): Record<string, unknown> {
-  const next = { ...fields };
+  const next = Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [
+      key,
+      typeof value === "string" ? value.trim() : value,
+    ]),
+  );
+  const aliases: Partial<Record<ChannelKind, Record<string, string[]>>> = {
+    qq: { secret: ["client_secret", "app_secret"], app_id: ["client_id"] },
+    dingtalk: {
+      client_id: ["app_key", "app_id"],
+      client_secret: ["app_secret", "secret"],
+    },
+    telegram: { bot_token: ["token"] },
+    discord: { bot_token: ["token"] },
+  };
+  for (const [key, values] of Object.entries(aliases[kind] ?? {}))
+    if (!next[key]) {
+      const found = values.find((name) => next[name]);
+      if (found) next[key] = next[found];
+    }
   for (const item of definition(kind).fields) {
     const value = next[item.key];
     if (value === undefined && item.defaultValue !== undefined)
@@ -250,6 +285,63 @@ export function normalizeFields(
       clear_after_reply: true,
     };
   }
+  if (kind === "weixin" && Array.isArray(next.accounts))
+    next.accounts = next.accounts.filter(
+      (value) =>
+        value &&
+        typeof value === "object" &&
+        typeof value.token === "string" &&
+        value.token.trim(),
+    );
+  if (next.constraints !== undefined) {
+    const value = next.constraints as Record<string, unknown>;
+    const invalid = () => {
+      throw new Error("Choose valid reply limits.");
+    };
+    if (!value || typeof value !== "object" || Array.isArray(value)) invalid();
+    for (const key of [
+      "reply_timeout",
+      "typing_keepalive_interval",
+      "tool_hint_throttle",
+    ])
+      if (
+        value[key] !== undefined &&
+        (typeof value[key] !== "number" ||
+          !Number.isFinite(value[key]) ||
+          Number(value[key]) < 0)
+      )
+        invalid();
+    const rate = value.send_rate_limit;
+    if (
+      rate !== undefined &&
+      rate !== null &&
+      (!Array.isArray(rate) ||
+        rate.length !== 2 ||
+        !Number.isInteger(rate[0]) ||
+        rate[0] <= 0 ||
+        typeof rate[1] !== "number" ||
+        !Number.isFinite(rate[1]) ||
+        rate[1] <= 0)
+    )
+      invalid();
+    if (
+      value.timeout_strategy !== undefined &&
+      !["none", "placeholder"].includes(String(value.timeout_strategy))
+    )
+      invalid();
+    if (
+      value.placeholder_texts !== undefined &&
+      (!Array.isArray(value.placeholder_texts) ||
+        !value.placeholder_texts.every((item) => typeof item === "string"))
+    )
+      invalid();
+    for (const key of [
+      "tool_hint_template",
+      "tool_end_template",
+      "thinking_template",
+    ])
+      if (value[key] !== undefined && typeof value[key] !== "string") invalid();
+  }
   return normalizeProxyCredentials(kind, next);
 }
 export function validateAccount(account: ChannelAccount): void {
@@ -267,7 +359,16 @@ export function validateAccount(account: ChannelAccount): void {
     if (
       account.kind === "weixin" &&
       !account.fields.token &&
-      !Array.isArray(account.fields.accounts)
+      !(
+        Array.isArray(account.fields.accounts) &&
+        account.fields.accounts.some(
+          (value) =>
+            value &&
+            typeof value === "object" &&
+            typeof value.token === "string" &&
+            value.token.trim(),
+        )
+      )
     )
       throw new Error("Bind a WeChat account first");
   }

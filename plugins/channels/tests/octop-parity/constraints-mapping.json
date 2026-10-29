@@ -1,0 +1,626 @@
+[
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_reply_timeout_default",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_reply_timeout_default$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_send_rate_limit_default_none",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_send_rate_limit_default_none$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_typing_keepalive_interval_default",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_typing_keepalive_interval_default$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_timeout_strategy_default",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_timeout_strategy_default$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_placeholder_texts_default_is_list_of_three",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_placeholder_texts_default_is_list_of_three$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_tool_hint_throttle_default",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_throttle_default$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_show_tool_hints_default_true",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_tool_hints_default_true$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_tool_hint_template_default",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_template_default$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsDefaults.test_show_thinking_default_false",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_thinking_default_false$"
+      }
+    ],
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_reply_timeout",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_reply_timeout$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_send_rate_limit",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_send_rate_limit$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_typing_keepalive_interval",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_typing_keepalive_interval$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_timeout_strategy",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_timeout_strategy$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_placeholder_texts",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_placeholder_texts$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_tool_hint_throttle",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_tool_hint_throttle$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_show_tool_hints_false",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_show_tool_hints_false$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_tool_hint_template",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_tool_hint_template$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_custom_show_thinking_true",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_show_thinking_true$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestChannelConstraintsCustom.test_placeholder_texts_independent_across_instances",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_placeholder_texts_independent_across_instances$"
+      }
+    ],
+    "reason": "Python构造参数迁移到真实constraintsFor(account.fields.constraints)的snake_case字段；show_tool_hints/show_thinking服从显式账号显示设置优先，保留自定义字符串原文。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestPlaceholderTextProperty.test_returns_string_from_list",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_returns_string_from_list$"
+      }
+    ],
+    "reason": "直接调用placeholderText验证候选内随机选择、单值和独立列表；随机覆盖用可控采样避免概率性测试。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestPlaceholderTextProperty.test_single_item_always_returned",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_single_item_always_returned$"
+      }
+    ],
+    "reason": "直接调用placeholderText验证候选内随机选择、单值和独立列表；随机覆盖用可控采样避免概率性测试。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestPlaceholderTextProperty.test_empty_list_returns_fallback",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_empty_list_returns_fallback$"
+      }
+    ],
+    "reason": "空列表保留明确非空占位；PAL采用语言中性的省略号，替代参考固定沙漏文本，不注入内部错误。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestPlaceholderTextProperty.test_randomness_covers_multiple_entries",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_randomness_covers_multiple_entries$"
+      }
+    ],
+    "reason": "直接调用placeholderText验证候选内随机选择、单值和独立列表；随机覆盖用可控采样避免概率性测试。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintTemplate.test_format_with_tool_name",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_tool_name$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintTemplate.test_format_custom_template",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_custom_template$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintTemplate.test_format_with_empty_tool_name",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_empty_tool_name$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintTemplate.test_format_with_special_characters",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_special_characters$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintMessage.test_prefers_metadata_tool_hint_text",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintMessage test_prefers_metadata_tool_hint_text$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintMessage.test_falls_back_to_constraints_template",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintMessage test_falls_back_to_constraints_template$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestToolHintMessage.test_end_phase_uses_end_template",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestToolHintMessage test_end_phase_uses_end_template$"
+      }
+    ],
+    "reason": "直接调用toolHintMessage执行真实模板格式化；默认英文/中文模板跟随宿主并去掉固定emoji，用户自定义模板和预本地化metadata原文优先，工具名按字面保留。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_allows_within_limit",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_allows_within_limit$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_blocks_when_limit_exceeded",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_blocks_when_limit_exceeded$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_window_expiry_frees_slots",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_window_expiry_frees_slots$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_available_property",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_available_property$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_available_recovers_after_window",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_available_recovers_after_window$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_reset_clears_all_timestamps",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_reset_clears_all_timestamps$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestRateLimiter.test_concurrent_acquires_respect_limit",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestRateLimiter test_concurrent_acquires_respect_limit$"
+      }
+    ],
+    "reason": "真实RateLimiter按单调时钟滑动窗口序列化并发acquire；虚拟时钟精确核对等待边界、available和reset，不依赖机器速度。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_fires_callback_at_80_percent",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_fires_callback_at_80_percent$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_cancel_prevents_firing",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_prevents_firing$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_fired_property_false_initially",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_fired_property_false_initially$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_zero_timeout_does_not_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_zero_timeout_does_not_start$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_negative_timeout_does_not_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_negative_timeout_does_not_start$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_cancel_is_idempotent",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_is_idempotent$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestReplyTimeoutGuard.test_cancel_without_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_without_start$"
+      }
+    ],
+    "reason": "真实ReplyTimeoutGuard在80% deadline触发，覆盖取消、零/负超时和幂等清理；虚拟时钟断言79ms不触发、80ms只触发一次。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_calls_send_typing_periodically",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_calls_send_typing_periodically$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_stop_prevents_further_calls",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_prevents_further_calls$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_zero_interval_does_not_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_zero_interval_does_not_start$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_negative_interval_does_not_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_negative_interval_does_not_start$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_stop_is_idempotent",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_is_idempotent$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_stop_without_start",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_without_start$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_first_call_is_immediate",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_first_call_is_immediate$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  },
+  {
+    "sourceFile": "tests/test_constraints.py",
+    "sourceTest": "TestTypingKeepalive.test_exception_in_send_typing_stops_loop",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/constraints-parity.test.ts",
+        "titlePattern": "^Octop constraints parity TestTypingKeepalive test_exception_in_send_typing_stops_loop$"
+      }
+    ],
+    "reason": "真实TypingKeepalive首调用立即、随后按间隔发送；覆盖零/负间隔、异常停止、停止后无调用、重复和未启动清理，不测试SDK私有计时器。"
+  }
+]

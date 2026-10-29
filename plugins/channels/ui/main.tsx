@@ -966,13 +966,19 @@ function Editor({
                 ))}
             </DialogFormGrid>
           )}
-          {draft.kind === "qq" && (
-            <QqPolicy
-              value={draft.fields.group_context}
-              onChange={(value) => field("group_context", value)}
-              zh={zh}
-            />
-          )}
+          <GroupPolicy
+            value={{
+              ...(draft.kind !== "qq" &&
+              draft.fields.group_activation === "always"
+                ? { visibility: "all", activation: "always" }
+                : {}),
+              ...(typeof draft.fields.group_context === "object"
+                ? (draft.fields.group_context as Record<string, unknown>)
+                : {}),
+            }}
+            onChange={(value) => field("group_context", value)}
+            zh={zh}
+          />
         </DialogSection>
         <DialogSection title={t("Replies", "回复")}>
           <DialogFormGrid>
@@ -993,20 +999,6 @@ function Editor({
               checked={draft.enabled}
               onCheckedChange={(enabled) => patch({ enabled })}
             />
-            {draft.kind !== "qq" && (
-              <Select
-                label={t("Group replies", "群聊回复")}
-                value={String(draft.fields.group_activation || "mention")}
-                onValueChange={(value) => field("group_activation", value)}
-                options={[
-                  { value: "mention", label: t("When mentioned", "被提及时") },
-                  {
-                    value: "always",
-                    label: t("Every received message", "每条收到的消息"),
-                  },
-                ]}
-              />
-            )}
             <Switch
               showLabel
               label={t("Show thinking", "显示思考")}
@@ -1087,7 +1079,7 @@ function CredentialField({
     />
   );
 }
-function QqPolicy({
+function GroupPolicy({
   value,
   onChange,
   zh,

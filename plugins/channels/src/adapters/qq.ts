@@ -18,6 +18,14 @@ import {
   type Json,
 } from "./enterprise-common";
 import { createJsonGateway, probeJsonGateway } from "./gateway";
+import { stableMarkdownPrefix, stripThinkTags } from "./qq-markdown";
+import { QqStreamSession } from "./qq-stream";
+export {
+  stableMarkdownPrefix,
+  stripThinkTags,
+  extractThinkBlocks,
+  reconcileStreamText,
+} from "./qq-markdown";
 
 export function decryptQqSecret(
   encryptedSecret: string,
@@ -101,7 +109,29 @@ export function parseQqMessage(
     (data.mentions ?? []).some(
       (value: Json) => value.is_you || String(value.id) === botId,
     );
-  text = text.replace(new RegExp(`<@!?${botId}>\\s*`, "g"), "").trim();
+  const botMentions = [
+    botId,
+    ...(data.mentions ?? [])
+      .filter((value: Json) => value.is_you)
+      .map((value: Json) => String(value.id)),
+  ];
+  let strippedBot = false;
+  for (const id of botMentions)
+    if (id) {
+      const mention = new RegExp(
+        `<@!?${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>\\s*`,
+        "g",
+      );
+      if (text.match(mention)) strippedBot = true;
+      text = text.replace(mention, " ").trim();
+    }
+  // AT gateway events already identify the bot, whose user mention ID may
+  // differ from its application ID. Preserve every other user mention.
+  if (
+    !strippedBot &&
+    (type === "AT_MESSAGE_CREATE" || type === "GROUP_AT_MESSAGE_CREATE")
+  )
+    text = text.replace(/^\s*<@!?[\w-]+>\s*/, "");
   for (const value of data.attachments ?? []) {
     if (value.asr_refer_text) {
       text += `${text ? "\n" : ""}${value.asr_refer_text}`;
@@ -120,10 +150,42 @@ export function parseQqMessage(
         ? "image"
         : mime.startsWith("video/")
           ? "video"
-          : mime.startsWith("audio/") || value.voice_wav_url
+          : mime.startsWith("audio/") || mime === "voice" || value.voice_wav_url
             ? "audio"
             : "file",
     });
+  }
+  const recent: ChannelMessage[] = [];
+  const scene = new Map<string, string>(
+    (data.message_scene?.ext ?? []).map((item: string) => {
+      const at = item.indexOf("=");
+      return [item.slice(0, at), item.slice(at + 1)];
+    }),
+  );
+  for (const element of Array.isArray(data.msg_elements)
+    ? data.msg_elements
+    : []) {
+    if (!element.msg_idx || element.msg_idx === scene.get("msg_idx")) continue;
+    const parsed = parseQqMessage(
+      type,
+      {
+        id: element.msg_idx,
+        content: element.content,
+        attachments: element.attachments,
+        author: element.author || author,
+        group_openid: data.group_openid,
+        group_id: data.group_id,
+        channel_id: data.channel_id,
+        guild_id: data.guild_id,
+      },
+      botId,
+    );
+    if (!parsed) continue;
+    if (element.msg_idx === scene.get("ref_msg_idx")) {
+      if (parsed.text)
+        text += `${text ? "\n" : ""}[quoted message: ${parsed.text}]`;
+      attachments.push(...(parsed.attachments ?? []));
+    } else recent.push(parsed);
   }
   return {
     id: String(data.id),
@@ -134,7 +196,12 @@ export function parseQqMessage(
     group: kind === "group" || kind === "channel",
     mentioned,
     attachments,
-    metadata: { kind, destination, guildId: data.guild_id },
+    metadata: {
+      kind,
+      destination,
+      guildId: data.guild_id,
+      ...(recent.length ? { group_context: recent } : {}),
+    },
   };
 }
 export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
@@ -234,10 +301,14 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
   >();
   const streams = new Map<
     string,
-    { sequence: number; index: number; id?: string }
+    {
+      session: QqStreamSession;
+      timer?: ReturnType<typeof setInterval>;
+      unsubscribe?: () => void;
+    }
   >();
+  const markdownUnsupported = new Set<string>();
   const replySequences = new Map<string, number>();
-  let sequence = 0;
   const nextReplySequence = (id: string) => {
     const next = ((replySequences.get(id) || 0) + 1) % 65536;
     replySequences.delete(id);
@@ -247,9 +318,14 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
     return next;
   };
   const endpoint = (message: ChannelMessage) => {
-    const kind = message.metadata?.kind;
+    const kind = message.metadata?.kind || message.metadata?.msg_type || "c2c";
     const destination = encodeURIComponent(
-      String(message.metadata?.destination || ""),
+      String(
+        message.metadata?.destination ||
+          message.metadata?.group_openid ||
+          message.metadata?.user_openid ||
+          message.conversationId.replace(/^(c2c|group|direct|channel):/, ""),
+      ),
     );
     if (!destination) throw new Error("QQ reply destination is unavailable.");
     return kind === "c2c"
@@ -260,7 +336,94 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
           ? `/dms/${destination}`
           : `/channels/${destination}`;
   };
+  const openStream = (message: ChannelMessage, key: string) => {
+    let state = streams.get(key) || streams.get(message.id);
+    if (state) {
+      streams.set(key, state);
+      return state;
+    }
+    const session = new QqStreamSession(
+      async (frame) => {
+        const result = await api(`${endpoint(message)}/stream_messages`, {
+          input_mode: "replace",
+          input_state: frame.state,
+          content_type: "markdown",
+          content_raw:
+            frame.state === 10 && !frame.text.endsWith("\n")
+              ? `${frame.text}\n`
+              : frame.text,
+          event_id: message.id,
+          msg_id: message.id,
+          msg_seq: frame.sequence,
+          index: frame.index,
+          stream_msg_id: frame.streamId,
+        });
+        return String(result.id || result.stream_msg_id || "") || undefined;
+      },
+      scope.signal,
+      Math.max(0, Number(account.fields.stream_throttle_ms ?? 150)),
+    );
+    state = { session };
+    streams.set(key, state);
+    streams.set(message.id, state);
+    session.offer("\n");
+    const interval = Number(account.fields.stream_hold_keepalive_s ?? 3) * 1000;
+    if (interval > 0) {
+      state.timer = setInterval(
+        () => session.offer(session.accepted || "\n"),
+        interval,
+      );
+      state.timer.unref?.();
+    }
+    return state;
+  };
+  const retireStream = (
+    state: NonNullable<ReturnType<typeof streams.get>>,
+    cancel = false,
+  ) => {
+    if (state.timer) clearInterval(state.timer);
+    state.unsubscribe?.();
+    if (cancel) state.session.cancel();
+    for (const [key, candidate] of streams)
+      if (candidate === state) streams.delete(key);
+  };
+  const sendStatic = async (message: ChannelMessage, text: string) => {
+    const path = endpoint(message);
+    const rich = path.startsWith("/v2/");
+    for (const content of splitText(text, 4000)) {
+      const reference = message.id
+        ? { msg_id: message.id, msg_seq: nextReplySequence(message.id) }
+        : {};
+      if (rich && !markdownUnsupported.has(path)) {
+        try {
+          await api(`${path}/messages`, {
+            content: "",
+            markdown: { content },
+            msg_type: 2,
+            ...reference,
+          });
+          continue;
+        } catch {
+          markdownUnsupported.add(path);
+        }
+      }
+      await api(`${path}/messages`, { content, msg_type: 0, ...reference });
+    }
+  };
   return {
+    async beginReply(message, signal = scope.signal) {
+      if (
+        message.metadata?.kind === "c2c" &&
+        account.responseMode === "stream"
+      ) {
+        const state = openStream(message, message.id);
+        state.unsubscribe?.();
+        const abort = () => retireStream(state, true);
+        signal.addEventListener("abort", abort, { once: true });
+        state.unsubscribe = () => signal.removeEventListener("abort", abort);
+        if (signal.aborted) abort();
+      }
+    },
     async start() {
       await gatewayUrl();
       gateway.start();
@@ -268,6 +431,7 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
     async stop() {
       scope.stop();
       setupSessions.clear();
+      for (const state of streams.values()) retireStream(state, true);
       streams.clear();
       replySequences.clear();
       await gateway.stop();
@@ -284,40 +448,23 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
       const key = reply.key || message.id;
       const stream =
         message.metadata?.kind === "c2c" && account.responseMode === "stream";
-      if (stream && reply.text) {
-        let state = streams.get(key);
-        if (!state) {
-          state = { sequence: ++sequence % 65536, index: 0 };
-          streams.set(key, state);
+      const text = stripThinkTags(reply.text);
+      if (stream) {
+        const state = openStream(message, key);
+        if (reply.reset) state.session.reset();
+        if (reply.final) {
+          if (state.timer) clearInterval(state.timer);
+          await state.session.finish(`\n${text}`);
+          if (state.session.failed && text) await sendStatic(message, text);
+          retireStream(state);
+        } else {
+          const prefix = stableMarkdownPrefix(text);
+          if (prefix) state.session.offer(`\n${prefix}`);
         }
-        const result = await api(`${path}/stream_messages`, {
-          input_mode: "replace",
-          input_state: reply.final ? 10 : 1,
-          content_type: "markdown",
-          content_raw:
-            reply.final && !reply.text.endsWith("\n")
-              ? `${reply.text}\n`
-              : reply.text,
-          event_id: message.id,
-          msg_id: message.id,
-          msg_seq: state.sequence,
-          index: state.index++,
-          stream_msg_id: state.id,
-        });
-        state.id =
-          String(result.id || result.stream_msg_id || state.id || "") ||
-          undefined;
-      } else if (reply.final && reply.text) {
-        for (const content of splitText(reply.text, 4000))
-          await api(`${path}/messages`, {
-            content,
-            msg_id: message.id,
-            msg_type: 0,
-            msg_seq: nextReplySequence(message.id),
-          });
-      }
+      } else if (reply.final && text) await sendStatic(message, text);
       if (!reply.final) return;
       streams.delete(key);
+      streams.delete(message.id);
       for (const attachment of reply.attachments ?? []) {
         const fileType =
           attachment.kind === "image"
@@ -392,8 +539,9 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
             msg_id: message.id,
           });
         else
-          throw new Error(
-            "QQ guild chats accept image uploads and attachment links. Send this file through a direct or group chat.",
+          await sendStatic(
+            message,
+            `[File: ${attachment.name} (local file: send through a direct or group chat)]`,
           );
       }
     },

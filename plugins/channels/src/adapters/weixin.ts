@@ -104,10 +104,6 @@ class WeixinAdapter implements ChannelAdapter {
   private readonly accounts: WeixinIdentity[];
   private readonly contexts = new Map<string, string>();
   private readonly seen = new Map<string, number>();
-  private readonly typingTimers = new Map<
-    string,
-    ReturnType<typeof setInterval>
-  >();
   private sendTimes: number[] = [];
   private sendQueue: Promise<void> = Promise.resolve();
   private loops: Promise<void>[] = [];
@@ -192,8 +188,6 @@ class WeixinAdapter implements ChannelAdapter {
     this.controller.abort();
     this.setupState?.controller.abort();
     this.setupState = undefined;
-    for (const timer of this.typingTimers.values()) clearInterval(timer);
-    this.typingTimers.clear();
     await Promise.allSettled(this.loops);
     this.loops = [];
     this.contexts.clear();
@@ -229,18 +223,6 @@ class WeixinAdapter implements ChannelAdapter {
           if (Number(data.message_type ?? data.messageType) !== 1) continue;
           const message = await this.inbound(identity, data);
           if (message && this.running && !this.signal.aborted) {
-            void this.typing(identity, message).catch(() => {});
-            const started = Date.now();
-            const timer = setInterval(() => {
-              if (this.signal.aborted || Date.now() - started > 300000) {
-                clearInterval(timer);
-                this.typingTimers.delete(message.id);
-                return;
-              }
-              void this.typing(identity, message).catch(() => {});
-            }, 5000);
-            timer.unref?.();
-            this.typingTimers.set(message.id, timer);
             void this.host.receive(message).catch(() => {
               if (!this.signal.aborted)
                 this.host.status("error", "message_failed");
@@ -349,6 +331,13 @@ class WeixinAdapter implements ChannelAdapter {
         entry.aeskey || entry.aesKey || media.aes_key || media.aesKey,
       );
       if (param && key) bytes = decryptWeixinMedia(bytes, decodeWeixinKey(key));
+      const declaredMime = response.headers.get("content-type")?.split(";")[0];
+      const detectedMime: Record<string, string> = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".gif": "image/gif",
+      };
       attachments.push({
         name: string(
           entry.file_name ||
@@ -356,7 +345,10 @@ class WeixinAdapter implements ChannelAdapter {
             `${kind}-${id}${this.extension(bytes)}`,
         ),
         kind,
-        mimeType: response.headers.get("content-type") || undefined,
+        mimeType:
+          !declaredMime || declaredMime === "application/octet-stream"
+            ? detectedMime[this.extension(bytes)] || declaredMime
+            : declaredMime,
         data: bytes,
       });
     }
@@ -410,7 +402,15 @@ class WeixinAdapter implements ChannelAdapter {
     return Buffer.concat(chunks);
   }
 
-  private async typing(
+  async typing(message: ChannelMessage): Promise<void> {
+    const identity =
+      this.accounts.find((item) => item.id === message.metadata?.account_id) ||
+      this.accounts[0];
+    if (!identity?.token || this.signal.aborted) return;
+    await this.sendTyping(identity, message).catch(() => {});
+  }
+
+  private async sendTyping(
     identity: WeixinIdentity,
     message: ChannelMessage,
     status = 1,
@@ -420,13 +420,14 @@ class WeixinAdapter implements ChannelAdapter {
       ilink_user_id: message.senderId,
       context_token: token,
     });
-    if (config.typing_ticket)
+    const ticket = config.typing_ticket || config.typingTicket;
+    if (ticket)
       await this.api(
         identity,
         "sendtyping",
         {
           ilink_user_id: message.senderId,
-          typing_ticket: config.typing_ticket,
+          typing_ticket: ticket,
           status,
         },
         10000,
@@ -493,9 +494,6 @@ class WeixinAdapter implements ChannelAdapter {
   async send(message: ChannelMessage, reply: ChannelReply): Promise<void> {
     // iLink has no edit-message stream; only the completed result is delivered.
     if (!reply.final) return;
-    const typingTimer = this.typingTimers.get(message.id);
-    if (typingTimer) clearInterval(typingTimer);
-    this.typingTimers.delete(message.id);
     const identity =
       this.accounts.find((item) => item.id === message.metadata?.account_id) ||
       this.accounts[0];
@@ -586,7 +584,7 @@ class WeixinAdapter implements ChannelAdapter {
         this.contexts.get(`${identity.id}:${user}`) || context,
       );
     }
-    void this.typing(identity, message, 2).catch(() => {});
+    void this.sendTyping(identity, message, 2).catch(() => {});
   }
 
   async setup(request: ChannelSetupRequest): Promise<ChannelSetupResult> {

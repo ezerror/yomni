@@ -5,7 +5,6 @@ import type {
 } from "../types";
 import {
   adapterScope,
-  attachmentBytes,
   blob,
   downloadBytes,
   field,
@@ -18,6 +17,9 @@ import {
   type Json,
 } from "./enterprise-common";
 import { accountProxy } from "./account-proxy";
+import { markdownToTelegramHtml } from "./telegram-format";
+
+class TelegramFormattingError extends Error {}
 
 export function parseTelegramMessage(
   raw: Json,
@@ -100,10 +102,20 @@ export const createTelegramAdapter: ChannelAdapterFactory = (account, host) => {
       ...jsonBody(value),
       ...proxy.request,
     });
-    if (!result.ok)
+    if (!result.ok) {
+      if (
+        result.error_code === 400 &&
+        /parse entities|entity|parse_mode|unsupported start tag/i.test(
+          String(result.description || ""),
+        )
+      )
+        throw new TelegramFormattingError(
+          "Telegram rejected the message formatting.",
+        );
       throw new Error(
         "Telegram rejected this request. Check the bot token and permissions.",
       );
+    }
     return object(result.result);
   };
   const edits = new Map<string, number[]>();
@@ -111,6 +123,19 @@ export const createTelegramAdapter: ChannelAdapterFactory = (account, host) => {
   let task: Promise<void> | undefined;
   let username = "";
   let offset = 0;
+  const formatted = async (method: string, common: Json, text: string) => {
+    try {
+      return await calls(method, {
+        ...common,
+        text: markdownToTelegramHtml(text),
+        parse_mode: "HTML",
+      });
+    } catch (error) {
+      scope.signal.throwIfAborted();
+      if (!(error instanceof TelegramFormattingError)) throw error;
+      return calls(method, { ...common, text });
+    }
+  };
   const probe = async () => {
     username = String((await calls("getMe")).username || "");
   };
@@ -173,6 +198,16 @@ export const createTelegramAdapter: ChannelAdapterFactory = (account, host) => {
       edits.clear();
     },
     probe,
+    async typing(message) {
+      if (account.fields.show_typing === false) return;
+      await calls("sendChatAction", {
+        chat_id: message.conversationId,
+        message_thread_id: message.threadId
+          ? Number(message.threadId)
+          : undefined,
+        action: "typing",
+      });
+    },
     async send(message, reply) {
       scope.signal.throwIfAborted();
       const key = reply.key || message.id;
@@ -188,18 +223,21 @@ export const createTelegramAdapter: ChannelAdapterFactory = (account, host) => {
         };
         if (previous[index]) {
           try {
-            await calls("editMessageText", {
-              ...common,
-              message_id: previous[index],
+            await formatted(
+              "editMessageText",
+              {
+                ...common,
+                message_id: previous[index],
+              },
               text,
-            });
+            );
           } catch (error) {
             // Telegram rejects unchanged edits; compare locally before deciding it is an error.
             if (lastTexts.get(`${key}:${index}`) !== text) throw error;
           }
           ids.push(previous[index]);
         } else {
-          const sent = await calls("sendMessage", { ...common, text });
+          const sent = await formatted("sendMessage", common, text);
           if (!sent.message_id)
             throw new Error("Telegram returned no sent message ID.");
           ids.push(Number(sent.message_id));
@@ -225,14 +263,23 @@ export const createTelegramAdapter: ChannelAdapterFactory = (account, host) => {
           const form = new FormData();
           form.set("chat_id", message.conversationId);
           if (message.threadId) form.set("message_thread_id", message.threadId);
-          form.set(
-            kind,
-            blob(
-              await attachmentBytes(attachment, scope.signal),
-              attachment.mimeType,
-            ),
-            attachment.name,
-          );
+          const bytes =
+            attachment.data ??
+            (attachment.url
+              ? await downloadBytes(
+                  attachment.url,
+                  scope.signal,
+                  undefined,
+                  proxy.request,
+                )
+              : undefined);
+          if (!bytes)
+            throw new Error("The attachment has no readable content.");
+          if (bytes.byteLength > 50 * 1024 * 1024)
+            throw new Error(
+              "Telegram attachment exceeds the 50 MB channel limit.",
+            );
+          form.set(kind, blob(bytes, attachment.mimeType), attachment.name);
           const response = await requestJson(
             `${base()}/send${kind[0].toUpperCase()}${kind.slice(1)}`,
             scope.signal,

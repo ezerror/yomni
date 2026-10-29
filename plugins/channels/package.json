@@ -20,6 +20,7 @@
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
     "test": "vitest run tests",
+    "test:parity": "node tests/octop-parity/verify.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
     "test:ui": "node tests/workbench.e2e.mjs",
     "dev": "node ../../tools/workspace.mjs dev --plugin channels"

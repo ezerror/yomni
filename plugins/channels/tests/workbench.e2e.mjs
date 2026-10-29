@@ -194,6 +194,23 @@ try {
     "Saved, leave blank to keep",
   );
   await page.getByLabel("Name", { exact: true }).fill("Team assistant edited");
+  await expect(
+    page.getByRole("combobox", { name: "Messages to read", exact: true }),
+  ).toContainText("All messages");
+  await expect(
+    page.getByRole("combobox", { name: "Reply when", exact: true }),
+  ).toContainText("Every message");
+  await page
+    .getByLabel("Reply limits", { exact: true })
+    .fill(JSON.stringify({ reply_timeout: 20, typing_keepalive_interval: 0 }));
+  await page.getByLabel("History limit", { exact: true }).fill("3");
+  await page
+    .getByRole("combobox", { name: "Messages to read", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Mentions and recent context", exact: true })
+    .click();
+  await capture("channels-reply-policy-light");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page
@@ -203,6 +220,18 @@ try {
     "Team assistant edited",
   );
   await expect(page.getByLabel("Bot Token", { exact: true })).toHaveValue("");
+  assert.deepEqual(
+    JSON.parse(
+      await page.getByLabel("Reply limits", { exact: true }).inputValue(),
+    ),
+    { reply_timeout: 20, typing_keepalive_interval: 0 },
+  );
+  await expect(page.getByLabel("History limit", { exact: true })).toHaveValue(
+    "3",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Messages to read", exact: true }),
+  ).toContainText("Mentions and recent context");
   const updatedTeam = (await runtime.store.accounts()).find(
     (account) => account.id === originalTeam.id,
   );

@@ -59,6 +59,8 @@ export interface ChannelReply {
   final: boolean;
   /** Stable per-run key lets transports edit their own streaming reply. */
   key?: string;
+  /** Discard provisional text preceding a native tool boundary. */
+  reset?: boolean;
   attachments?: ChannelAttachment[];
 }
 
@@ -88,6 +90,8 @@ export interface ChannelAdapter {
   start(): Promise<void>;
   stop(): Promise<void>;
   probe(): Promise<void>;
+  beginReply?(message: ChannelMessage, signal?: AbortSignal): Promise<void>;
+  typing?(message: ChannelMessage): Promise<void>;
   send(message: ChannelMessage, reply: ChannelReply): Promise<void>;
   setup?(request: ChannelSetupRequest): Promise<ChannelSetupResult>;
 }

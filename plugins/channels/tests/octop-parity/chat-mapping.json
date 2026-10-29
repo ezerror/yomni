@@ -1,0 +1,342 @@
+[
+  {
+    "sourceFile": "tests/channels/test_telegram.py",
+    "sourceTest": "TestTelegramChannelUnit.test_config_display_flags",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity telegram reference config display flags reach real runtime replies$"
+      }
+    ],
+    "reason": "PAL owns display constraints in ChannelRuntime; the test executes a completed run and asserts thinking is delivered while tool hints are omitted."
+  },
+  {
+    "sourceFile": "tests/channels/test_telegram.py",
+    "sourceTest": "TestTelegramChannelUnit.test_parse_inbound",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Telegram TestTelegramChannelUnit\\.test_parse_inbound preserves chat, user and text$"
+      }
+    ],
+    "reason": "PAL parses the native Bot API update directly instead of a Python intermediate dictionary. Chat 12345, sender 67890 and the complete text retain their public contract equivalents."
+  },
+  {
+    "sourceFile": "tests/channels/test_telegram.py",
+    "sourceTest": "TestTelegramChannelUnit.test_markdown_to_html",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Telegram TestTelegramChannelUnit\\.test_markdown_to_html sends native HTML and falls back to original text$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Telegram reference markdown HTML supports (code|fenced code|emphasis|blocks|links|literal HTML|literal code emphasis) without exposing raw markup$"
+      }
+    ],
+    "reason": "The original bold/code assertions execute through the actual sendMessage path. Additional cases check native HTML, code escaping, headers, quotes, lists, links and formatting fallback."
+  },
+  {
+    "sourceFile": "tests/channels/test_mqtt.py",
+    "sourceTest": "TestMQTTChannelUnit.test_config_display_flags",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity mqtt reference config display flags reach real runtime replies$"
+      }
+    ],
+    "reason": "PAL applies display flags in the shared runtime, with a real completed-run reply proving that thinking is present and tool hints are absent."
+  },
+  {
+    "sourceFile": "tests/channels/test_mqtt.py",
+    "sourceTest": "TestMQTTChannelUnit.test_parse_inbound_text",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity MQTT TestMQTTChannelUnit\\.test_parse_inbound_text preserves device routing and text$"
+      }
+    ],
+    "reason": "PAL parses MQTT wire topic/payload directly. Conversation and sender robot-01, hello mqtt, topic metadata and device metadata replace the Python native dictionary names."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_config_and_registration",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_config_and_registration preserves native config defaults, aliases and list values$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord reference token alias trims credentials when authenticating native REST$"
+      }
+    ],
+    "reason": "PAL's registered kind, default guild admission, whitespace/comma allowlists and required bot credential are asserted. PAL keeps public identifiers as strings and coerces values at admission; Python SDK snowflake-only validation is not imposed on the generic account schema."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_start_waits_ready_and_stop_is_repeatable",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_start_waits_ready_and_stop_is_repeatable uses one running gateway and reports READY$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord READY state transitions through disconnect and authenticated RESUMED$"
+      }
+    ],
+    "reason": "PAL start launches its long-lived connection without blocking activation. It reports connected only after real READY, retains one WebSocket on repeated start, transitions through disconnect and authenticated RESUMED, and stops repeatedly without leaving resources."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_connection_errors_fail_probe_without_leaking_secrets",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_connection_errors_fail_probe_without_leaking_secrets handles (login_failure|intents|network)$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord validation failure during start never includes an underlying credential-bearing error$"
+      }
+    ],
+    "reason": "All three reference parameter values execute against native REST/WebSocket failure paths. Native safe connection errors replace Python SDK error classes; token and proxy password never enter the returned exception."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_timeout_cleans_up_and_does_not_report_success",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_timeout_cleans_up_and_does_not_report_success closes its probe$"
+      }
+    ],
+    "reason": "The shared native probe timeout is 25 seconds rather than the Python SDK's 30 seconds. An injected timeout signal closes the real gateway and never reports connected."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_cancellation_cleans_up",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_cancellation_cleans_up closes a pending probe$"
+      }
+    ],
+    "reason": "Aborting the host scope rejects a pending authentication check and closes its actual WebSocket."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_manager_probe_validates_then_connects",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_manager_probe_validates_then_connects leaves no live registration$"
+      }
+    ],
+    "reason": "PAL has no Python ChannelManager; its native probe validates credentials, reaches authenticated READY and closes without starting a live receiver or retaining a connection."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_failed_registration_can_be_retried",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_failed_registration_can_be_retried retries with a new native adapter$"
+      }
+    ],
+    "reason": "PAL's account connection lifecycle creates a new scoped adapter for retry. A failed credential attempt is followed by an authenticated READY using the same account identity."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_proxy_and_minimal_intents",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_proxy_and_minimal_intents requests only guild, message and message-content intents$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord reference proxy auth preserves password separators in the actual CONNECT header$"
+      }
+    ],
+    "reason": "The exact minimal intent mask excludes members and presences, sends disable every automatic mention, and a local CONNECT verifies alice:pass:word retains the password separator."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_conversation_routing_separates_channels_threads_and_dms",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_conversation_routing_separates_channels_threads_and_dms preserves native reply destinations$"
+      }
+    ],
+    "reason": "Guild channels share a conversation across senders, other channels and native threads remain separate, and DMs keep the native channel as reply destination plus a separate sender ID. PAL intentionally uses that durable native DM destination instead of the Python subject's sender ID."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_access_filter_threads_bots_webhooks_and_dedup",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_access_filter_threads_bots_webhooks_and_dedup applies guild and DM access before durable dedupe$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord restricted parent threads resolve native channel metadata and never admit ordinary siblings$"
+      }
+    ],
+    "reason": "All reference admission cases execute, including parent threads, bots, webhooks and independent DM users. Duplicate platform IDs pass to PAL's durable ledger and produce exactly three model invocations. Additional real channel metadata resolves threads when MESSAGE_CREATE lacks parent_id."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_default_all_channels_accepts_unlisted_rooms_and_threads_but_not_dms",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_default_all_channels_accepts_unlisted_rooms_and_threads_but_not_dms$"
+      }
+    ],
+    "reason": "The default accepts unlisted rooms, threads and other guilds while rejecting unlisted DMs and bot messages."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_restricted_empty_channels_deny_guild_messages_but_keep_dm_access",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_restricted_empty_channels_deny_guild_messages_but_keep_dm_access$"
+      }
+    ],
+    "reason": "An empty restricted guild allowlist denies rooms and threads while the independently allowed DM sender remains admitted."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_group_context_only_invokes_on_direct_mention",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord group mention activation stays closed with group_context\\.enabled=true$"
+      }
+    ],
+    "reason": "Native Discord mention parsing and ChannelRuntime activation are exercised together with background, @everyone and an exact bot mention; only the question dispatches a model run, and enabled context preserves both background messages in its prompt."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_disabled_group_context_does_not_open_all_messages",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord group mention activation stays closed with group_context\\.enabled=false$"
+      }
+    ],
+    "reason": "Disabling history does not open ordinary group traffic. The same background and @everyone cases remain closed while an exact bot mention can invoke."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_parse_attachments",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_parse_attachments retains typed image and generic file metadata$"
+      }
+    ],
+    "reason": "The source image and filename-only note.txt are preserved; the missing MIME type is inferred as text/plain."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_long_output_preserves_text_and_balances_fences",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_long_output_preserves_text_and_balances_fences handles (plain|emoji|backticks|tildes)$"
+      }
+    ],
+    "reason": "All four source parameter values are executed: 5100 ASCII characters, 2300 emoji, 500 Python lines and a 4800-character tilde block. Assertions preserve text, cap UTF-16 length at 2000 and balance every code fence."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_send_uses_native_thread_after_restart_and_blocks_mentions",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_send_uses_native_thread_after_restart_and_blocks_mentions without a client cache$"
+      }
+    ],
+    "reason": "PAL uses direct native channel REST routes and has no SDK channel cache to restore. The thread destination 300 receives both chunks and every payload blocks automatic mentions."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_split_does_not_truncate_inline_code_or_long_headers",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_split_does_not_truncate_inline_code_or_long_headers handles (inline|long header|four backticks)$"
+      }
+    ],
+    "reason": "All source loop cases execute: inline triple backticks, a 500-word language header and a four-backtick outer fence containing 500 inner triple-backtick strings. No input text or code line is truncated."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_media_inline_and_backend_upload_failure_is_visible",
+    "status": "adapted",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_media_inline_and_backend_upload_failure_is_visible preserves PAL bytes and reports failed upload$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord reference media uploads successful native (image|file) bytes$"
+      }
+    ],
+    "reason": "Native PAL attachments already contain resolved media bytes instead of Python MediaBackend paths. Successful image/file uploads assert bytes, MIME and filename; a failed upload emits a safe visible fallback with mentions disabled."
+  },
+  {
+    "sourceFile": "tests/channels/test_discord.py",
+    "sourceTest": "test_attachment_download_uses_proxy_and_size_limit",
+    "status": "covered",
+    "palTests": [
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord test_attachment_download_uses_proxy_and_size_limit rejects 26 MiB before dispatch$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord streams bytes under the 25 MiB budget even when attachment size is missing$"
+      },
+      {
+        "file": "tests/octop-parity/chat-parity.test.ts",
+        "titlePattern": "^Octop chat parity Discord normalizes protocol-relative media URLs before fetching bytes$"
+      },
+      {
+        "file": "tests/discord-attachments.test.ts",
+        "titlePattern": "^Discord inbound attachment downloads hydrates all attachment kinds before receipt with proxy credentials=(field|url)$"
+      }
+    ],
+    "reason": "The 25 MiB bound is checked for both declared and streamed sizes, protocol-relative CDN URLs become HTTPS, and existing real local proxy tests assert authenticated CONNECT and hydrated media bytes."
+  }
+]

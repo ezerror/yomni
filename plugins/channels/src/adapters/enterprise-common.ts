@@ -115,6 +115,7 @@ export async function downloadBytes(
   signal: AbortSignal,
   headers?: HeadersInit,
   init: RequestInit = {},
+  maxBytes = 50 * 1024 * 1024,
 ): Promise<Uint8Array> {
   const response = await channelFetch(url, {
     ...init,
@@ -123,6 +124,14 @@ export async function downloadBytes(
   });
   if (!response.ok)
     throw new Error(`Attachment download failed (${response.status}).`);
+  const limitError = () =>
+    new Error(
+      `Attachment exceeds the ${maxBytes / (1024 * 1024)} MB channel limit.`,
+    );
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    throw limitError();
+  }
   const reader = response.body?.getReader();
   if (!reader) throw new Error("The attachment response is empty.");
   const parts: Uint8Array[] = [];
@@ -132,8 +141,7 @@ export async function downloadBytes(
       const next = await reader.read();
       if (next.done) break;
       size += next.value.length;
-      if (size > 50 * 1024 * 1024)
-        throw new Error("Attachment exceeds the 50 MB channel limit.");
+      if (size > maxBytes) throw limitError();
       parts.push(next.value);
     }
   } finally {

@@ -1,6 +1,10 @@
 Channel catalogue, credential schemas, connection flows and protocol behavior
 were adapted from Octop and octop-gateway 1.0.0. PAL uses native TypeScript
 adapters and its public plugin contracts instead of the Octop Python runtime.
+The source-test inventory and adapted protocol, formatting, constraints and
+runtime regression cases under tests/octop-parity/ are also derived from the
+MIT-licensed octop-gateway 1.0.0 source distribution. The inventory pins the
+archive digest; per-function mappings document PAL-native adaptations.
 
 Channel brand artwork under ui/assets/ comes from the reference project's
 dashboard/src/assets/channels/: weixin.svg, qq.svg, wecom.svg, feishu.svg,

@@ -47,6 +47,7 @@ interface Pending {
 export function parseYuanbaoMessage(
   data: Json,
   bot = "",
+  base = BASE,
 ): ChannelMessage | undefined {
   const sender = string(data.from_account || data.from_user);
   if (!sender || sender === bot) return undefined;
@@ -84,7 +85,7 @@ export function parseYuanbaoMessage(
             `${kind}-${data.msg_id || randomUUID()}`,
         ),
         kind,
-        url,
+        url: normalizeYuanbaoUrl(url, base),
       });
     else if (content.text || content.desc)
       text.push(string(content.text || content.desc));
@@ -95,7 +96,7 @@ export function parseYuanbaoMessage(
     else if (content.url)
       attachments.push({
         name: string(content.filename || "file"),
-        url: string(content.url),
+        url: normalizeYuanbaoUrl(string(content.url), base),
         kind: ["image", "audio", "video"].includes(string(data.message_type))
           ? (data.message_type as "image" | "audio" | "video")
           : "file",
@@ -123,8 +124,28 @@ export function parseYuanbaoMessage(
       private_from_group_code: string(data.private_from_group_code),
       bot_id: bot,
       trace_id: string(data.trace_id || object(data.log_ext).trace_id),
+      conversation_id: string(data.conversation_id),
+      message_id: string(data.message_id),
     },
   };
+}
+
+export function normalizeYuanbaoUrl(value: string, base = BASE): string {
+  if (value.startsWith("//")) return `https:${value}`;
+  if (value.startsWith("/")) return `${base}${value}`;
+  return /^https?:\/\//.test(value) ? value : `https://${value}`;
+}
+export function yuanbaoResourceId(value: string): string {
+  try {
+    const url = new URL(value);
+    return (
+      url.searchParams.get("resourceId") ||
+      url.searchParams.get("resourceid") ||
+      ""
+    );
+  } catch {
+    return "";
+  }
 }
 
 export function createYuanbaoAdapter(
@@ -170,18 +191,29 @@ class YuanbaoAdapter implements ChannelAdapter {
     private readonly host: ChannelAdapterHost,
   ) {
     this.signal = AbortSignal.any([host.signal, this.controller.signal]);
-    const base = string(account.fields.api_domain || BASE).replace(/\/+$/, "");
+    const base = string(
+      account.fields.api_domain ||
+        account.fields.apiDomain ||
+        account.fields.api_base ||
+        BASE,
+    )
+      .trim()
+      .replace(/\/+$/, "");
     this.base = /^https?:\/\//.test(base) ? base : `https://${base}`;
-    const ws = string(account.fields.ws_url || WS);
+    const ws = string(
+      account.fields.ws_url || account.fields.wsUrl || WS,
+    ).trim();
     this.wsUrl = /^wss?:\/\//.test(ws)
       ? ws
       : /^https?:\/\//.test(ws)
-        ? ws.replace(/^http/, "ws")
+        ? ws.replace(/^https?:/, "wss:")
         : `wss://${ws}`;
-    this.appKey = string(account.fields.app_key || account.fields.appKey);
+    this.appKey = string(
+      account.fields.app_key || account.fields.appKey,
+    ).trim();
     this.appSecret = string(
       account.fields.app_secret || account.fields.appSecret,
-    );
+    ).trim();
     this.signal.addEventListener(
       "abort",
       () => {
@@ -241,8 +273,13 @@ class YuanbaoAdapter implements ChannelAdapter {
     const timestamp = `${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19)}+08:00`;
     const headers = {
       "X-AppVersion": "1.0.0",
-      "X-OperationSystem": process.platform,
-      "X-Instance-Id": "17",
+      "X-OperationSystem": string(
+        this.account.fields.app_operation_system ||
+          this.account.fields.operation_system ||
+          this.account.fields.operationSystem ||
+          process.platform,
+      ),
+      "X-Instance-Id": string(this.account.fields.instance_id || "17"),
       "X-Bot-Version": "1.0.0",
       ...this.routeHeader(),
     };
@@ -276,7 +313,9 @@ class YuanbaoAdapter implements ChannelAdapter {
   }
 
   private routeHeader(): Record<string, string> {
-    const route = string(this.account.fields.route_env);
+    const route = string(
+      this.account.fields.route_env || this.account.fields.routeEnv,
+    );
     return route ? { "X-Route-Env": route } : {};
   }
   private tokenHeaders(token: Token): Record<string, string> {
@@ -441,7 +480,13 @@ class YuanbaoAdapter implements ChannelAdapter {
           token.bot,
           token.source,
           token.value,
-          string(this.account.fields.route_env),
+          string(this.account.fields.route_env || this.account.fields.routeEnv),
+          string(
+            this.account.fields.app_operation_system ||
+              this.account.fields.operation_system ||
+              this.account.fields.operationSystem ||
+              process.platform,
+          ),
         ),
       );
       const code = yuanbaoStatus(response);
@@ -530,7 +575,7 @@ class YuanbaoAdapter implements ChannelAdapter {
 
   private async incoming(data: Json): Promise<void> {
     if (!this.active || this.signal.aborted) return;
-    const message = parseYuanbaoMessage(data, this.token?.bot);
+    const message = parseYuanbaoMessage(data, this.token?.bot, this.base);
     if (!message || (!message.text && !message.attachments?.length)) return;
     for (const [key, timestamp] of this.seen)
       if (timestamp < Date.now() - 300000) this.seen.delete(key);
@@ -577,24 +622,33 @@ class YuanbaoAdapter implements ChannelAdapter {
   }
 
   private normalizeUrl(value: string): string {
-    if (value.startsWith("//")) return `https:${value}`;
-    if (value.startsWith("/")) return `${this.base}${value}`;
-    return /^https?:\/\//.test(value) ? value : `https://${value}`;
+    return normalizeYuanbaoUrl(value, this.base);
   }
 
   private async download(url: string): Promise<Response> {
-    const token = await this.signToken();
+    let token = await this.signToken();
     let normalized = this.normalizeUrl(url);
-    const resourceId =
-      new URL(normalized).searchParams.get("resourceId") ||
-      new URL(normalized).searchParams.get("resourceid");
+    const resourceId = yuanbaoResourceId(normalized);
     let headers: Record<string, string> = {};
     if (resourceId) {
-      const data = await this.json(
-        `/api/resource/v1/download?resourceId=${encodeURIComponent(resourceId)}`,
-        undefined,
-        this.tokenHeaders(token),
-      );
+      const resolve = () =>
+        this.json(
+          `/api/resource/v1/download?resourceId=${encodeURIComponent(resourceId)}`,
+          undefined,
+          this.tokenHeaders(token),
+        );
+      let data: Json;
+      try {
+        data = await resolve();
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !error.message.includes("authorization expired")
+        )
+          throw error;
+        token = await this.signToken(true);
+        data = await resolve();
+      }
       normalized = this.normalizeUrl(string(data.url || data.realUrl));
     } else if (new URL(normalized).origin === new URL(this.base).origin)
       headers = {
@@ -738,8 +792,52 @@ class YuanbaoAdapter implements ChannelAdapter {
     const body: Json[] = reply.text
       ? [{ msg_type: "TIMTextElem", msg_content: { text: reply.text } }]
       : [];
-    for (const attachment of reply.attachments || [])
-      body.push(await this.upload(attachment));
+    for (const attachment of reply.attachments || []) {
+      try {
+        body.push(await this.upload(attachment));
+      } catch (error) {
+        if (this.signal.aborted) throw error;
+        if (attachment.url) {
+          const url = this.normalizeUrl(attachment.url);
+          const size = attachment.data?.byteLength || 0;
+          if (
+            attachment.kind === "image" ||
+            attachment.mimeType?.startsWith("image/")
+          )
+            body.push({
+              msg_type: "TIMImageElem",
+              msg_content: {
+                uuid: attachment.name,
+                image_format:
+                  attachment.mimeType === "image/png"
+                    ? 3
+                    : attachment.mimeType === "image/jpeg"
+                      ? 1
+                      : 255,
+                image_info_array: [
+                  {
+                    type: 1,
+                    size,
+                    ...yuanbaoImageSize(attachment.data ?? Buffer.alloc(0)),
+                    url,
+                  },
+                ],
+              },
+            });
+          else
+            body.push({
+              msg_type: "TIMFileElem",
+              msg_content: { file_name: attachment.name, file_size: size, url },
+            });
+        } else
+          body.push({
+            msg_type: "TIMTextElem",
+            msg_content: {
+              text: `[File: ${attachment.name} (local file upload failed)]`,
+            },
+          });
+      }
+    }
     if (!body.length) return;
     const slot = this.sendQueue
       .catch(() => {})

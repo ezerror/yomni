@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -148,7 +148,18 @@ async function fixture(attachment: {
       interactions: { call: async () => [] },
     },
   } as unknown as PluginContext;
-  await activate(host);
+  const activated = await activate(host);
+  const workbench = activated!.ui![0]!;
+  const snapshot = () =>
+    workbench.render!(
+      { id: workbench.id, locale: "en", projectId: "project", sessionId: "" },
+      {
+        projectId: "project",
+        sessionId: "",
+        runId: "fixture",
+        signal: controller.signal,
+      },
+    );
   await vi.waitFor(() => expect(ready).toBe(true));
   const deliver = async (kind: "channel" | "c2c") => {
     peer!.send(
@@ -164,10 +175,23 @@ async function fixture(attachment: {
         },
       }),
     );
-    await vi.waitFor(async () => {
-      const state = JSON.parse(await readFile(path, "utf8"));
-      expect(state.seen[0]?.status).toBe("done");
-    });
+    try {
+      await vi.waitFor(
+        async () => {
+          const view = await snapshot();
+          expect(
+            (view.data as { routes: { lastOutcome?: string }[] }).routes[0]
+              ?.lastOutcome,
+          ).toBe("completed");
+        },
+        { timeout: 3000, interval: 20 },
+      );
+    } catch (error) {
+      throw new Error(
+        `Native media delivery did not settle: ${JSON.stringify({ requests: requests.map((request) => request.path), starts: starts.mock.calls.length, snapshots: snapshots.mock.calls.length })}`,
+        { cause: error },
+      );
+    }
     expect(starts).toHaveBeenCalledTimes(1);
     expect(snapshots).toHaveBeenCalledTimes(1);
   };

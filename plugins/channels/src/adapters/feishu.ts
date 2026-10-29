@@ -65,6 +65,9 @@ export function parseFeishuMessage(
       return;
     }
     const item = object(value);
+    if (item.title) texts.push(String(item.title));
+    if (item.tag === "emotion")
+      texts.push(`[${item.emoji_type || item.emoji || "emoji"}]`);
     if (typeof item.text === "string")
       texts.push(
         item.tag === "a" && item.href
@@ -73,6 +76,12 @@ export function parseFeishuMessage(
       );
     if (item.tag === "img")
       resource(String(item.image_key || ""), "image", "image.png");
+    if (item.tag === "media")
+      resource(
+        String(item.file_key || ""),
+        "file",
+        String(item.file_name || "attachment"),
+      );
     for (const [key, child] of Object.entries(item))
       if (["content", "zh_cn", "en_us"].includes(key)) walk(child);
   };
@@ -90,7 +99,10 @@ export function parseFeishuMessage(
           : "file",
       String(content.file_name || "attachment"),
     );
-  else if (message.message_type === "sticker") texts.push("[Sticker]");
+  else if (message.message_type === "sticker")
+    texts.push(
+      content.file_key ? `[Sticker: ${content.file_key}]` : "[Sticker]",
+    );
   else if (message.message_type === "interactive")
     texts.push(String(content.text || "[Interactive card]"));
   const mentions = Array.isArray(message.mentions) ? message.mentions : [];
@@ -184,15 +196,42 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
     type: string,
     content: string,
   ) => {
-    const result = await api(
-      `/im/v1/messages/${encodeURIComponent(message.id)}/reply`,
-      jsonBody({
-        msg_type: type,
-        content,
-        reply_in_thread: Boolean(message.threadId),
-        uuid: randomUUID(),
-      }),
-    );
+    const payload = { msg_type: type, content, uuid: randomUUID() };
+    let result: Json | undefined;
+    if (message.id) {
+      const response = await fetch(
+        `${base()}/im/v1/messages/${encodeURIComponent(message.id)}/reply`,
+        {
+          ...jsonBody({
+            ...payload,
+            reply_in_thread: Boolean(message.threadId),
+          }),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${await token()}`,
+          },
+          signal: AbortSignal.any([scope.signal, AbortSignal.timeout(35000)]),
+        },
+      );
+      if (!response.ok)
+        throw new Error(
+          "Feishu did not confirm the reply. Check this conversation before sending again.",
+        );
+      const data = object(await response.json());
+      // Only an explicit unavailable source permits fallback. A transport error
+      // may follow a successful send, so replaying it could duplicate the reply.
+      if (Number(data.code) === 230002) result = undefined;
+      else if (data.code !== undefined && Number(data.code) !== 0)
+        throw new Error(
+          "Feishu rejected the reply. Check account permissions and try again.",
+        );
+      else result = data;
+    }
+    if (!result)
+      result = await api(
+        "/im/v1/messages?receive_id_type=chat_id",
+        jsonBody({ ...payload, receive_id: message.conversationId }),
+      );
     if (!result.data?.message_id)
       throw new Error("Feishu returned no sent message ID.");
     return String(result.data.message_id);

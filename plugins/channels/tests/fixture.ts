@@ -84,7 +84,10 @@ export async function createFixture(
     responseMode: "stream",
     showThinking: false,
     showToolHints: false,
-    fields: { bot_token: "this-token-must-never-reach-the-page" },
+    fields: {
+      bot_token: "this-token-must-never-reach-the-page",
+      group_activation: "always",
+    },
   });
   await runtime.initialize();
   await store.saveRoute({

@@ -5,7 +5,6 @@ import type {
 } from "../types";
 import {
   adapterScope,
-  attachmentBytes,
   blob,
   downloadBytes,
   field,
@@ -13,11 +12,35 @@ import {
   object,
   requestJson,
   required,
-  splitText,
   type Json,
 } from "./enterprise-common";
 import { createJsonGateway, probeJsonGateway } from "./gateway";
 import { accountProxy } from "./account-proxy";
+import { splitDiscordText } from "./discord-text";
+
+const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const MIME_TYPES: Record<string, string> = {
+  txt: "text/plain",
+  md: "text/markdown",
+  json: "application/json",
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+  m4a: "audio/mp4",
+  flac: "audio/flac",
+  opus: "audio/opus",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  zip: "application/zip",
+};
 
 export function parseDiscordMessage(
   data: Json,
@@ -38,18 +61,30 @@ export function parseDiscordMessage(
     (Array.isArray(data.mentions) &&
       data.mentions.some((value: Json) => value.id === botId));
   const attachments: ChannelAttachment[] = (data.attachments ?? []).map(
-    (value: Json) => ({
-      name: String(value.filename || "attachment"),
-      url: String(value.url || ""),
-      mimeType: value.content_type,
-      kind: String(value.content_type).startsWith("image/")
-        ? "image"
-        : String(value.content_type).startsWith("audio/")
-          ? "audio"
-          : String(value.content_type).startsWith("video/")
-            ? "video"
-            : "file",
-    }),
+    (value: Json) => {
+      const mimeType = String(
+        value.content_type ||
+          MIME_TYPES[
+            String(value.filename || "")
+              .split(".")
+              .at(-1)!
+              .toLowerCase()
+          ] ||
+          "application/octet-stream",
+      );
+      return {
+        name: String(value.filename || "attachment"),
+        url: String(value.url || ""),
+        mimeType,
+        kind: mimeType.startsWith("image/")
+          ? "image"
+          : mimeType.startsWith("audio/")
+            ? "audio"
+            : mimeType.startsWith("video/")
+              ? "video"
+              : "file",
+      };
+    },
   );
   const text = String(data.content || "")
     .replace(new RegExp(`<@!?${botId}>`, "g"), "")
@@ -109,6 +144,22 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
   const socketOptions = proxy.websocket
     ? { agent: proxy.websocket }
     : undefined;
+  const parents = new Map<string, Promise<string | undefined>>();
+  const parentThread = (id: string) => {
+    let result = parents.get(id);
+    if (!result) {
+      result = api(`/channels/${encodeURIComponent(id)}`)
+        .then((channel) =>
+          [10, 11, 12].includes(Number(channel.type)) && channel.parent_id
+            ? String(channel.parent_id)
+            : undefined,
+        )
+        .catch(() => undefined);
+      if (parents.size >= 1024) parents.delete(parents.keys().next().value!);
+      parents.set(id, result);
+    }
+    return result;
+  };
   const gateway = createJsonGateway({
     signal: scope.signal,
     socketOptions,
@@ -135,15 +186,28 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
           (account.fields.allow_all_channels ?? true) !== true &&
           !allowedChannels.includes(message.conversationId) &&
           !allowedChannels.includes(String(data.parent_id || ""))
-        )
-          return;
+        ) {
+          if (!allowedChannels.length) return;
+          const parent = await parentThread(message.conversationId);
+          if (!parent || !allowedChannels.includes(parent)) return;
+          message.metadata = { ...message.metadata, parentChannelId: parent };
+        }
       } else if (!allowedUsers.includes(message.senderId)) return;
+      if (
+        (data.attachments ?? []).some(
+          (value: Json) => Number(value.size) > MAX_ATTACHMENT_BYTES,
+        )
+      )
+        throw new Error("Discord attachment exceeds 25 MiB.");
       for (const attachment of message.attachments ?? []) {
         attachment.data = await downloadBytes(
-          attachment.url!,
+          attachment.url!.startsWith("//")
+            ? `https:${attachment.url}`
+            : attachment.url!,
           scope.signal,
           undefined,
           proxy.request,
+          MAX_ATTACHMENT_BYTES,
         );
         delete attachment.url;
       }
@@ -153,29 +217,48 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
   const edits = new Map<string, string[]>();
   return {
     async start() {
-      await validate();
+      try {
+        await validate();
+      } catch {
+        throw new Error(
+          "Discord connection failed. Check the bot token, Message Content intent and proxy settings.",
+        );
+      }
       gateway.start();
     },
     async stop() {
       scope.stop();
       await gateway.stop();
       edits.clear();
+      parents.clear();
     },
     async probe() {
-      await validate();
-      await probeJsonGateway({
-        signal: scope.signal,
-        socketOptions,
-        url: async () => gatewayUrl,
-        identify,
-      });
+      try {
+        await validate();
+        await probeJsonGateway({
+          signal: scope.signal,
+          socketOptions,
+          url: async () => gatewayUrl,
+          identify,
+        });
+      } catch {
+        throw new Error(
+          "Discord connection failed. Check the bot token, Message Content intent and proxy settings.",
+        );
+      }
+    },
+    async typing(message) {
+      await api(
+        `/channels/${encodeURIComponent(message.conversationId)}/typing`,
+        { method: "POST" },
+      );
     },
     async send(message, reply) {
       const path = `/channels/${encodeURIComponent(message.conversationId)}/messages`;
       const key = reply.key || message.id;
       const previous = edits.get(key) ?? [];
       const next: string[] = [];
-      for (const [index, content] of splitText(reply.text, 1900).entries()) {
+      for (const [index, content] of splitDiscordText(reply.text).entries()) {
         const sent = await api(
           previous[index] ? `${path}/${previous[index]}` : path,
           {
@@ -186,32 +269,57 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
         if (!sent.id) throw new Error("Discord returned no sent message ID.");
         next.push(String(sent.id));
       }
+      for (const id of previous.slice(next.length))
+        await api(`${path}/${encodeURIComponent(id)}`, { method: "DELETE" });
       edits.set(key, next);
       if (reply.final) {
         for (const attachment of reply.attachments ?? []) {
-          const form = new FormData();
-          form.set(
-            "payload_json",
-            JSON.stringify({
-              allowed_mentions: { parse: [] },
-              attachments: [{ id: 0, filename: attachment.name }],
-            }),
-          );
-          form.set(
-            "files[0]",
-            blob(
-              await attachmentBytes(attachment, scope.signal),
-              attachment.mimeType,
-            ),
-            attachment.name,
-          );
-          const result = await requestJson(`${base()}${path}`, scope.signal, {
-            ...proxy.request,
-            method: "POST",
-            headers: { Authorization: `Bot ${token()}` },
-            body: form,
-          });
-          if (!result.id) throw new Error("Discord attachment send failed.");
+          try {
+            const bytes =
+              attachment.data ??
+              (attachment.url
+                ? await downloadBytes(
+                    attachment.url.startsWith("//")
+                      ? `https:${attachment.url}`
+                      : attachment.url,
+                    scope.signal,
+                    undefined,
+                    proxy.request,
+                    MAX_ATTACHMENT_BYTES,
+                  )
+                : undefined);
+            if (!bytes)
+              throw new Error("The attachment has no readable content.");
+            const form = new FormData();
+            form.set(
+              "payload_json",
+              JSON.stringify({
+                allowed_mentions: { parse: [] },
+                attachments: [{ id: 0, filename: attachment.name }],
+              }),
+            );
+            form.set(
+              "files[0]",
+              blob(bytes, attachment.mimeType),
+              attachment.name,
+            );
+            const result = await requestJson(`${base()}${path}`, scope.signal, {
+              ...proxy.request,
+              method: "POST",
+              headers: { Authorization: `Bot ${token()}` },
+              body: form,
+            });
+            if (!result.id) throw new Error("Discord attachment send failed.");
+          } catch {
+            scope.signal.throwIfAborted();
+            await api(
+              path,
+              jsonBody({
+                content: "[Attachment upload failed]",
+                allowed_mentions: { parse: [] },
+              }),
+            );
+          }
         }
         edits.delete(key);
       }

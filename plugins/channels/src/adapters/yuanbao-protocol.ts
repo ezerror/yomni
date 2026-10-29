@@ -147,7 +147,7 @@ export function yuanbaoAuth(
   source: string,
   token: string,
   route = "",
-  operationSystem = process.platform,
+  operationSystem: string = process.platform,
 ): Buffer {
   const auth = Buffer.concat([
     yuanbaoField(1, bot),

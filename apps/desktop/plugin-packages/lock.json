@@ -38,11 +38,11 @@
       }
     },
     {
-      "sha256": "22a8f0b4cc3fa75a5e5fb292a623c627e3eccb4c94278bd588c601a1d7bec5b8",
-      "generation": "93a87caafc11da295ec80a7cc1c3f35e417f554b09bb498a68e732a358a2c924",
+      "sha256": "2cf4fbf77c8ca02d23b5ccce002798490ae5b7c512b2df53570f60fa99d2d3db",
+      "generation": "19105872ae45c43f65d2cfe8d6d03e4c8aac01252dbf44848564b957a14f86d8",
       "id": "pal.channels",
       "version": "0.1.0",
-      "package": "pal.channels-0.1.0-win32-x64-136-93a87caafc11.pal.tgz",
+      "package": "pal.channels-0.1.0-win32-x64-136-19105872ae45.pal.tgz",
       "packageName": "@anypal/plugin-channels",
       "platform": "win32",
       "arch": "x64",
@@ -51,7 +51,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/channels",
-        "commit": "1fbfb8b5e6b5b0b3ac48afc366168b1a257da06d",
+        "commit": "16ec5a63feeb86abf74b15c6677c057f96b61992",
         "dirty": true
       }
     },

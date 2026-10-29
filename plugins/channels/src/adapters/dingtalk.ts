@@ -17,6 +17,7 @@ import {
   requestJson,
   required,
   splitText,
+  splitUtf8,
   type Json,
 } from "./enterprise-common";
 
@@ -32,13 +33,15 @@ export function parseDingtalkMessage(data: Json): ChannelMessage | undefined {
     texts.push(String(data.text.content).replace(/^@[^\s]{1,30}\s+/, ""));
   const part = (value: Json, type: string) => {
     if (value.text) texts.push(String(value.text));
-    const code = value.downloadCode || value.pictureDownloadCode;
+    const code = value.downloadCode || value.pictureDownloadCode || value.url;
     if (code)
       attachments.push({
         name: String(
           value.fileName || (type === "picture" ? "image.png" : "attachment"),
         ),
-        url: `dingtalk-download:${code}`,
+        url: /^https?:\/\//i.test(String(code))
+          ? String(code)
+          : `dingtalk-download:${code}`,
         kind:
           type === "picture" || type === "image"
             ? "image"
@@ -153,18 +156,19 @@ export const createDingtalkAdapter: ChannelAdapterFactory = (account, host) => {
     const message = parseDingtalkMessage(data);
     if (!message || scope.signal.aborted) return;
     for (const attachment of message.attachments ?? []) {
-      const resolved = await api("/robot/messageFiles/download", {
-        downloadCode: attachment.url!.slice("dingtalk-download:".length),
-        robotCode: robotCode(),
-      });
-      if (!resolved.downloadUrl)
-        throw new Error(
-          "DingTalk did not provide the attachment download URL.",
-        );
-      attachment.data = await downloadBytes(
-        String(resolved.downloadUrl),
-        scope.signal,
-      );
+      let url = attachment.url!;
+      if (url.startsWith("dingtalk-download:")) {
+        const resolved = await api("/robot/messageFiles/download", {
+          downloadCode: url.slice("dingtalk-download:".length),
+          robotCode: robotCode(),
+        });
+        if (!resolved.downloadUrl)
+          throw new Error(
+            "DingTalk did not provide the attachment download URL.",
+          );
+        url = String(resolved.downloadUrl);
+      }
+      attachment.data = await downloadBytes(url, scope.signal);
       delete attachment.url;
     }
     if (!scope.signal.aborted) await host.receive(message);
@@ -289,18 +293,22 @@ export const createDingtalkAdapter: ChannelAdapterFactory = (account, host) => {
       // DingTalk session webhooks cannot edit earlier messages; send the final accumulated reply.
       if (!reply.final) return;
       scope.signal.throwIfAborted();
-      for (const text of splitText(reply.text, 3500)) {
-        const webhook = String(message.metadata?.webhook || "");
-        const expires = Number(message.metadata?.webhookExpires || 0);
-        if (webhook && (!expires || Date.now() < expires))
+      const webhook = String(message.metadata?.webhook || "");
+      const expires = Number(message.metadata?.webhookExpires || 0);
+      if (webhook && (!expires || Date.now() < expires)) {
+        for (const text of splitUtf8(reply.text, 18000))
           await requestJson(
             webhook,
             scope.signal,
-            jsonBody({ msgtype: "markdown", markdown: { title: "PAL", text } }),
+            jsonBody(
+              reply.text.length <= 3500
+                ? { msgtype: "markdown", markdown: { title: "PAL", text } }
+                : { msgtype: "text", text: { content: text } },
+            ),
           );
-        else
+      } else
+        for (const text of splitText(reply.text, 3500))
           await sendOpenApi(message, "sampleMarkdown", { title: "PAL", text });
-      }
       for (const attachment of reply.attachments ?? []) {
         const kind =
           attachment.kind === "image"
