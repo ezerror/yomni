@@ -66,28 +66,6 @@ export interface WorkflowGraph {
   edges: WorkflowEdge[];
 }
 
-export type WorkflowContextMode = "handoff" | "none" | "shared";
-
-export function validateContextMode(
-  graph: WorkflowGraph,
-  mode: WorkflowContextMode,
-): void {
-  if (mode !== "shared") return;
-  const executors = new Set(
-    graph.nodes
-      .filter((node) => !node.kind || node.kind === "agent")
-      .map((node) =>
-        node.executor
-          ? JSON.stringify([node.executor.source, node.executor.id])
-          : "default",
-      ),
-  );
-  if (executors.size > 1)
-    throw new Error(
-      "Shared conversations require the same agent for every task. Choose handoff or isolated context to use different agents.",
-    );
-}
-
 function parseConditionRule(
   value: Record<string, unknown>,
   label: string,
@@ -498,29 +476,16 @@ export function buildNodePrompt(
   graph: WorkflowGraph,
   node: WorkflowNode,
   outputs: ReadonlyMap<string, string>,
-  contextMode: WorkflowContextMode,
   scriptOutput = "",
 ): string {
   let prompt = node.prompt.replaceAll("{{SCRIPT_OUTPUT}}", scriptOutput);
   if (node.instructions?.trim())
     prompt += `\n\n## 补充指令\n\n${node.instructions.trim()}`;
-  if (
-    contextMode !== "handoff" &&
-    !graph.edges.some(
-      (edge) =>
-        edge.target === node.id &&
-        graph.nodes.some(
-          (source) => source.id === edge.source && source.kind === "script",
-        ),
-    )
-  )
-    return prompt;
   const sections = graph.edges
     .filter((edge) => edge.target === node.id)
     .map((edge) => {
       const output = outputs.get(edge.source)?.trim();
       const source = graph.nodes.find((item) => item.id === edge.source);
-      if (contextMode !== "handoff" && source?.kind !== "script") return "";
       return output ? `### ${source?.label ?? edge.source}\n\n${output}` : "";
     })
     .filter(Boolean);

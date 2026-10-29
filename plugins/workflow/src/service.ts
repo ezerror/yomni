@@ -5,12 +5,7 @@ import type {
   ToolContext,
   ConversationExecutorCatalog,
 } from "@anypal/contracts";
-import {
-  normalizeGraph,
-  validateContextMode,
-  type WorkflowContextMode,
-  type WorkflowGraph,
-} from "./graph";
+import { normalizeGraph, type WorkflowGraph } from "./graph";
 import { WorkflowRunner, type WorkflowOutcome } from "./runner";
 import {
   normalizeWorkflowNodeSelections,
@@ -32,8 +27,6 @@ const asObject = (value: unknown): Record<string, unknown> => {
 };
 const jsonValue = (raw?: string): Record<string, unknown> =>
   asObject(JSON.parse(raw ?? "{}"));
-const contextMode = (value: unknown): WorkflowContextMode =>
-  value === "none" || value === "shared" ? value : "handoff";
 
 /** A child may inspect only the workflow that recorded its session as a node. */
 export function canViewWorkflowCanvas(
@@ -88,7 +81,6 @@ export class WorkflowService {
     options?: {
       toolCallId?: string;
       taskId?: string;
-      contextMode?: WorkflowContextMode;
       workspacePath?: string;
     },
   ): FlowRecord {
@@ -103,7 +95,6 @@ export class WorkflowService {
       ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
       ...(options?.taskId ? { taskId: options.taskId } : {}),
       graph,
-      contextMode: options?.contextMode ?? "handoff",
       selection,
       status: "draft",
       nodes: Object.fromEntries(
@@ -132,7 +123,6 @@ export class WorkflowService {
     graph = await this.normalizeNodeModels(
       graph,
       selection,
-      "handoff",
       context.projectId,
       models,
     );
@@ -280,10 +270,8 @@ export class WorkflowService {
       const graph = await this.normalizeNodeModels(
         normalizeGraph(value.graph),
         flow.selection,
-        flow.contextMode,
         flow.projectId,
       );
-      validateContextMode(graph, flow.contextMode);
       flow.graph = graph;
       flow.nodes = Object.fromEntries(
         flow.graph.nodes.map((node) => [node.id, { status: "pending" }]),
@@ -348,8 +336,6 @@ export class WorkflowService {
         "Workflow execution is unavailable. Re-enable the plugin and try again.",
       );
     const graph = normalizeGraph(value.graph);
-    const mode = contextMode(value.contextMode);
-    validateContextMode(graph, mode);
     const models = await this.modelOptions(context.projectId!);
     const target = await this.host.scheduling.target(
       context.projectId!,
@@ -375,11 +361,9 @@ export class WorkflowService {
       graph: await this.normalizeNodeModels(
         graph,
         target.selection,
-        mode,
         context.projectId!,
         models,
       ),
-      contextMode: mode,
       selection: target.selection,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
@@ -391,7 +375,6 @@ export class WorkflowService {
   private async normalizeNodeModels(
     graph: WorkflowGraph,
     selection: ModelSelection,
-    mode: WorkflowContextMode,
     projectId: string,
     models?: readonly WorkflowModelOption[],
   ): Promise<WorkflowGraph> {
@@ -401,7 +384,6 @@ export class WorkflowService {
       graph,
       selection,
       models ?? (await this.modelOptions(projectId)),
-      mode,
     );
   }
   private async modelOptions(
@@ -438,7 +420,6 @@ export class WorkflowService {
           "Background execution is unavailable. Re-enable the plugin and try again.",
         );
       const graph = normalizeGraph(workflow.graph);
-      validateContextMode(graph, workflow.contextMode);
       const flow = this.newFlow(
         workflow.projectId,
         "",
@@ -446,7 +427,6 @@ export class WorkflowService {
         workflow.selection,
         {
           taskId: workflow.id,
-          contextMode: workflow.contextMode,
           workspacePath: workflow.workspacePath,
         },
       );

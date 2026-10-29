@@ -27,7 +27,6 @@ import type {
 import { publicModelOption } from "../src/main/services/public-model-option";
 import { reasoningOptionProfile } from "./fixtures/reasoning-option-profile";
 
-type WorkflowContextMode = "handoff" | "none" | "shared";
 interface WorkflowPayloadNode {
   id: string;
   kind?: "agent";
@@ -371,12 +370,10 @@ async function fixture() {
     create: async (
       selection: ModelSelection,
       nodes: WorkflowPayloadNode[] = [task()],
-      contextMode: WorkflowContextMode = "handoff",
     ) => {
       const { id } = (await act("createWorkflow", {
         title: "CLI reasoning regression",
         graph: graph(nodes),
-        contextMode,
         selection,
       })) as { id: string };
       return id;
@@ -385,13 +382,11 @@ async function fixture() {
       workflowId: string,
       selection: ModelSelection,
       nodes: WorkflowPayloadNode[] = [task()],
-      contextMode: WorkflowContextMode = "handoff",
     ) =>
       act("updateWorkflow", {
         workflowId,
         title: "CLI reasoning regression",
         graph: graph(nodes),
-        contextMode,
         selection,
       }),
     reopen: async (id: string) => {
@@ -673,38 +668,28 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
     ).not.toHaveProperty("cliReasoningOptions");
   });
 
-  it("uses the shared conversation's native choice and ignores all node model/native overrides", async () => {
+  it("hands results along edges while keeping each node's session and native reasoning independent after reopening", async () => {
     const f = await fixture();
-    const id = await f.create(
-      lowSelection,
-      [
-        task("first", {
-          model: "high-model",
-          reasoningEffort: "xhigh",
-          cliReasoning: "xhigh",
-        }),
-        task("second", {
-          model: "native-model",
-          reasoningEffort: "max",
-          cliReasoning: "max",
-        }),
-      ],
-      "shared",
-    );
+    const id = await f.create(lowSelection, [
+      task("first", {
+        prompt: "Unique first task objective.",
+        model: "high-model",
+        cliReasoning: "xhigh",
+      }),
+      task("second", { model: "native-model", cliReasoning: "max" }),
+    ]);
     await f.reopen(id);
     const flow = await f.run(id);
     expect(f.turns().map((turn) => [turn.model, turn.effort])).toEqual([
-      ["low-model", "low"],
-      ["low-model", "low"],
+      ["high-model", "xhigh"],
+      ["native-model", "max"],
     ]);
-    expect(
-      new Set(
-        Object.values(flow.nodes).flatMap((node) =>
-          node.sessionId ? [node.sessionId] : [],
-        ),
-      ).size,
-    ).toBe(1);
-    expect(f.rpcConnections[1]!.calls[0]!.method).toBe("thread/resume");
+    expect(flow.nodes.first?.sessionId).toBeTruthy();
+    expect(flow.nodes.second?.sessionId).not.toBe(flow.nodes.first?.sessionId);
+    expect(f.rpcConnections[1]!.calls[0]!.method).toBe("thread/start");
+    const successorInput = JSON.stringify(f.turns()[1]!.input);
+    expect(successorInput).toContain("Fixture completed.");
+    expect(successorInput).not.toContain("Unique first task objective.");
   });
 
   it("transports catalogued native identifiers independently of the generic reasoning enum", async () => {

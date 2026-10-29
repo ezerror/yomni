@@ -16,7 +16,6 @@ import {
   Input,
   ManagementWorkspace,
   Menu,
-  Select,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -27,34 +26,25 @@ import {
   Clock3,
   EllipsisVertical,
   Play,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Trash2,
   Waypoints,
 } from "@anypal/ui/icons";
-import type { WorkflowContextMode, WorkflowGraph } from "../src/graph";
-import { normalizeGraph, validateContextMode } from "../src/graph";
+import type { WorkflowGraph } from "../src/graph";
+import { normalizeGraph } from "../src/graph";
 import {
   normalizeWorkflowNodeSelections,
   resolveWorkflowNodeSelection,
 } from "../src/model-selection";
 import type { FlowRecord, WorkflowDefinition } from "../src/store";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
-import {
-  workflowEffort,
-  workflowError,
-  workflowStatus,
-  workflowText,
-} from "./i18n";
+import { workflowError, workflowStatus, workflowText } from "./i18n";
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";
 import css from "./workbench.css";
-import {
-  FOLLOW_CLI_VALUE,
-  workflowNativeValue,
-  workflowNativeLabel,
-} from "./model-options";
 
 export interface WorkflowWorkbenchData {
   workflows: WorkflowDefinition[];
@@ -68,7 +58,6 @@ export interface WorkflowWorkbenchData {
 type Editor = {
   workflowId?: string;
   graph: WorkflowGraph;
-  contextMode: WorkflowContextMode;
   selection: ModelSelection;
 };
 
@@ -123,8 +112,17 @@ export default function WorkflowWorkbench({
   const [error, setError] = useState("");
   const [remove, setRemove] = useState<WorkflowDefinition>();
   const [discard, setDiscard] = useState(false);
+  const [nameDialog, setNameDialog] = useState<"create" | "rename">();
+  const [name, setName] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const selectedResource = useRef<string | undefined>(undefined);
   const createButton = useRef<HTMLButtonElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!nameDialog) return;
+    const frame = requestAnimationFrame(() => nameInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [nameDialog]);
   const workflows = data?.workflows ?? [];
   const flows = data?.flows ?? [];
   const models = data?.models ?? [];
@@ -156,7 +154,6 @@ export default function WorkflowWorkbench({
     setEditor({
       workflowId: item.id,
       graph: structuredClone(item.graph),
-      contextMode: item.contextMode,
       selection,
     });
     setDirty(
@@ -206,6 +203,11 @@ export default function WorkflowWorkbench({
     }
   };
   const create = () => {
+    setName("");
+    setError("");
+    setNameDialog("create");
+  };
+  const createNamed = (title: string) => {
     const profile = models.find((item) =>
       item.models.some(
         (model) =>
@@ -246,13 +248,13 @@ export default function WorkflowWorkbench({
       models,
     );
     setEditor({
-      graph: newWorkflowGraph(locale),
-      contextMode: "handoff",
+      graph: { ...newWorkflowGraph(locale), title },
       selection: initialSelection,
     });
     setDirty(true);
     setError("");
     setSelectedRun(undefined);
+    setNameDialog(undefined);
   };
   const change = (patch: Partial<Editor>) => {
     setEditor((current) => (current ? { ...current, ...patch } : current));
@@ -265,12 +267,7 @@ export default function WorkflowWorkbench({
       const next = resolveWorkflowNodeSelection(selection, {}, models);
       change({
         selection: next,
-        graph: normalizeWorkflowNodeSelections(
-          editor.graph,
-          next,
-          models,
-          editor.contextMode,
-        ),
+        graph: normalizeWorkflowNodeSelections(editor.graph, next, models),
       });
     } catch (cause) {
       change({ selection });
@@ -296,7 +293,6 @@ export default function WorkflowWorkbench({
     }
     try {
       normalizeGraph(editor.graph);
-      validateContextMode(editor.graph, editor.contextMode);
     } catch (cause) {
       setError(workflowError(cause, locale));
       return;
@@ -307,7 +303,6 @@ export default function WorkflowWorkbench({
         ...(editor.workflowId ? { workflowId: editor.workflowId } : {}),
         title: editor.graph.title,
         graph: editor.graph,
-        contextMode: editor.contextMode,
         selection: editor.selection,
       },
     );
@@ -364,9 +359,6 @@ export default function WorkflowWorkbench({
     )
     .slice()
     .reverse();
-  const profile = models.find(
-    (item) => item.profileId === editor?.selection.profileId,
-  );
   const running = (workflowId: string) =>
     flows.some(
       (item) => item.taskId === workflowId && item.status === "running",
@@ -379,8 +371,37 @@ export default function WorkflowWorkbench({
     >
       <style>{css}</style>
       <ManagementWorkspace
-        variant="collection"
-        title={t("Workflows", "工作流")}
+        variant={editor || selectedRun ? "canvas" : "collection"}
+        title={
+          selectedRun
+            ? run?.graph.title || t("Workflow run", "工作流运行")
+            : editor?.graph.title || t("Workflows", "工作流")
+        }
+        navigation={
+          editor || selectedRun ? (
+            <Tooltip
+              content={
+                selectedRun && editor
+                  ? t("Back to workflow", "返回工作流")
+                  : t("Back to workflows", "返回工作流列表")
+              }
+            >
+              <IconButton
+                className="pal-wf-back"
+                variant="quiet"
+                aria-label={
+                  selectedRun && editor
+                    ? t("Back to workflow", "返回工作流")
+                    : t("Back to workflows", "返回工作流列表")
+                }
+                disabled={busy}
+                onClick={selectedRun ? () => setSelectedRun(undefined) : back}
+              >
+                <ArrowLeft size={15} />
+              </IconButton>
+            </Tooltip>
+          ) : undefined
+        }
         actions={
           !editor && !selectedRun ? (
             <>
@@ -406,6 +427,88 @@ export default function WorkflowWorkbench({
                 </Button>
               )}
             </>
+          ) : selectedRun ? (
+            <>
+              <span className={`pal-wf-run-status pal-wf-run-${run?.status}`}>
+                {run
+                  ? workflowStatus(run.status, locale)
+                  : t("Run unavailable", "运行记录不可用")}
+              </span>
+              {run?.status === "running" && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void act("stop", { flowId: run.id })}
+                >
+                  {t("Stop run", "停止运行")}
+                </Button>
+              )}
+              {run?.status === "failed" && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void act("resume", { flowId: run.id })}
+                >
+                  {t("Resume failed node", "续跑失败节点")}
+                </Button>
+              )}
+            </>
+          ) : editor ? (
+            <>
+              <span className="pal-wf-save-status" role="status">
+                {dirty
+                  ? t("Unsaved changes", "有未保存的修改")
+                  : t("Saved", "已保存")}
+              </span>
+              <Tooltip content={t("Rename workflow", "重命名工作流")}>
+                <IconButton
+                  variant="quiet"
+                  aria-label={t("Rename workflow", "重命名工作流")}
+                  disabled={busy}
+                  onClick={() => {
+                    setName(editor.graph.title);
+                    setNameDialog("rename");
+                  }}
+                >
+                  <Pencil size={15} />
+                </IconButton>
+              </Tooltip>
+              {editor.workflowId && (
+                <Tooltip content={t("Run history", "运行记录")}>
+                  <IconButton
+                    variant="quiet"
+                    aria-label={t("Run history", "运行记录")}
+                    onClick={() => setHistoryOpen(true)}
+                  >
+                    <Clock3 size={15} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              <Button
+                variant="outline"
+                disabled={busy || !dirty || !validSelection(editor.selection)}
+                onClick={() => void save()}
+              >
+                {busy
+                  ? t("Saving…", "保存中…")
+                  : t("Save workflow", "保存工作流")}
+              </Button>
+              {current && (
+                <Button
+                  variant="primary"
+                  disabled={
+                    busy ||
+                    dirty ||
+                    !validSelection(editor.selection) ||
+                    running(current.id)
+                  }
+                  onClick={() => void start(current)}
+                >
+                  <Play size={14} />
+                  {t("Run workflow", "执行工作流")}
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       >
@@ -424,27 +527,7 @@ export default function WorkflowWorkbench({
               )}
           </DialogNotice>
         )}
-        {editor || selectedRun ? (
-          <div className="pal-wf-detail-toolbar">
-            <Button
-              variant="quiet"
-              disabled={busy}
-              onClick={selectedRun ? () => setSelectedRun(undefined) : back}
-            >
-              <ArrowLeft size={15} />
-              {selectedRun && editor
-                ? t("Back to workflow", "返回工作流")
-                : t("Back to workflows", "返回工作流列表")}
-            </Button>
-            {selectedRun && (
-              <span className={`pal-wf-run-status pal-wf-run-${run?.status}`}>
-                {run
-                  ? workflowStatus(run.status, locale)
-                  : t("Run unavailable", "运行记录不可用")}
-              </span>
-            )}
-          </div>
-        ) : (
+        {!editor && !selectedRun && (
           <>
             <Tabs
               variant="underline"
@@ -485,43 +568,17 @@ export default function WorkflowWorkbench({
         {selectedRun ? (
           run ? (
             <section className="pal-wf-run-detail">
-              <div className="pal-wf-detail-heading">
-                <div>
-                  <h2>{run.graph.title || t("Workflow run", "工作流运行")}</h2>
-                  <time>{new Date(run.createdAt).toLocaleString(locale)}</time>
-                </div>
-                <div className="pal-wf-actions">
-                  {run.status === "running" && (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void act("stop", { flowId: run.id })}
-                    >
-                      {t("Stop run", "停止运行")}
-                    </Button>
-                  )}
-                  {run.status === "failed" && (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void act("resume", { flowId: run.id })}
-                    >
-                      {t("Resume failed node", "续跑失败节点")}
-                    </Button>
-                  )}
-                </div>
-              </div>
               <WorkflowCanvas
                 key={run.id}
                 graph={run.graph}
                 models={models}
                 executors={data?.executors}
                 selection={run.selection}
-                contextMode={run.contextMode}
                 locale={locale}
                 states={run.nodes}
                 editable={false}
-                viewportHeight={420}
+                fill
+                viewportHeight="100%"
                 onOpenConversation={(id) =>
                   void api
                     .openConversation(id)
@@ -541,233 +598,19 @@ export default function WorkflowWorkbench({
           )
         ) : editor ? (
           <>
-            <section
-              className="pal-wf-definition-settings"
-              aria-label={t("Workflow settings", "工作流设置")}
-            >
-              <Input
-                label={t("Workflow name", "工作流名称")}
-                value={editor.graph.title}
-                onChange={(title) =>
-                  change({ graph: { ...editor.graph, title } })
-                }
-              />
-              <label className="pal-wf-field">
-                <span>{t("Context", "上下文")}</span>
-                <Select
-                  label={t("Workflow context", "工作流上下文")}
-                  value={editor.contextMode}
-                  options={[
-                    {
-                      value: "handoff",
-                      label: t("Pass predecessor results", "交接前置结果"),
-                    },
-                    {
-                      value: "none",
-                      label: t("Independent conversations", "独立会话"),
-                    },
-                    {
-                      value: "shared",
-                      label: t("Shared conversation", "共享会话"),
-                    },
-                  ]}
-                  onValueChange={(value) => {
-                    const contextMode = value as WorkflowContextMode;
-                    change({ contextMode });
-                    try {
-                      validateContextMode(editor.graph, contextMode);
-                    } catch (cause) {
-                      setError(workflowError(cause, locale));
-                    }
-                  }}
-                />
-              </label>
-              <label className="pal-wf-field">
-                <span>{t("Model configuration", "模型配置")}</span>
-                <Select
-                  label={t("Workflow model configuration", "工作流模型配置")}
-                  value={editor.selection.profileId || undefined}
-                  placeholder={t("Choose configuration", "选择配置")}
-                  options={[
-                    ...models.map((item) => ({
-                      value: item.profileId,
-                      label: item.name,
-                    })),
-                    ...(editor.selection.profileId && !profile
-                      ? [
-                          {
-                            value: editor.selection.profileId,
-                            label: t("Configuration unavailable", "配置不可用"),
-                            disabled: true,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onValueChange={(profileId) => {
-                    const selected = models.find(
-                      (item) => item.profileId === profileId,
-                    );
-                    const model = selected?.models[0] ?? "";
-                    changeModel({ ...editor.selection, profileId, model });
-                  }}
-                />
-              </label>
-              <label className="pal-wf-field">
-                <span>{t("Model", "模型")}</span>
-                <Select
-                  label={t("Workflow model", "工作流模型")}
-                  value={editor.selection.model || undefined}
-                  placeholder={t("Choose model", "选择模型")}
-                  disabled={!profile}
-                  options={[
-                    ...(profile?.models ?? []).map((item) => ({
-                      value: item,
-                      label: item,
-                    })),
-                    ...(editor.selection.model &&
-                    !profile?.models.includes(editor.selection.model)
-                      ? [
-                          {
-                            value: editor.selection.model,
-                            label: t("Model unavailable", "模型不可用"),
-                            disabled: true,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onValueChange={(model) =>
-                    changeModel({ ...editor.selection, model })
-                  }
-                />
-              </label>
-              <label className="pal-wf-field">
-                <span>{t("Reasoning effort", "思考等级")}</span>
-                {profile?.cliReasoningOptions !== undefined ? (
-                  <Select
-                    label={t("Workflow reasoning effort", "工作流思考等级")}
-                    value={workflowNativeValue(editor.selection.cliReasoning)}
-                    options={[
-                      {
-                        value: FOLLOW_CLI_VALUE,
-                        label: workflowNativeLabel(undefined, [], locale),
-                      },
-                      ...(
-                        profile.cliReasoningOptions[editor.selection.model] ??
-                        []
-                      ).map((option) => ({
-                        value: workflowNativeValue(option.id),
-                        label: option.label,
-                      })),
-                    ]}
-                    onValueChange={(value) => {
-                      const { cliReasoning: _previous, ...selection } =
-                        editor.selection;
-                      const id = (
-                        profile.cliReasoningOptions?.[editor.selection.model] ??
-                        []
-                      ).find(
-                        (option) => workflowNativeValue(option.id) === value,
-                      )?.id;
-                      change({
-                        selection: {
-                          ...selection,
-                          ...(id !== undefined ? { cliReasoning: id } : {}),
-                        },
-                      });
-                    }}
-                  />
-                ) : (
-                  <Select
-                    label={t("Workflow reasoning effort", "工作流思考等级")}
-                    value={editor.selection.reasoningEffort}
-                    options={[
-                      ...(profile?.efforts?.[editor.selection.model] ?? []).map(
-                        (item) => ({
-                          value: item,
-                          label: workflowEffort(item, locale),
-                        }),
-                      ),
-                      ...(editor.selection.reasoningEffort &&
-                      !(
-                        profile?.efforts?.[editor.selection.model] ?? []
-                      ).includes(editor.selection.reasoningEffort)
-                        ? [
-                            {
-                              value: editor.selection.reasoningEffort,
-                              label: t("Effort unavailable", "思考等级不可用"),
-                              disabled: true,
-                            },
-                          ]
-                        : []),
-                    ]}
-                    onValueChange={(reasoningEffort) =>
-                      change({
-                        selection: {
-                          ...editor.selection,
-                          reasoningEffort:
-                            reasoningEffort as ModelSelection["reasoningEffort"],
-                        },
-                      })
-                    }
-                  />
-                )}
-              </label>
-            </section>
             <WorkflowCanvas
               key={editor.workflowId || "new"}
               graph={editor.graph}
               models={models}
               executors={data?.executors}
               selection={editor.selection}
-              contextMode={editor.contextMode}
+              onSelectionChange={changeModel}
               locale={locale}
               editable={!busy}
-              viewportHeight={420}
+              fill
+              viewportHeight="100%"
               onChange={(graph) => change({ graph })}
             />
-            <div className="pal-wf-save-toolbar">
-              <span role="status">
-                {dirty
-                  ? t("Unsaved changes", "有未保存的修改")
-                  : t("Saved", "已保存")}
-              </span>
-              <div className="pal-wf-actions">
-                {current && (
-                  <Button
-                    variant="outline"
-                    disabled={
-                      busy ||
-                      dirty ||
-                      !validSelection(editor.selection) ||
-                      running(current.id)
-                    }
-                    onClick={() => void start(current)}
-                  >
-                    <Play size={14} />
-                    {t("Run workflow", "执行工作流")}
-                  </Button>
-                )}
-                <Button
-                  variant="primary"
-                  disabled={busy || !dirty || !validSelection(editor.selection)}
-                  onClick={() => void save()}
-                >
-                  {busy
-                    ? t("Saving…", "保存中…")
-                    : t("Save workflow", "保存工作流")}
-                </Button>
-              </div>
-            </div>
-            {editor.workflowId && (
-              <section className="pal-wf-history">
-                <h2>{t("Runs", "运行记录")}</h2>
-                <RunList
-                  records={runRecords}
-                  locale={locale}
-                  onOpen={setSelectedRun}
-                />
-              </section>
-            )}
           </>
         ) : tab === "runs" ? (
           <RunList
@@ -857,6 +700,71 @@ export default function WorkflowWorkbench({
           />
         )}
       </ManagementWorkspace>
+      <Dialog
+        open={!!nameDialog}
+        onOpenChange={(open) => {
+          if (!open) setNameDialog(undefined);
+        }}
+        size="compact"
+        title={
+          nameDialog === "rename"
+            ? t("Rename workflow", "重命名工作流")
+            : t("New workflow", "新建工作流")
+        }
+        footer={
+          <>
+            <Button variant="quiet" onClick={() => setNameDialog(undefined)}>
+              {t("Cancel", "取消")}
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="pal-workflow-name"
+              disabled={!name.trim()}
+            >
+              {nameDialog === "rename"
+                ? t("Confirm", "确认")
+                : t("Create", "创建")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="pal-workflow-name"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const title = name.trim();
+            if (!title) return;
+            if (nameDialog === "rename" && editor) {
+              change({ graph: { ...editor.graph, title } });
+              setNameDialog(undefined);
+            } else createNamed(title);
+          }}
+        >
+          <Input
+            ref={nameInput}
+            label={t("Workflow name", "工作流名称")}
+            maxLength={120}
+            value={name}
+            onChange={setName}
+          />
+          {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        </form>
+      </Dialog>
+      <Dialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        title={t("Run history", "运行记录")}
+      >
+        <RunList
+          records={runRecords}
+          locale={locale}
+          onOpen={(id) => {
+            setHistoryOpen(false);
+            setSelectedRun(id);
+          }}
+        />
+      </Dialog>
       <Dialog
         open={!!remove}
         onOpenChange={(value) => {

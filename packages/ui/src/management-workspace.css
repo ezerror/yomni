@@ -168,6 +168,26 @@
   min-height: 0;
   min-width: 0;
 }
+.mu-management-canvas > .mu-management-header > .mu-management-header-content {
+  max-width: none;
+  min-height: 44px;
+  gap: 12px;
+  padding: 6px 12px;
+}
+.mu-management-canvas > .mu-management-header h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mu-management-canvas > .mu-management-content {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
 .mu-management-workspace .mu-button,
 .mu-management-header .mu-button {
   min-height: 28px;

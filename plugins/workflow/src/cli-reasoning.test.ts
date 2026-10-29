@@ -141,12 +141,7 @@ it.each(["default", "high"] as const)(
       ).toBe(selection.cliReasoning);
       const persisted = JSON.parse(
         JSON.stringify(
-          normalizeWorkflowNodeSelections(
-            configured,
-            selection,
-            models,
-            "handoff",
-          ),
+          normalizeWorkflowNodeSelections(configured, selection, models),
         ),
       );
       expect(persisted.nodes[1]).not.toHaveProperty("reasoningEffort");
@@ -166,8 +161,8 @@ it.each(["default", "high"] as const)(
       reasoningEffort,
     });
     expect(
-      normalizeWorkflowNodeSelections(independent, base, models, "handoff")
-        .nodes[1]?.reasoningEffort,
+      normalizeWorkflowNodeSelections(independent, base, models).nodes[1]
+        ?.reasoningEffort,
     ).toBe(reasoningEffort);
   },
 );
@@ -208,7 +203,6 @@ it.each(["max", ""])(
       configured,
       base,
       models,
-      "handoff",
     );
     expect(normalized.nodes[1]).not.toHaveProperty("reasoningEffort");
     expect(normalized.nodes[1]?.cliReasoning).toBe(cliReasoning);
@@ -216,10 +210,6 @@ it.each(["max", ""])(
       resolveWorkflowNodeSelection(base, normalized.nodes[1]!, models)
         .cliReasoning,
     ).toBe(cliReasoning || undefined);
-    expect(
-      normalizeWorkflowNodeSelections(configured, base, models, "shared")
-        .nodes[1],
-    ).toEqual(configured.nodes[1]);
   },
 );
 
@@ -242,53 +232,25 @@ it("clears native state on API selections and does not guess a native ID from an
       graph({ profileId: "api", model: "api-model", cliReasoning: "max" }),
       base,
       models,
-      "handoff",
     ).nodes[1],
   ).not.toHaveProperty("cliReasoning");
 });
 
-it("keeps node inheritance implicit, persists explicit Follow CLI and ignores shared node overrides", () => {
+it("keeps node inheritance implicit, persists explicit Follow CLI", () => {
   expect(
-    normalizeWorkflowNodeSelections(graph(), base, models, "handoff").nodes[1],
+    normalizeWorkflowNodeSelections(graph(), base, models).nodes[1],
   ).not.toHaveProperty("cliReasoning");
   expect(
-    normalizeWorkflowNodeSelections(
-      graph({ cliReasoning: "" }),
-      base,
-      models,
-      "handoff",
-    ).nodes[1]?.cliReasoning,
+    normalizeWorkflowNodeSelections(graph({ cliReasoning: "" }), base, models)
+      .nodes[1]?.cliReasoning,
   ).toBe("");
   expect(
     normalizeWorkflowNodeSelections(
       graph({ reasoningEffort: "max" }),
       base,
       models,
-      "handoff",
     ).nodes[1],
   ).not.toHaveProperty("cliReasoning");
-  expect(
-    resolveWorkflowNodeSelection(
-      base,
-      { profileId: "api", model: "api-model", cliReasoning: "max" },
-      models,
-      "shared",
-    ),
-  ).toEqual(base);
-  const inactive = graph({
-    profileId: "cli",
-    model: "A",
-    cliReasoning: "custom native id",
-  });
-  const apiBase: ModelSelection = {
-    profileId: "api",
-    model: "api-model",
-    reasoningEffort: "high",
-  };
-  expect(
-    normalizeWorkflowNodeSelections(inactive, apiBase, models, "shared")
-      .nodes[1]?.cliReasoning,
-  ).toBe("custom native id");
 });
 
 it("normalizes global selections before target validation and preserves global/node native choices across reopening", async () => {
@@ -398,7 +360,6 @@ it.each(["default", "max", "custom native id", ""])(
       parentSessionId: "",
       graph: graph({ cliReasoning: id }),
       selection: base,
-      contextMode: "handoff",
       status: "draft",
       nodes: { manual: { status: "pending" }, work: { status: "pending" } },
       createdAt: "now",

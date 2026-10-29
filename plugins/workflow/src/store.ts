@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ModelSelection, ScheduledRunTarget } from "@anypal/contracts";
-import type { WorkflowContextMode, WorkflowGraph } from "./graph";
+import type { WorkflowGraph } from "./graph";
 
 export type NodeStatus =
   | "pending"
@@ -41,7 +41,6 @@ export interface FlowRecord {
   toolCallId?: string;
   taskId?: string;
   graph: WorkflowGraph;
-  contextMode: WorkflowContextMode;
   selection: ModelSelection;
   status: "draft" | "running" | "completed" | "failed" | "cancelled";
   nodes: Record<string, NodeState>;
@@ -55,7 +54,6 @@ export interface WorkflowDefinition {
   workspacePath?: string;
   title: string;
   graph: WorkflowGraph;
-  contextMode: WorkflowContextMode;
   selection: ModelSelection;
   lastFlowId?: string;
   lastRunAt?: string;

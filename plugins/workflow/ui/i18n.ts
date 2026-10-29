@@ -24,11 +24,6 @@ export function workflowEffort(effort: string, locale: string): string {
 export function workflowError(cause: unknown, locale: string): string {
   const t = workflowText(locale);
   const detail = String(cause);
-  if (/shared.*same agent|共享.*智能体/i.test(detail))
-    return t(
-      "Shared conversations need the same agent for every task. Choose one shared agent, or switch to predecessor results or independent conversations.",
-      "共享会话中的所有任务需使用同一智能体，请选择共享智能体，或改为交接前置结果、独立会话。",
-    );
   if (/executor|智能体|role|provider.*unavailable/i.test(detail))
     return t(
       "The selected agent is unavailable. Enable its plugin or choose another agent.",

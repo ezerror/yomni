@@ -94,7 +94,6 @@ export default function WorkflowTool({
             executors={snapshot?.executors}
             locale={locale}
             selection={flow.selection}
-            contextMode={flow.contextMode}
             states={flow.nodes}
             editable={flow.status === "draft"}
             onChange={(next) => {

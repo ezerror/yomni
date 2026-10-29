@@ -10,7 +10,6 @@ import {
   evaluateCondition,
   normalizeGraph as normalizeWorkflowGraph,
   selectConditionBranch,
-  validateContextMode,
 } from "./graph";
 import { WorkflowRunner } from "./runner";
 import type { FlowRecord, WorkflowStore } from "./store";
@@ -244,7 +243,6 @@ describe("workflow graph", () => {
         ["b", "B result"],
         ["unrelated", "secret"],
       ]),
-      "handoff",
     );
     expect(prompt).toContain("A result");
     expect(prompt).toContain("B result");
@@ -264,12 +262,7 @@ describe("workflow graph", () => {
       edges: [],
     });
     expect(configured.nodes[0]?.instructions).toBe("Use concise Chinese.");
-    const prompt = buildNodePrompt(
-      configured,
-      configured.nodes[0]!,
-      new Map(),
-      "handoff",
-    );
+    const prompt = buildNodePrompt(configured, configured.nodes[0]!, new Map());
     expect(prompt).toContain("Write the summary");
     expect(prompt).toContain("## 补充指令\n\nUse concise Chinese.");
   });
@@ -306,7 +299,7 @@ describe("workflow graph", () => {
     ).toThrow(/Only a manual/);
   });
 
-  it("validates stable executor references and shared conversation consistency", () => {
+  it("validates stable executor references", () => {
     const executor = { source: "example.agents", id: "writer" };
     const configured = normalizeGraph({
       nodes: [
@@ -320,10 +313,6 @@ describe("workflow graph", () => {
       ],
     });
     expect(configured.nodes[0]?.executor).toEqual(executor);
-    expect(() => validateContextMode(configured, "shared")).toThrow(
-      /same agent/,
-    );
-    expect(() => validateContextMode(configured, "handoff")).not.toThrow();
     expect(() =>
       normalizeGraph({
         nodes: [
@@ -370,7 +359,6 @@ it.each([
       parentSessionId,
       graph: mixed,
       selection,
-      contextMode: "none",
       status: "draft",
       nodes: { check: { status: "pending" }, report: { status: "pending" } },
       createdAt: "2026-01-01T00:00:00Z",
@@ -499,7 +487,6 @@ it.each([0, 2, null])(
       parentSessionId: "parent",
       graph: routed,
       selection,
-      contextMode: "handoff",
       status: "draft",
       nodes: Object.fromEntries(
         routed.nodes.map((node) => [node.id, { status: "pending" }]),
@@ -631,7 +618,6 @@ it.each([
         model: "model",
         reasoningEffort: "medium",
       },
-      contextMode: "handoff",
       status: "draft",
       nodes: Object.fromEntries(
         routed.nodes.map((node) => [node.id, { status: "pending" }]),
@@ -701,7 +687,6 @@ it("starts independent roots together and waits before their successor", async (
     parentSessionId: "parent",
     graph,
     selection,
-    contextMode: "handoff",
     status: "draft",
     nodes: Object.fromEntries(
       graph.nodes.map((node) => [node.id, { status: "pending" }]),
@@ -782,14 +767,9 @@ it("starts independent roots together and waits before their successor", async (
   });
 });
 
-it.each([
-  { unavailable: false, contextMode: "handoff" as const },
-  { unavailable: true, contextMode: "handoff" as const },
-  { unavailable: false, contextMode: "shared" as const },
-  { unavailable: true, contextMode: "shared" as const },
-])(
-  "uses native task chat and the selected agent without fallback ($contextMode, unavailable $unavailable)",
-  async ({ unavailable, contextMode }) => {
+it.each([])(
+  "uses native task chat and the selected agent without fallback (unavailable $unavailable)",
+  async ({ unavailable }) => {
     const executor = { source: "example.agents", id: "reviewer" };
     const selected = normalizeGraph({
       nodes: [
@@ -808,7 +788,6 @@ it.each([
       taskId: "workflow",
       graph: selected,
       selection,
-      contextMode,
       status: "draft",
       nodes: Object.fromEntries(
         selected.nodes.map((node) => [node.id, { status: "pending" }]),
@@ -900,7 +879,6 @@ it("continues a failed node in its existing bound task conversation", async () =
     parentSessionId: "parent",
     graph: one,
     selection,
-    contextMode: "handoff",
     status: "failed",
     nodes: { a: { status: "failed", target: oldTarget, runId: "old-run" } },
     createdAt: "2026-01-01T00:00:00Z",

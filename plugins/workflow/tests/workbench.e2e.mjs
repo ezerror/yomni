@@ -254,13 +254,13 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const artifacts = join(root, "artifacts");
 await mkdir(artifacts, { recursive: true });
-let browser;
+let browser, page;
 try {
   browser = await chromium.launch({
     headless: true,
     ...(process.platform === "win32" ? { channel: "msedge" } : {}),
   });
-  const page = await browser.newPage({
+  page = await browser.newPage({
     viewport: { width: 1180, height: 820 },
     timezoneId: "Asia/Shanghai",
     reducedMotion: "reduce",
@@ -314,13 +314,49 @@ try {
     page.getByRole("heading", { name: "Workflows", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  await expect(page.getByLabel("Workflow name", { exact: true })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Create", exact: true }),
+  ).toBeDisabled();
+  await capture("workflow-name-dialog-light");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  await page
+    .getByLabel("Workflow name", { exact: true })
+    .fill("Project review draft");
+  await expect(page.locator(".react-flow__node")).toHaveCount(0);
+  await page.getByLabel("Workflow name", { exact: true }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Project review draft", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Rename workflow", exact: true })
+    .click();
   await page
     .getByLabel("Workflow name", { exact: true })
     .fill("Project review");
+  await page.getByLabel("Workflow name", { exact: true }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Project review", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Workflow context", exact: true }),
+  ).toHaveCount(0);
+  const canvasBounds = await page.locator(".pal-wf-viewport").boundingBox();
+  assert(
+    canvasBounds.height >= 760 && canvasBounds.width >= 1170,
+    "The editor fills the available workbench",
+  );
+  await capture("workflow-canvas-full-light");
   await expect(
     page.locator('.react-flow__node[data-id="manual-trigger"]'),
   ).toBeVisible();
   await page.locator('.react-flow__node[data-id="manual-trigger"]').click();
+  await expect(
+    page.getByRole("combobox", { name: "Workflow model", exact: true }),
+  ).toBeVisible();
+  await capture("workflow-trigger-defaults-light");
   await expect(
     page.getByRole("button", { name: "Delete node", exact: true }),
   ).toHaveCount(0);
@@ -419,7 +455,7 @@ try {
     .poll(async () => (await snapshot()).view.data.flows[0]?.status)
     .toBe("completed");
   await expect(
-    page.locator(".pal-wf-detail-toolbar .pal-wf-run-status"),
+    page.locator(".mu-management-header-actions .pal-wf-run-status"),
   ).toHaveText("Completed");
   assert.deepEqual(
     dispatched[0].executor,
@@ -434,6 +470,18 @@ try {
     .click();
   assert(opened);
   await capture("workflow-run-dark");
+  await page
+    .getByRole("button", { name: "Back to workflow", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Run history", exact: true }).click();
+  const history = page.getByRole("dialog", {
+    name: "Run history",
+    exact: true,
+  });
+  await expect(history.locator(".pal-wf-run-row")).toHaveCount(1);
+  await capture("workflow-history-dialog-dark");
+  await history.locator(".pal-wf-run-row").click();
+  await expect(page.locator(".pal-wf-run-detail")).toBeVisible();
   await page
     .getByRole("button", { name: "Back to workflow", exact: true })
     .click();
@@ -497,11 +545,21 @@ try {
   await page
     .getByLabel("Workflow name", { exact: true })
     .fill("Native reasoning");
+  await expect(page.locator(".react-flow__node")).toHaveCount(0);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.locator('.react-flow__node[data-id="task-1"]').click();
   await page
     .getByRole("textbox", { name: "Prompt", exact: true })
     .fill("Exercise native reasoning");
   const choose = async (label, option) => {
+    if (
+      !(await page.getByRole("combobox", { name: label, exact: true }).count())
+    )
+      await page
+        .locator(
+          `.react-flow__node[data-id="${label.startsWith("Workflow") ? "manual-trigger" : "task-1"}"]`,
+        )
+        .click();
     await page.getByRole("combobox", { name: label, exact: true }).click();
     await page.getByRole("option", { name: option, exact: true }).click();
   };
@@ -529,7 +587,7 @@ try {
       .click();
     await expect.poll(() => dispatched.length).toBe(before + 1);
     await expect(
-      page.locator(".pal-wf-detail-toolbar .pal-wf-run-status"),
+      page.locator(".mu-management-header-actions .pal-wf-run-status"),
     ).toHaveText("Completed");
     assert.equal(dispatched.at(-1).selection.cliReasoning, expected);
     await page
@@ -667,6 +725,29 @@ try {
   console.log(
     `workflow workbench browser acceptance passed; screenshots: ${artifacts}`,
   );
+} catch (error) {
+  console.error(
+    await page?.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          ".pal-wf,.pal-wf-viewport,.react-flow__node",
+        ),
+      ].map((element) => ({
+        className: element.className,
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+        visibility: getComputedStyle(element).visibility,
+        transform: getComputedStyle(element).transform,
+      })),
+    ),
+  );
+  await page
+    ?.screenshot({
+      path: join(artifacts, "workflow-failure.png"),
+      animations: "disabled",
+    })
+    .catch(() => {});
+  throw error;
 } finally {
   await browser?.close();
   controller.abort();

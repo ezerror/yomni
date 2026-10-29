@@ -14,6 +14,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   applyNodeChanges,
+  useNodesInitialized,
   useReactFlow,
   type Connection,
   type Edge,
@@ -66,6 +67,7 @@ import {
   type WorkflowModelOption,
 } from "../src/model-selection";
 export type { WorkflowModelOption } from "../src/model-selection";
+import { WorkflowModelDefaults } from "./model-defaults";
 import { ConditionSettings } from "./condition-settings";
 import {
   workflowEffort,
@@ -87,7 +89,8 @@ type Props = {
   models?: readonly WorkflowModelOption[];
   executors?: ConversationExecutorCatalog;
   selection?: ModelSelection;
-  contextMode?: "handoff" | "none" | "shared";
+  onSelectionChange?(selection: ModelSelection): void;
+  fill?: boolean;
   locale?: string;
   states?: Record<string, NodeState>;
   editable: boolean;
@@ -104,6 +107,7 @@ type CardData = {
   editable: boolean;
   generating?: boolean;
   modelLabel: string;
+  reasoningLabel: string;
   providerLabel: string;
   executorLabel?: string;
   locale: string;
@@ -286,17 +290,27 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
           isConnectable={data.editable}
         />
       )}
-      {(kind === "agent" || duration !== undefined || tokens !== undefined) && (
+      {(kind === "agent" ||
+        kind === "trigger" ||
+        duration !== undefined ||
+        tokens !== undefined) && (
         <div className="pal-wf-node-footer">
-          {kind === "agent" && (
-            <span className="pal-wf-node-model">
-              <ModelBrandIcon model={data.modelLabel} size={12} />
-              {data.item.executor
-                ? t("Agent model", "智能体模型")
-                : data.modelLabel}
-            </span>
+          {(kind === "agent" || kind === "trigger") && (
+            <Tooltip
+              content={`${data.item.executor ? `${t("Fallback model", "后备模型")}: ` : ""}${data.providerLabel} · ${data.modelLabel}${data.reasoningLabel ? ` · ${data.reasoningLabel}` : ""}`}
+            >
+              <span className="pal-wf-node-model">
+                <ModelBrandIcon model={data.modelLabel} size={12} />
+                {data.item.executor
+                  ? t("Agent model", "智能体模型")
+                  : data.modelLabel}
+              </span>
+            </Tooltip>
           )}
           <span className="pal-wf-node-stats">
+            {!data.item.executor && data.reasoningLabel && (
+              <span>{data.reasoningLabel}</span>
+            )}
             {tokens !== undefined && (
               <span>
                 {state?.usage?.source === "estimate" ? "≈" : ""}
@@ -322,12 +336,13 @@ function CanvasContent({
   models = noModels,
   executors,
   selection,
-  contextMode = "handoff",
   locale: localeProp,
   states,
   editable,
   generating,
   viewportHeight,
+  onSelectionChange,
+  fill,
   onChange,
   onOpenConversation,
   onOpenSidebar,
@@ -340,10 +355,10 @@ function CanvasContent({
   const [message, setMessage] = useState("");
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState("");
-  const [nodes, setNodes] = useState<CardNode[]>([]);
   const editorRef = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const { fitView, zoomIn, zoomOut, screenToFlowPosition } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const catalog: {
     kind: Exclude<NodeKind, "trigger">;
     title: string;
@@ -381,51 +396,70 @@ function CanvasContent({
   };
   const graphNodes = useMemo<CardNode[]>(
     () =>
-      graph.nodes.map((item) => ({
-        id: item.id,
-        type: "task",
-        position: item.position,
-        data: {
-          item,
-          state: states?.[item.id],
-          editable,
-          generating,
-          locale,
-          modelLabel:
-            (contextMode === "shared"
-              ? selection?.model
-              : item.model || selection?.model) ||
-            t("Workflow model", "工作流模型"),
-          providerLabel:
-            models.find(
-              (profile) =>
-                profile.profileId ===
-                (contextMode === "shared"
-                  ? selection?.profileId
-                  : item.profileId || selection?.profileId),
-            )?.name || t("Agent", "智能体"),
-          executorLabel: item.executor
-            ? (executors?.items.find(
-                (entry) =>
-                  executorKey(entry.reference) === executorKey(item.executor),
-              )?.name ?? t("Agent unavailable", "智能体不可用"))
-            : undefined,
-          onConfigure: () => {
-            setSelectedNode(item.id);
-            setSelectedEdge(null);
+      graph.nodes.map((item) => {
+        let resolved = selection;
+        if (selection && (!item.kind || item.kind === "agent")) {
+          try {
+            resolved = resolveWorkflowNodeSelection(selection, item, models);
+          } catch {
+            resolved = undefined;
+          }
+        }
+        const profile = models.find(
+          (option) => option.profileId === resolved?.profileId,
+        );
+        const reasoningLabel = !resolved
+          ? t("Unavailable", "不可用")
+          : profile?.cliReasoningOptions !== undefined
+            ? workflowNativeLabel(
+                resolved.cliReasoning,
+                profile.cliReasoningOptions[resolved.model] ?? [],
+                locale,
+              )
+            : workflowEffort(resolved.reasoningEffort, locale);
+        return {
+          id: item.id,
+          type: "task",
+          position: item.position,
+          data: {
+            item,
+            state: states?.[item.id],
+            editable,
+            generating,
+            locale,
+            reasoningLabel,
+            modelLabel:
+              resolved?.model ||
+              item.model ||
+              selection?.model ||
+              t("Workflow model", "工作流模型"),
+            providerLabel:
+              models.find(
+                (profile) =>
+                  profile.profileId ===
+                  (item.profileId || selection?.profileId),
+              )?.name || t("Agent", "智能体"),
+            executorLabel: item.executor
+              ? (executors?.items.find(
+                  (entry) =>
+                    executorKey(entry.reference) === executorKey(item.executor),
+                )?.name ?? t("Agent unavailable", "智能体不可用"))
+              : undefined,
+            onConfigure: () => {
+              setSelectedNode(item.id);
+              setSelectedEdge(null);
+            },
+            onDelete: () => removeNode(item.id),
           },
-          onDelete: () => removeNode(item.id),
-        },
-        draggable: editable,
-        selected: selectedNode === item.id,
-      })),
+          draggable: editable,
+          selected: selectedNode === item.id,
+        };
+      }),
     [
       graph,
       models,
       executors,
-      selection?.model,
-      selection?.profileId,
-      contextMode,
+      selection,
       states,
       editable,
       generating,
@@ -434,6 +468,7 @@ function CanvasContent({
       onChange,
     ],
   );
+  const [nodes, setNodes] = useState<CardNode[]>(graphNodes);
   useEffect(() => setNodes(graphNodes), [graphNodes]);
   useEffect(() => {
     if (
@@ -463,16 +498,9 @@ function CanvasContent({
     (item) => edgeId(item.source, item.target, item.when) === selectedEdge,
   );
   const selectedProfile = models.find(
-    (item) =>
-      item.profileId ===
-      (contextMode === "shared"
-        ? selection?.profileId
-        : node?.profileId || selection?.profileId),
+    (item) => item.profileId === (node?.profileId || selection?.profileId),
   );
-  const selectedModel =
-    contextMode === "shared"
-      ? selection?.model
-      : node?.model || selection?.model;
+  const selectedModel = node?.model || selection?.model;
   const selectedEfforts = selectedModel
     ? (selectedProfile?.efforts?.[selectedModel] ?? [])
     : [];
@@ -484,17 +512,11 @@ function CanvasContent({
   let inheritedSelection: ModelSelection | undefined;
   if (node && selection && (!node.kind || node.kind === "agent")) {
     try {
-      resolvedSelection = resolveWorkflowNodeSelection(
-        selection,
-        node,
-        models,
-        contextMode,
-      );
+      resolvedSelection = resolveWorkflowNodeSelection(selection, node, models);
       inheritedSelection = resolveWorkflowNodeSelection(
         selection,
         { ...node, reasoningEffort: undefined, cliReasoning: undefined },
         models,
-        contextMode,
       );
     } catch {
       /* Unavailable model choices remain visible for correction. */
@@ -523,12 +545,7 @@ function CanvasContent({
     }
     if (selection) {
       try {
-        const resolved = resolveWorkflowNodeSelection(
-          selection,
-          next,
-          models,
-          contextMode,
-        );
+        const resolved = resolveWorkflowNodeSelection(selection, next, models);
         const profile = models.find(
           (item) => item.profileId === resolved.profileId,
         );
@@ -552,15 +569,12 @@ function CanvasContent({
     onChange?.({
       ...graph,
       nodes: graph.nodes.map((item) =>
-        item.id === node.id ||
-        (contextMode === "shared" && (!item.kind || item.kind === "agent"))
-          ? { ...item, executor: reference }
-          : item,
+        item.id === node.id ? { ...item, executor: reference } : item,
       ),
     });
   };
   useEffect(() => {
-    if (!viewportRef.current) return;
+    if (!viewportRef.current || !nodesInitialized) return;
     let frame = 0;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -581,7 +595,7 @@ function CanvasContent({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [fitView, viewportHeight]);
+  }, [fitView, viewportHeight, nodesInitialized]);
   const onNodesChange: OnNodesChange<CardNode> = useCallback(
     (changes) =>
       setNodes((current) =>
@@ -696,11 +710,6 @@ function CanvasContent({
       return;
     }
     const id = `node-${crypto.randomUUID()}`;
-    const sharedExecutor =
-      contextMode === "shared"
-        ? graph.nodes.find((item) => !item.kind || item.kind === "agent")
-            ?.executor
-        : undefined;
     onChange?.({
       ...graph,
       nodes: [
@@ -711,9 +720,6 @@ function CanvasContent({
           kind,
           prompt: "",
           description: "",
-          ...(kind === "agent" && sharedExecutor
-            ? { executor: sharedExecutor }
-            : {}),
           ...(kind === "script"
             ? { script: { executable: "", args: [], timeoutMs: 300_000 } }
             : {}),
@@ -767,7 +773,7 @@ function CanvasContent({
   ];
   return (
     <div
-      className="pal-wf"
+      className={`pal-wf${fill ? " pal-wf-fill" : ""}`}
       role="group"
       aria-label={graph.title || t("Workflow canvas", "工作流画布")}
       onKeyDown={(event) => {
@@ -990,16 +996,26 @@ function CanvasContent({
                       onChange={(label) => updateNode(node.id, { label })}
                     />
                     {nodeKind === "trigger" ? (
-                      <Select
-                        label={t("Trigger", "触发方式")}
-                        value="manual"
-                        options={[
-                          {
-                            value: "manual",
-                            label: t("Manual execution", "手动执行"),
-                          },
-                        ]}
-                      />
+                      <>
+                        <Select
+                          label={t("Trigger", "触发方式")}
+                          value="manual"
+                          options={[
+                            {
+                              value: "manual",
+                              label: t("Manual execution", "手动执行"),
+                            },
+                          ]}
+                        />
+                        {selection && onSelectionChange && (
+                          <WorkflowModelDefaults
+                            selection={selection}
+                            models={models}
+                            locale={locale}
+                            onChange={onSelectionChange}
+                          />
+                        )}
+                      </>
                     ) : nodeKind === "condition" ? (
                       <ConditionSettings
                         node={node}
@@ -1095,26 +1111,15 @@ function CanvasContent({
                     ) : (
                       <>
                         <Tooltip
-                          content={
-                            contextMode === "shared"
-                              ? t(
-                                  "All agent tasks in a shared conversation use this agent. Its configured model takes precedence.",
-                                  "共享会话中的所有 Agent 任务使用同一智能体，其配置的模型优先生效。",
-                                )
-                              : t(
-                                  "The selected agent's configured model takes precedence over the fallback model.",
-                                  "所选智能体配置的模型优先于后备模型。",
-                                )
-                          }
+                          content={t(
+                            "The selected agent's configured model takes precedence over the fallback model.",
+                            "所选智能体配置的模型优先于后备模型。",
+                          )}
                         >
                           <div>
                             <Combobox
                               size="small"
-                              label={
-                                contextMode === "shared"
-                                  ? t("Shared agent", "共享智能体")
-                                  : t("Agent", "智能体")
-                              }
+                              label={t("Agent", "智能体")}
                               value={executorValue}
                               options={executorOptions}
                               filter={(option, query) =>
@@ -1153,9 +1158,7 @@ function CanvasContent({
                               "节点模型配置",
                             )}
                             value={node.profileId || "inherit"}
-                            disabled={
-                              !models.length || contextMode === "shared"
-                            }
+                            disabled={!models.length}
                             onValueChange={(value) => {
                               const profileId =
                                 value === "inherit" ? undefined : value;
@@ -1212,9 +1215,7 @@ function CanvasContent({
                           <Select
                             label={t("Node model", "节点模型")}
                             value={node.model || "inherit"}
-                            disabled={
-                              !selectedProfile || contextMode === "shared"
-                            }
+                            disabled={!selectedProfile}
                             onValueChange={(value) =>
                               updateNodeModel({
                                 model: value === "inherit" ? undefined : value,
@@ -1253,14 +1254,12 @@ function CanvasContent({
                             <Select
                               label={t("Node reasoning effort", "节点思考等级")}
                               value={
-                                contextMode === "shared" ||
                                 node.cliReasoning === undefined
                                   ? "inherit"
                                   : workflowNativeValue(
                                       resolvedSelection?.cliReasoning,
                                     )
                               }
-                              disabled={contextMode === "shared"}
                               options={[
                                 {
                                   value: "inherit",
@@ -1299,16 +1298,12 @@ function CanvasContent({
                             <Select
                               label={t("Node reasoning effort", "节点思考等级")}
                               value={
-                                contextMode === "shared" ||
                                 node.reasoningEffort === undefined
                                   ? "inherit"
                                   : (resolvedSelection?.reasoningEffort ??
                                     node.reasoningEffort)
                               }
-                              disabled={
-                                contextMode === "shared" ||
-                                !selectedEfforts.length
-                              }
+                              disabled={!selectedEfforts.length}
                               options={[
                                 {
                                   value: "inherit",

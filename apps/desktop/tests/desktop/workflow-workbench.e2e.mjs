@@ -278,9 +278,21 @@ try {
   await page
     .getByLabel("Workflow name", { exact: true })
     .fill("Selected reviewer workflow");
+  await expect(page.locator(".react-flow__node")).toHaveCount(0);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.locator('.react-flow__node[data-id="manual-trigger"]'),
   ).toBeVisible();
+  const workbenchBounds = await page.locator(".pal-wf-workbench").boundingBox();
+  const canvasBounds = await page.locator(".pal-wf-fill").boundingBox();
+  assert(
+    Math.abs(canvasBounds.width - workbenchBounds.width) < 4,
+    "Canvas must fill the desktop workbench width",
+  );
+  assert(
+    canvasBounds.height >= workbenchBounds.height - 60,
+    "Only the compact toolbar may take space above the canvas",
+  );
   await page.locator('.react-flow__node[data-id="manual-trigger"]').click();
   await expect(page.getByLabel("Trigger", { exact: true })).toContainText(
     "Manual execution",
@@ -487,7 +499,17 @@ try {
   await page.getByRole("button", { name: "New workflow", exact: true }).click();
   const cliWorkflowName = "Native CLI reasoning workflow";
   await page.getByLabel("Workflow name", { exact: true }).fill(cliWorkflowName);
+  await expect(page.locator(".react-flow__node")).toHaveCount(0);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const choose = async (label, name) => {
+    if (
+      !(await page.getByRole("combobox", { name: label, exact: true }).count())
+    )
+      await page
+        .locator(
+          `.react-flow__node[data-id="${label.startsWith("Workflow") ? "manual-trigger" : "task-1"}"]`,
+        )
+        .click();
     await page.getByRole("combobox", { name: label, exact: true }).click();
     await page
       .getByRole("option", { name, exact: typeof name === "string" })

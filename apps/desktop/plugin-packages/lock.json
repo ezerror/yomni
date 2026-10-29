@@ -434,11 +434,11 @@
       }
     },
     {
-      "sha256": "c32b737363d1bd6de47f1f247e1cdc46e7fe01030db14dcccc4fda00c2706dc4",
-      "generation": "a774830ef8f46040caa750bf5bc8a41e4c79391b106502d5fd2300abe489b2b1",
+      "sha256": "03062134da93ee7c68f7cc10fed3766d84406d42456885c243072e8ddd1e975a",
+      "generation": "cf26bae3c7df5b37c4b3f1a57ca9efe87a8053c1338ed1ee896c839491a1a72b",
       "id": "pal.workflow",
       "version": "0.1.0",
-      "package": "pal.workflow-0.1.0-win32-x64-136-a774830ef8f4.pal.tgz",
+      "package": "pal.workflow-0.1.0-win32-x64-136-cf26bae3c7df.pal.tgz",
       "packageName": "@anypal/plugin-workflow",
       "platform": "win32",
       "arch": "x64",
@@ -447,7 +447,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workflow",
-        "commit": "733b683a03ddaee427b04b7d1f35d76461c7be41",
+        "commit": "a47cc228c8e25a3bf3b11e245f87ecf26df55589",
         "dirty": true
       }
     },

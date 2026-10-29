@@ -118,24 +118,13 @@ it("rejects unavailable profiles, models and empty effort sets without replacing
   ).toThrow(/options.*unavailable/);
 });
 
-it("ignores per-node model and effort overrides in shared conversations", () => {
-  expect(
-    resolveWorkflowNodeSelection(
-      base,
-      { model: "only-none", reasoningEffort: "none" },
-      models,
-      "shared",
-    ),
-  ).toEqual(base);
-});
-
 it.each(["none", "default", "max"] as const)(
   "preserves %s through graph validation, saves and the tool schema",
   (effort) => {
     const configured = graph(`only-${effort}`, effort);
     expect(
-      normalizeWorkflowNodeSelections(configured, base, models, "handoff")
-        .nodes[1]?.reasoningEffort,
+      normalizeWorkflowNodeSelections(configured, base, models).nodes[1]
+        ?.reasoningEffort,
     ).toBe(effort);
     expect(
       manifest.tools[0]!.inputSchema.properties.nodes!.items.properties
@@ -147,13 +136,13 @@ it.each(["none", "default", "max"] as const)(
 it("repairs explicit incompatible values on save while keeping inherited settings implicit", () => {
   const configured = graph("only-none", "high");
   expect(
-    normalizeWorkflowNodeSelections(configured, base, models, "handoff")
-      .nodes[1]?.reasoningEffort,
+    normalizeWorkflowNodeSelections(configured, base, models).nodes[1]
+      ?.reasoningEffort,
   ).toBe("none");
   expect(configured.nodes[1]?.reasoningEffort).toBe("high");
   expect(
-    normalizeWorkflowNodeSelections(graph("only-none"), base, models, "handoff")
-      .nodes[1]?.reasoningEffort,
+    normalizeWorkflowNodeSelections(graph("only-none"), base, models).nodes[1]
+      ?.reasoningEffort,
   ).toBeUndefined();
 });
 
@@ -171,7 +160,6 @@ it.each(["none", "default", "max"] as const)(
       taskId: "definition",
       graph: graph(`only-${effort}`, undefined, executor),
       selection: base,
-      contextMode: "handoff",
       status: "draft",
       nodes: { manual: { status: "pending" }, work: { status: "pending" } },
       createdAt: "2026-01-01T00:00:00Z",

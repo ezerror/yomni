@@ -10,7 +10,6 @@ import {
   selectConditionBranch,
   handoffFrom,
   topologicalOrder,
-  validateContextMode,
   type WorkflowNode,
 } from "./graph";
 import type { FlowRecord, NodeState } from "./store";
@@ -121,7 +120,6 @@ export class WorkflowRunner {
     if (!flow || !runs?.prepare || !runs.start || !runs.snapshot)
       throw new Error("工作流运行服务暂不可用，请检查插件权限。");
     if (flow.status === "completed") return this.outcome(flow);
-    validateContextMode(flow.graph, flow.contextMode);
     const order = topologicalOrder(flow.graph);
     const byId = new Map(flow.graph.nodes.map((node) => [node.id, node]));
     let firstFailure: { id: string; error: string } | undefined;
@@ -150,15 +148,12 @@ export class WorkflowRunner {
               "Workflow model options are unavailable. Re-enable the plugin and try again.",
             ),
           ));
-    const sharedOrder = flow.contextMode === "shared" ? order : [];
     const runNode = (node: WorkflowNode): Promise<void> => {
       const task = (async () => {
         const predecessors = flow.graph.edges.filter(
           (edge) => edge.target === node.id,
         );
-        const sharedIndex = sharedOrder.indexOf(node.id);
         const dependencies = new Set(predecessors.map((edge) => edge.source));
-        if (sharedIndex > 0) dependencies.add(sharedOrder[sharedIndex - 1]!);
         await Promise.all([...dependencies].map((id) => tasks.get(id)));
         if (
           signal.aborted ||
@@ -302,12 +297,7 @@ export class WorkflowRunner {
       await this.executeScript(flow, node, state, signal);
       return;
     }
-    const basePrompt = buildNodePrompt(
-      flow.graph,
-      node,
-      outputs,
-      flow.contextMode,
-    );
+    const basePrompt = buildNodePrompt(flow.graph, node, outputs);
     const guidance = resumePrompt?.trim();
     const prompt = guidance
       ? `${basePrompt}\n\n## 用户续跑说明\n\n${guidance}`
@@ -347,49 +337,11 @@ export class WorkflowRunner {
         signal,
         node.executor ? { executor: node.executor } : undefined,
       );
-    } else if (flow.contextMode === "shared") {
-      const existing = Object.values(flow.nodes).find(
-        (item) => item.target,
-      )?.target;
-      target =
-        existing ??
-        (await runs.prepare!(
-          {
-            projectId: flow.projectId,
-            sessionId: "",
-            selection: resolveWorkflowNodeSelection(
-              flow.selection,
-              node,
-              await models(),
-              "shared",
-            ),
-          },
-          flow.graph.title || "工作流",
-          true,
-          {
-            taskId: flow.taskId ?? flow.id,
-            workbenchId: "pal.workflow.workbench",
-            conversationMode: "native",
-            presentation: {
-              label: "Workflow node",
-              locales: { "zh-CN": { title: "工作流节点" } },
-              icon: "workflow",
-              panel: { id: "pal.workflow.canvas", resource: flow.id },
-            },
-          },
-        ));
-      started = await runs.start(
-        target,
-        taskPrompt,
-        signal,
-        node.executor ? { executor: node.executor } : undefined,
-      );
     } else {
       const selection = resolveWorkflowNodeSelection(
         flow.selection,
         node,
         await models(),
-        flow.contextMode,
       );
       target = await runs.prepare!(
         { projectId: flow.projectId, sessionId: "", selection },

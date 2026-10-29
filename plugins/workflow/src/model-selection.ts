@@ -1,5 +1,5 @@
 import type { ModelSelection, PluginSchedulingApi } from "@anypal/contracts";
-import type { WorkflowContextMode, WorkflowGraph, WorkflowNode } from "./graph";
+import type { WorkflowGraph, WorkflowNode } from "./graph";
 
 export type WorkflowModelOption = Awaited<
   ReturnType<NonNullable<PluginSchedulingApi["options"]>>
@@ -13,17 +13,13 @@ export function resolveWorkflowNodeSelection(
     "profileId" | "model" | "reasoningEffort" | "cliReasoning"
   >,
   models: readonly WorkflowModelOption[],
-  contextMode: WorkflowContextMode = "handoff",
 ): ModelSelection {
-  const overrides = contextMode === "shared" ? {} : node;
   const { cliReasoning: inheritedCliReasoning, ...apiBase } = base;
   const selection = {
     ...apiBase,
-    ...(overrides.profileId ? { profileId: overrides.profileId } : {}),
-    ...(overrides.model ? { model: overrides.model } : {}),
-    ...(overrides.reasoningEffort
-      ? { reasoningEffort: overrides.reasoningEffort }
-      : {}),
+    ...(node.profileId ? { profileId: node.profileId } : {}),
+    ...(node.model ? { model: node.model } : {}),
+    ...(node.reasoningEffort ? { reasoningEffort: node.reasoningEffort } : {}),
   };
   const profile = models.find((item) => item.profileId === selection.profileId);
   if (!profile?.models.includes(selection.model))
@@ -48,8 +44,8 @@ export function resolveWorkflowNodeSelection(
   if (!cli) return resolved;
   const nativeOptions = profile.cliReasoningOptions?.[selection.model] ?? [];
   const candidate =
-    overrides.cliReasoning !== undefined
-      ? overrides.cliReasoning || undefined
+    node.cliReasoning !== undefined
+      ? node.cliReasoning || undefined
       : inheritedCliReasoning;
   return candidate !== undefined &&
     nativeOptions.some((option) => option.id === candidate)
@@ -62,19 +58,12 @@ export function normalizeWorkflowNodeSelections(
   graph: WorkflowGraph,
   base: ModelSelection,
   models: readonly WorkflowModelOption[],
-  contextMode: WorkflowContextMode,
 ): WorkflowGraph {
   return {
     ...graph,
     nodes: graph.nodes.map((node) => {
       if (node.kind && node.kind !== "agent") return node;
-      const selection = resolveWorkflowNodeSelection(
-        base,
-        node,
-        models,
-        contextMode,
-      );
-      if (contextMode === "shared") return node;
+      const selection = resolveWorkflowNodeSelection(base, node, models);
       const profile = models.find(
         (item) => item.profileId === selection.profileId,
       );

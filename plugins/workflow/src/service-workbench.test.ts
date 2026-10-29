@@ -91,7 +91,6 @@ async function fixture(legacy?: string) {
     title: "Review",
     graph: graph(prompt),
     selection,
-    contextMode: "handoff",
   });
   return { service, act, input, background, directory, signal };
 }

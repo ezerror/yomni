@@ -42,7 +42,7 @@ export function ManagementWorkspace({
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
-  variant?: "workbench" | "collection";
+  variant?: "workbench" | "collection" | "canvas";
 }) {
   if (variant === "collection")
     return (
@@ -61,7 +61,13 @@ export function ManagementWorkspace({
       </div>
     );
   return (
-    <div className={cx("mu-management-workspace", className)}>
+    <div
+      className={cx(
+        "mu-management-workspace",
+        variant === "canvas" && "mu-management-canvas",
+        className,
+      )}
+    >
       <ManagementHeader
         title={title}
         navigation={navigation}

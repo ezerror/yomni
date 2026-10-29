@@ -99,7 +99,6 @@ export default function WorkflowCanvasHost({
             executors={executors}
             locale={snapshot.locale}
             selection={flow.selection}
-            contextMode={flow.contextMode}
             states={flow.nodes}
             editable={canEdit === true && !busy}
             onChange={(next) => {
