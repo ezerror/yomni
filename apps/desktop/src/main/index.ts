@@ -1071,6 +1071,7 @@ app.whenReady().then(async () => {
   };
   registerSurfaces(surfaces);
   const runtimeWorkspace = async (projectId: string, sessionId: string) => {
+    await assistants.prepareWorkspace(sessionId);
     const workspace = await conversationWorkspace(
       projects,
       conversations,

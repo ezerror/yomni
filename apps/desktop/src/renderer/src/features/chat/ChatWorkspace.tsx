@@ -119,6 +119,7 @@ import {
 interface Props {
   readonly assistant?: AssistantSummary | undefined;
   readonly assistantActions?: React.ReactNode;
+  readonly assistantWelcomeActions?: React.ReactNode;
   readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
@@ -142,9 +143,9 @@ interface Props {
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
-  readonly projectSelector?: (
-    variant: "inline" | "composer",
-  ) => React.ReactNode;
+  readonly projectSelector?:
+    | ((variant: "inline" | "composer") => React.ReactNode)
+    | undefined;
   readonly sourceTarget?:
     | { sessionId: string; messageId: string; key: number }
     | undefined;
@@ -175,6 +176,7 @@ interface Props {
 export function ChatWorkspace({
   assistant,
   assistantActions,
+  assistantWelcomeActions,
   conversationPending = false,
   projectName,
   workbenchView,
@@ -2018,6 +2020,7 @@ export function ChatWorkspace({
     ],
   );
   const centered =
+    !assistant &&
     !activeConversationView &&
     !conversation?.messages.length &&
     !running &&
@@ -2228,7 +2231,7 @@ export function ChatWorkspace({
             setMaterialImporting(false);
           });
       }}
-      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${assistant ? " mu-assistant-chat" : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -2447,7 +2450,7 @@ export function ChatWorkspace({
                   : "Task conversation"}
               </ChatToolbarButton>
             )}
-            <PluginHeaderSlot />
+            {!assistant && <PluginHeaderSlot />}
             {stageDescriptor?.stage && (
               <ChatToolbarButton
                 className="stage-toggle"
@@ -2484,7 +2487,9 @@ export function ChatWorkspace({
                 </span>
               </ChatToolbarButton>
             )}
-            {!panels.layout.visible.right && <PanelLayoutControls />}
+            {!assistant && !panels.layout.visible.right && (
+              <PanelLayoutControls />
+            )}
           </>
         }
       />
@@ -2685,6 +2690,8 @@ export function ChatWorkspace({
                       !conversation?.executionBinding
                     }
                     projectSelector={projectSelector}
+                    actions={assistant ? assistantWelcomeActions : undefined}
+                    contributionsEnabled={!assistant}
                     disabled={conversationPending || pending || running}
                   />
                 )}
@@ -2771,7 +2778,7 @@ export function ChatWorkspace({
                     {t("conversation.error")}：{error || stream.error}
                   </p>
                 )}
-                {cumulative && !running && !scopedDetail && (
+                {!assistant && cumulative && !running && !scopedDetail && (
                   <RunStatistics metrics={cumulative} cumulative />
                 )}
               </ChatMessageList>
@@ -2877,7 +2884,7 @@ export function ChatWorkspace({
           }
         >
           <ChatComposerDock
-            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${!activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
+            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${!assistant && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
             ref={composerRef}
           >
             {immersive && (
@@ -2947,11 +2954,13 @@ export function ChatWorkspace({
                     !conversation?.executionBinding
                   }
                   projectSelector={projectSelector}
+                  actions={assistant ? assistantWelcomeActions : undefined}
+                  contributionsEnabled={!assistant}
                   disabled={conversationPending || pending || running}
                 />
               </>
             )}
-            {!workbenchView && !conversation && (
+            {!workbenchView && !conversation && projectSelector && (
               <div className="composer-project-bar">
                 <div className="composer-project-bar-project">
                   {projectSelector?.("composer")}
@@ -3249,6 +3258,7 @@ export function ChatWorkspace({
               )}
             {!activeComposerDraft && <PluginBeforeComposerSlot />}
             <ChatComposer
+              showMetrics={!assistant}
               autoFocus={
                 !conversation ||
                 (sourceTarget?.sessionId !== conversation.id &&

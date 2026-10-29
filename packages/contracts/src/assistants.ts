@@ -16,6 +16,8 @@ export interface AssistantSummary {
   readonly prompt: string;
   readonly executor: ConversationExecutorRef;
   readonly memoryEnabled: boolean;
+  /** Persistent directory owned by this assistant, shared by its chats and tasks. */
+  readonly workspacePath: string;
   readonly selection?: ModelSelection;
   readonly tools?: DelegateDefinition["tools"];
   readonly childAgents?: readonly ConversationExecutorRef[];

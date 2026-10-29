@@ -16,6 +16,7 @@ const Context = createContext({
   projectId: "",
   sessionId: "",
   descriptors: [] as readonly PluginUiDescriptor[],
+  uiReady: false,
   catalogError: "",
   refreshCatalog: () => {},
   tools: [] as readonly ToolDefinition[],
@@ -41,6 +42,7 @@ export function PluginUiProvider({
   openConversation: (id: string, messageId?: string) => Promise<boolean>;
   children: React.ReactNode;
 }): React.JSX.Element {
+  const scope = JSON.stringify([projectId, sessionId]);
   const [catalogSnapshot, setCatalogSnapshot] = useState<{
     projectId: string;
     items: readonly PluginUiDescriptor[];
@@ -53,7 +55,13 @@ export function PluginUiProvider({
   const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
     {},
   );
-  const scope = JSON.stringify([projectId, sessionId]);
+  const [uiStatus, setUiStatus] = useState({
+    scope,
+    ready: false,
+    error: "",
+  });
+  const uiReady = uiStatus.scope === scope && uiStatus.ready;
+  const catalogError = uiStatus.scope === scope ? uiStatus.error : "";
   const [toolSnapshot, setToolSnapshot] = useState<{
     scope: string;
     tools: readonly ToolDefinition[];
@@ -72,9 +80,11 @@ export function PluginUiProvider({
   sessionRef.current = sessionId;
   const previousProject = useRef(projectId);
   const [openId, open] = useState("");
-  const [catalogError, setCatalogError] = useState("");
   const refreshRef = useRef(() => {});
-  const refreshCatalog = useStableEvent(() => refreshRef.current());
+  const refreshCatalog = useStableEvent(() => {
+    setUiStatus({ scope, ready: false, error: "" });
+    refreshRef.current();
+  });
   useEffect(() => {
     const catalog = createCatalogRefresh({
       loadUi: () =>
@@ -103,7 +113,10 @@ export function PluginUiProvider({
         }
         return [...definitions.values()];
       },
-      ui: (items) => setCatalogSnapshot({ projectId, items }),
+      ui: (items) => {
+        setCatalogSnapshot({ projectId, items });
+        setUiStatus({ scope, ready: true, error: "" });
+      },
       tools: (snapshot) =>
         setToolSnapshot({
           scope,
@@ -113,11 +126,16 @@ export function PluginUiProvider({
         setToolSnapshot((previous) =>
           previous?.scope === scope ? previous : { scope, tools: [] },
         ),
-      error: setCatalogError,
+      error: (error) =>
+        setUiStatus((previous) => ({
+          scope,
+          ready: previous.scope === scope && previous.ready,
+          error,
+        })),
     });
     const refresh = catalog.refresh;
     refreshRef.current = refresh;
-    setCatalogError("");
+    setUiStatus({ scope, ready: false, error: "" });
     if (previousProject.current !== projectId) {
       setCatalogSnapshot({ projectId, items: [] });
     }
@@ -170,6 +188,7 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
+      uiReady,
       catalogError,
       refreshCatalog,
       tools,
@@ -184,6 +203,7 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
+      uiReady,
       catalogError,
       refreshCatalog,
       tools,

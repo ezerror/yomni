@@ -1,7 +1,14 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConversationWelcome as Welcome, InlineChoice } from "@anypal/ui";
-import { Bot, Users, Code2, Compass, BookOpen, Sparkles } from "@anypal/ui/icons";
+import {
+  Bot,
+  Users,
+  Code2,
+  Compass,
+  BookOpen,
+  Sparkles,
+} from "@anypal/ui/icons";
 import {
   unwrapHostResult,
   type ConversationExecutorCatalog,
@@ -54,8 +61,12 @@ export function ConversationWelcome({
   disabled,
   className,
   executorEnabled = true,
+  actions,
+  contributionsEnabled = true,
 }: {
   executorEnabled?: boolean;
+  actions?: ReactNode;
+  contributionsEnabled?: boolean;
   className?: string;
   icon: ReactNode;
   title: string;
@@ -79,6 +90,10 @@ export function ConversationWelcome({
   const draftId = `${key}:${draftGeneration}`;
   useEffect(() => subscribeComposerDraft(key, redraw), [key]);
   useEffect(() => {
+    if (!executorEnabled) {
+      setLoading(false);
+      return;
+    }
     let alive = true;
     setLoading(true);
     setError("");
@@ -101,7 +116,7 @@ export function ConversationWelcome({
     return () => {
       alive = false;
     };
-  }, [projectId, revisions, retry, zh]);
+  }, [projectId, revisions, retry, zh, executorEnabled]);
   const identity = (value: { source: string; id: string }) =>
     JSON.stringify([value.source, value.id]);
   const options = [...(catalog?.items ?? [])]
@@ -144,6 +159,7 @@ export function ConversationWelcome({
   const slot = (name: "hero" | "context" | "body") =>
     descriptors
       .filter((item) => item.slot === `pal.conversation.welcome.${name}`)
+      .filter(() => contributionsEnabled)
       .sort((a, b) => a.id.localeCompare(b.id));
   const render = (items: readonly PluginUiDescriptor[]) =>
     items.map((item) => (
@@ -232,7 +248,12 @@ export function ConversationWelcome({
           {render(slot("context"))}
         </>
       }
-      body={<>{render(slot("body"))}</>}
+      body={
+        <>
+          {actions}
+          {render(slot("body"))}
+        </>
+      }
     />
   );
 }

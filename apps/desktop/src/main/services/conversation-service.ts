@@ -577,12 +577,16 @@ export class ConversationService {
     projectId: string,
     assistant: NonNullable<ConversationSummary["assistant"]>,
     title: string,
+    workspaceBinding?: NonNullable<ConversationSummary["workspaceBinding"]>,
   ): Promise<Conversation> {
     const now = new Date().toISOString();
     const conversation: Conversation = {
       id: randomUUID() as SessionId,
       projectId,
       assistant: { ...assistant },
+      ...(workspaceBinding
+        ? { workspaceBinding: { ...workspaceBinding } }
+        : {}),
       title,
       createdAt: now,
       updatedAt: now,
@@ -1509,6 +1513,9 @@ export class ConversationService {
       messages: [],
       delegationSource: source,
       delegateExecution: execution,
+      ...(parent?.assistant && parent.workspaceBinding
+        ? { workspaceBinding: { ...parent.workspaceBinding } }
+        : {}),
       ...(parent?.assistant
         ? { assistant: { id: parent.assistant.id, kind: "task" as const } }
         : {}),

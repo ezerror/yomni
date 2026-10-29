@@ -1,6 +1,13 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  realpath,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -11,7 +18,13 @@ import { setupAdministrator, workspacePage } from "./account-pages.mjs";
 const data = await mkdtemp(join(tmpdir(), "pal-assistants-desktop-"));
 const artifacts = resolve("artifacts/desktop", `assistants-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
-const enabled = new Set(["pal.default-agent", "pal.agents", "pal.interaction"]);
+const enabled = new Set([
+  "pal.default-agent",
+  "pal.agents",
+  "pal.interaction",
+  "pal.filesystem",
+  "pal.file-manager",
+]);
 const defaultConfig = (
   await readFile(resolve("config/default.yml"), "utf8")
 ).replace(
@@ -20,10 +33,14 @@ const defaultConfig = (
 );
 const config = join(data, "fixture-default.yml");
 await writeFile(config, defaultConfig);
+const projectDirectory = join(data, "project-fixture");
+await mkdir(projectDirectory, { recursive: true });
 
 const errors = [];
+const focusChecks = [];
 const checks = [];
 const requests = [];
+const rendererLogs = [];
 let application;
 let page;
 let slowFinishedAt;
@@ -78,7 +95,33 @@ const server = createServer(async (request, response) => {
         },
       ],
     });
-  if (query.startsWith("[Subagent report:")) {
+  if (query.includes("fixture:workspace-task-write")) {
+    if (!results.length)
+      call("filesystem_create", {
+        path: "task-workspace.txt",
+        content: "Written by a detached assistant task\n",
+      });
+    else send({ content: "TASK_WORKSPACE_WRITTEN" });
+  } else if (query.includes("fixture:workspace-write")) {
+    if (!results.length)
+      call("filesystem_create", {
+        path: "workspace-check.txt",
+        content: "Written in the assistant workspace\n",
+      });
+    else send({ content: "WORKSPACE_WRITTEN" });
+  } else if (query.includes("fixture:workspace-read")) {
+    if (!results.length)
+      call("filesystem_read", { path: "workspace-check.txt" });
+    else
+      send({
+        content: results
+          .map(text)
+          .join("\n")
+          .includes("Edited in the workspace UI")
+          ? "WORKSPACE_UI_EDIT_RECALLED"
+          : "WORKSPACE_READ",
+      });
+  } else if (query.startsWith("[Subagent report:")) {
     send({ content: "DELEGATE_DONE" });
   } else if (query.includes("fixture:slow-task")) {
     await delay(9_000);
@@ -196,6 +239,10 @@ async function launch() {
   }
   page.setDefaultTimeout(20_000);
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type()))
+      rendererLogs.push(message.text());
+  });
   await page.waitForFunction(() => Boolean(window.pal?.assistants));
   return page;
 }
@@ -260,6 +307,9 @@ async function listAssistants() {
     return value.value;
   });
 }
+function assistantContact(name) {
+  return page.locator(".mu-assistant-list-item").filter({ hasText: name });
+}
 async function conversations(id) {
   return page.evaluate(async (id) => {
     const value = await window.pal.assistants.conversations(id);
@@ -290,10 +340,123 @@ async function conversation(id) {
 }
 async function newChat() {
   await page
-    .getByRole("button", { name: "New conversation", exact: true })
+    .getByRole("button", { name: /^New (?:conversation|chat)$/ })
     .first()
     .click();
   await expect(page.locator(".message-row.user")).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEditable();
+}
+async function openProfile(section = "Profile", chinese = false) {
+  const region = page.getByRole("region", {
+    name: chinese ? "个人档案" : "Assistant profile",
+    exact: true,
+  });
+  if (!(await region.isVisible()))
+    await page
+      .locator(".topbar")
+      .getByRole("button", {
+        name: chinese ? "个人档案" : "Assistant profile",
+        exact: true,
+      })
+      .click();
+  await expect(region).toBeVisible();
+  const navigation = region.getByRole("navigation", {
+    name: chinese ? "个人档案分类" : "Assistant profile sections",
+    exact: true,
+  });
+  const sectionButton = navigation.getByRole("button", {
+    name: new RegExp(`^${section}(?:\\s+\\d+)?$`),
+  });
+  await sectionButton.click();
+  await expect(sectionButton).toHaveAttribute("aria-current", "page");
+  return region;
+}
+async function closeProfile(chinese = false) {
+  await page
+    .getByRole("button", {
+      name: chinese ? "返回聊天" : "Back to chat",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("region", {
+      name: chinese ? "个人档案" : "Assistant profile",
+      exact: true,
+    }),
+  ).not.toBeVisible();
+}
+async function assertProfileHeaderAlignment(region, actionName, evidenceName) {
+  const header = region.locator(".mu-assistant-profile-header-content");
+  const content = region.locator(
+    ".mu-assistant-profile-content > :first-child",
+  );
+  const action = header.getByRole("button", { name: actionName, exact: true });
+  await expect(header).toBeVisible();
+  await expect(content).toBeVisible();
+  await expect(action).toBeVisible();
+  assert.ok(
+    (await page.evaluate(() => window.innerWidth)) >= 1100,
+    "The profile alignment check exercises the wide-window content cap",
+  );
+  let rectangles;
+  await expect
+    .poll(async () => {
+      const [headerBox, contentBox, actionBox] = await Promise.all([
+        header.boundingBox(),
+        content.boundingBox(),
+        action.boundingBox(),
+      ]);
+      assert.ok(headerBox && contentBox && actionBox);
+      rectangles = {
+        header: headerBox,
+        content: contentBox,
+        action: actionBox,
+      };
+      const right = (box) => box.x + box.width;
+      return Math.max(
+        Math.abs(headerBox.x - contentBox.x),
+        Math.abs(right(headerBox) - right(contentBox)),
+        Math.abs(right(actionBox) - right(contentBox)),
+      );
+    })
+    .toBeLessThanOrEqual(1);
+  await writeFile(
+    join(artifacts, `${evidenceName}.json`),
+    JSON.stringify(rectangles, null, 2),
+  );
+}
+async function openWorkspace() {
+  await page
+    .locator(".topbar")
+    .getByRole("button", { name: "Workspace", exact: true })
+    .click();
+  await expect(page.locator(".file-manager-root:visible")).toBeVisible();
+  await expect(
+    page.locator(".file-manager-root:visible .tree-error"),
+  ).toHaveCount(0);
+  return page.locator(".file-manager-root:visible");
+}
+async function closeWorkspace() {
+  await page
+    .locator(".panel-region-right")
+    .getByRole("button", { name: "Close tab", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".file-manager-root:visible")).toHaveCount(0);
+}
+async function showHistory() {
+  const trigger = page.getByRole("button", {
+    name: "Chat history",
+    exact: true,
+  });
+  if (!(await trigger.isVisible()))
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await trigger.click();
+  await expect(
+    page.getByRole("menu", { name: "Chat history", exact: true }),
+  ).toBeVisible();
 }
 async function memoryOff() {
   const catalog = await page.evaluate(() =>
@@ -323,6 +486,32 @@ async function viewport(width, height) {
       ),
     );
 }
+async function focusTestWindow() {
+  // Electron accepts synthetic pointer events in a background window, while
+  // public dialogs follow the native focus that a real user click supplies.
+  const window = await application.browserWindow(page);
+  const before = await window.evaluate((window) => ({
+    id: window.id,
+    focused: window.isFocused(),
+    visible: window.isVisible(),
+  }));
+  await window.evaluate((window) => window.focus());
+  await expect
+    .poll(() => window.evaluate((window) => window.isFocused()))
+    .toBe(true);
+  focusChecks.push({
+    before,
+    after: await window.evaluate((window) => ({
+      id: window.id,
+      focused: window.isFocused(),
+      visible: window.isVisible(),
+    })),
+  });
+  await writeFile(
+    join(artifacts, "native-window-focus.json"),
+    JSON.stringify(focusChecks, null, 2),
+  );
+}
 async function assertLayout() {
   const overflow = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -342,6 +531,7 @@ let first;
 let second;
 let originalChat;
 let scheduled;
+let legacyProjectId;
 try {
   await launch();
   await enableDefaultAgent(application, page);
@@ -367,6 +557,29 @@ try {
     );
     return profile;
   }, `http://127.0.0.1:${server.address().port}/v1`);
+  await application.evaluate(({ dialog }, directory) => {
+    globalThis.__assistantOriginalProjectPicker = dialog.showOpenDialog;
+    dialog.showOpenDialog = async (options) =>
+      options.properties?.includes("openDirectory")
+        ? { canceled: false, filePaths: [directory] }
+        : globalThis.__assistantOriginalProjectPicker(options);
+  }, projectDirectory);
+  try {
+    await page.evaluate(() => window.pal.projects.importDirectory());
+  } finally {
+    await application.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = globalThis.__assistantOriginalProjectPicker;
+      delete globalThis.__assistantOriginalProjectPicker;
+    });
+  }
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.pal.projects.list())).activeId,
+    )
+    .not.toBe("independent");
+  legacyProjectId = (await page.evaluate(() => window.pal.projects.list()))
+    .activeId;
   await failNextAssistantList();
   await page.reload();
   await page.evaluate(() => {
@@ -413,6 +626,7 @@ try {
       await expect(
         page.getByRole("textbox", { name: "Message", exact: true }),
       ).toBeEditable();
+      await shot("00-assistant-recovered-light");
       await mode("Projects");
     },
   );
@@ -421,6 +635,13 @@ try {
       "Projects",
     );
     await send("fixture:legacy-project", "PROJECT_REPLY");
+    const projectSnapshot = await page.evaluate(() =>
+      window.pal.projects.list(),
+    );
+    assert.equal(projectSnapshot.activeId, legacyProjectId);
+    assert.ok(
+      projectSnapshot.items.some((item) => item.id === legacyProjectId),
+    );
     await shot("01-project-light");
     await assertLayout();
   });
@@ -443,6 +664,49 @@ try {
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).not.toBeVisible();
       await expect(page.locator(".topbar")).toContainText("Fixture A");
+      await expect(page.locator(".topbar")).toBeVisible();
+      await expect(
+        page.locator('section.workspace[aria-busy="true"]'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("textbox", { name: "Message", exact: true }),
+      ).toBeEditable();
+      await shot("02a-assistant-empty-light");
+      await writeFile(
+        join(artifacts, "02a-empty-layout.json"),
+        JSON.stringify(
+          await page.evaluate(() =>
+            Object.fromEntries(
+              [
+                ".mu-conversation-welcome",
+                ".conversation-scroller",
+                ".messages",
+                ".standard-conversation",
+                ".workspace",
+                ".composer-with-accessory",
+              ].map((selector) => {
+                const node = document.querySelector(selector);
+                if (!node) return [selector, null];
+                const box = node.getBoundingClientRect();
+                const style = getComputedStyle(node);
+                return [
+                  selector,
+                  {
+                    x: box.x,
+                    y: box.y,
+                    width: box.width,
+                    height: box.height,
+                    display: style.display,
+                    visibility: style.visibility,
+                  },
+                ];
+              }),
+            ),
+          ),
+          null,
+          2,
+        ),
+      );
       first = (await listAssistants()).find(
         (item) => item.name === "Fixture A",
       );
@@ -455,18 +719,22 @@ try {
     },
   );
   await step("settings affect the next turn in an existing chat", async () => {
-    await page
-      .getByRole("button", { name: "Assistant settings", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", {
-      name: "Assistant settings",
-      exact: true,
-    });
+    const dialog = await openProfile();
+    await shot("03b-profile-light");
     await dialog
       .getByLabel("Standing instructions", { exact: true })
       .fill("PAL_E2E_DEFAULT_V2");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Save", exact: true }),
+    ).toBeEnabled();
+    await expect
+      .poll(
+        async () =>
+          (await listAssistants()).find((item) => item.id === first.id)?.prompt,
+      )
+      .toBe("PAL_E2E_DEFAULT_V2");
+    await closeProfile();
     await send("fixture:prompt updated", "PROMPT_V2");
     const request = requests
       .filter((entry) => entry.query.includes("fixture:prompt updated"))
@@ -474,6 +742,93 @@ try {
     assert.ok(request.system.includes("PAL_E2E_DEFAULT_V2"));
     assert.ok(!request.system.includes("PAL_E2E_DEFAULT_V1"));
   });
+  await step(
+    "assistant workspace is real, model-writable and editable through the public file panel",
+    async () => {
+      const current = (await listAssistants()).find(
+        (item) => item.id === first.id,
+      );
+      assert.ok(current.workspacePath);
+      first = current;
+      assert.equal((await stat(first.workspacePath)).isDirectory(), true);
+      assert.equal(originalChat.projectId, "independent");
+      const bound = await conversation(originalChat.id);
+      assert.equal(
+        await realpath(bound.workspaceBinding.path),
+        await realpath(first.workspacePath),
+      );
+      await send(
+        "fixture:workspace-write a relative path",
+        "WORKSPACE_WRITTEN",
+      );
+      assert.equal(
+        await readFile(
+          join(first.workspacePath, "workspace-check.txt"),
+          "utf8",
+        ),
+        "Written in the assistant workspace\n",
+      );
+      await expect(
+        page.getByRole("button", {
+          name: "Conversation location",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await viewport(1400, 900);
+      const panel = await openWorkspace();
+      const entry = panel.getByRole("treeitem", {
+        name: "workspace-check.txt",
+        exact: true,
+      });
+      await entry.click();
+      const editor = panel
+        .locator(".file-pane:not([inert]) .editor-host")
+        .getByRole("textbox");
+      await expect(editor).toContainText("Written in the assistant workspace");
+      await editor.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.type("Edited in the workspace UI\n");
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect
+        .poll(() =>
+          readFile(join(first.workspacePath, "workspace-check.txt"), "utf8"),
+        )
+        .toContain("Edited in the workspace UI");
+      await expect(panel.getByLabel("Modified", { exact: true })).toHaveCount(
+        0,
+      );
+      await focusTestWindow();
+      await entry.click({ button: "right" });
+      await page
+        .getByRole("menuitem", { name: "New file", exact: true })
+        .click();
+      const create = page.getByRole("dialog", {
+        name: "New file",
+        exact: true,
+      });
+      await create
+        .getByLabel("Name", { exact: true })
+        .fill("created-from-ui.txt");
+      await create.getByRole("button", { name: "OK", exact: true }).click();
+      await expect(
+        panel.getByRole("treeitem", {
+          name: "created-from-ui.txt",
+          exact: true,
+        }),
+      ).toBeVisible();
+      assert.equal(
+        (await stat(join(first.workspacePath, "created-from-ui.txt"))).isFile(),
+        true,
+      );
+      await shot("03a-workspace-light");
+      await assertLayout();
+      await closeWorkspace();
+      await send(
+        "fixture:workspace-read the UI edit",
+        "WORKSPACE_UI_EDIT_RECALLED",
+      );
+    },
+  );
   await step(
     "memory tools persist without Hindsight and survive a new chat",
     async () => {
@@ -487,11 +842,22 @@ try {
       assert.equal(record?.kind, "preference");
       assert.equal(record?.source.kind, "user");
       await newChat();
+      const current = (await listAssistants()).find(
+        (item) => item.id === first.id,
+      );
+      const fresh = await conversation(current.mainSessionId);
+      assert.notEqual(fresh.id, originalChat.id);
+      assert.equal(
+        await realpath(fresh.workspaceBinding.path),
+        await realpath(first.workspacePath),
+      );
+      await send(
+        "fixture:workspace-read after a new chat",
+        "WORKSPACE_UI_EDIT_RECALLED",
+      );
       await send("fixture:recall concise preference", "MEMORY_RECALLED");
       assert.ok((await conversations(first.id)).length >= 2);
-      await page
-        .getByRole("button", { name: "Chat history", exact: true })
-        .click();
+      await showHistory();
       await expect(
         page.getByRole("menu", { name: "Chat history", exact: true }),
       ).toBeVisible();
@@ -503,15 +869,19 @@ try {
     },
   );
   await step(
-    "memory dialog supports add, edit, delete and Escape",
+    "profile memory supports add, edit, delete and returning to chat",
     async () => {
-      await page
-        .getByRole("button", { name: "Assistant memory", exact: true })
-        .click();
-      const dialog = page.getByRole("dialog", {
-        name: "Assistant memory",
-        exact: true,
-      });
+      const dialog = await openProfile("Memory");
+      await expect(
+        dialog
+          .locator(".mu-assistant-profile-header")
+          .getByRole("button", { name: "Add memory", exact: true }),
+      ).toBeVisible();
+      await assertProfileHeaderAlignment(
+        dialog,
+        "Add memory",
+        "05-memory-alignment",
+      );
       await dialog
         .getByRole("button", { name: "Add memory", exact: true })
         .click();
@@ -539,8 +909,7 @@ try {
         .getByRole("button", { name: "Remove memory", exact: true })
         .click();
       await expect(updated).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(dialog).not.toBeVisible();
+      await closeProfile();
       assert.ok(
         !(await memories(first.id)).some((entry) =>
           entry.text.includes("fixture fact"),
@@ -561,6 +930,15 @@ try {
     await expect(dialog).not.toBeVisible();
     second = (await listAssistants()).find((item) => item.name === "Fixture B");
     assert.ok(second);
+    assert.ok(second.workspacePath);
+    assert.notEqual(
+      await realpath(second.workspacePath),
+      await realpath(first.workspacePath),
+    );
+    await assert.rejects(
+      readFile(join(second.workspacePath, "workspace-check.txt"), "utf8"),
+      { code: "ENOENT" },
+    );
     await expect(page.locator(".topbar")).toContainText("Fixture B");
     await send("fixture:recall concise preference", "MEMORY_EMPTY");
     const loading = await page.evaluate(() => window.__assistantLoadingProbe);
@@ -574,13 +952,202 @@ try {
       "Loading chats reject early input until their draft scope is ready",
     );
     assert.deepEqual(await memories(second.id), []);
+    const secondPanel = await openWorkspace();
+    await expect(
+      secondPanel.getByRole("treeitem", {
+        name: "workspace-check.txt",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await focusTestWindow();
+    await secondPanel
+      .locator(".tree")
+      .click({ button: "right", position: { x: 12, y: 20 } });
+    await page.getByRole("menuitem", { name: "New file", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "New file", exact: true });
+    await create.getByLabel("Name", { exact: true }).fill("b-only.txt");
+    await create.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(
+      secondPanel.getByRole("treeitem", { name: "b-only.txt", exact: true }),
+    ).toBeVisible();
+    assert.equal(
+      (await stat(join(second.workspacePath, "b-only.txt"))).isFile(),
+      true,
+    );
+    await assert.rejects(stat(join(first.workspacePath, "b-only.txt")), {
+      code: "ENOENT",
+    });
+    await closeWorkspace();
     await page
       .locator(".mu-assistant-list-item")
       .filter({ hasText: "Fixture A" })
       .click();
     await expect(page.locator(".topbar")).toContainText("Fixture A");
+    const firstPanel = await openWorkspace();
+    await expect(
+      firstPanel.getByRole("treeitem", {
+        name: "workspace-check.txt",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      firstPanel.getByRole("treeitem", { name: "b-only.txt", exact: true }),
+    ).toHaveCount(0);
+    await closeWorkspace();
     await send("fixture:recall concise preference", "MEMORY_RECALLED");
   });
+  await step(
+    "a contact profile opens the chosen assistant after switching identity",
+    async () => {
+      const contact = page
+        .locator(".mu-assistant-contact")
+        .filter({ hasText: "Fixture B" });
+      await contact.hover();
+      await contact
+        .getByRole("button", {
+          name: "Assistant profile: Fixture B",
+          exact: true,
+        })
+        .click();
+      const region = page.getByRole("region", {
+        name: "Assistant profile",
+        exact: true,
+      });
+      await expect(region).toBeVisible();
+      await expect(region.getByLabel("Name", { exact: true })).toHaveValue(
+        "Fixture B",
+      );
+      await closeProfile();
+      await expect(page.locator(".topbar")).toContainText("Fixture B");
+      await assistantContact("Fixture A").click();
+      await expect(page.locator(".topbar")).toContainText("Fixture A");
+      await expect(
+        page.getByRole("textbox", { name: "Message", exact: true }),
+      ).toBeEditable();
+    },
+  );
+  await step(
+    "profile tasks execute inside the assistant workspace",
+    async () => {
+      const region = await openProfile("Tasks");
+      await expect(
+        region
+          .locator(".mu-assistant-profile-header")
+          .getByRole("button", { name: "New task", exact: true }),
+      ).toBeVisible();
+      await assertProfileHeaderAlignment(
+        region,
+        "New task",
+        "05a-tasks-alignment",
+      );
+      await region
+        .getByRole("button", { name: "New task", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "New task",
+        exact: true,
+      });
+      await dialog.getByLabel("Title", { exact: true }).fill("Workspace task");
+      await dialog
+        .getByLabel("Instructions", { exact: true })
+        .fill("fixture:workspace-task-write");
+      await dialog
+        .getByRole("button", { name: "Start task", exact: true })
+        .click();
+      await expect(dialog).not.toBeVisible();
+      await expect(region).toContainText("Workspace task");
+      await expect
+        .poll(
+          async () =>
+            (await tasks(first.id)).find(
+              (task) => task.title === "Workspace task",
+            )?.status,
+          { timeout: 25_000 },
+        )
+        .toBe("completed");
+      const task = (await tasks(first.id)).find(
+        (item) => item.title === "Workspace task",
+      );
+      const bound = await conversation(task.sessionId);
+      assert.equal(
+        await realpath(bound.workspaceBinding.path),
+        await realpath(first.workspacePath),
+      );
+      assert.equal(
+        await readFile(join(first.workspacePath, "task-workspace.txt"), "utf8"),
+        "Written by a detached assistant task\n",
+      );
+      const item = region
+        .locator(".mu-assistant-task-item")
+        .filter({ hasText: "Workspace task" });
+      await item
+        .getByRole("button", { name: "View result", exact: true })
+        .click();
+      await expect(item).toContainText("TASK_WORKSPACE_WRITTEN");
+      await expect(
+        item.getByRole("button", { name: "Hide result", exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await shot("05a-profile-tasks-light");
+      await region
+        .getByRole("button", { name: "New task", exact: true })
+        .click();
+      await dialog
+        .getByLabel("Title", { exact: true })
+        .fill("Cancelled profile task");
+      await dialog
+        .getByLabel("Instructions", { exact: true })
+        .fill("fixture:slow-task");
+      await dialog
+        .getByRole("button", { name: "Start task", exact: true })
+        .click();
+      await expect(dialog).not.toBeVisible();
+      await expect
+        .poll(
+          async () =>
+            (await tasks(first.id)).find(
+              (task) => task.title === "Cancelled profile task",
+            )?.status,
+          { timeout: 10_000 },
+        )
+        .toBe("running");
+      await region
+        .locator(".mu-assistant-task-item")
+        .filter({ hasText: "Cancelled profile task" })
+        .getByRole("button", { name: "Stop task", exact: true })
+        .click();
+      await expect
+        .poll(
+          async () =>
+            (await tasks(first.id)).find(
+              (task) => task.title === "Cancelled profile task",
+            )?.status,
+          { timeout: 10_000 },
+        )
+        .toBe("cancelled");
+      await region
+        .getByRole("button", { name: "New task", exact: true })
+        .click();
+      await dialog
+        .getByRole("combobox", { name: "Start", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Scheduled", exact: true })
+        .click();
+      await expect(
+        dialog.getByLabel("Start time", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByLabel("Repeat interval (minutes)", { exact: true }),
+      ).toBeVisible();
+      await expect(dialog).toContainText(
+        "Scheduled tasks run while PAL is open.",
+      );
+      await shot("05b-task-schedule-light");
+      await page.keyboard.press("Escape");
+      await expect(dialog).not.toBeVisible();
+      await closeProfile();
+    },
+  );
   await step(
     "failed chat navigation retries its target and preserves the draft",
     async () => {
@@ -608,9 +1175,7 @@ try {
           return original(event, sessionId);
         });
       }, target.id);
-      await page
-        .getByRole("button", { name: "Fixture A", exact: true })
-        .click();
+      await assistantContact("Fixture A").click();
       await expect(page.locator(".app-error")).toBeVisible();
       await expect(
         page.getByRole("textbox", { name: "Message", exact: true }),
@@ -626,15 +1191,11 @@ try {
       await expect(input).toBeEditable();
       await expect(page.locator(".app-error")).toHaveCount(0);
       await input.fill("Unsent draft after recovery");
-      await page
-        .getByRole("button", { name: "Fixture B", exact: true })
-        .click();
+      await assistantContact("Fixture B").click();
       await expect(page.locator(".topbar")).toContainText("Fixture B");
       await expect(input).toBeEditable();
       await expect(input).not.toHaveValue("Unsent draft after recovery");
-      await page
-        .getByRole("button", { name: "Fixture A", exact: true })
-        .click();
+      await assistantContact("Fixture A").click();
       await expect(page.locator(".topbar")).toContainText("Fixture A");
       await expect(input).toBeEditable();
       await expect(input).toHaveValue("Unsent draft after recovery");
@@ -714,10 +1275,10 @@ try {
           item.kind === "agent" &&
           item.reference.source !== first.executor.source,
       );
-      if (!child) {
-        checks.push("child agent skipped: no installed ordinary agent source");
-        return;
-      }
+      assert.ok(
+        child,
+        "The enabled ordinary-agent source supplies a real child role",
+      );
       await page.evaluate(
         async ({ id, ref }) => {
           const result = await window.pal.assistants.update({
@@ -732,6 +1293,23 @@ try {
       assert.ok(
         requests.some((entry) => entry.query.includes("fixture:child-task")),
         "A real child model request was issued",
+      );
+      const childConversations = await page.evaluate(async () => {
+        const result = await window.pal.conversations.list("independent");
+        if (!result.ok) throw Error(result.error.message);
+        return result.value.filter((entry) => entry.delegationSource);
+      });
+      assert.ok(
+        childConversations.length > 0,
+        "The child transcript persists behind the ordinary conversation API",
+      );
+      const childConversation = await conversation(
+        childConversations.at(-1).id,
+      );
+      assert.equal(childConversation.assistant.id, first.id);
+      assert.equal(
+        await realpath(childConversation.workspaceBinding.path),
+        await realpath(first.workspacePath),
       );
     },
   );
@@ -748,38 +1326,28 @@ try {
       .hover();
     await page.getByRole("menuitem", { name: "Dark", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page
-      .getByRole("button", { name: "Assistant settings", exact: true })
-      .click();
-    await expect(
-      page.getByRole("dialog", { name: "Assistant settings", exact: true }),
-    ).toBeVisible();
+    await openProfile();
     await shot("07-settings-dark");
-    await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: "Assistant memory", exact: true })
-      .click();
+    await openProfile("Memory");
     await shot("08-memory-dark");
-    await page.keyboard.press("Escape");
+    for (const section of ["Subagents", "Tools", "Tasks", "Workspace"]) {
+      await openProfile(section);
+      await assertLayout();
+      await shot(`08-profile-${section.toLowerCase()}-dark`);
+    }
+    await closeProfile();
     await viewport(760, 760);
     await page.waitForTimeout(300);
     await assertLayout();
     await shot("09-assistant-narrow-dark");
-    await page
-      .getByRole("button", { name: "Assistant memory", exact: true })
-      .click();
+    await openProfile("Memory");
     await shot("10-memory-narrow-dark");
     await assertLayout();
-    await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: "Assistant settings", exact: true })
-      .click();
+    await openProfile();
     await shot("10a-settings-narrow-dark");
     await assertLayout();
-    await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: "Chat history", exact: true })
-      .click();
+    await closeProfile();
+    await showHistory();
     await expect(
       page.getByRole("menu", { name: "Chat history", exact: true }),
     ).toBeVisible();
@@ -828,6 +1396,27 @@ try {
       );
       await expect(page.locator(".topbar")).toContainText("Fixture A");
       await memoryOff();
+      const restored = (await listAssistants()).find(
+        (item) => item.id === first.id,
+      );
+      assert.equal(
+        await realpath(restored.workspacePath),
+        await realpath(first.workspacePath),
+      );
+      assert.match(
+        await readFile(
+          join(restored.workspacePath, "workspace-check.txt"),
+          "utf8",
+        ),
+        /Edited in the workspace UI/,
+      );
+      assert.equal(
+        await readFile(
+          join(restored.workspacePath, "task-workspace.txt"),
+          "utf8",
+        ),
+        "Written by a detached assistant task\n",
+      );
       await send("fixture:recall after restart", "MEMORY_RECALLED");
       await expect
         .poll(
@@ -873,6 +1462,10 @@ try {
       const rootText = await page.locator(".app-sidebar").innerText();
       assert.ok(!rootText.includes("Fixture A"));
       assert.ok(!rootText.includes("Fixture B"));
+      assert.equal(
+        (await page.evaluate(() => window.pal.projects.list())).activeId,
+        legacyProjectId,
+      );
       await shot("12-project-restored-dark");
       await assertLayout();
     },
@@ -916,11 +1509,7 @@ try {
       await shot("13a-assistant-retry-zh-dark");
       await failure.getByRole("button", { name: "重试", exact: true }).click();
       await expect(failure).toHaveCount(0);
-      await page.getByRole("button", { name: "助理设置", exact: true }).click();
-      const settings = page.getByRole("dialog", {
-        name: "助理设置",
-        exact: true,
-      });
+      const settings = await openProfile("个人档案", true);
       await expect(settings.getByLabel("名称", { exact: true })).toHaveValue(
         "Fixture A",
       );
@@ -931,19 +1520,18 @@ try {
         settings.getByRole("button", { name: "保存", exact: true }),
       ).toBeVisible();
       await shot("13-settings-zh-dark");
-      await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "助理记忆", exact: true }).click();
-      const memory = page.getByRole("dialog", {
-        name: "助理记忆",
-        exact: true,
-      });
+      for (const section of ["子智能体", "工具", "任务", "工作区"]) {
+        await openProfile(section, true);
+        await assertLayout();
+      }
+      const memory = await openProfile("记忆", true);
       await expect(
         memory.getByRole("button", { name: "添加记忆", exact: true }),
       ).toBeVisible();
       await expect(memory).toContainText("偏好");
       await expect(memory).toContainText("I prefer concise summaries");
       await shot("14-memory-zh-dark");
-      await page.keyboard.press("Escape");
+      await closeProfile(true);
       await page.getByRole("button", { name: "账户菜单", exact: true }).click();
       await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
       await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
@@ -973,9 +1561,7 @@ try {
       await expect(
         page.getByRole("textbox", { name: "Message", exact: true }),
       ).toBeEditable();
-      await expect(
-        page.getByRole("button", { name: "Fixture A", exact: true }),
-      ).toHaveCount(0);
+      await expect(assistantContact("Fixture A")).toHaveCount(0);
       for (const item of remaining)
         await page.evaluate(async (id) => {
           const result = await window.pal.assistants.remove(id);
@@ -998,6 +1584,20 @@ try {
   assert.deepEqual(errors, []);
   console.log(`PASS: ${checks.length} assistant desktop acceptance checks`);
 } catch (error) {
+  await writeFile(
+    join(artifacts, "failure-interactions.json"),
+    JSON.stringify(
+      (await page
+        ?.evaluate(() => window.pal.publicHost.list())
+        .catch(() => [])) ?? [],
+      null,
+      2,
+    ),
+  );
+  await writeFile(
+    join(artifacts, "renderer-errors.json"),
+    JSON.stringify(rendererLogs, null, 2),
+  );
   await writeFile(join(artifacts, "failure.txt"), String(error.stack ?? error));
   await page
     ?.screenshot({ path: join(artifacts, "failure.png") })

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -78,7 +78,12 @@ async function fixture() {
   );
   const ports: AssistantServicePorts = {
     conversations: {
-      createAssistant: async (projectId, assistant, title) => {
+      createAssistant: async (
+        projectId,
+        assistant,
+        title,
+        workspaceBinding,
+      ) => {
         const id = `session-${++sequence}` as SessionId;
         const conversation: Conversation = {
           id,
@@ -88,6 +93,7 @@ async function fixture() {
           createdAt: now,
           updatedAt: now,
           messages: [],
+          ...(workspaceBinding ? { workspaceBinding } : {}),
           ...(assistant.kind === "task" ? { hidden: true } : {}),
         };
         records.set(id, structuredClone(conversation));
@@ -99,6 +105,17 @@ async function fixture() {
         structuredClone(
           [...records.values()].filter((item) => item.assistant?.id === id),
         ),
+      setWorkspaceBinding: async (id, projectId, binding) => {
+        const current = records.get(id)!;
+        if (current.projectId !== projectId) throw new Error("wrong project");
+        const { workspaceBinding: _previous, ...retained } = current;
+        const conversation = {
+          ...retained,
+          ...(binding ? { workspaceBinding: binding } : {}),
+        };
+        records.set(id, conversation);
+        return structuredClone(conversation);
+      },
       appendAssistantResult,
     },
     runs: () => ({ start, cancel, isSessionBusy: (id) => busy.has(id) }),
@@ -173,6 +190,96 @@ async function fixture() {
 }
 
 describe("AssistantService", () => {
+  it("creates isolated real workspaces and retains their files across renaming, fresh chats and restarts", async () => {
+    const { service, makeService, records } = await fixture();
+    const first = service.list()[0]!;
+    const second = await service.create({
+      name: "Research",
+      prompt: "Research topics",
+    });
+    expect((await stat(first.workspacePath)).isDirectory()).toBe(true);
+    expect((await stat(second.workspacePath)).isDirectory()).toBe(true);
+    expect(first.workspacePath).not.toBe(second.workspacePath);
+    await writeFile(join(first.workspacePath, "draft.txt"), "My saved draft");
+    await expect(
+      stat(join(second.workspacePath, "draft.txt")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+    const main = await service.open(first.id);
+    const fresh = await service.open(first.id, { fresh: true });
+    const legacy = await service.open(first.id, { projectId: "project-one" });
+    for (const conversation of [main, fresh, legacy])
+      expect(records.get(conversation.id)?.workspaceBinding).toEqual({
+        resourceId: `assistant:${first.id}`,
+        path: first.workspacePath,
+      });
+    await service.update({ id: first.id, name: "Renamed" });
+    const restored = await makeService();
+    expect(restored.get(first.id).workspacePath).toBe(first.workspacePath);
+    expect(await readFile(join(first.workspacePath, "draft.txt"), "utf8")).toBe(
+      "My saved draft",
+    );
+  });
+
+  it("migrates legacy chats and queued tasks without moving project files or replaying work", async () => {
+    const { service, directory, makeService, records, start } = await fixture();
+    const assistant = service.list()[0]!;
+    const chat = await service.open(assistant.id, { projectId: "project-one" });
+    const task = await service.startTask({
+      assistantId: assistant.id,
+      originSessionId: chat.id,
+      title: "Later",
+      prompt: "Do this later",
+      at: "2026-10-30T10:00:00Z",
+    });
+    const projectFile = join(directory, "existing-project-file.txt");
+    await writeFile(projectFile, "Existing work");
+    for (const id of [chat.id, task.sessionId]) {
+      const { workspaceBinding: _binding, ...legacy } = records.get(id)!;
+      records.set(id, legacy);
+    }
+    const state = JSON.parse(
+      await readFile(join(directory, "assistants.json"), "utf8"),
+    ) as { assistants: Record<string, unknown>[] };
+    for (const item of state.assistants) delete item.workspacePath;
+    await writeFile(join(directory, "assistants.json"), JSON.stringify(state));
+    const restored = await makeService();
+    const workspace = restored.get(assistant.id).workspacePath;
+    expect((await stat(workspace)).isDirectory()).toBe(true);
+    for (const id of [chat.id, task.sessionId])
+      expect(records.get(id)).toMatchObject({
+        projectId: "project-one",
+        workspaceBinding: {
+          path: workspace,
+          resourceId: `assistant:${assistant.id}`,
+        },
+      });
+    expect((await restored.open(assistant.id)).id).toBe(chat.id);
+    expect((await restored.tasks(assistant.id))[0]?.status).toBe("queued");
+    expect(start).not.toHaveBeenCalled();
+    expect(await readFile(projectFile, "utf8")).toBe("Existing work");
+  });
+
+  it("defers a legacy workspace change while an action is pending and explains how to continue", async () => {
+    const { service, makeService, records } = await fixture();
+    const assistant = service.list()[0]!;
+    const chat = await service.open(assistant.id);
+    const { workspaceBinding: _binding, ...legacy } = records.get(chat.id)!;
+    records.set(chat.id, { ...legacy, pendingInputs: [{} as never] });
+    const restored = await makeService();
+    expect(records.get(chat.id)?.workspaceBinding).toBeUndefined();
+    await expect(restored.prepareWorkspace(chat.id)).rejects.toThrow(
+      "Resolve the pending action",
+    );
+    await expect(restored.open(assistant.id)).rejects.toThrow(
+      "Resolve the pending action",
+    );
+    records.set(chat.id, legacy);
+    await restored.prepareWorkspace(chat.id);
+    expect(records.get(chat.id)?.workspaceBinding?.path).toBe(
+      assistant.workspacePath,
+    );
+  });
+
   it("persists separate identities and execution defaults without requiring a model to create them", async () => {
     const { service, makeService, ports } = await fixture();
     const first = service.list()[0]!;

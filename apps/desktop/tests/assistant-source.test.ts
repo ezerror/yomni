@@ -61,7 +61,12 @@ async function fixture() {
     directory,
     {
       conversations: {
-        createAssistant: async (projectId, assistant, title) => {
+        createAssistant: async (
+          projectId,
+          assistant,
+          title,
+          workspaceBinding,
+        ) => {
           const conversation: Conversation = {
             id: `session-${++sequence}` as SessionId,
             projectId,
@@ -70,6 +75,7 @@ async function fixture() {
             createdAt: "2026-10-29T08:00:00Z",
             updatedAt: "2026-10-29T08:00:00Z",
             messages: [],
+            ...(workspaceBinding ? { workspaceBinding } : {}),
           };
           records.set(conversation.id, conversation);
           return conversation;
@@ -77,6 +83,15 @@ async function fixture() {
         get: async (id) => records.get(id),
         listAssistants: async (id) =>
           [...records.values()].filter((item) => item.assistant?.id === id),
+        setWorkspaceBinding: async (id, _projectId, binding) => {
+          const { workspaceBinding: _previous, ...current } = records.get(id)!;
+          const conversation = {
+            ...current,
+            ...(binding ? { workspaceBinding: binding } : {}),
+          };
+          records.set(id, conversation);
+          return conversation;
+        },
         appendAssistantResult: async () => true,
       },
       runs: () => ({ start, cancel: () => {}, isSessionBusy: () => false }),

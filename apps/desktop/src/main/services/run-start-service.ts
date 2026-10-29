@@ -96,7 +96,7 @@ export class RunStartService {
     signal?.throwIfAborted();
     authorize?.();
     const content = input.content.trim();
-    const workspacePath =
+    let workspacePath =
       input.workspacePath ??
       (await this.workspacePath(input.projectId, input.sessionId));
     stage("prepare.workspace");
@@ -108,6 +108,11 @@ export class RunStartService {
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
+    if (current?.assistant)
+      workspacePath = await this.workspacePath(
+        input.projectId,
+        input.sessionId,
+      );
     stage("prepare.conversation.read");
     if (current?.assistant)
       input = { ...input, assistantId: current.assistant.id };

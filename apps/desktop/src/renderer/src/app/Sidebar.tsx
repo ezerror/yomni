@@ -19,6 +19,8 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly contributionsEnabled?: boolean;
+  readonly newLabel?: string | undefined;
   readonly modeControl?: React.ReactNode;
   readonly content?: React.ReactNode;
   readonly projectId: string;
@@ -38,6 +40,8 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  contributionsEnabled = true,
+  newLabel,
   modeControl,
   content,
   projectId,
@@ -109,9 +113,10 @@ export function Sidebar({
           </AnimatedSidebarHeader>
           <Tooltip
             content={
-              newProjectLabel
+              newLabel ??
+              (newProjectLabel
                 ? t("navigation.newInProject", { project: newProjectLabel })
-                : t("conversation.new")
+                : t("conversation.new"))
             }
           >
             <button
@@ -121,7 +126,7 @@ export function Sidebar({
               onClick={onNew}
             >
               <MessageSquarePlus size={15} />
-              {t("conversation.new")}
+              {newLabel ?? t("conversation.new")}
             </button>
           </Tooltip>
           {navigation}
@@ -189,25 +194,31 @@ export function Sidebar({
               </>
             )}
           </div>
-          <div
-            className="app-sidebar-plugin-above-footer"
-            data-plugin-sidebar-above-footer
-          />
+          {contributionsEnabled && (
+            <div
+              className="app-sidebar-plugin-above-footer"
+              data-plugin-sidebar-above-footer
+            />
+          )}
           <div className="app-sidebar-bottom-row">
             {footer}
-            <PluginSidebarFooterMount
-              projectId={projectId}
-              sessionId={sessionId}
-              openConversation={async (id) => {
-                if (!items.some((item) => item.id === id)) return false;
-                onSelect(id as import("@anypal/contracts").SessionId);
-                return true;
-              }}
-            />
-            <div
-              className="app-sidebar-plugin-footer"
-              data-plugin-sidebar-footer
-            />
+            {contributionsEnabled && (
+              <PluginSidebarFooterMount
+                projectId={projectId}
+                sessionId={sessionId}
+                openConversation={async (id) => {
+                  if (!items.some((item) => item.id === id)) return false;
+                  onSelect(id as import("@anypal/contracts").SessionId);
+                  return true;
+                }}
+              />
+            )}
+            {contributionsEnabled && (
+              <div
+                className="app-sidebar-plugin-footer"
+                data-plugin-sidebar-footer
+              />
+            )}
           </div>
         </AnimatedSidebarContent>
       </AnimatedSidebar>

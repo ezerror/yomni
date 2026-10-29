@@ -157,8 +157,10 @@ function uploadName(file: File, index: number): string {
 }
 
 interface Props {
+  readonly showMetrics?: boolean;
   readonly skill?:
-    import("../../app/composer-draft-store").ComposerSkill | undefined;
+    | import("../../app/composer-draft-store").ComposerSkill
+    | undefined;
   readonly onSkill: (
     skill: import("../../app/composer-draft-store").ComposerSkill | undefined,
   ) => void;
@@ -208,6 +210,7 @@ interface Props {
   readonly onSettings: () => void;
 }
 export function ChatComposer({
+  showMetrics = true,
   skill,
   onSkill,
   references,
@@ -267,9 +270,11 @@ export function ChatComposer({
       }
       await pluginModes.setMode(id, enabled);
     } catch {
-      onAttachmentError?.(i18n.language.startsWith("zh")
-        ? "无法切换输入模式，请重试。"
-        : "Couldn't switch the input mode. Try again.");
+      onAttachmentError?.(
+        i18n.language.startsWith("zh")
+          ? "无法切换输入模式，请重试。"
+          : "Couldn't switch the input mode. Try again.",
+      );
     }
   };
   const changeExecutionMode = async (mode: "default" | "plan" | "goal") => {
@@ -526,9 +531,7 @@ export function ChatComposer({
           ),
         ),
       ];
-      const added = ids.length
-        ? await window.pal.attachments.resolve(ids)
-        : [];
+      const added = ids.length ? await window.pal.attachments.resolve(ids) : [];
       const merged = [
         ...new Map(
           [...attachments, ...added].map((file) => [file.id, file]),
@@ -747,6 +750,7 @@ export function ChatComposer({
   }
   return (
     <ComposerRunPanel
+      enabled={showMetrics}
       key={sessionId ?? projectId}
       running={running}
       runKey={runKey}
@@ -1389,7 +1393,9 @@ export function ChatComposer({
                   </span>
                   <span className="composer-command-alias">
                     {item.id.startsWith("skill:")
-                      ? commands.skills.find((skill) => `skill:${skill.id}` === item.id)?.origin === "bundled"
+                      ? commands.skills.find(
+                          (skill) => `skill:${skill.id}` === item.id,
+                        )?.origin === "bundled"
                         ? i18n.language.startsWith("zh")
                           ? "内置"
                           : "Built-in"
@@ -1486,7 +1492,10 @@ export function ChatComposer({
                   }}
                 >
                   <GitBranch size={15} aria-hidden="true" />
-                  <span>{mode.title}{mode.enabled ? " ✓" : ""}</span>
+                  <span>
+                    {mode.title}
+                    {mode.enabled ? " ✓" : ""}
+                  </span>
                 </button>
               ))}
             </div>
@@ -1524,7 +1533,9 @@ export function ChatComposer({
               <button
                 type="button"
                 disabled={running || pending || pluginModes.busy}
-                onClick={() => void changePluginMode(activePluginMode.id, false)}
+                onClick={() =>
+                  void changePluginMode(activePluginMode.id, false)
+                }
                 aria-label={t("conversation.removeMode")}
               >
                 <X size={13} aria-hidden="true" />
@@ -1567,7 +1578,13 @@ export function ChatComposer({
               onChange={onSelection}
               onSettings={onSettings}
             />
-            <ContextUsage context={context} compacting={compacting} model={liveMetrics?.model} />
+            {showMetrics && (
+              <ContextUsage
+                context={context}
+                compacting={compacting}
+                model={liveMetrics?.model}
+              />
+            )}
             <PluginComposerActionsSlot
               disabled={pending || uploading || commandBusy}
               onVoiceChange={setVoice}

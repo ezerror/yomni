@@ -49,6 +49,7 @@ import {
   useResponsivePanelVisibility,
 } from "../features/panels/useResponsivePanelVisibility";
 import { PanelDock } from "../features/panels/PanelDock";
+import { WorkspacePanelBridge } from "../features/panels/WorkspacePanelBridge";
 import {
   LEFT_SIDEBAR_MIN_WIDTH,
   LEFT_SIDEBAR_DEFAULT_WIDTH,
@@ -247,6 +248,17 @@ export function App(): React.JSX.Element {
   async function changeMode(next: AssistantMode) {
     if (next === mode) return;
     if (next === "assistant") {
+      // Preserve the project even when the assistant list is still loading or failed.
+      if (mode === "project" && projects.snapshot) {
+        projectReturn.current = {
+          projectId: projects.snapshot.activeId,
+          scope,
+        };
+        localStorage.setItem(
+          `pal:project-mode-return:${account}`,
+          JSON.stringify(projectReturn.current),
+        );
+      }
       if (assistant) await openAssistant(assistant.id);
       else setMode("assistant");
       return;
@@ -514,14 +526,39 @@ function ProjectApp({
   const api = useModelProfiles();
   const assistantTasks = useAssistantTasks(assistants.items);
   const { t: assistantText } = useTranslation("assistants");
+  const [workspaceRequest, setWorkspaceRequest] = useState(0);
+  const [assistantOverviewOpen, setAssistantOverviewOpen] = useState(
+    () => window.innerWidth >= 1000,
+  );
+  const [assistantWorkspaceError, setAssistantWorkspaceError] = useState(false);
+  const [pendingAssistantProfile, setPendingAssistantProfile] =
+    useState<string>();
   const assistantControls = useAssistantControls({
     assistants,
     active: assistant,
     profiles: api.enabledProfiles,
     projectId,
+    sessionId:
+      conversations.active?.assistant?.id === assistant?.id
+        ? conversations.active?.id
+        : undefined,
     onCreated: (created) => onSelectAssistant(created.id),
     onOpenConversation: (conversation) => onOpenConversation(conversation),
+    onOpenWorkspace: () => {
+      assistantControls.closeProfile();
+      setAssistantOverviewOpen(false);
+      setAssistantWorkspaceError(false);
+      setWorkspaceRequest((value) => value + 1);
+    },
+    overviewOpen: assistantOverviewOpen,
+    onToggleOverview: () => setAssistantOverviewOpen((value) => !value),
   });
+  useEffect(() => {
+    if (pendingAssistantProfile && assistant?.id === pendingAssistantProfile) {
+      assistantControls.openProfile("general");
+      setPendingAssistantProfile(undefined);
+    }
+  }, [assistant?.id, pendingAssistantProfile]);
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
@@ -536,6 +573,7 @@ function ProjectApp({
   async function newDraft(targetProject = "independent"): Promise<void> {
     if (projectBusy) return;
     if (mode === "assistant") {
+      assistantControls.closeProfile();
       await onNewAssistantChat();
       return;
     }
@@ -591,6 +629,9 @@ function ProjectApp({
   useEffect(() => {
     setSettings(null);
     setWorkbench("home");
+    if (mode === "project") assistantControls.closeProfile();
+    setAssistantWorkspaceError(false);
+    setWorkspaceRequest(0);
   }, [mode, assistant?.id]);
   const [workbenchResource, setWorkbenchResource] = useState<string>();
   const [workbenchError, setWorkbenchError] = useState("");
@@ -936,11 +977,12 @@ function ProjectApp({
     (mergedNavigation ||
       hasSidebarNavigation ||
       !(activeWorkbench || builtinWorkbenchPage));
-  const showActivityBar = !mergedNavigation || !sidebarVisible;
+  const showActivityBar =
+    !sidebarVisible || (mode === "project" && !mergedNavigation);
   return (
     <div
       ref={shellRef}
-      className={`application-layout${mergedNavigation && sidebarVisible ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
+      className={`application-layout${mode === "assistant" ? " assistant-layout" : ""}${mergedNavigation && sidebarVisible ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
     >
       {showActivityBar && (
         <ActivityBar
@@ -954,9 +996,9 @@ function ProjectApp({
           }
           hasUnread={unreadCount > 0}
           showNotifications={!sidebarVisible}
-          items={railWorkbenches}
-          showPlugins={!sidebarPlugins}
-          showConnectors={!sidebarConnectors}
+          items={mode === "project" ? railWorkbenches : []}
+          showPlugins={mode === "project" && !sidebarPlugins}
+          showConnectors={mode === "project" && !sidebarConnectors}
           onMove={moveWorkbenchNavigation}
           active={settings ? "settings" : workbench}
           onHome={() => {
@@ -981,6 +1023,10 @@ function ProjectApp({
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
+            contributionsEnabled={mode === "project"}
+            newLabel={
+              mode === "assistant" ? assistantText("newChat") : undefined
+            }
             modeControl={
               <AssistantModeSwitch
                 value={mode}
@@ -995,10 +1041,29 @@ function ProjectApp({
             content={
               mode === "assistant" ? (
                 <AssistantList
-                  items={assistants.items}
+                  items={assistants.items.map((item) => ({
+                    ...item,
+                    description: item.prompt.trim().split(/\r?\n/)[0] ?? "",
+                  }))}
                   activeId={assistant?.id ?? null}
-                  onSelect={onSelectAssistant}
+                  onSelect={(id) => {
+                    setPendingAssistantProfile(undefined);
+                    assistantControls.closeProfile();
+                    onSelectAssistant(id);
+                  }}
                   onCreate={assistantControls.openCreate}
+                  onOpenProfile={(id) => {
+                    const item = assistants.items.find(
+                      (entry) => entry.id === id,
+                    );
+                    if (!item) return;
+                    if (id === assistant?.id)
+                      assistantControls.openProfile("general");
+                    else {
+                      setPendingAssistantProfile(id);
+                      onSelectAssistant(id);
+                    }
+                  }}
                   busy={assistants.busy}
                   loading={assistants.loading}
                   error={
@@ -1015,6 +1080,7 @@ function ProjectApp({
                     empty: assistantText("empty"),
                     loading: assistantText("loading"),
                     retry: assistantText("retry"),
+                    profile: assistantText("profile"),
                   }}
                 />
               ) : undefined
@@ -1023,32 +1089,36 @@ function ProjectApp({
             sessionId={conversations.active?.id ?? ""}
             showNotifications={sidebarVisible}
             navigation={
-              <WorkbenchDropZone
-                className="app-sidebar-workbenches"
-                sidebar
-                onMove={moveWorkbenchNavigation}
-              >
-                {sidebarWorkbenchIds
-                  .filter(
-                    (id) =>
-                      ["plugins", "connectors"].includes(id) ||
-                      workbenches.some((item) => item.id === id),
-                  )
-                  .map((id) => (
-                    <WorkbenchEntry
-                      key={id}
-                      builtinId={id === "connectors" ? "connectors" : "plugins"}
-                      item={workbenches.find((item) => item.id === id)}
-                      active={settings ? "settings" : workbench}
-                      sidebar
-                      onOpen={openWorkbenchNavigation}
-                      onMove={moveWorkbenchNavigation}
-                    />
-                  ))}
-              </WorkbenchDropZone>
+              mode === "project" ? (
+                <WorkbenchDropZone
+                  className="app-sidebar-workbenches"
+                  sidebar
+                  onMove={moveWorkbenchNavigation}
+                >
+                  {sidebarWorkbenchIds
+                    .filter(
+                      (id) =>
+                        ["plugins", "connectors"].includes(id) ||
+                        workbenches.some((item) => item.id === id),
+                    )
+                    .map((id) => (
+                      <WorkbenchEntry
+                        key={id}
+                        builtinId={
+                          id === "connectors" ? "connectors" : "plugins"
+                        }
+                        item={workbenches.find((item) => item.id === id)}
+                        active={settings ? "settings" : workbench}
+                        sidebar
+                        onOpen={openWorkbenchNavigation}
+                        onMove={moveWorkbenchNavigation}
+                      />
+                    ))}
+                </WorkbenchDropZone>
+              ) : undefined
             }
             footer={
-              mergedNavigation ? (
+              mergedNavigation || mode === "assistant" ? (
                 <div className="app-sidebar-navigation-footer">
                   <AccountMenu
                     expanded
@@ -1131,7 +1201,9 @@ function ProjectApp({
             onUpdate={conversations.update}
             onDelete={conversations.remove}
             newProjectLabel={
-              newProject ? projectLabel(newProject, t) : undefined
+              mode === "project" && newProject
+                ? projectLabel(newProject, t)
+                : undefined
             }
             onNew={() => {
               setSourceTarget(undefined);
@@ -1384,7 +1456,8 @@ function ProjectApp({
                     activeWorkbench.conversationView?.placement !==
                       "workbench") ||
                   builtinWorkbenchPage ||
-                  pageSettings
+                  pageSettings ||
+                  (mode === "assistant" && assistantControls.profileOpen)
                 }
               >
                 <PanelDock>
@@ -1403,6 +1476,7 @@ function ProjectApp({
                       assistantActions={
                         assistant ? assistantControls.header : undefined
                       }
+                      assistantWelcomeActions={assistantControls.welcomeActions}
                       projectName={
                         Object.fromEntries(
                           projectItems.map((item) => [
@@ -1487,7 +1561,9 @@ function ProjectApp({
                           : newDraft
                       }
                       projectId={projectId}
-                      projectSelector={projectSelector}
+                      projectSelector={
+                        mode === "project" ? projectSelector : undefined
+                      }
                       sourceTarget={sourceTarget}
                       attentionTarget={attentionTarget}
                       streamStore={streamStore}
@@ -1506,8 +1582,35 @@ function ProjectApp({
                       onOpenSettings={() => setSettings("models")}
                     />
                   </div>
+                  {mode === "assistant" &&
+                    assistant &&
+                    assistantOverviewOpen && (
+                      <div className="assistant-overview-slot">
+                        {assistantControls.overview}
+                      </div>
+                    )}
                 </PanelDock>
               </div>
+              {mode === "assistant" &&
+                !pageSettings &&
+                workbench === "home" &&
+                assistantControls.profile}
+              <WorkspacePanelBridge
+                request={workspaceRequest}
+                path={
+                  mode === "assistant" ? assistant?.workspacePath : undefined
+                }
+                label={assistantText("workspace")}
+                onUnavailable={() => setAssistantWorkspaceError(true)}
+              />
+              {mode === "assistant" && assistantWorkspaceError && (
+                <div className="assistant-workspace-error" role="alert">
+                  <span>{assistantText("workspaceUnavailable")}</span>
+                  <Button onClick={() => openWorkbenchNavigation("plugins")}>
+                    {t("plugins.title")}
+                  </Button>
+                </div>
+              )}
               {pluginsPage && (
                 <main
                   className="plugins-workbench"

@@ -10,10 +10,14 @@ import {
   type ModelProfile,
   type ModelSelection,
   type ReasoningEffort,
+  type SessionId,
   type ToolSettingsSnapshot,
 } from "@anypal/contracts";
 import {
   Button,
+  AssistantOverviewPanel,
+  AssistantProfileForm,
+  AssistantProfileLayout,
   DialogNotice,
   IconButton,
   Menu,
@@ -25,10 +29,26 @@ import {
   type ChoiceOption,
   type MenuItem,
 } from "@anypal/ui";
-import { Bot, Brain, History, Settings } from "@anypal/ui/icons";
+import {
+  Bot,
+  Brain,
+  Clock,
+  Folder,
+  History,
+  ListTodo,
+  PanelRight,
+  Settings,
+  Wrench,
+  X,
+} from "@anypal/ui/icons";
 import { reportOperationError } from "../errors/operation-error-events";
 import { AssistantDialogs, useAssistantDialogs } from "./AssistantDialogs";
 import type { AssistantsController } from "./useAssistants";
+import {
+  AssistantMemoryPage,
+  AssistantTasksPage,
+  useAssistantTaskList,
+} from "./AssistantProfilePages";
 import "./assistant-controls.css";
 
 const INHERIT_MODEL = "inherit";
@@ -37,11 +57,24 @@ const referenceKey = (reference: ConversationExecutorRef) =>
 const modelKey = (profileId: string, model: string) =>
   JSON.stringify([profileId, model]);
 
+export type AssistantProfileSectionId =
+  | "general"
+  | "memory"
+  | "subagents"
+  | "tools"
+  | "tasks"
+  | "workspace";
+
 export interface AssistantControlsProps {
   assistants: AssistantsController;
   active?: AssistantSummary | undefined;
   profiles: readonly ModelProfile[];
   projectId: string;
+  sessionId?: SessionId | undefined;
+  onOpenWorkspace?: (() => void) | undefined;
+  onProfileOpenChange?: ((open: boolean) => void) | undefined;
+  onToggleOverview?: (() => void) | undefined;
+  overviewOpen?: boolean | undefined;
   onCreated?: ((assistant: AssistantSummary) => void) | undefined;
   onOpenConversation?:
     | ((conversation: ConversationSummary) => void | Promise<void>)
@@ -54,6 +87,11 @@ export function useAssistantControls({
   active,
   profiles,
   projectId,
+  sessionId,
+  onOpenWorkspace,
+  onProfileOpenChange,
+  onToggleOverview,
+  overviewOpen,
   onCreated,
   onOpenConversation,
 }: AssistantControlsProps) {
@@ -62,6 +100,65 @@ export function useAssistantControls({
     assistants,
     onCreated ? { onCreated } : {},
   );
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileSection, setProfileSection] =
+    useState<AssistantProfileSectionId>("general");
+  const [profileAssistantId, setProfileAssistantId] = useState<string>();
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileFailed, setProfileFailed] = useState(false);
+  const profileAssistant = assistants.items.find(
+    (item) => item.id === (profileAssistantId ?? active?.id),
+  );
+  const profileValue = useMemo(
+    () => ({
+      name: profileAssistant?.name ?? "",
+      prompt: profileAssistant?.prompt ?? "",
+      memoryEnabled: profileAssistant?.memoryEnabled ?? true,
+    }),
+    [
+      profileAssistant?.name,
+      profileAssistant?.prompt,
+      profileAssistant?.memoryEnabled,
+    ],
+  );
+  const taskList = useAssistantTaskList(
+    profileOpen ? profileAssistant?.id : active?.id,
+  );
+  const openProfile = useCallback(
+    (section: AssistantProfileSectionId = "general", assistant = active) => {
+      if (!assistant) return;
+      setProfileAssistantId(assistant.id);
+      setProfileSection(section);
+      setProfileFailed(false);
+      setProfileOpen(true);
+      onProfileOpenChange?.(true);
+    },
+    [active, onProfileOpenChange],
+  );
+  const closeProfile = useCallback(() => {
+    setProfileOpen(false);
+    onProfileOpenChange?.(false);
+  }, [onProfileOpenChange]);
+  useEffect(() => {
+    if (profileOpen && profileAssistantId !== active?.id) closeProfile();
+  }, [active?.id]);
+  useEffect(() => {
+    if (
+      profileOpen &&
+      profileAssistantId &&
+      !assistants.loading &&
+      !assistants.loadError &&
+      !assistants.items.some((item) => item.id === profileAssistantId)
+    )
+      closeProfile();
+  }, [
+    assistants.items,
+    assistants.loading,
+    assistants.loadError,
+    profileAssistantId,
+    profileOpen,
+    closeProfile,
+  ]);
   const [selection, setSelection] = useState<ModelSelection | null>(null);
   const [toolMode, setToolMode] = useState<"inherit" | "custom">("inherit");
   const [toolIds, setToolIds] = useState<string[]>([]);
@@ -85,13 +182,20 @@ export function useAssistantControls({
   activeId.current = active?.id;
 
   useEffect(() => {
-    if (!dialogs.settingsOpen) return;
-    const saved = dialogs.editingAssistant;
+    if (!dialogs.settingsOpen && !profileOpen) return;
+    const saved = dialogs.settingsOpen
+      ? dialogs.editingAssistant
+      : profileAssistant;
     setSelection(saved?.selection ?? null);
     setToolMode(Array.isArray(saved?.tools) ? "custom" : "inherit");
     setToolIds(Array.isArray(saved?.tools) ? [...saved.tools] : []);
     setChildReferences(saved?.childAgents ?? []);
-  }, [dialogs.settingsOpen, dialogs.editingAssistant]);
+  }, [
+    dialogs.settingsOpen,
+    dialogs.editingAssistant,
+    profileOpen,
+    profileAssistant?.id,
+  ]);
 
   const loadCatalog = useCallback(async () => {
     const version = ++catalogVersion.current;
@@ -112,11 +216,11 @@ export function useAssistantControls({
     setCatalogLoading(false);
   }, []);
   useEffect(() => {
-    if (dialogs.settingsOpen) void loadCatalog();
+    if (dialogs.settingsOpen || profileOpen) void loadCatalog();
     return () => {
       catalogVersion.current++;
     };
-  }, [dialogs.settingsOpen, loadCatalog, projectId]);
+  }, [dialogs.settingsOpen, profileOpen, loadCatalog, projectId]);
   useEffect(() => {
     historyVersion.current++;
     setHistory([]);
@@ -209,11 +313,13 @@ export function useAssistantControls({
         label: t("unavailableTool"),
         disabled: true,
       });
-  const ownExecutor = dialogs.editingAssistant?.executor;
+  const ownExecutor = (
+    profileOpen ? profileAssistant : dialogs.editingAssistant
+  )?.executor;
   const childOptions: ChoiceOption[] = (executorCatalog?.items ?? [])
     .filter(
       (entry) =>
-        entry.kind !== "default" &&
+        entry.kind === "agent" &&
         (!ownExecutor ||
           referenceKey(entry.reference) !== referenceKey(ownExecutor)),
     )
@@ -224,12 +330,18 @@ export function useAssistantControls({
   for (const reference of childReferences)
     if (
       !childOptions.some((option) => option.value === referenceKey(reference))
-    )
+    ) {
+      const previous = executorCatalog?.items.find(
+        (entry) => referenceKey(entry.reference) === referenceKey(reference),
+      );
       childOptions.push({
         value: referenceKey(reference),
-        label: t("unavailableAgent"),
+        label: previous
+          ? `${previous.name} · ${t("unavailableAgent")}`
+          : t("unavailableAgent"),
         disabled: true,
       });
+    }
   const knownReferences = new Map(
     (executorCatalog?.items ?? []).map((entry) => [
       referenceKey(entry.reference),
@@ -261,22 +373,33 @@ export function useAssistantControls({
         );
     } catch (cause) {
       if (version === historyVersion.current) setHistoryFailed(true);
-      reportOperationError(cause);
+      console.warn("Assistant history unavailable", cause);
     } finally {
       if (version === historyVersion.current) setHistoryLoading(false);
     }
   }, []);
+  useEffect(() => {
+    if (!active?.id) return;
+    void loadHistory();
+    const stop = window.pal.assistants.onChanged(() => {
+      void loadHistory();
+    });
+    return () => {
+      historyVersion.current++;
+      stop();
+    };
+  }, [active?.id, loadHistory]);
   const openSettings = useCallback(
     (assistant = active) => {
-      if (assistant) dialogs.openSettings(assistant);
+      if (assistant) openProfile("general", assistant);
     },
-    [active, dialogs.openSettings],
+    [active, openProfile],
   );
   const openMemory = useCallback(
     (assistant = active) => {
-      if (assistant) dialogs.openMemory(assistant);
+      if (assistant) openProfile("memory", assistant);
     },
-    [active, dialogs.openMemory],
+    [active, openProfile],
   );
   const historyItems: MenuItem[] = historyLoading
     ? [{ label: t("loading"), disabled: true }]
@@ -299,45 +422,63 @@ export function useAssistantControls({
             },
           }))
         : [{ label: t("noHistory"), disabled: true }];
+  const historyMenu = (
+    <Tooltip content={t("history")} open={historyOpen ? false : undefined}>
+      <span>
+        <Menu
+          label={t("history")}
+          triggerContent={
+            <>
+              <History size={14} />
+              <span>{t("historyShort")}</span>
+            </>
+          }
+          size="compact"
+          disabled={!active}
+          items={historyItems}
+          onOpenChange={(open) => {
+            setHistoryOpen(open);
+            if (open) void loadHistory();
+          }}
+        />
+      </span>
+    </Tooltip>
+  );
   const header = (
     <div className="assistant-controls">
-      <Tooltip content={t("history")} open={historyOpen ? false : undefined}>
-        <span>
-          <Menu
-            label={t("history")}
-            triggerContent={<History size={15} />}
-            size="compact"
-            disabled={!active}
-            items={historyItems}
-            onOpenChange={(open) => {
-              setHistoryOpen(open);
-              if (open) void loadHistory();
-            }}
-          />
-        </span>
-      </Tooltip>
-      <Tooltip content={t("memory")}>
-        <IconButton
+      {onToggleOverview && (
+        <Button
           variant="quiet"
-          size="icon"
-          aria-label={t("memory")}
-          disabled={!active}
-          onClick={() => openMemory()}
+          size="small"
+          aria-pressed={overviewOpen ?? false}
+          onClick={onToggleOverview}
         >
-          <Brain size={15} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={t("settings")}>
-        <IconButton
-          variant="quiet"
-          size="icon"
-          aria-label={t("settings")}
-          disabled={!active}
-          onClick={() => openSettings()}
-        >
-          <Settings size={15} />
-        </IconButton>
-      </Tooltip>
+          <PanelRight size={14} />
+          {t("overview")}
+        </Button>
+      )}
+      <Button
+        variant="quiet"
+        size="small"
+        aria-label={t("profile")}
+        disabled={!active}
+        onClick={() => openProfile()}
+      >
+        <Bot size={14} />
+        {t("profileShort")}
+      </Button>
+      <Button
+        variant="quiet"
+        size="small"
+        className="assistant-secondary-action"
+        disabled={!active}
+        onClick={() =>
+          onOpenWorkspace ? onOpenWorkspace() : openProfile("workspace")
+        }
+      >
+        <Folder size={14} />
+        {t("workspace")}
+      </Button>
     </div>
   );
   const modelControl = (
@@ -462,9 +603,308 @@ export function useAssistantControls({
     />
   );
 
+  const saveProfileExtras = async (
+    patch: Parameters<AssistantsController["update"]>[0],
+  ) => {
+    if (profileSaving) return;
+    setProfileSaving(true);
+    setProfileFailed(false);
+    try {
+      await assistants.update(patch);
+    } catch {
+      setProfileFailed(true);
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+  const profileSections = [
+    { id: "general", label: t("profileShort"), icon: <Bot size={15} /> },
+    { id: "memory", label: t("memoryShort"), icon: <Brain size={15} /> },
+    { id: "subagents", label: t("childAgents"), icon: <Settings size={15} /> },
+    { id: "tools", label: t("tools"), icon: <Wrench size={15} /> },
+    {
+      id: "tasks",
+      label: t("tasks"),
+      icon: <ListTodo size={15} />,
+      count: taskList.items.length,
+    },
+    { id: "workspace", label: t("workspace"), icon: <Folder size={15} /> },
+  ];
+  const profile =
+    profileOpen && profileAssistant ? (
+      <AssistantProfileLayout
+        name={profileAssistant.name}
+        sections={profileSections}
+        activeSection={profileSection}
+        onSectionChange={(id) => {
+          setProfileSection(id as AssistantProfileSectionId);
+          setProfileFailed(false);
+        }}
+        onBack={closeProfile}
+        labels={{
+          title: t("profile"),
+          navigation: t("profileSections"),
+          back: t("backToChat"),
+        }}
+      >
+        {profileSection === "general" ? (
+          <AssistantProfileForm
+            key={profileAssistant.id}
+            value={profileValue}
+            busy={assistants.busy}
+            modelControl={modelControl}
+            onSave={async (value) => {
+              await assistants.update({
+                ...value,
+                id: profileAssistant.id,
+                selection,
+              });
+            }}
+            labels={{
+              name: t("name"),
+              prompt: t("prompt"),
+              memoryEnabled: t("memoryEnabled"),
+              save: t("save"),
+              saveFailed: t("settingsSaveFailed"),
+            }}
+          />
+        ) : profileSection === "memory" ? (
+          <AssistantMemoryPage
+            key={profileAssistant.id}
+            assistant={profileAssistant}
+            assistants={assistants}
+          />
+        ) : profileSection === "tasks" ? (
+          <AssistantTasksPage
+            key={profileAssistant.id}
+            assistant={profileAssistant}
+            profiles={profiles}
+            tasks={taskList}
+            originSessionId={
+              profileAssistant.id === active?.id ? sessionId : undefined
+            }
+          />
+        ) : profileSection === "workspace" ? (
+          <div className="assistant-workspace-page">
+            <span className="assistant-workspace-icon">
+              <Folder size={26} />
+            </span>
+            <Button
+              size="small"
+              onClick={onOpenWorkspace}
+              disabled={!onOpenWorkspace}
+            >
+              {t("openWorkspace")}
+            </Button>
+          </div>
+        ) : (
+          <div className="assistant-profile-options">
+            {profileSection === "tools" ? toolsControl : childrenControl}
+            {profileFailed && (
+              <DialogNotice tone="error">
+                {t("settingsSaveFailed")}
+              </DialogNotice>
+            )}
+            <div className="assistant-page-toolbar">
+              <Button
+                size="small"
+                loading={profileSaving}
+                disabled={assistants.busy || profileSaving || catalogLoading}
+                onClick={() => {
+                  void saveProfileExtras({
+                    id: profileAssistant.id,
+                    ...(profileSection === "tools"
+                      ? { tools: toolMode === "inherit" ? "inherit" : toolIds }
+                      : { childAgents: childReferences }),
+                  });
+                }}
+              >
+                {t("save")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </AssistantProfileLayout>
+    ) : null;
+  const welcomeActions = (
+    <div className="assistant-welcome-actions">
+      <Button
+        variant="quiet"
+        size="small"
+        onClick={() => openProfile()}
+        disabled={!active}
+      >
+        <Bot size={14} />
+        {t("profileShort")}
+      </Button>
+      <Button
+        variant="quiet"
+        size="small"
+        onClick={() =>
+          onOpenWorkspace ? onOpenWorkspace() : openProfile("workspace")
+        }
+        disabled={!active}
+      >
+        <Folder size={14} />
+        {t("workspace")}
+      </Button>
+      <Button
+        variant="quiet"
+        size="small"
+        onClick={() => openProfile("tasks")}
+        disabled={!active}
+      >
+        <ListTodo size={14} />
+        {t("tasks")}
+      </Button>
+      <Button
+        variant="quiet"
+        size="small"
+        onClick={() => openMemory()}
+        disabled={!active}
+      >
+        <Brain size={14} />
+        {t("memoryShort")}
+      </Button>
+    </div>
+  );
+  const overview = active ? (
+    <AssistantOverviewPanel
+      title={t("overview")}
+      actions={
+        onToggleOverview ? (
+          <Tooltip content={t("hideOverview")}>
+            <IconButton
+              variant="quiet"
+              size="icon"
+              aria-label={t("hideOverview")}
+              onClick={onToggleOverview}
+            >
+              <X size={14} />
+            </IconButton>
+          </Tooltip>
+        ) : undefined
+      }
+      footer={
+        <div className="assistant-overview-shortcuts">
+          <Button variant="quiet" size="small" onClick={() => openMemory()}>
+            <Brain size={14} />
+            {t("memoryShort")}
+          </Button>
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() =>
+              onOpenWorkspace ? onOpenWorkspace() : openProfile("workspace")
+            }
+          >
+            <Folder size={14} />
+            {t("workspace")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="assistant-overview-identity">
+        <span className="mu-assistant-avatar">
+          <Bot size={21} />
+        </span>
+        <strong>{active.name}</strong>
+        <Button variant="quiet" size="small" onClick={() => openProfile()}>
+          {t("profileShort")}
+        </Button>
+      </div>
+      <section className="assistant-overview-section">
+        <div className="assistant-overview-section-heading">
+          <h3>{t("recentChats")}</h3>
+          <div className="assistant-overview-history">{historyMenu}</div>
+        </div>
+        {historyFailed ? (
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() => {
+              void loadHistory();
+            }}
+          >
+            {t("retry")}
+          </Button>
+        ) : (
+          history.slice(0, 5).map((entry) => (
+            <Button
+              key={entry.id}
+              variant="quiet"
+              className="assistant-overview-row"
+              onClick={() => {
+                void Promise.resolve(onOpenConversation?.(entry)).catch(
+                  reportOperationError,
+                );
+              }}
+            >
+              <History size={14} />
+              <span>{entry.title || t("newChat")}</span>
+            </Button>
+          ))
+        )}
+        {!history.length && !historyFailed && (
+          <span className="assistant-overview-empty">
+            {historyLoading ? t("loading") : t("noHistory")}
+          </span>
+        )}
+      </section>
+      <section className="assistant-overview-section">
+        <div className="assistant-overview-section-heading">
+          <h3>{t("tasks")}</h3>
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() => openProfile("tasks")}
+          >
+            {t("viewAll")}
+          </Button>
+        </div>
+        {taskList.failed ? (
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() => {
+              void taskList.refresh();
+            }}
+          >
+            {t("retry")}
+          </Button>
+        ) : (
+          taskList.items.slice(0, 4).map((task) => (
+            <Button
+              key={task.id}
+              variant="quiet"
+              className="assistant-overview-row"
+              onClick={() => openProfile("tasks")}
+            >
+              <Clock size={14} />
+              <span>{task.title}</span>
+              <small>{t(`taskStatus_${task.status}`)}</small>
+            </Button>
+          ))
+        )}
+        {!taskList.items.length && !taskList.failed && (
+          <span className="assistant-overview-empty">
+            {taskList.loading ? t("loading") : t("noTasks")}
+          </span>
+        )}
+      </section>
+    </AssistantOverviewPanel>
+  ) : null;
+
   return {
     header,
     dialogs: dialogContent,
+    profile,
+    profileOpen,
+    profileSection,
+    openProfile,
+    closeProfile,
+    welcomeActions,
+    overview,
     openCreate: dialogs.openCreate,
     openSettings,
     openMemory,

@@ -194,6 +194,37 @@ describe("RunStartService", () => {
     expect(workspacePath).not.toHaveBeenCalled();
   });
 
+  it("uses the host assistant workspace even when a caller supplies another directory", async () => {
+    const workspacePath = vi.fn(() => "D:/assistants/personal");
+    const executors = {
+      prepare: vi.fn(
+        async (_input: StartRunInput, _stored: unknown, _context: unknown) =>
+          undefined,
+      ),
+      available: vi.fn(() => true),
+      assistantReference: () => ({ source: "assistants", id: "personal" }),
+    };
+    const { service, conversations } = harness(
+      workspacePath,
+      undefined,
+      executors,
+    );
+    conversations.get.mockResolvedValue({
+      projectId: input.projectId,
+      assistant: { id: "personal", kind: "chat" },
+      messages: [],
+    } as never);
+    const prepared = await service.prepare({
+      ...input,
+      workspacePath: "D:/other-project",
+    });
+    expect(prepared.workspacePath).toBe("D:/assistants/personal");
+    expect(executors.prepare.mock.calls[0]?.[2]).toMatchObject({
+      workspacePath: "D:/assistants/personal",
+      assistantId: "personal",
+    });
+  });
+
   it("rejects direct execution for a non-Agent model", async () => {
     const { service } = harness();
     await expect(

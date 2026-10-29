@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, realpath } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import type {
   AssistantInput,
   AssistantRunPort,
@@ -20,9 +21,15 @@ export interface AssistantServicePorts {
       projectId: string,
       assistant: NonNullable<ConversationSummary["assistant"]>,
       title: string,
+      workspaceBinding?: NonNullable<ConversationSummary["workspaceBinding"]>,
     ): Promise<Conversation>;
     get(id: SessionId): Promise<Conversation | null | undefined>;
     listAssistants(id: string): Promise<readonly ConversationSummary[]>;
+    setWorkspaceBinding(
+      id: SessionId,
+      projectId: string,
+      binding?: NonNullable<ConversationSummary["workspaceBinding"]>,
+    ): Promise<Conversation>;
     /** False leaves delivery pending unless the stable message already exists. */
     appendAssistantResult(
       sessionId: SessionId,
@@ -144,6 +151,7 @@ export class AssistantService {
   private readonly now: () => string;
   private readonly id: () => string;
   private readonly file: string;
+  private readonly workspaceDirectory: string;
 
   constructor(
     directory: string,
@@ -151,6 +159,7 @@ export class AssistantService {
     readonly memory: AssistantMemoryService,
   ) {
     this.file = join(directory, "assistants.json");
+    this.workspaceDirectory = resolve(directory, "workspaces");
     this.now = ports.now ?? (() => new Date().toISOString());
     this.id = ports.id ?? randomUUID;
   }
@@ -178,6 +187,9 @@ export class AssistantService {
             !nonempty(item.id) ||
             !nonempty(item.name) ||
             typeof item.prompt !== "string" ||
+            (item.workspacePath !== undefined &&
+              (!nonempty(item.workspacePath) ||
+                !isAbsolute(item.workspacePath))) ||
             item.executor?.source !== source ||
             item.executor.id !== item.id,
         ) ||
@@ -209,11 +221,34 @@ export class AssistantService {
           prompt: defaultPrompt,
           executor: { source, id },
           memoryEnabled: true,
+          workspacePath: await this.ensureDirectory(id),
           tools: "inherit",
           createdAt: now,
           updatedAt: now,
         });
         changed = true;
+      }
+      for (const assistant of [...state.assistants]) {
+        const workspacePath = await this.ensureDirectory(
+          assistant.id,
+          assistant.workspacePath,
+        );
+        if (workspacePath !== assistant.workspacePath) {
+          this.replaceAssistant({ ...assistant, workspacePath });
+          changed = true;
+        }
+        for (const row of await this.ports.conversations.listAssistants(
+          assistant.id,
+        )) {
+          const conversation = await this.ports.conversations.get(row.id);
+          if (!conversation || conversation.delegationSource) continue;
+          // A saved tool checkpoint must keep its original working directory until resolved.
+          if (this.workspaceChangeBlocked(conversation)) continue;
+          await this.bindWorkspace(
+            conversation,
+            this.state.assistants.find((item) => item.id === assistant.id)!,
+          );
+        }
       }
       for (const task of [...state.tasks]) {
         if (task.status !== "running") continue;
@@ -272,6 +307,7 @@ export class AssistantService {
         prompt: input.prompt,
         executor: { source, id },
         memoryEnabled: input.memoryEnabled ?? true,
+        workspacePath: await this.ensureDirectory(id),
         tools: input.tools ?? "inherit",
         ...(input.selection ? { selection: input.selection } : {}),
         ...(input.childAgents ? { childAgents: input.childAgents } : {}),
@@ -332,6 +368,82 @@ export class AssistantService {
     });
   }
 
+  /** Host startup and tool contexts use the persisted identity's directory, never a UI path. */
+  async prepareWorkspace(sessionId: string): Promise<void> {
+    this.assertReady();
+    const conversation = await this.ports.conversations.get(
+      sessionId as SessionId,
+    );
+    if (!conversation?.assistant) return;
+    const assistant = this.get(conversation.assistant.id);
+    if (conversation.delegationSource) {
+      const parent = await this.ports.conversations.get(
+        conversation.delegationSource.parentSessionId,
+      );
+      if (!parent || parent.assistant?.id !== assistant.id)
+        throw new Error(
+          "The parent assistant workspace is unavailable. Open the assistant and start a new task.",
+        );
+      await this.bindWorkspace(parent, assistant);
+      return;
+    }
+    await this.bindWorkspace(conversation, assistant);
+  }
+
+  private async ensureDirectory(
+    id: string,
+    savedPath?: string,
+  ): Promise<string> {
+    const directory =
+      savedPath ??
+      join(
+        this.workspaceDirectory,
+        createHash("sha256").update(id).digest("hex"),
+      );
+    await mkdir(directory, { recursive: true });
+    return realpath(directory);
+  }
+
+  private workspaceBinding(assistant: AssistantSummary) {
+    return {
+      resourceId: `assistant:${assistant.id}`,
+      path: assistant.workspacePath,
+    };
+  }
+
+  private workspaceChangeBlocked(conversation: Conversation): boolean {
+    return Boolean(
+      conversation.toolExecution ||
+        conversation.pendingInputs?.length ||
+        (conversation.run &&
+          ["starting", "running", "pause-requested", "paused"].includes(
+            conversation.run.status,
+          )),
+    );
+  }
+
+  private async bindWorkspace(
+    conversation: Conversation,
+    assistant: AssistantSummary,
+  ): Promise<Conversation> {
+    await this.ensureDirectory(assistant.id, assistant.workspacePath);
+    const binding = this.workspaceBinding(assistant);
+    if (
+      conversation.workspaceBinding?.resourceId === binding.resourceId &&
+      conversation.workspaceBinding.path === binding.path
+    )
+      return conversation;
+    if (this.workspaceChangeBlocked(conversation))
+      throw new Error(
+        "Resolve the pending action in this chat before using the assistant workspace, or start a new chat.",
+      );
+    return this.ports.conversations.setWorkspaceBinding(
+      conversation.id,
+      conversation.projectId,
+      binding,
+    );
+  }
+
   open(
     id: string,
     options: { readonly fresh?: boolean; readonly projectId?: string } = {},
@@ -371,7 +483,9 @@ export class AssistantService {
         options.projectId ?? "independent",
         { id, kind: "chat" },
         assistant.name,
+        this.workspaceBinding(assistant),
       );
+      conversation = await this.bindWorkspace(conversation, assistant);
       if (conversation.id !== assistant.mainSessionId) {
         this.replaceAssistant({
           ...assistant,
@@ -675,6 +789,7 @@ export class AssistantService {
         taskId: id,
       },
       input.title.trim(),
+      this.workspaceBinding(this.get(input.assistantId)),
     );
     const now = this.now();
     return {
@@ -728,6 +843,7 @@ export class AssistantService {
     let started;
     try {
       const assistant = this.get(task.assistantId);
+      await this.bindWorkspace(conversation, assistant);
       this.validateProject(task.projectId ?? "independent");
       const selection =
         task.selection ?? assistant.selection ?? (await this.ports.selection());

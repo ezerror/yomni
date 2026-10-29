@@ -6,6 +6,8 @@ type MockConversation = {
   id: string;
   projectId: string;
   scheduledSource?: { workspace: { path: string; released?: boolean } };
+  workspaceBinding?: { resourceId: string; path: string };
+  delegationSource?: { parentSessionId: string };
 };
 
 function setup() {
@@ -25,11 +27,16 @@ function setup() {
     ),
   };
   const conversations = {
-    get: vi.fn(async (): Promise<MockConversation | null> => ({
-      id: "session",
-      projectId: "project",
-    })),
+    get: vi.fn(
+      async (): Promise<MockConversation | null> => ({
+        id: "session",
+        projectId: "project",
+      }),
+    ),
     workspaceSession: vi.fn(async () => "parent"),
+    resolveWorkspaceResource: vi.fn(
+      async (_project: string, _resource: string, path: string) => path,
+    ),
   };
   const read = (project = "project", session?: string) =>
     conversationWorkspace(
@@ -86,6 +93,30 @@ test("workspace projection distinguishes project, inherited independent and task
     sessionId: "session",
     source: "task",
   });
+});
+
+test("ordinary project delegates retain their own resource snapshot instead of reading the parent's binding", async () => {
+  const f = setup();
+  f.conversations.get.mockResolvedValue({
+    id: "session",
+    projectId: "project",
+    delegationSource: { parentSessionId: "parent" },
+    workspaceBinding: {
+      resourceId: "child-snapshot",
+      path: "project-child-worktree",
+    },
+  });
+  expect(await f.read("project", "session")).toMatchObject({
+    source: "resource",
+    resourceId: "child-snapshot",
+    path: "project-child-worktree",
+  });
+  expect(f.conversations.resolveWorkspaceResource).toHaveBeenCalledWith(
+    "project",
+    "child-snapshot",
+    "project-child-worktree",
+  );
+  expect(f.conversations.get).toHaveBeenCalledTimes(2);
 });
 
 test("unknown, deleted, cross-project and removed-during-read sessions cannot provide workspace paths", async () => {
