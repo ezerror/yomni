@@ -2,6 +2,15 @@ Channel catalogue, credential schemas, connection flows and protocol behavior
 were adapted from Octop and octop-gateway 1.0.0. PAL uses native TypeScript
 adapters and its public plugin contracts instead of the Octop Python runtime.
 
+Channel brand artwork under ui/assets/ comes from the reference project's
+dashboard/src/assets/channels/: weixin.svg, qq.svg, wecom.svg, feishu.svg,
+yuanbao.svg, dingtalk.svg, telegram.svg, discord.svg, xiaoyi.png and mqtt.png.
+The original artwork is bundled offline through image asset imports. The XiaoYi
+and MQTT PNGs are framed around their symbols without altering the pixels.
+QQ and MQTT retain a light carrier so the original artwork remains readable in
+both light and dark interfaces. Brand names and logos identify their respective
+services; their trademarks remain the property of their respective owners.
+
 MIT License
 
 Copyright (c) 2026 Octop

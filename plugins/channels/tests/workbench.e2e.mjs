@@ -138,6 +138,32 @@ try {
       animations: "disabled",
     });
   };
+  const expectEmptyState = async (title, action) => {
+    const state = page.locator(".channels-grid > .mu-collection-state");
+    await expect(state).toBeVisible();
+    await expect(state).toHaveClass(/mu-collection-state-fill/);
+    await expect(state).toHaveClass(/mu-collection-state-outlined/);
+    await expect(state.locator(".mu-collection-state-icon svg")).toBeVisible();
+    await expect(state.getByText(title, { exact: true })).toBeVisible();
+    const button = state.getByRole("button", { name: action, exact: true });
+    await expect(button).toBeVisible();
+    const bounds = await button.boundingBox();
+    assert.ok(
+      bounds && bounds.height >= 24 && bounds.height <= 34,
+      `Empty-state action must keep compact height, received ${bounds?.height}`,
+    );
+    assert.ok(
+      bounds.width > bounds.height + 16,
+      "Empty-state action must keep its natural horizontal proportions",
+    );
+    const titleBounds = await state.locator("strong").boundingBox();
+    assert.ok(
+      titleBounds && titleBounds.height <= 24,
+      "Empty-state text must not stretch into an oversized grid track",
+    );
+    await expect(page.locator(".mu-catalog-card")).toHaveCount(0);
+    return { state, button };
+  };
   await page.goto(base);
   await expect(
     page.getByRole("heading", { name: "Channels", exact: true }),
@@ -147,9 +173,29 @@ try {
   assert.ok(
     !(await page.content()).includes("this-token-must-never-reach-the-page"),
   );
+  await page
+    .getByLabel("Search channels", { exact: true })
+    .fill("no-channel-matches-this-query");
+  let empty = await expectEmptyState("No matching channels", "Clear filters");
+  await capture("channels-search-empty-light");
+  await empty.button.click();
+  await expect(page.getByLabel("Search channels", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(page.getByText("Team assistant", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /All channels/ }).click();
   await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
   await capture("channels-catalog-light");
+  await page
+    .getByLabel("Search channels", { exact: true })
+    .fill("no-catalog-matches-this-query");
+  empty = await expectEmptyState("No matching channels", "Clear filters");
+  await capture("channels-catalog-search-empty-light");
+  await empty.button.click();
+  await expect(page.getByLabel("Search channels", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
   await page.getByRole("tab", { name: /Connections/ }).click();
   await page
     .getByRole("button", { name: "Team assistant", exact: true })
@@ -208,6 +254,11 @@ try {
     page.getByRole("heading", { name: "通道", exact: true }),
   ).toBeVisible();
   await capture("channels-list-dark-zh");
+  await page.getByLabel("搜索通道", { exact: true }).fill("没有匹配的测试搜索");
+  empty = await expectEmptyState("没有匹配的通道", "清除筛选");
+  await capture("channels-search-empty-dark-zh");
+  await empty.button.click();
+  await expect(page.locator(".mu-catalog-card")).toHaveCount(2);
   await page.setViewportSize({ width: 560, height: 760 });
   await capture("channels-list-narrow-dark");
   await page.getByRole("button", { name: "添加通道", exact: true }).click();
@@ -217,9 +268,58 @@ try {
   await page.getByRole("option", { name: "MQTT", exact: true }).click();
   await capture("channels-mqtt-narrow-dark");
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  for (const name of ["Team assistant", "Personal assistant"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "通道操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "移除通道", exact: true }).click();
+    const removal = page.getByRole("dialog", { name: "移除通道", exact: true });
+    await expect(removal).toBeVisible();
+    await expect(removal.getByText(name, { exact: true })).toBeVisible();
+    await removal.getByRole("button", { name: "移除", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+      0,
+    );
+  }
+  assert.equal(
+    (await runtime.store.accounts()).length,
+    0,
+    "Both accounts must be removed through the UI",
+  );
+  empty = await expectEmptyState("尚未连接通道", "添加通道");
+  await capture("channels-empty-narrow-dark");
+  await empty.button.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "添加通道", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("tab", { name: /所有通道/ }).click();
+  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await page.getByLabel("搜索通道", { exact: true }).fill("目录无结果测试");
+  empty = await expectEmptyState("没有匹配的通道", "清除筛选");
+  await capture("channels-catalog-search-empty-narrow-dark");
+  await empty.button.click();
+  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await page.getByRole("tab", { name: /连接/ }).click();
+  await expectEmptyState("尚未连接通道", "添加通道");
+  await page.setViewportSize({ width: 1080, height: 800 });
+  await capture("channels-empty-dark-zh");
+  await page.request.post(`${base}/theme`, { data: "light" });
+  await page.request.post(`${base}/locale`, { data: "en" });
+  empty = await expectEmptyState("No channels connected", "Add channel");
+  await capture("channels-empty-light");
+  await empty.button.click();
+  await expect(
+    page.getByRole("dialog", { name: "Add channel", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log(
-    "Channels UI passed: catalogue, detail, menu, credentials, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape and conversation navigation.",
+    "Channels UI passed: catalogue, detail, menu, credentials, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
   );
 } finally {
   controller.abort();

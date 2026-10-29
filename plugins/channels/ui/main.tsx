@@ -38,6 +38,7 @@ import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
 import uiCss from "@anypal/ui/styles.css";
 import css from "./style.css";
 import { useSnapshot } from "./use-snapshot";
+import { ChannelIcon } from "./channel-icon";
 import type { ChannelAccount, ChannelKind } from "../src/types";
 import type { PublicAccount } from "../src/store";
 import type { ChannelDefinition, ChannelField } from "../src/catalog";
@@ -179,6 +180,12 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const filteredCatalog = data.catalog.filter((item) =>
+    `${item.name} ${item.zh}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const emptyConnections = tab === "accounts" && data.accounts.length === 0;
+  const emptyResults =
+    tab === "accounts" ? filtered.length === 0 : filteredCatalog.length === 0;
   return (
     <>
       <style>{uiCss + css}</style>
@@ -266,7 +273,7 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                 />
               </div>
               <div className="channels-detail-heading">
-                <ChatsCircleIcon size={24} />
+                <ChannelIcon kind={account.kind} size={28} />
                 <div>
                   <h2>{account.name}</h2>
                   <span>{title(account.kind)}</span>
@@ -317,6 +324,7 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                 {data.routes.filter((route) => route.accountId === account.id)
                   .length === 0 ? (
                   <CollectionState
+                    icon={<ChatsCircleIcon />}
                     title={t("No conversations yet", "暂无对话")}
                     description={t(
                       "Send a message through this channel to start a conversation.",
@@ -406,94 +414,107 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                 }
               />
               <div className="channels-grid">
-                {tab === "accounts" ? (
-                  filtered.length ? (
-                    filtered.map((item) => (
-                      <CatalogCard
-                        key={item.id}
-                        title={item.name}
-                        icon={<ChatsCircleIcon size={19} />}
-                        badge={
-                          <span
-                            className={`channels-status channels-status-${status(item).state}`}
-                          >
-                            {status(item).label}
-                          </span>
-                        }
-                        metadata={
-                          <span>
-                            {title(item.kind)} ·{" "}
-                            {data.projects.find(
-                              (project) => project.id === item.projectId,
-                            )?.name || t("Unavailable", "不可用")}
-                          </span>
-                        }
-                        action={
-                          <Switch
-                            label={t(
-                              `Enable ${item.name}`,
-                              `启用 ${item.name}`,
-                            )}
-                            checked={item.enabled}
-                            disabled={busy}
-                            onCheckedChange={() => void act("toggle", item.id)}
-                          />
-                        }
-                        onOpen={() => {
-                          setError("");
-                          setSelected(item.id);
-                        }}
-                      />
-                    ))
-                  ) : (
-                    <CollectionState
-                      title={
-                        query
-                          ? t("No matching channels", "没有匹配的通道")
-                          : t("No channels connected", "尚未连接通道")
+                {emptyResults ? (
+                  <CollectionState
+                    fill
+                    variant="outlined"
+                    icon={
+                      emptyConnections ? (
+                        <ChatsCircleIcon />
+                      ) : (
+                        <MagnifyingGlassIcon />
+                      )
+                    }
+                    title={
+                      emptyConnections
+                        ? t("No channels connected", "尚未连接通道")
+                        : t("No matching channels", "没有匹配的通道")
+                    }
+                    action={
+                      emptyConnections ? (
+                        <Button
+                          size="small"
+                          variant="primary"
+                          disabled={busy}
+                          onClick={() => add()}
+                        >
+                          <PlusIcon size={14} />
+                          {t("Add channel", "添加通道")}
+                        </Button>
+                      ) : (
+                        <Button
+                          size="small"
+                          variant="outline"
+                          onClick={() => {
+                            setQuery("");
+                            setProjectFilter("all");
+                          }}
+                        >
+                          {t("Clear filters", "清除筛选")}
+                        </Button>
+                      )
+                    }
+                  />
+                ) : tab === "accounts" ? (
+                  filtered.map((item) => (
+                    <CatalogCard
+                      key={item.id}
+                      title={item.name}
+                      icon={<ChannelIcon kind={item.kind} size={22} />}
+                      badge={
+                        <span
+                          className={`channels-status channels-status-${status(item).state}`}
+                        >
+                          {status(item).label}
+                        </span>
+                      }
+                      metadata={
+                        <span>
+                          {title(item.kind)} ·{" "}
+                          {data.projects.find(
+                            (project) => project.id === item.projectId,
+                          )?.name || t("Unavailable", "不可用")}
+                        </span>
+                      }
+                      action={
+                        <Switch
+                          label={t(`Enable ${item.name}`, `启用 ${item.name}`)}
+                          checked={item.enabled}
+                          disabled={busy}
+                          onCheckedChange={() => void act("toggle", item.id)}
+                        />
+                      }
+                      onOpen={() => {
+                        setError("");
+                        setSelected(item.id);
+                      }}
+                    />
+                  ))
+                ) : (
+                  filteredCatalog.map((item) => (
+                    <CatalogCard
+                      key={item.kind}
+                      title={zh ? item.zh : item.name}
+                      icon={<ChannelIcon kind={item.kind} size={22} />}
+                      metadata={
+                        <span>
+                          {item.setup
+                            ? t("Scan or configure", "扫码或手动配置")
+                            : t("Configure credentials", "配置凭证")}
+                        </span>
                       }
                       action={
                         <Button
                           size="small"
-                          variant="outline"
-                          onClick={() => add()}
+                          variant="quiet"
+                          onClick={() => add(item.kind)}
                         >
-                          {t("Add channel", "添加通道")}
+                          {t("Connect", "连接")}
                         </Button>
                       }
+                      onOpen={() => add(item.kind)}
                     />
-                  )
-                ) : (
-                  data.catalog
-                    .filter((item) =>
-                      `${item.name} ${item.zh}`
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((item) => (
-                      <CatalogCard
-                        key={item.kind}
-                        title={zh ? item.zh : item.name}
-                        icon={<ChatsCircleIcon size={20} />}
-                        metadata={
-                          <span>
-                            {item.setup
-                              ? t("Scan or configure", "扫码或手动配置")
-                              : t("Configure credentials", "配置凭证")}
-                          </span>
-                        }
-                        action={
-                          <Button
-                            size="small"
-                            variant="quiet"
-                            onClick={() => add(item.kind)}
-                          >
-                            {t("Connect", "连接")}
-                          </Button>
-                        }
-                        onOpen={() => add(item.kind)}
-                      />
-                    ))
+                  ))
                 )}
               </div>
             </>
@@ -713,6 +734,7 @@ function Editor({
               options={data.catalog.map((item) => ({
                 value: item.kind,
                 label: zh ? item.zh : item.name,
+                icon: <ChannelIcon kind={item.kind} size={16} />,
               }))}
             />
             <Input

@@ -41,7 +41,7 @@ it("compiles without running plugin top-level code", async () => {
   );
   await expect(buildPlugin(root)).resolves.toHaveProperty("output");
 });
-it("bundles nested styles and their assets into a host renderer instead of leaving relative CSS imports", async () => {
+it("bundles nested styles and imported SVG/PNG assets into an offline host renderer", async () => {
   const manifest = readPluginManifest(root);
   manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
   await writePluginPackage(root, manifest);
@@ -71,9 +71,18 @@ it("bundles nested styles and their assets into a host renderer instead of leavi
     );
   await writeFile(join(root, "node_modules/@anypal/ui/styles.css"), "");
   await mkdir(join(root, "ui"));
+  await mkdir(join(root, "ui/assets"));
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>';
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0C8AAAAASUVORK5CYII=",
+    "base64",
+  );
+  await writeFile(join(root, "ui/assets/icon.svg"), svg);
+  await writeFile(join(root, "ui/assets/icon.png"), png);
   await writeFile(
-    join(root, "ui/main.ts"),
-    'import css from "./main.css"; export default css;',
+    join(root, "ui/main.tsx"),
+    'import css from "./main.css"; import svg from "./assets/icon.svg"; import png from "./assets/icon.png"; export default { css, svg, png };',
   );
   await writeFile(
     join(root, "ui/main.css"),
@@ -103,6 +112,18 @@ it("bundles nested styles and their assets into a host renderer instead of leavi
   expect(module).toMatch(/data:font\/woff2[;,]/);
   expect(module).not.toContain("@import");
   expect(module).not.toContain("./fixture.woff2");
+  expect(module).not.toContain(root);
+  // Loading the emitted module directly has no asset-serving directory or HTTP
+  // origin: imported image URLs must carry their complete original contents.
+  const { default: renderer } = await import(
+    `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
+  );
+  expect(renderer.svg).toMatch(/^data:image\/svg\+xml[;,]/);
+  expect(renderer.png).toMatch(/^data:image\/png;base64,/);
+  expect(await (await fetch(renderer.svg)).text()).toBe(svg);
+  expect(Buffer.from(await (await fetch(renderer.png)).arrayBuffer())).toEqual(
+    png,
+  );
 });
 it("runs the compiler CLI through an npm workspace package link", async () => {
   await writeFile(

@@ -32,7 +32,6 @@
 }
 .channels-grid > .mu-collection-state {
   grid-column: 1 / -1;
-  min-height: 240px;
 }
 .channels-grid .mu-card.mu-catalog-card {
   min-width: 0;

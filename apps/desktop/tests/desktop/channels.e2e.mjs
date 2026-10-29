@@ -372,9 +372,75 @@ try {
   await expect(page.locator(".workspace")).toBeVisible();
   await open();
   assert.equal((await state()).data.catalog.length, 10);
+  const emptyState = page.locator(".channels-grid > .mu-collection-state");
+  const assertEmptyState = async () => {
+    await expect(emptyState).toHaveClass(/mu-collection-state-outlined/);
+    await expect(emptyState.locator(".mu-collection-state-icon")).toBeVisible();
+    const button = emptyState.getByRole("button", {
+      name: "添加通道",
+      exact: true,
+    });
+    await expect(button).toBeVisible();
+    const bounds = await button.boundingBox();
+    assert(
+      bounds && bounds.height >= 24 && bounds.height <= 36,
+      "The empty-state action retains the standard compact button height",
+    );
+  };
+  await assertEmptyState();
   await capture("desktop-empty-light");
+  for (const [mode, width, height, name] of [
+    ["dark", 1400, 900, "desktop-empty-dark"],
+    ["dark", 760, 820, "desktop-empty-dark-narrow"],
+    ["light", 760, 820, "desktop-empty-light-narrow"],
+    ["light", 1400, 900, undefined],
+  ]) {
+    await app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()
+          .find((window) => window.isVisible())
+          ?.setSize(size.width, size.height),
+      { width, height },
+    );
+    await page.evaluate(
+      (mode) => localStorage.setItem("pal.theme", JSON.stringify({ mode })),
+      mode,
+    );
+    await page.reload();
+    await expect(page.locator(".workspace")).toBeVisible();
+    await open();
+    await expect(page.locator(".channels-scope").first()).toHaveAttribute(
+      "data-theme",
+      mode,
+    );
+    await assertEmptyState();
+    if (name) await capture(name);
+  }
+  await emptyState
+    .getByRole("button", { name: "添加通道", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "添加通道" })).toBeVisible();
+  await page.getByRole("combobox", { name: "通道", exact: true }).click();
+  await expect(
+    page.getByRole("listbox").locator("[data-channel-kind]"),
+  ).toHaveCount(10);
+  await capture("desktop-channel-icons-select-light");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
   await expect(page.locator(".channels-grid .mu-catalog-card")).toHaveCount(10);
+  const channelKinds = await page
+    .locator(".channels-grid [data-channel-kind]")
+    .evaluateAll((icons) =>
+      icons.map((icon) => icon.getAttribute("data-channel-kind")),
+    );
+  assert.equal(
+    new Set(channelKinds).size,
+    10,
+    "Every channel has its own brand icon",
+  );
   await capture("desktop-catalog-light");
   await page.getByRole("button", { name: "MQTT", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "添加通道" })).toBeVisible();
