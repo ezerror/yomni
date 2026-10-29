@@ -69,7 +69,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.notification": 1,
   "pal.extension.ui.panel": 1,
   "pal.plugin.hostPanel": 1,
-  "pal.plugin.hostPanel.message": 2,
+  "pal.plugin.hostPanel.message": 3,
   "pal.plugin.hostPanel.workspace": 1,
   "pal.plugin.hostPanel.terminal": 1,
   "pal.plugin.hostPanel.webPreview": 2,

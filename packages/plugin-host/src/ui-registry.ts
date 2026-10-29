@@ -459,7 +459,9 @@ export class UiRegistry {
       (typeof contribution.messagePresentation !== "boolean" ||
         contribution.slot !== "pal.ui.panel" ||
         !contribution.hostRenderer ||
-        !!contribution.nativeCapabilities?.length)
+        contribution.nativeCapabilities?.some(
+          (capability) => capability !== "web-preview",
+        ))
     )
       throw new Error("Message presentation requires a trusted panel renderer");
     if (
