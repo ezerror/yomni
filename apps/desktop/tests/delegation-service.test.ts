@@ -4,17 +4,20 @@ import type {
   RunId,
   SessionId,
   ToolContext,
+  ModelProfile,
 } from "@anypal/contracts";
+import { REASONING_EFFORTS } from "@anypal/model-catalog";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { RunRegistry } from "../src/main/services/run-registry";
 import { DelegationService } from "../src/main/services/delegation-service";
+import { reasoningOptionProfile } from "./fixtures/reasoning-option-profile";
 
 const selection = {
   profileId: "profile",
   model: "test",
   reasoningEffort: "medium" as const,
 };
-async function harness() {
+async function harness(profileOptions?: readonly ModelProfile[]) {
   const values = new Map<SessionId, Conversation>();
   const conversations = new ConversationService({
     list: async () => [...values.values()],
@@ -87,24 +90,27 @@ async function harness() {
   });
   const models = {
     resolve: vi.fn(async () => ({ connection: undefined })),
-    list: vi.fn(async () => [
-      {
-        id: "api",
-        name: "API",
-        enabled: true,
-        defaultModel: "test",
-        models: ["test", "other"],
-        baseUrl: "secret-endpoint",
-        headers: { Authorization: "secret" },
-      },
-      { id: "disabled", enabled: false, models: [] },
-      {
-        id: "external",
-        enabled: true,
-        connection: { kind: "agent" },
-        models: [],
-      },
-    ]),
+    list: vi.fn(
+      async () =>
+        profileOptions ?? [
+          {
+            id: "api",
+            name: "API",
+            enabled: true,
+            defaultModel: "test",
+            models: ["test", "other"],
+            baseUrl: "secret-endpoint",
+            headers: { Authorization: "secret" },
+          },
+          { id: "disabled", enabled: false, models: [] },
+          {
+            id: "external",
+            enabled: true,
+            connection: { kind: "agent" },
+            models: [],
+          },
+        ],
+    ),
   };
   const service = new DelegationService(
     conversations,
@@ -271,11 +277,43 @@ describe("host delegation", () => {
         { id: "read", title: undefined },
         { id: "write", title: undefined },
       ],
-      models: [{ profileId: "api", name: "API", models: ["test", "other"] }],
+      models: [
+        {
+          profileId: "api",
+          name: "API",
+          models: ["test", "other"],
+          efforts: { test: REASONING_EFFORTS, other: REASONING_EFFORTS },
+          defaultEfforts: { test: "none", other: "none" },
+        },
+      ],
     });
     expect(JSON.stringify(options)).not.toContain("secret");
     h.lifetime.abort();
     await expect(h.api.options!("project")).rejects.toBeDefined();
+  });
+  it("publishes real model reasoning metadata through delegation options", async () => {
+    const h = await harness([reasoningOptionProfile]);
+    const options = await h.api.options!("project");
+    expect(options.models).toEqual([
+      {
+        profileId: "api",
+        name: "API model options",
+        models: ["plain", "automatic", "power", "custom"],
+        efforts: {
+          plain: ["none"],
+          automatic: ["default"],
+          power: ["low", "high", "max"],
+          custom: ["none", "minimal", "xhigh"],
+        },
+        defaultEfforts: {
+          plain: "none",
+          automatic: "default",
+          power: "high",
+          custom: "xhigh",
+        },
+      },
+    ]);
+    expect(JSON.stringify(options)).not.toContain("secret");
   });
   it("persists launch failure and delivers the actual reason to the parent", async () => {
     const h = await harness();

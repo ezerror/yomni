@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { localizeMetadata, type ToolDefinition, type ToolInputPreview } from "@anypal/contracts";
+import {
+  localizeMetadata,
+  type ToolDefinition,
+  type ToolInputPreview,
+} from "@anypal/contracts";
 import type { WorkflowGraph } from "../src/graph";
 import manifest from "../pal-manifest.json";
 import WorkflowTool from "./workflow-tool";
+import { workflowText } from "./i18n";
 
 interface Props {
   context: {
@@ -28,10 +33,13 @@ export default function WorkflowPresentation({
   presentation,
   api,
 }: Props) {
+  const t = workflowText(context.locale);
   const [data, setData] = useState<unknown>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const previewGraph = presentation.preview?.data?.workflowGraph as WorkflowGraph | undefined;
+  const previewGraph = presentation.preview?.data?.workflowGraph as
+    | WorkflowGraph
+    | undefined;
   useEffect(() => {
     if (previewGraph) return;
     let alive = true;
@@ -49,7 +57,12 @@ export default function WorkflowPresentation({
         }
       } catch {
         if (alive && current === revision && !api.signal.aborted)
-          setError("无法读取工作流，请重新打开会话。");
+          setError(
+            t(
+              "The workflow could not be loaded. Reopen the conversation.",
+              "无法读取工作流，请重新打开会话。",
+            ),
+          );
       }
     };
     void refresh();
@@ -71,7 +84,13 @@ export default function WorkflowPresentation({
       });
       return true;
     } catch {
-      if (!api.signal.aborted) setError("操作失败，请检查工作流内容后重试。");
+      if (!api.signal.aborted)
+        setError(
+          t(
+            "The action failed. Check the workflow and try again.",
+            "操作失败，请检查工作流内容后重试。",
+          ),
+        );
       return false;
     } finally {
       if (!api.signal.aborted) setBusy(false);

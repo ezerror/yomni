@@ -2,11 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ModelSelection, ScheduledRunTarget } from "@anypal/contracts";
-import type {
-  WorkflowContextMode,
-  WorkflowGraph,
-  WorkflowSchedule,
-} from "./graph";
+import type { WorkflowContextMode, WorkflowGraph } from "./graph";
 
 export type NodeStatus =
   | "pending"
@@ -30,7 +26,11 @@ export interface NodeState {
   error?: string;
   startedAt?: string;
   finishedAt?: string;
-  usage?: { inputTokens: number; outputTokens: number; source: "provider" | "estimate" };
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    source: "provider" | "estimate";
+  };
   dueAt?: string;
 }
 export interface FlowRecord {
@@ -49,18 +49,14 @@ export interface FlowRecord {
   updatedAt: string;
   error?: string;
 }
-export interface ScheduledWorkflow {
+export interface WorkflowDefinition {
   id: string;
   projectId: string;
   workspacePath?: string;
-  parentSessionId: string;
   title: string;
   graph: WorkflowGraph;
   contextMode: WorkflowContextMode;
   selection: ModelSelection;
-  schedule: WorkflowSchedule;
-  nextAt: string | null;
-  paused: boolean;
   lastFlowId?: string;
   lastRunAt?: string;
   lastError?: string;
@@ -71,10 +67,15 @@ export interface ScheduledWorkflow {
 type Database = {
   version: 1;
   flows: FlowRecord[];
-  tasks: ScheduledWorkflow[];
+  workflows: WorkflowDefinition[];
   modes: Record<string, boolean>;
 };
-const blank = (): Database => ({ version: 1, flows: [], tasks: [], modes: {} });
+const blank = (): Database => ({
+  version: 1,
+  flows: [],
+  workflows: [],
+  modes: {},
+});
 const copy = <T>(value: T): T => structuredClone(value);
 
 export class WorkflowStore {
@@ -91,7 +92,7 @@ export class WorkflowStore {
       if (
         raw.version !== 1 ||
         !Array.isArray(raw.flows) ||
-        !Array.isArray(raw.tasks) ||
+        !Array.isArray(raw.workflows) ||
         !raw.modes ||
         typeof raw.modes !== "object"
       )
@@ -118,12 +119,12 @@ export class WorkflowStore {
       ),
     );
   }
-  task(id: string): ScheduledWorkflow | undefined {
-    return copy(this.data.tasks.find((item) => item.id === id));
+  workflow(id: string): WorkflowDefinition | undefined {
+    return copy(this.data.workflows.find((item) => item.id === id));
   }
-  tasks(projectId?: string): ScheduledWorkflow[] {
+  workflows(projectId?: string): WorkflowDefinition[] {
     return copy(
-      this.data.tasks.filter(
+      this.data.workflows.filter(
         (item) => !projectId || item.projectId === projectId,
       ),
     );
@@ -161,27 +162,29 @@ export class WorkflowStore {
       else data.flows[index] = copy(flow);
     });
   }
-  async saveTask(task: ScheduledWorkflow): Promise<void> {
+  async saveWorkflow(workflow: WorkflowDefinition): Promise<void> {
     await this.mutate((data) => {
-      const index = data.tasks.findIndex((item) => item.id === task.id);
-      if (index < 0) data.tasks.push(copy(task));
-      else data.tasks[index] = copy(task);
+      const index = data.workflows.findIndex((item) => item.id === workflow.id);
+      if (index < 0) data.workflows.push(copy(workflow));
+      else data.workflows[index] = copy(workflow);
     });
   }
-  async removeTask(id: string): Promise<void> {
+  async removeWorkflow(id: string): Promise<void> {
     await this.mutate((data) => {
-      data.tasks = data.tasks.filter((item) => item.id !== id);
+      data.workflows = data.workflows.filter((item) => item.id !== id);
     });
   }
   private async mutate(change: (data: Database) => void): Promise<void> {
     const write = this.writeQueue
       .catch(() => {})
       .then(async () => {
-        change(this.data);
+        const next = copy(this.data);
+        change(next);
         await mkdir(dirname(this.path), { recursive: true });
         const temporary = `${this.path}.${randomUUID()}.tmp`;
-        await writeFile(temporary, JSON.stringify(this.data));
+        await writeFile(temporary, JSON.stringify(next));
         await rename(temporary, this.path);
+        this.data = next;
       });
     this.writeQueue = write;
     await write;

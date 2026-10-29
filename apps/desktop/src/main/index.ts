@@ -30,7 +30,8 @@ import { startDevelopmentBridge } from "./plugins/development-bridge";
 import { configureResourceArtifacts } from "./infrastructure/resource-artifacts";
 import { SandboxDocuments } from "./plugin-surfaces/sandbox-documents";
 import { ArtifactDirectories } from "./plugins/files/artifact-directories";
-import { modelEfforts } from "@anypal/model-catalog";
+import { validateSelectionReasoning } from "./services/run-input-service";
+import { publicModelOption } from "./services/public-model-option";
 import {
   cliFileResolver,
   cliImageResolver,
@@ -1206,16 +1207,14 @@ app.whenReady().then(async () => {
         models: await Promise.all(
           (await models.list())
             .filter((item) => item.enabled && item.purpose !== "embedding")
-            .map(async (item) => ({
-              profileId: item.id,
-              name: item.name,
-              models: [...new Set([item.defaultModel, ...item.models])].filter(
-                Boolean,
+            .map(async (item) =>
+              publicModelOption(
+                item,
+                [...new Set([item.defaultModel, ...item.models])].filter(
+                  Boolean,
+                ),
               ),
-              efforts: Object.fromEntries(
-                item.models.map((model) => [model, modelEfforts(item, model)]),
-              ),
-            })),
+            ),
         ),
       };
     },
@@ -1255,12 +1254,7 @@ app.whenReady().then(async () => {
         )
       )
         throw new Error("Scheduled model is unavailable");
-      if (
-        !modelEfforts(profile, parsed.selection.model).includes(
-          parsed.selection.reasoningEffort,
-        )
-      )
-        throw new Error("Scheduled reasoning effort is unavailable");
+      validateSelectionReasoning(profile, parsed.selection);
       return {
         projectId,
         sessionId: conversation?.id ?? "",
@@ -1476,33 +1470,22 @@ app.whenReady().then(async () => {
     snapshot: (owner, target, runId) =>
       runs.scheduledRunSnapshot(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
-    start: async (owner, target, prompt, signal) => {
+    start: async (owner, target, prompt, signal, options) => {
       target = structuredClone(target);
+      options = options ? structuredClone(options) : undefined;
       signal.throwIfAborted();
-      await runs.scheduledTaskWorkspace(owner, target);
       const input = (await import("./ipc/schemas")).startRunSchema.parse({
         ...target,
         content: prompt,
+        ...(options?.executor ? { executor: options.executor } : {}),
       });
-      const conversation = await conversations.get(
-        input.sessionId as import("@anypal/contracts").SessionId,
+      return runs.startScheduledRun(
+        owner,
+        { ...target, selection: input.selection },
+        input.content,
+        signal,
+        input.executor ? { executor: input.executor } : undefined,
       );
-      if (
-        !conversation ||
-        conversation.deletedAt ||
-        conversation.archived ||
-        conversation.projectId !== input.projectId
-      )
-        throw new Error("Scheduled conversation is unavailable");
-      if (conversation.delegateExecution)
-        throw new Error(
-          "Use the host conversation input path to follow up on a role task",
-        );
-      signal.throwIfAborted();
-      return runs.start({
-        ...input,
-        sessionId: input.sessionId as import("@anypal/contracts").SessionId,
-      });
     },
   };
 

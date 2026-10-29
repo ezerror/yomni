@@ -10,6 +10,8 @@ import type {
   RunSnapshot,
   StartRunInput,
   StartedRun,
+  ScheduledRunOptions,
+  ScheduledRunTarget,
 } from "@anypal/contracts";
 import { SessionEventJournal, type ToolExecutor } from "@anypal/agent-host";
 import type { ConversationService } from "./conversation-service";
@@ -183,6 +185,62 @@ export class RunService {
     target: import("@anypal/contracts").ScheduledRunTarget,
   ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined> {
     return this.scheduling.workspace(target, owner);
+  }
+
+  /** A task-owned ordinary run keeps the same executor binding and lifecycle as chat. */
+  async startScheduledRun(
+    owner: string,
+    targetInput: ScheduledRunTarget,
+    prompt: string,
+    signal: AbortSignal,
+    optionsInput?: ScheduledRunOptions,
+  ): Promise<StartedRun> {
+    const target = structuredClone(targetInput);
+    const options = optionsInput ? structuredClone(optionsInput) : undefined;
+    const scope =
+      target.projectId === "independent"
+        ? (target.authorizationProjectId ?? target.projectId)
+        : target.projectId;
+    let requiresExecutor = !!options?.executor;
+    const authorize = () => {
+      signal.throwIfAborted();
+      if (requiresExecutor && !this.canStartScheduledRole(owner, scope))
+        throw new Error("Executor task execution is unavailable in this scope");
+    };
+    authorize();
+    const sessionId = target.sessionId as SessionId;
+    const token = this.registry.reserve(sessionId, "starting scheduled run");
+    if (!token)
+      throw new HostError("CONFLICT", "run", "Task is already starting", true);
+    try {
+      const conversation = await this.scheduling.owned(target, owner);
+      requiresExecutor ||= !!conversation.executionBinding;
+      authorize();
+      if (conversation.scheduledSource?.workspace?.released)
+        throw new Error(
+          "Task workspace was released; this conversation cannot run again",
+        );
+      if (conversation.delegateExecution)
+        throw new Error(
+          "Use the host conversation input path to follow up on a role task",
+        );
+      return await this.startReserved(
+        {
+          projectId: target.projectId,
+          sessionId,
+          selection: target.selection,
+          content: prompt,
+          ...(options?.executor ? { executor: options.executor } : {}),
+        },
+        undefined,
+        token,
+        false,
+        signal,
+        authorize,
+      );
+    } finally {
+      this.registry.release(sessionId, token);
+    }
   }
 
   async startScheduledRole(

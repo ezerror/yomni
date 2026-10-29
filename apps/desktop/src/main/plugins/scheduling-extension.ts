@@ -53,8 +53,13 @@ export function schedulingExtension(
           authorize(scope(target)).result!(owner, target, runId),
         snapshot: (target, runId) =>
           authorize(scope(target)).snapshot!(owner, target, runId),
-        start: (target, prompt, signal) => {
+        start: (target, prompt, signal, options) => {
           const projectId = scope(target);
+          if (
+            options?.executor &&
+            !entry.source.manifest.permissions.includes("pal.runs.delegate")
+          )
+            throw new Error("Selecting an executor requires pal.runs.delegate");
           return authorize(projectId).start(
             owner,
             target,
@@ -64,6 +69,7 @@ export function schedulingExtension(
               activation,
               scopeSignal(owner, projectId),
             ]),
+            options,
           );
         },
       };

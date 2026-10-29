@@ -17,6 +17,20 @@ export type ReasoningEffort =
   | "max"
   | "default";
 
+/** Public model picker metadata, excluding endpoints and credentials. */
+export interface PluginModelOption {
+  readonly profileId: string;
+  readonly name: string;
+  readonly models: readonly string[];
+  readonly efforts?: Readonly<Record<string, readonly ReasoningEffort[]>>;
+  readonly defaultEfforts?: Readonly<Record<string, ReasoningEffort>>;
+  /** Presence selects CLI-native reasoning semantics, including an empty option list.
+   * IDs are opaque provider values. Omit selection.cliReasoning to follow the CLI default. */
+  readonly cliReasoningOptions?: Readonly<
+    Record<string, readonly import("./connections").CliReasoningOption[]>
+  >;
+}
+
 export interface ModelRuntimeBudget {
   /** Explicit provider-documented combined input/output window; never inferred from ID. */
   readonly contextWindowTokens?: number;

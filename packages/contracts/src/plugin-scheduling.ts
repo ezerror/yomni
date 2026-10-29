@@ -1,6 +1,13 @@
-import type { ModelSelection, StartedRun } from "./models";
+import type { ModelSelection, PluginModelOption, StartedRun } from "./models";
 import type { ToolContext } from "./plugins";
 import type { DelegateDefinition } from "./plugin-delegation";
+import type { ConversationExecutorRef } from "./conversation-executors";
+
+export interface ScheduledRunOptions {
+  /** Resolve a provider-owned executor through the ordinary conversation pipeline.
+   * A prepared conversation retains its first committed executor policy on follow-ups. */
+  readonly executor?: ConversationExecutorRef;
+}
 
 export interface ScheduledRunResult {
   readonly outcome:
@@ -43,7 +50,10 @@ export interface ScheduledContextManifest {
 /** Resumable presentation snapshot; does not expose tool arguments or approval authority. */
 export interface ScheduledRunSnapshot extends ScheduledRunResult {
   /** Metrics for this exact owner-bound run, when available. */
-  readonly metrics?: Pick<import("./session").RunMetrics, "usage" | "usageSource" | "durationMs">;
+  readonly metrics?: Pick<
+    import("./session").RunMetrics,
+    "usage" | "usageSource" | "durationMs"
+  >;
   readonly runId?: string;
   readonly eventSequence?: number;
   readonly waitingForInput?: boolean;
@@ -87,6 +97,8 @@ export interface ScheduledTaskWorkspace {
 /** Display and optional navigation for any plugin-owned task conversation. */
 export interface TaskSourcePresentation {
   readonly label: string;
+  /** Localized title is displayed in place of label; navigation identity stays unchanged. */
+  readonly locales?: import("./localization").MetadataLocales;
   readonly icon?: "clock" | "workflow";
   readonly panel?: {
     readonly id: string;
@@ -126,14 +138,7 @@ export interface PluginSchedulingApi {
     isolatedWorkspaces?: boolean;
     projects?: readonly { id: string; name: string }[];
     conversations: readonly { id: string; title: string }[];
-    models: readonly {
-      profileId: string;
-      name: string;
-      models: readonly string[];
-      efforts?: Readonly<
-        Record<string, readonly ModelSelection["reasoningEffort"][]>
-      >;
-    }[];
+    models: readonly PluginModelOption[];
   }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */
   prepare?(
@@ -188,6 +193,7 @@ export interface PluginSchedulingApi {
     target: ScheduledRunTarget,
     prompt: string,
     signal: AbortSignal,
+    options?: ScheduledRunOptions,
   ): Promise<StartedRun>;
   /** One role attempt in a fresh, prepared task-owned conversation. No live parent is required.
    * Role selection overrides target selection; omitted tools select available read-only tools.

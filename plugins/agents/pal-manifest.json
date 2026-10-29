@@ -17,7 +17,7 @@
     "pal.runs.delegate.roles": 1,
     "pal.conversations.executors.settings": 1,
     "pal.conversations.executors.identity": 1,
-    "pal.context.delegation.options": 1
+    "pal.context.delegation.options": 2
   },
   "tools": [
     {
@@ -267,7 +267,9 @@
                           "low",
                           "medium",
                           "high",
-                          "xhigh"
+                          "xhigh",
+                          "max",
+                          "default"
                         ]
                       },
                       "cliReasoning": {

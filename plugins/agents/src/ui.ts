@@ -4,6 +4,10 @@ import type {
   PluginDelegationApi,
 } from "@anypal/contracts";
 import { AgentStore, type Profile } from "./store.ts";
+import {
+  isSelectionAvailable,
+  MODEL_SELECTION_UNAVAILABLE_MESSAGE,
+} from "./model-selection.ts";
 
 export type SettingsOptions = Awaited<
   ReturnType<NonNullable<PluginDelegationApi["options"]>>
@@ -44,6 +48,11 @@ export function settingsCommands(
         execution.context.signal.throwIfAborted();
         if (definition.id === "pal.agents.settings.save") {
           const value = input as SaveInput;
+          if (
+            value.profile.selection &&
+            !isSelectionAvailable(options, value.profile.selection)
+          )
+            throw new Error(MODEL_SELECTION_UNAVAILABLE_MESSAGE);
           await store.save(
             projectId,
             value.scope,
@@ -68,9 +77,10 @@ export function settingsCommands(
           throw new Error("操作已取消，请重新打开智能体设置后重试");
         const message =
           error instanceof Error &&
-          /^(配置已|请|此配置|智能体数量|工具配置|图标无效|模型配置|运行限制|当前项目)/.test(
-            error.message,
-          )
+          (error.message === MODEL_SELECTION_UNAVAILABLE_MESSAGE ||
+            /^(配置已|请|此配置|智能体数量|工具配置|图标无效|模型配置|运行限制|当前项目)/.test(
+              error.message,
+            ))
             ? error.message
             : "未能读取或保存配置，请刷新智能体设置后重试";
         throw new Error(message);

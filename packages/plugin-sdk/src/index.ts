@@ -65,11 +65,13 @@ export type {
 } from "@anypal/contracts";
 export type {
   ScheduledRunTarget,
+  ScheduledRunOptions,
   ScheduledRunResult,
   ScheduledRunSnapshot,
   ScheduledContextInput,
   ScheduledContextManifest,
   ScheduledTaskSource,
+  TaskSourcePresentation,
   ScheduledTaskWorkspace,
   ScheduledRoleOptions,
 } from "@anypal/contracts";

@@ -1,4 +1,9 @@
-import type { Attachment, StartRunInput } from "@anypal/contracts";
+import type {
+  Attachment,
+  ModelProfile,
+  ModelSelection,
+  StartRunInput,
+} from "@anypal/contracts";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
@@ -12,6 +17,32 @@ const cliFileTypes = new Set([
   "text/markdown",
   "application/json",
 ]);
+
+/** Native CLI options are opaque IDs; API reasoning follows the model catalog. */
+export function validateSelectionReasoning(
+  profile: ModelProfile,
+  selection: ModelSelection,
+): void {
+  if (profile.connection?.kind === "agent") {
+    if (
+      selection.cliReasoning === undefined ||
+      selection.cliReasoning === "" ||
+      profile.modelConfigurations?.[selection.model]?.cliReasoningOptions?.some(
+        (option) => option.id === selection.cliReasoning,
+      )
+    )
+      return;
+  } else if (
+    modelEfforts(profile, selection.model).includes(selection.reasoningEffort)
+  )
+    return;
+  throw new HostError(
+    "MODEL_UNAVAILABLE",
+    "run-input",
+    "所选推理级别未对该模型启用",
+    false,
+  );
+}
 
 /** Resolved inputs for one run; conversation and execution state stay with RunService. */
 export interface PreparedRunInput {
@@ -52,17 +83,7 @@ export class RunInputService {
         "该 API 配置已禁用，请选择已启用的配置",
         false,
       );
-    if (
-      !modelEfforts(profile, input.selection.model).includes(
-        input.selection.reasoningEffort,
-      )
-    )
-      throw new HostError(
-        "MODEL_UNAVAILABLE",
-        "run-input",
-        "所选推理级别未对该模型启用",
-        false,
-      );
+    validateSelectionReasoning(profile, input.selection);
     await this.checkAttachments(profile, input.selection.model, attachments);
     return { profile, attachments };
   }

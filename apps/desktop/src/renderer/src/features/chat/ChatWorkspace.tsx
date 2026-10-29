@@ -1,6 +1,7 @@
 import { registerComposerSubmit } from "../../app/composer-submit-requests";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
+import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
 import { conversationModel, saveConversationModel } from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
@@ -74,10 +75,8 @@ import {
   MessagesSquare,
   Sparkles,
   Clock,
-  Workflow,
   GitBranch,
   FileText,
-  UserRound,
   Plus,
   X,
   Target,
@@ -523,13 +522,18 @@ export function ChatWorkspace({
     !conversation?.delegationSource &&
     conversation?.scheduledSource?.conversationMode === "native";
   const roleName = roleExecution?.roleName?.trim();
-  const sourceLabel = nativeRoleTask
-    ? roleName
-      ? t("conversation.roleTaskSourceNamed", { name: roleName })
-      : t("conversation.roleTaskSource")
-    : (conversation?.scheduledSource?.presentation?.label ??
-      t("conversation.scheduledSource"));
   const source = conversation?.scheduledSource;
+  const sourcePresentation = source?.presentation;
+  const sourceLabel = sourcePresentation
+    ? localizeMetadata(
+        { ...sourcePresentation, title: sourcePresentation.label },
+        i18n.language,
+      ).title
+    : nativeRoleTask
+      ? roleName
+        ? t("conversation.roleTaskSourceNamed", { name: roleName })
+        : t("conversation.roleTaskSource")
+      : t("conversation.scheduledSource");
   const sourceHeader =
     source &&
     descriptors.find(
@@ -555,51 +559,32 @@ export function ChatWorkspace({
         item.owner === source?.owner &&
         item.slot === "pal.ui.panel",
     );
-  const sourceBadgeContent = source && (
-    <>
-      {nativeRoleTask ? (
-        <UserRound size={12} />
-      ) : source.presentation?.icon === "workflow" ? (
-        <Workflow size={12} />
-      ) : (
-        <Clock size={12} />
-      )}
-      <span>{sourceLabel}</span>
-    </>
+  const sourceBadge = (
+    <ConversationSourceBadges
+      executorName={conversation?.executionBinding?.name}
+      sourceLabel={source ? sourceLabel : undefined}
+      sourceIcon={
+        sourcePresentation?.icon ?? (nativeRoleTask ? "role" : "clock")
+      }
+      openSourceLabel={t("conversation.openTaskSource", { name: sourceLabel })}
+      onOpenSource={
+        source && (sourceHeader || sourcePanel || sourceWorkbench)
+          ? () => {
+              if (sourceHeader) openPluginUi(sourceHeader.id);
+              else if (sourcePanel && sourcePanelTarget)
+                panels.open(
+                  sourcePanel.id,
+                  sourceLabel,
+                  sourcePanelTarget.resource,
+                  undefined,
+                  "right",
+                );
+              else onOpenScheduledTask(source);
+            }
+          : undefined
+      }
+    />
   );
-  const sourceBadgeClass = `scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`;
-  const sourceBadge = conversation?.executionBinding ? (
-    <span className="scheduled-conversation-badge role-task-conversation-badge">
-      <UserRound size={12} />
-      <span>{conversation.executionBinding.name}</span>
-    </span>
-  ) : source &&
-    (sourceHeader || sourcePanel || sourceWorkbench ? (
-      <button
-        type="button"
-        className={sourceBadgeClass}
-        onClick={() => {
-          if (sourceHeader) openPluginUi(sourceHeader.id);
-          else if (sourcePanel && sourcePanelTarget)
-            panels.open(
-              sourcePanel.id,
-              sourceLabel,
-              sourcePanelTarget.resource,
-              undefined,
-              "right",
-            );
-          else onOpenScheduledTask(source);
-        }}
-      >
-        {sourceBadgeContent}
-      </button>
-    ) : (
-      <span
-        className={`${sourceBadgeClass} scheduled-conversation-badge-static`}
-      >
-        {sourceBadgeContent}
-      </span>
-    ));
   const taskSource =
     roleExecution &&
     !conversation?.delegationSource &&

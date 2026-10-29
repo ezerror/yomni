@@ -5,6 +5,7 @@ import type {
   DelegateDefinition,
   ConversationExecutorDefinition,
 } from "@anypal/contracts";
+import { isReasoningEffort } from "./model-selection.ts";
 
 export interface Profile {
   id: string;
@@ -128,9 +129,7 @@ function validate(profile: Profile) {
       !selection.profileId.trim() ||
       typeof selection.model !== "string" ||
       !selection.model.trim() ||
-      !["none", "minimal", "low", "medium", "high", "xhigh"].includes(
-        selection.reasoningEffort,
-      ) ||
+      !isReasoningEffort(selection.reasoningEffort) ||
       (selection.cliReasoning !== undefined &&
         typeof selection.cliReasoning !== "string")
     )

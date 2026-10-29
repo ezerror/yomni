@@ -1,4 +1,4 @@
-import type { ModelSelection } from "./models";
+import type { ModelSelection, PluginModelOption } from "./models";
 import type { RunLimits } from "./agent-runtime";
 import type { ToolContext } from "./plugins";
 import type { SessionId, RunId } from "./session";
@@ -68,11 +68,7 @@ export interface PluginDelegationApi {
   /** Settings metadata only; credentials and model endpoint details are excluded. */
   options?(projectId?: string): Promise<{
     tools: readonly { id: string; title: string }[];
-    models: readonly {
-      profileId: string;
-      name: string;
-      models: readonly string[];
-    }[];
+    models: readonly PluginModelOption[];
   }>;
   spawn(
     context: ToolContext,

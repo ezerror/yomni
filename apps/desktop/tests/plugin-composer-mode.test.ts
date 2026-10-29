@@ -1,5 +1,28 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type {
+  PluginUiDescriptor,
+  PluginUiContribution,
+} from "@anypal/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
+import { usePluginComposerModes } from "../src/renderer/src/features/chat/usePluginComposerModes";
+
+const ui = vi.hoisted(() => ({
+  locale: "en",
+  descriptors: [] as PluginUiDescriptor[],
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { language: ui.locale } }),
+}));
+vi.mock("../src/renderer/src/features/plugin-ui/PluginUiProvider", () => ({
+  usePluginUi: () => ({
+    projectId: "project",
+    sessionId: "",
+    descriptors: ui.descriptors,
+    revisions: {},
+  }),
+}));
 
 it("exposes a project composer mode before a conversation exists and revokes it with its owner", async () => {
   let available = true;
@@ -77,4 +100,135 @@ it("rejects modes without an admitted toggle action or outside the composer slot
       ),
     ).toThrow();
   }
+});
+
+it("localizes two unrelated plugin modes with regional and English fallback while retaining their actions", async () => {
+  const registry = new UiRegistry(() => true);
+  const signal = new AbortController().signal;
+  const actions = vi.fn();
+  for (const [owner, title, alias] of [
+    ["example.review", "Review", "review"],
+    ["other.research", "Research", "research"],
+  ] as const)
+    registry.register(
+      owner,
+      {
+        id: `${owner}.mode`,
+        slot: "pal.conversation.before-composer",
+        scope: "project",
+        requiredPermissions: [],
+        composerMode: {
+          title: title!,
+          description: "Source description",
+          alias: alias!,
+          action: "toggle",
+          locales: {
+            en: { description: "English details" },
+            zh: { title: `${title} 中文`, description: "中文说明" },
+            "zh-CN": { title: `${title} 简体` },
+          },
+        },
+        actions: ["toggle"],
+        act: async (_action, _context, request) => {
+          actions(request.action);
+        },
+        render: async () => ({ title: title!, children: [] }),
+      },
+      signal,
+    );
+  ui.descriptors = registry.list("project");
+  let modes: ReturnType<typeof usePluginComposerModes>["modes"] = [];
+  const readModes = () => {
+    function Probe() {
+      modes = usePluginComposerModes().modes;
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    return modes.map(({ title, description, alias, action }) => ({
+      title,
+      description,
+      alias,
+      action,
+    }));
+  };
+  ui.locale = "zh-CN";
+  expect(readModes()).toEqual([
+    {
+      title: "Review 简体",
+      description: "中文说明",
+      alias: "review",
+      action: "toggle",
+    },
+    {
+      title: "Research 简体",
+      description: "中文说明",
+      alias: "research",
+      action: "toggle",
+    },
+  ]);
+  ui.locale = "zh-TW";
+  expect(readModes().map((mode) => mode.title)).toEqual([
+    "Review 中文",
+    "Research 中文",
+  ]);
+  ui.locale = "fr-FR";
+  expect(readModes()).toEqual([
+    {
+      title: "Review",
+      description: "English details",
+      alias: "review",
+      action: "toggle",
+    },
+    {
+      title: "Research",
+      description: "English details",
+      alias: "research",
+      action: "toggle",
+    },
+  ]);
+  for (const mode of modes)
+    await registry.request(
+      {
+        id: mode.id,
+        projectId: "project",
+        sessionId: "",
+        locale: "zh-CN",
+        action: { id: mode.action },
+      },
+      { projectId: "project", sessionId: "", runId: "ui", signal },
+    );
+  expect(actions.mock.calls.map(([action]) => action.id)).toEqual([
+    "toggle",
+    "toggle",
+  ]);
+  ui.descriptors[0]!.composerMode!.locales!.zh!.title =
+    "Changed outside registry";
+  expect(registry.list("project")[0]!.composerMode!.locales!.zh!.title).toBe(
+    "Review 中文",
+  );
+});
+
+it("rejects localized routing fields rather than translating slash aliases or action IDs", () => {
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example.mode",
+      {
+        id: "example.mode.toggle",
+        slot: "pal.conversation.before-composer",
+        requiredPermissions: [],
+        composerMode: {
+          title: "Review",
+          alias: "review",
+          action: "toggle",
+          locales: {
+            zh: { title: "审阅", alias: "translated", action: "other" },
+          },
+        },
+        actions: ["toggle"],
+        act: async () => {},
+        render: async () => ({ title: "Review", children: [] }),
+      } as unknown as PluginUiContribution,
+      new AbortController().signal,
+    ),
+  ).toThrow();
 });

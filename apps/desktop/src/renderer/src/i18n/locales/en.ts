@@ -406,6 +406,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.independent": "Independent chats",
   "project.default": "Default",
   "conversation.scheduledSource": "Scheduled task",
+  "conversation.openTaskSource": "Open {{name}}",
   "conversation.roleTaskSource": "Task role",
   "conversation.roleTaskSourceNamed": "Task role: {{name}}",
   "conversation.scheduledUnavailable":
