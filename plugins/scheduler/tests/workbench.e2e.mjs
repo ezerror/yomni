@@ -15,6 +15,7 @@ const storage = await mkdtemp(join(tmpdir(), "pal-scheduler-ui-"));
 const controller = new AbortController(),
   listeners = new Set();
 let theme = "light",
+  locale = "zh-CN",
   starts = 0,
   opened = "";
 const selection = {
@@ -82,7 +83,7 @@ const plugin = await module.activate({
 const ui = plugin.ui[0],
   request = { id: ui.id, sessionId: "", projectId: "default", locale: "zh-CN" };
 const snapshot = async () => ({
-  locale: "zh-CN",
+  locale,
   theme: { mode: theme, accent: "#ef6624", colors: {} },
   view: await ui.render(request, context),
 });
@@ -130,7 +131,12 @@ const server = createServer(async (req, res) => {
       theme = body;
       changed();
     }
-    if (["/snapshot", "/action", "/theme"].includes(req.url)) {
+    if (req.url === "/locale") {
+      locale = body;
+      request.locale = locale;
+      changed();
+    }
+    if (["/snapshot", "/action", "/theme", "/locale"].includes(req.url)) {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify(await snapshot()));
       return;
@@ -157,10 +163,104 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await mkdir(join(root, "artifacts"), { recursive: true });
+  const capture = async (name) => {
+    // Motion's JS springs are independent of screenshot({ animations: disabled }).
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const elements = [
+            ...document.querySelectorAll(".mu-popover-morph, .mu-dialog"),
+          ].filter((element) => element.getBoundingClientRect().width > 0);
+          return elements.every(
+            (element) => Number(getComputedStyle(element).opacity) >= 0.999,
+          );
+        }),
+      )
+      .toBe(true);
+    let previous = "",
+      stable = 0;
+    await expect
+      .poll(
+        async () => {
+          const positions = await page.evaluate(() =>
+            [...document.querySelectorAll(".mu-popover-morph, .mu-dialog")]
+              .filter((element) => element.getBoundingClientRect().width > 0)
+              .map((element) => {
+                const rect = element.getBoundingClientRect();
+                return [rect.x, rect.y, rect.width, rect.height].map(
+                  (value) => Math.round(value * 10) / 10,
+                );
+              }),
+          );
+          const current = JSON.stringify(positions);
+          stable = current === previous ? stable + 1 : 0;
+          previous = current;
+          return stable;
+        },
+        { intervals: [100, 150, 200] },
+      )
+      .toBeGreaterThanOrEqual(2);
+    await page.screenshot({
+      path: join(root, `artifacts/${name}.png`),
+      animations: "disabled",
+    });
+  };
+  const checkLayout = async () => {
+    const layout = await page.evaluate(() => {
+      const scope = document.querySelector(".scheduler-scope");
+      const panel = document.querySelector(".scheduler-page");
+      const dialog = document.querySelector(".mu-dialog");
+      return {
+        font: getComputedStyle(scope).fontFamily,
+        pageOverflow: panel.scrollWidth - panel.clientWidth,
+        dialogOverflow: dialog ? dialog.scrollWidth - dialog.clientWidth : 0,
+        documentOverflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    assert.match(layout.font, /Segoe UI/);
+    assert.match(
+      layout.font,
+      /PAL host fixture/,
+      "workbench must inherit host font tokens",
+    );
+    assert.ok(
+      layout.pageOverflow <= 1,
+      `workbench overflow: ${layout.pageOverflow}`,
+    );
+    assert.ok(
+      layout.dialogOverflow <= 1,
+      `dialog overflow: ${layout.dialogOverflow}`,
+    );
+    assert.ok(
+      layout.documentOverflow <= 1,
+      `document overflow: ${layout.documentOverflow}`,
+    );
+  };
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await expect(
     page.getByRole("heading", { name: "定时任务", exact: true }),
   ).toBeVisible();
+  await checkLayout();
+  const controls = await page
+    .locator(".scheduler-toolbar")
+    .evaluate((toolbar) => {
+      const search = toolbar
+        .querySelector(".mu-input-shell")
+        .getBoundingClientRect();
+      const project = toolbar
+        .querySelector(".mu-choice-trigger")
+        .getBoundingClientRect();
+      return {
+        search: search.y + search.height / 2,
+        project: project.y + project.height / 2,
+      };
+    });
+  assert.ok(
+    Math.abs(controls.search - controls.project) <= 1,
+    "search and project filter must share a baseline",
+  );
+  await capture("workbench-empty-light");
   await page.getByRole("button", { name: "新建任务", exact: true }).click();
   await page.getByLabel("任务名称", { exact: true }).fill("每日项目回顾");
   await page
@@ -200,11 +300,43 @@ try {
       .locator(".scheduler-detail")
       .getByRole("button", { name: "恢复计划", exact: true }),
   ).toBeEnabled();
-  await mkdir(join(root, "artifacts"), { recursive: true });
-  await page.screenshot({
-    path: join(root, "artifacts/workbench-light.png"),
-    animations: "disabled",
-  });
+  await checkLayout();
+  await capture("workbench-light");
+  await page.getByRole("button", { name: "任务管理", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "编辑任务", exact: true }),
+  ).toBeVisible();
+  await capture("workbench-menu-light");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menuitem", { name: "编辑任务", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await page.getByRole("combobox", { name: "重复", exact: true }).click();
+  await page.getByRole("option", { name: "每周", exact: true }).click();
+  const weekdays = page.getByRole("group", { name: "执行星期", exact: true });
+  const monday = weekdays.getByRole("button", { name: "一", exact: true });
+  const before = await monday.getAttribute("aria-pressed");
+  await monday.focus();
+  await page.keyboard.press("Enter");
+  await expect(monday).toHaveAttribute(
+    "aria-pressed",
+    before === "true" ? "false" : "true",
+  );
+  await page.keyboard.press("Space");
+  await expect(monday).toHaveAttribute("aria-pressed", before);
+  await checkLayout();
+  const inputFont = await page
+    .getByLabel("任务名称", { exact: true })
+    .evaluate((element) => getComputedStyle(element).fontFamily);
+  assert.match(
+    inputFont,
+    /PAL host fixture/,
+    "dialog controls must inherit host font tokens",
+  );
+  await capture("workbench-form-light");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.request.post(`http://127.0.0.1:${server.address().port}/theme`, {
     data: "dark",
   });
@@ -212,20 +344,51 @@ try {
     "data-theme",
     "dark",
   );
-  await page.setViewportSize({ width: 720, height: 820 });
-  await page.screenshot({
-    path: join(root, "artifacts/workbench-dark.png"),
-    animations: "disabled",
+  await capture("workbench-dark");
+  await page.setViewportSize({ width: 560, height: 820 });
+  await checkLayout();
+  await capture("workbench-narrow-dark");
+  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await page.getByRole("combobox", { name: "重复", exact: true }).click();
+  await page.getByRole("option", { name: "每周", exact: true }).click();
+  await checkLayout();
+  await capture("workbench-form-narrow-dark");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.request.post(`http://127.0.0.1:${server.address().port}/locale`, {
+    data: "en",
   });
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth,
-    ),
-    false,
-  );
+  await expect(
+    page.getByRole("heading", { name: "Scheduled tasks", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "View task: 每日项目回顾", exact: true }),
+  ).toBeVisible();
+  const search = page.getByRole("textbox", {
+    name: "Search tasks",
+    exact: true,
+  });
+  await search.fill("no matching fixture task");
+  await search.press("Enter");
+  await expect(
+    page.getByText("No matching tasks", { exact: true }),
+  ).toBeVisible();
+  await search.fill("");
+  await page.getByRole("combobox", { name: "Project", exact: true }).click();
+  await expect(
+    page.getByRole("option", { name: "All projects", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("option", { name: "All projects", exact: true })
+    .press("Enter");
+  await expect(
+    page.getByRole("option", { name: "All projects", exact: true }),
+  ).toHaveCount(0);
+  await checkLayout();
+  await capture("workbench-narrow-en");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: host workbench, persisted daily schedule, dispatch, completion, pause, navigation, themes and narrow layout.",
+    "PASS: host workbench, persisted schedule, execution, navigation, font inheritance, menus, weekly form, keyboard controls, themes, English locale and narrow layout.",
   );
 } finally {
   await browser?.close();

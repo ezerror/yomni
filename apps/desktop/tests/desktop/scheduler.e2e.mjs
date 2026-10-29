@@ -160,6 +160,10 @@ try {
   await page
     .getByLabel("任务内容", { exact: true })
     .fill("Return a short completion message.");
+  await page.screenshot({
+    path: join(artifacts, "desktop-editor.png"),
+    animations: "disabled",
+  });
   await page.getByRole("switch", { name: "立即执行", exact: true }).click();
   await page.getByRole("button", { name: "保存任务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -191,6 +195,31 @@ try {
     path: join(artifacts, "desktop-light.png"),
     animations: "disabled",
   });
+  const fonts = await page
+    .locator(".scheduler-card h2")
+    .evaluate((heading) => ({
+      actual: getComputedStyle(heading).fontFamily,
+      host: getComputedStyle(
+        document.querySelector(".workspace"),
+      ).getPropertyValue("--mu-font"),
+    }));
+  assert(!/Times New Roman|^serif$/i.test(fonts.actual), JSON.stringify(fonts));
+  await page.getByRole("button", { name: "任务管理", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "编辑任务" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.getByRole("menu").evaluate((element) => {
+        const popup = element.closest(".mu-popover-morph");
+        return popup ? getComputedStyle(popup).opacity : "1";
+      }),
+    )
+    .toBe("1");
+  await page.screenshot({
+    path: join(artifacts, "desktop-menu.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "编辑任务" })).toHaveCount(0);
   await page.evaluate(() =>
     localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
   );
@@ -208,6 +237,33 @@ try {
   );
   await page.screenshot({
     path: join(artifacts, "desktop-dark.png"),
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "查看任务：内置调度验收" }).click();
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find((window) =>
+      window.isVisible(),
+    );
+    window?.setSize(760, 820);
+  });
+  await page.waitForFunction(() => innerWidth <= 800);
+  const overflow = await page.locator(".scheduler-page").evaluate((root) => {
+    const bounds = root.getBoundingClientRect();
+    return [
+      ...root.querySelectorAll(
+        ".scheduler-card, .scheduler-detail, .scheduler-toolbar",
+      ),
+    ].some(
+      (element) => element.getBoundingClientRect().right > bounds.right + 1,
+    );
+  });
+  assert.equal(
+    overflow,
+    false,
+    "Scheduler content fits the narrow desktop workspace",
+  );
+  await page.screenshot({
+    path: join(artifacts, "desktop-dark-narrow.png"),
     animations: "disabled",
   });
   console.log(

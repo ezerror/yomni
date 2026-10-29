@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import * as uiFull from "@anypal/ui";
+import type { PluginSurfaceSnapshot } from "@anypal/contracts";
 
 globalThis.__palTrustedRenderer = { react: React, uiFull };
 const { default: Workbench } = await import("/workbench.js");
@@ -30,11 +31,45 @@ const api = {
   },
 };
 function App() {
-  const [snapshot, setSnapshot] = React.useState();
+  // The host owns its theme, but workbench props retain their initial snapshot.
+  // Updates must still arrive through the plugin's bound subscription.
+  const [snapshot, setSnapshot] = React.useState<PluginSurfaceSnapshot>();
+  const [hostSnapshot, setHostSnapshot] =
+    React.useState<PluginSurfaceSnapshot>();
   React.useEffect(() => {
-    const refresh = () => void api.snapshot().then(setSnapshot);
+    let alive = true;
+    const refresh = () =>
+      void api.snapshot().then((next) => {
+        if (!alive) return;
+        setSnapshot((initial) => initial ?? next);
+        setHostSnapshot(next);
+      });
+    const unsubscribe = api.onChanged(refresh);
     refresh();
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
   }, []);
-  return snapshot ? <Workbench api={api} snapshot={snapshot} active /> : null;
+  return snapshot && hostSnapshot ? (
+    <uiFull.UiProvider
+      theme={hostSnapshot.theme.mode}
+      accent={hostSnapshot.theme.accent}
+      locale={hostSnapshot.locale.startsWith("en") ? "en" : "zh-CN"}
+      density="compact"
+      className="fixture-host"
+      style={
+        {
+          height: "100%",
+          width: "100%",
+          "--mu-font": '"Segoe UI", "PAL host fixture", sans-serif',
+          "--mu-content-font": '"Segoe UI", "PAL host fixture", sans-serif',
+          "--mu-ui-size": "13px",
+        } as React.CSSProperties
+      }
+    >
+      <Workbench api={api} snapshot={snapshot} active />
+    </uiFull.UiProvider>
+  ) : null;
 }
 createRoot(document.getElementById("root")!).render(<App />);
