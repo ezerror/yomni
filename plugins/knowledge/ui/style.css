@@ -520,10 +520,6 @@ body {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.knowledge-file-dialog .knowledge-danger-button {
-  background: var(--mu-danger);
-  color: var(--mu-page);
-}
 .knowledge-vector {
   display: grid;
   gap: 13px;

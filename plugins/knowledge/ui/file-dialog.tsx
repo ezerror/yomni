@@ -225,7 +225,7 @@ export function FileDialog({
           <Button
             variant="primary"
             size="small"
-            className={deleting ? "knowledge-danger-button" : ""}
+            data-tone={deleting ? "danger" : undefined}
             disabled={c.working || (!deleting && !moving && !name.trim())}
             onClick={() => void submit()}
           >

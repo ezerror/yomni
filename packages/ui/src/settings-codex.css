@@ -658,13 +658,13 @@
   border-color: light-dark(var(--mu-settings-primary-hover), transparent);
   color: var(--mu-page);
 }
-/* Semantic actions retain their warning color independently of the theme accent. */
+/* Destructive actions use neutral controls; error states retain semantic colors. */
 .mu-scope.mu-settings-codex
   :is(.mu-button[data-tone="danger"], .extension-danger, .danger-button),
 .mu-scope.mu-settings-codex .mu-dialog .mu-button[data-tone="danger"] {
   border-color: transparent;
-  background: var(--mu-settings-danger-surface);
-  color: var(--mu-settings-danger-ink);
+  background: var(--mu-control);
+  color: var(--mu-ink);
 }
 .mu-scope.mu-settings-codex
   :is(
@@ -675,8 +675,8 @@
 .mu-scope.mu-settings-codex
   .mu-dialog
   .mu-button[data-tone="danger"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mu-danger) 20%, var(--mu-page));
-  color: var(--mu-settings-danger-ink);
+  background: var(--mu-soft);
+  color: var(--mu-ink);
 }
 .mu-scope.mu-settings-codex .mu-button[data-tone="warning"],
 .mu-scope.mu-settings-codex .mu-dialog .mu-button[data-tone="warning"] {

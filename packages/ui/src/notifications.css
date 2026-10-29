@@ -206,7 +206,7 @@
   border-color: transparent;
 }
 .mu-notification-actions button[data-variant="danger"] {
-  color: var(--mu-danger);
+  color: var(--mu-ink);
 }
 .mu-notification-actions button {
   cursor: pointer;
