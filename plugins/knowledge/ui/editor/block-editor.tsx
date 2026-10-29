@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "../i18n.ts";
 import React, {
   useCallback,
   useEffect,
@@ -10,7 +11,7 @@ import {
   insertOrUpdateBlockForSlashMenu,
 } from "@blocknote/core";
 import { SuggestionMenu } from "@blocknote/core/extensions";
-import { zh } from "@blocknote/core/locales";
+import { en, zh } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import {
   getDefaultReactSlashMenuItems,
@@ -35,6 +36,7 @@ import {
   Menu,
   Tooltip,
   EditorOutline,
+  useUi,
   type EditorOutlineItem,
 } from "@anypal/ui";
 import { blocksToMarkdown, type KnowledgeBlock } from "../../src/blocks.ts";
@@ -64,12 +66,15 @@ export interface BlockEditorProps {
   resolveFileUrl?: ((url: string) => Promise<string>) | undefined;
   focusBlock?: { id: string; request: number } | undefined;
 }
-function customMenuItems(editor: KnowledgeEditor) {
+function customMenuItems(
+  editor: KnowledgeEditor,
+  t: (message: string) => string,
+) {
   return [
     {
-      title: "文档引用",
-      subtext: "链接到知识库中的另一篇文档",
-      group: "知识库",
+      title: t("Document reference"),
+      subtext: t("Link to another document in this library"),
+      group: t("Knowledge"),
       aliases: ["reference", "document", "wendang"],
       icon: <BookOpen size={16} />,
       menuIcon: BookOpen,
@@ -77,9 +82,9 @@ function customMenuItems(editor: KnowledgeEditor) {
         insertOrUpdateBlockForSlashMenu(editor, { type: "documentReference" }),
     },
     {
-      title: "网页摘录",
-      subtext: "保留来源与摘录正文",
-      group: "知识库",
+      title: t("Web excerpt"),
+      subtext: t("Keep the source and excerpt together"),
+      group: t("Knowledge"),
       aliases: ["web", "excerpt", "zhailu"],
       icon: <Globe size={16} />,
       menuIcon: Globe,
@@ -101,45 +106,54 @@ const inlineText = (value: unknown): string =>
         : "";
 function documentHeadings(
   blocks: readonly KnowledgeBlock[],
+  t: (message: string) => string,
 ): EditorOutlineItem[] {
   return blocks.flatMap((block) => [
     ...(block.type === "heading"
       ? [
           {
             id: block.id,
-            label: inlineText(block.content) || "未命名标题",
+            label: inlineText(block.content) || t("Untitled heading"),
             level: Math.max(1, Math.min(3, Number(block.props?.level) || 1)),
           },
         ]
       : []),
-    ...documentHeadings(block.children ?? []),
+    ...documentHeadings(block.children ?? [], t),
   ]);
 }
 
 export function BlockEditor(props: BlockEditorProps) {
+  const t = useKnowledgeText();
+  const { locale } = useUi();
+  const dictionary = locale.startsWith("zh") ? zh : en;
   const latest = useRef(props);
   latest.current = props;
   const composing = useRef(false);
   // Editor lifetime is document-bound; callbacks read current props without resetting history.
-  const editor = useCreateBlockNote({
-    schema: knowledgeSchema,
-    dictionary: {
-      ...zh,
-      placeholders: {
-        ...zh.placeholders,
-        default: "输入文字，或按 / 插入内容",
+  const editor = useCreateBlockNote(
+    {
+      schema: knowledgeSchema,
+      dictionary: {
+        ...dictionary,
+        placeholders: {
+          ...dictionary.placeholders,
+          default: t("Type text, or press / to insert content"),
+        },
       },
+      ...(props.blocks ? { initialContent: toEditorBlocks(props.blocks) } : {}),
+      uploadFile: (file: File) =>
+        latest.current.uploadFile
+          ? latest.current.uploadFile(file)
+          : Promise.reject(
+              new Error(t("Attachments cannot be uploaded to this document")),
+            ),
+      resolveFileUrl: (url: string) =>
+        latest.current.resolveFileUrl
+          ? latest.current.resolveFileUrl(url)
+          : Promise.resolve(url),
     },
-    ...(props.blocks ? { initialContent: toEditorBlocks(props.blocks) } : {}),
-    uploadFile: (file: File) =>
-      latest.current.uploadFile
-        ? latest.current.uploadFile(file)
-        : Promise.reject(new Error("当前文档暂时无法上传附件")),
-    resolveFileUrl: (url: string) =>
-      latest.current.resolveFileUrl
-        ? latest.current.resolveFileUrl(url)
-        : Promise.resolve(url),
-  });
+    [locale],
+  );
   const [ready, setReady] = useState(!!props.blocks);
   const [outlineOpen, setOutlineOpen] = useState(innerWidth >= 1200);
   const [headings, setHeadings] = useState<EditorOutlineItem[]>([]);
@@ -175,7 +189,7 @@ export function BlockEditor(props: BlockEditorProps) {
       },
     [openLink],
   );
-  const items = useMemo(() => customMenuItems(editor), [editor]);
+  const items = useMemo(() => customMenuItems(editor, t), [editor]);
   const slashItems = useMemo(
     () => [...getDefaultReactSlashMenuItems(editor), ...items],
     [editor, items],
@@ -187,7 +201,9 @@ export function BlockEditor(props: BlockEditorProps) {
         if (blocks.length) editor.replaceBlocks(editor.document, blocks);
       } catch {
         props.onError(
-          "Markdown 转换失败，原文已保留。请导出 Markdown 后重试。",
+          t(
+            "Markdown conversion failed. The original is retained. Export Markdown and try again.",
+          ),
         );
         return;
       }
@@ -195,7 +211,7 @@ export function BlockEditor(props: BlockEditorProps) {
     setReady(true);
     props.onReady(true);
     const refresh = () => {
-      const next = documentHeadings(editor.document);
+      const next = documentHeadings(editor.document, t);
       setHeadings((current) =>
         JSON.stringify(current) === JSON.stringify(next) ? current : next,
       );
@@ -287,11 +303,11 @@ export function BlockEditor(props: BlockEditorProps) {
       }}
     >
       <div className="knowledge-writing-tools">
-        <Tooltip content="撤销 (Ctrl+Z)">
+        <Tooltip content={t("Undo (Ctrl+Z)")}>
           <Button
             variant="quiet"
             size="icon"
-            aria-label="撤销"
+            aria-label={t("Undo")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               editor.undo();
@@ -301,11 +317,11 @@ export function BlockEditor(props: BlockEditorProps) {
             <Undo2 size={15} />
           </Button>
         </Tooltip>
-        <Tooltip content="重做 (Ctrl+Shift+Z)">
+        <Tooltip content={t("Redo (Ctrl+Shift+Z)")}>
           <Button
             variant="quiet"
             size="icon"
-            aria-label="重做"
+            aria-label={t("Redo")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               editor.redo();
@@ -317,7 +333,7 @@ export function BlockEditor(props: BlockEditorProps) {
         </Tooltip>
         <Menu
           className="knowledge-insert-menu"
-          label="插入块"
+          label={t("Insert block")}
           triggerContent={
             <>
               <Plus size={14} />
@@ -325,7 +341,7 @@ export function BlockEditor(props: BlockEditorProps) {
             </>
           }
           items={[
-            { label: "所有内容…", onSelect: add },
+            { label: t("All blocks…"), onSelect: add },
             ...items.map((item) => ({
               label: item.title,
               icon: item.menuIcon,
@@ -336,11 +352,11 @@ export function BlockEditor(props: BlockEditorProps) {
             })),
           ]}
         />
-        <Tooltip content="文档目录">
+        <Tooltip content={t("Outline")}>
           <Button
             variant="quiet"
             size="icon"
-            aria-label="文档目录"
+            aria-label={t("Outline")}
             aria-pressed={outlineOpen}
             onClick={() => setOutlineOpen(!outlineOpen)}
           >
@@ -352,7 +368,7 @@ export function BlockEditor(props: BlockEditorProps) {
         <div
           ref={scroll}
           className="knowledge-block-scroll"
-          aria-label="块编辑器"
+          aria-label={t("Block editor")}
           aria-busy={!ready}
         >
           <div className="knowledge-page-title">{props.title}</div>
@@ -395,7 +411,7 @@ export function BlockEditor(props: BlockEditorProps) {
       </div>
       <Dialog
         open={!!link}
-        title="编辑链接"
+        title={t("Edit link")}
         onOpenChange={(open) => {
           if (!open) {
             setLink(undefined);
@@ -413,7 +429,7 @@ export function BlockEditor(props: BlockEditorProps) {
                 editor.focus();
               }}
             >
-              取消
+              {t("Cancel")}
             </Button>
             <Button
               size="small"
@@ -424,18 +440,20 @@ export function BlockEditor(props: BlockEditorProps) {
                   link?.apply(linkUrl, linkText);
                   setLink(undefined);
                 } catch {
-                  props.onError("链接未能更新，请重新选择文字后重试。");
+                  props.onError(
+                    t("Cannot update the link. Select the text and try again."),
+                  );
                 }
               }}
             >
-              应用链接
+              {t("Apply link")}
             </Button>
           </>
         }
       >
-        <Input label="链接文字" value={linkText} onChange={setLinkText} />
+        <Input label={t("Link text")} value={linkText} onChange={setLinkText} />
         <Input
-          label="链接地址"
+          label={t("Link URL")}
           value={linkUrl}
           onChange={setLinkUrl}
           autoFocus
@@ -447,7 +465,11 @@ export function BlockEditor(props: BlockEditorProps) {
 }
 
 export class EditorBoundary extends React.Component<
-  { children: React.ReactNode; onError: (message: string) => void },
+  {
+    children: React.ReactNode;
+    t: (message: string) => string;
+    onError: (message: string) => void;
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -455,15 +477,21 @@ export class EditorBoundary extends React.Component<
     return { failed: true };
   }
   componentDidCatch(error: Error) {
+    const t = this.props.t;
     console.error("Knowledge editor could not load", error);
     this.props.onError(
-      "编辑器无法读取这篇文档，原始内容已保留。请导出文档备份后重新打开。",
+      t(
+        "The editor cannot read this document. Export a backup, then reopen it.",
+      ),
     );
   }
   render() {
+    const t = this.props.t;
     return this.state.failed ? (
       <div role="alert" className="knowledge-editor-empty">
-        编辑器加载失败。请使用上方导出按钮备份文档。
+        {t(
+          "The editor could not load. Use Export above to back up the document.",
+        )}
       </div>
     ) : (
       this.props.children

@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "./i18n.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "@anypal/ui";
 
@@ -11,6 +12,7 @@ export function PdfPreview({
   onClose(): void;
   parser(): Promise<typeof import("./import-document.ts")>;
 }) {
+  const t = useKnowledgeText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
@@ -42,7 +44,7 @@ export function PdfPreview({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="原文件预览"
+      title={t("Original preview")}
       footer={
         <>
           <Button
@@ -50,27 +52,31 @@ export function PdfPreview({
             disabled={busy || page <= 1}
             onClick={() => setPage((value) => value - 1)}
           >
-            上一页
+            {t("Previous page")}
           </Button>
           <span role="status">
-            {pages ? `${page} / ${pages}` : "正在加载…"}
+            {pages ? `${page} / ${pages}` : t("Loading…")}
           </span>
           <Button
             size="small"
             disabled={busy || !pages || page >= pages}
             onClick={() => setPage((value) => value + 1)}
           >
-            下一页
+            {t("Next page")}
           </Button>
           <Button size="small" onClick={onClose}>
-            关闭
+            {t("Close")}
           </Button>
         </>
       }
     >
       <div className="knowledge-pdf-preview">
-        {error && <p role="alert">无法预览此文件，请下载原文件后打开。</p>}
-        <canvas ref={canvas} aria-label="PDF 页面" />
+        {error && (
+          <p role="alert">
+            {t("Cannot preview this file. Download the original to open it.")}
+          </p>
+        )}
+        <canvas ref={canvas} aria-label={t("PDF page")} />
       </div>
     </Dialog>
   );

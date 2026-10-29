@@ -1,3 +1,4 @@
+import { knowledgeText } from "./i18n.ts";
 import React from "react";
 import type { PluginToolRendererProps } from "@anypal/contracts";
 import { Menu, type MenuItem } from "@anypal/ui";
@@ -13,14 +14,22 @@ export default function KnowledgeSelection({
   data,
   act,
   busy,
+  locale,
 }: PluginToolRendererProps) {
+  const t = (message: string) => knowledgeText(locale, message);
+  const common: Record<string, string> = {
+    all: "All libraries",
+    project: "All project libraries",
+    shared: "All shared libraries",
+    none: "No libraries",
+  };
   const selection = data as SelectionData | undefined;
   if (!selection) return null;
   const options = (
     items: SelectionData["groups"][number]["options"],
   ): MenuItem[] =>
     items.map((item) => ({
-      label: item.label,
+      label: common[item.value] ? t(common[item.value]!) : item.label,
       checked: selection.value === item.value,
       disabled: !!busy,
       onSelect: () => {
@@ -32,7 +41,13 @@ export default function KnowledgeSelection({
       ? group.options.length
         ? [
             {
-              label: group.label,
+              label: t(
+                group.label === "项目"
+                  ? "Project"
+                  : group.label === "共享"
+                    ? "Shared"
+                    : group.label,
+              ),
               children: options(group.options),
               separatorBefore: true,
             },
@@ -45,12 +60,17 @@ export default function KnowledgeSelection({
       <style>{`.knowledge-conversation-selector .knowledge-selection-menu{display:inline-flex}.knowledge-selection-menu>.mu-menu-trigger{position:static;display:inline-flex;align-items:center;gap:6px;width:auto;height:28px;padding:0 9px;transform:none;opacity:1;color:var(--mu-muted);border:1px solid var(--mu-line);background:var(--mu-card);border-radius:7px;font-size:12px}.knowledge-selection-menu>.mu-menu-trigger:hover{color:var(--mu-ink);background:var(--mu-soft)}.knowledge-selection-menu>.mu-menu-trigger>span{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`}</style>
       <Menu
         className="knowledge-selection-menu"
-        label="选择知识库"
+        label={t("Choose libraries")}
         popupPlacement="above-start"
         triggerContent={
           <>
             <BookOpen size={13} strokeWidth={1.5} />
-            <span>知识库 · {selection.label}</span>
+            <span>
+              {t("Knowledge ·")}{" "}
+              {common[selection.value]
+                ? t(common[selection.value]!)
+                : selection.label}
+            </span>
             <ChevronDown size={12} />
           </>
         }

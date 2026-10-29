@@ -511,6 +511,8 @@ export function Menu({
   onOpenChange,
   popupPlacement,
   popupAlign,
+  contextOnly = false,
+  disabled = false,
 }: {
   children?: ReactNode;
   triggerContent?: ReactNode;
@@ -521,8 +523,12 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
   popupPlacement?: "above-start" | "right-end";
   popupAlign?: "start" | "end";
+  /** Reuse the same portal, keyboard navigation and theme for blank-space menus. */
+  contextOnly?: boolean;
+  disabled?: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const contextTrigger = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [keyboardTrigger, setKeyboardTrigger] = useState(false);
   const [origin, setOrigin] = useState<"context" | "dropdown">("dropdown");
@@ -531,18 +537,39 @@ export function Menu({
   >(null);
   const changeOpen = (next: boolean) => {
     setOpen(next);
+    if (!next && origin === "context" && keyboardTrigger)
+      contextTrigger.current?.focus({ preventScroll: true });
     onOpenChange?.(next);
   };
   return (
     <div
       className={cx("mu-menu-host", className)}
+      tabIndex={contextOnly ? 0 : undefined}
       onKeyDown={(event) => {
+        if (
+          !disabled &&
+          (event.key === "ContextMenu" ||
+            (event.shiftKey && event.key === "F10"))
+        ) {
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const rect = (event.target as HTMLElement).getBoundingClientRect();
+          contextTrigger.current = event.target as HTMLElement;
+          setOrigin("context");
+          setKeyboardTrigger(true);
+          setAnchor({ x: rect.left + 16, y: rect.top + 16 });
+          changeOpen(true);
+        }
         if (event.key === "Escape" && open && origin === "dropdown") {
           requestAnimationFrame(() => trigger.current?.focus());
         }
       }}
       onContextMenu={(event) => {
+        if (event.defaultPrevented) return;
         event.preventDefault();
+        event.stopPropagation();
+        if (disabled) return;
         setOrigin("context");
         setKeyboardTrigger(false);
         setAnchor({ x: event.clientX, y: event.clientY });
@@ -550,23 +577,26 @@ export function Menu({
       }}
     >
       {children}
-      <button
-        ref={trigger}
-        type="button"
-        className="mu-menu-trigger"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={(event) => {
-          event.stopPropagation();
-          setOrigin("dropdown");
-          setKeyboardTrigger(event.detail === 0);
-          setAnchor(trigger.current);
-          changeOpen(!open);
-        }}
-      >
-        {triggerContent ?? <MoreHorizontal size={17} />}
-      </button>
+      {!contextOnly && (
+        <button
+          ref={trigger}
+          type="button"
+          className="mu-menu-trigger"
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOrigin("dropdown");
+            setKeyboardTrigger(event.detail === 0);
+            setAnchor(trigger.current);
+            changeOpen(!open);
+          }}
+        >
+          {triggerContent ?? <MoreHorizontal size={17} />}
+        </button>
+      )}
       <PopoverMorph
         className={"mu-menu-popover mu-menu-" + origin}
         open={open}

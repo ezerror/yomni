@@ -4,6 +4,7 @@ import type { PluginSurfaceSnapshot } from "@anypal/contracts";
 import type { WorkbenchView } from "../src/view.ts";
 import type { KnowledgeDocument } from "../src/store.ts";
 import { BLOCK_FORMAT_VERSION, validateBlocks } from "../src/blocks.ts";
+import { knowledgeText } from "./i18n.ts";
 import type { ImportedText } from "./import-document.ts";
 import { documentTitle, documentFilename } from "./document-title.ts";
 
@@ -69,6 +70,8 @@ export function useKnowledge(pal: WorkbenchApi) {
       return "off";
     }
   });
+  const t = (message: string) =>
+    knowledgeText(snapshotRef.current?.locale ?? "en", message);
   const data = snapshot?.view.data as WorkbenchView | undefined;
   const selected = data?.selected;
   const dirty = !!draft && !!selected && !same(draft, asDraft(selected));
@@ -98,7 +101,10 @@ export function useKnowledge(pal: WorkbenchApi) {
           if (alive && epoch === generation.current) accept(next);
         } while (alive && again);
       } catch {
-        if (alive) setNotice("无法加载知识库，请重新打开页面。");
+        if (alive)
+          setNotice(
+            t("Cannot load knowledge. Reopen this page and try again."),
+          );
       } finally {
         running = false;
       }
@@ -112,7 +118,11 @@ export function useKnowledge(pal: WorkbenchApi) {
     void pal
       .ready()
       .then(refresh)
-      .catch(() => setNotice("无法连接知识库，请重新打开页面。"));
+      .catch(() =>
+        setNotice(
+          t("Cannot connect to knowledge. Reopen this page and try again."),
+        ),
+      );
     return () => {
       alive = false;
       changed();
@@ -173,7 +183,11 @@ export function useKnowledge(pal: WorkbenchApi) {
           "save",
           JSON.stringify({
             ...current,
-            title: documentFilename(current.title, server.title),
+            title: documentFilename(
+              current.title,
+              server.title,
+              t("Untitled document"),
+            ),
           }),
         );
         const document = (next.view.data as WorkbenchView).selected,
@@ -189,10 +203,16 @@ export function useKnowledge(pal: WorkbenchApi) {
       } catch (error) {
         setNotice(
           error instanceof Error && /其他位置修改|CONFLICT/.test(error.message)
-            ? "文档已在其他位置修改。请导出当前草稿，再重新打开文档。"
+            ? t(
+                "This document changed elsewhere. Export your draft, then reopen the document.",
+              )
             : error instanceof Error && /同名/.test(error.message)
-              ? "此目录已有同名文档，请修改名称后重试保存。"
-              : "保存失败，草稿已保留。请检查连接后点击保存重试。",
+              ? t(
+                  "A document with this name already exists. Rename it and save again.",
+                )
+              : t(
+                  "Save failed. Your draft is retained. Check the connection and save again.",
+                ),
         );
         return false;
       } finally {
@@ -230,7 +250,13 @@ export function useKnowledge(pal: WorkbenchApi) {
           /已有同名|目标文件夹不存在|自身或子目录|知识库不存在|名称无效|文件超过|图片需要/.test(
             error.message,
           )
-          ? error.message
+          ? t(
+              /同名/.test(error.message)
+                ? "A file with this name already exists. Choose another name."
+                : /自身或子目录/.test(error.message)
+                  ? "A folder cannot move into itself or its subfolders."
+                  : "The destination no longer exists. Refresh and try again.",
+            )
           : failure,
       );
       return false;
@@ -252,7 +278,7 @@ export function useKnowledge(pal: WorkbenchApi) {
       )
         await act("selectLibrary", libraryId);
       await act("select", id);
-    }, "无法打开文档，请刷新目录后重试。");
+    }, t("Cannot open this document. Refresh the folder and try again."));
     if (ok && blockId) setFocusBlock({ id: blockId, request: Date.now() });
     return ok;
   };
@@ -269,23 +295,74 @@ export function useKnowledge(pal: WorkbenchApi) {
     if (!files.length) return false;
     let warning = "";
     const ok = await run(async () => {
-      if (!libraryId) throw new Error("请先新建知识库");
+      if (!libraryId) throw new Error(t("Create a library first"));
       if (
         libraryId !==
         (snapshotRef.current?.view.data as WorkbenchView)?.libraryId
       )
         await act("selectLibrary", libraryId);
       await act("openFolder", folderId);
+      // Directory uploads retain their root and nested paths; existing folders merge.
+      const directories = new Map<string, string>([["", folderId]]);
+      const destination = async (file: File) => {
+        const path = file.webkitRelativePath?.split("/").slice(0, -1) ?? [];
+        let key = "",
+          parent = folderId;
+        for (const name of path) {
+          if (
+            !name ||
+            name === "." ||
+            name === ".." ||
+            /[\\\x00-\x1f]/u.test(name)
+          )
+            throw new Error(t("Invalid folder path"));
+          key += "/" + name;
+          let id = directories.get(key);
+          if (!id) {
+            let state = snapshotRef.current?.view.data as WorkbenchView;
+            id = state.folders.find(
+              (item) =>
+                item.parentId === parent &&
+                item.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+            )?.id;
+            if (!id) {
+              state = (
+                await act(
+                  "createFolder",
+                  JSON.stringify({ name, parentId: parent }),
+                )
+              ).view.data as WorkbenchView;
+              id = state.folders.find(
+                (item) => item.parentId === parent && item.name === name,
+              )?.id;
+            }
+            if (!id) throw new Error(t("Cannot create the destination folder"));
+            directories.set(key, id);
+          }
+          parent = id;
+        }
+        return parent;
+      };
       for (const file of files) {
+        await act("openFolder", await destination(file));
         if (file.size > 40 * 1024 * 1024)
-          throw new Error("文件超过 40 MiB，请拆分后导入。");
-        const image = /\.(png|jpe?g|webp)$/i.test(file.name),
-          ocr = ocrMode === "local" && (image || /\.pdf$/i.test(file.name));
-        if (image && !ocr)
-          throw new Error("图片需要文字识别，请在检索设置中启用本地 OCR。");
-        setProgress({ name: file.name, phase: "正在读取" });
+          throw new Error(
+            t("This file exceeds 40 MiB. Split it before uploading."),
+          );
+        const image =
+            file.type.startsWith("image/") ||
+            /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|tiff?)$/i.test(file.name),
+          ocr =
+            ocrMode === "local" && /\.(pdf|png|jpe?g|webp)$/i.test(file.name);
+        setProgress({ name: file.name, phase: t("Reading") });
         if (/\.json$/i.test(file.name) && file.size < 1_200_000) {
-          const value = JSON.parse(await file.text());
+          const value = await file.text().then((text) => {
+            try {
+              return JSON.parse(text);
+            } catch {
+              return undefined;
+            }
+          });
           if (
             value?.blockFormatVersion === BLOCK_FORMAT_VERSION &&
             typeof value.title === "string"
@@ -301,10 +378,17 @@ export function useKnowledge(pal: WorkbenchApi) {
             continue;
           }
         }
-        let extracted = ocr
-          ? undefined
-          : await (await parser()).extractImportedText(file);
-        warning = extracted?.warning ?? "";
+        let extracted: ImportedText = { content: "", sections: [] };
+        if (!image) {
+          try {
+            extracted = await (
+              await parser()
+            ).extractImportedText(file, snapshotRef.current?.locale ?? "en");
+          } catch {
+            /* Keep the original even when its contents cannot be indexed. */
+          }
+        }
+        if (extracted.warning) warning = extracted.warning;
         const start = await act(
           "originalBegin",
           JSON.stringify({
@@ -314,7 +398,7 @@ export function useKnowledge(pal: WorkbenchApi) {
           }),
         );
         const token = (start.view.data as WorkbenchView).transfer?.token;
-        if (!token) throw new Error("上传未开始");
+        if (!token) throw new Error(t("Upload did not start"));
         try {
           for (let offset = 0; offset < file.size; offset += 384 * 1024) {
             const bytes = new Uint8Array(
@@ -331,12 +415,15 @@ export function useKnowledge(pal: WorkbenchApi) {
             );
             setProgress({
               name: file.name,
-              phase: "正在上传",
+              phase: t("Uploading"),
               percent: Math.round(((offset + bytes.length) / file.size) * 100),
             });
           }
           if (ocr) {
-            setProgress({ name: file.name, phase: "正在本地识别" });
+            setProgress({
+              name: file.name,
+              phase: t("Recognizing text locally"),
+            });
             await act("ocrStart", token);
             const deadline = Date.now() + 930_000;
             while (Date.now() < deadline) {
@@ -347,16 +434,19 @@ export function useKnowledge(pal: WorkbenchApi) {
                 status.token !== token ||
                 status.status === "failed"
               )
-                throw new Error("OCR 失败");
+                break;
               if (status.status === "ready") {
-                extracted = status.result;
+                extracted = status.result ?? extracted;
                 break;
               }
               await new Promise((resolve) => setTimeout(resolve, 750));
             }
           }
-          if (!extracted) throw new Error("无法读取文件正文");
-          setProgress({ name: file.name, phase: "正在整理" });
+          if (!extracted.content.trim())
+            warning = t(
+              "Originals were saved. Files without extractable text are not indexed.",
+            );
+          setProgress({ name: file.name, phase: t("Processing") });
           await act(
             "originalFinish",
             JSON.stringify({
@@ -371,13 +461,14 @@ export function useKnowledge(pal: WorkbenchApi) {
           throw error;
         }
       }
-    }, "导入失败，请检查文件格式、大小和是否包含可提取的文字后重试。");
+      await act("openFolder", folderId);
+    }, t("Upload failed. Check the file size and destination, then try again."));
     setProgress(undefined);
     if (ok && warning) setNotice(warning);
     return ok;
   };
   const readOriginal = async (document: KnowledgeDocument) => {
-    if (!document.original) throw new Error("原文件不可用");
+    if (!document.original) throw new Error(t("Original file unavailable"));
     const chunks: ArrayBuffer[] = [];
     for (let offset = 0; offset < document.original.size; ) {
       const next = await act(
@@ -386,14 +477,14 @@ export function useKnowledge(pal: WorkbenchApi) {
         ),
         part = (next.view.data as WorkbenchView).transfer;
       if (!part?.data || part.id !== document.id || part.offset !== offset)
-        throw new Error("原文件读取中断");
+        throw new Error(t("Original file read interrupted"));
       const bytes = Uint8Array.from(atob(part.data), (char) =>
         char.charCodeAt(0),
       );
       chunks.push(bytes.buffer as ArrayBuffer);
       offset += bytes.length;
       if (part.done !== (offset === document.original.size))
-        throw new Error("原文件读取不完整");
+        throw new Error(t("Original file read incomplete"));
     }
     return new Blob(chunks, { type: document.original.mime });
   };
@@ -416,8 +507,9 @@ export function useKnowledge(pal: WorkbenchApi) {
   const uploadAsset = (file: File): Promise<string> =>
     assetTask(async () => {
       const document = draftRef.current?.id;
-      if (!document) throw new Error("请先打开文档");
-      if (!file.type.startsWith("image/")) throw new Error("请选择图片文件");
+      if (!document) throw new Error(t("Open a document first"));
+      if (!file.type.startsWith("image/"))
+        throw new Error(t("Choose an image file"));
       let id = "";
       const request = async (action: string, value: Record<string, unknown>) =>
         (
@@ -442,7 +534,7 @@ export function useKnowledge(pal: WorkbenchApi) {
               await request("assetAppend", { id, offset, data: btoa(binary) });
               setProgress({
                 name: file.name,
-                phase: "正在上传图片",
+                phase: t("Uploading image"),
                 percent: Math.round(
                   ((offset + bytes.length) / file.size) * 100,
                 ),
@@ -454,17 +546,17 @@ export function useKnowledge(pal: WorkbenchApi) {
             throw error;
           }
         },
-        "图片上传失败，请检查文件大小后重试。",
+        t("Image upload failed. Check the file size and try again."),
         false,
       );
       setProgress(undefined);
-      if (!ok) throw new Error("图片未上传，请重试");
+      if (!ok) throw new Error(t("Image was not uploaded. Try again."));
       return "pal-asset:" + id;
     });
   const resolveAsset = (url: string): Promise<string> => {
     if (!url.startsWith("pal-asset:")) return Promise.resolve(url);
     const document = draftRef.current?.id;
-    if (!document) return Promise.reject(new Error("文档已关闭"));
+    if (!document) return Promise.reject(new Error(t("Document closed")));
     const id = url.slice("pal-asset:".length),
       key = document + ":" + id;
     let existing = assetCache.current.get(key);
@@ -484,7 +576,7 @@ export function useKnowledge(pal: WorkbenchApi) {
           ).view.data as WorkbenchView
         ).assetTransfer;
         if (!part?.data || part.id !== id || part.offset !== offset)
-          throw new Error("图片读取中断，请重新打开文档");
+          throw new Error(t("Image read interrupted. Reopen the document."));
         const bytes = Uint8Array.from(atob(part.data), (char) =>
           char.charCodeAt(0),
         );
@@ -493,7 +585,7 @@ export function useKnowledge(pal: WorkbenchApi) {
         mime = part.mime ?? "";
         if (part.done) break;
       }
-      if (epoch !== assetEpoch.current) throw new Error("文档已切换");
+      if (epoch !== assetEpoch.current) throw new Error(t("Document changed"));
       const value = URL.createObjectURL(new Blob(parts, { type: mime }));
       assetUrls.current.add(value);
       return value;
@@ -509,7 +601,7 @@ export function useKnowledge(pal: WorkbenchApi) {
       const current = draftRef.current;
       if (!current) return;
       const name =
-        current.title.replace(/[<>:"/\\|?*\x00-\x1f]/gu, "_") || "文档";
+        current.title.replace(/[<>:"/\\|?*\x00-\x1f]/gu, "_") || t("Document");
       let source =
         format === "json" ? JSON.stringify(current, null, 2) : current.content;
       const images = [
@@ -553,7 +645,7 @@ export function useKnowledge(pal: WorkbenchApi) {
         }),
         name + "." + format,
       );
-    }, "导出失败，请重新打开文档后重试。");
+    }, t("Export failed. Reopen the document and try again."));
   const previewOriginal = (doc = selected) =>
     run(async () => {
       if (!doc?.original) return;
@@ -563,13 +655,19 @@ export function useKnowledge(pal: WorkbenchApi) {
           kind: "pdf",
           bytes: new Uint8Array(await original.arrayBuffer()),
         });
-      else if (/\.(png|jpe?g|webp)$/i.test(doc.original.filename)) {
+      else if (
+        /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico)$/i.test(
+          doc.original.filename,
+        ) ||
+        (doc.original.mime.startsWith("image/") &&
+          !/tiff/i.test(doc.original.mime))
+      ) {
         const url = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () =>
             typeof reader.result === "string"
               ? resolve(reader.result)
-              : reject(new Error("图片无法读取"));
+              : reject(new Error(t("Cannot read the image")));
           reader.onerror = reject;
           reader.readAsDataURL(original);
         });
@@ -584,17 +682,22 @@ export function useKnowledge(pal: WorkbenchApi) {
               new File([original], doc.original.filename, {
                 type: doc.original.mime,
               }),
+              snapshotRef.current?.locale ?? "en",
             )
           ).content,
         });
-    }, "原件预览失败，请重新打开或重新导入文件。");
+    }, t("Preview failed. Download the original or upload the file again."));
   const downloadOriginal = (doc = selected) =>
     run(async () => {
       if (doc?.original)
         await download(await readOriginal(doc), doc.original.filename);
-    }, "原件下载失败，请重新打开后重试。");
+    }, t("Download failed. Reopen the document and try again."));
   return {
     api: pal,
+    t,
+    locale: snapshot?.locale?.startsWith("zh")
+      ? ("zh-CN" as const)
+      : ("en" as const),
     parser,
     snapshot,
     data,

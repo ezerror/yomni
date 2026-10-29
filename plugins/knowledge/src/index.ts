@@ -336,7 +336,20 @@ export const activate: PluginModule["activate"] = async (host) => {
                     (await models?.listEmbeddings().catch(() => [])) ?? [],
                   documentStatus: {},
                   documents: {},
-                  summary: { total: 0, counts: { disabled: 0, pending: 0, indexing: 0, ready: 0, failed: 0, empty: 0 }, completedChunks: 0, totalChunks: 0, chunkCount: 0 },
+                  summary: {
+                    total: 0,
+                    counts: {
+                      disabled: 0,
+                      pending: 0,
+                      indexing: 0,
+                      ready: 0,
+                      failed: 0,
+                      empty: 0,
+                    },
+                    completedChunks: 0,
+                    totalChunks: 0,
+                    chunkCount: 0,
+                  },
                 },
             ...(selected ? { selected } : {}),
             ...(current.transfer ? { transfer: current.transfer } : {}),
@@ -682,7 +695,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                     project,
                     string(payload.name, "name", 255),
                     string(payload.mime, "mime", 160),
-                    integer(payload.size, "size"),
+                    payload.size === 0 ? 0 : integer(payload.size, "size"),
                   );
                   current.transfer = { token };
                 } finally {

@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "./i18n.ts";
 import React from "react";
 import { IndexingSummary } from "@anypal/ui";
 import type { KnowledgeController } from "./use-knowledge.ts";
@@ -9,6 +10,7 @@ export function KnowledgeIndexSummary({
   controller: KnowledgeController;
   onSettings(): void;
 }) {
+  const t = useKnowledgeText();
   const data = c.data;
   if (!data?.libraryId) return null;
   const vector = data.vector;
@@ -22,7 +24,7 @@ export function KnowledgeIndexSummary({
       ? {
           name:
             data.documents.find((doc) => doc.id === active)?.title ??
-            "正在处理文档",
+            t("Processing document"),
           completedChunks: progress.completedChunks,
           totalChunks: progress.totalChunks,
           stage: progress.stage,
@@ -31,7 +33,7 @@ export function KnowledgeIndexSummary({
   const retry = (id: string) =>
     void c.run(async () => {
       await c.act("retryDocument", id);
-    }, "重试失败，请检查模型连接。");
+    }, t("Retry failed. Check the model connection and try again."));
   return (
     <IndexingSummary
       status={
@@ -45,10 +47,10 @@ export function KnowledgeIndexSummary({
         selectedModel
           ? selectedModel.provider + " / " + selectedModel.label
           : vector.model
-            ? "已选模型不可用"
-            : "未启用向量模型"
+            ? t("Selected model unavailable")
+            : t("Vector model disabled")
       }
-      error={vector.error}
+      error={vector.error ? t(vector.error) : undefined}
       total={vector.summary.total}
       counts={vector.summary.counts}
       completedChunks={vector.summary.completedChunks}
@@ -58,15 +60,18 @@ export function KnowledgeIndexSummary({
         .filter(([, detail]) => detail.status === "failed")
         .map(([id, detail]) => ({
           id,
-          name: data.documents.find((doc) => doc.id === id)?.title ?? "文档",
-          error: detail.error ?? "请检查模型连接后重试。",
+          name:
+            data.documents.find((doc) => doc.id === id)?.title ?? t("Document"),
+          error: detail.error
+            ? t(detail.error)
+            : t("Check the model connection and try again."),
         }))}
       disabled={c.working}
       onRetry={retry}
       onRetryFailed={() =>
         void c.run(async () => {
           await c.act("retryFailed");
-        }, "重试失败，请检查模型连接。")
+        }, t("Retry failed. Check the model connection and try again."))
       }
       onSettings={onSettings}
     />

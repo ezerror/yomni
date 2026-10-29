@@ -49,6 +49,7 @@ import { RetrievalSettings } from "./retrieval-settings.tsx";
 import { FileDialog, type FileOperation } from "./file-dialog.tsx";
 import type { WorkbenchApi } from "./host-api.ts";
 import { KnowledgeIndexSummary } from "./index-status.tsx";
+import { droppedFiles } from "./dropped-files.ts";
 
 const dragType = "application/x-pal-knowledge";
 type DragItem = {
@@ -74,6 +75,7 @@ export function App({
 }) {
   const c = useKnowledge(api),
     data = c.data;
+  const t = c.t;
   const [mode, setMode] = useState<"browse" | "editor" | "search">("browse");
   const [operation, setOperation] = useState<FileOperation>();
   const [settings, setSettings] = useState(false),
@@ -95,6 +97,7 @@ export function App({
   const [dragOver, setDragOver] = useState(false),
     [treeQuery, setTreeQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let narrow: boolean | undefined;
     const resize = () => {
@@ -128,7 +131,7 @@ export function App({
     if (
       await c.run(async () => {
         await c.act(id, value);
-      }, "无法打开目录，请刷新后重试。")
+      }, t("Cannot open this folder. Refresh and try again."))
     )
       browsing();
   };
@@ -153,8 +156,14 @@ export function App({
         if (libraryId !== data?.libraryId)
           await c.act("selectLibrary", libraryId);
         await c.act("openFolder", parentId);
-        await c.act("create");
-      }, "无法新建文档，请重新打开目录后重试。")
+        await c.act(
+          "import",
+          JSON.stringify({
+            title: t("Untitled document") + ".md",
+            content: "",
+          }),
+        );
+      }, t("Cannot create a document. Reopen the folder and try again."))
     )
       setMode("editor");
   };
@@ -166,16 +175,25 @@ export function App({
   ) => setOperation({ kind: "folder", action: "create", libraryId, parentId });
   const documentActions = (doc: DocumentSummary): MenuItem[] => [
     {
-      label: "打开",
+      label: t("Open"),
       icon: FileText,
       onSelect: () => void openDocument(doc.id),
     },
-    ...(data?.vector.documents[doc.id]?.status === "failed" ? [{
-      label: "重试索引",
-      onSelect: () => void c.run(async () => { await c.act("retryDocument", doc.id); }, "重试失败，请检查模型连接。"),
-    }] : []),
+    ...(data?.vector.documents[doc.id]?.status === "failed"
+      ? [
+          {
+            label: t("Retry indexing"),
+            onSelect: () =>
+              void c.run(async () => {
+                await c.act("retryDocument", doc.id);
+              }, t("Retry failed. Check the model connection and try again.")),
+          },
+        ]
+      : []),
     ...(["rename", "move", "copy"] as const).map((action) => ({
-      label: { rename: "重命名", move: "移动到…", copy: "复制到…" }[action],
+      label: { rename: t("Rename"), move: t("Move to…"), copy: t("Copy to…") }[
+        action
+      ],
       onSelect: () =>
         setOperation({
           kind: "document",
@@ -187,7 +205,7 @@ export function App({
         }),
     })),
     {
-      label: "删除",
+      label: t("Delete"),
       icon: Trash2,
       danger: true,
       separatorBefore: true,
@@ -211,17 +229,21 @@ export function App({
       ?.folders.find((folder) => folder.id === id);
     return [
       {
-        label: "新建文档",
+        label: t("New document"),
         icon: FilePlus2,
         onSelect: () => void createDocument(libraryId, id),
       },
       {
-        label: "新建文件夹",
+        label: t("New folder"),
         icon: FolderPlus,
         onSelect: () => makeFolder(libraryId, id),
       },
       ...(["rename", "move", "delete"] as const).map((action) => ({
-        label: { rename: "重命名", move: "移动到…", delete: "删除" }[action],
+        label: {
+          rename: t("Rename"),
+          move: t("Move to…"),
+          delete: t("Delete"),
+        }[action],
         ...(action === "delete" ? { danger: true, separatorBefore: true } : {}),
         onSelect: () =>
           setOperation({
@@ -238,17 +260,17 @@ export function App({
     const item = data?.libraries.find((item) => item.id === id);
     return [
       {
-        label: "新建文档",
+        label: t("New document"),
         icon: FilePlus2,
         onSelect: () => void createDocument(id, ""),
       },
       {
-        label: "新建文件夹",
+        label: t("New folder"),
         icon: FolderPlus,
         onSelect: () => makeFolder(id, ""),
       },
       {
-        label: "重命名",
+        label: t("Rename"),
         onSelect: () =>
           setOperation({
             kind: "library",
@@ -258,7 +280,7 @@ export function App({
           }),
       },
       {
-        label: "删除知识库",
+        label: t("Delete library"),
         danger: true,
         separatorBefore: true,
         onSelect: () =>
@@ -351,9 +373,15 @@ export function App({
     event.stopPropagation();
     setDragOver(false);
     if (c.working || !libraryId) return;
-    const files = Array.from(event.dataTransfer.files);
-    if (files.length) {
-      if (await c.importFiles(files, libraryId, folderId)) browsing();
+    if (event.dataTransfer.types.includes("Files")) {
+      try {
+        const files = await droppedFiles(event.dataTransfer);
+        if (await c.importFiles(files, libraryId, folderId)) browsing();
+      } catch {
+        c.setNotice(
+          t("Cannot read the dropped folder. Use Upload folder to try again."),
+        );
+      }
       return;
     }
     const raw = event.dataTransfer.getData(dragType);
@@ -370,7 +398,11 @@ export function App({
         (entry) => entry.kind === "folder" && entry.libraryId !== libraryId,
       )
     ) {
-      c.setNotice("文件夹可以在同一知识库内移动；跨库整理可移动或复制文档。");
+      c.setNotice(
+        t(
+          "Folders can move within a library. Move or copy documents to organize across libraries.",
+        ),
+      );
       return;
     }
     const ok = await c.run(async () => {
@@ -390,7 +422,7 @@ export function App({
         if (data?.libraryId && data.libraryId !== item.libraryId)
           await c.act("selectLibrary", data.libraryId);
       }
-    }, "移动未全部完成，请检查目标目录是否存在同名内容，再重试剩余项目。");
+    }, t("Some items could not be moved. Check for duplicate names and retry the remaining items."));
     if (ok) {
       setSelection(new Set());
       browsing();
@@ -400,7 +432,7 @@ export function App({
     .filter((item) => item.parentId === data?.folderId)
     .sort(
       (a, b) =>
-        a.name.localeCompare(b.name, "zh-CN") *
+        a.name.localeCompare(b.name, c.locale) *
         (sortBy === "name" && descending ? -1 : 1),
     );
   const displayedDocuments = (data?.documents ?? [])
@@ -408,7 +440,7 @@ export function App({
     .sort(
       (a, b) =>
         (sortBy === "name"
-          ? a.title.localeCompare(b.title, "zh-CN")
+          ? a.title.localeCompare(b.title, c.locale)
           : sortBy === "size"
             ? a.size - b.size
             : a.updatedAt.localeCompare(b.updatedAt)) * (descending ? -1 : 1),
@@ -424,31 +456,78 @@ export function App({
       id: doc.id,
       kind: "document" as const,
       name: doc.title,
-      updated: new Date(doc.updatedAt).toLocaleDateString("zh-CN"),
-      source: doc.source,
+      updated: new Date(doc.updatedAt).toLocaleDateString(c.locale),
+      source: t(doc.source === "本地导入" ? "Uploaded" : "Document"),
       size: sizeLabel(doc.size),
-      status: data?.vector.documents[doc.id] ? <IndexingStatusBadge {...data.vector.documents[doc.id]!} /> : undefined,
+      status: data?.vector.documents[doc.id] ? (
+        <IndexingStatusBadge
+          {...data.vector.documents[doc.id]!}
+          error={
+            data.vector.documents[doc.id]!.error
+              ? t(data.vector.documents[doc.id]!.error!)
+              : undefined
+          }
+        />
+      ) : undefined,
     })),
   ];
   const selectedFiles = files.filter((file) => selection.has(file.id));
-  const selectionOperation = (action: "move" | "copy" | "delete") =>
+  const selectionOperation = (
+    action: "move" | "copy" | "delete",
+    targets = selectedFiles,
+  ) =>
     setOperation({
       kind: "selection",
       action,
       libraryId: data?.libraryId,
-      name: selectedFiles.map((file) => file.name).join("、"),
-      items: selectedFiles.map((file) => ({
+      name: targets.map((file) => file.name).join("、"),
+      items: targets.map((file) => ({
         id: file.id,
         kind: file.kind,
         version: data?.documents.find((doc) => doc.id === file.id)?.version,
       })),
     });
+  const bulkActions = (targets: readonly LibraryFileItem[]): MenuItem[] => [
+    {
+      label: t("Move to…"),
+      disabled: c.working,
+      onSelect: () => selectionOperation("move", [...targets]),
+    },
+    ...(targets.every((file) => file.kind === "document")
+      ? [
+          {
+            label: t("Copy to…"),
+            disabled: c.working,
+            onSelect: () => selectionOperation("copy", [...targets]),
+          },
+        ]
+      : []),
+    {
+      label: t("Delete"),
+      danger: true,
+      separatorBefore: true,
+      disabled: c.working,
+      onSelect: () => selectionOperation("delete", [...targets]),
+    },
+  ];
+  const uploadActions: MenuItem[] = [
+    {
+      label: t("Upload files"),
+      icon: Upload,
+      onSelect: () => input.current?.click(),
+    },
+    {
+      label: t("Upload folder"),
+      icon: FolderPlus,
+      onSelect: () => folderInput.current?.click(),
+    },
+  ];
   const search = () => {
     if (!c.query.trim()) return;
     setMode("search");
     void c.run(async () => {
       await c.act("search", c.query);
-    }, "搜索失败，请稍后重试。");
+    }, t("Search failed. Try again shortly."));
   };
   const editing =
     mode === "editor" &&
@@ -465,11 +544,12 @@ export function App({
   if (!c.snapshot)
     return (
       <div role="status" className="knowledge-initial">
-        正在加载知识库…
+        {t("Loading knowledge…")}
       </div>
     );
   return (
     <UiProvider
+      locale={c.locale}
       theme={theme}
       density="compact"
       style={{ ...colors, height: "100%", minHeight: 0 }}
@@ -481,24 +561,27 @@ export function App({
         aria-busy={c.working}
       >
         {sidebarOpen && (
-          <aside className="knowledge-navigation" aria-label="知识库导航">
+          <aside
+            className="knowledge-navigation"
+            aria-label={t("Knowledge navigation")}
+          >
             <header className="knowledge-nav-header">
-              <h1>知识库</h1>
-              <Tooltip content="新建知识库">
+              <h1>{t("Knowledge")}</h1>
+              <Tooltip content={t("New library")}>
                 <Button
                   variant="quiet"
                   size="icon"
-                  aria-label="新建知识库"
+                  aria-label={t("New library")}
                   onClick={() => makeLibrary()}
                 >
                   <Plus size={17} />
                 </Button>
               </Tooltip>
-              <Tooltip content="收起导航">
+              <Tooltip content={t("Collapse navigation")}>
                 <Button
                   variant="quiet"
                   size="icon"
-                  aria-label="收起导航"
+                  aria-label={t("Collapse navigation")}
                   onClick={() => setSidebarOpen(false)}
                 >
                   <PanelLeft size={15} />
@@ -507,20 +590,20 @@ export function App({
             </header>
             <div className="knowledge-nav-search">
               <Input
-                label="筛选目录"
+                label={t("Filter folders")}
                 disabled={c.working}
                 hideLabel
                 leftIcon={<Search size={15} />}
                 value={treeQuery}
                 onChange={setTreeQuery}
-                placeholder="查找知识库或文件夹"
+                placeholder={t("Find a library or folder")}
               />
               {treeQuery && (
                 <Button
                   className="knowledge-search-submit"
                   variant="quiet"
                   size="icon"
-                  aria-label="清除目录筛选"
+                  aria-label={t("Clear folder filter")}
                   onClick={() => setTreeQuery("")}
                 >
                   <X size={12} />
@@ -536,12 +619,12 @@ export function App({
                 void perform("setArea", value);
               }}
             >
-              <TabsList aria-label="知识库分区">
+              <TabsList aria-label={t("Library scope")}>
                 <TabsTrigger value="project" disabled={c.working}>
-                  项目
+                  {t("Project")}
                 </TabsTrigger>
                 <TabsTrigger value="shared" disabled={c.working}>
-                  共享
+                  {t("Shared")}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -570,7 +653,7 @@ export function App({
                           await c.act("selectLibrary", loc.libraryId);
                           if (loc.folderId)
                             await c.act("openFolder", loc.folderId);
-                        }, "无法打开目录，请刷新后重试。")
+                        }, t("Cannot open this folder. Refresh and try again."))
                         .then((ok) => {
                           if (ok) browsing();
                         });
@@ -601,10 +684,10 @@ export function App({
               {!filterTree(nodes).length && (
                 <p className="knowledge-nav-empty">
                   {treeQuery
-                    ? "没有匹配的目录"
+                    ? t("No matching folders")
                     : data?.area === "shared"
-                      ? "还没有共享知识库"
-                      : "当前项目还没有知识库"}
+                      ? t("No shared libraries")
+                      : t("No libraries in this project")}
                 </p>
               )}
             </div>
@@ -615,10 +698,12 @@ export function App({
                 disabled={!library}
                 onClick={() => setSettings(true)}
               >
-                <Settings2 size={14} /> 检索设置
+                <Settings2 size={14} /> {t("Retrieval settings")}
               </Button>
               <span>
-                {data?.area === "shared" ? "所有项目可用" : "当前项目"}
+                {data?.area === "shared"
+                  ? t("All projects")
+                  : t("Current project")}
               </span>
             </footer>
           </aside>
@@ -626,11 +711,11 @@ export function App({
         <section className="knowledge-content">
           <header className="knowledge-header">
             {!sidebarOpen && (
-              <Tooltip content="展开导航">
+              <Tooltip content={t("Expand navigation")}>
                 <Button
                   variant="quiet"
                   size="icon"
-                  aria-label="展开导航"
+                  aria-label={t("Expand navigation")}
                   onClick={() => setSidebarOpen(true)}
                 >
                   <PanelLeft size={16} />
@@ -648,7 +733,7 @@ export function App({
                     {library.name}
                   </Button>
                   <Menu
-                    label="切换知识库"
+                    label={t("Switch library")}
                     className="knowledge-library-switch"
                     triggerContent={
                       <>
@@ -678,7 +763,9 @@ export function App({
                 </>
               ) : (
                 <span>
-                  {data?.area === "shared" ? "共享知识库" : "项目知识库"}
+                  {data?.area === "shared"
+                    ? t("Shared libraries")
+                    : t("Project libraries")}
                 </span>
               )}
             </div>
@@ -690,43 +777,46 @@ export function App({
               }}
             >
               <Input
-                label="搜索知识库"
+                label={t("Search knowledge")}
                 hideLabel
                 leftIcon={<Search size={14} />}
                 value={c.query}
                 onChange={c.setQuery}
-                placeholder="搜索项目和共享资料"
+                placeholder={t("Search project and shared files")}
                 disabled={c.working}
               />
             </form>
             <div className="knowledge-header-actions">
-              <KnowledgeIndexSummary controller={c} onSettings={() => setSettings(true)} />
+              <KnowledgeIndexSummary
+                controller={c}
+                onSettings={() => setSettings(true)}
+              />
               {library && (
                 <Menu
                   className="knowledge-new-menu"
-                  label="新建"
+                  label={t("New")}
                   triggerContent={
                     <>
                       <Plus size={14} />
-                      <span>新建</span>
+                      <span>{t("New")}</span>
                       <ChevronDown size={12} />
                     </>
                   }
                   items={[
                     {
-                      label: "新建文档",
+                      label: t("New document"),
                       icon: FilePlus2,
                       disabled: c.working,
                       onSelect: () => void createDocument(),
                     },
                     {
-                      label: "新建文件夹",
+                      label: t("New folder"),
                       icon: FolderPlus,
                       disabled: c.working,
                       onSelect: () => makeFolder(),
                     },
                     {
-                      label: "新建知识库",
+                      label: t("New library"),
                       icon: BookOpen,
                       separatorBefore: true,
                       disabled: c.working,
@@ -735,26 +825,31 @@ export function App({
                   ]}
                 />
               )}
-              <Button
-                variant="primary"
-                size="small"
+              <Menu
+                className="knowledge-upload-menu"
+                label={t("Upload")}
                 disabled={!library || c.working}
-                onClick={() => input.current?.click()}
-              >
-                <Upload size={15} /> 上传
-              </Button>
+                triggerContent={
+                  <>
+                    <Upload size={15} />
+                    <span>{t("Upload")}</span>
+                    <ChevronDown size={12} />
+                  </>
+                }
+                items={uploadActions}
+              />
               {library && (
                 <Menu
                   className="knowledge-action-menu"
-                  label="知识库操作"
+                  label={t("Library actions")}
                   items={[
                     {
-                      label: "新建文档",
+                      label: t("New document"),
                       icon: FilePlus2,
                       onSelect: () => void createDocument(),
                     },
                     {
-                      label: "检索设置",
+                      label: t("Retrieval settings"),
                       icon: Settings2,
                       onSelect: () => setSettings(true),
                     },
@@ -767,8 +862,22 @@ export function App({
                 ref={input}
                 type="file"
                 multiple
-                aria-label="上传文件"
-                accept=".md,.markdown,.txt,.rst,.yaml,.yml,.jsonl,.json,.pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx,.xlsm,.xls,.csv,.tsv,.html,.htm"
+                aria-label={t("Upload files")}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  void c.importFiles(files).then((ok) => {
+                    if (ok) browsing();
+                  });
+                }}
+              />
+              <input
+                className="knowledge-hidden"
+                ref={folderInput}
+                type="file"
+                multiple
+                {...{ webkitdirectory: "", directory: "" }}
+                aria-label={t("Upload folder")}
                 onChange={(event) => {
                   const files = Array.from(event.target.files ?? []);
                   event.target.value = "";
@@ -785,7 +894,7 @@ export function App({
               <Button
                 variant="quiet"
                 size="icon"
-                aria-label="关闭提示"
+                aria-label={t("Dismiss notice")}
                 onClick={() => c.setNotice("")}
               >
                 <X size={14} />
@@ -808,32 +917,37 @@ export function App({
           {!data ? (
             <div className="knowledge-empty-start">
               <BookOpen size={36} strokeWidth={1} />
-              <h2>请先打开项目</h2>
+              <h2>{t("Open a project first")}</h2>
             </div>
           ) : !library ? (
             <div className="knowledge-empty-start">
               <BookOpen size={40} strokeWidth={1} />
               <h2>
                 {data.area === "shared"
-                  ? "创建共享知识库"
-                  : "创建你的第一个知识库"}
+                  ? t("Create a shared library")
+                  : t("Create your first library")}
               </h2>
               <p>
                 {data.area === "shared"
-                  ? "将通用资料整理成知识库，供所有项目检索。"
-                  : "每个知识库独立整理文件夹和文档。"}
+                  ? t(
+                      "Organize shared resources for search across all projects.",
+                    )
+                  : t("Organize folders and documents in each library.")}
               </p>
               <Button
                 variant="primary"
                 size="small"
                 onClick={() => makeLibrary()}
               >
-                <Plus size={14} /> 新建知识库
+                <Plus size={14} /> {t("New library")}
               </Button>
             </div>
           ) : editing ? (
             <div className="knowledge-editor-layout" data-preview={previewOpen}>
-              <section className="knowledge-editor" aria-label="文档编辑器">
+              <section
+                className="knowledge-editor"
+                aria-label={t("Document editor")}
+              >
                 <div className="knowledge-editor-toolbar">
                   <Button
                     variant="quiet"
@@ -846,31 +960,37 @@ export function App({
                               "openFolder",
                               data.selected!.folderId ?? "",
                             );
-                          }, "请先保存当前文档。")
+                          }, t("Save the current document first."))
                           .then((ok) => {
                             if (ok) browsing();
                           });
                     }}
                   >
-                    <ArrowLeft size={14} /> 返回文件
+                    <ArrowLeft size={14} /> {t("Back to files")}
                   </Button>
                   <div>
-                    {data.vector.documents[data.selected!.id] && <IndexingStatusBadge
-                      {...data.vector.documents[data.selected!.id]!}
-                      status={c.dirty && data.vector.model ? "pending" : data.vector.documents[data.selected!.id]!.status}
-                    />}
+                    {data.vector.documents[data.selected!.id] && (
+                      <IndexingStatusBadge
+                        {...data.vector.documents[data.selected!.id]!}
+                        status={
+                          c.dirty && data.vector.model
+                            ? "pending"
+                            : data.vector.documents[data.selected!.id]!.status
+                        }
+                      />
+                    )}
                     <span role="status">
                       {c.saving
-                        ? "正在保存…"
+                        ? t("Saving…")
                         : c.dirty
-                          ? "有未保存的修改"
-                          : "已保存"}
+                          ? t("Unsaved changes")
+                          : t("Saved")}
                     </span>
-                    <Tooltip content="Markdown 预览">
+                    <Tooltip content={t("Markdown preview")}>
                       <Button
                         variant="quiet"
                         size="icon"
-                        aria-label="Markdown 预览"
+                        aria-label={t("Markdown preview")}
                         aria-pressed={previewOpen}
                         onClick={() => setPreviewOpen(!previewOpen)}
                       >
@@ -883,31 +1003,31 @@ export function App({
                       disabled={!c.dirty || c.saving || !c.editorReady}
                       onClick={() => void c.save()}
                     >
-                      保存
+                      {t("Save")}
                     </Button>
                     <Menu
                       className="knowledge-action-menu"
-                      label="文档操作"
+                      label={t("Document actions")}
                       items={[
                         ...(data.selected?.original
                           ? [
                               {
-                                label: "预览原文件",
+                                label: t("Preview original"),
                                 onSelect: () => void c.previewOriginal(),
                               },
                               {
-                                label: "下载原文件",
+                                label: t("Download original"),
                                 onSelect: () => void c.downloadOriginal(),
                               },
                             ]
                           : []),
                         {
-                          label: "导出 Markdown",
+                          label: t("Export Markdown"),
                           icon: Download,
                           onSelect: () => c.exportDocument("md"),
                         },
                         {
-                          label: "导出 JSON",
+                          label: t("Export JSON"),
                           onSelect: () => c.exportDocument("json"),
                           disabled: !c.draft?.blocks,
                         },
@@ -929,7 +1049,8 @@ export function App({
                   }}
                 >
                   <EditorBoundary
-                    key={c.draft!.id + ":" + c.revision}
+                    t={t}
+                    key={c.draft!.id + ":" + c.revision + ":" + c.locale}
                     onError={(message) => {
                       c.setEditorReady(false);
                       c.setNotice(message);
@@ -938,10 +1059,10 @@ export function App({
                     <BlockEditor
                       title={
                         <Input
-                          label="标题"
+                          label={t("Title")}
                           hideLabel
                           className="knowledge-title"
-                          placeholder="未命名文档"
+                          placeholder={t("Untitled document")}
                           value={c.draft!.title}
                           maxLength={c.titleLimit}
                           onChange={(title) =>
@@ -971,35 +1092,46 @@ export function App({
                   </EditorBoundary>
                 </DocumentContext.Provider>
                 <footer className="knowledge-editor-footer">
-                  <span>{c.draft!.content.length.toLocaleString()} 字符</span>
-                  <span>自动保存</span>
+                  <span>
+                    {c.draft!.content.length.toLocaleString()} {t("characters")}
+                  </span>
+                  <span>{t("Autosave")}</span>
                 </footer>
               </section>
               {previewOpen && (
-                <aside className="knowledge-preview" aria-label="Markdown 预览">
+                <aside
+                  className="knowledge-preview"
+                  aria-label={t("Markdown preview")}
+                >
                   <header>
-                    <strong>Markdown 预览</strong>
+                    <strong>{t("Markdown preview")}</strong>
                     <Button
                       variant="quiet"
                       size="icon"
-                      aria-label="关闭预览"
+                      aria-label={t("Close preview")}
                       onClick={() => setPreviewOpen(false)}
                     >
                       <X size={14} />
                     </Button>
                   </header>
-                  <KnowledgeMarkdown content={c.draft!.content} resolveAsset={c.resolveAsset} />
+                  <KnowledgeMarkdown
+                    content={c.draft!.content}
+                    resolveAsset={c.resolveAsset}
+                  />
                 </aside>
               )}
             </div>
           ) : mode === "search" ? (
-            <section className="knowledge-search-results" aria-label="检索结果">
+            <section
+              className="knowledge-search-results"
+              aria-label={t("Search results")}
+            >
               <div className="knowledge-section-heading">
                 <h2>
-                  搜索结果 <small>{data.matches.length}</small>
+                  {t("Search results")} <small>{data.matches.length}</small>
                 </h2>
                 <Button variant="quiet" size="small" onClick={browsing}>
-                  返回目录
+                  {t("Back to folder")}
                 </Button>
               </div>
               <p className="knowledge-query-label">{data.query}</p>
@@ -1020,21 +1152,22 @@ export function App({
                     <strong>{match.title}</strong>
                     <small>
                       {match.libraryName} ·{" "}
-                      {match.sourceLocation || "第 " + match.line + " 行"}
+                      {match.sourceLocation ||
+                        t("Line") + match.line + t("line")}
                     </small>
                     <span>{match.excerpt}</span>
                   </Button>
                 ))
               ) : (
                 <p className="knowledge-empty-message">
-                  没有找到相关资料，换个关键词试试。
+                  {t("No matching resources. Try another keyword.")}
                 </p>
               )}
             </section>
           ) : (
             <section
               className="knowledge-browser"
-              aria-label="文件浏览"
+              aria-label={t("File browser")}
               data-drag-over={dragOver}
               onDragOver={(event) => {
                 acceptDrop(event);
@@ -1070,11 +1203,11 @@ export function App({
                 disabled={c.working}
                 selectionActions={
                   <Menu
-                    label="所选项目操作"
+                    label={t("Selected item actions")}
                     className="knowledge-selection-menu"
                     triggerContent={
                       <>
-                        <span>操作</span>
+                        <span>{t("Actions")}</span>
                         <ChevronDown size={12} />
                       </>
                     }
@@ -1082,7 +1215,7 @@ export function App({
                       ...(selectedFiles.length === 1
                         ? [
                             {
-                              label: "打开",
+                              label: t("Open"),
                               onSelect: () => {
                                 const file = selectedFiles[0]!;
                                 if (file.kind === "folder")
@@ -1093,7 +1226,7 @@ export function App({
                           ]
                         : []),
                       {
-                        label: "移动到…",
+                        label: t("Move to…"),
                         disabled: c.working,
                         onSelect: () => selectionOperation("move"),
                       },
@@ -1102,14 +1235,14 @@ export function App({
                       )
                         ? [
                             {
-                              label: "复制到…",
+                              label: t("Copy to…"),
                               disabled: c.working,
                               onSelect: () => selectionOperation("copy"),
                             },
                           ]
                         : []),
                       {
-                        label: "删除",
+                        label: t("Delete"),
                         danger: true,
                         separatorBefore: true,
                         disabled: c.working,
@@ -1118,12 +1251,47 @@ export function App({
                     ]}
                   />
                 }
-                actions={(item) =>
-                  item.kind === "folder"
-                    ? folderActions(item.id)
-                    : documentActions(
-                        data.documents.find((doc) => doc.id === item.id)!,
-                      )
+                blankActions={[
+                  ...uploadActions,
+                  {
+                    label: t("New folder"),
+                    icon: FolderPlus,
+                    separatorBefore: true,
+                    onSelect: () => makeFolder(),
+                  },
+                  {
+                    label: t("New document"),
+                    icon: FilePlus2,
+                    onSelect: () => void createDocument(),
+                  },
+                  {
+                    label: t("Select all"),
+                    disabled: !files.length,
+                    onSelect: () =>
+                      setSelection(new Set(files.map((file) => file.id))),
+                  },
+                ]}
+                onDeleteSelection={() => selectionOperation("delete")}
+                onRenameSelection={(id) => {
+                  const file = files.find((file) => file.id === id)!;
+                  setOperation({
+                    kind: file.kind,
+                    action: "rename",
+                    id,
+                    name: file.name,
+                    libraryId: library.id,
+                    version: data.documents.find((doc) => doc.id === id)
+                      ?.version,
+                  });
+                }}
+                actions={(item, targets) =>
+                  targets.length > 1
+                    ? bulkActions(targets)
+                    : item.kind === "folder"
+                      ? folderActions(item.id)
+                      : documentActions(
+                          data.documents.find((doc) => doc.id === item.id)!,
+                        )
                 }
                 sortBy={sortBy}
                 descending={descending}
@@ -1153,8 +1321,8 @@ export function App({
                     <div className="knowledge-empty-icon">
                       <Upload size={27} strokeWidth={1.3} />
                     </div>
-                    <h2>这个文件夹还是空的</h2>
-                    <p>将文件拖到这里，或上传你的资料</p>
+                    <h2>{t("This folder is empty")}</h2>
+                    <p>{t("Drop files here or upload your resources")}</p>
                     <div className="knowledge-empty-actions">
                       <Button
                         variant="primary"
@@ -1163,7 +1331,8 @@ export function App({
                         onClick={() => input.current?.click()}
                       >
                         <Upload size={14} />
-                        上传文件
+
+                        {t("Upload files")}
                       </Button>
                       <Button
                         variant="quiet"
@@ -1172,7 +1341,8 @@ export function App({
                         onClick={() => void createDocument()}
                       >
                         <FilePlus2 size={14} />
-                        新建文档
+
+                        {t("New document")}
                       </Button>
                     </div>
                   </>
@@ -1181,7 +1351,7 @@ export function App({
               {dragOver && (
                 <div className="knowledge-drop-overlay">
                   <Upload size={28} />
-                  <span>释放文件，上传到当前文件夹</span>
+                  <span>{t("Drop files into this folder")}</span>
                 </div>
               )}
             </section>
@@ -1211,31 +1381,31 @@ export function App({
         {c.preview?.kind === "image" && (
           <Dialog
             open
-            title="原文件预览"
+            title={t("Original preview")}
             onOpenChange={(open) => {
               if (!open) c.setPreview(undefined);
             }}
             footer={
               <Button size="small" onClick={() => c.setPreview(undefined)}>
-                关闭
+                {t("Close")}
               </Button>
             }
           >
             <div className="knowledge-pdf-preview">
-              <img src={c.preview.url} alt="原文件图片" />
+              <img src={c.preview.url} alt={t("Original image")} />
             </div>
           </Dialog>
         )}
         {c.preview?.kind === "text" && (
           <Dialog
             open
-            title="原文件文字预览"
+            title={t("Original text preview")}
             onOpenChange={(open) => {
               if (!open) c.setPreview(undefined);
             }}
             footer={
               <Button size="small" onClick={() => c.setPreview(undefined)}>
-                关闭
+                {t("Close")}
               </Button>
             }
           >

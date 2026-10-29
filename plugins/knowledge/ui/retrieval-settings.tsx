@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "./i18n.ts";
 import React from "react";
 import { Button, Dialog, Select } from "@anypal/ui";
 import type { KnowledgeController } from "./use-knowledge.ts";
@@ -11,6 +12,7 @@ export function RetrievalSettings({
   open: boolean;
   onClose: () => void;
 }) {
+  const t = useKnowledgeText();
   const { data, working, act, run, setNotice } = c;
   return (
     <Dialog
@@ -19,30 +21,38 @@ export function RetrievalSettings({
       onOpenChange={(value) => {
         if (!value) onClose();
       }}
-      title="检索设置"
+      title={t("Retrieval settings")}
       description={
         data?.libraries.find((item) => item.id === data.libraryId)?.name ?? ""
       }
       footer={
         <Button size="small" onClick={onClose}>
-          完成
+          {t("Done")}
         </Button>
       }
     >
       {data && (
-        <section className="knowledge-vector" aria-label="检索设置">
-          <h3>检索方式</h3>
+        <section
+          className="knowledge-vector"
+          aria-label={t("Retrieval settings")}
+        >
+          <h3>{t("Search method")}</h3>
           <Select
-            label="检索模式"
+            label={t("Search mode")}
             value={data.vector.model || "__lexical__"}
             disabled={working || !data.libraryId}
             options={[
-              { value: "__lexical__", label: "关键词检索" },
+              { value: "__lexical__", label: t("Keyword search") },
               ...(data.vector.model &&
               !data.vector.models.some(
                 (model) => model.id === data.vector.model,
               )
-                ? [{ value: data.vector.model, label: "已选模型不可用" }]
+                ? [
+                    {
+                      value: data.vector.model,
+                      label: t("Selected model unavailable"),
+                    },
+                  ]
                 : []),
               ...data.vector.models.map((model) => ({
                 value: model.id,
@@ -52,7 +62,7 @@ export function RetrievalSettings({
             onValueChange={(value) =>
               void run(async () => {
                 await act("setModel", value === "__lexical__" ? "" : value);
-              }, "无法切换模型，请检查向量模型配置。")
+              }, t("Cannot switch models. Check the embedding model configuration."))
             }
           />
           <Button
@@ -62,14 +72,14 @@ export function RetrievalSettings({
             onClick={() =>
               void run(async () => {
                 await act("refreshModels");
-              }, "无法刷新模型，请稍后重试。")
+              }, t("Cannot refresh models. Try again shortly."))
             }
           >
-            刷新模型
+            {t("Refresh models")}
           </Button>
           {!data.vector.models.length && (
             <div className="knowledge-vector-empty">
-              <span>暂无可用的向量模型</span>
+              <span>{t("No embedding models available")}</span>
               <Button
                 variant="quiet"
                 size="small"
@@ -77,11 +87,11 @@ export function RetrievalSettings({
                   void c.api
                     .openSettings("host-models-embedding")
                     .catch(() =>
-                      setNotice("请前往设置中的向量模型页面进行配置。"),
+                      setNotice(t("Configure an embedding model in Settings.")),
                     )
                 }
               >
-                前往配置
+                {t("Configure")}
               </Button>
             </div>
           )}
@@ -90,12 +100,12 @@ export function RetrievalSettings({
               <span>
                 {
                   {
-                    pending: "等待索引",
-                    indexing: "正在建立索引",
-                    ready: "索引已就绪",
-                    failed: "索引失败",
-                    disabled: "未启用",
-                    empty: "无可索引内容",
+                    pending: t("Queued"),
+                    indexing: t("Indexing"),
+                    ready: t("Index ready"),
+                    failed: t("Index failed"),
+                    disabled: t("Disabled"),
+                    empty: t("No indexable text"),
                   }[data.vector.status]
                 }
               </span>
@@ -106,15 +116,15 @@ export function RetrievalSettings({
                   onClick={() =>
                     void run(async () => {
                       await act("retryFailed");
-                    }, "重建索引失败，请检查模型连接。")
+                    }, t("Cannot rebuild the index. Check the model connection."))
                   }
                 >
-                  重试
+                  {t("Retry")}
                 </Button>
               )}
             </div>
           )}
-          {data.vector.error && <p>{data.vector.error}</p>}
+          {data.vector.error && <p>{t(data.vector.error)}</p>}
           {data.selected &&
             data.vector.documentStatus[data.selected.id] === "failed" && (
               <Button
@@ -123,20 +133,20 @@ export function RetrievalSettings({
                 onClick={() =>
                   void run(async () => {
                     await act("retryDocument", data.selected!.id);
-                  }, "重试失败，请检查模型连接。")
+                  }, t("Retry failed. Check the model connection and try again."))
                 }
               >
-                重试当前文档
+                {t("Retry current document")}
               </Button>
             )}
-          <h3>扫描件识别</h3>
+          <h3>{t("Text recognition")}</h3>
           <Select
-            label="扫描件 OCR"
+            label={t("Scan OCR")}
             value={c.ocrMode}
             disabled={working}
             options={[
-              { value: "off", label: "不识别扫描件" },
-              { value: "local", label: "本地 OCR" },
+              { value: "off", label: t("Off") },
+              { value: "local", label: t("Local OCR") },
             ]}
             onValueChange={(value) => {
               c.setOcrMode(value);
@@ -146,7 +156,11 @@ export function RetrievalSettings({
             }}
           />
           {c.ocrMode === "local" && (
-            <p>首次识别需要下载本地组件，文字识别在本机进行。</p>
+            <p>
+              {t(
+                "The first use downloads local components. Text recognition runs on this device.",
+              )}
+            </p>
           )}
         </section>
       )}

@@ -1,4 +1,5 @@
-"use client";
+import { useLibraryText } from "./library-text.js";
+("use client");
 import { useRef, type ReactNode, type DragEvent } from "react";
 import {
   ChevronDown,
@@ -38,11 +39,12 @@ export function LibraryFolderArt({ count = 0 }: { count?: number }) {
 export function LibraryFolderCard({
   name,
   count,
-  countLabel = `${count} 个文件`,
+  countLabel,
   selected,
   className,
   ...props
 }: LibraryFolderCardProps) {
+  const t = useLibraryText();
   return (
     <Button
       {...props}
@@ -52,7 +54,9 @@ export function LibraryFolderCard({
     >
       <LibraryFolderArt count={count} />
       <span className="mu-library-folder-name">{name}</span>
-      <span className="mu-library-folder-count">{countLabel}</span>
+      <span className="mu-library-folder-count">
+        {countLabel ?? `${count} ${t("files")}`}
+      </span>
     </Button>
   );
 }
@@ -89,8 +93,9 @@ export function LibraryTree({
   onDragStart,
   onDrop,
   onDragOver,
-  label = "知识库目录",
+  label,
 }: LibraryTreeProps) {
+  const t = useLibraryText();
   const root = useRef<HTMLDivElement>(null);
   const focus = (id?: string) => {
     if (id)
@@ -192,7 +197,7 @@ export function LibraryTree({
           {actions ? (
             <Menu
               className="mu-library-tree-menu"
-              label={node.name + " 的操作"}
+              label={node.name + " " + t("actions")}
               items={actions(node)}
             >
               {row}
@@ -209,7 +214,12 @@ export function LibraryTree({
       );
     });
   return (
-    <div ref={root} role="tree" aria-label={label} className="mu-library-tree">
+    <div
+      ref={root}
+      role="tree"
+      aria-label={label ?? t("Library folders")}
+      className="mu-library-tree"
+    >
       {render(nodes)}
     </div>
   );
@@ -242,7 +252,7 @@ export function LibraryDocumentList({
   onOpen,
   selectedId,
   disabled,
-  label = "文档列表",
+  label,
   empty,
   actions,
   onDragStart,
@@ -250,6 +260,7 @@ export function LibraryDocumentList({
   descending,
   onSort,
 }: LibraryDocumentListProps) {
+  const t = useLibraryText();
   const heading = (key: "name" | "updated" | "size", name: string) => (
     <span
       role="columnheader"
@@ -274,16 +285,22 @@ export function LibraryDocumentList({
     </span>
   );
   return (
-    <div className="mu-library-documents" role="table" aria-label={label}>
+    <div
+      className="mu-library-documents"
+      role="table"
+      aria-label={label ?? t("Documents")}
+    >
       <div role="row" className="mu-library-document-heading">
-        {heading("name", "名称")}
-        <span role="columnheader">来源</span>
-        {heading("updated", "修改时间")}
-        {heading("size", "大小")}
-        <span role="columnheader" aria-label="操作" />
+        {heading("name", t("Name"))}
+        <span role="columnheader">{t("Source")}</span>
+        {heading("updated", t("Modified"))}
+        {heading("size", t("Size"))}
+        <span role="columnheader" aria-label={t("Actions")} />
       </div>
       {!items.length ? (
-        <div className="mu-library-empty">{empty ?? "此文件夹暂无文档"}</div>
+        <div className="mu-library-empty">
+          {empty ?? t("No documents in this folder")}
+        </div>
       ) : (
         <div role="rowgroup">
           {items.map((item) => {
@@ -326,7 +343,7 @@ export function LibraryDocumentList({
               <Menu
                 className="mu-library-row-menu"
                 key={item.id}
-                label={item.name + " 的操作"}
+                label={item.name + " " + t("actions")}
                 items={actions(item)}
               >
                 {row}

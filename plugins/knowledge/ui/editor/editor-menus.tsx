@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "../i18n.ts";
 import React, { useState } from "react";
 import { SideMenuExtension, SuggestionMenu } from "@blocknote/core/extensions";
 import {
@@ -43,20 +44,21 @@ import {
 import type { KnowledgeBlock } from "../../src/blocks.ts";
 
 export const blockKinds = [
-  { type: "paragraph", label: "正文", icon: Type },
-  { type: "heading", level: 1, label: "标题 1", icon: Heading1 },
-  { type: "heading", level: 2, label: "标题 2", icon: Heading2 },
-  { type: "heading", level: 3, label: "标题 3", icon: Heading3 },
-  { type: "bulletListItem", label: "无序列表", icon: List },
-  { type: "numberedListItem", label: "有序列表", icon: ListOrdered },
-  { type: "checkListItem", label: "待办事项", icon: ListChecks },
-  { type: "quote", label: "引用", icon: Quote },
-  { type: "codeBlock", label: "代码块", icon: CodeXml },
+  { type: "paragraph", label: "Text", icon: Type },
+  { type: "heading", level: 1, label: "Heading 1", icon: Heading1 },
+  { type: "heading", level: 2, label: "Heading 2", icon: Heading2 },
+  { type: "heading", level: 3, label: "Heading 3", icon: Heading3 },
+  { type: "bulletListItem", label: "Bulleted list", icon: List },
+  { type: "numberedListItem", label: "Numbered list", icon: ListOrdered },
+  { type: "checkListItem", label: "To-do list", icon: ListChecks },
+  { type: "quote", label: "Quote", icon: Quote },
+  { type: "codeBlock", label: "Code block", icon: CodeXml },
 ] as const;
 
 export function blockTypeItems(
   editor: KnowledgeEditor,
   ids?: string[],
+  t: (message: string) => string = (message) => message,
 ): MenuItem[] {
   const targets =
     ids ??
@@ -64,7 +66,7 @@ export function blockTypeItems(
       editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block]
     ).map((block) => block.id);
   return blockKinds.map((item) => ({
-    label: item.label,
+    label: t(item.label),
     icon: item.icon,
     onSelect: () => {
       editor.transact(() => {
@@ -101,6 +103,7 @@ export function PalSuggestionMenu(
 }
 
 export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
+  const t = useKnowledgeText();
   const editor = useBlockNoteEditor() as KnowledgeEditor;
   const [, refresh] = useState(0);
   useEditorSelectionChange(() => refresh((value) => value + 1), editor);
@@ -116,23 +119,23 @@ export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
   return (
     <EditorToolbar>
       <Menu
-        label="转换文字类型"
+        label={t("Turn into")}
         triggerContent={
           <>
-            {kind?.label ?? "正文"}
+            {t(kind?.label ?? "Text")}
             <ChevronDown size={12} />
           </>
         }
-        items={blockTypeItems(editor)}
+        items={blockTypeItems(editor, undefined, t)}
       />
       <span className="mu-editor-divider" />
       {(
         [
-          ["bold", "加粗", Bold],
-          ["italic", "斜体", Italic],
-          ["underline", "下划线", Underline],
-          ["strike", "删除线", Strikethrough],
-          ["code", "行内代码", Code],
+          ["bold", t("Bold"), Bold],
+          ["italic", t("Italic"), Italic],
+          ["underline", t("Underline"), Underline],
+          ["strike", t("Strikethrough"), Strikethrough],
+          ["code", t("Inline code"), Code],
         ] as const
       ).map(([style, label, Icon]) => (
         <EditorToolButton
@@ -148,11 +151,11 @@ export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
       ))}
       <span className="mu-editor-divider" />
       <Menu
-        label="文字颜色"
+        label={t("Text color")}
         triggerContent={<Palette size={15} />}
         items={[
           {
-            label: "默认文字",
+            label: t("Default text"),
             onSelect: () => {
               editor.removeStyles({
                 textColor: "default",
@@ -163,22 +166,22 @@ export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
           },
           ...(
             [
-              ["gray", "灰色"],
-              ["red", "红色"],
-              ["orange", "橙色"],
-              ["green", "绿色"],
-              ["blue", "蓝色"],
-              ["purple", "紫色"],
+              ["gray", t("Gray")],
+              ["red", t("Red")],
+              ["orange", t("Orange")],
+              ["green", t("Green")],
+              ["blue", t("Blue")],
+              ["purple", t("Purple")],
             ] as const
           ).map(([color, name]) => ({
-            label: name + "文字",
+            label: name + t("text"),
             onSelect: () => {
               editor.addStyles({ textColor: color });
               editor.focus();
             },
           })),
           {
-            label: "黄色标记",
+            label: t("Yellow highlight"),
             separatorBefore: true,
             onSelect: () => {
               editor.addStyles({ backgroundColor: "yellow" });
@@ -188,7 +191,7 @@ export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
         ]}
       />
       <EditorToolButton
-        label="编辑链接"
+        label={t("Edit link")}
         icon={<Link size={15} />}
         onClick={onLink}
       />
@@ -203,6 +206,7 @@ const cloneBlocks = (blocks: KnowledgeBlock[]): KnowledgeBlock[] =>
     children: cloneBlocks(block.children ?? []),
   }));
 export function PalSideMenu() {
+  const t = useKnowledgeText();
   const editor = useBlockNoteEditor() as KnowledgeEditor;
   const state = useExtensionState(SideMenuExtension, { editor });
   const sideMenu = editor.getExtension(SideMenuExtension);
@@ -242,9 +246,12 @@ export function PalSideMenu() {
         open ? sideMenu.freezeMenu() : sideMenu.unfreezeMenu()
       }
       actions={[
-        { label: "转换为", children: blockTypeItems(editor, [block.id]) },
         {
-          label: "复制块",
+          label: t("Turn into"),
+          children: blockTypeItems(editor, [block.id], t),
+        },
+        {
+          label: t("Duplicate block"),
           onSelect: () => {
             const next = editor.insertBlocks(
               toEditorBlocks(cloneBlocks(fromEditorBlocks([block]))),
@@ -256,17 +263,17 @@ export function PalSideMenu() {
           },
         },
         {
-          label: "向上移动",
+          label: t("Move up"),
           disabled: !editor.getPrevBlock(block),
           onSelect: () => move("before"),
         },
         {
-          label: "向下移动",
+          label: t("Move down"),
           disabled: !editor.getNextBlock(block),
           onSelect: () => move("after"),
         },
         {
-          label: "删除块",
+          label: t("Delete block"),
           danger: true,
           separatorBefore: true,
           onSelect: () => {

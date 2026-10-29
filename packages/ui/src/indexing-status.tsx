@@ -1,4 +1,5 @@
-"use client";
+import { useLibraryText } from "./library-text.js";
+("use client");
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Check,
@@ -23,13 +24,13 @@ export type IndexingState =
   | "empty"
   | "unavailable";
 const labels: Record<IndexingState, string> = {
-  disabled: "未启用",
-  pending: "等待索引",
-  indexing: "索引中",
-  ready: "就绪",
-  failed: "索引失败",
-  empty: "无可索引内容",
-  unavailable: "模型不可用",
+  disabled: "Disabled",
+  pending: "Queued",
+  indexing: "Indexing",
+  ready: "Ready",
+  failed: "Index failed",
+  empty: "No indexable text",
+  unavailable: "Model unavailable",
 };
 const icons = {
   disabled: Minus,
@@ -59,20 +60,21 @@ export function IndexingStatusBadge({
   stage,
   error,
 }: IndexingStatusProps) {
+  const t = useLibraryText();
   const Icon = icons[status];
   const count =
     status === "ready" && chunkCount !== undefined
-      ? `${chunkCount} 个分块`
+      ? `${chunkCount} ${t(chunkCount === 1 ? "indexed chunk" : "indexed chunks")}`
       : status === "indexing" && totalChunks
-        ? `${completedChunks ?? 0}/${totalChunks} 分块`
+        ? `${completedChunks ?? 0}/${totalChunks} ${t("chunks")}`
         : "";
   const detail =
     error ||
     (stage === "persisting"
-      ? "向量已生成，正在保存索引"
+      ? t("Vectors generated. Saving index")
       : count
-        ? `${labels[status]} · ${count}`
-        : labels[status]);
+        ? `${t(labels[status])} · ${count}`
+        : t(labels[status]));
   return (
     <span className="mu-index-status" data-state={status}>
       <Tooltip content={detail}>
@@ -82,7 +84,7 @@ export function IndexingStatusBadge({
             className={status === "indexing" ? "mu-index-spin" : undefined}
             aria-hidden="true"
           />
-          {labels[status]}
+          {t(labels[status])}
         </span>
       </Tooltip>
       {count && <span className="mu-index-count">{count}</span>}
@@ -93,22 +95,23 @@ export function IndexingStatusBadge({
 export function IndexingProgress({
   completed,
   total,
-  label = "向量生成进度",
+  label,
 }: {
   completed: number;
   total: number;
   label?: string;
 }) {
+  const t = useLibraryText();
   const value = total > 0 ? Math.max(0, Math.min(completed, total)) : 0;
   return (
     <div
       className="mu-index-progress"
       role="progressbar"
-      aria-label={label}
+      aria-label={label ?? t("Embedding progress")}
       aria-valuemin={0}
       aria-valuemax={Math.max(total, 1)}
       aria-valuenow={value}
-      aria-valuetext={`${value}/${total} 分块`}
+      aria-valuetext={`${value}/${total} ${t("chunks")}`}
     >
       <span style={{ transform: `scaleX(${total > 0 ? value / total : 0})` }} />
     </div>
@@ -154,6 +157,7 @@ export function IndexingSummary({
   onRetryFailed,
   onSettings,
 }: IndexingSummaryProps) {
+  const t = useLibraryText();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -183,14 +187,14 @@ export function IndexingSummary({
   }, [open, close]);
   return (
     <>
-      <Tooltip content="查看全库向量索引状态">
+      <Tooltip content={t("View library indexing status")}>
         <Button
           ref={trigger}
           variant="quiet"
           size="small"
           className="mu-index-summary-trigger"
           data-state={status}
-          aria-label="向量索引状态"
+          aria-label={t("Vector index status")}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? id : undefined}
@@ -201,7 +205,9 @@ export function IndexingSummary({
             className={status === "indexing" ? "mu-index-spin" : undefined}
             aria-hidden="true"
           />
-          <span>{status === "ready" ? "索引就绪" : labels[status]}</span>
+          <span>
+            {status === "ready" ? t("Index ready") : t(labels[status])}
+          </span>
           {!["disabled", "unavailable", "empty"].includes(status) && (
             <span className="mu-index-trigger-count">
               {ready}/{total}
@@ -220,16 +226,16 @@ export function IndexingSummary({
           id={id}
           className="mu-index-summary"
           role="dialog"
-          aria-label="全库索引状态"
+          aria-label={t("Library indexing status")}
           tabIndex={-1}
         >
           <header>
-            <strong>向量索引</strong>
-            <Tooltip content="关闭">
+            <strong>{t("Vector index")}</strong>
+            <Tooltip content={t("Close")}>
               <Button
                 variant="quiet"
                 size="icon"
-                aria-label="关闭索引状态"
+                aria-label={t("Close indexing status")}
                 onClick={close}
               >
                 <X size={14} />
@@ -237,12 +243,12 @@ export function IndexingSummary({
             </Tooltip>
           </header>
           <div className="mu-index-model">
-            <span>模型</span>
+            <span>{t("Model")}</span>
             <strong>{modelLabel}</strong>
           </div>
           <div className="mu-index-overview">
             <span>
-              <strong>{ready}</strong> / {total} 篇就绪
+              <strong>{ready}</strong> / {total} {t("ready")}
             </span>
             <IndexingStatusBadge status={status} />
           </div>
@@ -253,14 +259,17 @@ export function IndexingSummary({
                 total={totalChunks}
               />
               <div className="mu-index-progress-label">
-                <span>向量生成</span>
+                <span>{t("Embedding")}</span>
                 <span>
-                  {completedChunks} / {totalChunks} 分块
+                  {completedChunks} / {totalChunks} {t("chunks")}
                 </span>
               </div>
             </>
           )}
-          <div className="mu-index-totals" aria-label="文档状态统计">
+          <div
+            className="mu-index-totals"
+            aria-label={t("Document status counts")}
+          >
             {(
               [
                 "ready",
@@ -276,24 +285,30 @@ export function IndexingSummary({
                 data-state={state}
                 data-nonzero={(counts[state] ?? 0) > 0}
               >
-                <span>{labels[state]}</span>
+                <span>{t(labels[state])}</span>
                 <strong>{counts[state] ?? 0}</strong>
               </div>
             ))}
           </div>
           {current && (
-            <section className="mu-index-current" aria-label="正在索引的文档">
-              <span>当前文档</span>
+            <section
+              className="mu-index-current"
+              aria-label={t("Document being indexed")}
+            >
+              <span>{t("Current document")}</span>
               <strong>{current.name}</strong>
               <small>
                 {current.stage === "persisting"
-                  ? "正在保存索引"
-                  : `${current.completedChunks} / ${current.totalChunks} 分块`}
+                  ? t("Saving index")
+                  : `${current.completedChunks} / ${current.totalChunks} ${t("chunks")}`}
               </small>
             </section>
           )}
           {failures.length > 0 && (
-            <section className="mu-index-failures" aria-label="索引失败的文档">
+            <section
+              className="mu-index-failures"
+              aria-label={t("Failed documents")}
+            >
               {failures.map((item) => (
                 <div key={item.id}>
                   <div>
@@ -301,11 +316,11 @@ export function IndexingSummary({
                     <span>{item.error}</span>
                   </div>
                   {onRetry && (
-                    <Tooltip content={`重试 ${item.name}`}>
+                    <Tooltip content={`${t("Retry")} ${item.name}`}>
                       <Button
                         variant="quiet"
                         size="icon"
-                        aria-label={`重试 ${item.name}`}
+                        aria-label={`${t("Retry")} ${item.name}`}
                         disabled={disabled || status === "unavailable"}
                         onClick={() => onRetry(item.id)}
                       >
@@ -332,7 +347,7 @@ export function IndexingSummary({
                   onSettings();
                 }}
               >
-                检索设置
+                {t("Retrieval settings")}
               </Button>
             )}
             {(!!failures.length || status === "failed") && onRetryFailed && (
@@ -342,7 +357,7 @@ export function IndexingSummary({
                 disabled={disabled || status === "unavailable"}
                 onClick={onRetryFailed}
               >
-                {failures.length ? "重试失败项" : "重试索引"}
+                {failures.length ? t("Retry failed") : t("Retry indexing")}
               </Button>
             )}
           </footer>

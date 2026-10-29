@@ -1,3 +1,4 @@
+import { useKnowledgeText } from "./i18n.ts";
 import React, { useEffect, useState } from "react";
 import { Button, Dialog, Input, Select } from "@anypal/ui";
 import type { LibraryArea } from "../src/libraries.ts";
@@ -20,17 +21,17 @@ export interface FileOperation {
   }[];
 }
 const kindNames = {
-  library: "知识库",
-  folder: "文件夹",
-  document: "文档",
-  selection: "所选项目",
+  library: "Knowledge",
+  folder: "Folder",
+  document: "Document",
+  selection: "selected items",
 };
 const actionNames = {
-  create: "新建",
-  rename: "重命名",
-  delete: "删除",
-  move: "移动",
-  copy: "复制",
+  create: "New",
+  rename: "Rename",
+  delete: "Delete",
+  move: "Move",
+  copy: "Copy",
 };
 export function FileDialog({
   operation,
@@ -43,6 +44,7 @@ export function FileDialog({
   onClose: () => void;
   onComplete: (operation: FileOperation) => void;
 }) {
+  const t = useKnowledgeText();
   const [name, setName] = useState(""),
     [libraryId, setLibraryId] = useState(""),
     [folderId, setFolderId] = useState("");
@@ -73,7 +75,24 @@ export function FileDialog({
         if (op.kind === "selection") {
           if (op.libraryId && op.libraryId !== c.data?.libraryId)
             await c.act("selectLibrary", op.libraryId);
-          for (const item of op.items ?? []) {
+          const currentFolders = c.data?.folders ?? [];
+          const chosen = new Set(
+            (op.items ?? [])
+              .filter((item) => item.kind === "folder")
+              .map((item) => item.id),
+          );
+          // A selected parent already includes its descendants. Process each item once.
+          const items = (op.items ?? []).filter((item) => {
+            const parentId =
+              item.kind === "folder"
+                ? currentFolders.find((folder) => folder.id === item.id)
+                    ?.parentId
+                : c.data?.documents.find((doc) => doc.id === item.id)?.folderId;
+            return !folderPath(currentFolders, parentId ?? "").some((folder) =>
+              chosen.has(folder.id),
+            );
+          });
+          for (const item of items) {
             if (item.kind === "folder") {
               await c.act(
                 op.action === "delete" ? "deleteFolder" : "moveFolder",
@@ -158,8 +177,10 @@ export function FileDialog({
         }
       },
       operation.kind === "selection"
-        ? "部分项目可能已处理。请检查目录中的结果，再重试剩余项目。"
-        : "操作未完成，请刷新目录后重试。",
+        ? t(
+            "Some items may have been processed. Check the folder and retry the remaining items.",
+          )
+        : t("Action failed. Refresh the folder and try again."),
     );
     if (ok) {
       onComplete(op);
@@ -174,14 +195,20 @@ export function FileDialog({
       }}
       title={
         operation
-          ? actionNames[operation.action] + kindNames[operation.kind]
-          : "文件操作"
+          ? t(actionNames[operation.action]) +
+            (c.locale === "en" ? " " : "") +
+            t(kindNames[operation.kind])
+          : t("File actions")
       }
       description={
         deleting
           ? operation?.kind === "document"
-            ? "删除后无法恢复，也会移除原件和检索结果。"
-            : "此项下的全部子目录、文档、原件和索引将被删除。"
+            ? t(
+                "This cannot be undone. The original file and search index will also be removed.",
+              )
+            : t(
+                "All selected items, including their subfolders, documents, originals and indexes, will be deleted.",
+              )
           : ""
       }
       className="knowledge-file-dialog"
@@ -193,7 +220,7 @@ export function FileDialog({
             onClick={onClose}
             disabled={c.working}
           >
-            取消
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -202,7 +229,7 @@ export function FileDialog({
             disabled={c.working || (!deleting && !moving && !name.trim())}
             onClick={() => void submit()}
           >
-            {operation ? actionNames[operation.action] : "确定"}
+            {operation ? t(actionNames[operation.action]) : t("Confirm")}
           </Button>
         </>
       }
@@ -219,12 +246,13 @@ export function FileDialog({
           {(operation?.kind === "document" ||
             (operation?.kind === "selection" && !folderIds.length)) && (
             <Select
-              label="目标知识库"
+              label={t("Destination library")}
               value={libraryId}
               options={(data?.libraries ?? []).map((item) => ({
                 value: item.id,
                 label:
-                  (item.area === "project" ? "项目 / " : "共享 / ") + item.name,
+                  (item.area === "project" ? t("Project /") : t("Shared /")) +
+                  item.name,
               }))}
               onValueChange={(value) => {
                 setLibraryId(value);
@@ -233,10 +261,10 @@ export function FileDialog({
             />
           )}
           <Select
-            label="目标文件夹"
+            label={t("Destination folder")}
             value={folderId || "__root__"}
             options={[
-              { value: "__root__", label: "根目录" },
+              { value: "__root__", label: t("Root folder") },
               ...(target?.folders ?? [])
                 .filter((item) => !excluded.has(item.id))
                 .map((item) => ({
@@ -261,17 +289,19 @@ export function FileDialog({
           <Input
             label={
               operation?.kind === "library"
-                ? "知识库名称"
+                ? t("Library name")
                 : operation?.kind === "folder"
-                  ? "文件夹名称"
-                  : "文档名称"
+                  ? t("Folder name")
+                  : t("Document name")
             }
             value={name}
             onChange={setName}
             autoFocus
             maxLength={operation?.kind === "document" ? 160 : 80}
             placeholder={
-              operation?.kind === "library" ? "例如：产品设计" : "输入名称"
+              operation?.kind === "library"
+                ? t("For example: Product design")
+                : t("Enter a name")
             }
           />
         </form>

@@ -18,7 +18,11 @@ test("editing a document title retains its format within the stored name limit",
     "新标题 v1.2.PDF",
   );
   assert.equal(documentFilename("新标题 v1.2", "普通文档"), "新标题 v1.2");
-  assert.equal(documentFilename("  ", "旧标题.md"), "未命名文档.md");
+  assert.equal(documentFilename("  ", "旧标题.md"), "Untitled document.md");
+  assert.equal(
+    documentFilename("  ", "旧标题.md", "未命名文档"),
+    "未命名文档.md",
+  );
   const longName = documentFilename("字".repeat(160), "旧标题.markdown");
   assert.equal(longName.length, 160);
   assert(longName.endsWith(".markdown"));

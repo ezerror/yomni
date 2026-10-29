@@ -4,6 +4,7 @@ import { GripVertical, Plus } from "lucide-react";
 import { Button } from "./primitives.js";
 import { Menu, MenuSurface, type MenuItem } from "./menu.js";
 import { Tooltip } from "./tooltip.js";
+import { useLabel } from "./provider.js";
 
 export interface EditorCommandItem {
   id: string;
@@ -24,6 +25,7 @@ export function EditorCommandMenu({
   onSelect(index: number): void;
   loading?: boolean;
 }) {
+  const t = useLabel();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current
@@ -35,12 +37,14 @@ export function EditorCommandMenu({
       <div
         ref={root}
         role="listbox"
-        aria-label="插入内容"
+        aria-label={t("插入内容", "Insert content")}
         onMouseDown={(event) => event.preventDefault()}
       >
         {!items.length && (
           <div className="mu-editor-command-empty" role="status">
-            {loading ? "正在查找…" : "没有匹配的内容"}
+            {loading
+              ? t("正在查找…", "Searching…")
+              : t("没有匹配的内容", "No matching blocks")}
           </div>
         )}
         {items.map((item, index) => (
@@ -72,15 +76,16 @@ export function EditorCommandMenu({
 
 export function EditorToolbar({
   children,
-  label = "文字格式",
+  label,
 }: {
   children: ReactNode;
   label?: string;
 }) {
+  const t = useLabel();
   return (
     <div
       role="toolbar"
-      aria-label={label}
+      aria-label={label ?? t("文字格式", "Text formatting")}
       className="mu-editor-toolbar"
       onMouseDown={(event) => {
         if ((event.target as Element).closest("button")) event.preventDefault();
@@ -133,13 +138,18 @@ export function EditorBlockActions({
   onDragEnd(event: DragEvent): void;
   onOpenChange(open: boolean): void;
 }) {
+  const t = useLabel();
   return (
-    <div className="mu-editor-block-actions" role="group" aria-label="块操作">
-      <Tooltip content="在下方插入内容">
+    <div
+      className="mu-editor-block-actions"
+      role="group"
+      aria-label={t("块操作", "Block actions")}
+    >
+      <Tooltip content={t("在下方插入内容", "Insert below")}>
         <Button
           variant="quiet"
           size="icon"
-          aria-label="在下方插入内容"
+          aria-label={t("在下方插入内容", "Insert below")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onInsert}
         >
@@ -148,11 +158,16 @@ export function EditorBlockActions({
       </Tooltip>
       <Menu
         className="mu-editor-block-menu"
-        label="块菜单"
+        label={t("块菜单", "Block menu")}
         items={actions}
         onOpenChange={onOpenChange}
         triggerContent={
-          <Tooltip content="拖动排序，点击打开块菜单">
+          <Tooltip
+            content={t(
+              "拖动排序，点击打开块菜单",
+              "Drag to reorder, click for block actions",
+            )}
+          >
             <span
               className="mu-editor-grip"
               draggable
@@ -182,9 +197,13 @@ export function EditorOutline({
   activeId?: string;
   onNavigate(id: string): void;
 }) {
+  const t = useLabel();
   return (
-    <nav className="mu-editor-outline" aria-label="文档目录">
-      <strong>目录</strong>
+    <nav
+      className="mu-editor-outline"
+      aria-label={t("文档目录", "Document outline")}
+    >
+      <strong>{t("目录", "Outline")}</strong>
       {items.length ? (
         items.map((item) => (
           <Tooltip key={item.id} content={item.label}>
@@ -199,7 +218,7 @@ export function EditorOutline({
           </Tooltip>
         ))
       ) : (
-        <p>添加标题后显示目录</p>
+        <p>{t("添加标题后显示目录", "Add headings to show an outline")}</p>
       )}
     </nav>
   );

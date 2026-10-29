@@ -38,6 +38,7 @@ export async function startKnowledgeUi(seed, options = {}) {
   );
   const root = await mkdtemp(join(tmpdir(), "knowledge-filesystem-ui-"));
   const listeners = new Set();
+  let locale = options.locale ?? "zh-CN";
   let failSave = false,
     saveDelay = 0,
     theme = "light",
@@ -98,6 +99,7 @@ export async function startKnowledgeUi(seed, options = {}) {
           accent: "#f56624",
         };
   const snapshot = async () => ({
+    locale,
     theme: { mode: theme, colors: colors() },
     view: await ui.render({}, context),
   });
@@ -250,6 +252,10 @@ export async function startKnowledgeUi(seed, options = {}) {
     saveCount: () => saveCount,
     failIndex: (value) => {
       indexFailure = value;
+    },
+    setLocale: (value) => {
+      locale = value;
+      for (const res of listeners) res.write("data: changed\n\n");
     },
     setTheme: async (value) => {
       theme = value;
