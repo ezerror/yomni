@@ -35,6 +35,9 @@ export function parseMqttMessage(
 export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
   const scope = adapterScope(host);
   let client: MqttClient | undefined;
+  // Use the full immutable account ID, so rebuilding an adapter or restarting
+  // PAL can resume the broker session. Stay within MQTT's 23-character baseline.
+  const accountClientId = `pal${createHash("sha256").update(account.id).digest("hex").slice(0, 20)}`;
   // Packet IDs are reusable delivery slots, not application message IDs. Keep
   // only the newest publication in each 16-bit slot for this connection (at
   // most 65,535 entries). No wall-clock expiry; DUP=0 always replaces a slot.
@@ -91,8 +94,12 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
     if (password && !username)
       throw new Error("Enter a broker username when using a password.");
     const options: IClientOptions = {
-      clientId: `pal-${account.id.slice(0, 20)}-${randomUUID().slice(0, 8)}`,
-      clean: account.fields.clean_session !== false,
+      // Probes must neither replace the live connection nor retain an orphaned
+      // persistent session. The probe prefix cannot overlap an account hash.
+      clientId: probe
+        ? `palprobe${randomUUID().replaceAll("-", "").slice(0, 16)}`
+        : accountClientId,
+      clean: probe || account.fields.clean_session !== false,
       protocolVersion: 4,
       keepalive: 60,
       connectTimeout: 15000,

@@ -21,7 +21,7 @@ export function accountProxy(account: ChannelAccount, signal: AbortSignal) {
   const auth = url.username
     ? `Basic ${Buffer.from(`${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`).toString("base64")}`
     : undefined;
-  const websocket = new HttpsProxyAgent(url);
+  const websocket = new HttpsProxyAgent(url.toString());
   url.username = "";
   url.password = "";
   const dispatcher = new ProxyAgent({ uri: url.toString(), token: auth });

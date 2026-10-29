@@ -32,9 +32,12 @@ const sockets = new Set();
 const outbound = [];
 const sessions = new Map();
 const connections = [];
+const subscriptionPackets = [];
 const pubacks = [];
 const publications = [];
 const qos1Evidence = { started: false, assertions: {}, stages: {} };
+const persistenceEvidence = { started: false, assertions: {}, stages: {} };
+let armedOfflinePublication;
 let publicationSequence = 0;
 let mqttConnections = 0;
 let modelRequests = 0;
@@ -76,11 +79,14 @@ function sendQos1(session, publication, duplicate) {
   packetId.writeUInt16BE(publication.packetId);
   publications.push({
     clientId: session.clientId,
+    connectionNumber: session.connectionNumber,
     packetId: publication.packetId,
     sequence: publication.sequence,
     duplicate,
     text: publication.text,
+    beforeResubscribe: session.connectionSubscriptions === 0,
   });
+  publication.transmissions++;
   return mqttPacket(
     duplicate ? 0x3a : 0x32,
     Buffer.concat([
@@ -102,6 +108,7 @@ function queueQos1(session, packetId, text) {
     text,
     topic: "devices/robot/in",
     sequence: ++publicationSequence,
+    transmissions: 0,
   };
   session.pending.set(packetId, publication);
   return publication;
@@ -123,22 +130,40 @@ function activePersistentSession() {
   return active[0];
 }
 
+function disconnected(session, socket, reason) {
+  if (session.socket !== socket) return;
+  session.socket = undefined;
+  subscriptions.delete(socket);
+  if (armedOfflinePublication?.session === session) {
+    const armed = armedOfflinePublication;
+    armedOfflinePublication = undefined;
+    assert.equal(session.clean, false);
+    assert.equal(session.topics.get("devices/+/in"), 1);
+    const publication = queueQos1(session, armed.packetId, armed.text);
+    Object.assign(persistenceEvidence.stages[armed.stage], {
+      offlinePublication: {
+        sequence: publication.sequence,
+        packetId: publication.packetId,
+        text: publication.text,
+        disconnectReason: reason,
+        queuedWhileDisconnected: !session.socket,
+        retainedSubscriptions: [...session.topics],
+      },
+    });
+  }
+  if (session.clean && sessions.get(session.clientId) === session)
+    sessions.delete(session.clientId);
+}
+
 const broker = createTcpServer((socket) => {
-  mqttConnections++;
+  const connectionNumber = ++mqttConnections;
   sockets.add(socket);
   socket.on("error", () => {});
   let connection;
   socket.on("close", () => {
     sockets.delete(socket);
     subscriptions.delete(socket);
-    if (connection?.session.socket === socket) {
-      connection.session.socket = undefined;
-      if (
-        connection.clean &&
-        sessions.get(connection.clientId) === connection.session
-      )
-        sessions.delete(connection.clientId);
-    }
+    if (connection) disconnected(connection.session, socket, "socket-close");
   });
   let buffered = Buffer.alloc(0);
   socket.on("data", (incoming) => {
@@ -175,39 +200,56 @@ const broker = createTcpServer((socket) => {
         const session = sessionPresent
           ? previous
           : { clientId, topics: new Map(), pending: new Map() };
-        if (previous?.socket && previous.socket !== socket)
-          previous.socket.destroy();
+        if (previous?.socket && previous.socket !== socket) {
+          const previousSocket = previous.socket;
+          disconnected(previous, previousSocket, "session-takeover");
+          previousSocket.destroy();
+        }
         session.clean = clean;
         session.socket = socket;
+        session.connectionNumber = connectionNumber;
+        session.connectionSubscriptions = 0;
         sessions.set(clientId, session);
         connection = {
           clientId,
           clean,
           sessionPresent,
           session,
-          number: mqttConnections,
+          number: connectionNumber,
         };
         connections.push({
           clientId,
           clean,
           sessionPresent,
-          number: mqttConnections,
+          number: connectionNumber,
+          restoredSubscriptions: [...session.topics],
+          queuedPublications: [...session.pending.values()].map(
+            (publication) => publication.sequence,
+          ),
         });
         if (session.topics.size)
           subscriptions.set(socket, [...session.topics.keys()]);
         socket.write(Buffer.from([0x20, 2, sessionPresent ? 1 : 0, 0]));
-        // Restored subscriptions and unacknowledged server publications belong
-        // to the persistent session, before any optional client resubscribe.
+        // Deliver from the broker's retained subscription before any client
+        // SUBSCRIBE. An offline publication has never been sent (DUP=0), while
+        // an unacknowledged or lost initial transmission resumes with DUP=1.
         if (sessionPresent && session.pending.size) {
           const packets = [...session.pending.values()].flatMap(
             (publication) => [
-              sendQos1(session, publication, true),
+              sendQos1(
+                session,
+                publication,
+                Boolean(
+                  publication.transmissions > 0 || publication.firstAttemptLost,
+                ),
+              ),
               sendQos1(session, publication, true),
             ],
           );
           socket.write(Buffer.concat(packets));
         }
       } else if (type === 8) {
+        connection.session.connectionSubscriptions++;
         const topics = [];
         const granted = [];
         for (let index = 2; index + 2 < payload.length; ) {
@@ -219,6 +261,11 @@ const broker = createTcpServer((socket) => {
           index = topic.offset + 1;
         }
         subscriptions.set(socket, topics);
+        subscriptionPackets.push({
+          clientId: connection.clientId,
+          connectionNumber,
+          topics: [...connection.session.topics],
+        });
         socket.write(
           mqttPacket(0x90, Buffer.from([payload[0], payload[1], ...granted])),
         );
@@ -246,7 +293,10 @@ const broker = createTcpServer((socket) => {
         });
         connection.session.pending.delete(packetId);
       } else if (type === 12) socket.write(Buffer.from([0xd0, 0]));
-      else if (type === 14) socket.end();
+      else if (type === 14) {
+        disconnected(connection.session, socket, "mqtt-disconnect");
+        socket.end();
+      }
     }
   });
 });
@@ -854,7 +904,7 @@ try {
       (ack) =>
         ack.clientId === persistent.clientId && ack.packetId === packetId,
     ).length;
-  const waitModelReply = async (expected, stage) => {
+  const waitModelReply = async (expected, stage, evidence = qos1Evidence) => {
     try {
       await expect
         .poll(
@@ -870,12 +920,12 @@ try {
         )
         .toBe(true);
     } finally {
-      qos1Evidence.stages[stage] = {
+      Object.assign((evidence.stages[stage] ??= {}), {
         expectedModelRequests: expected,
         actualModelRequests: modelRequests,
         pubacks: ackCount(),
         qos1Replies: outbound.filter((item) => item.qos === 1).length,
-      };
+      });
     }
     await page.waitForTimeout(1000);
     assert.equal(
@@ -925,6 +975,7 @@ try {
     packetId,
     textWithoutBusinessId,
   );
+  lostInitialTransmission.firstAttemptLost = true;
   qos1Evidence.stages.queuedBeforeDisconnect = {
     sequence: lostInitialTransmission.sequence,
     modelRequests,
@@ -971,6 +1022,175 @@ try {
     (publication) => publication.clientId === persistent.clientId,
   );
   await capture("desktop-qos1-conversation-list-light");
+  persistenceEvidence.started = true;
+  persistenceEvidence.archive = qos1Evidence.archive;
+  persistenceEvidence.baselineModelRequests = modelRequests;
+  persistenceEvidence.clientId = persistent.clientId;
+  persistenceEvidence.nativeSessionId = route.sessionId;
+  const recoverOfflinePublication = async (stage, trigger) => {
+    await expect
+      .poll(async () => (await state()).data.routes[0]?.lastOutcome, {
+        timeout: 30000,
+      })
+      .toBe("completed");
+    assert.equal(activePersistentSession(), persistent);
+    assert.equal(persistent.pending.size, 0);
+    const before = {
+      modelRequests,
+      pubacks: ackCount(),
+      connections: connections.length,
+      electronPid: app.process().pid,
+    };
+    const stageEvidence = (persistenceEvidence.stages[stage] = {
+      before,
+      expectedModelRequests: modelRequests + 1,
+    });
+    armedOfflinePublication = {
+      session: persistent,
+      packetId,
+      text: `Execute the offline publication after ${stage}.`,
+      stage,
+    };
+    await trigger();
+    await expect
+      .poll(
+        () =>
+          connections
+            .slice(before.connections)
+            .find((connection) => !connection.clean),
+        { timeout: 30000 },
+      )
+      .toBeTruthy();
+    const connection = connections
+      .slice(before.connections)
+      .find((candidate) => !candidate.clean);
+    Object.assign(stageEvidence, {
+      connection,
+      actualModelRequests: modelRequests,
+      electronPid: app.process().pid,
+    });
+    assert(
+      stageEvidence.offlinePublication?.queuedWhileDisconnected,
+      `${stage}: broker queued the publication only after the old connection closed`,
+    );
+    assert.equal(
+      connection.clientId,
+      persistent.clientId,
+      `${stage}: a new adapter retains the persistent MQTT client ID`,
+    );
+    assert.equal(
+      connection.sessionPresent,
+      true,
+      `${stage}: CONNACK resumes the broker session rather than creating a new one`,
+    );
+    assert.deepEqual(connection.restoredSubscriptions, [["devices/+/in", 1]]);
+    assert(
+      connection.queuedPublications.includes(
+        stageEvidence.offlinePublication.sequence,
+      ),
+      `${stage}: the resumed session owns the offline QoS 1 publication`,
+    );
+    await expect.poll(ackCount, { timeout: 15000 }).toBe(before.pubacks + 2);
+    await waitModelReply(
+      stageEvidence.expectedModelRequests,
+      stage,
+      persistenceEvidence,
+    );
+    const delivered = publications.filter(
+      (publication) =>
+        publication.sequence === stageEvidence.offlinePublication.sequence,
+    );
+    assert.equal(delivered.length, 2);
+    assert.deepEqual(
+      delivered.map((publication) => publication.duplicate),
+      [false, true],
+      `${stage}: a never-sent offline message starts at DUP=0 and its retry uses DUP=1`,
+    );
+    assert(
+      delivered.every(
+        (publication) =>
+          publication.connectionNumber === connection.number &&
+          publication.beforeResubscribe,
+      ),
+      `${stage}: retained subscriptions deliver before any fresh SUBSCRIBE`,
+    );
+    assert.equal((await state()).data.routes.length, 1);
+    assert.equal((await state()).data.routes[0].sessionId, route.sessionId);
+    Object.assign(stageEvidence, {
+      actualModelRequests: modelRequests,
+      qos1Replies: outbound.filter((item) => item.qos === 1).length,
+      pubacks: ackCount(),
+      publications: delivered,
+      nativeSessionId: (await state()).data.routes[0].sessionId,
+    });
+    persistenceEvidence.assertions[stage] = true;
+    await assertMasked();
+  };
+  await recoverOfflinePublication("manualReconnect", async () => {
+    await page
+      .getByRole("button", { name: "MQTT 桌面验收", exact: true })
+      .click();
+    await page.getByRole("button", { name: "通道操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "重新连接", exact: true }).click();
+  });
+  await capture("desktop-persistent-manual-reconnect-light");
+  await recoverOfflinePublication("savedAccountAdapter", async () => {
+    await page.getByRole("button", { name: "编辑通道", exact: true }).click();
+    await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
+    await expect(
+      page.getByRole("switch", { name: "清理会话", exact: true }),
+    ).not.toBeChecked();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+  await capture("desktop-persistent-save-light");
+  await recoverOfflinePublication("electronProcessRestart", async () => {
+    const previousPid = app.process().pid;
+    await closeApp();
+    await expect
+      .poll(
+        () =>
+          persistenceEvidence.stages.electronProcessRestart.offlinePublication
+            ?.queuedWhileDisconnected,
+        { timeout: 15000 },
+      )
+      .toBe(true);
+    assert.equal(persistent.socket, undefined);
+    assert.equal(
+      modelRequests,
+      persistenceEvidence.stages.electronProcessRestart.before.modelRequests,
+      "The broker retains the offline publication while Electron is stopped",
+    );
+    await launch();
+    assert.notEqual(app.process().pid, previousPid);
+    await open();
+  });
+  persistenceEvidence.assertions.nativeConversationPreserved = true;
+  persistenceEvidence.finalModelRequests = modelRequests;
+  persistenceEvidence.finalQos1Replies = outbound.filter(
+    (item) => item.qos === 1,
+  ).length;
+  assert.equal(
+    modelRequests,
+    persistenceEvidence.baselineModelRequests + 3,
+    "Three adapter/process boundaries each execute exactly one new offline message",
+  );
+  await page
+    .getByRole("button", { name: "MQTT 桌面验收", exact: true })
+    .click();
+  await page.getByRole("button", { name: "打开对话", exact: true }).click();
+  await expect(
+    page.getByText(`Channels desktop execution completed (${modelRequests}).`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByText(`Channels desktop execution completed (${modelRequests}).`, {
+      exact: true,
+    })
+    .scrollIntoViewIfNeeded();
+  await capture("desktop-persistent-restarted-conversation-light");
+  await open();
   await page.evaluate(() =>
     localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
   );
@@ -1054,6 +1274,7 @@ try {
     mqttConnections,
     mqttReplies: outbound.length,
     qos1: qos1Evidence,
+    persistentLifecycle: persistenceEvidence,
     accountId,
     sessionId: route.sessionId,
     profile,
@@ -1070,16 +1291,28 @@ try {
     JSON.stringify(evidence, null, 2),
   );
   await writeFile(
-    join(artifacts, "desktop-qos1-green-result.json"),
-    JSON.stringify({ passed: true, ...qos1Evidence }, null, 2),
+    join(artifacts, "desktop-persistent-lifecycle-green-result.json"),
+    JSON.stringify(
+      {
+        passed: true,
+        ...persistenceEvidence,
+        qos1: qos1Evidence,
+        connections,
+        subscriptionPackets,
+        pubacks,
+        publications,
+      },
+      null,
+      2,
+    ),
   );
   console.log(
-    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 delivery retries/identifier reuse/persistent-session recovery without business IDs, masked credentials, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
+    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 retries/identifier reuse without business IDs, offline persistent-session recovery across manual reconnect/account save/Electron restart, masked credentials, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
   );
   console.log(JSON.stringify(evidence));
 } catch (error) {
   await writeFile(
-    join(artifacts, "desktop-qos1-red-result.json"),
+    join(artifacts, "desktop-persistent-lifecycle-red-result.json"),
     JSON.stringify(
       {
         passed: false,
@@ -1090,8 +1323,10 @@ try {
           sha256: channelsArchive.sha256,
           source: channelsArchive.source,
         },
-        ...qos1Evidence,
+        persistentLifecycle: persistenceEvidence,
+        qos1: qos1Evidence,
         connections,
+        subscriptionPackets,
         pubacks,
         publications,
       },
@@ -1112,6 +1347,7 @@ try {
       modelRequests,
       outbound,
       qos1: qos1Evidence,
+      persistentLifecycle: persistenceEvidence,
       connections,
       pubacks,
     }),

@@ -7,6 +7,7 @@ import {
   adapterScope,
   attachmentBytes,
   blob,
+  downloadBytes,
   field,
   jsonBody,
   object,
@@ -137,6 +138,15 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
         )
           return;
       } else if (!allowedUsers.includes(message.senderId)) return;
+      for (const attachment of message.attachments ?? []) {
+        attachment.data = await downloadBytes(
+          attachment.url!,
+          scope.signal,
+          undefined,
+          proxy.request,
+        );
+        delete attachment.url;
+      }
       if (!scope.signal.aborted) await host.receive(message);
     },
   });

@@ -14,6 +14,18 @@ import {
   type ChannelRuntimePorts,
 } from "./runtime";
 import { channelsUi } from "./ui";
+import type { ChannelAttachment } from "./types";
+
+function attachmentKind(mimeType?: string): ChannelAttachment["kind"] {
+  const type = mimeType?.trim().toLowerCase();
+  return type?.startsWith("image/")
+    ? "image"
+    : type?.startsWith("audio/")
+      ? "audio"
+      : type?.startsWith("video/")
+        ? "video"
+        : "file";
+}
 
 let active: ChannelRuntime | undefined;
 export const deactivate = async (): Promise<void> => {
@@ -137,6 +149,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         status,
         attachments: snapshot.attachments?.map(({ bytes, ...attachment }) => ({
           ...attachment,
+          kind: attachmentKind(attachment.mimeType),
           data: new Uint8Array(bytes),
         })),
         interactions: requests.map((request) => ({
