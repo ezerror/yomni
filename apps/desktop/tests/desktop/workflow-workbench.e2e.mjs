@@ -11,6 +11,20 @@ const host = resolve(import.meta.dirname, "../..");
 process.chdir(host);
 const require = createRequire(join(host, "package.json"));
 const data = await mkdtemp(join(tmpdir(), "pal-workflow-workbench-"));
+const oldWorkflowPath = join(
+  data,
+  "data/plugins/storage/pal.workflow/workflows.json",
+);
+const oldWorkflowData = JSON.stringify({
+  version: 1,
+  flows: [{ id: "old-run" }],
+  tasks: [],
+  modes: { old: true },
+});
+await mkdir(join(data, "data/plugins/storage/pal.workflow"), {
+  recursive: true,
+});
+await writeFile(oldWorkflowPath, oldWorkflowData);
 const artifacts = join(host, "artifacts/workflow-workbench");
 await mkdir(artifacts, { recursive: true });
 const bundled = await prepareBundledPlugins([
@@ -685,6 +699,7 @@ try {
   }
   assert.equal((await cliTurns()).length, 10);
   assert.equal(errors.length, 0, errors.join("\n"));
+  assert.equal(await readFile(oldWorkflowPath, "utf8"), oldWorkflowData);
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(

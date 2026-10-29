@@ -83,7 +83,7 @@ export class WorkflowStore {
   private writeQueue: Promise<unknown> = Promise.resolve();
   private readonly path: string;
   constructor(directory: string) {
-    this.path = join(directory, "workflows.json");
+    this.path = join(directory, "workflow-workbench.json");
   }
 
   async load(): Promise<void> {

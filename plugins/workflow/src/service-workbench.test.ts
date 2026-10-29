@@ -36,9 +36,11 @@ const graph = (prompt: string) => ({
   ],
   edges: [{ source: "manual", target: "review" }],
 });
-async function fixture() {
+async function fixture(legacy?: string) {
   const directory = await mkdtemp(join(tmpdir(), "pal-workflow-"));
   directories.push(directory);
+  if (legacy !== undefined)
+    await writeFile(join(directory, "workflows.json"), legacy);
   const background: ((signal: AbortSignal) => Promise<void>)[] = [];
   const signal = new AbortController().signal;
   const host = {
@@ -160,11 +162,38 @@ it("does not resurrect a removed workflow when a queued edit or running executio
 
 it("rejects an invalid database without rewriting its contents", async () => {
   const { directory } = await fixture();
-  const path = join(directory, "workflows.json");
+  const path = join(directory, "workflow-workbench.json");
   const original = '{"version":1,"flows":[],"workflows":"invalid","modes":{}}';
   await writeFile(path, original);
   await expect(new WorkflowStore(directory).load()).rejects.toThrow(
     "Invalid workflow database",
   );
   expect(await readFile(path, "utf8")).toBe(original);
+});
+
+it("starts a new workbench beside the old workflow database without changing or importing it", async () => {
+  const legacy = JSON.stringify({
+    version: 1,
+    flows: [{ id: "legacy-run" }],
+    tasks: [],
+    modes: { legacy: true },
+  });
+  const { directory, service, act, input } = await fixture(legacy);
+  expect(service.store.allFlows()).toEqual([]);
+  expect(service.store.workflows()).toEqual([]);
+  const { id } = (await act("createWorkflow", input("New workbench"))) as {
+    id: string;
+  };
+  const reopened = new WorkflowStore(directory);
+  await reopened.load();
+  expect(reopened.workflow(id)?.title).toBe("Review");
+  expect(reopened.allFlows()).toEqual([]);
+  expect(await readFile(join(directory, "workflows.json"), "utf8")).toBe(
+    legacy,
+  );
+  expect(
+    JSON.parse(
+      await readFile(join(directory, "workflow-workbench.json"), "utf8"),
+    ).workflows,
+  ).toHaveLength(1);
 });
