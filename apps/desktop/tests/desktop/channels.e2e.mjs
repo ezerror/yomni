@@ -4,7 +4,7 @@ import { createServer as createTcpServer } from "node:net";
 import { createRequire } from "node:module";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { basename, join, resolve, relative, isAbsolute } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { createTestRenderer } from "./dev-renderer.mjs";
@@ -24,6 +24,23 @@ const bundled = await prepareBundledPlugins(
 const channelsArchive = JSON.parse(
   await readFile(join(desktop, "plugin-packages/lock.json"), "utf8"),
 ).plugins.find((plugin) => plugin.id === "pal.channels");
+const evidenceRun = `${channelsArchive.generation.slice(0, 12)}-${new Date()
+  .toISOString()
+  .replace(/[^0-9TZ]/g, "")}-${basename(profile).slice(-6)}`;
+async function writeProxyEvidence(status, evidence) {
+  const body = JSON.stringify(evidence, null, 2);
+  // Keep an immutable run record before updating the convenience latest file.
+  // A failed GREEN attempt must never replace an earlier package's RED proof.
+  await writeFile(
+    join(artifacts, `proxy-credentials-${evidenceRun}-${status}-result.json`),
+    body,
+    { flag: "wx" },
+  );
+  await writeFile(
+    join(artifacts, `proxy-credentials-${status}-result.json`),
+    body,
+  );
+}
 const secret = "isolated-mqtt-password-never-in-frontend";
 const username = "channels-test";
 const password = "isolated-channels-test-123";
@@ -37,6 +54,9 @@ const pubacks = [];
 const publications = [];
 const qos1Evidence = { started: false, assertions: {}, stages: {} };
 const persistenceEvidence = { started: false, assertions: {}, stages: {} };
+const proxyEvidence = { started: false, assertions: {}, stages: {} };
+const proxyRequests = [];
+const proxySockets = new Set();
 let armedOfflinePublication;
 let publicationSequence = 0;
 let mqttConnections = 0;
@@ -350,6 +370,27 @@ const model = createHttpServer(async (request, response) => {
 await new Promise((resolve) => model.listen(0, "127.0.0.1", resolve));
 const modelPort = model.address().port;
 const brokerPort = broker.address().port;
+// This proxy never opens an upstream connection. Real adapter probes stop at
+// the loopback CONNECT request, which records the effective stored credentials.
+const proxy = createHttpServer((_request, response) => {
+  response.writeHead(502).end();
+});
+proxy.on("connection", (socket) => {
+  proxySockets.add(socket);
+  socket.on("error", () => {});
+  socket.on("close", () => proxySockets.delete(socket));
+});
+proxy.on("connect", (request, socket) => {
+  proxyRequests.push({
+    target: request.url,
+    authorization: request.headers["proxy-authorization"],
+  });
+  socket.end(
+    "HTTP/1.1 502 Isolated fixture proxy\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+  );
+});
+await new Promise((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+const proxyAddress = `http://127.0.0.1:${proxy.address().port}/`;
 
 async function closeApp() {
   await app?.evaluate(({ app }) => app.exit(0)).catch(() => {});
@@ -685,6 +726,164 @@ try {
     .getByRole("button", { name: "移除", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal((await state()).data.accounts.length, 0);
+  proxyEvidence.started = true;
+  for (const kind of ["Discord", "Telegram"]) {
+    const name = `${kind} proxy credentials`;
+    const key = kind.toLowerCase();
+    const credentials = {
+      initial: [
+        `proxy-fixture-${key}-user-one`,
+        `proxy-fixture-${key}-pass-one`,
+      ],
+      replacement: [
+        `proxy-fixture-${key}-user-two`,
+        `proxy-fixture-${key}-pass-two`,
+      ],
+      embedded: [
+        `proxy-fixture-${key}-embedded-user`,
+        `proxy-fixture-${key}-embedded-pass`,
+      ],
+      explicit: [
+        `proxy-fixture-${key}-explicit-user`,
+        `proxy-fixture-${key}-explicit-pass`,
+      ],
+    };
+    const markers = Object.values(credentials).flat();
+    const withCredentials = ([user, password]) => {
+      const url = new URL(proxyAddress);
+      url.username = user;
+      url.password = password;
+      return url.toString();
+    };
+    const reopen = async () => {
+      await page
+        .getByRole("button", { name: `编辑 ${name}`, exact: true })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "编辑通道", exact: true }),
+      ).toBeVisible();
+    };
+    const saveAndReopen = async () => {
+      await page.getByRole("button", { name: "保存", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await reopen();
+    };
+    const assertSavedProxy = async (stage) => {
+      const view = await state();
+      const account = view.data.accounts.find(
+        (account) => account.name === name,
+      );
+      assert(account);
+      assert.equal(
+        account.enabled,
+        false,
+        "Fixture accounts never connect online",
+      );
+      const address = page.getByLabel("HTTP 代理", { exact: true });
+      const auth = page.getByLabel("代理凭证", { exact: true });
+      const inputs = await page
+        .locator("input,textarea")
+        .evaluateAll((nodes) => nodes.map((node) => node.value));
+      const dom = await page.content();
+      const snapshot = JSON.stringify(view);
+      const result = (proxyEvidence.stages[`${key}.${stage}`] = {
+        accountDisabled: !account.enabled,
+        address: await address.inputValue(),
+        snapshotSafe: markers.every((marker) => !snapshot.includes(marker)),
+        domSafe: markers.every((marker) => !dom.includes(marker)),
+        inputValuesSafe: markers.every((marker) =>
+          inputs.every((value) => !value.includes(marker)),
+        ),
+        configured: account.secretKeys.includes("http_proxy_auth"),
+        authFieldPresent: (await auth.count()) === 1,
+      });
+      assert.equal(
+        result.snapshotSafe,
+        true,
+        `${kind}: saved credentials stay out of snapshots`,
+      );
+      assert.equal(
+        result.domSafe,
+        true,
+        `${kind}: saved credentials stay out of editor DOM`,
+      );
+      assert.equal(
+        result.inputValuesSafe,
+        true,
+        `${kind}: reopened input values never contain saved credentials`,
+      );
+      await expect(address).toHaveValue(proxyAddress);
+      await expect(auth).toHaveValue("");
+      await expect(auth).toHaveAttribute("type", "password");
+      await expect(auth).toHaveAttribute("placeholder", "已保存，留空保留");
+      assert.equal(result.configured, true);
+    };
+    const verifyEffectiveAuth = async (pair, stage) => {
+      const before = proxyRequests.length;
+      await page.getByRole("button", { name: "测试连接", exact: true }).click();
+      await expect
+        .poll(() => proxyRequests.length, { timeout: 25000 })
+        .toBeGreaterThan(before);
+      await expect(
+        page.getByText("连接失败，请检查凭证与网络后重试。", { exact: true }),
+      ).toBeVisible({ timeout: 25000 });
+      const requests = proxyRequests.slice(before);
+      const expected = `Basic ${Buffer.from(pair.join(":")).toString("base64")}`;
+      assert(
+        requests.every((request) => request.authorization === expected),
+        `${kind}: ${stage} uses the effective stored credentials at the local proxy`,
+      );
+      proxyEvidence.stages[`${key}.${stage}`].effectiveAuthVerified = true;
+      proxyEvidence.stages[`${key}.${stage}`].localProxyRequests =
+        requests.length;
+      await assertSavedProxy(`${stage}.afterProbe`);
+    };
+    await page.getByRole("tab", { name: /所有通道/ }).click();
+    await page.getByRole("button", { name: kind, exact: true }).click();
+    await page.getByLabel("名称", { exact: true }).fill(name);
+    await page
+      .getByLabel("机器人令牌", { exact: true })
+      .fill(`${key}-proxy-fixture-token`);
+    await page.getByRole("switch", { name: "启用", exact: true }).click();
+    await expect(page.getByLabel("代理凭证", { exact: true })).toHaveValue("");
+    await page
+      .getByLabel("HTTP 代理", { exact: true })
+      .fill(withCredentials(credentials.initial));
+    await saveAndReopen();
+    await assertSavedProxy("initialEmbedded");
+    await capture(`desktop-${key}-proxy-saved-light`);
+    await verifyEffectiveAuth(credentials.initial, "initialEmbedded");
+    await saveAndReopen();
+    await assertSavedProxy("unchangedSave");
+    await verifyEffectiveAuth(credentials.initial, "unchangedSave");
+    await page
+      .getByLabel("HTTP 代理", { exact: true })
+      .fill(withCredentials(credentials.replacement));
+    await saveAndReopen();
+    await assertSavedProxy("replacementEmbedded");
+    await verifyEffectiveAuth(credentials.replacement, "replacementEmbedded");
+    await page
+      .getByLabel("HTTP 代理", { exact: true })
+      .fill(withCredentials(credentials.embedded));
+    await page
+      .getByLabel("代理凭证", { exact: true })
+      .fill(credentials.explicit.join(":"));
+    await saveAndReopen();
+    await assertSavedProxy("explicitAuthPrecedence");
+    await verifyEffectiveAuth(credentials.explicit, "explicitAuthPrecedence");
+    await capture(`desktop-${key}-proxy-updated-light`);
+    proxyEvidence.assertions[key] = true;
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "通道操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "移除通道", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "移除通道", exact: true })
+      .getByRole("button", { name: "移除", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   assert.equal((await state()).data.accounts.length, 0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
   await page.getByRole("button", { name: "MQTT", exact: true }).click();
@@ -1275,6 +1474,7 @@ try {
     mqttReplies: outbound.length,
     qos1: qos1Evidence,
     persistentLifecycle: persistenceEvidence,
+    proxyCredentials: proxyEvidence,
     accountId,
     sessionId: route.sessionId,
     profile,
@@ -1290,50 +1490,38 @@ try {
     join(artifacts, "desktop-result.json"),
     JSON.stringify(evidence, null, 2),
   );
-  await writeFile(
-    join(artifacts, "desktop-persistent-lifecycle-green-result.json"),
-    JSON.stringify(
-      {
-        passed: true,
-        ...persistenceEvidence,
-        qos1: qos1Evidence,
-        connections,
-        subscriptionPackets,
-        pubacks,
-        publications,
-      },
-      null,
-      2,
-    ),
-  );
+  await writeProxyEvidence("green", {
+    passed: true,
+    proxyCredentials: proxyEvidence,
+    persistentLifecycle: persistenceEvidence,
+    qos1: qos1Evidence,
+    connections,
+    subscriptionPackets,
+    pubacks,
+    publications,
+  });
   console.log(
-    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 retries/identifier reuse without business IDs, offline persistent-session recovery across manual reconnect/account save/Electron restart, masked credentials, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
+    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 retries/identifier reuse without business IDs, offline persistent-session recovery across manual reconnect/account save/Electron restart, saved proxy URL credential masking/preservation/replacement/explicit precedence, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
   );
   console.log(JSON.stringify(evidence));
 } catch (error) {
-  await writeFile(
-    join(artifacts, "desktop-persistent-lifecycle-red-result.json"),
-    JSON.stringify(
-      {
-        passed: false,
-        failure: String(error),
-        modelRequests,
-        archive: {
-          generation: channelsArchive.generation,
-          sha256: channelsArchive.sha256,
-          source: channelsArchive.source,
-        },
-        persistentLifecycle: persistenceEvidence,
-        qos1: qos1Evidence,
-        connections,
-        subscriptionPackets,
-        pubacks,
-        publications,
-      },
-      null,
-      2,
-    ),
-  );
+  await writeProxyEvidence("red", {
+    passed: false,
+    failure: String(error),
+    modelRequests,
+    archive: {
+      generation: channelsArchive.generation,
+      sha256: channelsArchive.sha256,
+      source: channelsArchive.source,
+    },
+    persistentLifecycle: persistenceEvidence,
+    proxyCredentials: proxyEvidence,
+    qos1: qos1Evidence,
+    connections,
+    subscriptionPackets,
+    pubacks,
+    publications,
+  });
   await page
     ?.screenshot({ path: join(artifacts, "desktop-failure.png") })
     .catch(() => {});
@@ -1348,6 +1536,7 @@ try {
       outbound,
       qos1: qos1Evidence,
       persistentLifecycle: persistenceEvidence,
+      proxyCredentials: proxyEvidence,
       connections,
       pubacks,
     }),
@@ -1408,6 +1597,8 @@ try {
   await new Promise((resolve) => broker.close(resolve));
   model.closeAllConnections();
   await new Promise((resolve) => model.close(resolve));
+  for (const socket of proxySockets) socket.destroy();
+  await new Promise((resolve) => proxy.close(resolve));
   const checked = relative(resolve(tmpdir()), resolve(profile));
   if (!checked || checked.startsWith("..") || isAbsolute(checked))
     throw new Error("Unexpected channels fixture directory");

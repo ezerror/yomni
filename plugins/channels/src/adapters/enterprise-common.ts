@@ -1,3 +1,8 @@
+import {
+  fetch as undiciFetch,
+  FormData as UndiciFormData,
+  type RequestInit as UndiciRequestInit,
+} from "undici";
 import type {
   ChannelAccount,
   ChannelAdapterHost,
@@ -44,12 +49,33 @@ export function adapterScope(host: ChannelAdapterHost) {
     },
   };
 }
+function channelFetch(url: string, init: RequestInit) {
+  const dispatcher = (
+    init as RequestInit & Pick<UndiciRequestInit, "dispatcher">
+  ).dispatcher;
+  // The host's global fetch can use Electron net.fetch, which ignores Undici's
+  // dispatcher. Explicit account proxies own this request's transport; ordinary
+  // requests must keep the host's default proxy behavior.
+  if (!dispatcher) return fetch(url, init);
+  const options = { ...init } as unknown as UndiciRequestInit;
+  // Node's built-in FormData and the package's FormData have distinct brands.
+  // Copy entries for multipart encoding instead of sending "[object FormData]".
+  if (init.body instanceof FormData) {
+    const form = new UndiciFormData();
+    for (const [key, value] of init.body) {
+      if (typeof value === "string") form.append(key, value);
+      else form.append(key, value, value.name);
+    }
+    options.body = form;
+  }
+  return undiciFetch(url, options);
+}
 export async function requestJson(
   url: string,
   signal: AbortSignal,
   init: RequestInit = {},
 ): Promise<Json> {
-  const response = await fetch(url, {
+  const response = await channelFetch(url, {
     ...init,
     signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
   });
@@ -90,7 +116,7 @@ export async function downloadBytes(
   headers?: HeadersInit,
   init: RequestInit = {},
 ): Promise<Uint8Array> {
-  const response = await fetch(url, {
+  const response = await channelFetch(url, {
     ...init,
     headers,
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),

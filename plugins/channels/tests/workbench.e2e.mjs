@@ -458,8 +458,154 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual(errors, []);
+  await page.request.post(`${base}/theme`, { data: "light" });
+  await page.request.post(`${base}/locale`, { data: "en" });
+  await page.setViewportSize({ width: 1080, height: 800 });
+  for (const kind of ["Discord", "Telegram"]) {
+    const name = `${kind} proxy credentials`;
+    const key = kind.toLowerCase();
+    const proxyAddress = "http://127.0.0.1:9/";
+    const credentials = {
+      initial: [
+        `browser-${key}-proxy-user-one`,
+        `browser-${key}-proxy-pass-one`,
+      ],
+      replacement: [
+        `browser-${key}-proxy-user-two`,
+        `browser-${key}-proxy-pass-two`,
+      ],
+      embedded: [
+        `browser-${key}-embedded-user`,
+        `browser-${key}-embedded-pass`,
+      ],
+      explicit: [
+        `browser-${key}-explicit-user`,
+        `browser-${key}-explicit-pass`,
+      ],
+    };
+    const markers = Object.values(credentials).flat();
+    const withCredentials = ([user, password]) => {
+      const url = new URL(proxyAddress);
+      url.username = user;
+      url.password = password;
+      return url.toString();
+    };
+    const saveAndReopen = async () => {
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page
+        .getByRole("button", { name: `Edit ${name}`, exact: true })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Edit channel", exact: true }),
+      ).toBeVisible();
+    };
+    const assertSavedProxy = async (pair, stage) => {
+      const stored = (await runtime.store.accounts()).find(
+        (account) => account.name === name,
+      );
+      assert(stored);
+      assert.equal(stored.enabled, false);
+      assert.equal(
+        stored.fields.http_proxy,
+        proxyAddress,
+        `${kind}: ${stage} stores the sanitized proxy address`,
+      );
+      assert.equal(
+        stored.fields.http_proxy_auth,
+        pair.join(":"),
+        `${kind}: ${stage} preserves effective backend credentials`,
+      );
+      const response = await page.request.get(`${base}/snapshot`);
+      const publicView = await response.json();
+      const publicAccount = publicView.view.data.accounts.find(
+        (account) => account.name === name,
+      );
+      assert(publicAccount.secretKeys.includes("http_proxy_auth"));
+      const dom = await page.content();
+      const inputs = await page
+        .locator("input,textarea")
+        .evaluateAll((nodes) => nodes.map((node) => node.value));
+      for (const marker of markers) {
+        assert(
+          !JSON.stringify(publicView).includes(marker),
+          `${kind}: ${stage} snapshot hides saved proxy credentials`,
+        );
+        assert(
+          !dom.includes(marker),
+          `${kind}: ${stage} editor DOM hides saved proxy credentials`,
+        );
+        assert(
+          inputs.every((value) => !value.includes(marker)),
+          `${kind}: ${stage} reopened form values hide saved proxy credentials`,
+        );
+      }
+      await expect(page.getByLabel("HTTP Proxy", { exact: true })).toHaveValue(
+        proxyAddress,
+      );
+      const auth = page.getByLabel("Proxy credentials", { exact: true });
+      await expect(auth).toHaveValue("");
+      await expect(auth).toHaveAttribute("type", "password");
+      await expect(auth).toHaveAttribute(
+        "placeholder",
+        "Saved, leave blank to keep",
+      );
+    };
+    await page
+      .getByRole("button", { name: "Add channel", exact: true })
+      .click();
+    await page.getByRole("combobox", { name: "Channel", exact: true }).click();
+    await page.getByRole("option", { name: kind, exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page
+      .getByLabel("Bot Token", { exact: true })
+      .fill(`${key}-proxy-fixture-token`);
+    await page.getByRole("switch", { name: "Enabled", exact: true }).click();
+    await expect(
+      page.getByLabel("Proxy credentials", { exact: true }),
+    ).toHaveValue("");
+    await page
+      .getByLabel("HTTP Proxy", { exact: true })
+      .fill(withCredentials(credentials.initial));
+    await saveAndReopen();
+    await assertSavedProxy(credentials.initial, "initial embedded URL");
+    await capture(`channels-${key}-proxy-saved-light`);
+    await saveAndReopen();
+    await assertSavedProxy(credentials.initial, "unchanged save");
+    await page
+      .getByLabel("HTTP Proxy", { exact: true })
+      .fill(withCredentials(credentials.replacement));
+    await saveAndReopen();
+    await assertSavedProxy(credentials.replacement, "replacement embedded URL");
+    await page
+      .getByLabel("HTTP Proxy", { exact: true })
+      .fill(withCredentials(credentials.embedded));
+    await page
+      .getByLabel("Proxy credentials", { exact: true })
+      .fill(credentials.explicit.join(":"));
+    await saveAndReopen();
+    await assertSavedProxy(credentials.explicit, "explicit auth precedence");
+    await page.request.post(`${base}/theme`, { data: "dark" });
+    await capture(`channels-${key}-proxy-updated-dark`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.request.post(`${base}/theme`, { data: "light" });
+    await page.getByRole("button", { name, exact: true }).click();
+    await page
+      .getByRole("button", { name: "Channel actions", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Remove channel", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Remove channel", exact: true })
+      .getByRole("button", { name: "Remove", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  assert.deepEqual(errors, []);
   console.log(
-    "Channels UI passed: catalogue, explicit list/detail editing, saved edits and preserved credentials, menu, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
+    "Channels UI passed: catalogue, explicit list/detail editing, saved edits and preserved credentials, masked proxy URLs with unchanged-save/replacement/explicit-auth precedence, menu, executor binding, QR setup, theme, locale, narrow layout, Enter/Escape, conversation navigation, recoverable search results and compact empty-account actions.",
   );
 } finally {
   controller.abort();

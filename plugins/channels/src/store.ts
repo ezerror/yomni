@@ -4,6 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import type { PluginLocalDataApi } from "@anypal/contracts";
 import type { ChannelAccount, ChannelMessage } from "./types";
 import { definition, normalizeFields, validateAccount } from "./catalog";
+import { normalizeProxyCredentials, safeProxyUrl } from "./proxy-credentials";
 
 export interface ChannelRoute {
   key: string;
@@ -99,9 +100,14 @@ export class ChannelStore {
     return Promise.all(
       this.state.accounts.map(async ({ protectedFields, ...account }) => ({
         ...structuredClone(account),
-        fields: JSON.parse(
-          await this.secrets.unprotect(protectedFields),
-        ) as Record<string, unknown>,
+        fields: normalizeProxyCredentials(
+          account.kind,
+          JSON.parse(await this.secrets.unprotect(protectedFields)) as Record<
+            string,
+            unknown
+          >,
+          { preserveInvalid: true },
+        ),
       })),
     );
   }
@@ -116,7 +122,10 @@ export class ChannelStore {
         if (item.secret) {
           if (fields[item.key]) secretKeys.push(item.key);
         } else if (fields[item.key] !== undefined)
-          safe[item.key] = fields[item.key];
+          safe[item.key] =
+            item.key === "http_proxy"
+              ? safeProxyUrl(fields[item.key])
+              : fields[item.key];
       }
       if (fields.group_activation !== undefined)
         safe.group_activation = fields.group_activation;
@@ -127,15 +136,21 @@ export class ChannelStore {
     const old = (await this.accounts()).find((item) => item.id === input.id);
     if (old && old.kind !== input.kind)
       throw new Error("Channel type cannot change");
+    // Canonicalize this input before old secrets are merged. Otherwise an old
+    // standalone auth value would hide newly supplied URL credentials.
+    const incomingFields = normalizeProxyCredentials(input.kind, input.fields);
     const account: ChannelAccount = {
       ...input,
       id: old?.id ?? randomUUID(),
       name: input.name.trim(),
-      fields: normalizeFields(input.kind, { ...old?.fields, ...input.fields }),
+      fields: normalizeFields(input.kind, {
+        ...old?.fields,
+        ...incomingFields,
+      }),
     };
     // A masked/empty input keeps existing credentials. Removal is explicit via deleting the account.
     for (const field of definition(account.kind).fields)
-      if (field.secret && old?.fields[field.key] && !input.fields[field.key])
+      if (field.secret && old?.fields[field.key] && !incomingFields[field.key])
         account.fields[field.key] = old.fields[field.key];
     validateAccount(account);
     const { fields, ...rest } = account;

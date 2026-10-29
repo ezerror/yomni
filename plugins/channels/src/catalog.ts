@@ -1,4 +1,5 @@
 import type { ChannelAccount, ChannelKind } from "./types";
+import { normalizeProxyCredentials } from "./proxy-credentials";
 
 export interface ChannelField {
   key: string;
@@ -131,6 +132,9 @@ export const channelCatalog: ChannelDefinition[] = [
         secret: true,
       }),
       field("http_proxy", "HTTP Proxy", "HTTP 代理"),
+      field("http_proxy_auth", "Proxy credentials", "代理凭证", {
+        secret: true,
+      }),
     ],
   },
   {
@@ -246,7 +250,7 @@ export function normalizeFields(
       clear_after_reply: true,
     };
   }
-  return next;
+  return normalizeProxyCredentials(kind, next);
 }
 export function validateAccount(account: ChannelAccount): void {
   if (
