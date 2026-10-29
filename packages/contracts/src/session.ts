@@ -122,6 +122,7 @@ export interface ChatMessage {
   readonly role: MessageRole;
   readonly content: string;
   readonly createdAt: string;
+  /** References the original opaque ToolCall.id; transports map both sides together. */
   readonly toolCallId?: string;
   readonly thinking?: string;
   readonly metrics?: RunMetrics;
@@ -132,6 +133,7 @@ export interface ToolCall {
   /** Host-generated approval snapshot, never model-provided. */
   readonly approvalPreview?: unknown;
   readonly title?: string;
+  /** Opaque provider identity, retained verbatim in history; wire limits belong to model adapters. */
   readonly id: string;
   readonly name: string;
   readonly input: unknown;

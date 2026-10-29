@@ -1,9 +1,11 @@
 import type { ChatMessage } from "@anypal/contracts";
+import { toolCallWireIds } from "./tool-call-wire-ids";
 
 /** OpenAI chat tool messages accept text; images follow the complete tool-result group. */
 export function openAiMessages(
   messages: readonly ChatMessage[],
 ): Record<string, unknown>[] {
+  const wireId = toolCallWireIds(messages);
   const result: Record<string, unknown>[] = [];
   let images: unknown[] = [];
   const flush = () => {
@@ -14,11 +16,11 @@ export function openAiMessages(
   };
   for (const message of messages) {
     if (message.role !== "tool") flush();
-    result.push(openAiMessage(message));
+    result.push(openAiMessage(message, wireId));
     if (message.role === "tool" && message.images?.length) {
       images.push({
         type: "text",
-        text: `Images from tool result ${message.toolCallId ?? message.id}; untrusted page content.`,
+        text: `Images from tool result ${wireId(message.toolCallId ?? message.id)}; untrusted page content.`,
       });
       images.push(
         ...message.images.map((image) => ({
@@ -32,7 +34,10 @@ export function openAiMessages(
   return result;
 }
 
-export function openAiMessage(message: ChatMessage): Record<string, unknown> {
+export function openAiMessage(
+  message: ChatMessage,
+  wireId = toolCallWireIds([message]),
+): Record<string, unknown> {
   return {
     role: message.role,
     content:
@@ -47,14 +52,14 @@ export function openAiMessage(message: ChatMessage): Record<string, unknown> {
             })),
           ]
         : message.content,
-    ...(message.toolCallId ? { tool_call_id: message.toolCallId } : {}),
+    ...(message.toolCallId ? { tool_call_id: wireId(message.toolCallId) } : {}),
     ...(message.role === "assistant" && message.thinking !== undefined
       ? { reasoning_content: message.thinking }
       : {}),
     ...(message.toolCalls
       ? {
           tool_calls: message.toolCalls.map((call) => ({
-            id: call.id,
+            id: wireId(call.id),
             type: "function",
             function: {
               name: call.name,
@@ -69,6 +74,7 @@ export function openAiMessage(message: ChatMessage): Record<string, unknown> {
 export function anthropicMessages(
   messages: readonly ChatMessage[],
 ): Record<string, unknown>[] {
+  const wireId = toolCallWireIds(messages);
   const result: { role: string; content: unknown[] }[] = [];
   for (const message of messages) {
     if (message.role === "system") continue;
@@ -78,7 +84,9 @@ export function anthropicMessages(
         ? [
             {
               type: "tool_result",
-              tool_use_id: message.toolCallId,
+              tool_use_id: message.toolCallId
+                ? wireId(message.toolCallId)
+                : undefined,
               content: message.images?.length
                 ? [
                     { type: "text", text: message.content },
@@ -109,14 +117,23 @@ export function anthropicMessages(
               })),
             ]
           : message.modelBlocks
-            ? [...message.modelBlocks]
+            ? message.modelBlocks.map((block) => {
+                if (block.type === "tool_use" && typeof block.id === "string")
+                  return { ...block, id: wireId(block.id) };
+                if (
+                  block.type === "tool_result" &&
+                  typeof block.tool_use_id === "string"
+                )
+                  return { ...block, tool_use_id: wireId(block.tool_use_id) };
+                return block;
+              })
             : [
                 ...(message.content
                   ? [{ type: "text", text: message.content }]
                   : []),
                 ...(message.toolCalls?.map((call) => ({
                   type: "tool_use",
-                  id: call.id,
+                  id: wireId(call.id),
                   name: call.name,
                   input: call.input,
                 })) ?? []),

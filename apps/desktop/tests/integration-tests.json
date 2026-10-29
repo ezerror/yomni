@@ -1,4 +1,5 @@
 [
+  "tests/tool-call-model-switch.test.ts",
   "tests/interaction-command-context.test.ts",
   "tests/scheduled-role-run-integration.test.ts",
   "tests/queue-scheduling-integration.test.ts",
