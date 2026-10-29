@@ -404,6 +404,10 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  /** Execution lifetime for a declared service caller, independent of an RPC lease. */
+  scopeSignal(owner: string, projectId?: string) {
+    return this.runtime.scopeSignal(owner, projectId);
+  }
   /** Domain providers consume declared data slots through the same admission rules as UI mounts. */
   dataSlot(
     owner: string,
@@ -1481,9 +1485,10 @@ export class PluginService {
         const directories = this.options.artifactDirectories;
         if (!directories) return [];
         const owners = [...this.sources.values()]
-          .filter((source) =>
-            source.manifest.permissions.includes("pal.storage.write") &&
-            this.runtime.available(source.manifest.id, context.projectId),
+          .filter(
+            (source) =>
+              source.manifest.permissions.includes("pal.storage.write") &&
+              this.runtime.available(source.manifest.id, context.projectId),
           )
           .map((source) => ({
             id: source.manifest.id,

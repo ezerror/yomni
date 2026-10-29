@@ -1,6 +1,13 @@
 {
   "title": "User Interaction",
   "activationScope": "global",
+  "permissions": ["pal.runs.interact", "pal.notifications.show"],
+  "provides": {
+    "pal.interaction.questions": {
+      "contract": "pal.run.questions",
+      "apiVersion": 1
+    }
+  },
   "author": "PAL",
   "category": "interaction",
   "icon": "message",
@@ -36,17 +43,13 @@
             "maxLength": 100000
           }
         },
-        "required": [
-          "plan"
-        ]
+        "required": ["plan"]
       },
       "presentation": {
         "icon": "message",
         "kind": "question",
         "tone": "violet",
-        "targets": [
-          "plan"
-        ]
+        "targets": ["plan"]
       }
     },
     {
@@ -71,9 +74,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "title"
-              ],
+              "required": ["title"],
               "properties": {
                 "id": {
                   "type": "string",
@@ -98,9 +99,7 @@
                       {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": [
-                          "title"
-                        ],
+                        "required": ["title"],
                         "properties": {
                           "id": {
                             "type": "string",
@@ -153,25 +152,17 @@
                   "maxLength": 200
                 },
                 "layout": {
-                  "enum": [
-                    "inline",
-                    "stacked"
-                  ]
+                  "enum": ["inline", "stacked"]
                 },
                 "chipPosition": {
-                  "enum": [
-                    "left",
-                    "right"
-                  ]
+                  "enum": ["left", "right"]
                 }
               }
             }
           }
         },
         "type": "object",
-        "required": [
-          "questions"
-        ]
+        "required": ["questions"]
       },
       "presentation": {
         "icon": "message",
@@ -184,9 +175,7 @@
             "path": "answers"
           }
         ],
-        "targets": [
-          "question"
-        ],
+        "targets": ["question"],
         "tone": "violet"
       },
       "requiredPermissions": [],
@@ -212,15 +201,39 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.interaction.questions.list",
+          "title": "Read pending run questions",
+          "description": "Read questions in an explicitly bound run",
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.run.questions",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.interaction.questions.respond",
+          "title": "Answer run questions",
+          "description": "Submit a user answer to a pending question in a bound run",
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.run.questions",
+            "operation": "respond"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.interaction.plan.request",
           "title": "计划审批",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.notifications.show"
-          ],
+          "requiredPermissions": ["pal.notifications.show"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -231,9 +244,7 @@
                 "maxLength": 100000
               }
             },
-            "required": [
-              "plan"
-            ]
+            "required": ["plan"]
           }
         },
         {
@@ -241,9 +252,7 @@
           "title": "询问用户",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.notifications.show"
-          ],
+          "requiredPermissions": ["pal.notifications.show"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -254,9 +263,7 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "title"
-                  ],
+                  "required": ["title"],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -281,9 +288,7 @@
                           {
                             "type": "object",
                             "additionalProperties": false,
-                            "required": [
-                              "title"
-                            ],
+                            "required": ["title"],
                             "properties": {
                               "id": {
                                 "type": "string",
@@ -336,25 +341,17 @@
                       "maxLength": 200
                     },
                     "layout": {
-                      "enum": [
-                        "inline",
-                        "stacked"
-                      ]
+                      "enum": ["inline", "stacked"]
                     },
                     "chipPosition": {
-                      "enum": [
-                        "left",
-                        "right"
-                      ]
+                      "enum": ["left", "right"]
                     }
                   }
                 }
               }
             },
             "type": "object",
-            "required": [
-              "questions"
-            ]
+            "required": ["questions"]
           }
         },
         {
@@ -379,21 +376,14 @@
             "additionalProperties": false,
             "properties": {
               "action": {
-                "enum": [
-                  "answer",
-                  "cancel",
-                  "approve",
-                  "continue"
-                ]
+                "enum": ["answer", "cancel", "approve", "continue"]
               },
               "value": {
                 "type": "string",
                 "maxLength": 40000
               }
             },
-            "required": [
-              "action"
-            ]
+            "required": ["action"]
           }
         }
       ],
@@ -408,10 +398,7 @@
             "version": 1
           },
           "content": {
-            "toolNames": [
-              "ask_user_question",
-              "approve_plan"
-            ],
+            "toolNames": ["ask_user_question", "approve_plan"],
             "component": {
               "module": "interaction-presentation",
               "export": "default"
@@ -447,10 +434,7 @@
       "mode": "static",
       "text": "When ask_user_question is available, use it whenever you need to ask the user for information. Collect the answer through the tool rather than ending with a plain-text question. Do not ask unnecessary questions when the request is already clear. Group related questions into one call using questions. Use free text by omitting options for open-ended questions; do not invent choices just to use the tool. Support single choice, multiple choice and optional skips. Wait for the real user response; do not poll or treat skipping or cancellation as consent. If ask_user_question is unavailable, ask in plain text. This guidance does not replace explicit plan or operation approval requirements.",
       "when": {
-        "anyToolAvailable": [
-          "approve_plan",
-          "ask_user_question"
-        ]
+        "anyToolAvailable": ["approve_plan", "ask_user_question"]
       }
     }
   ]

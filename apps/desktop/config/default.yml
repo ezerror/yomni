@@ -7,10 +7,7 @@ profiles:
     services:
       host:
         agent:
-          {
-            provider: pal.default-agent,
-            service: pal.default-agent.runtime,
-          }
+          { provider: pal.default-agent, service: pal.default-agent.runtime }
     plugins:
       pal.agents: { enabled: true }
       pal.default-agent: { enabled: true }
@@ -24,6 +21,7 @@ profiles:
       pal.search: { enabled: true }
       pal.todo: { enabled: true }
       pal.scheduler: { enabled: true }
+      pal.channels: { enabled: true }
       pal.workflow: { enabled: true }
       pal.usage: { enabled: true }
       pal.websearch: { enabled: true }

@@ -19,6 +19,15 @@ type Entry = readonly [
 
 const entries: readonly Entry[] = [
   [
+    "pal.runs.interact",
+    "Respond to run interactions",
+    "响应运行交互",
+    "Relay user answers and approval decisions to a bound run",
+    "向绑定的运行转交用户回答与审批决定",
+    "write",
+    "project",
+  ],
+  [
     "pal.fs.read",
     "Read files",
     "读取文件",

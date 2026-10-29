@@ -1,0 +1,58 @@
+{
+  "name": "@anypal/plugin-channels",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Connect messaging channels to PAL conversations.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "pal-manifest.json",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": "./dist/index.cjs",
+  "pal": {
+    "id": "pal.channels",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "test": "vitest run tests",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
+    "test:ui": "node tests/workbench.e2e.mjs",
+    "dev": "node ../../tools/workspace.mjs dev --plugin channels"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.59.0",
+    "@wecom/aibot-node-sdk": "^1.0.0",
+    "https-proxy-agent": "^7.0.6",
+    "mqtt": "^5.14.1",
+    "qrcode": "^1.5.4",
+    "undici": "^7.30.1",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.3.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.2.17",
+    "@types/ws": "^8.18.1",
+    "esbuild": "0.25.12",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/channels"
+  }
+}

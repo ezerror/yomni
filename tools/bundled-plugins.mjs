@@ -1,7 +1,14 @@
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { access, mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  readFile,
+  writeFile,
+  rename,
+  rm,
+} from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(workspace, "apps/desktop");
@@ -64,13 +71,15 @@ export async function ensureBundledArchives(lock, ids) {
   if (!missing.length) return;
   console.log(`Building missing bundled packages: ${missing.join(", ")}`);
   const npm = process.env.npm_execpath;
-  if (!npm) throw new Error("Run npm run build:plugins to generate bundled packages.");
-  const run = (args) => execFileSync(process.execPath, args, {
-    cwd: workspace,
-    stdio: "inherit",
-    env: process.env,
-    windowsHide: true,
-  });
+  if (!npm)
+    throw new Error("Run npm run build:plugins to generate bundled packages.");
+  const run = (args) =>
+    execFileSync(process.execPath, args, {
+      cwd: workspace,
+      stdio: "inherit",
+      env: process.env,
+      windowsHide: true,
+    });
   run([npm, "run", "dev:prepare"]);
   // The sync subprocess verifies only after all missing entries are available.
   run([fileURLToPath(import.meta.url), "sync", ...missing]);
@@ -93,7 +102,11 @@ export async function prepareBundledPlugins(
   );
 }
 /** Standard npm pack -> target Electron pnpm preparation -> complete offline tree. */
-export async function syncBundledPlugin(directory, source) {
+export async function syncBundledPlugin(
+  directory,
+  source,
+  approvedBuilds = [],
+) {
   const pkg = JSON.parse(
     await readFile(join(directory, "package.json"), "utf8"),
   );
@@ -133,6 +146,7 @@ export async function syncBundledPlugin(directory, source) {
       join(app, "artifacts/plugin-installations"),
       packageRoot,
       resultFile,
+      JSON.stringify(approvedBuilds),
     ],
     {
       cwd: app,
@@ -167,7 +181,29 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const [command, ...names] = process.argv.slice(2);
+  const [command, ...arguments_] = process.argv.slice(2);
+  const names = [],
+    approvedBuilds = [];
+  for (let index = 0; index < arguments_.length; index++) {
+    const value = arguments_[index];
+    if (value !== "--approve-build") {
+      names.push(value);
+      continue;
+    }
+    const approved = arguments_[++index];
+    if (
+      !approved ||
+      !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+@\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(
+        approved,
+      )
+    )
+      throw new Error("--approve-build requires an exact package@version");
+    approvedBuilds.push(approved);
+  }
+  if (approvedBuilds.length && (command !== "sync" || names.length !== 1))
+    throw new Error(
+      "Dependency build approval applies to exactly one sync target",
+    );
   if (command === "verify") console.log(await prepareBundledPlugins());
   else if (command === "sync") {
     if (!names.length)
@@ -211,7 +247,7 @@ if (
           ].map((path) => `:(top)${path}`),
         ]),
       };
-      console.log(await syncBundledPlugin(directory, source));
+      console.log(await syncBundledPlugin(directory, source, approvedBuilds));
     }
     console.log(await prepareBundledPlugins());
   } else throw new Error("Expected verify or sync");

@@ -87,6 +87,7 @@ import { isTaskSourcePresentation } from "./services/task-source-presentation";
 import { WorkspaceBindingService } from "./services/workspace-binding-service";
 import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
+import { conversationRunsSource } from "./plugins/embedded/conversation-runs";
 import { projectsSource } from "./plugins/embedded/projects";
 import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
 import { toolPresentationSource } from "./plugins/embedded/tool-presentation";
@@ -459,6 +460,10 @@ app.whenReady().then(async () => {
     historyIndex,
     runs: () => runs,
   });
+  let releaseExternalRuns: () => void = () => {};
+  const externalRunsReady = new Promise<void>((resolve) => {
+    releaseExternalRuns = resolve;
+  });
   const credentialCodec: SecretCodec = {
     encrypt(value) {
       if (!safeStorage.isEncryptionAvailable()) {
@@ -550,6 +555,36 @@ app.whenReady().then(async () => {
       models,
       artifactDirectories,
       embeddedSources: [
+        conversationRunsSource({
+          conversations,
+          attachments,
+          runs: () => runs,
+          approvals: () => approvals,
+          project: (id) => projects.get(id),
+          models: async () =>
+            (await models.list())
+              .filter(
+                (profile) => profile.enabled && profile.purpose !== "embedding",
+              )
+              .map((profile) => ({
+                profileId: profile.id,
+                name: profile.name,
+                models: profile.models.length
+                  ? profile.models
+                  : [profile.defaultModel],
+              })),
+          executors: (projectId, signal) =>
+            executorCatalog.list({
+              projectId,
+              sessionId: "",
+              runId: "external-input-options",
+              signal,
+            }),
+          receiptPath: join(paths.state, "external-run-receipts.json"),
+          ready: () => externalRunsReady,
+          ownerSignal: (owner, projectId) =>
+            plugins.scopeSignal(owner, projectId),
+        }),
         executorSource(() => executorCatalog),
         conversationData.source,
         workspaceBindingsSource(workspaceBindings),
@@ -1171,6 +1206,7 @@ app.whenReady().then(async () => {
     executorCatalog.resolve(reference, context);
   runs.executorAvailable = (reference, context) =>
     executorCatalog.available(reference, context);
+  releaseExternalRuns();
   registerIpc(
     conversations,
     models,

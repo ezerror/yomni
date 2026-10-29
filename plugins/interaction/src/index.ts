@@ -1,5 +1,9 @@
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool, type PluginModule } from "@anypal/plugin-sdk";
+import {
+  definePlugin,
+  declaredTool,
+  type PluginModule,
+} from "@anypal/plugin-sdk";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");
 const approvalDefinition = declaredTool(manifest, "approve_plan");
@@ -18,7 +22,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           executionTimeoutMs: 1800000,
         };
       },
-      async execute(_input, context) {
+      async execute(input, context) {
         const answer = await questions.ask(
           {
             questions: [
@@ -34,6 +38,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             ],
           },
           context,
+          (input as { plan: string }).plan,
         );
         return {
           approved:
@@ -139,6 +144,62 @@ export const activate: PluginModule["activate"] = async (host) => {
   const ids = ["pal.interaction.plan.request", "pal.interaction.question.ask"];
   return {
     ...registered,
+    services: {
+      ...registered?.services,
+      "pal.interaction.questions": {
+        contract: "pal.run.questions",
+        apiVersion: 1,
+        methods: {
+          list: {
+            requiredPermissions: ["pal.runs.interact"],
+            async call(input, context) {
+              const value = input as { sessionId?: unknown; runId?: unknown };
+              if (
+                !context.projectId ||
+                !context.sessionId ||
+                value?.sessionId !== context.sessionId ||
+                typeof value.runId !== "string"
+              )
+                throw new Error("Bound run scope required");
+              return questions.relayList(
+                context.projectId,
+                context.sessionId,
+                value.runId,
+              );
+            },
+          },
+          respond: {
+            requiredPermissions: ["pal.runs.interact"],
+            async call(input, context) {
+              const value = input as {
+                sessionId?: unknown;
+                runId?: unknown;
+                id?: unknown;
+                value?: unknown;
+              };
+              if (
+                !context.projectId ||
+                !context.sessionId ||
+                value?.sessionId !== context.sessionId ||
+                typeof value.runId !== "string" ||
+                typeof value.id !== "string" ||
+                (!["boolean", "string"].includes(typeof value.value) &&
+                  value.value !== null)
+              )
+                throw new Error("Bound run response required");
+              questions.relayRespond(
+                context.projectId,
+                context.sessionId,
+                value.runId,
+                value.id,
+                value.value as boolean | string | null,
+                context.signal,
+              );
+            },
+          },
+        },
+      },
+    },
     tools: tools.map((tool, index) => ({
       ...tool,
       execute: (input, context) => {

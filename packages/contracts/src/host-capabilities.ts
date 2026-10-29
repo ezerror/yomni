@@ -9,6 +9,9 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.artifactDirectories": 1,
   "pal.conversations.history.inheritedOrigins": 1,
   "pal.conversations.executors": 1,
+  "pal.conversations.runs": 1,
+  "pal.conversations.interactions": 1,
+  "pal.services.dynamicBindings": 1,
   "pal.conversations.executors.settings": 1,
   "pal.conversations.executors.identity": 1,
   "pal.conversation.welcome": 1,
@@ -111,7 +114,15 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.history.write": 1,
   "pal.permission.app-workspaces.read": 1,
   "pal.permission.app-workspaces.write": 1,
+  "pal.permission.app-projects.read": 1,
+  "pal.permission.app-projects.write": 1,
+  "pal.permission.app-conversations.read": 1,
+  "pal.permission.app-conversations.write": 1,
+  "pal.permission.app-runs.execute": 1,
+  "pal.permission.app-runs.observe": 1,
+  "pal.permission.app-runs.respond": 1,
   "pal.permission.runs.observe": 1,
+  "pal.permission.runs.interact": 1,
   "pal.permission.runs.intercept": 1,
   "pal.plugin.runHooks": 1,
   "pal.permission.tools.intercept": 1,
@@ -203,6 +214,12 @@ export function requiredHostCapabilities(
       result[command.id] = 1;
   if (manifest.promptSections?.length) result["pal.plugin.promptSections"] = 1;
   if (manifest.connectors?.length) result["pal.plugin.connectors"] = 1;
+  if (
+    Object.values(manifest.consumes ?? {}).some(
+      (requirement) => requirement.bindingMode === "dynamic",
+    )
+  )
+    result["pal.services.dynamicBindings"] = 1;
   if (manifest.lightweight) result["pal.plugin.lightweight"] = 1;
   if (manifest.frontends && manifest.consumes)
     result["pal.frontend.services"] = 1;

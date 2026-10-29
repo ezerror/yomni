@@ -11,6 +11,7 @@ export const platformPermissions = new Set([
   "pal.history.read",
   "pal.history.write",
   "pal.runs.observe",
+  "pal.runs.interact",
   "pal.runs.intercept",
   "pal.tools.intercept",
   "pal.notifications.show",

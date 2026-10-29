@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, realpath } from "node:fs/promises";
 import { createRequire, isBuiltin } from "node:module";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** Turn a prepared pnpm package into an ordinary, relocatable Node package.
  * Resolution uses its own installation only; no host dependencies or live links.
@@ -9,9 +9,12 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 export async function materializePackage(source, destination, installation) {
   const boundary = await realpath(installation);
   const copies = new Map();
-  const inside = (path) => {
+  const isInside = (path) => {
     const part = relative(boundary, path);
-    if (part.startsWith("..") || isAbsolute(part))
+    return part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part);
+  };
+  const inside = (path) => {
+    if (!isInside(path))
       throw new Error("Plugin dependency escapes its prepared installation");
   };
   const visit = async (input, output) => {
@@ -44,9 +47,15 @@ export async function materializePackage(source, destination, installation) {
         throw new Error("Invalid plugin dependency name");
       let dependency;
       for (const parent of sourceRequire.resolve.paths(name) ?? []) {
+        const candidate = resolve(parent, name);
+        // Node searches ancestor/global node_modules too. Missing optional peers
+        // in this prepared tree must not inherit unrelated host installations.
+        if (!isInside(candidate)) continue;
         try {
-          await readFile(join(parent, name, "package.json"));
-          dependency = await realpath(join(parent, name));
+          await readFile(join(candidate, "package.json"));
+          dependency = await realpath(candidate);
+          // A contained candidate can still be a symlink outside the boundary.
+          inside(dependency);
           break;
         } catch (error) {
           if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;

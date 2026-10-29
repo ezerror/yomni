@@ -1,0 +1,89 @@
+{
+  "title": "Channels",
+  "author": "PAL",
+  "category": "communication",
+  "icon": "messages-square",
+  "activationScope": "global",
+  "workspaceTargets": ["local"],
+  "extensions": ["pal.ui.workbench"],
+  "permissions": [
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.fs.read",
+    "pal.network.fetch",
+    "pal.app-projects.read",
+    "pal.app-conversations.read",
+    "pal.app-conversations.write",
+    "pal.app-runs.execute",
+    "pal.app-runs.observe",
+    "pal.app-runs.respond"
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "通道",
+      "description": "将微信、QQ、飞书等消息通道连接到 PAL 对话。"
+    }
+  },
+  "hostRenderers": { "channels": { "entry": "main.js", "root": "dist/ui" } },
+  "requiresHost": {
+    "pal.ui.workbench.hostRenderer": 1,
+    "pal.ui.workbench.openConversation": 1
+  },
+  "consumes": {
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "conversations": {
+      "contract": "pal.conversations.operations",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runs": {
+      "contract": "pal.conversations.runs",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "interactions": {
+      "contract": "pal.conversations.interactions",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "pal.channels.workbench",
+          "slot": "pal.ui.workbench",
+          "description": "Manage channel accounts, connections and conversations"
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "pal.app-projects.read",
+          "reason": "Choose a project for external conversations"
+        },
+        {
+          "id": "pal.app-conversations.write",
+          "reason": "Create conversations for channel threads"
+        },
+        {
+          "id": "pal.app-runs.execute",
+          "reason": "Run channel messages in PAL"
+        },
+        {
+          "id": "pal.app-runs.observe",
+          "reason": "Return run output to the originating channel"
+        },
+        {
+          "id": "pal.app-runs.respond",
+          "reason": "Relay the sender's approval and question responses"
+        }
+      ]
+    }
+  }
+}
