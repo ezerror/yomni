@@ -1,7 +1,7 @@
-import { mkdir, readdir, symlink } from "node:fs/promises";
+import { access, mkdir, readFile, symlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
-/** Mirror local and hoisted resolution without changing the installed dependency tree. */
+/** Link declared dependencies without importing unrelated workspace directory trees. */
 export async function linkDevelopmentDependencies(
   source,
   workspace,
@@ -13,18 +13,26 @@ export async function linkDevelopmentDependencies(
   if (!inside.startsWith("..") && !isAbsolute(inside))
     roots.push(join(workspace, "node_modules"));
   const packages = new Map(Object.entries(overrides));
-  for (const root of roots) {
-    const entries = await readdir(root).catch((error) => {
-      if (error.code === "ENOENT") return [];
-      throw error;
-    });
-    for (const entry of entries) {
-      if (entry.startsWith(".")) continue;
-      const names = entry.startsWith("@")
-        ? (await readdir(join(root, entry))).map((name) => `${entry}/${name}`)
-        : [entry];
-      for (const name of names)
-        if (!packages.has(name)) packages.set(name, join(root, name));
+  const metadata = JSON.parse(
+    await readFile(join(source, "package.json"), "utf8"),
+  );
+  const names = new Set([
+    ...Object.keys(metadata.dependencies ?? {}),
+    ...Object.keys(metadata.devDependencies ?? {}),
+    ...Object.keys(metadata.peerDependencies ?? {}),
+    ...Object.keys(metadata.optionalDependencies ?? {}),
+  ]);
+  for (const name of names) {
+    if (packages.has(name)) continue;
+    for (const root of roots) {
+      const directory = join(root, name);
+      try {
+        await access(directory);
+        packages.set(name, directory);
+        break;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
     }
   }
   await mkdir(target, { recursive: true });
