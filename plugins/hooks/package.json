@@ -11,7 +11,8 @@
     "build": "pal-plugin-build .",
     "pack": "pal-plugin pack .",
     "test": "vitest run tests",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
+    "dev": "node ../../tools/workspace.mjs dev --plugin hooks"
   },
   "devDependencies": {
     "@anypal/contracts": "0.1.0",

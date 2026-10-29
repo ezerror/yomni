@@ -21,7 +21,8 @@
     "pack": "pal-plugin pack .",
     "test": "vitest run tests",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
-    "test:ui": "node tests/workbench.e2e.mjs"
+    "test:ui": "node tests/workbench.e2e.mjs",
+    "dev": "node ../../tools/workspace.mjs dev --plugin scheduler"
   },
   "dependencies": {
     "rrule": "^2.8.1"

@@ -24,7 +24,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:desktop": "node tests/desktop.e2e.mjs",
-    "pack": "pal-plugin pack ."
+    "pack": "pal-plugin pack .",
+    "dev": "node ../../tools/workspace.mjs dev --plugin project-actions"
   },
   "devDependencies": {
     "@anypal/contracts": "0.1.0",

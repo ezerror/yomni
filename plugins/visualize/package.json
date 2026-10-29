@@ -16,7 +16,8 @@
     "build": "node scripts/build-runtime-kit.mjs && pal-plugin-build .",
     "pack": "pal-plugin pack .",
     "test": "node scripts/build-runtime-kit.mjs --check && vitest run tests",
-    "test:runtime": "node tests/runtime-kit.e2e.mjs && node tests/height.e2e.mjs && node tests/layout.e2e.mjs"
+    "test:runtime": "node tests/runtime-kit.e2e.mjs && node tests/height.e2e.mjs && node tests/layout.e2e.mjs",
+    "dev": "node ../../tools/workspace.mjs dev --plugin visualize"
   },
   "devDependencies": {
     "@anypal/contracts": "0.1.0",
