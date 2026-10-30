@@ -88,7 +88,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
         withoutRenderer,
         context.signal,
       ),
-    ).toThrow("frontend panel");
+    ).toThrow("Extended action limits require a panel or a host renderer");
   } finally {
     await runtime.close();
   }

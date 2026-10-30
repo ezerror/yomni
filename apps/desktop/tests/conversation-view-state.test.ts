@@ -54,7 +54,7 @@ test("conversation workbenches validate read-only content presence", async () =>
   const contribution = {
     id: "example.canvas.workbench",
     slot: "pal.ui.workbench" as const,
-    frontend: "workbench",
+    hostRenderer: "workbench",
     workbench: { title: "Canvas", icon: "box" as const },
     requiredPermissions: ["pal.history.read" as const],
     conversationView: { title: "Canvas", placement: "workbench" as const },

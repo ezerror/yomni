@@ -23,7 +23,9 @@ beforeEach(() => {
     id: "map",
     owner: "plugin",
     slot: "pal.ui.workbench",
-    frontend: "map",
+    hostRenderer: "map",
+    workbench: { title: "Map" },
+    requiredPermissions: ["pal.history.read"],
     conversationView: { title: "Map" },
   };
   conversation = { id: sessionId, projectId: "p", messages: [] };

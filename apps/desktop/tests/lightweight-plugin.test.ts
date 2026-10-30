@@ -86,8 +86,8 @@ it("preserves project binding in panel descriptors and rejects it on other slots
       "example.invalid",
       {
         ...contribution,
-        id: "example.invalid.header",
-        slot: "pal.conversation.header",
+        id: "example.invalid.settings",
+        slot: "pal.settings.general.item",
       },
       new AbortController().signal,
     ),

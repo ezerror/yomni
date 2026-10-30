@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 const state = vi.hoisted(() => ({
+  root: "",
   directory: "",
   secure: true,
   decrypt: true,
@@ -22,13 +23,16 @@ vi.mock("electron", () => ({
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },
 }));
 import { localData } from "../src/main/plugins/local-data";
+import { profilePaths } from "../src/main/infrastructure/profile-paths";
 beforeEach(async () => {
-  state.directory = await mkdtemp(join(tmpdir(), "pal-image-key-"));
+  state.root = await mkdtemp(join(tmpdir(), "pal-plugin-secrets-"));
+  state.directory = profilePaths(state.root).electron;
+  await mkdir(state.directory, { recursive: true });
   state.secure = true;
   state.decrypt = true;
 });
 afterEach(async () => {
-  await rm(state.directory, { recursive: true, force: true });
+  await rm(state.root, { recursive: true, force: true });
 });
 const api = (
   owner = "example.plugin",
@@ -47,12 +51,25 @@ it("isolates encrypted secrets by owner and supports concurrent writes and clear
   expect(await api("another.plugin").getSecret("key")).toBeUndefined();
   expect(
     await readFile(
-      join(state.directory, "plugin-secrets", "example.plugin.json"),
+      join(profilePaths(state.root).pluginSecrets, "example.plugin.json"),
       "utf8",
     ),
   ).not.toContain("test-secret");
   await first.deleteSecret("key");
   expect(await first.getSecret("key")).toBeUndefined();
+});
+it("keeps the same owner's secrets separate between PAL profiles", async () => {
+  const firstDirectory = state.directory;
+  await api().setSecret("key", "first-profile-secret");
+  const second = profilePaths(join(state.root, "second-profile"));
+  await mkdir(second.electron, { recursive: true });
+  state.directory = second.electron;
+  expect(await api().getSecret("key")).toBeUndefined();
+  await api().setSecret("key", "second-profile-secret");
+  state.directory = firstDirectory;
+  expect(await api().getSecret("key")).toBe("first-profile-secret");
+  state.directory = second.electron;
+  expect(await api().getSecret("key")).toBe("second-profile-secret");
 });
 it("requires OS encryption, active lifetime, valid keys and exact permissions", async () => {
   state.secure = false;

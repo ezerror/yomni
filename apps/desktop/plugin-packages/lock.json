@@ -401,17 +401,17 @@
       "id": "pal.visualize",
       "version": "0.1.0",
       "directory": "visualize",
-      "package": "pal.visualize-0.1.0-win32-x64-136-cfc987f241cf.pal.tgz",
+      "package": "pal.visualize-0.1.0-win32-x64-136-4bc19bfa6f64.pal.tgz",
       "packageName": "@anypal/plugin-visualize",
-      "sha256": "5b96ce880b9d1759464534402e0584326682620e22206fb916c6fd94343224ca",
-      "generation": "cfc987f241cf08cbb2171a14410c3d4443f23a05b71b908a1738cc70c9749afe",
+      "sha256": "b9ea3641f64ef72523806e0db89d823669b08ce22f415a2eea086db1a01e4214",
+      "generation": "4bc19bfa6f646ded9587cbb3d691a8a2867be323e5c126161c314d1b502dab4f",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/visualize",
-        "commit": "72b8a03ac27295c59595f7d8a94fc8c76e1a823f",
+        "commit": "a28d009f87bc30ecf917d9156e0dd1047e4105dc",
         "dirty": true
       }
     },
