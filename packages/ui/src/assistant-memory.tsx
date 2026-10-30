@@ -190,10 +190,10 @@ export function AssistantMemoryWorkspace({
     offset,
   ]);
   useEffect(() => {
-    if (!status.extracting && !status.pending) return;
+    if (!status.extracting && (!status.pending || status.failed)) return;
     const timer = setInterval(refresh, 3000);
     return () => clearInterval(timer);
-  }, [status.extracting, status.pending, refresh]);
+  }, [status.extracting, status.pending, status.failed, refresh]);
   const execute = async (action: () => Promise<unknown>, message = "") => {
     if (working) return;
     setWorking(true);
@@ -407,7 +407,47 @@ export function AssistantMemoryWorkspace({
           )}
           {notice && <DialogNotice>{notice}</DialogNotice>}
           {status.failed === true && (
-            <DialogNotice tone="error">{copy.extractionFailed}</DialogNotice>
+            <DialogNotice tone="error">
+              <span>
+                {
+                  copy[
+                    (
+                      {
+                        configuration: "extractionConfiguration",
+                        credentials: "extractionCredentials",
+                        access: "extractionAccess",
+                        not_found: "extractionNotFound",
+                        unsupported_parameters: "extractionParameters",
+                        output_limit: "extractionOutputLimit",
+                        context_limit: "extractionContextLimit",
+                        rate_limit: "extractionRateLimit",
+                        timeout: "extractionTimeout",
+                        connection: "extractionConnection",
+                        invalid_response: "extractionResponse",
+                        provider: "extractionProvider",
+                      } as Record<string, keyof AssistantMemoryWorkspaceLabels>
+                    )[text(row(status.failure).reason)] ?? "extractionFailed"
+                  ]
+                }
+              </span>
+              <Button
+                variant="quiet"
+                size="small"
+                onClick={() => setTab("settings")}
+              >
+                {copy.settings}
+              </Button>
+              <Button
+                variant="quiet"
+                size="small"
+                disabled={!enabled || working || !!status.extracting}
+                onClick={() => {
+                  void mutate("extract");
+                }}
+              >
+                {copy.retry}
+              </Button>
+            </DialogNotice>
           )}
           {tab === "overview" ? (
             <MemoryOverview

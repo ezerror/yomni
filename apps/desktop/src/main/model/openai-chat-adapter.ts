@@ -1,4 +1,5 @@
-import { fetchModel, readModelChunk } from "./model-transport";
+import { readModelChunk } from "./model-transport";
+import { fetchChatCompletion } from "./chat-completion-request";
 import {
   ModelLimitError,
   ModelRequestFailedError,
@@ -51,7 +52,7 @@ export class OpenAiChatAdapter implements ModelAdapter {
     }
     let response: Response;
     try {
-      response = await fetchModel(
+      response = await fetchChatCompletion(
         completionEndpoint(this.options.baseUrl, "openai-chat"),
         {
           method: "POST",
@@ -62,49 +63,49 @@ export class OpenAiChatAdapter implements ModelAdapter {
               ? { Authorization: `Bearer ${this.options.apiKey}` }
               : {}),
           },
-          body: JSON.stringify({
-            ...this.options.extraBody,
-            model: this.options.model,
-            ...(this.options.maxOutputTokens
-              ? { max_tokens: this.options.maxOutputTokens }
-              : {}),
-            messages,
-            ...(deepSeek && this.options.reasoningSupported !== false
-              ? {
-                  thinking: {
-                    type:
-                      this.options.reasoningEffort === "none"
-                        ? "disabled"
-                        : "enabled",
-                  },
-                }
-              : {}),
-            ...(request.tools.length
-              ? {
-                  tools: request.tools.map((tool) => ({
-                    type: "function",
-                    function: {
-                      name: tool.id,
-                      description: tool.description,
-                      parameters: tool.inputSchema,
-                    },
-                  })),
-                }
-              : {}),
-            stream: true,
-            stream_options: { include_usage: true },
-            ...(this.options.reasoningEffort === "none" ||
-            this.options.reasoningEffort === "default"
-              ? this.options.reasoningEffort === "none" &&
-                this.options.supportsReasoningToggle &&
-                !deepSeek
-                ? { reasoning_effort: "none" }
-                : {}
-              : { reasoning_effort: this.options.reasoningEffort }),
-          }),
           signal: request.signal,
         },
-        2,
+        {
+          ...this.options.extraBody,
+          model: this.options.model,
+          ...(this.options.maxOutputTokens
+            ? { max_tokens: this.options.maxOutputTokens }
+            : {}),
+          messages,
+          ...(deepSeek && this.options.reasoningSupported !== false
+            ? {
+                thinking: {
+                  type:
+                    this.options.reasoningEffort === "none"
+                      ? "disabled"
+                      : "enabled",
+                },
+              }
+            : {}),
+          ...(request.tools.length
+            ? {
+                tools: request.tools.map((tool) => ({
+                  type: "function",
+                  function: {
+                    name: tool.id,
+                    description: tool.description,
+                    parameters: tool.inputSchema,
+                  },
+                })),
+              }
+            : {}),
+          stream: true,
+          stream_options: { include_usage: true },
+          ...(this.options.reasoningEffort === "none" ||
+          this.options.reasoningEffort === "default"
+            ? this.options.reasoningEffort === "none" &&
+              this.options.supportsReasoningToggle &&
+              !deepSeek
+              ? { reasoning_effort: "none" }
+              : {}
+            : { reasoning_effort: this.options.reasoningEffort }),
+        },
+        this.options.maxOutputTokens,
         request.recovery,
       );
     } catch (error) {

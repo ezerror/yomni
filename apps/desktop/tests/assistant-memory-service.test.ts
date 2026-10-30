@@ -1,17 +1,25 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AssistantMemoryService } from "../src/main/services/assistant-memory-service";
+import {
+  AssistantMemoryService,
+  type AssistantMemoryPorts,
+} from "../src/main/services/assistant-memory-service";
 
 const instances: AssistantMemoryService[] = [];
 afterEach(() => {
   for (const instance of instances.splice(0)) instance.dispose();
 });
-async function fixture() {
+async function fixture(model?: AssistantMemoryPorts["model"]) {
   const directory = await mkdtemp(join(tmpdir(), "pal-memory-schedule-"));
   let now = "2026-10-30T08:00:00.000Z";
-  const ports = { runtimeDirectory: resolve("memory-runtime"), now: () => now };
+  const ports = {
+    runtimeDirectory: resolve("memory-runtime"),
+    now: () => now,
+    ...(model ? { model } : {}),
+  };
   const service = new AssistantMemoryService(directory, ports);
   instances.push(service);
   return {
@@ -25,6 +33,56 @@ async function fixture() {
 }
 
 describe("AssistantMemoryService scheduling and maintenance", () => {
+  it("reports a safe model failure, retains evidence, and clears the failure after a successful retry", async () => {
+    let failed = true;
+    const { directory, service } = await fixture(async () => {
+      if (failed)
+        throw new Error("HTTP 401: API key private-key; private source text");
+      return JSON.stringify({ candidates: [], episodes: [] });
+    });
+    await service.request("one", "settings_save", {
+      automatic: false,
+      maxRetries: 0,
+    });
+    await service.capture("one", {
+      runId: "failure-run",
+      sessionId: "chat",
+      user: "A source to remember",
+      assistant: "Okay",
+    });
+    expect(await service.extract("one")).toMatchObject({ failed: true });
+    expect(await service.request("one", "status")).toMatchObject({
+      failed: true,
+      failure: { reason: "credentials", httpStatus: 401 },
+    });
+    const errorFile = join(
+      directory,
+      "octop",
+      createHash("sha256").update("one").digest("hex"),
+      "last-model-failure.json",
+    );
+    const diagnostic = await readFile(errorFile, "utf8");
+    expect(diagnostic).toContain("credentials");
+    expect(diagnostic).not.toContain("private-key");
+    expect(diagnostic).not.toContain("private source");
+    expect(await service.request("one", "stats_counts")).toMatchObject({
+      raw_events: 2,
+    });
+    failed = false;
+    expect(await service.extract("one")).toMatchObject({ failed: false });
+    expect(await service.request("one", "status")).toMatchObject({
+      failed: false,
+    });
+    expect(await service.request("one", "status")).not.toHaveProperty(
+      "failure",
+    );
+    await expect(readFile(errorFile, "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(await service.request("one", "stats_counts")).toMatchObject({
+      raw_events: 2,
+    });
+  }, 15000);
   it("persists validated model and proactive settings per assistant", async () => {
     const { directory, ports, service } = await fixture();
     await service.request("one", "settings_save", {

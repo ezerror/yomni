@@ -55,6 +55,23 @@ const zh: AssistantMemoryWorkspaceLabels = {
   extracting: "正在提炼记忆",
   queued: "已安排提炼",
   extractionFailed: "提炼失败，请检查记忆模型后重试。",
+  extractionConfiguration: "请在设置中选择可用的记忆模型，然后重试。",
+  extractionCredentials:
+    "记忆模型的凭证不可用或已失效，请重新连接账户或保存 API 密钥后重试。",
+  extractionAccess: "模型拒绝了访问，请检查账户的模型权限或选择其他模型。",
+  extractionNotFound: "未找到记忆模型或接口，请在设置中检查模型和服务地址。",
+  extractionParameters:
+    "模型不接受记忆请求的参数，请检查自定义 JSON 参数或选择其他模型。",
+  extractionOutputLimit:
+    "模型已达到输出上限，请在记忆设置中提高输出 Token 上限或降低思考等级后重试。",
+  extractionContextLimit:
+    "对话超出了模型的上下文上限，请选择上下文容量更大的模型后重试。",
+  extractionRateLimit: "记忆模型触发限流或额度不足，请检查账户额度并稍后重试。",
+  extractionTimeout: "记忆模型请求超时，请在设置中延长超时时间或稍后重试。",
+  extractionConnection: "无法连接记忆模型，请检查服务地址、网络和代理后重试。",
+  extractionResponse:
+    "模型返回的内容不符合记忆格式，请提高输出 Token 上限或选择其他模型后重试。",
+  extractionProvider: "记忆服务拒绝了请求，请检查模型设置或稍后重试。",
   add: "添加记忆",
   edit: "编辑",
   forget: "忘记",

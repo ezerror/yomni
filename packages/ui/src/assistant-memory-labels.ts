@@ -18,6 +18,30 @@ export const assistantMemoryLabels = {
   extracting: "Extracting memories",
   queued: "Extraction scheduled",
   extractionFailed: "Extraction failed. Check the memory model and retry.",
+  extractionConfiguration:
+    "Select an available memory model in Settings, then retry.",
+  extractionCredentials:
+    "The memory model credentials are unavailable or invalid. Reconnect the account or save the API key again, then retry.",
+  extractionAccess:
+    "This model denied access. Check the account's model permissions or choose another model.",
+  extractionNotFound:
+    "This memory model or endpoint was not found. Check the model selection and address in Settings.",
+  extractionParameters:
+    "This model rejected the memory request parameters. Check the custom JSON parameters or choose another model.",
+  extractionOutputLimit:
+    "The model reached its output limit. Increase the output token limit or reduce thinking in Memory Settings, then retry.",
+  extractionContextLimit:
+    "The conversation exceeds this model's context limit. Choose a model with a larger context window and retry.",
+  extractionRateLimit:
+    "The memory model is rate limited or out of quota. Check the account quota and retry later.",
+  extractionTimeout:
+    "The memory model timed out. Increase its timeout in Settings or retry later.",
+  extractionConnection:
+    "Could not reach the memory model. Check the endpoint, network and proxy, then retry.",
+  extractionResponse:
+    "The memory model returned an unsupported response. Increase the output token limit or choose another model, then retry.",
+  extractionProvider:
+    "The memory provider rejected the request. Check the model settings or retry later.",
   add: "Add memory",
   edit: "Edit",
   forget: "Forget",

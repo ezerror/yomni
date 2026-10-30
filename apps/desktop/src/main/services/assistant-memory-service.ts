@@ -13,6 +13,10 @@ import {
   OctopMemoryWorker,
   type MemoryModelRequest,
 } from "./octop-memory-worker";
+import {
+  memoryFailure,
+  type AssistantMemoryFailure,
+} from "./assistant-memory-errors";
 
 export type AssistantMemorySource = AssistantMemoryRecord["source"];
 export type AssistantMemoryKind = AssistantMemoryRecord["kind"];
@@ -68,6 +72,7 @@ export class AssistantMemoryService {
   private pending = new Map<string, PendingExtraction>();
   private extracting = new Map<string, Promise<unknown>>();
   private failures = new Map<string, boolean>();
+  private modelFailures = new Map<string, AssistantMemoryFailure>();
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval>;
   private disposed = false;
@@ -155,10 +160,12 @@ export class AssistantMemoryService {
       `pal_${this.namespace(id).slice(0, 24)}`,
       this.ports.workspace?.(id) ?? join(this.location(id), "workspace"),
       async (request, signal) => {
-        if (!this.ports.model)
+        if (!this.ports.model) {
+          this.modelFailures.set(id, { reason: "configuration" });
           throw new Error(
             "Configure a memory model before extracting memories",
           );
+        }
         const settings = await this.settings(id);
         const timeout =
           request.tier === "heavy"
@@ -195,6 +202,13 @@ export class AssistantMemoryService {
               if (callSignal.aborted) abort();
             });
         }
+        const failure = memoryFailure(last);
+        this.modelFailures.set(id, failure);
+        await writeJson(join(this.location(id), "last-model-failure.json"), {
+          ...failure,
+          at: new Date().toISOString(),
+        });
+        console.warn("[Assistant memory model]", failure);
         throw last;
       },
     );
@@ -300,6 +314,9 @@ export class AssistantMemoryService {
       return {
         extracting: this.extracting.has(id),
         failed: this.failures.get(id) ?? false,
+        ...(this.modelFailures.has(id)
+          ? { failure: this.modelFailures.get(id) }
+          : {}),
         pending: this.pending.has(id),
       } as T;
     if (operation === "extract")
@@ -328,6 +345,7 @@ export class AssistantMemoryService {
         release();
         if (this.maintenance.get(id) === gate) this.maintenance.delete(id);
         this.failures.delete(id);
+        this.modelFailures.delete(id);
         this.changed();
       }
     }
@@ -371,6 +389,7 @@ export class AssistantMemoryService {
     await this.maintenance.get(id);
     this.pending.delete(id);
     this.failures.delete(id);
+    this.modelFailures.delete(id);
     const root = resolve(this.directory, "octop");
     const target = resolve(this.location(id));
     const child = relative(root, target);
@@ -461,6 +480,7 @@ export class AssistantMemoryService {
   }
   async extract(id: string, sessionId = ""): Promise<unknown> {
     if (this.extracting.has(id)) return this.extracting.get(id);
+    this.modelFailures.delete(id);
     const pending = this.pending.get(id);
     const task = (async () => {
       const records = await this.call<{ items: { session_id: string }[] }>(
@@ -482,15 +502,45 @@ export class AssistantMemoryService {
         );
       const failed = results.some((item) => Boolean(item.failure_reason));
       this.failures.set(id, failed);
+      if (failed && !this.modelFailures.has(id)) {
+        this.modelFailures.set(
+          id,
+          memoryFailure(
+            results.find((item) => item.failure_reason)?.failure_reason,
+          ),
+        );
+      }
+      if (failed)
+        await writeJson(join(this.location(id), "last-model-failure.json"), {
+          ...this.modelFailures.get(id),
+          at: new Date().toISOString(),
+        });
+      if (!failed) {
+        this.modelFailures.delete(id);
+        await rm(join(this.location(id), "last-model-failure.json"), {
+          force: true,
+        });
+      }
       if (!failed && this.pending.get(id) === pending) {
         this.pending.delete(id);
         await writeJson(join(this.location(id), "pending.json"), null);
       }
       return { results, failed };
-    })().finally(() => {
-      this.extracting.delete(id);
-      this.changed();
-    });
+    })()
+      .catch(async (error) => {
+        const failure = memoryFailure(error);
+        this.failures.set(id, true);
+        this.modelFailures.set(id, failure);
+        await writeJson(join(this.location(id), "last-model-failure.json"), {
+          ...failure,
+          at: new Date().toISOString(),
+        });
+        throw error;
+      })
+      .finally(() => {
+        this.extracting.delete(id);
+        this.changed();
+      });
     this.extracting.set(id, task);
     this.changed();
     return task;

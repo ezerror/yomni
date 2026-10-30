@@ -44,6 +44,8 @@ const rendererLogs = [];
 let application;
 let page;
 let slowFinishedAt;
+let rejectMemoryModel = false;
+let tokenParameterCorrections = 0;
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 const text = (message) =>
   typeof message?.content === "string"
@@ -67,6 +69,37 @@ const server = createServer(async (request, response) => {
     (message) => message.role === "user",
   );
   const query = text(input.messages[userIndex]);
+  const memoryPrompt =
+    !input.tools?.length &&
+    (query.includes("INPUT (raw events to extract from):") ||
+      query.includes("summary_markdown"));
+  if (memoryPrompt && rejectMemoryModel) {
+    response.writeHead(401, { "Content-Type": "application/json" });
+    response.end(
+      JSON.stringify({
+        error: {
+          code: "invalid_api_key",
+          message: "Fixture authentication failed",
+        },
+      }),
+    );
+    return;
+  }
+  if (memoryPrompt && input.max_tokens) {
+    tokenParameterCorrections++;
+    response.writeHead(400, { "Content-Type": "application/json" });
+    response.end(
+      JSON.stringify({
+        error: {
+          code: "unsupported_parameter",
+          param: "max_tokens",
+          message:
+            "Unsupported parameter max_tokens. Use max_completion_tokens instead.",
+        },
+      }),
+    );
+    return;
+  }
   const results = input.messages
     .slice(userIndex + 1)
     .filter((message) => message.role === "tool");
@@ -1179,6 +1212,82 @@ try {
       await closeProfile();
     },
   );
+  await step(
+    "memory failures show an actionable reason and retry without duplicating evidence",
+    async () => {
+      assert.ok(
+        tokenParameterCorrections > 0,
+        "The memory pipeline negotiated the supported token parameter",
+      );
+      await send(
+        "fixture:ping I prefer short explanations when reviewing changes.",
+        "MAIN_AVAILABLE",
+      );
+      await page.evaluate(async (id) => {
+        const result = await window.pal.assistants.memory.request(
+          id,
+          "settings_save",
+          { maxRetries: 0 },
+        );
+        if (!result.ok) throw Error(result.error.message);
+      }, first.id);
+      rejectMemoryModel = true;
+      const region = await openProfile("Memory");
+      await region
+        .getByRole("button", { name: "Extract now", exact: true })
+        .click();
+      await expect(region).toContainText(
+        "The memory model credentials are unavailable or invalid",
+        { timeout: 15000 },
+      );
+      const before = await page.evaluate(async (id) => {
+        const value = await window.pal.assistants.memory.request(
+          id,
+          "stats_counts",
+        );
+        if (!value.ok) throw Error(value.error.message);
+        return value.value.raw_events;
+      }, first.id);
+      await shot("05i-memory-authentication-error");
+      await region
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
+      await expect(
+        region.getByRole("combobox", { name: "Memory model", exact: true }),
+      ).toBeVisible();
+      rejectMemoryModel = false;
+      await region.getByRole("button", { name: "Retry", exact: true }).click();
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(async (id) => {
+              const value = await window.pal.assistants.memory.request(
+                id,
+                "status",
+              );
+              if (!value.ok) throw Error(value.error.message);
+              return value.value;
+            }, first.id),
+          { timeout: 20000 },
+        )
+        .toMatchObject({ failed: false, extracting: false });
+      await expect(region).not.toContainText(
+        "The memory model credentials are unavailable or invalid",
+        { timeout: 15000 },
+      );
+      const after = await page.evaluate(async (id) => {
+        const value = await window.pal.assistants.memory.request(
+          id,
+          "stats_counts",
+        );
+        if (!value.ok) throw Error(value.error.message);
+        return value.value.raw_events;
+      }, first.id);
+      assert.equal(after, before);
+      await shot("05j-memory-retry-recovered");
+      await closeProfile();
+    },
+  );
   await step("another assistant has an isolated memory domain", async () => {
     await page
       .getByRole("button", { name: "New assistant", exact: true })
@@ -1887,6 +1996,7 @@ try {
         checks,
         errors,
         requests,
+        tokenParameterCorrections,
         model:
           "local controlled SSE fixture; no external model or real credentials",
       },
