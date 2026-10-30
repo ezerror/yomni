@@ -65,15 +65,13 @@ const DEFAULTS: AssistantMemorySettings = {
   },
 };
 type PendingExtraction = { sessionId: string; at: number; lastTurnAt: number };
+type Extraction = { task: Promise<unknown>; controller: AbortController };
 
 /** Octop Memory owns memory semantics; PAL owns transport, models and lifecycle. */
 export class AssistantMemoryService {
   private workers = new Map<string, OctopMemoryWorker>();
   private pending = new Map<string, PendingExtraction>();
-  private extracting = new Map<
-    string,
-    { task: Promise<unknown>; controller: AbortController }
-  >();
+  private extracting = new Map<string, Extraction>();
   private failures = new Map<string, boolean>();
   private modelFailures = new Map<string, AssistantMemoryFailure>();
   private listeners = new Set<() => void>();
@@ -99,6 +97,41 @@ export class AssistantMemoryService {
   }
   private changed(): void {
     for (const listener of this.listeners) listener();
+  }
+  private wait<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (!signal) return work;
+    return new Promise<T>((resolve, reject) => {
+      const cleanup = () => signal.removeEventListener("abort", abort);
+      const abort = () => {
+        cleanup();
+        reject(signal.reason);
+      };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+      work.then(
+        (value) => {
+          cleanup();
+          resolve(value);
+        },
+        (error) => {
+          cleanup();
+          reject(error);
+        },
+      );
+    });
+  }
+  private async waitExtraction(
+    current: Extraction,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    signal?.throwIfAborted();
+    const abort = () => current.controller.abort(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      return await current.task;
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
   }
   private namespace(id: string): string {
     if (!id.trim()) throw new Error("Memory requires an assistant identity");
@@ -229,24 +262,30 @@ export class AssistantMemoryService {
     signal?: AbortSignal,
   ): Promise<T> {
     signal?.throwIfAborted();
-    if (!exclusive) await this.maintenance.get(id);
-    const settings = await this.settings(id);
-    if (!exclusive) await this.maintenance.get(id);
+    if (!exclusive)
+      await this.wait(Promise.resolve(this.maintenance.get(id)), signal);
+    const settings = await this.wait(this.settings(id), signal);
+    if (!exclusive)
+      await this.wait(Promise.resolve(this.maintenance.get(id)), signal);
     signal?.throwIfAborted();
     return this.worker(id, background).request<T>(
       operation,
       { ...input, __config: { maxTokens: settings.maxTokens || 2048 } },
       background ? 1800000 : 30000,
+      signal,
     );
   }
   async request<T>(
     id: string,
     operation: AssistantMemoryOperation,
     input: Record<string, unknown> = {},
+    signal?: AbortSignal,
   ): Promise<T> {
-    if (operation === "settings_get") return (await this.settings(id)) as T;
+    signal?.throwIfAborted();
+    if (operation === "settings_get")
+      return (await this.wait(this.settings(id), signal)) as T;
     if (operation === "settings_save") {
-      const current = await this.settings(id);
+      const current = await this.wait(this.settings(id), signal);
       if (
         input.proactive !== undefined &&
         (!input.proactive ||
@@ -314,6 +353,7 @@ export class AssistantMemoryService {
         )
       )
         throw new Error("Check the memory settings and try again");
+      signal?.throwIfAborted();
       await writeJson(join(this.location(id), "settings.json"), settings);
       this.changed();
       return settings as T;
@@ -328,7 +368,11 @@ export class AssistantMemoryService {
         pending: this.pending.has(id),
       } as T;
     if (operation === "extract")
-      return (await this.extract(id, String(input.sessionId ?? ""))) as T;
+      return (await this.extract(
+        id,
+        String(input.sessionId ?? ""),
+        signal,
+      )) as T;
     if (
       [
         "storage_restore",
@@ -344,17 +388,32 @@ export class AssistantMemoryService {
       });
       const gate = Promise.resolve(previous).then(() => wait);
       this.maintenance.set(id, gate);
-      await previous;
-      this.closeWorkers(id);
-      try {
-        return await this.call<T>(id, operation, { ...input }, false, true);
-      } finally {
-        this.closeWorkers(id);
-        release();
+      void gate.then(() => {
         if (this.maintenance.get(id) === gate) this.maintenance.delete(id);
-        this.failures.delete(id);
-        this.modelFailures.delete(id);
-        this.changed();
+      });
+      let started = false;
+      try {
+        await this.wait(Promise.resolve(previous), signal);
+        signal?.throwIfAborted();
+        started = true;
+        this.extracting.get(id)?.controller.abort();
+        this.closeWorkers(id);
+        return await this.call<T>(
+          id,
+          operation,
+          { ...input },
+          false,
+          true,
+          signal,
+        );
+      } finally {
+        if (started) {
+          this.closeWorkers(id);
+          this.failures.delete(id);
+          this.modelFailures.delete(id);
+          this.changed();
+        }
+        release();
       }
     }
     const result = await this.call<T>(
@@ -362,6 +421,8 @@ export class AssistantMemoryService {
       operation,
       { ...input },
       ["reconcile_documents", "entity_page_regenerate"].includes(operation),
+      false,
+      signal,
     );
     if (["storage_restore", "portable_import"].includes(operation))
       this.closeWorkers(id);
@@ -373,17 +434,29 @@ export class AssistantMemoryService {
       this.changed();
     return result;
   }
-  async list(id: string): Promise<AssistantMemoryEntry[]> {
+  async list(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<AssistantMemoryEntry[]> {
     return (
       await this.call<Omit<AssistantMemoryEntry, "assistantId">[]>(
         id,
         "pal_list",
+        {},
+        false,
+        false,
+        signal,
       )
     ).map((entry) => ({ ...entry, assistantId: id }));
   }
-  async forgetSession(id: string, sessionId: string): Promise<void> {
+  async forgetSession(
+    id: string,
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    signal?.throwIfAborted();
     if (!existsSync(join(this.location(id), "memory.sqlite"))) return;
-    await this.request(id, "forget_session", { sessionId });
+    await this.request(id, "forget_session", { sessionId }, signal);
     if (this.pending.get(id)?.sessionId === sessionId) this.pending.delete(id);
     await writeJson(
       join(this.location(id), "pending.json"),
@@ -415,18 +488,33 @@ export class AssistantMemoryService {
   async upsert(
     id: string,
     input: AssistantMemoryInput,
+    signal?: AbortSignal,
   ): Promise<AssistantMemoryEntry> {
     if (!input.text.trim()) throw new Error("Provide the memory to save");
     const entry = await this.call<Omit<AssistantMemoryEntry, "assistantId">>(
       id,
       "pal_save",
       { ...input, kind: input.kind ?? "note" },
+      false,
+      false,
+      signal,
     );
     this.changed();
     return { ...entry, assistantId: id };
   }
-  async delete(id: string, entryId: string): Promise<boolean> {
-    const result = await this.call<boolean>(id, "pal_remove", { id: entryId });
+  async delete(
+    id: string,
+    entryId: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const result = await this.call<boolean>(
+      id,
+      "pal_remove",
+      { id: entryId },
+      false,
+      false,
+      signal,
+    );
     this.changed();
     return result;
   }
@@ -434,11 +522,19 @@ export class AssistantMemoryService {
     id: string,
     query: string,
     options: AssistantMemorySearchOptions = {},
+    signal?: AbortSignal,
   ): Promise<AssistantMemoryEntry[]> {
     if (options.limit === 0 || options.maxChars === 0) return [];
     const entries = await this.call<
       Omit<AssistantMemoryEntry, "assistantId">[]
-    >(id, "pal_search", { query, limit: options.limit ?? 12 });
+    >(
+      id,
+      "pal_search",
+      { query, limit: options.limit ?? 12 },
+      false,
+      false,
+      signal,
+    );
     let used = 0;
     return entries
       .filter((entry) => {
@@ -452,9 +548,17 @@ export class AssistantMemoryService {
     query: string,
     maxChars: number,
     sessionId?: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     if (maxChars <= 0) return "";
-    return this.call<string>(id, "pal_recall", { query, maxChars, sessionId });
+    return this.call<string>(
+      id,
+      "pal_recall",
+      { query, maxChars, sessionId },
+      false,
+      false,
+      signal,
+    );
   }
   async capture(
     id: string,
@@ -466,13 +570,19 @@ export class AssistantMemoryService {
       userAt?: string;
       assistantAt?: string;
     },
+    signal?: AbortSignal,
   ): Promise<void> {
     const result = await this.call<{ duplicate?: boolean }>(
       id,
       "capture_turn",
       turn,
+      false,
+      false,
+      signal,
     );
-    if (result.duplicate) return;
+    // Capture can commit in Python before cancellation loses its reply. Replaying
+    // that receipt must restore scheduling, without postponing an existing queue.
+    if (result.duplicate && this.pending.has(id)) return;
     const settings = await this.settings(id);
     if (settings.automatic) {
       const now = Date.parse(this.ports.now?.() ?? new Date().toISOString());
@@ -492,9 +602,14 @@ export class AssistantMemoryService {
     }
     this.changed();
   }
-  async extract(id: string, sessionId = ""): Promise<unknown> {
+  async extract(
+    id: string,
+    sessionId = "",
+    requestSignal?: AbortSignal,
+  ): Promise<unknown> {
+    requestSignal?.throwIfAborted();
     const current = this.extracting.get(id);
-    if (current) return current.task;
+    if (current) return this.waitExtraction(current, requestSignal);
     const controller = new AbortController();
     const { signal } = controller;
     if (this.disposed || this.enabled.get(id) === false) controller.abort();
@@ -573,7 +688,7 @@ export class AssistantMemoryService {
       });
     this.extracting.set(id, { task, controller });
     this.changed();
-    return task;
+    return this.waitExtraction({ task, controller }, requestSignal);
   }
   async tick(): Promise<void> {
     for (const [id, pending] of this.pending) {

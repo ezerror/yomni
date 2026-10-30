@@ -29,6 +29,8 @@ export const workspaceModeKinds = [
         icon: { type: "string" },
         order: { type: "number" },
         default: { type: "boolean" },
+        resolveConversation: { type: "string", minLength: 1 },
+        conversationSource: { const: "project" },
         locales: { type: "object" },
         component: {
           type: "object",
@@ -60,6 +62,7 @@ const projectMode = {
     icon: "folder",
     order: 0,
     default: true,
+    conversationSource: "project",
     locales: { "zh-CN": { title: "项目" } },
     component: { module: "projects", export: "default" },
     props: {},

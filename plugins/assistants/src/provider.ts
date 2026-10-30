@@ -175,6 +175,26 @@ const executorCommands = ["list", "resolve"].map((operation) => ({
 const commands = [
   ...executorCommands,
   {
+    id: `${ASSISTANTS_OWNER}.conversation.resolve`,
+    title: "Locate assistant conversation",
+    readOnly: true,
+    visibility: "private" as const,
+    requiredPermissions: [ASSISTANTS_READ],
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["projectId", "sessionId"],
+      properties: {
+        projectId: { type: "string", minLength: 1, maxLength: 80 },
+        sessionId: {
+          type: "string",
+          pattern:
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        },
+      },
+    },
+  },
+  {
     id: `${ASSISTANTS_OWNER}.ui`,
     title: "Manage assistants",
     readOnly: false,
@@ -404,7 +424,12 @@ export async function assistantContributions(
           has_more: offset + limit < summaries.length,
         };
       }
-      return service().memory.request(value.id, value.operation, value.input);
+      return service().memory.request(
+        value.id,
+        value.operation,
+        value.input,
+        context.signal,
+      );
     }),
     memoryManage: method(ASSISTANTS_WRITE, async (raw, context) => {
       const value = z
@@ -436,14 +461,18 @@ export async function assistantContributions(
             )
               continue;
             context.signal.throwIfAborted();
-            await service().memory.capture(value.id, {
-              runId: `message:${message.id}`,
-              sessionId: summary.id,
-              user: user.content,
-              userAt: user.createdAt,
-              assistant: message.content,
-              assistantAt: message.createdAt,
-            });
+            await service().memory.capture(
+              value.id,
+              {
+                runId: `message:${message.id}`,
+                sessionId: summary.id,
+                user: user.content,
+                userAt: user.createdAt,
+                assistant: message.content,
+                assistantAt: message.createdAt,
+              },
+              context.signal,
+            );
             user = undefined;
           }
         }
@@ -452,6 +481,7 @@ export async function assistantContributions(
         value.id,
         value.operation,
         value.input,
+        context.signal,
       );
 
       return result;
@@ -503,24 +533,28 @@ export async function assistantContributions(
       service().conversations(await selected(raw, context)),
     ),
     memoryList: method(ASSISTANTS_READ, async (raw, context) =>
-      service().memory.list(await selected(raw, context)),
+      service().memory.list(await selected(raw, context), context.signal),
     ),
     memorySave: method(ASSISTANTS_WRITE, async (raw, context) => {
       const value = z.object({ id, input: memoryEntry }).strict().parse(raw);
       await scopedAssistant(value.id, context);
-      const entry = await service().memory.upsert(value.id, {
-        text: value.input.text,
-        kind: value.input.kind,
-        ...(value.input.id ? { id: value.input.id } : {}),
-        source: { kind: "manual" },
-      });
+      const entry = await service().memory.upsert(
+        value.id,
+        {
+          text: value.input.text,
+          kind: value.input.kind,
+          ...(value.input.id ? { id: value.input.id } : {}),
+          source: { kind: "manual" },
+        },
+        context.signal,
+      );
 
       return entry;
     }),
     memoryRemove: method(ASSISTANTS_WRITE, async (raw, context) => {
       const value = z.object({ id, entryId: id }).strict().parse(raw);
       await scopedAssistant(value.id, context);
-      await service().memory.delete(value.id, value.entryId);
+      await service().memory.delete(value.id, value.entryId, context.signal);
     }),
   };
   return {
@@ -547,14 +581,18 @@ export async function assistantContributions(
       const original = current.conversation.messages.find(
         (message) => message.id === user.id,
       );
-      await service().memory.capture(current.assistant.id, {
-        runId: `message:${reply.id}`,
-        sessionId: event.sessionId,
-        user: user.text,
-        assistant: reply.text,
-        ...(event.completedAt ? { assistantAt: event.completedAt } : {}),
-        ...(original ? { userAt: original.createdAt } : {}),
-      });
+      await service().memory.capture(
+        current.assistant.id,
+        {
+          runId: `message:${reply.id}`,
+          sessionId: event.sessionId,
+          user: user.text,
+          assistant: reply.text,
+          ...(event.completedAt ? { assistantAt: event.completedAt } : {}),
+          ...(original ? { userAt: original.createdAt } : {}),
+        },
+        observation.signal,
+      );
     },
     async sessionDeleted(event, signal) {
       activation.signal.throwIfAborted();
@@ -564,24 +602,54 @@ export async function assistantContributions(
 
       for (const assistant of service().list()) {
         signal.throwIfAborted();
-        await service().memory.forgetSession(assistant.id, event.sessionId);
+        await service().memory.forgetSession(
+          assistant.id,
+          event.sessionId,
+          signal,
+        );
       }
     },
-    commands: commands.map((command, index) => ({
+    commands: commands.map((command) => ({
       ...command,
-      run: async (raw, execution) =>
-        command.id === `${ASSISTANTS_OWNER}.ui`
-          ? uiCall(raw, execution, methods)
-          : index
-            ? resolveAssistant(target.parse(raw).id, execution.context)
-            : service()
-                .list()
-                .map((assistant) => ({
-                  id: assistant.id,
-                  name: assistant.name,
-                  kind: "agent",
-                  icon: "bot",
-                })),
+      run: async (raw, execution) => {
+        if (command.id === `${ASSISTANTS_OWNER}.ui`)
+          return uiCall(raw, execution, methods);
+        if (command.id === `${ASSISTANTS_OWNER}.conversation.resolve`) {
+          const location = z
+            .object({
+              projectId: z.string().min(1).max(80),
+              sessionId: z.string().uuid(),
+            })
+            .strict()
+            .parse(raw);
+          execution.context.signal.throwIfAborted();
+          const conversation = await service().conversation(
+            location.sessionId as SessionId,
+          );
+          execution.context.signal.throwIfAborted();
+          if (
+            !conversation ||
+            conversation.deletedAt ||
+            conversation.projectId !== location.projectId
+          )
+            throw new Error(
+              "The conversation is unavailable. Refresh and try again.",
+            );
+          return conversation.assistant
+            ? { contextKey: conversation.assistant.id }
+            : null;
+        }
+        if (command.id === `${ASSISTANTS_OWNER}.executor.resolve`)
+          return resolveAssistant(target.parse(raw).id, execution.context);
+        return service()
+          .list()
+          .map((assistant) => ({
+            id: assistant.id,
+            name: assistant.name,
+            kind: "agent",
+            icon: "bot",
+          }));
+      },
     })),
     services: {
       [ASSISTANTS_SERVICE]: {
@@ -616,6 +684,7 @@ export async function assistantContributions(
             request.query,
             request.maxChars,
             request.sessionId,
+            request.signal,
           );
           return text ? [{ id: "assistant-memory", text }] : [];
         },
@@ -658,6 +727,7 @@ export async function assistantContributions(
                 current.assistant.id,
                 value.query ?? "",
                 { limit: 12, maxChars: 12000 },
+                context.signal,
               ),
             };
           const direct =
@@ -688,18 +758,22 @@ export async function assistantContributions(
               throw new Error(
                 "Save a note unless the direct user explicitly states a preference to remember",
               );
-            const entry = await service().memory.upsert(current.assistant.id, {
-              text: value.text,
-              kind: value.kind ?? "note",
-              source: provenance,
-              ...(value.id ? { id: value.id } : {}),
-            });
+            const entry = await service().memory.upsert(
+              current.assistant.id,
+              {
+                text: value.text,
+                kind: value.kind ?? "note",
+                source: provenance,
+                ...(value.id ? { id: value.id } : {}),
+              },
+              context.signal,
+            );
 
             return entry;
           }
           if (!value.id) throw new Error("Choose a saved memory to forget");
           const existing = (
-            await service().memory.list(current.assistant.id)
+            await service().memory.list(current.assistant.id, context.signal)
           ).find((entry) => entry.id === value.id);
           if (existing?.kind === "preference" && provenance.kind !== "user")
             throw new Error(
@@ -708,6 +782,7 @@ export async function assistantContributions(
           const removed = await service().memory.delete(
             current.assistant.id,
             value.id,
+            context.signal,
           );
 
           return { removed };

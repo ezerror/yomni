@@ -14,15 +14,218 @@ afterEach(async () => {
 });
 async function fixture(model?: AssistantMemoryPorts["model"]) {
   const root = await mkdtemp(join(tmpdir(), "pal-octop-memory-"));
-  const service = new AssistantMemoryService(root, {
+  const ports = {
     runtimeDirectory: resolve("runtime"),
     workspace: (id) => join(root, "workspaces", id),
     ...(model ? { model } : {}),
-  });
+  };
+  const service = new AssistantMemoryService(root, ports);
   instances.push(service);
-  return { root, service };
+  return { root, service, ports };
 }
 describe("bundled Octop Memory", { timeout: 20000 }, () => {
+  it("extracts only new events in one worker and retains progress after restart", async () => {
+    let calls = 0;
+    const batches: string[][] = [];
+    const budgets: (number | undefined)[] = [];
+    const { root, service, ports } = await fixture(async (_id, request) => {
+      calls++;
+      const marker = "INPUT (raw events to extract from):";
+      if (
+        request.prompt.includes(marker) &&
+        !request.prompt.includes("You are an Episode Extractor")
+      ) {
+        const raw = JSON.parse(
+          request.prompt.split(marker).at(-1)!.split("OUTPUT:")[0]!.trim(),
+        ) as { content: string }[];
+        batches.push(raw.map((event) => event.content));
+        budgets.push(request.max_tokens);
+      }
+      return JSON.stringify({ candidates: [], episodes: [] });
+    });
+    await service.request("one", "settings_save", { automatic: false });
+    await service.capture("one", {
+      runId: "first",
+      sessionId: "chat",
+      user: "The first retained conversation",
+      assistant: "First response",
+    });
+    expect(await service.extract("one")).toMatchObject({
+      failed: false,
+      results: [{ events_extracted: 2 }],
+    });
+    const firstCalls = calls;
+    expect(await service.extract("one")).toMatchObject({
+      failed: false,
+      results: [{ events_extracted: 0, llm_calls: 0 }],
+    });
+    expect(calls).toBe(firstCalls);
+    await service.request("one", "settings_save", { maxTokens: 1234 });
+    await service.capture("one", {
+      runId: "second",
+      sessionId: "chat",
+      user: "Only this new conversation needs extraction",
+      assistant: "Second response",
+    });
+    expect(await service.extract("one")).toMatchObject({
+      results: [{ events_extracted: 2 }],
+    });
+    expect(batches).toEqual([
+      expect.arrayContaining([
+        "The first retained conversation",
+        "First response",
+      ]),
+      expect.arrayContaining([
+        "Only this new conversation needs extraction",
+        "Second response",
+      ]),
+    ]);
+    expect(budgets).toEqual([2048, 1234]);
+    await service.dispose();
+    const reopened = new AssistantMemoryService(root, ports);
+    instances.push(reopened);
+    const beforeRestart = calls;
+    expect(await reopened.extract("one")).toMatchObject({
+      failed: false,
+      results: [{ events_extracted: 0, llm_calls: 0 }],
+    });
+    expect(calls).toBe(beforeRestart);
+  });
+  it.each(["failure", "cancellation"] as const)(
+    "retries unacknowledged events after an extraction %s and worker restart",
+    async (interruption) => {
+      let interrupted = true;
+      let started!: () => void;
+      const episodeStarted = new Promise<void>((done) => {
+        started = done;
+      });
+      let candidateCalls = 0;
+      const { root, service, ports } = await fixture(
+        async (_id, request, _settings, signal) => {
+          const episode = request.prompt.includes(
+            "You are an Episode Extractor",
+          );
+          if (!episode) {
+            candidateCalls++;
+            if (interrupted && interruption === "failure")
+              throw new Error("The extraction model is unavailable");
+          } else if (interrupted && interruption === "cancellation") {
+            started();
+            return new Promise<string>((_resolve, reject) => {
+              signal.addEventListener("abort", () => reject(signal.reason), {
+                once: true,
+              });
+            });
+          }
+          return JSON.stringify({ candidates: [], episodes: [] });
+        },
+      );
+      await service.request("one", "settings_save", {
+        automatic: false,
+        maxRetries: 0,
+      });
+      await service.capture("one", {
+        runId: "retry",
+        sessionId: "chat",
+        user: "Keep this evidence available for a retry",
+        assistant: "Retry response",
+      });
+      const extraction = service.extract("one");
+      if (interruption === "cancellation") {
+        await episodeStarted;
+        service.setEnabled("one", false);
+        expect(await extraction).toMatchObject({ cancelled: true });
+      } else {
+        expect(await extraction).toMatchObject({ failed: true });
+      }
+      await service.dispose();
+      interrupted = false;
+      const reopened = new AssistantMemoryService(root, ports);
+      instances.push(reopened);
+      expect(await reopened.extract("one")).toMatchObject({
+        failed: false,
+        results: [{ events_extracted: 2 }],
+      });
+      expect(candidateCalls).toBe(2);
+      expect(await reopened.extract("one")).toMatchObject({
+        results: [{ events_extracted: 0 }],
+      });
+      expect(candidateCalls).toBe(2);
+    },
+  );
+  it("restores progress with SQLite backups and preserves it through maintenance and session deletion", async () => {
+    const batches: string[][] = [];
+    const { service } = await fixture(async (_id, request) => {
+      const marker = "INPUT (raw events to extract from):";
+      if (
+        request.prompt.includes(marker) &&
+        !request.prompt.includes("You are an Episode Extractor")
+      ) {
+        const raw = JSON.parse(
+          request.prompt.split(marker).at(-1)!.split("OUTPUT:")[0]!.trim(),
+        ) as { content: string }[];
+        batches.push(raw.map((event) => event.content));
+      }
+      return JSON.stringify({ candidates: [], episodes: [] });
+    });
+    await service.request("one", "settings_save", { automatic: false });
+    await service.capture("one", {
+      runId: "first",
+      sessionId: "chat",
+      user: "Already extracted before the backup",
+      assistant: "First response",
+    });
+    await service.extract("one");
+    await service.capture("one", {
+      runId: "second",
+      sessionId: "chat",
+      user: "Still pending when the backup was created",
+      assistant: "Second response",
+    });
+    const backup = await service.request<{ id: string }>(
+      "one",
+      "storage_backup",
+    );
+    await service.extract("one");
+    await service.request("one", "storage_restore", { id: backup.id });
+    expect(await service.extract("one")).toMatchObject({
+      results: [{ events_extracted: 2 }],
+    });
+    expect(batches).toEqual([
+      expect.arrayContaining([
+        "Already extracted before the backup",
+        "First response",
+      ]),
+      expect.arrayContaining([
+        "Still pending when the backup was created",
+        "Second response",
+      ]),
+      expect.arrayContaining([
+        "Still pending when the backup was created",
+        "Second response",
+      ]),
+    ]);
+    await service.request("one", "storage_optimize");
+    expect(await service.extract("one")).toMatchObject({
+      results: [{ events_extracted: 0 }],
+    });
+    await service.forgetSession("one", "chat");
+    await service.capture("one", {
+      runId: "third",
+      sessionId: "chat",
+      user: "New evidence after the old session was forgotten",
+      assistant: "Third response",
+    });
+    expect(await service.extract("one")).toMatchObject({
+      results: [{ events_extracted: 2 }],
+    });
+    expect(batches.at(-1)).toEqual(
+      expect.arrayContaining([
+        "New evidence after the old session was forgotten",
+        "Third response",
+      ]),
+    );
+  });
   it("extracts emotional diary entries from actual conversation evidence", async () => {
     const { service } = await fixture(async (_id, request) => {
       const marker = "INPUT (raw events to extract from):";

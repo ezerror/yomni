@@ -125,6 +125,7 @@ describe("production revision API", () => {
       await reopened.close();
     }
   });
+  // Several real installer processes and activation rollback can exceed the unit-test budget.
   it("switches stopped revisions and rolls back after activation failure without losing data or configuration", async () => {
     const config = {
       greeting: { type: "string", title: "Greeting", default: "hello" },
@@ -175,7 +176,7 @@ describe("production revision API", () => {
       "keep me",
     );
     expect(plugins.config.read(id, null).values.greeting).toBe("custom");
-  });
+  }, 20_000);
 
   it("rejects configuration migrations before changing the current revision", async () => {
     const first = await revisions.prepare({ sources });

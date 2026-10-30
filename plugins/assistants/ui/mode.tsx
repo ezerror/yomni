@@ -1,10 +1,21 @@
 import * as React from "react";
-import type { PluginWorkspaceModeProps, SessionId } from "@anypal/contracts";
+import {
+  unwrapHostResult,
+  type PluginWorkspaceModeProps,
+  type SessionId,
+} from "@anypal/contracts";
 import { Button, ChatApp, DialogNotice } from "@anypal/ui";
 import { Bot } from "@anypal/ui/icons";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
-import { configureClient } from "./client";
+import { client, configureClient } from "./client";
+import {
+  AssistantNavigation,
+  assistantConversationReady,
+  assistantNavigationPending,
+  conversationLocationKey,
+  type AssistantConversationOwnership,
+} from "./assistant-navigation";
 import { i18n } from "./i18n";
 import { onOperationError, reportOperationError } from "./operation-errors";
 import { useAssistantControls } from "./AssistantControls";
@@ -50,44 +61,82 @@ function AssistantWorkspace({
     assistants.items[0];
   const [opening, setOpening] = React.useState(false);
   const [openFailed, setOpenFailed] = React.useState(false);
-  const [openedAssistantId, setOpenedAssistantId] = React.useState<string>();
+  const [ownership, setOwnership] =
+    React.useState<AssistantConversationOwnership>();
   const [pendingProfile, setPendingProfile] = React.useState<string>();
   const [overviewOpen, setOverviewOpen] = React.useState(false);
   const [operationFailed, setOperationFailed] = React.useState(false);
   const [workspaceFailed, setWorkspaceFailed] = React.useState(false);
-  const navigationVersion = React.useRef(0);
-  const openingTarget = React.useRef<string | undefined>(undefined);
+  const locationKey = conversationLocationKey(snapshot);
+  const navigation = React.useRef(new AssistantNavigation(snapshot));
+  const externalLocation = React.useRef<string | undefined>(undefined);
+  const navigationChange = navigation.current.observe(snapshot);
+  if (navigationChange === "external")
+    externalLocation.current = snapshot.navigation
+      ? `route:${snapshot.navigation.id}`
+      : locationKey;
+  const bootstrapStarted = React.useRef(false);
+  if (snapshot.navigation) bootstrapStarted.current = true;
+  const initialOwnership = React.useRef(false);
+  const currentLocation = React.useRef(locationKey);
+  currentLocation.current = locationKey;
+  const [inspectedLocation, setInspectedLocation] = React.useState("");
   const activeId = React.useRef(active?.id);
   activeId.current = active?.id;
   React.useEffect(() => onOperationError(() => setOperationFailed(true)), []);
   React.useEffect(() => {
     if (active) {
       localStorage.setItem(selectionKey, active.id);
-      setSelected(active.id);
     }
   }, [active?.id, selectionKey]);
+  React.useEffect(() => {
+    if (
+      snapshot.navigation?.contextKey &&
+      navigation.current.acceptsRoute(snapshot.navigation.id)
+    )
+      setSelected(snapshot.navigation.contextKey);
+  }, [snapshot.navigation?.id, snapshot.navigation?.contextKey]);
 
   const openAssistant = React.useCallback(
-    async (id: string, fresh = false) => {
-      const version = ++navigationVersion.current;
-      openingTarget.current = id;
+    async (id: string, fresh = false): Promise<boolean> => {
+      const attempt = navigation.current.begin(undefined, id);
+      bootstrapStarted.current = true;
       setSelected(id);
       setOpening(true);
       setOpenFailed(false);
       setWorkspaceFailed(false);
       try {
         const conversation = await assistants.open(id, { fresh });
-        if (version !== navigationVersion.current || api.signal.aborted) return;
+        if (conversation.assistant?.id !== id)
+          throw new Error(
+            "The assistant chat is unavailable. Reopen the assistant and try again.",
+          );
+        const target = {
+          projectId: conversation.projectId,
+          sessionId: conversation.id,
+        };
+        if (
+          api.signal.aborted ||
+          !navigation.current.setTarget(attempt, target)
+        )
+          return false;
         await api.openConversation(conversation.id);
-        if (version === navigationVersion.current && !api.signal.aborted)
-          setOpenedAssistantId(id);
+        if (navigation.current.isCurrent(attempt) && !api.signal.aborted) {
+          setOwnership({
+            location: target,
+            identity: conversation.assistant,
+          });
+          return true;
+        }
+        return false;
       } catch (cause) {
-        if (version === navigationVersion.current && !api.signal.aborted) {
+        if (navigation.current.isCurrent(attempt) && !api.signal.aborted) {
           setOpenFailed(true);
           reportOperationError(cause);
         }
+        return false;
       } finally {
-        if (version === navigationVersion.current && !api.signal.aborted)
+        if (navigation.current.finish(attempt) && !api.signal.aborted)
           setOpening(false);
       }
     },
@@ -95,18 +144,110 @@ function AssistantWorkspace({
   );
   React.useEffect(() => {
     let alive = true;
-    void Promise.resolve().then(() => {
-      if (alive && active?.id && openingTarget.current !== active.id)
-        void openAssistant(active.id);
-    });
+    const version = navigation.current.version;
+    const location = {
+      projectId: snapshot.projectId,
+      sessionId: snapshot.sessionId,
+    };
+    if (
+      assistantNavigationPending(snapshot) ||
+      (snapshot.navigation &&
+        !navigation.current.acceptsRoute(snapshot.navigation.id))
+    ) {
+      setOpening(true);
+      return;
+    }
+    if (!location.sessionId) {
+      setOwnership({ location, identity: null });
+      setInspectedLocation(locationKey);
+      initialOwnership.current = true;
+      return;
+    }
+    void client.conversations
+      .ownership(location.sessionId as SessionId)
+      .then(unwrapHostResult)
+      .then((identity) => {
+        if (
+          !alive ||
+          api.signal.aborted ||
+          currentLocation.current !== locationKey ||
+          navigation.current.version !== version
+        )
+          return;
+        setOwnership({ location, identity });
+        setInspectedLocation(locationKey);
+        initialOwnership.current = true;
+        setOpening(false);
+        if (identity) {
+          bootstrapStarted.current = true;
+          setSelected(identity.id);
+        }
+      })
+      .catch((cause) => {
+        if (
+          !alive ||
+          api.signal.aborted ||
+          currentLocation.current !== locationKey ||
+          navigation.current.version !== version
+        )
+          return;
+        bootstrapStarted.current = true;
+        initialOwnership.current = true;
+        setInspectedLocation(locationKey);
+        setOwnership(undefined);
+        setOpening(false);
+        setOpenFailed(true);
+        reportOperationError(cause);
+      });
     return () => {
       alive = false;
     };
-  }, [active?.id, openAssistant]);
+  }, [
+    api,
+    locationKey,
+    snapshot.context?.key,
+    snapshot.navigation?.id,
+    snapshot.navigation?.contextKey,
+  ]);
+  React.useEffect(() => {
+    if (
+      !bootstrapStarted.current &&
+      initialOwnership.current &&
+      inspectedLocation === locationKey &&
+      !assistants.loading &&
+      active
+    )
+      void openAssistant(active.id);
+  }, [
+    active?.id,
+    assistants.loading,
+    inspectedLocation,
+    locationKey,
+    openAssistant,
+  ]);
+  React.useEffect(() => {
+    if (
+      !assistants.loading &&
+      selected &&
+      active?.id !== selected &&
+      active &&
+      !navigation.current.opening &&
+      !navigation.current.pending &&
+      !assistantNavigationPending(snapshot)
+    )
+      void openAssistant(active.id);
+  }, [
+    active?.id,
+    selected,
+    assistants.loading,
+    locationKey,
+    snapshot.context?.key,
+    snapshot.navigation?.id,
+    openAssistant,
+  ]);
   React.useEffect(
     () => () => {
-      navigationVersion.current++;
-      openingTarget.current = undefined;
+      navigation.current.cancel();
     },
     [api],
   );
@@ -114,34 +255,56 @@ function AssistantWorkspace({
   const newConversation = React.useCallback(async () => {
     if (activeId.current) await openAssistant(activeId.current, true);
   }, [openAssistant]);
+  const unownedConversation = Boolean(
+    snapshot.sessionId &&
+    ownership?.identity === null &&
+    conversationLocationKey(ownership.location) === locationKey,
+  );
+  const contextAssistant =
+    unownedConversation && !navigation.current.opening ? undefined : active;
   React.useEffect(() => {
-    if (active)
+    if (contextAssistant)
       api.setContext({
-        key: active.id,
-        executor: active.executor,
-        defaultSelection: active.selection,
+        key: contextAssistant.id,
+        executor: contextAssistant.executor,
+        defaultSelection: contextAssistant.selection,
         newConversation,
       });
     else api.setContext(null);
-  }, [api, active?.id, active?.executor, active?.selection, newConversation]);
+  }, [
+    api,
+    contextAssistant?.id,
+    contextAssistant?.executor,
+    contextAssistant?.selection,
+    newConversation,
+  ]);
   React.useEffect(() => () => api.setContext(null), [api]);
 
   const openHistory = React.useCallback(
     async (id: string) => {
+      const attempt = navigation.current.begin(
+        {
+          projectId: snapshot.projectId,
+          sessionId: id,
+        },
+        activeId.current,
+      );
+      bootstrapStarted.current = true;
       setOpening(true);
       setOpenFailed(false);
       try {
         await api.openConversation(id);
       } catch (cause) {
-        if (!api.signal.aborted) {
+        if (!api.signal.aborted && navigation.current.isCurrent(attempt)) {
           setOpenFailed(true);
           reportOperationError(cause);
         }
       } finally {
-        if (!api.signal.aborted) setOpening(false);
+        if (!api.signal.aborted && navigation.current.finish(attempt))
+          setOpening(false);
       }
     },
-    [api],
+    [api, snapshot.projectId],
   );
   const controls = useAssistantControls({
     assistants,
@@ -149,7 +312,9 @@ function AssistantWorkspace({
     profiles: snapshot.models,
     projectId: snapshot.projectId,
     sessionId: snapshot.sessionId as SessionId | undefined,
-    onCreated: (created) => setSelected(created.id),
+    onCreated: (created) => {
+      void openAssistant(created.id);
+    },
     onOpenConversation: (conversation) => openHistory(conversation.id),
     onOpenWorkspace: () => {
       controls.closeProfile();
@@ -158,11 +323,10 @@ function AssistantWorkspace({
       void (async () => {
         if (!active) return;
         if (
-          snapshot.context?.key !== active.id ||
-          openedAssistantId !== active.id ||
-          !snapshot.sessionId
+          !assistantConversationReady(snapshot, ownership, active.executor) &&
+          !(await openAssistant(active.id))
         )
-          await openAssistant(active.id);
+          return;
         await api.openFile(".");
       })().catch((cause) => {
         if (!api.signal.aborted) {
@@ -174,6 +338,17 @@ function AssistantWorkspace({
     overviewOpen,
     onToggleOverview: () => setOverviewOpen((value) => !value),
   });
+  React.useEffect(() => {
+    if (
+      externalLocation.current === locationKey ||
+      externalLocation.current === `route:${snapshot.navigation?.id}`
+    ) {
+      externalLocation.current = undefined;
+      controls.closeProfile();
+      setOverviewOpen(false);
+      setOpening(false);
+    }
+  }, [locationKey, snapshot.navigation?.id]);
   React.useEffect(() => {
     if (pendingProfile === active?.id) {
       controls.openProfile("general");
@@ -199,7 +374,7 @@ function AssistantWorkspace({
                 activeId={active?.id}
                 onSelect={(id) => {
                   controls.closeProfile();
-                  setSelected(id);
+                  void openAssistant(id);
                 }}
                 onCreate={controls.openCreate}
                 onNewConversation={(id) => {
@@ -214,7 +389,7 @@ function AssistantWorkspace({
                   if (id === active?.id) controls.openProfile("general");
                   else {
                     setPendingProfile(id);
-                    setSelected(id);
+                    void openAssistant(id);
                   }
                 }}
                 conversations={controls.history}
@@ -266,15 +441,17 @@ function AssistantWorkspace({
               welcomeIcon: <Bot size={24} />,
               headerActions: controls.header,
               welcomeActions: controls.welcomeActions,
-              executor: active?.executor,
-              defaultSelection: active?.selection,
+              executor: contextAssistant?.executor,
+              defaultSelection: contextAssistant?.selection,
               hidden: home && controls.profileOpen,
               pending:
                 opening ||
                 !active ||
-                snapshot.context?.key !== active.id ||
-                openedAssistantId !== active.id ||
-                !snapshot.sessionId,
+                !assistantConversationReady(
+                  snapshot,
+                  ownership,
+                  active.executor,
+                ),
               showProjectSelector: false,
               showSourceBadge: false,
               showMetrics: false,

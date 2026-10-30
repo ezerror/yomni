@@ -129,6 +129,7 @@ export function AssistantMemoryWorkspace({
     setActionFailed(false);
   }, [tab, view, query, kind, candidateStatus, importance]);
   useEffect(() => {
+    if (working) return;
     const current = ++requestVersion.current;
     setLoading(true);
     setFailed(false);
@@ -188,6 +189,7 @@ export function AssistantMemoryWorkspace({
     candidateStatus,
     importance,
     offset,
+    working,
   ]);
   useEffect(() => {
     if (!status.extracting && (!status.pending || status.failed)) return;

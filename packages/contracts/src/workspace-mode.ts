@@ -4,6 +4,36 @@ import type { ConversationExecutorRef } from "./conversation-executors";
 export const WORKSPACE_MODE_KIND = "pal.app-shell.workspace-mode";
 export const WORKSPACE_MODE_SLOT = "pal.app-shell.workspace-modes";
 
+/** Host-selected target; the resolver reads ownership through its ordinary public services. */
+export interface WorkspaceConversationResolutionInput {
+  readonly projectId: string;
+  readonly sessionId: string;
+}
+
+/** A match claims only the contribution that registered this resolver. */
+export interface WorkspaceConversationResolutionMatch {
+  readonly contextKey?: string | undefined;
+}
+
+export type WorkspaceConversationResolutionResult =
+  WorkspaceConversationResolutionMatch | null;
+
+/** Optional content fields on a workspace-mode contribution; slot and kind remain version 1. */
+export interface WorkspaceModeConversationRouting {
+  /** A declared read-only command admitted by this contribution's commands list. */
+  readonly resolveConversation?: string | undefined;
+  /** The ordinary project mode handles conversations unclaimed by other sources. */
+  readonly conversationSource?: "project" | undefined;
+}
+
+/** Ephemeral host resolution for this mode, never persisted onto conversation data. */
+export interface WorkspaceModeNavigation
+  extends
+    WorkspaceConversationResolutionInput,
+    WorkspaceConversationResolutionMatch {
+  readonly id: number;
+}
+
 /** Presentation/defaults only. Execution authority comes from the host's saved binding. */
 export interface WorkspaceModeContext {
   readonly key: string;
@@ -42,6 +72,7 @@ export interface WorkspaceModeSnapshot {
   readonly models: readonly ModelProfile[];
   readonly conversation?: import("./session").ConversationSummary | undefined;
   readonly context?: WorkspaceModeContext | undefined;
+  readonly navigation?: WorkspaceModeNavigation | undefined;
 }
 
 /** Same trusted UI-module lifecycle as existing host renderers. TNode is the host framework's node. */

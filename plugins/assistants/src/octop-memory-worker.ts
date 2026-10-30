@@ -109,12 +109,44 @@ export class OctopMemoryWorker {
     method: string,
     params: Record<string, unknown> = {},
     timeout = 30000,
+    signal?: AbortSignal,
   ): Promise<T> {
-    const task = this.queue
-      .catch(() => {})
-      .then(() => this.send<T>(method, params, timeout));
-    this.queue = task;
-    return task;
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    return new Promise<T>((resolve, reject) => {
+      let running = false;
+      const cleanup = () => signal?.removeEventListener("abort", abort);
+      const abort = () => {
+        cleanup();
+        if (running)
+          this.close(
+            signal!.reason instanceof Error
+              ? signal!.reason
+              : new Error("Memory operation cancelled", {
+                  cause: signal!.reason,
+                }),
+          );
+        reject(signal!.reason);
+      };
+      signal?.addEventListener("abort", abort, { once: true });
+      const task = this.queue
+        .catch(() => {})
+        .then(() => {
+          signal?.throwIfAborted();
+          running = true;
+          return this.send<T>(method, params, timeout);
+        });
+      this.queue = task;
+      task.then(
+        (value) => {
+          cleanup();
+          resolve(value);
+        },
+        (error) => {
+          cleanup();
+          reject(error);
+        },
+      );
+    });
   }
 
   private send<T>(

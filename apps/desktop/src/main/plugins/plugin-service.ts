@@ -217,14 +217,12 @@ export class PluginService {
   // Startup replays prepared packages before the first runtime activation.
   private activationReady = false;
   scheduling:
-    | import("../services/scheduled-run-host").ScheduledRunHostApi
-    | undefined;
+    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
-    | import("../services/delegation-service").DelegationService
-    | undefined;
+    import("../services/delegation-service").DelegationService | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -934,10 +932,11 @@ export class PluginService {
     input: import("@anypal/contracts").PluginSlotRequest,
     context: import("@anypal/contracts").ToolContext,
     request: import("@anypal/contracts").PluginUiRequest,
+    policy: { readonly readOnly?: boolean } = {},
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.slotInstances.call(
-        { key: sourceKey, owner, context, request },
+        { key: sourceKey, owner, context, request, ...policy },
         input,
         (contributor, module) =>
           this.hostRenderer(contributor, context.projectId ?? "", module),

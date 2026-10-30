@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent / "vendor"))
 
 from octop_memory import Memory, MemoryService
 from octop_memory.application import dashboard_data
+from octop_memory.application.config import MemoryRuntimeConfig
 from octop_memory.ports.llm import LLMClientError
 
 
@@ -47,9 +48,21 @@ class Worker:
         self.memory = Memory(namespace=namespace, backend_config={"db_path": str(self.database)})
         self.dispatch = dashboard_data.build_dispatch(self.memory)
         self.model = HostModel()
+        self.runtime_config = MemoryRuntimeConfig(
+            capture={"min_message_chars": 1},
+            extraction={"max_tokens": 2048, "promote": True, "regen_pages": True},
+        )
+        self.memory_service = MemoryService(
+            self.memory, llm=self.model, host="pal", config=self.runtime_config,
+            manual_documents_provider=lambda: {key: value["content"] for key, value in self.documents().items() if key != "PROACTIVE.md"},
+        )
+        self.initialize_tracking()
+
+    def initialize_tracking(self):
         with self.sql() as connection:
             connection.execute("CREATE TABLE IF NOT EXISTS pal_sources (atom_id TEXT PRIMARY KEY, kind TEXT, source TEXT)")
             connection.execute("CREATE TABLE IF NOT EXISTS pal_turns (run_id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE IF NOT EXISTS pal_extracted_events (namespace TEXT NOT NULL, session_id TEXT NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY (namespace, session_id, event_id))")
 
     def sql(self):
         from octop_memory.storage.backends.fts_text import register_fts_functions
@@ -59,10 +72,40 @@ class Worker:
 
     def service(self, config=None):
         config = config or {}
-        return MemoryService(self.memory, llm=self.model, host="pal", config={
-            "capture": {"min_message_chars": 1},
-            "extraction": {"max_tokens": config.get("maxTokens", 2048), "promote": True, "regen_pages": True},
-        }, manual_documents_provider=lambda: {key: value["content"] for key, value in self.documents().items() if key != "PROACTIVE.md"})
+        self.runtime_config.extraction["max_tokens"] = config.get("maxTokens", 2048)
+        return self.memory_service
+
+    def extract(self, session_id, config):
+        service = self.service(config)
+        runtime = service._runtime
+        # Foreground/background workers share SQLite; reload after another worker,
+        # deletion or restore instead of relying on this process's LRU cache.
+        with self.sql() as connection:
+            saved = {row[0] for row in connection.execute(
+                f"SELECT progress.event_id FROM pal_extracted_events AS progress JOIN {self.memory.namespace}_raw_events AS raw ON raw.id=progress.event_id WHERE progress.namespace=? AND progress.session_id=?",
+                (self.memory.namespace, session_id),
+            )}
+        seen = runtime._seen_ids_for(session_id)
+        seen.clear()
+        seen.update(saved)
+        try:
+            result = service.extract(session_id, incremental=True)
+            if result.get("failure_reason"):
+                seen.clear()
+                seen.update(saved)
+                return result
+            # The vendored runtime advances its cache before downstream work.
+            # Persist receipts only after the complete successful pass returns.
+            with self.sql() as connection:
+                connection.executemany(
+                    "INSERT OR IGNORE INTO pal_extracted_events VALUES (?, ?, ?)",
+                    [(self.memory.namespace, session_id, event_id) for event_id in seen - saved],
+                )
+            return result
+        except Exception:
+            seen.clear()
+            seen.update(saved)
+            raise
 
     def record(self, atom):
         candidate = self.memory.get_candidate(atom.candidate_id)
@@ -150,7 +193,7 @@ class Worker:
         if method == "forget_session":
             return self.forget_session(params["sessionId"])
         if method == "extract":
-            return self.service(config).extract(params["sessionId"], incremental=True)
+            return self.extract(params["sessionId"], config)
         if method == "reconcile_documents":
             documents = {key: value["content"] for key, value in self.documents().items() if key != "PROACTIVE.md"}
             return self.service(config).reconcile_manual_documents(documents, is_current=lambda: documents == {key: value["content"] for key, value in self.documents().items() if key != "PROACTIVE.md"})
@@ -257,6 +300,8 @@ class Worker:
                 connection.execute(f"DELETE FROM {ns}_digests WHERE EXISTS (SELECT 1 FROM json_each(episode_ids) WHERE value=?)", (episode_id,))
                 connection.execute(f"DELETE FROM {ns}_episodes WHERE id=?", (episode_id,))
             connection.execute(f"DELETE FROM {ns}_raw_events WHERE session_id=? OR thread_id=?", (session_id, session_id))
+            connection.execute("DELETE FROM pal_extracted_events WHERE namespace=? AND session_id=?", (ns, session_id))
+            connection.executemany("DELETE FROM pal_extracted_events WHERE namespace=? AND event_id=?", [(ns, event_id) for event_id in raw_ids])
             connection.execute(f"DELETE FROM {ns}_thread_active_entities WHERE thread_id=?", (session_id,))
             for entity_id in entities:
                 connection.execute(f"DELETE FROM {ns}_entity_pages WHERE entity_id=?", (entity_id,))
@@ -268,6 +313,7 @@ class Worker:
                     connection.execute(f"DELETE FROM {ns}_thread_active_entities WHERE entity_id=?", (entity_id,))
                     connection.execute(f"DELETE FROM {ns}_journal WHERE target_entity_id=?", (entity_id,))
                     connection.execute(f"DELETE FROM {ns}_entities WHERE id=?", (entity_id,))
+        self.memory_service._runtime._extracted_ids.pop(session_id, None)
         return {"removed": len(atoms), "raw_removed": len(raw_ids)}
 
     def backup(self, kind):
@@ -321,6 +367,8 @@ class Worker:
                     raise ValueError("This backup belongs to another assistant")
                 with self.sql() as destination:
                     source.backup(destination)
+            self.initialize_tracking()
+            self.memory_service._runtime._extracted_ids.clear()
             return {"backup_id": before, "complete": True}
         raise ValueError("Unknown storage operation")
 

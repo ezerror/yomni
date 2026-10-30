@@ -7,15 +7,23 @@ import type {
 } from "@anypal/contracts";
 import type { AssistantService } from "./assistant-service";
 import { z } from "zod";
+import { AssistantUiOperations } from "./ui-operation-jobs";
 const request = z
   .object({ operation: z.string().min(1), input: z.unknown().optional() })
   .strict();
 const selected = z.object({ id: z.string().uuid() }).passthrough();
+const operationTarget = z.object({ id: z.string().uuid() }).strict();
+const backgroundMethods = new Set([
+  "memoryManage",
+  "memorySave",
+  "memoryRemove",
+]);
 /** One declared, owner-bound UI command. Domain calls still use ordinary public services. */
 export function assistantUi(
   host: PluginContext,
   service: () => AssistantService,
 ) {
+  const operations = new AssistantUiOperations(host);
   return async (
     raw: unknown,
     execution: PluginCommandExecution,
@@ -36,8 +44,26 @@ export function assistantUi(
         ? { sessionId: execution.context.sessionId }
         : {}),
     };
-    if (methods[value.operation])
-      return methods[value.operation]!.call(value.input, context);
+    if (value.operation === "operationResult")
+      return operations.result(
+        operationTarget.parse(value.input).id,
+        execution.context,
+      );
+    const method = methods[value.operation];
+    if (method) {
+      if (backgroundMethods.has(value.operation)) {
+        const input = structuredClone(value.input);
+        return operations.start(
+          execution.context,
+          execution.request.locale.startsWith("zh")
+            ? "助理记忆"
+            : "Assistant memory",
+          (backgroundSignal) =>
+            method.call(input, { ...context, signal: backgroundSignal }),
+        );
+      }
+      return method.call(value.input, context);
+    }
     if (value.operation === "executors") {
       const projectId = "independent";
       return host.services!.executors!.call(
@@ -67,6 +93,25 @@ export function assistantUi(
           },
         })),
       } satisfies ToolSettingsSnapshot;
+    }
+    if (value.operation === "conversationOwnership") {
+      const target = operationTarget.parse(value.input);
+      let conversation;
+      try {
+        conversation = await service().conversation(
+          target.id as import("@anypal/contracts").SessionId,
+        );
+      } catch {
+        throw new Error(
+          "Couldn't read this conversation. Reopen it and try again.",
+        );
+      }
+      signal.throwIfAborted();
+      if (!conversation)
+        throw new Error(
+          "This conversation is unavailable. Choose another conversation.",
+        );
+      return conversation.assistant ?? null;
     }
     if (
       ["conversationGet", "conversationUpdate", "conversationRemove"].includes(

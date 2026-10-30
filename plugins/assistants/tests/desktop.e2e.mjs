@@ -104,6 +104,8 @@ await writeFile(
   ),
 );
 const requests = [];
+const memoryRequests = [];
+let delayNextMemoryRequest = false;
 const server = createServer(async (request, response) => {
   let source = "";
   for await (const chunk of request) source += chunk;
@@ -119,8 +121,23 @@ const server = createServer(async (request, response) => {
     return;
   }
   const input = JSON.parse(source);
-  requests.push(input);
-  const content = "The assistant plugin replied successfully.";
+  const memoryRequest = input.messages?.some(
+    (message) =>
+      message.role === "system" &&
+      String(message.content).includes(
+        "Return only valid JSON matching the requested schema.",
+      ),
+  );
+  if (memoryRequest) {
+    memoryRequests.push(input);
+    if (delayNextMemoryRequest) {
+      delayNextMemoryRequest = false;
+      await new Promise((resolve) => setTimeout(resolve, 7000));
+    }
+  } else requests.push(input);
+  const content = memoryRequest
+    ? JSON.stringify({ candidates: [], episodes: [] })
+    : "The assistant plugin replied successfully.";
   if (input.stream) {
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     response.end(
@@ -146,6 +163,14 @@ const record = (message) => {
   checks.push(message);
   console.log(message);
 };
+async function openSearchedConversation(id, title) {
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "命令面板", exact: true });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill(title);
+  await palette.locator(`[data-command-id="conversation:${id}"]`).click();
+  await expect(palette).not.toBeVisible();
+}
 try {
   application = await electron.launch({
     args: [join(appRoot, "tests/desktop/bootstrap.mjs")],
@@ -240,8 +265,18 @@ try {
           input: { operation, ...(input ? { input } : {}) },
         },
       });
-    globalThis.assistantTestCall = call;
-    return call("list");
+    globalThis.assistantTestCall = async (operation, input) => {
+      const result = await call(operation, input);
+      if (result?.kind !== "operation") return result;
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const state = await call("operationResult", { id: result.id });
+        if (state.status === "succeeded") return state.value;
+        if (state.status !== "pending")
+          throw new Error(`Memory operation ${state.status}`);
+      }
+    };
+    return globalThis.assistantTestCall("list");
   }, scope);
   const assistant = identities[0];
   await page.evaluate(
@@ -293,6 +328,130 @@ try {
   record(
     "Chat, durable history and own workspace binding work through public contracts",
   );
+  const sourceChatA = chats[0];
+  const second = await page.evaluate(
+    async ({ firstId, profileId }) => {
+      await globalThis.assistantTestCall("conversationUpdate", {
+        id: firstId,
+        patch: { title: "Assistant A source check" },
+      });
+      return globalThis.assistantTestCall("create", {
+        name: "Source assistant B",
+        prompt: "You are the source-routing assistant B. Keep this identity.",
+        selection: { profileId, model: "fixture-a", reasoningEffort: "none" },
+      });
+    },
+    { firstId: sourceChatA.id, profileId: profile.id },
+  );
+  await page
+    .locator(".mu-assistant-list-item")
+    .filter({ hasText: second.name })
+    .click();
+  await expect(textbox).toBeEditable();
+  await textbox.fill("A message owned by routing assistant B");
+  await textbox.press("Enter");
+  await expect(
+    page.locator(".assistant-plugin-native .message-row.assistant"),
+  ).toHaveCount(1);
+  const sourceChatB = await page.evaluate(async (id) => {
+    const [chat] = await globalThis.assistantTestCall("conversations", { id });
+    await globalThis.assistantTestCall("conversationUpdate", {
+      id: chat.id,
+      patch: { title: "Assistant B source check" },
+    });
+    return chat;
+  }, second.id);
+  await textbox.fill("Unsent draft for source B");
+  await openSearchedConversation(sourceChatA.id, "Assistant A source check");
+  await expect(
+    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+  ).toContainText(assistant.name);
+  await expect(textbox).toBeEditable();
+  await textbox.fill("Unsent draft for source A");
+  await openSearchedConversation(sourceChatB.id, "Assistant B source check");
+  await expect(
+    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+  ).toContainText(second.name);
+  await expect(textbox).toHaveValue("Unsent draft for source B");
+  await textbox.fill("Continue the same source B conversation");
+  await textbox.press("Enter");
+  await expect(
+    page.locator(".assistant-plugin-native .message-row.assistant"),
+  ).toHaveCount(2);
+  assert.equal(requests.at(-1).model, "fixture-a");
+  assert.ok(
+    JSON.stringify(requests.at(-1).messages).includes(
+      "source-routing assistant B",
+    ),
+  );
+  await openSearchedConversation(sourceChatA.id, "Assistant A source check");
+  await expect(textbox).toHaveValue("Unsent draft for source A");
+  await page.waitForTimeout(350);
+  await page.screenshot({
+    path: join(artifacts, "source-assistant-navigation.png"),
+  });
+  record(
+    "Global search follows assistant ownership, model and unsent drafts across A and B",
+  );
+  await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
+  await page.getByRole("option", { name: "项目", exact: true }).click();
+  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  const projectComposer = page.locator(".workspace .composer textarea");
+  await expect(projectComposer).toBeEditable();
+  await projectComposer.fill("Ordinary project provenance check");
+  await projectComposer.press("Enter");
+  await expect(
+    page.locator(".workspace .message-row.assistant").last(),
+  ).toContainText("replied successfully");
+  const projectChat = await page.evaluate(async () => {
+    const result = await window.pal.conversations.search(
+      ["default", "independent"],
+      "Ordinary project provenance check",
+    );
+    if (!result.ok || !result.value.length)
+      throw new Error("Project conversation not found");
+    const chat = result.value[0];
+    const saved = await window.pal.conversations.update(chat.id, {
+      title: "Project source check",
+    });
+    if (!saved.ok) throw new Error("Project conversation could not be named");
+    return chat;
+  });
+  await openSearchedConversation(sourceChatA.id, "Assistant A source check");
+  await expect(page.locator(".assistant-plugin-layout")).toBeVisible();
+  await expect(textbox).toHaveValue("Unsent draft for source A");
+  await openSearchedConversation(projectChat.id, "Project source check");
+  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  await expect(
+    page.locator(".workspace .message-row.user").first(),
+  ).toContainText("Ordinary project provenance check");
+  await expect(projectComposer).toBeEditable();
+  await projectComposer.fill("Continue this ordinary project conversation");
+  await projectComposer.press("Enter");
+  await expect(page.locator(".workspace .message-row.assistant")).toHaveCount(
+    2,
+  );
+  await expect(
+    page.locator(".workspace .message-row.assistant").last(),
+  ).toContainText("replied successfully");
+  assert.equal(
+    await page.evaluate(async (id) => {
+      const result = await window.pal.conversations.get(id);
+      if (!result.ok) throw new Error("Project conversation unavailable");
+      return !!result.value?.executionBinding;
+    }, projectChat.id),
+    false,
+  );
+  await page.waitForTimeout(1500);
+  await page.screenshot({
+    path: join(artifacts, "source-project-navigation.png"),
+  });
+  await openSearchedConversation(sourceChatA.id, "Assistant A source check");
+  await expect(textbox).toHaveValue("Unsent draft for source A");
+  await textbox.fill("");
+  record(
+    "Global search routes project sessions to their source without binding an assistant",
+  );
   await page
     .locator(".assistant-plugin-sidebar")
     .getByRole("button", { name: /^新聊天:/ })
@@ -302,11 +461,21 @@ try {
   await expect(
     page.locator(".assistant-plugin-native .message-row.user"),
   ).toHaveCount(0);
+  await expect(
+    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+  ).toContainText(second.name);
+  await page
+    .locator(".assistant-plugin-sidebar")
+    .getByRole("button", { name: `新聊天: ${assistant.name}`, exact: true })
+    .click();
+  await expect(textbox).toBeEditable();
+  await expect(
+    page.locator(".assistant-plugin-native .message-row.user"),
+  ).toHaveCount(0);
   record("New chat opens without losing the previous chat");
   await page
     .locator(".assistant-plugin-contacts")
-    .getByRole("button", { name: /^个人档案:/ })
-    .first()
+    .getByRole("button", { name: `个人档案: ${assistant.name}`, exact: true })
     .click();
   await expect(page.locator(".mu-assistant-profile")).toBeVisible();
   await expect(
@@ -334,6 +503,32 @@ try {
   }, assistant.id);
   await page.screenshot({ path: join(artifacts, "memory-light.png") });
   record("Profile and embedded memory UI open; independent task entry absent");
+  await page.evaluate(
+    (id) =>
+      globalThis.assistantTestCall("memoryManage", {
+        id,
+        operation: "settings_save",
+        input: { automatic: false, maxRetries: 0 },
+      }),
+    assistant.id,
+  );
+  const extract = page.getByRole("button", { name: "立即提炼", exact: true });
+  const memoryRequestCount = memoryRequests.length;
+  delayNextMemoryRequest = true;
+  await extract.click();
+  await expect
+    .poll(() => memoryRequests.length, { timeout: 15000 })
+    .toBeGreaterThan(memoryRequestCount);
+  await page.waitForTimeout(5300);
+  await expect(extract).toBeDisabled();
+  await page.screenshot({ path: join(artifacts, "memory-long-operation.png") });
+  await expect(extract).toBeEnabled({ timeout: 25000 });
+  await expect(page.locator(".mu-memory-workspace")).not.toContainText(
+    "提炼失败",
+  );
+  record(
+    "Memory extraction exceeding five seconds finishes through a managed task",
+  );
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
   await page.getByRole("menuitem", { name: "明暗模式", exact: true }).hover();
@@ -377,7 +572,14 @@ try {
     "Disabling the ordinary plugin removes the mode and returns to Projects",
   );
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ artifacts, checks, requests: requests.length }));
+  console.log(
+    JSON.stringify({
+      artifacts,
+      checks,
+      requests: requests.length,
+      memoryRequests: memoryRequests.length,
+    }),
+  );
 } catch (error) {
   if (page && !page.isClosed())
     await page
@@ -387,7 +589,7 @@ try {
 } finally {
   await writeFile(
     join(artifacts, "result.json"),
-    JSON.stringify({ checks, errors, logs, requests }, null, 2),
+    JSON.stringify({ checks, errors, logs, requests, memoryRequests }, null, 2),
   );
   await application?.close();
   server.close();

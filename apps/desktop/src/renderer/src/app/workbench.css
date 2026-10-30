@@ -29,6 +29,13 @@
   gap: 12px;
   padding: 20px;
 }
+.conversation-source-error {
+  position: fixed;
+  z-index: 10000;
+  right: 12px;
+  bottom: 12px;
+  max-width: min(360px, calc(100vw - 24px));
+}
 .activity-bar {
   flex: 0 0 56px;
   display: flex;

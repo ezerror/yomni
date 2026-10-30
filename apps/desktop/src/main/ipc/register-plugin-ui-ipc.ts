@@ -16,7 +16,11 @@ import { BrowserWindow, ipcMain, dialog } from "electron";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { startRunSchema } from "./schemas";
-import type { SessionId } from "@anypal/contracts";
+import type {
+  PluginSlotRequest,
+  PluginSlotSnapshot,
+  SessionId,
+} from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import { APP_SHELL_OWNER } from "../plugins/embedded/app-shell";
 import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
@@ -741,13 +745,31 @@ export function registerPluginUiIpc(
         throw new Error("Workspace mode slot mismatch");
       input = { ...input, context };
     } else if (input.operation === "update") input = { ...input, context };
-    return plugins.slotCall(
-      `workspace:${event.sender.id}`,
-      APP_SHELL_OWNER,
-      input,
-      { sessionId: "", runId: "", signal: binding.controller.signal },
-      { id: WORKSPACE_MODE_SLOT, sessionId: "", locale: value.locale },
-    );
+    const lifetime = binding.controller.signal;
+    const call = (request: PluginSlotRequest, readOnly = false) =>
+      plugins.slotCall(
+        `workspace:${event.sender.id}`,
+        APP_SHELL_OWNER,
+        request,
+        { sessionId: "", runId: "", signal: lifetime },
+        { id: WORKSPACE_MODE_SLOT, sessionId: "", locale: value.locale },
+        { readOnly },
+      );
+    if (input.operation === "invoke") {
+      const invocation = input;
+      const snapshot = (await call({
+        operation: "snapshot",
+        mount: invocation.mount,
+      })) as PluginSlotSnapshot;
+      const contribution = snapshot.contributions.find(
+        (item) => item.handle === invocation.handle,
+      );
+      return call(
+        invocation,
+        contribution?.content.resolveConversation === invocation.command,
+      );
+    }
+    return call(input);
   });
   const toolSlotWindows = new WeakSet<Electron.WebContents>();
   ipcMain.handle("plugins:tool-slot-open", async (event, raw: unknown) => {

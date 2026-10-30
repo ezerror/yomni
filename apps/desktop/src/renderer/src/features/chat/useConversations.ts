@@ -138,7 +138,9 @@ export function useConversations(
       return;
     setError("");
     setItems(list.filter((item) => !item.delegationSource));
-    if (conversation && selectionVersion.current === version) {
+    const sameSelection =
+      selectionVersion.current === version && activeRef.current?.id === id;
+    if (conversation && sameSelection) {
       conversation = {
         ...conversation,
         messages: reconcileMessages(
@@ -151,7 +153,7 @@ export function useConversations(
       remember(conversation);
       activeRef.current = conversation;
       setActive(conversation);
-    } else if (id && selectionVersion.current === version && !conversation) {
+    } else if (id && sameSelection && !conversation) {
       activeRef.current = null;
       setActive(null);
     }
@@ -247,7 +249,8 @@ export function useConversations(
     }
     await refresh();
   }
-  async function select(id: SessionId): Promise<void> {
+  async function select(id: SessionId, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return;
     const retrying = failedSelectionId.current === id;
     setSelectionError("");
     failedSelectionId.current = undefined;
@@ -256,6 +259,7 @@ export function useConversations(
       return;
     }
     const version = ++selectionVersion.current;
+    refreshVersion.current += 1;
     const cached = cache.current.get(id);
     if (cached) {
       activeRef.current = cached;
@@ -264,6 +268,7 @@ export function useConversations(
     try {
       let conversation = await conversationApi.get(id);
       if (
+        signal?.aborted ||
         version !== selectionVersion.current ||
         scopeRef.current !== selectionKey
       )
@@ -293,6 +298,7 @@ export function useConversations(
       setSelectionGeneration((value) => value + 1);
     } catch (cause) {
       if (
+        signal?.aborted ||
         version !== selectionVersion.current ||
         scopeRef.current !== selectionKey
       )

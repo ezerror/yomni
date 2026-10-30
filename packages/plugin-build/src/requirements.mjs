@@ -64,6 +64,19 @@ export function inferHostRequirements(directory, manifest) {
             )
               requirements["pal.context.models.text"] = 1;
             if (
+              (owner === "WorkspaceModeSnapshot" && name === "navigation") ||
+              [
+                "WorkspaceModeNavigation",
+                "WorkspaceModeConversationRouting",
+                "WorkspaceConversationResolutionInput",
+                "WorkspaceConversationResolutionMatch",
+              ].includes(owner)
+            ) {
+              requirements["pal.ui.workspace-mode.conversation-routing"] = 1;
+              requirements["pal.ui.workspace-mode"] = 1;
+              continue;
+            }
+            if (
               owner === "PluginWorkspaceModeProps" ||
               owner === "PluginWorkspaceModeProps.api" ||
               owner === "NativeConversationPresentation" ||

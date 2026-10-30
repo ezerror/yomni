@@ -7,6 +7,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.workbench.hostRenderer": 1,
   "pal.ui.workbench.openConversation": 1,
   "pal.ui.workspace-mode": 1,
+  "pal.ui.workspace-mode.conversation-routing": 1,
   "pal.permission.app-executors.read": 1,
   "pal.permission.app-projects.read": 1,
   "pal.permission.app-conversations.write": 1,
@@ -222,14 +223,21 @@ export function requiredHostCapabilities(
     manifest.declarations?.provides?.permissions?.map((p) => p.id) ?? [],
   );
   if (manifest.declarations) result["pal.plugin.declarations"] = 1;
-  if (
-    manifest.declarations?.consumes?.slots?.some((entry) =>
+  const workspaceModes =
+    manifest.declarations?.consumes?.slots?.filter((entry) =>
       "slot" in entry.target
         ? entry.target.slot === WORKSPACE_MODE_SLOT
         : entry.target.kind === WORKSPACE_MODE_KIND,
+    ) ?? [];
+  if (workspaceModes.length) result["pal.ui.workspace-mode"] = 1;
+  if (
+    workspaceModes.some((entry) =>
+      ["resolveConversation", "conversationSource"].some((field) =>
+        Object.hasOwn(entry.content, field),
+      ),
     )
   )
-    result["pal.ui.workspace-mode"] = 1;
+    result["pal.ui.workspace-mode.conversation-routing"] = 1;
   if (
     manifest.declarations?.consumes?.commands?.some(
       (c) => c.id === "pal.fs.read" || c.id === "pal.fs.write",

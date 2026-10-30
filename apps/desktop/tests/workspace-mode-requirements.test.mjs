@@ -1,0 +1,156 @@
+import { it, expect } from "vitest";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  HOST_CAPABILITIES,
+  WORKSPACE_MODE_KIND,
+  WORKSPACE_MODE_SLOT,
+  hostCompatibilityIssues,
+  requiredHostCapabilities,
+} from "@anypal/contracts";
+import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
+
+const routingCapability = "pal.ui.workspace-mode.conversation-routing";
+const mode = (
+  content = {},
+  target = { slot: WORKSPACE_MODE_SLOT, version: 1 },
+) => ({
+  apiVersion: 1,
+  id: "example.research",
+  name: "Research",
+  version: "1.0.0",
+  main: "dist/index.cjs",
+  permissions: [],
+  declarations: {
+    consumes: {
+      slots: [
+        {
+          id: "example.research.mode",
+          target,
+          commands: ["example.research.resolve"],
+          content: {
+            title: "Research",
+            component: { module: "mode", export: "default" },
+            props: {},
+            ...content,
+          },
+        },
+      ],
+    },
+  },
+});
+
+async function sourceFixture(source, run) {
+  const root = await mkdtemp(
+    join(tmpdir(), "pal-workspace-mode-requirements-"),
+  );
+  try {
+    await mkdir(join(root, "ui"));
+    await writeFile(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          paths: {
+            "@anypal/contracts": [
+              fileURLToPath(
+                new URL(
+                  "../../../packages/contracts/src/index.ts",
+                  import.meta.url,
+                ),
+              ),
+            ],
+          },
+        },
+      }),
+    );
+    await writeFile(join(root, "ui/mode.ts"), source);
+    await run(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+it.each([
+  { resolveConversation: "example.research.resolve" },
+  { conversationSource: "project" },
+])(
+  "infers conversation routing from optional workspace-mode metadata: %j",
+  async (content) => {
+    await sourceFixture("export {};", async (root) => {
+      for (const target of [
+        { slot: WORKSPACE_MODE_SLOT, version: 1 },
+        { kind: WORKSPACE_MODE_KIND, version: 1 },
+      ]) {
+        const manifest = mode(content, target);
+        expect(requiredHostCapabilities(manifest)[routingCapability]).toBe(1);
+        expect(inferHostRequirements(root, manifest)[routingCapability]).toBe(
+          1,
+        );
+        const oldHost = { ...HOST_CAPABILITIES };
+        delete oldHost[routingCapability];
+        expect(hostCompatibilityIssues(manifest, oldHost)).toContain(
+          `Unsupported host capability: ${routingCapability}@1`,
+        );
+      }
+    });
+  },
+);
+
+it("keeps version-one workspace contributions compatible when they do not use conversation routing", () => {
+  const legacy = mode();
+  const oldHost = { ...HOST_CAPABILITIES };
+  delete oldHost[routingCapability];
+  expect(requiredHostCapabilities(legacy)["pal.ui.workspace-mode"]).toBe(1);
+  expect(requiredHostCapabilities(legacy)).not.toHaveProperty(
+    routingCapability,
+  );
+  expect(hostCompatibilityIssues(legacy, oldHost)).toEqual([]);
+  expect(
+    requiredHostCapabilities(
+      mode(
+        {
+          resolveConversation: "example.research.resolve",
+          conversationSource: "project",
+        },
+        { slot: "example.other-slot", version: 1 },
+      ),
+    ),
+  ).not.toHaveProperty(routingCapability);
+});
+
+it.each([
+  'import type { WorkspaceModeSnapshot } from "@anypal/contracts"; export const target = (snapshot: WorkspaceModeSnapshot) => snapshot.navigation?.contextKey;',
+  'import type { WorkspaceConversationResolutionInput, WorkspaceConversationResolutionResult } from "@anypal/contracts"; export const resolve = (input: WorkspaceConversationResolutionInput): WorkspaceConversationResolutionResult => input.projectId ? {contextKey: input.sessionId} : null;',
+  'import type { WorkspaceModeConversationRouting } from "@anypal/contracts"; export const command = (routing: WorkspaceModeConversationRouting) => routing.resolveConversation;',
+  'import type { WorkspaceModeNavigation } from "@anypal/contracts"; export const target = (navigation: WorkspaceModeNavigation) => [navigation.id, navigation.sessionId];',
+])(
+  "infers routing requirements from its published contract members",
+  async (source) => {
+    await sourceFixture(source, async (root) => {
+      const result = inferHostRequirements(root, mode());
+      expect(result).toMatchObject({
+        "pal.ui.workspace-mode": 1,
+        [routingCapability]: 1,
+      });
+      expect(
+        Object.keys(result).filter((key) => key.startsWith(routingCapability)),
+      ).toEqual([routingCapability]);
+    });
+  },
+);
+
+it("does not require routing for ordinary workspace snapshot access", async () => {
+  await sourceFixture(
+    'import type { PluginWorkspaceModeProps } from "@anypal/contracts"; export const render = (props: PluginWorkspaceModeProps) => props.snapshot.projectId;',
+    async (root) => {
+      const result = inferHostRequirements(root, mode());
+      expect(result["pal.ui.workspace-mode"]).toBe(1);
+      expect(result).not.toHaveProperty(routingCapability);
+    },
+  );
+});

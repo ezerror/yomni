@@ -7,8 +7,13 @@ import type {
   ConversationExecutorCatalog,
   ToolSettingsSnapshot,
 } from "@anypal/contracts";
-import type { AssistantsApi, Conversation } from "../shared/types";
+import type {
+  AssistantsApi,
+  Conversation,
+  AssistantConversationIdentity,
+} from "../shared/types";
 import { ASSISTANT_MEMORY_READ_OPERATIONS } from "../shared/types";
+import { executeAssistantOperation } from "./operation-client";
 let current:
   | {
       api: PluginWorkspaceModeProps<unknown>["api"];
@@ -27,10 +32,7 @@ export function currentSnapshot(): WorkspaceModeSnapshot {
 }
 async function call<T>(operation: string, input?: unknown): Promise<T> {
   if (!current) throw new Error("Assistant interface is unavailable");
-  return current.api.command.execute<T>("pal.app-assistants.ui", {
-    operation,
-    ...(input === undefined ? {} : { input }),
-  });
+  return executeAssistantOperation<T>(current.api, operation, input);
 }
 async function result<T>(
   operation: string,
@@ -64,6 +66,10 @@ const assistants: AssistantsApi = {
 export const client = {
   assistants,
   conversations: {
+    ownership: (id: SessionId) =>
+      result<AssistantConversationIdentity | null>("conversationOwnership", {
+        id,
+      }),
     get: (id: SessionId) => result<Conversation>("conversationGet", { id }),
     update: (id: SessionId, patch: ConversationPatch) =>
       result<Conversation>("conversationUpdate", { id, patch }),

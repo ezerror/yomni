@@ -197,6 +197,43 @@ async function fixture() {
   };
 }
 
+it("resolves its own conversation provenance and leaves ordinary sessions unclaimed", async () => {
+  const f = await fixture();
+  const [assistant] = (await f.ui("list")) as { id: string }[];
+  const owned = (await f.ui("open", { id: assistant!.id })) as Conversation;
+  const resolver = f.command("pal.app-assistants.conversation.resolve");
+  expect(resolver.readOnly).toBe(true);
+  const resolve = (projectId: string, sessionId: string) =>
+    resolver.run({ projectId, sessionId }, f.execution());
+  f.operations.mockClear();
+  f.workspaces.mockClear();
+  expect(await resolve(owned.projectId, owned.id)).toEqual({
+    contextKey: assistant!.id,
+  });
+  const ordinary = {
+    id: randomUUID() as SessionId,
+    projectId: "independent",
+    title: "Ordinary conversation",
+    createdAt: "2026-10-30T00:00:00Z",
+    updatedAt: "2026-10-30T00:00:00Z",
+    messages: [],
+  };
+  f.rows.set(ordinary.id, ordinary);
+  expect(await resolve(ordinary.projectId, ordinary.id)).toBeNull();
+  await expect(resolve("different-project", owned.id)).rejects.toThrow(
+    "unavailable",
+  );
+  await expect(resolve("independent", randomUUID())).rejects.toThrow(
+    "unavailable",
+  );
+  f.rows.set(ordinary.id, { ...ordinary, deletedAt: "2026-10-30T01:00:00Z" });
+  await expect(resolve(ordinary.projectId, ordinary.id)).rejects.toThrow(
+    "unavailable",
+  );
+  expect(f.operations).not.toHaveBeenCalled();
+  expect(f.workspaces).not.toHaveBeenCalled();
+});
+
 it("activates through its declared module and saves multiple ordinary chats from the declared UI command", async () => {
   const f = await fixture();
   expect(f.contributions.permissions).toEqual(
@@ -356,6 +393,7 @@ it("resolves configured foreign child agents through the public executor service
         messageId: "user",
       },
     }),
+    expect.any(AbortSignal),
   );
   await expect(
     memory.execute(
@@ -390,6 +428,10 @@ it("resolves configured foreign child agents through the public executor service
     maxChars: 100,
   });
   expect(snippet).toEqual([{ id: "assistant-memory", text: "Saved context" }]);
+  const memorySignal = f.memory.upsert.mock.calls[0][2] as AbortSignal;
+  expect(memorySignal.aborted).toBe(false);
+  f.controller.abort(new Error("Run stopped"));
+  expect(memorySignal.aborted).toBe(true);
 });
 
 it("captures ordinary completed turns and ignores failed, unowned and delegated runs", async () => {
@@ -418,14 +460,18 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
     generate: vi.fn(async () => "unused"),
   };
   await f.contributions.runCompleted!(event, observation);
-  expect(f.memory.capture).toHaveBeenCalledWith(identity!.id, {
-    runId: "message:reply",
-    sessionId: chat.id,
-    user: "Use tea",
-    assistant: "Saved",
-    userAt: createdAt,
-    assistantAt: completedAt,
-  });
+  expect(f.memory.capture).toHaveBeenCalledWith(
+    identity!.id,
+    {
+      runId: "message:reply",
+      sessionId: chat.id,
+      user: "Use tea",
+      assistant: "Saved",
+      userAt: createdAt,
+      assistantAt: completedAt,
+    },
+    observation.signal,
+  );
   await f.contributions.runCompleted!(
     { ...event, outcome: "failed" },
     observation,
@@ -456,7 +502,11 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
     { sessionId: chat.id, projectId: "independent", forgetDerivedData: true },
     f.signal,
   );
-  expect(f.memory.forgetSession).toHaveBeenCalledWith(identity!.id, chat.id);
+  expect(f.memory.forgetSession).toHaveBeenCalledWith(
+    identity!.id,
+    chat.id,
+    f.signal,
+  );
   const saved = JSON.parse(
     await readFile(
       join(f.directory, "data", "assistants", "assistants.json"),
