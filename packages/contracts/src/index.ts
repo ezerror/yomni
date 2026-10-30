@@ -32,6 +32,7 @@ export * from "./session";
 export * from "./run-changes";
 export * from "./projects";
 export * from "./workspace-bindings";
+export * from "./workspace-mode";
 
 export * from "./web-pages";
 
@@ -47,7 +48,6 @@ export * from "./composer";
 export * from "./plugin-scheduling";
 export * from "./plugin-delegation";
 export * from "./conversation-executors";
-export * from "./assistants";
 export * from "./plugin-database";
 export * from "./notifications";
 export * from "./network-proxy";

@@ -21,6 +21,82 @@ afterEach(async () => {
   );
 });
 
+it("captures any provider's ordinary directory in child runs and keeps it when the parent binding changes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-generic-child-workspace-"));
+  temporary.push(root);
+  const first = join(root, "first"),
+    second = join(root, "second");
+  await Promise.all([mkdir(first), mkdir(second)]);
+  const stored = new Map<SessionId, Conversation>();
+  const conversations = new ConversationService({
+    list: async () => [...stored.values()],
+    get: async (id) => stored.get(id) ?? null,
+    save: async (value) => {
+      stored.set(value.id, value);
+    },
+  });
+  const projects = {
+    get: () => ({
+      id: "project",
+      name: "Project",
+      path: root,
+      source: "local",
+    }),
+    workspacePath: () => root,
+  } as unknown as ProjectService;
+  const bindings = new WorkspaceBindingService(projects, conversations);
+  conversations.setWorkspaceResourceResolver((projectId, id, path) =>
+    bindings.resolveBinding(projectId, id, path),
+  );
+  const { sessionId } = await bindings.createConversation("project", {
+    resourceId: "unrelated.resource-a",
+    path: first,
+  });
+  await conversations.update(sessionId as SessionId, { hidden: true });
+  const child = await conversations.createDelegate(
+    "project",
+    {
+      parentSessionId: sessionId as SessionId,
+      parentRunId: "run" as never,
+      delegationId: "delegation",
+      agentId: "reader",
+      agentName: "Reader",
+      owner: "unrelated.provider",
+    } as never,
+    {
+      prompt: "Read",
+      toolIds: [],
+      selection: {
+        profileId: "api",
+        model: "model",
+        reasoningEffort: "medium",
+      },
+      limits: {},
+    },
+  );
+  expect(child.workspaceBinding).toEqual({
+    resourceId: "unrelated.resource-a",
+    path: first,
+  });
+  expect(child.hidden).toBe(true);
+  await bindings.bind("project", sessionId, {
+    resourceId: "different.resource-b",
+    path: second,
+  });
+  expect(
+    await conversationWorkspace(projects, conversations, "project", child.id),
+  ).toMatchObject({
+    source: "resource",
+    resourceId: "unrelated.resource-a",
+    path: first,
+  });
+  const { workspaceBinding: _legacy, ...legacy } = stored.get(child.id)!;
+  stored.set(child.id, legacy);
+  expect(
+    await conversationWorkspace(projects, conversations, "project", child.id),
+  ).toMatchObject({ resourceId: "different.resource-b", path: second });
+});
+
 it("binds a provider-owned directory and protects occupied conversations without registering Git resources", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-workspace-binding-"));
   temporary.push(root);

@@ -1,0 +1,57 @@
+{
+  "name": "@anypal/plugin-assistants",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Personal assistants, workspaces, conversations and embedded local memory",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist",
+    "runtime",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "build": "node tools/prepare-runtime.mjs && pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "test": "vitest run",
+    "dev": "node ../../tools/workspace.mjs dev --plugin assistants",
+    "sync:bundled": "npm --prefix ../.. run sync:plugins -- assistants",
+    "test:desktop": "node tests/desktop.e2e.mjs"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "@anypal/model-catalog": "0.1.0",
+    "i18next": "^26.5.6",
+    "react-i18next": "^17.1.4",
+    "@anypal/agent-host": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
+    "@playwright/test": "1.64.1"
+  },
+  "pal": {
+    "id": "pal.app-assistants",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/assistants"
+  }
+}

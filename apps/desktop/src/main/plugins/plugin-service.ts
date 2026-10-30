@@ -1269,18 +1269,36 @@ export class PluginService {
                   const background = new PluginBackgroundModels(
                     options.models!,
                   );
+                  const lifetime = entry.controller!.signal;
+                  const scoped = async <T>(
+                    call: () => Promise<T>,
+                  ): Promise<T> => {
+                    lifetime.throwIfAborted();
+                    const result = await call();
+                    lifetime.throwIfAborted();
+                    return result;
+                  };
                   return {
                     models: {
-                      list: () => background.list(),
-                      lease: (modelId: string) =>
-                        background.lease(modelId, entry.controller!.signal),
-                      listEmbeddings: () => background.listEmbeddings(),
-                      embed: (modelId: string, texts: readonly string[]) =>
-                        background.embed(
-                          modelId,
-                          texts,
-                          entry.controller!.signal,
+                      list: () => scoped(() => background.list()),
+                      listTextModels: () =>
+                        scoped(() => background.listTextModels()),
+                      complete: (
+                        request: import("@anypal/contracts").PluginTextCompletionRequest,
+                        signal?: AbortSignal,
+                      ) =>
+                        background.complete(
+                          request,
+                          signal
+                            ? AbortSignal.any([lifetime, signal])
+                            : lifetime,
                         ),
+                      lease: (modelId: string) =>
+                        background.lease(modelId, lifetime),
+                      listEmbeddings: () =>
+                        scoped(() => background.listEmbeddings()),
+                      embed: (modelId: string, texts: readonly string[]) =>
+                        background.embed(modelId, texts, lifetime),
                     },
                   };
                 },
@@ -1481,9 +1499,10 @@ export class PluginService {
         const directories = this.options.artifactDirectories;
         if (!directories) return [];
         const owners = [...this.sources.values()]
-          .filter((source) =>
-            source.manifest.permissions.includes("pal.storage.write") &&
-            this.runtime.available(source.manifest.id, context.projectId),
+          .filter(
+            (source) =>
+              source.manifest.permissions.includes("pal.storage.write") &&
+              this.runtime.available(source.manifest.id, context.projectId),
           )
           .map((source) => ({
             id: source.manifest.id,

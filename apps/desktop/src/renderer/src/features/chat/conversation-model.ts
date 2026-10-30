@@ -8,10 +8,8 @@ export function conversationModelLocked(
   conversation: Conversation | null,
 ): boolean {
   if (conversation?.delegateExecution) return true;
-  // Existing assistant chats predate the model policy field and refresh it on their next turn.
   return (
     !!conversation?.executionBinding &&
-    conversation.assistant?.kind !== "chat" &&
     conversation.executionBinding.modelPolicy !== "conversation"
   );
 }

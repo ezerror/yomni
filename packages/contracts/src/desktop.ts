@@ -22,7 +22,6 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
-  readonly assistants: import("./assistants").AssistantsApi;
   readonly storage: {
     read(): Promise<import("./storage").StorageSnapshot>;
     refresh(): Promise<import("./storage").StorageSnapshot>;
@@ -244,6 +243,12 @@ export interface DesktopApi {
       phase: "approval" | "result";
       callId: string;
     }): Promise<{ token: string }>;
+    workspaceSlotCall(input: {
+      projectId: string;
+      sessionId?: string;
+      locale: string;
+      request: import("./plugin-slots").PluginSlotRequest;
+    }): Promise<unknown>;
     toolSlotCall(
       token: string,
       input:

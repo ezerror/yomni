@@ -194,15 +194,14 @@ describe("RunStartService", () => {
     expect(workspacePath).not.toHaveBeenCalled();
   });
 
-  it("uses the host assistant workspace even when a caller supplies another directory", async () => {
-    const workspacePath = vi.fn(() => "D:/assistants/personal");
+  it("uses the bound resource workspace even when a caller supplies another directory", async () => {
+    const workspacePath = vi.fn(() => "D:/resources/ordinary");
     const executors = {
       prepare: vi.fn(
         async (_input: StartRunInput, _stored: unknown, _context: unknown) =>
           undefined,
       ),
       available: vi.fn(() => true),
-      assistantReference: () => ({ source: "assistants", id: "personal" }),
     };
     const { service, conversations } = harness(
       workspacePath,
@@ -211,17 +210,20 @@ describe("RunStartService", () => {
     );
     conversations.get.mockResolvedValue({
       projectId: input.projectId,
-      assistant: { id: "personal", kind: "chat" },
+      workspaceBinding: {
+        resourceId: "unrelated.directory",
+        path: "D:/resources/ordinary",
+      },
       messages: [],
     } as never);
     const prepared = await service.prepare({
       ...input,
+      executor: { source: "unrelated.provider.source", id: "role" },
       workspacePath: "D:/other-project",
     });
-    expect(prepared.workspacePath).toBe("D:/assistants/personal");
+    expect(prepared.workspacePath).toBe("D:/resources/ordinary");
     expect(executors.prepare.mock.calls[0]?.[2]).toMatchObject({
-      workspacePath: "D:/assistants/personal",
-      assistantId: "personal",
+      workspacePath: "D:/resources/ordinary",
     });
   });
 

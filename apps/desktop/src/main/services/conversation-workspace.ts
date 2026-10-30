@@ -33,16 +33,13 @@ export async function conversationWorkspace(
     projectId === "independent"
       ? await conversations.workspaceSession(sessionId, projectId)
       : sessionId;
-  const assistantDelegate =
-    conversation.assistant && conversation.delegationSource;
-  const parent = assistantDelegate
-    ? await conversations.get(assistantDelegate.parentSessionId)
+  const delegate = conversation.delegationSource;
+  const parent = delegate
+    ? await conversations.get(delegate.parentSessionId)
     : undefined;
-  if (assistantDelegate && (!parent || parent.projectId !== projectId))
+  if (delegate && (!parent || parent.projectId !== projectId))
     throw new Error("Parent workspace is unavailable");
-  const binding = assistantDelegate
-    ? parent?.workspaceBinding
-    : conversation.workspaceBinding;
+  const binding = conversation.workspaceBinding ?? parent?.workspaceBinding;
   if (!task && binding && !conversations.resolveWorkspaceResource)
     throw new Error("Workspace resource resolver unavailable");
   const boundPath =

@@ -4,6 +4,11 @@ export const WORKSPACE_BINDING_CONTRACT = {
   apiVersion: 1,
 } as const;
 
+export interface ConversationWorkspaceBinding {
+  readonly resourceId: string;
+  readonly path: string;
+}
+
 export interface WorkspaceUse {
   readonly path: string;
   readonly sessions: readonly string[];
@@ -11,6 +16,6 @@ export interface WorkspaceUse {
 }
 
 export interface WorkspaceBindingSnapshot {
-  readonly current?: { readonly resourceId: string; readonly path: string };
+  readonly current?: ConversationWorkspaceBinding;
   readonly usage: readonly WorkspaceUse[];
 }

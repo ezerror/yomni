@@ -56,7 +56,7 @@ test("existing conversations retain independent choices without changing new con
   }
 });
 
-test("assistant chats and selectable executors allow model changes while fixed role tasks retain their policy", () => {
+test("conversation model policies allow changes while fixed role tasks retain their policy", () => {
   const fixed = {
     executionBinding: { execution: {} },
   } as Conversation;
@@ -71,15 +71,17 @@ test("assistant chats and selectable executors allow model changes while fixed r
       },
     }),
   ).toBe(false);
-  // Chats saved before modelPolicy was introduced must also be switchable.
-  const assistant = {
+  const selectable = {
     ...fixed,
-    assistant: { id: "a", kind: "chat" },
+    executionBinding: {
+      ...fixed.executionBinding!,
+      modelPolicy: "conversation",
+    },
   } as Conversation;
-  expect(conversationModelLocked(assistant)).toBe(false);
+  expect(conversationModelLocked(selectable)).toBe(false);
   expect(
     conversationModelLocked({
-      ...assistant,
+      ...selectable,
       delegateExecution: {} as NonNullable<Conversation["delegateExecution"]>,
     }),
   ).toBe(true);

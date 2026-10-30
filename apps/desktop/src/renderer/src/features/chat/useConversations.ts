@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useWorkspaceAccount } from "../accounts/AccountGate";
 import { reconcileMessages } from "./stable-messages";
 import { saveConversationModel } from "./conversation-model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   moveNewComposerDraft,
   removeComposerDraft,
@@ -13,13 +13,8 @@ import {
 } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
-import { unwrapHostResult } from "@anypal/contracts";
-import {
-  assistantComposerScope,
-  conversationMatchesMode,
-} from "../assistants/conversation-mode";
 import type {
-  AssistantSummary,
+  ConversationExecutorRef,
   Conversation,
   ConversationPatch,
   ConversationSummary,
@@ -27,11 +22,16 @@ import type {
   SessionId,
 } from "@anypal/contracts";
 
+export interface ConversationModeScope {
+  readonly key: string;
+  readonly executor?: ConversationExecutorRef | undefined;
+}
+
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
 export function useConversations(
   projectId: string,
   listProjectIds?: readonly string[],
-  assistant?: AssistantSummary,
+  mode?: ConversationModeScope,
 ) {
   const { t } = useTranslation("core");
   const refreshQueue = useRef(coalescedRefresh());
@@ -40,11 +40,11 @@ export function useConversations(
     setError(t("conversation.refreshFailed"));
   };
   const account = useWorkspaceAccount();
-  const assistantId = assistant?.id;
-  const selectionKey = assistantId
-    ? `pal:last-assistant-conversation:${JSON.stringify([account, assistantId])}`
+  const modeKey = mode?.key;
+  const selectionKey = modeKey
+    ? `pal:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
     : `pal:last-conversation:${JSON.stringify([account, projectId])}`;
-  const draftScope = assistantComposerScope(projectId, assistantId);
+  const draftScope = modeKey ? `mode:${modeKey}` : projectId;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
@@ -73,13 +73,6 @@ export function useConversations(
   projectRef.current = projectId;
   const scopeRef = useRef(selectionKey);
   scopeRef.current = selectionKey;
-  const pendingAssistantDraft = useRef<
-    | {
-        key: string;
-        promise: Promise<Conversation>;
-      }
-    | undefined
-  >(undefined);
   useEffect(() => {
     refreshVersion.current += 1;
     selectionVersion.current += 1;
@@ -106,8 +99,7 @@ export function useConversations(
             !conversation ||
             conversation.deletedAt ||
             conversation.archived ||
-            !conversationMatchesMode(conversation, assistantId) ||
-            (!assistantId && conversation.projectId !== projectId)
+            conversation.projectId !== projectId
           )
             return;
           remember(conversation);
@@ -118,39 +110,24 @@ export function useConversations(
     return () => {
       alive = false;
     };
-  }, [projectId, selectionKey, assistantId]);
+  }, [projectId, selectionKey, modeKey]);
   useEffect(() => {
-    if (
-      !active ||
-      !conversationMatchesMode(active, assistantId) ||
-      (!assistantId && active.projectId !== projectId) ||
-      !active.messages.length
-    )
+    if (!active || active.projectId !== projectId || !active.messages.length)
       return;
     try {
       localStorage.setItem(selectionKey, active.id);
     } catch {}
-  }, [
-    projectId,
-    selectionKey,
-    assistantId,
-    active?.id,
-    active?.messages.length,
-  ]);
+  }, [projectId, selectionKey, modeKey, active?.id, active?.messages.length]);
   const refreshOnce = useCallback(async () => {
     const request = ++refreshVersion.current;
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
     let [list, conversation] = await Promise.all([
-      assistantId
-        ? window.pal.assistants
-            .conversations(assistantId)
-            .then(unwrapHostResult)
-        : listProjectIds
-          ? Promise.all(
-              listProjectIds.map((id) => conversationApi.list(id)),
-            ).then((lists) => lists.flat())
-          : conversationApi.list(projectId),
+      listProjectIds
+        ? Promise.all(
+            listProjectIds.map((id) => conversationApi.list(id)),
+          ).then((lists) => lists.flat())
+        : conversationApi.list(projectId),
       id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
     if (
@@ -160,17 +137,8 @@ export function useConversations(
     )
       return;
     setError("");
-    setItems(
-      list.filter(
-        (item) =>
-          !item.delegationSource && conversationMatchesMode(item, assistantId),
-      ),
-    );
-    if (
-      conversation &&
-      conversationMatchesMode(conversation, assistantId) &&
-      selectionVersion.current === version
-    ) {
+    setItems(list.filter((item) => !item.delegationSource));
+    if (conversation && selectionVersion.current === version) {
       conversation = {
         ...conversation,
         messages: reconcileMessages(
@@ -183,15 +151,11 @@ export function useConversations(
       remember(conversation);
       activeRef.current = conversation;
       setActive(conversation);
-    } else if (
-      id &&
-      selectionVersion.current === version &&
-      (!conversation || !conversationMatchesMode(conversation, assistantId))
-    ) {
+    } else if (id && selectionVersion.current === version && !conversation) {
       activeRef.current = null;
       setActive(null);
     }
-  }, [projectId, listProjectIds, assistantId, selectionKey]);
+  }, [projectId, listProjectIds, modeKey, selectionKey]);
   const refresh = useCallback(
     () => refreshQueue.current(refreshOnce),
     [refreshOnce],
@@ -213,7 +177,6 @@ export function useConversations(
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = window.pal.conversations.onChanged((change) => {
       if (
-        !assistantId &&
         change.projectId !== projectId &&
         !listProjectIds?.includes(change.projectId)
       )
@@ -234,17 +197,17 @@ export function useConversations(
       stop();
       clearTimeout(timer);
     };
-  }, [projectId, listProjectIds, assistantId, refresh]);
+  }, [projectId, listProjectIds, modeKey, refresh]);
 
   function newDraft(targetProjectId = projectId): void {
     try {
       localStorage.removeItem(
-        assistantId
+        modeKey
           ? selectionKey
           : `pal:last-conversation:${JSON.stringify([account, targetProjectId])}`,
       );
     } catch {}
-    resetNewComposerDraft(assistantId ? draftScope : targetProjectId);
+    resetNewComposerDraft(modeKey ? draftScope : targetProjectId);
     setArchived(false);
     selectionVersion.current += 1;
     activeRef.current = null;
@@ -275,14 +238,8 @@ export function useConversations(
       items.find((item) => item.id === id)?.projectId ?? projectId;
     await conversationApi.delete(id, forgetDerivedData);
     cache.current.delete(id);
-    removeComposerDraft(
-      assistantComposerScope(ownerProjectId, assistantId),
-      id,
-    );
-    if (
-      activeRef.current?.id === id &&
-      conversationMatchesMode(activeRef.current, assistantId)
-    ) {
+    removeComposerDraft(modeKey ? draftScope : ownerProjectId, id);
+    if (activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;
       setActive(null);
@@ -294,17 +251,13 @@ export function useConversations(
     const retrying = failedSelectionId.current === id;
     setSelectionError("");
     failedSelectionId.current = undefined;
-    if (
-      !retrying &&
-      activeRef.current?.id === id &&
-      conversationMatchesMode(activeRef.current, assistantId)
-    ) {
+    if (!retrying && activeRef.current?.id === id) {
       setSelectionGeneration((value) => value + 1);
       return;
     }
     const version = ++selectionVersion.current;
     const cached = cache.current.get(id);
-    if (cached && conversationMatchesMode(cached, assistantId)) {
+    if (cached) {
       activeRef.current = cached;
       setActive(cached);
     }
@@ -315,10 +268,7 @@ export function useConversations(
         scopeRef.current !== selectionKey
       )
         return;
-      if (
-        !conversation ||
-        !conversationMatchesMode(conversation, assistantId)
-      ) {
+      if (!conversation) {
         cache.current.delete(id);
         throw new Error("Conversation unavailable");
       }
@@ -353,31 +303,10 @@ export function useConversations(
     }
   }
   function createDraft(hidden = false): Promise<Conversation> {
-    if (!assistantId)
-      return conversationApi.create(
-        projectId,
-        hidden ? { hidden: true } : undefined,
-      );
-    const key = JSON.stringify([
-      selectionKey,
+    return conversationApi.create(
       projectId,
-      selectionVersion.current,
-    ]);
-    if (pendingAssistantDraft.current?.key === key)
-      return pendingAssistantDraft.current.promise;
-    const promise = window.pal.assistants
-      .open(assistantId, {
-        fresh: true,
-        ...(projectId !== "independent" ? { projectId } : {}),
-      })
-      .then(unwrapHostResult)
-      .catch((cause: unknown) => {
-        if (pendingAssistantDraft.current?.promise === promise)
-          pendingAssistantDraft.current = undefined;
-        throw cause;
-      });
-    pendingAssistantDraft.current = { key, promise };
-    return promise;
+      hidden ? { hidden: true } : undefined,
+    );
   }
   async function send(
     content: string,
@@ -392,6 +321,7 @@ export function useConversations(
       path?: string | undefined;
       guard?: "ask" | "allow" | undefined;
     },
+    executorDefault?: ConversationExecutorRef,
   ): Promise<{ sessionId: string; runId: string }> {
     const traceId = crypto.randomUUID();
     let stageAt = performance.now();
@@ -411,18 +341,20 @@ export function useConversations(
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession =
       !activeRef.current ||
-      !conversationMatchesMode(activeRef.current, assistantId) ||
       (!activeRef.current.messages.length &&
         !activeRef.current.scheduledSource);
     const executor =
-      assistant?.executor ??
-      (newSession && !hidden && !draftBinding
-        ? readComposerDraft(composerDraftKey(projectId, activeRef.current?.id))
+      executorDefault ??
+      mode?.executor ??
+      (!activeRef.current?.executionBinding &&
+      newSession &&
+      !hidden &&
+      !draftBinding
+        ? readComposerDraft(composerDraftKey(draftScope, activeRef.current?.id))
             .executor
         : undefined);
     if (
       newSession &&
-      !assistantId &&
       !executor &&
       !hidden &&
       !draftBinding &&
@@ -473,15 +405,11 @@ export function useConversations(
         return receipt;
       }
     }
-    const target =
-      (activeRef.current &&
-      conversationMatchesMode(activeRef.current, assistantId)
-        ? activeRef.current
-        : null) ?? (await createDraft(hidden));
+    const target = activeRef.current ?? (await createDraft(hidden));
     stage("renderer.session.create", target.id);
     const started = await runApi.start(
       {
-        projectId: assistantId ? target.projectId : projectId,
+        projectId: target.projectId,
         sessionId: target.id,
         content,
         ...(executor ? { executor } : {}),
@@ -515,11 +443,7 @@ export function useConversations(
     return { sessionId: target.id, runId: started.runId };
   }
   async function ensureSession(): Promise<void> {
-    if (
-      activeRef.current &&
-      conversationMatchesMode(activeRef.current, assistantId)
-    )
-      return;
+    if (activeRef.current) return;
     const version = selectionVersion.current;
     const draft = await createDraft();
     if (
@@ -528,14 +452,10 @@ export function useConversations(
       projectRef.current !== projectId
     )
       return;
-    if (assistantId) moveNewComposerDraft(draftScope, draft.id);
+    if (modeKey) moveNewComposerDraft(draftScope, draft.id);
     activeRef.current = draft;
     setActive(draft);
   }
-  const visibleItems = useMemo(
-    () => items.filter((item) => conversationMatchesMode(item, assistantId)),
-    [items, assistantId],
-  );
   return {
     fork: async (
       messageId: string,
@@ -572,13 +492,12 @@ export function useConversations(
         : undefined;
     },
     ensureSession,
-    items: visibleItems,
+    items,
     archived,
     setArchived,
     update,
     remove,
-    active:
-      active && conversationMatchesMode(active, assistantId) ? active : null,
+    active,
     draftGeneration,
     selectionGeneration,
     error: selectionError || error,

@@ -1,7 +1,6 @@
 import { registerComposerSubmit } from "../../app/composer-submit-requests";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
-import { assistantComposerScope } from "../assistants/conversation-mode";
 import { useStableEvent } from "./useStableEvent";
 import {
   conversationModel,
@@ -44,7 +43,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   Conversation,
-  AssistantSummary,
+  NativeConversationPresentation,
   ChatMessage,
   ModelProfile,
   ModelSelection,
@@ -77,7 +76,6 @@ import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
 import {
   Folder,
-  Bot,
   MessagesSquare,
   Sparkles,
   Clock,
@@ -121,9 +119,9 @@ import {
 } from "../../app/composer-draft-store";
 
 interface Props {
-  readonly assistant?: AssistantSummary | undefined;
-  readonly assistantActions?: React.ReactNode;
-  readonly assistantWelcomeActions?: React.ReactNode;
+  readonly presentation?:
+    | NativeConversationPresentation<React.ReactNode>
+    | undefined;
   readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
@@ -178,9 +176,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
-  assistant,
-  assistantActions,
-  assistantWelcomeActions,
+  presentation = {},
   conversationPending = false,
   projectName,
   workbenchView,
@@ -266,7 +262,7 @@ export function ChatWorkspace({
     : undefined;
   const sessionModel = conversationModel(
     conversation,
-    assistant?.selection ?? selectedModel,
+    presentation.defaultSelection ?? selectedModel,
   );
   useEffect(() => {
     if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
@@ -279,6 +275,7 @@ export function ChatWorkspace({
   const nextModel =
     draftExecution?.selection ??
     (conversation ? sessionModel : workbenchModel) ??
+    presentation.defaultSelection ??
     selectedModel;
   const roleKey =
     workbenchView?.conversationView?.roleTasks &&
@@ -588,40 +585,42 @@ export function ChatWorkspace({
     </>
   );
   const sourceBadgeClass = `scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`;
-  const sourceBadge = conversation?.executionBinding ? (
-    <span className="scheduled-conversation-badge role-task-conversation-badge">
-      <UserRound size={12} />
-      <span>{conversation.executionBinding.name}</span>
-    </span>
-  ) : (
-    source &&
-    (sourceHeader || sourcePanel || sourceWorkbench ? (
-      <button
-        type="button"
-        className={sourceBadgeClass}
-        onClick={() => {
-          if (sourceHeader) openPluginUi(sourceHeader.id);
-          else if (sourcePanel && sourcePanelTarget)
-            panels.open(
-              sourcePanel.id,
-              sourceLabel,
-              sourcePanelTarget.resource,
-              undefined,
-              "right",
-            );
-          else onOpenScheduledTask(source);
-        }}
-      >
-        {sourceBadgeContent}
-      </button>
-    ) : (
-      <span
-        className={`${sourceBadgeClass} scheduled-conversation-badge-static`}
-      >
-        {sourceBadgeContent}
+  const sourceBadge =
+    presentation.showSourceBadge ===
+    false ? null : conversation?.executionBinding ? (
+      <span className="scheduled-conversation-badge role-task-conversation-badge">
+        <UserRound size={12} />
+        <span>{conversation.executionBinding.name}</span>
       </span>
-    ))
-  );
+    ) : (
+      source &&
+      (sourceHeader || sourcePanel || sourceWorkbench ? (
+        <button
+          type="button"
+          className={sourceBadgeClass}
+          onClick={() => {
+            if (sourceHeader) openPluginUi(sourceHeader.id);
+            else if (sourcePanel && sourcePanelTarget)
+              panels.open(
+                sourcePanel.id,
+                sourceLabel,
+                sourcePanelTarget.resource,
+                undefined,
+                "right",
+              );
+            else onOpenScheduledTask(source);
+          }}
+        >
+          {sourceBadgeContent}
+        </button>
+      ) : (
+        <span
+          className={`${sourceBadgeClass} scheduled-conversation-badge-static`}
+        >
+          {sourceBadgeContent}
+        </span>
+      ))
+    );
   const taskSource =
     roleExecution &&
     !conversation?.delegationSource &&
@@ -756,10 +755,7 @@ export function ChatWorkspace({
     skill,
     setSkill,
   } = useComposerDraft(
-    assistantComposerScope(
-      projectId,
-      !workbenchView ? assistant?.id : undefined,
-    ),
+    !workbenchView ? (presentation.contextKey ?? projectId) : projectId,
     activeComposerDraft ? undefined : conversation?.id,
     nodeDraftScope,
     draftGeneration,
@@ -1527,7 +1523,7 @@ export function ChatWorkspace({
     throwOnFailure = false,
   ): Promise<void> {
     if (conversationPending) {
-      if (throwOnFailure) throw new Error(t("assistants:conversationLoading"));
+      if (throwOnFailure) throw new Error(t("conversation.refreshFailed"));
       return;
     }
     const timingTraceId = crypto.randomUUID();
@@ -1763,8 +1759,7 @@ export function ChatWorkspace({
     }
   }
   const submitPanelDraft = useStableEvent(async () => {
-    if (conversationPending)
-      throw new Error(t("assistants:conversationLoading"));
+    if (conversationPending) throw new Error(t("conversation.refreshFailed"));
     if (
       pendingRef.current ||
       (workbenchView && !activeComposerDraft && (running || workbenchBusy)) ||
@@ -1820,7 +1815,7 @@ export function ChatWorkspace({
       return (async () => {
         updateComposerDraft(
           composerDraftKey(
-            assistantComposerScope(projectId, assistant?.id),
+            presentation.contextKey ?? projectId,
             conversation.id,
           ),
           {
@@ -2027,7 +2022,7 @@ export function ChatWorkspace({
     ],
   );
   const centered =
-    !assistant &&
+    !presentation.title &&
     !activeConversationView &&
     !conversation?.messages.length &&
     !running &&
@@ -2238,7 +2233,7 @@ export function ChatWorkspace({
             setMaterialImporting(false);
           });
       }}
-      className={`workspace${assistant ? " mu-assistant-chat" : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${presentation.className ? ` ${presentation.className}` : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -2260,8 +2255,8 @@ export function ChatWorkspace({
       <ChatTopbar
         className="topbar"
         titleIcon={
-          assistant && !workbenchView ? (
-            <Bot size={15} aria-hidden="true" />
+          presentation.icon && !workbenchView ? (
+            presentation.icon
           ) : conversation &&
             conversation.projectId !== "independent" &&
             !workbenchView ? (
@@ -2278,11 +2273,13 @@ export function ChatWorkspace({
         title={
           workbenchView?.workbench
             ? localizeMetadata(workbenchView.workbench, i18n.language).title
-            : (assistant?.name ?? conversation?.title ?? t("conversation.new"))
+            : (presentation.title ??
+              conversation?.title ??
+              t("conversation.new"))
         }
         titleAccessory={
           <>
-            {!assistant && sourceBadge}
+            {sourceBadge}
             {conversation?.delegationSource && (
               <button
                 type="button"
@@ -2315,7 +2312,7 @@ export function ChatWorkspace({
         }
         actions={
           <>
-            {!workbenchView && assistantActions}
+            {!workbenchView && presentation.headerActions}
             {conversationViewSwitch}
             {workbenchView?.conversationView?.sessionMountAction &&
               modelKey &&
@@ -2457,7 +2454,7 @@ export function ChatWorkspace({
                   : "Task conversation"}
               </ChatToolbarButton>
             )}
-            {!assistant && <PluginHeaderSlot />}
+            {<PluginHeaderSlot />}
             {stageDescriptor?.stage && (
               <ChatToolbarButton
                 className="stage-toggle"
@@ -2494,9 +2491,7 @@ export function ChatWorkspace({
                 </span>
               </ChatToolbarButton>
             )}
-            {!assistant && !panels.layout.visible.right && (
-              <PanelLayoutControls />
-            )}
+            {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
         }
       />
@@ -2685,20 +2680,22 @@ export function ChatWorkspace({
                 {!centered && !conversation?.messages.length && !running && (
                   <ConversationWelcome
                     className="empty-state"
-                    icon={assistant ? <Bot size={24} /> : <AppMark />}
-                    title={assistant?.name ?? t("conversation.emptyTitle")}
+                    icon={presentation.welcomeIcon ?? <AppMark />}
+                    title={presentation.title ?? t("conversation.emptyTitle")}
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
                     executorEnabled={
-                      !assistant &&
+                      !presentation.executor &&
                       !workbenchView &&
                       !activeComposerDraft &&
                       !conversation?.executionBinding
                     }
                     projectSelector={projectSelector}
-                    actions={assistant ? assistantWelcomeActions : undefined}
-                    contributionsEnabled={!assistant}
+                    actions={presentation.welcomeActions}
+                    contributionsEnabled={
+                      presentation.showWelcomeContributions ?? true
+                    }
                     disabled={conversationPending || pending || running}
                   />
                 )}
@@ -2785,9 +2782,12 @@ export function ChatWorkspace({
                     {t("conversation.error")}：{error || stream.error}
                   </p>
                 )}
-                {!assistant && cumulative && !running && !scopedDetail && (
-                  <RunStatistics metrics={cumulative} cumulative />
-                )}
+                {presentation.showMetrics !== false &&
+                  cumulative &&
+                  !running &&
+                  !scopedDetail && (
+                    <RunStatistics metrics={cumulative} cumulative />
+                  )}
               </ChatMessageList>
             </div>
           ) : null}
@@ -2891,7 +2891,7 @@ export function ChatWorkspace({
           }
         >
           <ChatComposerDock
-            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${!assistant && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
+            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${presentation.showMetrics !== false && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
             ref={composerRef}
           >
             {immersive && (
@@ -2949,20 +2949,22 @@ export function ChatWorkspace({
               <>
                 <ConversationWelcome
                   className="empty-state"
-                  icon={assistant ? <Bot size={24} /> : <AppMark />}
-                  title={assistant?.name ?? t("conversation.emptyTitle")}
+                  icon={presentation.welcomeIcon ?? <AppMark />}
+                  title={presentation.title ?? t("conversation.emptyTitle")}
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}
                   executorEnabled={
-                    !assistant &&
+                    !presentation.executor &&
                     !workbenchView &&
                     !activeComposerDraft &&
                     !conversation?.executionBinding
                   }
                   projectSelector={projectSelector}
-                  actions={assistant ? assistantWelcomeActions : undefined}
-                  contributionsEnabled={!assistant}
+                  actions={presentation.welcomeActions}
+                  contributionsEnabled={
+                    presentation.showWelcomeContributions ?? true
+                  }
                   disabled={conversationPending || pending || running}
                 />
               </>
@@ -3265,7 +3267,7 @@ export function ChatWorkspace({
               )}
             {!activeComposerDraft && <PluginBeforeComposerSlot />}
             <ChatComposer
-              showMetrics={!assistant}
+              showMetrics={presentation.showMetrics ?? true}
               autoFocus={
                 !conversation ||
                 (sourceTarget?.sessionId !== conversation.id &&

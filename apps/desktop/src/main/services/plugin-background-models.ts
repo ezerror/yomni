@@ -1,21 +1,228 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { z } from "zod";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { resolveHeaderVariables } from "@anypal/model-catalog";
+import {
+  modelDefaultEffort,
+  modelEfforts,
+  resolveHeaderVariables,
+  resolveModelBudget,
+} from "@anypal/model-catalog";
 import type {
+  ChatMessage,
+  ModelProfile,
   PluginBackgroundModel,
   PluginBackgroundModelLease,
+  PluginTextCompletionRequest,
+  PluginTextCompletionResult,
+  PluginTextModel,
+  RunId,
+  SessionId,
+  TokenUsage,
 } from "@anypal/contracts";
 import type { ModelProfileService } from "./model-profile-service";
+import { createModelAdapter } from "../model/create-model-adapter";
 
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+const completionRequest = z
+  .object({
+    modelId: z.string().min(1),
+    prompt: z.string().trim().min(1),
+    system: z.string().optional(),
+    maxOutputTokens: z.number().int().positive().safe().optional(),
+    reasoningEffort: z
+      .enum([
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default",
+      ])
+      .optional(),
+    responseFormat: z.enum(["text", "json"]).optional(),
+    extraBody: z.record(z.unknown()).optional(),
+    timeoutMs: z.number().int().positive().max(2_147_483_647).optional(),
+  })
+  .strict();
+const reservedParameters = new Set([
+  "model",
+  "messages",
+  "tools",
+  "functions",
+  "tool_choice",
+  "function_call",
+  "parallel_tool_calls",
+  "stream",
+  "max_tokens",
+  "max_completion_tokens",
+  "reasoning_effort",
+]);
+const textModelAvailable = (profile: ModelProfile) =>
+  profile.enabled &&
+  profile.purpose !== "embedding" &&
+  profile.connection?.kind !== "agent";
+const supportsExtraBody = (profile: ModelProfile) =>
+  profile.protocol === "openai-chat" &&
+  (!profile.connection || profile.connection.kind === "api");
 
 /** Keeps model credentials in the host while a plugin-owned worker uses an API endpoint. */
 export class PluginBackgroundModels {
   constructor(private readonly models: ModelProfileService) {}
+
+  async listTextModels(): Promise<readonly PluginTextModel[]> {
+    return (await this.models.list())
+      .filter(textModelAvailable)
+      .flatMap((profile) =>
+        profile.models
+          .filter((model) => modelEfforts(profile, model).length > 0)
+          .map((model) => ({
+            id: `${profile.id}/${model}`,
+            label:
+              profile.modelConfigurations?.[model]?.alias ||
+              profile.modelCatalog?.[model]?.name ||
+              model,
+            provider: profile.name,
+            reasoningEfforts: [...modelEfforts(profile, model)],
+            defaultReasoningEffort: modelDefaultEffort(profile, model),
+            supportsExtraBody: supportsExtraBody(profile),
+          })),
+      );
+  }
+
+  async complete(
+    input: PluginTextCompletionRequest,
+    lifetime: AbortSignal,
+  ): Promise<PluginTextCompletionResult> {
+    lifetime.throwIfAborted();
+    const parsed = completionRequest.safeParse(input);
+    if (!parsed.success)
+      throw new Error("Check the background text model request settings");
+    const request = parsed.data;
+    let bytes: number;
+    try {
+      bytes = Buffer.byteLength(JSON.stringify(request));
+    } catch {
+      throw new Error(
+        "Background text model parameters must contain JSON data",
+      );
+    }
+    if (bytes > MAX_REQUEST_BYTES)
+      throw new Error("Background text model request exceeds its size limit");
+    if (
+      Object.keys(request.extraBody ?? {}).some((key) =>
+        reservedParameters.has(key),
+      )
+    )
+      throw new Error(
+        "Use the background text request fields for model, messages, tools, output limits and reasoning",
+      );
+    const profiles = await this.models.list();
+    const choice = profiles
+      .filter(textModelAvailable)
+      .flatMap((profile) =>
+        profile.models.map((model) => ({
+          profileId: profile.id,
+          model,
+          id: `${profile.id}/${model}`,
+        })),
+      )
+      .find((item) => item.id === request.modelId);
+    if (!choice) throw new Error("Choose an enabled background text model");
+    const profile = await this.models.resolve(choice.profileId);
+    lifetime.throwIfAborted();
+    if (!textModelAvailable(profile) || !profile.models.includes(choice.model))
+      throw new Error("The background text model is no longer available");
+    const reasoningEffort =
+      request.reasoningEffort ?? modelDefaultEffort(profile, choice.model);
+    if (!modelEfforts(profile, choice.model).includes(reasoningEffort))
+      throw new Error("Choose a reasoning level enabled for this model");
+    const custom = Object.keys(request.extraBody ?? {}).length > 0;
+    if (custom && !supportsExtraBody(profile))
+      throw new Error(
+        "Custom background parameters require an OpenAI-compatible API model",
+      );
+    const bounded =
+      request.maxOutputTokens === undefined
+        ? profile
+        : {
+            ...profile,
+            modelBudgets: {
+              ...profile.modelBudgets,
+              [choice.model]: {
+                ...profile.modelBudgets?.[choice.model],
+                maxOutputTokens: request.maxOutputTokens,
+              },
+            },
+          };
+    const sessionId = `background-${randomUUID()}` as SessionId;
+    const runId = randomUUID() as RunId;
+    const selection = {
+      profileId: choice.profileId,
+      model: choice.model,
+      reasoningEffort,
+    };
+    const runInput = {
+      projectId: "independent",
+      sessionId,
+      selection,
+      content: request.prompt,
+    };
+    const adapter = custom
+      ? createModelAdapter(bounded, runInput, { extraBody: request.extraBody! })
+      : this.models.createAdapter(bounded, runInput);
+    const message = (
+      role: ChatMessage["role"],
+      content: string,
+    ): ChatMessage => ({
+      id: randomUUID(),
+      role,
+      content,
+      createdAt: new Date().toISOString(),
+    });
+    const system = [
+      request.system,
+      request.responseFormat === "json"
+        ? "Return only valid JSON matching the requested schema."
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const signal = AbortSignal.any([
+      lifetime,
+      AbortSignal.timeout(request.timeoutMs ?? 600_000),
+    ]);
+    signal.throwIfAborted();
+    let text = "";
+    let usage: TokenUsage | undefined;
+    const { maxOutputTokens } = resolveModelBudget(bounded, choice.model);
+    for await (const event of adapter.stream({
+      sessionId,
+      runId,
+      signal,
+      tools: [],
+      ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+      messages: [
+        ...(system ? [message("system", system)] : []),
+        message("user", request.prompt),
+      ],
+    })) {
+      signal.throwIfAborted();
+      if (event.type === "text-delta") text += event.text;
+      if (event.type === "completed" && event.usage) usage = { ...event.usage };
+    }
+    signal.throwIfAborted();
+    if (!text.trim())
+      throw new Error(
+        "The background text model returned no text; choose another model and retry",
+      );
+    return { text, ...(usage ? { usage } : {}) };
+  }
 
   async listEmbeddings(): Promise<readonly PluginBackgroundModel[]> {
     const profiles = await this.models.list();

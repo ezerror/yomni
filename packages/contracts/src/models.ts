@@ -95,7 +95,6 @@ export interface ModelSelection {
 
 export interface StartRunInput {
   /** Bound from persisted conversation ownership by the host, never accepted from IPC. */
-  readonly assistantId?: string;
   readonly executor?:
     | import("./conversation-executors").ConversationExecutorRef
     | undefined;

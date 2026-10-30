@@ -67,9 +67,6 @@ export class RunStartService {
         binding: ConversationExecutionBinding,
         context: ToolContext,
       ): boolean;
-      assistantReference?(
-        id: string,
-      ): import("@anypal/contracts").ConversationExecutorRef;
     },
     private readonly beforePrompt?: (
       request: import("@anypal/contracts").PromptHookRequest,
@@ -108,28 +105,15 @@ export class RunStartService {
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
-    if (current?.assistant)
+    if (current?.workspaceBinding)
       workspacePath = await this.workspacePath(
         input.projectId,
         input.sessionId,
       );
     stage("prepare.conversation.read");
-    if (current?.assistant)
-      input = { ...input, assistantId: current.assistant.id };
-    if (current?.assistant && !current.delegationSource) {
-      const reference = this.executors?.assistantReference?.(
-        current.assistant.id,
-      );
-      if (!reference)
-        throw new Error(
-          "This assistant is unavailable. Open its settings or select another assistant.",
-        );
-      input = { ...input, executor: reference };
-    }
     let executionBinding: ConversationExecutionBinding | undefined;
     const executorContext: ToolContext = {
       projectId: input.projectId,
-      ...(current?.assistant ? { assistantId: current.assistant.id } : {}),
       sessionId: input.sessionId,
       runId: "",
       signal: signal ?? new AbortController().signal,
@@ -139,7 +123,6 @@ export class RunStartService {
       if (
         input.executor &&
         !current?.executionBinding &&
-        !current?.assistant &&
         current?.messages.some(
           (message) =>
             message.id !== queued?.id ||
@@ -152,9 +135,7 @@ export class RunStartService {
       if (!this.executors) throw new Error("智能体目录暂不可用，请稍后重试");
       executionBinding = await this.executors.prepare(
         input,
-        current?.assistant?.kind === "chat"
-          ? undefined
-          : current?.executionBinding,
+        current?.executionBinding,
         executorContext,
       );
       if (executionBinding)

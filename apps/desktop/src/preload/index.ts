@@ -23,38 +23,6 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
-  assistants: {
-    list: () => ipcRenderer.invoke("assistants:list", {}),
-    create: (input) => ipcRenderer.invoke("assistants:create", input),
-    update: (input) => ipcRenderer.invoke("assistants:update", input),
-    remove: (id) => ipcRenderer.invoke("assistants:remove", { id }),
-    open: (id, options) =>
-      ipcRenderer.invoke("assistants:open", { id, ...options }),
-    conversations: (id) =>
-      ipcRenderer.invoke("assistants:conversations", { id }),
-    tasks: (id) => ipcRenderer.invoke("assistants:tasks", { id }),
-    startTask: (input) => ipcRenderer.invoke("assistants:startTask", input),
-    cancelTask: (id) => ipcRenderer.invoke("assistants:cancelTask", { id }),
-    memory: {
-      request: (id, operation, input) =>
-        ipcRenderer.invoke("assistants:memoryRequest", {
-          id,
-          operation,
-          input,
-        }),
-      list: (id) => ipcRenderer.invoke("assistants:memoryList", { id }),
-      save: (id, input) =>
-        ipcRenderer.invoke("assistants:memorySave", { id, input }),
-      remove: (id, entryId) =>
-        ipcRenderer.invoke("assistants:memoryRemove", { id, entryId }),
-    },
-    onChanged: (listener) => {
-      const changed = () => listener();
-      ipcRenderer.on("workspace:assistants-changed", changed);
-      return () =>
-        ipcRenderer.removeListener("workspace:assistants-changed", changed);
-    },
-  },
   storage: {
     read: () => ipcRenderer.invoke("storage:read"),
     refresh: () => ipcRenderer.invoke("storage:refresh"),
@@ -535,6 +503,8 @@ const api: DesktopApi = {
       ),
     toolSlotOpen: (input) =>
       ipcRenderer.invoke("plugins:tool-slot-open", input),
+    workspaceSlotCall: (input) =>
+      ipcRenderer.invoke("plugins:workspace-slot-call", input),
     toolSlotCall: (token, input) =>
       ipcRenderer
         .invoke("plugins:tool-slot-call", token, input)

@@ -76,9 +76,6 @@ export {
 } from "./tasks.js";
 
 export * from "./agent-identity.js";
-export * from "./assistants.js";
-export * from "./assistant-memory.js";
-export * from "./assistant-memory-labels.js";
 
 export * from "./model-capabilities.js";
 export {

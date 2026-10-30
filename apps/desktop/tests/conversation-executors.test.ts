@@ -26,6 +26,75 @@ const selection = {
   reasoningEffort: "medium" as const,
 };
 describe("public conversation executor catalog", () => {
+  it("exposes resolve through declared read access and binds session context to the host scope", async () => {
+    const resolve = vi.fn(async (_reference, _context) => ({
+      owner: "example.alpha",
+      definition: {
+        id: "role",
+        name: "Role",
+        revision: "1",
+        kind: "agent",
+        role: { id: "r", name: "Role", prompt: "read" },
+      },
+    }));
+    const source = executorSource(() => ({ resolve }) as never);
+    expect(source.manifest.declarations?.provides?.access).toContainEqual(
+      expect.objectContaining({
+        target: {
+          kind: "service-method",
+          contract: "pal.conversations.executors",
+          operation: "resolve",
+        },
+        effect: "read",
+        scope: "project",
+      }),
+    );
+    const module = await source.load();
+    const contributions = await module.activate({} as PluginContext);
+    const method =
+      contributions!.services![`${EXECUTOR_OWNER}.catalog`]!.methods.resolve!;
+    expect(method.requiredPermissions).toContain(`${EXECUTOR_OWNER}.read`);
+    const reference = { source: "example.alpha.source", id: "role" };
+    const scope = {
+      caller: "unrelated.consumer",
+      projectId: "project",
+      depth: 1,
+      signal: context.signal,
+    };
+    await method.call({ reference, projectId: "project" }, scope);
+    expect(resolve).toHaveBeenLastCalledWith(
+      reference,
+      expect.objectContaining({
+        projectId: "project",
+        sessionId: "",
+        signal: scope.signal,
+      }),
+    );
+    const sessionId = "1fb1fb79-52db-4ca7-8993-bd2fad8be2c1";
+    await expect(
+      method.call({ reference, projectId: "project", sessionId }, scope),
+    ).rejects.toThrow("scope mismatch");
+    await expect(
+      method.call({ reference, projectId: "elsewhere" }, scope),
+    ).rejects.toThrow("scope mismatch");
+    await method.call(
+      { reference, projectId: "project", sessionId },
+      { ...scope, sessionId },
+    );
+    expect(resolve).toHaveBeenLastCalledWith(
+      reference,
+      expect.objectContaining({ sessionId }),
+    );
+    const lifetime = new AbortController();
+    lifetime.abort();
+    await expect(
+      method.call(
+        { reference, projectId: "project" },
+        { ...scope, signal: lifetime.signal },
+      ),
+    ).rejects.toThrow();
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
   it("does not let a retained plugin API use a replacement activation", async () => {
     const lifetime = new AbortController();
     const list = vi.fn(async () => []);
@@ -401,4 +470,102 @@ describe("public conversation executor catalog", () => {
       ),
     ).rejects.toThrow("Unavailable model");
   });
+
+  it.each(["example.alpha", "other.beta"])(
+    "refreshes latest policy from %s without changing its in-flight snapshot",
+    async (owner) => {
+      let revision = "one";
+      const resolve = vi.fn(async () => ({
+        owner,
+        definition: {
+          id: "role",
+          name: "Role",
+          kind: "team" as const,
+          revision,
+          policyMode: "latest" as const,
+          modelPolicy: "conversation" as const,
+          role: {
+            id: "primary",
+            name: "Primary",
+            prompt: revision,
+            tools: [`tool-${revision}`],
+          },
+          members: [
+            {
+              id: "member",
+              name: "Member",
+              prompt: `member-${revision}`,
+              tools: [`member-${revision}`],
+            },
+          ],
+        },
+      }));
+      const resolveExecution = vi.fn(async (role, fallback) => ({
+        prompt: role.prompt,
+        toolIds: role.tools,
+        selection: role.selection ?? fallback,
+        limits: {},
+      }));
+      const input = {
+        projectId: "project",
+        sessionId: "session",
+        content: "Work",
+        selection,
+        executor: { source: `${owner}.source`, id: "role" },
+      } as StartRunInput;
+      const first = await prepareConversationExecution(
+        input,
+        undefined,
+        resolve,
+        { resolveExecution },
+        context,
+      );
+      revision = "two";
+      const changedModel = { ...selection, model: "next-model" };
+      const next = await prepareConversationExecution(
+        { ...input, selection: changedModel },
+        first,
+        resolve,
+        { resolveExecution },
+        context,
+      );
+      expect(next).toMatchObject({
+        revision: "two",
+        policyMode: "latest",
+        execution: {
+          prompt: "two",
+          toolIds: ["tool-two"],
+          selection: changedModel,
+        },
+        members: [{ prompt: "member-two", tools: ["member-two"] }],
+      });
+      expect(first).toMatchObject({
+        revision: "one",
+        execution: { prompt: "one", toolIds: ["tool-one"], selection },
+        members: [{ prompt: "member-one", tools: ["member-one"] }],
+      });
+      const { policyMode: _legacyMode, ...legacy } = first!;
+      const adopted = await prepareConversationExecution(
+        input,
+        legacy,
+        resolve,
+        { resolveExecution },
+        context,
+      );
+      expect(adopted).toMatchObject({ policyMode: "latest", revision: "two" });
+      resolve.mockResolvedValueOnce({
+        owner: "replacement",
+        definition: (await resolve()).definition,
+      });
+      await expect(
+        prepareConversationExecution(
+          input,
+          first,
+          resolve,
+          { resolveExecution },
+          context,
+        ),
+      ).rejects.toThrow("ownership changed");
+    },
+  );
 });

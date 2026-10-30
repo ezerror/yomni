@@ -5,6 +5,30 @@
   min-width: 0;
   background: var(--app-bg);
 }
+.workspace-mode-viewport {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.workspace-mode-switch.mu-select-trigger {
+  min-width: 0;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+}
+.workspace-mode-status {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
 .activity-bar {
   flex: 0 0 56px;
   display: flex;
@@ -90,34 +114,6 @@
 }
 .workbench-chat[hidden] {
   display: none !important;
-}
-.assistant-layout .panel-primary {
-  display: flex;
-  position: relative;
-}
-.assistant-overview-slot {
-  flex: 0 0 310px;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  background: var(--surface);
-}
-.assistant-workspace-error {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  font-size: 12px;
-  border-top: 1px solid var(--border);
-}
-@media (max-width: 1050px) {
-  .assistant-overview-slot {
-    position: absolute;
-    z-index: 10;
-    inset: 0 0 0 auto;
-    width: min(310px, 100%);
-    box-shadow: var(--mu-elevation);
-  }
 }
 .plugin-workbench {
   display: flex;

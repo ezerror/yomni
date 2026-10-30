@@ -48,7 +48,8 @@ export type ModelStreamEvent =
     };
 
 export interface ModelRequest {
-  readonly assistantId?: string;
+  /** Optional explicit bound for tool-free inference and transports with per-call budgets. */
+  readonly maxOutputTokens?: number;
   /** Ephemeral tool progress, scoped to this run and delivered by the host. */
   readonly reportToolProgress?: (
     toolCallId: string,

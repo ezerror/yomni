@@ -7,6 +7,7 @@ import {
 } from "@anypal/contracts";
 import type { PluginSource } from "@anypal/plugin-host";
 import type { ExecutorCatalogService } from "../../services/executor-catalog-service";
+import { z } from "zod";
 export const EXECUTOR_OWNER = "pal.app-executors";
 export const EXECUTOR_READ = `${EXECUTOR_OWNER}.read`;
 const kinds: readonly PluginKindDefinition[] = [
@@ -92,20 +93,21 @@ export function executorSource(
           kinds,
           slots,
           commands,
-          access: [
-            {
-              id: `${EXECUTOR_OWNER}.catalog`,
-              title: "读取智能体目录",
-              description: "查询智能体与团队",
-              effect: "read",
-              scope: "project",
-              target: {
-                kind: "service-method",
-                contract: EXECUTOR_CATALOG_CONTRACT.contract,
-                operation: "list",
-              },
+          access: ["list", "resolve"].map((operation) => ({
+            id:
+              operation === "list"
+                ? `${EXECUTOR_OWNER}.catalog`
+                : `${EXECUTOR_OWNER}.resolve`,
+            title: "读取智能体目录",
+            description: "查询智能体与团队",
+            effect: "read",
+            scope: "project",
+            target: {
+              kind: "service-method",
+              contract: EXECUTOR_CATALOG_CONTRACT.contract,
+              operation,
             },
-          ],
+          })),
         },
         consumes: { slots: contributions },
       },
@@ -151,6 +153,37 @@ export function executorSource(
                       return catalog().list({
                         projectId,
                         sessionId: "",
+                        runId: "",
+                        signal: scope.signal,
+                      } satisfies ToolContext);
+                    },
+                  },
+                  resolve: {
+                    requiredPermissions: [EXECUTOR_READ],
+                    async call(input, scope) {
+                      const value = z
+                        .object({
+                          reference: z
+                            .object({
+                              source: z.string().min(1).max(160),
+                              id: z.string().min(1).max(64),
+                            })
+                            .strict(),
+                          projectId: z.string().min(1).max(80),
+                          sessionId: z.string().uuid().optional(),
+                        })
+                        .strict()
+                        .parse(input);
+                      if (
+                        (scope.projectId &&
+                          scope.projectId !== value.projectId) ||
+                        (value.sessionId && value.sessionId !== scope.sessionId)
+                      )
+                        throw new Error("Executor scope mismatch");
+                      scope.signal.throwIfAborted();
+                      return catalog().resolve(value.reference, {
+                        projectId: value.projectId,
+                        sessionId: scope.sessionId ?? "",
                         runId: "",
                         signal: scope.signal,
                       } satisfies ToolContext);

@@ -34,7 +34,6 @@ function run(script, args = []) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 if (process.env.PAL_PLUGINS_DIR) run("tools/plugin-build/build.mjs");
-run("tools/distribution/prepare-memory-runtime.mjs");
 if (command !== "dev")
   run(require.resolve("typescript/bin/tsc"), [
     "--noEmit",

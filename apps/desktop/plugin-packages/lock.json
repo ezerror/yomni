@@ -20,6 +20,24 @@
       }
     },
     {
+      "sha256": "3d853732da3789946501b21aa6e23d00dabee4b52aead35c4cfa808afcc94949",
+      "generation": "eb07721e27abcd50ecb4e7f27085638a99a22e33a1a6f272b61a43bb25064525",
+      "id": "pal.app-assistants",
+      "version": "1.0.0",
+      "package": "pal.app-assistants-1.0.0-win32-x64-136-eb07721e27ab.pal.tgz",
+      "packageName": "@anypal/plugin-assistants",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "directory": "app-assistants",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/assistants",
+        "commit": "59bf116e715db94258ffed0c624b9253d6b2e900",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.browser",
       "version": "0.1.2",
       "directory": "browser",
@@ -182,16 +200,16 @@
       }
     },
     {
-      "sha256": "1b5baeb8875b7ba25264f2834373d8d6a3fe0f283a3c82594a2028a8d509dfb7",
-      "generation": "027aaf444a1de6d3e63004fc907f145114eefe331ce2582f9ababce26aafa5e3",
       "id": "pal.knowledge",
       "version": "0.14.0",
+      "directory": "knowledge",
       "package": "pal.knowledge-0.14.0-win32-x64-136-027aaf444a1d.pal.tgz",
       "packageName": "@anypal/plugin-knowledge",
+      "sha256": "1b5baeb8875b7ba25264f2834373d8d6a3fe0f283a3c82594a2028a8d509dfb7",
+      "generation": "027aaf444a1de6d3e63004fc907f145114eefe331ce2582f9ababce26aafa5e3",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "knowledge",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/knowledge",
@@ -200,16 +218,16 @@
       }
     },
     {
-      "sha256": "acb3147c0f7828ed4685f032b23aeaf789102841a253a971a289329d4a0c809d",
-      "generation": "7486ec45c923deafd51ff4271814f5c286088005b1814464fcffe52ee91544bf",
       "id": "pal.memory",
       "version": "0.1.6",
+      "directory": "memory",
       "package": "pal.memory-0.1.6-win32-x64-136-7486ec45c923.pal.tgz",
       "packageName": "@anypal/plugin-memory",
+      "sha256": "acb3147c0f7828ed4685f032b23aeaf789102841a253a971a289329d4a0c809d",
+      "generation": "7486ec45c923deafd51ff4271814f5c286088005b1814464fcffe52ee91544bf",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "memory",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/memory",
@@ -290,16 +308,16 @@
       }
     },
     {
-      "sha256": "8aa2bd382ea9b58fb24811cc0456f10ba7bb34c1ed80e74baa6755313fa215b0",
-      "generation": "2f81bf2ad13cc851573326ec8ad263c3dd32ae776784a400b6d6223517875b0a",
       "id": "pal.scheduler",
       "version": "0.1.0",
+      "directory": "scheduler",
       "package": "pal.scheduler-0.1.0-win32-x64-136-2f81bf2ad13c.pal.tgz",
       "packageName": "@anypal/plugin-scheduler",
+      "sha256": "8aa2bd382ea9b58fb24811cc0456f10ba7bb34c1ed80e74baa6755313fa215b0",
+      "generation": "2f81bf2ad13cc851573326ec8ad263c3dd32ae776784a400b6d6223517875b0a",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "scheduler",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/scheduler",
@@ -452,16 +470,16 @@
       }
     },
     {
-      "sha256": "940bb343796f03f0f724c129e5f689427a9ee2427e4cf1d0dcd7ddabd4b03d29",
-      "generation": "3d2d578e47a0eb9195b3adf324798e26351e388b36d080d2f3023c43c3ac70e2",
       "id": "pal.worktrees",
       "version": "0.1.6",
+      "directory": "worktrees",
       "package": "pal.worktrees-0.1.6-win32-x64-136-3d2d578e47a0.pal.tgz",
       "packageName": "@anypal/plugin-worktrees",
+      "sha256": "940bb343796f03f0f724c129e5f689427a9ee2427e4cf1d0dcd7ddabd4b03d29",
+      "generation": "3d2d578e47a0eb9195b3adf324798e26351e388b36d080d2f3023c43c3ac70e2",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/worktrees",

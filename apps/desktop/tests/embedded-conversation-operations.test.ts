@@ -15,7 +15,6 @@ import {
   type ConversationCatalogEvent,
   type PluginContext,
   type SessionId,
-  type AssistantSummary,
 } from "@anypal/contracts";
 import {
   CONVERSATION_READ,
@@ -29,9 +28,6 @@ import {
 import { projectsSource } from "../src/main/plugins/embedded/projects";
 import { ProjectService } from "../src/main/projects/project-service";
 import { ConversationService } from "../src/main/services/conversation-service";
-import { AssistantService } from "../src/main/services/assistant-service";
-import { AssistantMemoryService } from "../src/main/services/assistant-memory-service";
-import { assistantSource } from "../src/main/plugins/embedded/assistants";
 
 it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
   const directory = await mkdtemp(
@@ -104,35 +100,6 @@ it("routes the shell and external conversation observers through declared projec
     }),
   });
   const notifications: { alias: string; value: unknown }[] = [];
-  const assistants = new AssistantService(
-    join(directory, "assistants"),
-    {
-      conversations,
-      runs: () => ({
-        start: async () => {
-          throw new Error("unused");
-        },
-        cancel: () => {},
-        isSessionBusy: () => false,
-      }),
-      selection: async () => ({
-        profileId: "test",
-        model: "test",
-        reasoningEffort: "medium",
-      }),
-      validateProject: (id) => {
-        projects.get(id);
-      },
-    },
-    new AssistantMemoryService(join(directory, "memory")),
-  );
-  await assistants.initialize();
-  const assistantProvider = assistantSource(() => assistants, {
-    conversation: (id) => conversations.get(id),
-    resolve: async () => {
-      throw new Error("unused");
-    },
-  });
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
     () => true,
@@ -142,7 +109,6 @@ it("routes the shell and external conversation observers through declared projec
     executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
   );
   runtime.add(projectProvider);
-  runtime.add(assistantProvider);
   runtime.add(conversationProvider.source);
   runtime.add(
     appShellSource((alias, value) => notifications.push({ alias, value })),
@@ -177,7 +143,6 @@ it("routes the shell and external conversation observers through declared projec
   const wanted = new Set([
     EXECUTOR_OWNER,
     projectProvider.manifest.id,
-    assistantProvider.manifest.id,
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
     "example.observer",
@@ -188,19 +153,6 @@ it("routes the shell and external conversation observers through declared projec
       runtime.list().every((entry) => entry.state === "active"),
       JSON.stringify(runtime.list()),
     ).toBe(true);
-    const assistantApi = runtime.serviceHandle(APP_SHELL_OWNER, "assistants");
-    const library = (await assistantApi.call(
-      "list",
-      {},
-    )) as readonly AssistantSummary[];
-    expect(library).toHaveLength(1);
-    await assistantApi.call("update", {
-      id: library[0]!.id,
-      name: "Personal assistant",
-    });
-    await vi.waitFor(() =>
-      expect(notifications).toContainEqual({ alias: "assistants", value: {} }),
-    );
     expect(
       Object.values(conversationProvider.source.manifest.provides!)
         .map((service) => service.contract)
@@ -338,7 +290,6 @@ it("routes the shell and external conversation observers through declared projec
     await expect(read.call("get", { id: sessionId })).rejects.toThrow();
   } finally {
     await runtime.close();
-    await assistants.dispose();
     await rm(directory, { recursive: true, force: true });
   }
 });

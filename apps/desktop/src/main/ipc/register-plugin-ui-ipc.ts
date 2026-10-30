@@ -18,6 +18,8 @@ import { z } from "zod";
 import { startRunSchema } from "./schemas";
 import type { SessionId } from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
+import { APP_SHELL_OWNER } from "../plugins/embedded/app-shell";
+import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
 import { conversationWorkspace } from "../services/conversation-workspace";
@@ -506,16 +508,17 @@ export function registerPluginUiIpc(
       const projectExtension =
         contribution &&
         ((contribution.slot === "pal.conversation.before-composer" &&
-          contribution.scope === "project") || [
-          "pal.sidebar.footer.action",
-          "pal.settings.general.item",
-          "pal.settings.theme.item",
-          "pal.conversation.welcome.hero",
-          "pal.conversation.welcome.context",
-          "pal.conversation.welcome.body",
-          "pal.conversation.composer.dock",
-          "pal.window.overlay",
-        ].includes(contribution.slot));
+          contribution.scope === "project") ||
+          [
+            "pal.sidebar.footer.action",
+            "pal.settings.general.item",
+            "pal.settings.theme.item",
+            "pal.conversation.welcome.hero",
+            "pal.conversation.welcome.context",
+            "pal.conversation.welcome.body",
+            "pal.conversation.composer.dock",
+            "pal.window.overlay",
+          ].includes(contribution.slot));
       const projectComposer =
         contribution?.slot === "pal.conversation.composer" &&
         !!contribution.audioInput;
@@ -691,6 +694,61 @@ export function registerPluginUiIpc(
     approvals,
     executor,
   );
+  const workspaceSlots = new Map<
+    number,
+    { scope: string; controller: AbortController }
+  >();
+  const workspaceSlotWindows = new WeakSet<Electron.WebContents>();
+  ipcMain.handle("plugins:workspace-slot-call", async (event, raw: unknown) => {
+    hostOnly(event);
+    const value = z
+      .object({
+        projectId: z.string().min(1).max(80),
+        sessionId: z.string().uuid().optional(),
+        locale: z.string().max(30),
+        request: slotRequestSchema,
+      })
+      .strict()
+      .parse(raw);
+    const scope = "application";
+    let binding = workspaceSlots.get(event.sender.id);
+    if (value.request.operation === "mount" && binding?.scope !== scope) {
+      binding?.controller.abort();
+      binding = { scope, controller: new AbortController() };
+      workspaceSlots.set(event.sender.id, binding);
+    }
+    if (!binding || binding.scope !== scope)
+      throw new Error("Workspace mode scope changed");
+    if (!workspaceSlotWindows.has(event.sender)) {
+      workspaceSlotWindows.add(event.sender);
+      const senderId = event.sender.id;
+      const close = () => {
+        workspaceSlots.get(senderId)?.controller.abort();
+        workspaceSlots.delete(senderId);
+      };
+      event.sender.once("destroyed", close);
+      event.sender.on(
+        "did-start-navigation",
+        (_event, _url, _inPlace, mainFrame) => {
+          if (mainFrame) close();
+        },
+      );
+    }
+    const context = { locale: value.locale };
+    let input = value.request;
+    if (input.operation === "mount") {
+      if (input.slot !== WORKSPACE_MODE_SLOT)
+        throw new Error("Workspace mode slot mismatch");
+      input = { ...input, context };
+    } else if (input.operation === "update") input = { ...input, context };
+    return plugins.slotCall(
+      `workspace:${event.sender.id}`,
+      APP_SHELL_OWNER,
+      input,
+      { sessionId: "", runId: "", signal: binding.controller.signal },
+      { id: WORKSPACE_MODE_SLOT, sessionId: "", locale: value.locale },
+    );
+  });
   const toolSlotWindows = new WeakSet<Electron.WebContents>();
   ipcMain.handle("plugins:tool-slot-open", async (event, raw: unknown) => {
     hostOnly(event);

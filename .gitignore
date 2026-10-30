@@ -6,7 +6,7 @@
 **/release/
 /plugins/*/vendor/
 .tmp/
-/apps/desktop/memory-runtime/python/
+/plugins/assistants/runtime/python/
 **/__pycache__/
 *.log
 /.codegraph/
@@ -42,5 +42,6 @@
 !plugins/knowledge/LICENSE
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
-!apps/desktop/memory-runtime/vendor/LICENSE
-!apps/desktop/memory-runtime/THIRD_PARTY_NOTICES
+!plugins/assistants/LICENSE
+!plugins/assistants/runtime/vendor/LICENSE
+!plugins/assistants/runtime/THIRD_PARTY_NOTICES

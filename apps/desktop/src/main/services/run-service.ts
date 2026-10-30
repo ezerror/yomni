@@ -43,9 +43,6 @@ export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
 export class RunService {
-  assistantExecutor?: (
-    id: string,
-  ) => import("@anypal/contracts").ConversationExecutorRef;
   resolveExecutor?: import("./conversation-execution").ResolveConversationExecutor;
   executorAvailable?: (
     reference: import("@anypal/contracts").ConversationExecutorRef,
@@ -658,11 +655,6 @@ export class RunService {
       this.workspacePath,
       this.canStartScheduledRole,
       {
-        assistantReference: (id) => {
-          if (!this.assistantExecutor)
-            throw new Error("Assistant catalog unavailable");
-          return this.assistantExecutor(id);
-        },
         prepare: (input, stored, context) =>
           prepareConversationExecution(
             input,
@@ -741,7 +733,7 @@ export class RunService {
         this.workspacePreparation || input.workspacePath
           ? await this.conversations.get(input.sessionId)
           : null;
-      if (current?.assistant)
+      if (current?.workspaceBinding)
         workspacePath = await this.workspacePath(
           input.projectId,
           input.sessionId,
@@ -753,7 +745,7 @@ export class RunService {
         !current.scheduledSource &&
         !current.delegationSource &&
         !current.delegateExecution &&
-        !current.assistant &&
+        !current.workspaceBinding &&
         input.executionMode === "default" &&
         !input.workspacePath &&
         !input.contextMode &&

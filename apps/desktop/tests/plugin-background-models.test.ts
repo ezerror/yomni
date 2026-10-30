@@ -1,9 +1,30 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import { PluginBackgroundModels } from "../src/main/services/plugin-background-models";
 import type { ModelProfileService } from "../src/main/services/model-profile-service";
+import type { ModelAdapter } from "@anypal/contracts";
+import { createModelAdapter } from "../src/main/model/create-model-adapter";
+import { AccountModelAdapter } from "../src/main/vendor-accounts/account-adapter";
 
 const servers: Server[] = [];
+
+const textProfile = {
+  id: "text-profile",
+  name: "Text provider",
+  enabled: true,
+  protocol: "openai-chat" as const,
+  baseUrl: "https://private-endpoint.invalid/v1",
+  apiKey: "private-key",
+  defaultModel: "text-model",
+  models: ["text-model"],
+  modelConfigurations: {
+    "text-model": {
+      alias: "Readable model",
+      reasoningEfforts: ["none", "high"] as const,
+      defaultReasoningEffort: "high" as const,
+    },
+  },
+};
 afterEach(async () => {
   await Promise.all(
     servers
@@ -13,6 +34,290 @@ afterEach(async () => {
           new Promise<void>((resolve) => server.close(() => resolve())),
       ),
   );
+});
+
+test("text metadata includes API and account models without changing lease choices or exposing credentials", async () => {
+  const profiles = [
+    textProfile,
+    {
+      ...textProfile,
+      id: "account",
+      connection: { kind: "account", accountId: "private-account" },
+    },
+    { ...textProfile, id: "anthropic", protocol: "anthropic-messages" },
+    { ...textProfile, id: "disabled", enabled: false },
+    { ...textProfile, id: "embedding", purpose: "embedding" },
+    { ...textProfile, id: "external", connection: { kind: "agent" } },
+  ];
+  const models = new PluginBackgroundModels({
+    list: async () => profiles,
+  } as unknown as ModelProfileService);
+  const metadata = await models.listTextModels();
+  expect(metadata).toEqual([
+    expect.objectContaining({
+      id: "text-profile/text-model",
+      label: "Readable model",
+      reasoningEfforts: ["none", "high"],
+      defaultReasoningEffort: "high",
+      supportsExtraBody: true,
+    }),
+    expect.objectContaining({
+      id: "account/text-model",
+      supportsExtraBody: false,
+    }),
+    expect.objectContaining({
+      id: "anthropic/text-model",
+      supportsExtraBody: false,
+    }),
+  ]);
+  expect(JSON.stringify(metadata)).not.toMatch(
+    /private-key|private-endpoint|private-account/,
+  );
+  expect((await models.list()).map((model) => model.id)).toEqual([
+    "text-profile/text-model",
+  ]);
+});
+
+test("tool-free text inference uses the host adapter with its output budget, reasoning, JSON instruction and usage", async () => {
+  const stream = vi.fn(async function* (
+    _request: Parameters<ModelAdapter["stream"]>[0],
+  ) {
+    yield { type: "text-delta" as const, text: '{"ok":' };
+    yield { type: "text-delta" as const, text: "true}" };
+    yield {
+      type: "completed" as const,
+      usage: { inputTokens: 11, outputTokens: 4 },
+    };
+  });
+  const createAdapter = vi.fn(() => ({ stream }));
+  const account = {
+    ...textProfile,
+    connection: { kind: "account", accountId: "saved-account" },
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [account],
+    resolve: async () => account,
+    createAdapter,
+  } as unknown as ModelProfileService);
+  const result = await models.complete(
+    {
+      modelId: "text-profile/text-model",
+      prompt: "Synthetic preference",
+      system: "Use evidence",
+      responseFormat: "json",
+      maxOutputTokens: 64,
+      reasoningEffort: "none",
+    },
+    new AbortController().signal,
+  );
+  expect(result).toEqual({
+    text: '{"ok":true}',
+    usage: { inputTokens: 11, outputTokens: 4 },
+  });
+  expect(createAdapter).toHaveBeenCalledWith(
+    expect.objectContaining({
+      modelBudgets: { "text-model": { maxOutputTokens: 64 } },
+    }),
+    expect.objectContaining({
+      selection: {
+        profileId: "text-profile",
+        model: "text-model",
+        reasoningEffort: "none",
+      },
+    }),
+  );
+  expect(stream.mock.calls[0]?.[0]).toMatchObject({
+    tools: [],
+    maxOutputTokens: 64,
+    messages: [
+      { role: "system", content: expect.stringContaining("valid JSON") },
+      { role: "user", content: "Synthetic preference" },
+    ],
+  });
+});
+
+test("text inference rejects stale models, unsupported options and tool injection instead of falling back", async () => {
+  const createAdapter = vi.fn(() => ({ stream: async function* () {} }));
+  const account = {
+    ...textProfile,
+    connection: { kind: "account", accountId: "saved-account" },
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [account],
+    resolve: async () => account,
+    createAdapter,
+  } as unknown as ModelProfileService);
+  const base = { modelId: "text-profile/text-model", prompt: "Synthetic" };
+  const signal = new AbortController().signal;
+  await expect(
+    models.complete({ ...base, modelId: "missing/model" }, signal),
+  ).rejects.toThrow("enabled background");
+  await expect(
+    models.complete({ ...base, reasoningEffort: "medium" }, signal),
+  ).rejects.toThrow("reasoning level");
+  await expect(
+    models.complete({ ...base, extraBody: { temperature: 0 } }, signal),
+  ).rejects.toThrow("API model");
+  await expect(
+    models.complete({ ...base, extraBody: { tools: [] } }, signal),
+  ).rejects.toThrow("request fields");
+  await expect(
+    models.complete({ ...base, maxOutputTokens: 0 }, signal),
+  ).rejects.toThrow("request settings");
+  expect(createAdapter).not.toHaveBeenCalled();
+  await expect(models.complete(base, signal)).rejects.toThrow(
+    "returned no text",
+  );
+});
+
+test("text inference retains the shared OpenAI output parameter negotiation for custom API requests", async () => {
+  const requests: Record<string, unknown>[] = [];
+  const upstream = createServer(async (request, response) => {
+    let content = "";
+    for await (const part of request) content += part;
+    const body = JSON.parse(content);
+    requests.push(body);
+    expect(body.temperature).toBe(0);
+    expect(body.model).toBe("text-model");
+    expect(body.tools).toBeUndefined();
+    if (body.max_tokens) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          error: {
+            code: "unsupported_parameter",
+            param: "max_tokens",
+            message:
+              "Unsupported max_tokens. Use max_completion_tokens instead.",
+          },
+        }),
+      );
+      return;
+    }
+    expect(body.max_completion_tokens).toBe(64);
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end(
+      'data: {"choices":[{"delta":{"content":"complete"}}]}\n\ndata: [DONE]\n\n',
+    );
+  });
+  servers.push(upstream);
+  await new Promise<void>((resolve) =>
+    upstream.listen(0, "127.0.0.1", resolve),
+  );
+  const address = upstream.address();
+  if (!address || typeof address === "string")
+    throw new Error("No fixture port");
+  const profile = {
+    ...textProfile,
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    hasApiKey: true,
+    updatedAt: new Date(0).toISOString(),
+    headers: {},
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [profile],
+    resolve: async () => profile,
+    createAdapter: createModelAdapter,
+  } as unknown as ModelProfileService);
+  expect(
+    await models.complete(
+      {
+        modelId: "text-profile/text-model",
+        prompt: "Synthetic",
+        maxOutputTokens: 64,
+        reasoningEffort: "none",
+        extraBody: { temperature: 0 },
+      },
+      new AbortController().signal,
+    ),
+  ).toEqual({ text: "complete" });
+  expect(requests).toHaveLength(2);
+});
+
+test("text inference rejects late output after caller cancellation and observes request timeout", async () => {
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const stream = async function* (
+    request: Parameters<ModelAdapter["stream"]>[0],
+  ) {
+    started();
+    await new Promise<void>((resolve) => {
+      if (request.signal.aborted) resolve();
+      else
+        request.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        });
+    });
+    yield { type: "text-delta" as const, text: "late output" };
+  };
+  const models = new PluginBackgroundModels({
+    list: async () => [textProfile],
+    resolve: async () => textProfile,
+    createAdapter: () => ({ stream }),
+  } as unknown as ModelProfileService);
+  const controller = new AbortController();
+  const result = models.complete(
+    { modelId: "text-profile/text-model", prompt: "Synthetic" },
+    controller.signal,
+  );
+  await ready;
+  controller.abort(new Error("Activation stopped"));
+  await expect(result).rejects.toThrow("Activation stopped");
+  await expect(
+    models.complete(
+      { modelId: "text-profile/text-model", prompt: "Synthetic", timeoutMs: 1 },
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ name: "TimeoutError" });
+});
+
+test("account text transport forwards an explicit per-call output budget to its existing SDK", async () => {
+  const streamSimple = vi.fn(() => ({
+    async *[Symbol.asyncIterator]() {
+      yield { type: "text_delta", delta: "account output" };
+      yield {
+        type: "done",
+        reason: "stop",
+        message: {
+          usage: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+        },
+      };
+    },
+  }));
+  const adapter = new AccountModelAdapter(
+    { streamSimple } as never,
+    {} as never,
+    "high",
+  );
+  const events = [];
+  for await (const event of adapter.stream({
+    sessionId: "background" as never,
+    runId: "run" as never,
+    tools: [],
+    messages: [],
+    signal: new AbortController().signal,
+    maxOutputTokens: 41,
+  }))
+    events.push(event);
+  expect(streamSimple).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    expect.objectContaining({ maxTokens: 41, reasoning: "high" }),
+  );
+  expect(events).toEqual([
+    { type: "text-delta", text: "account output" },
+    {
+      type: "completed",
+      usage: {
+        inputTokens: 1,
+        outputTokens: 2,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      },
+    },
+  ]);
 });
 
 test("background lease forwards the selected model without exposing the stored provider key", async () => {

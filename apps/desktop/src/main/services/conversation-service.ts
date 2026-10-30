@@ -480,9 +480,10 @@ export class ConversationService {
         const branch: Conversation = {
           id: branchId,
           projectId,
-          ...(source.assistant?.kind === "chat"
-            ? { assistant: { id: source.assistant.id, kind: "chat" as const } }
+          ...(source.workspaceBinding
+            ? { workspaceBinding: { ...source.workspaceBinding } }
             : {}),
+          ...(source.hidden ? { hidden: true } : {}),
           title: source.title,
           branchedFrom: {
             sessionId: id,
@@ -529,110 +530,6 @@ export class ConversationService {
     return (await this.repository.list()).filter(
       (item) => !item.deletedAt && item.projectId === projectId,
     );
-  }
-
-  async listAssistants(
-    assistantId: string,
-  ): Promise<readonly ConversationSummary[]> {
-    return (await this.repository.list()).filter(
-      (item) => !item.deletedAt && item.assistant?.id === assistantId,
-    );
-  }
-
-  /** Removing a project releases assistant context, never the assistant's history. */
-  async detachAssistantProject(projectId: string): Promise<void> {
-    if (projectId === "independent") return;
-    for (const summary of await this.repository.list()) {
-      if (
-        summary.deletedAt ||
-        !summary.assistant ||
-        summary.projectId !== projectId
-      )
-        continue;
-      await this.serialize(summary.id, async () => {
-        const current = await this.repository.get(summary.id);
-        if (
-          !current ||
-          current.deletedAt ||
-          !current.assistant ||
-          current.projectId !== projectId
-        )
-          return;
-        // A live run keeps its captured route until its terminal checkpoint commits.
-        if (
-          current.run &&
-          ["starting", "running", "pause-requested", "paused"].includes(
-            current.run.status,
-          )
-        )
-          return;
-        const { workspaceBinding: _binding, ...retained } = current;
-        await this.save({ ...retained, projectId: "independent" });
-      });
-    }
-  }
-
-  /** Assistant ownership is explicit; projectId remains the compatible workspace route. */
-  async createAssistant(
-    projectId: string,
-    assistant: NonNullable<ConversationSummary["assistant"]>,
-    title: string,
-    workspaceBinding?: NonNullable<ConversationSummary["workspaceBinding"]>,
-  ): Promise<Conversation> {
-    const now = new Date().toISOString();
-    const conversation: Conversation = {
-      id: randomUUID() as SessionId,
-      projectId,
-      assistant: { ...assistant },
-      ...(workspaceBinding
-        ? { workspaceBinding: { ...workspaceBinding } }
-        : {}),
-      title,
-      createdAt: now,
-      updatedAt: now,
-      messages: [],
-      ...(assistant.kind === "task" ? { hidden: true } : {}),
-    };
-    await this.save(conversation);
-    this.emitCreated(conversation);
-    return conversation;
-  }
-
-  /** Receipt identity survives a crash between transcript and delivery journal writes. */
-  appendAssistantResult(
-    id: SessionId,
-    messageId: string,
-    content: string,
-  ): Promise<boolean> {
-    return this.serialize(id, async () => {
-      const current = await this.repository.get(id);
-      if (!current || current.deletedAt || current.assistant?.kind !== "chat")
-        return false;
-      if (current.messages.some((message) => message.id === messageId))
-        return true;
-      if (
-        current.run &&
-        ["starting", "running", "pause-requested", "paused"].includes(
-          current.run.status,
-        )
-      )
-        return false;
-      const now = new Date().toISOString();
-      await this.save({
-        ...current,
-        updatedAt: now,
-        messages: [
-          ...current.messages,
-          {
-            id: messageId,
-            role: "assistant",
-            content,
-            createdAt: now,
-          },
-        ],
-      });
-      return true;
-    });
   }
 
   async get(id: SessionId): Promise<Conversation | null> {
@@ -935,7 +832,9 @@ export class ConversationService {
         ...(executionBinding
           ? {
               executionBinding:
-                current.assistant?.kind === "chat"
+                executionBinding.policyMode === "latest" ||
+                current.executionBinding?.policyMode === "latest" ||
+                current.executionBinding?.modelPolicy === "conversation"
                   ? structuredClone(executionBinding)
                   : (current.executionBinding ??
                     structuredClone(executionBinding)),
@@ -957,9 +856,7 @@ export class ConversationService {
             ? { goal: { ...current.goal, status: "paused" as const } }
             : {}),
         title:
-          current.delegationSource ||
-          current.delegateExecution ||
-          current.assistant?.kind === "task"
+          current.delegationSource || current.delegateExecution
             ? current.title
             : current.messages.length
               ? current.title
@@ -1513,12 +1410,10 @@ export class ConversationService {
       messages: [],
       delegationSource: source,
       delegateExecution: execution,
-      ...(parent?.assistant && parent.workspaceBinding
+      ...(parent?.workspaceBinding
         ? { workspaceBinding: { ...parent.workspaceBinding } }
         : {}),
-      ...(parent?.assistant
-        ? { assistant: { id: parent.assistant.id, kind: "task" as const } }
-        : {}),
+      ...(parent?.hidden ? { hidden: true } : {}),
     };
     await this.save(child);
     this.emitCreated(child);

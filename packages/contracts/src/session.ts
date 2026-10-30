@@ -125,13 +125,6 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
-  /** Long-lived identity and task provenance, independent of the legacy workspace route. */
-  readonly assistant?: {
-    readonly id: string;
-    readonly kind: "chat" | "task";
-    readonly originSessionId?: SessionId;
-    readonly taskId?: string;
-  };
   /** Host-owned workspace resource selected for this conversation. */
   readonly workspaceBinding?: {
     readonly resourceId: string;
