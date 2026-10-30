@@ -1,6 +1,7 @@
 import {
   BUILTIN_ACCESS_DEFINITIONS,
   BUILTIN_ACCESS_PROVIDER,
+  BUILTIN_ACCESS_COMMANDS,
   type PluginAccessDefinition,
   type PluginManifest,
   type PluginStatus,
@@ -14,6 +15,7 @@ export type AccessState =
   | "provider-inactive"
   | "provider-missing"
   | "provider-ready"
+  | "binding-required"
   | "active";
 
 export interface AccessRow {
@@ -21,6 +23,10 @@ export interface AccessRow {
   readonly title: string;
   readonly description: string;
   readonly effect: AccessEffect;
+  readonly effects: readonly AccessEffect[];
+  readonly group: { readonly id: string; readonly title: string };
+  readonly tags: readonly { readonly id: string; readonly title: string }[];
+  readonly parameters?: readonly string[];
   readonly scope?: PluginAccessDefinition["scope"] | undefined;
   readonly providerId?: string | undefined;
   readonly providerName: string;
@@ -77,6 +83,25 @@ export function collectPluginAccess(
   catalog: readonly AccessRow[];
   provided: readonly AccessRow[];
 } {
+  const zh = locale.startsWith("zh");
+  const localized = <T>(
+    values: Readonly<Record<string, T>> | undefined,
+  ): T | undefined =>
+    values?.[locale] ??
+    values?.[locale.split("-")[0]!] ??
+    (zh ? values?.["zh-CN"] : undefined);
+  const providerName = (source: PluginManifest) =>
+    localized(source.locales)?.name ?? source.name;
+  const fallbackGroup = (source?: PluginManifest) => ({
+    id: source?.id ?? "other",
+    title: source ? providerName(source) : zh ? "其他能力" : "Other operations",
+  });
+  const incomplete = (source?: PluginManifest) => ({
+    effect: "unspecified" as const,
+    effects: ["unspecified"] as readonly AccessEffect[],
+    group: fallbackGroup(source),
+    tags: [],
+  });
   const published: PublishedAccess[] = BUILTIN_ACCESS_DEFINITIONS.map(
     (definition) => ({
       definition,
@@ -91,8 +116,13 @@ export function collectPluginAccess(
   >();
   for (const status of installed)
     manifests.set(status.manifest.id, { manifest: status.manifest, status });
-  for (const source of available)
-    manifests.set(source.id, { manifest: source });
+  for (const source of available) {
+    const installedStatus = manifests.get(source.id)?.status;
+    manifests.set(source.id, {
+      manifest: source,
+      ...(installedStatus ? { status: installedStatus } : {}),
+    });
+  }
   manifests.set(
     manifest.id,
     consumer ? { manifest, status: consumer } : { manifest },
@@ -102,7 +132,7 @@ export function collectPluginAccess(
       published.push({
         definition,
         providerId: source.id,
-        providerName: source.name,
+        providerName: providerName(source),
         availability: availabilityOf(status),
       });
   const byId = new Map(published.map((entry) => [entry.definition.id, entry]));
@@ -125,28 +155,49 @@ export function collectPluginAccess(
     entry: PublishedAccess,
     requested: boolean,
     reason?: string,
-  ): AccessRow => ({
-    id: entry.definition.id,
-    title:
-      entry.definition.locales?.[locale.startsWith("zh") ? "zh" : locale]
-        ?.title ?? entry.definition.title,
-    description:
-      entry.definition.locales?.[locale.startsWith("zh") ? "zh" : locale]
-        ?.description ?? entry.definition.description,
-    effect: entry.definition.effect,
-    scope: entry.definition.scope,
-    providerId: entry.providerId,
-    providerName: entry.providerName,
-    reason,
-    requested,
-    state: statusFor(
+  ): AccessRow => {
+    const definition = entry.definition;
+    const source = manifests.get(entry.providerId)?.manifest;
+    const commandId =
+      definition.target.kind === "command" ? definition.target.id : undefined;
+    const command = commandId
+      ? (
+          source?.declarations?.provides?.commands ?? BUILTIN_ACCESS_COMMANDS
+        ).find((value) => value.id === commandId)
+      : undefined;
+    const label = (value: NonNullable<PluginAccessDefinition["group"]>) => ({
+      id: value.id,
+      title: localized(value.locales)?.title ?? value.title,
+    });
+    return {
+      id: entry.definition.id,
+      title: localized(definition.locales)?.title ?? definition.title,
+      description:
+        localized(definition.locales)?.description ?? definition.description,
+      effect: entry.definition.effect,
+      effects: [...new Set([definition.effect, ...(definition.effects ?? [])])],
+      group: definition.group ? label(definition.group) : fallbackGroup(source),
+      tags: (definition.tags ?? []).map(label),
+      parameters: Object.keys(
+        (command?.inputSchema?.properties ?? {}) as object,
+      ),
+      commandVisibility: command
+        ? (command.visibility ?? "private")
+        : undefined,
+      scope: entry.definition.scope,
+      providerId: entry.providerId,
+      providerName: entry.providerName,
+      reason,
       requested,
-      consumer,
-      entry.availability,
-      entry.definition.target.kind,
-    ),
-    technicalTarget: targetLabel(entry.definition),
-  });
+      state: statusFor(
+        requested,
+        consumer,
+        entry.availability,
+        entry.definition.target.kind,
+      ),
+      technicalTarget: targetLabel(entry.definition),
+    };
+  };
   for (const permission of manifest.permissions) {
     const entry = byPermission.get(permission);
     if (entry) rows.set(entry.definition.id, toRow(entry, true));
@@ -170,11 +221,11 @@ export function collectPluginAccess(
           (locale.startsWith("zh")
             ? "此权限尚无操作说明。"
             : "This permission has no published access description."),
-        effect: "unspecified",
+        ...incomplete(source?.manifest),
         scope: definition?.scope,
         providerId: source?.manifest.id,
         providerName:
-          source?.manifest.name ??
+          (source ? providerName(source.manifest) : undefined) ??
           (locale.startsWith("zh") ? "其他插件" : "Other plugin"),
         requested: true,
         state: statusFor(
@@ -197,7 +248,7 @@ export function collectPluginAccess(
           ? "尚未找到的插件操作"
           : "Unresolved plugin operation",
         description: use.reason,
-        effect: "unspecified",
+        ...incomplete(),
         providerName: locale.startsWith("zh") ? "其他插件" : "Other plugin",
         reason: use.reason,
         requested: true,
@@ -224,10 +275,23 @@ export function collectPluginAccess(
           command?.title ??
           (locale.startsWith("zh") ? "插件命令" : "Plugin command"),
         description: use.reason,
-        effect: command?.readOnly === true ? "read" : "unspecified",
+        ...incomplete(source?.manifest),
+        tags:
+          command?.readOnly === true
+            ? [
+                {
+                  id: "read-only-mode",
+                  title: zh ? "支持只读模式" : "Available in read-only mode",
+                },
+              ]
+            : [],
+        commandVisibility: command?.visibility ?? "private",
+        parameters: Object.keys(
+          (command?.inputSchema?.properties ?? {}) as object,
+        ),
         providerId: source?.manifest.id,
         providerName:
-          source?.manifest.name ??
+          (source ? providerName(source.manifest) : undefined) ??
           (locale.startsWith("zh") ? "其他插件" : "Other plugin"),
         reason: use.reason,
         requested: true,
@@ -242,29 +306,67 @@ export function collectPluginAccess(
     }
   }
   for (const [alias, requirement] of Object.entries(manifest.consumes ?? {})) {
-    const provider = [...manifests.values()].find(({ manifest: source }) =>
+    const candidates = [...manifests.values()].filter(({ manifest: source }) =>
       Object.values(source.provides ?? {}).some(
-        (service) => service.contract === requirement.contract,
+        (offer) =>
+          offer.contract === requirement.contract &&
+          offer.apiVersion === requirement.apiVersion &&
+          (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
       ),
     );
+    const enabled = candidates.filter(
+      (candidate) => candidate.status?.effectiveEnabled,
+    );
+    const eligible = enabled.length ? enabled : candidates;
+    const provider = eligible.length === 1 ? eligible[0] : undefined;
+    const operations = published.filter(
+      ({ definition, providerId }) =>
+        provider?.manifest.id === providerId &&
+        (definition.target.kind === "service-method" ||
+          definition.target.kind === "service-event") &&
+        definition.target.contract === requirement.contract,
+    );
+    if (operations.length) {
+      const explicit = operations.filter(({ definition }) =>
+        manifest.declarations?.consumes?.access?.some(
+          (use) => use.id === definition.id,
+        ),
+      );
+      for (const entry of explicit.length ? explicit : operations)
+        if (!rows.has(entry.definition.id))
+          rows.set(entry.definition.id, toRow(entry, true));
+      continue;
+    }
+    const ambiguous = eligible.length > 1;
     rows.set(`service:${alias}`, {
       id: `service:${alias}`,
       title: locale.startsWith("zh") ? "插件服务访问" : "Plugin service access",
-      description: locale.startsWith("zh")
-        ? "此插件依赖一项服务；清单未完整列出具体读写操作。"
-        : "The plugin depends on a service without a complete operation-level description.",
-      effect: "unspecified",
+      description: ambiguous
+        ? zh
+          ? "有多个兼容的服务提供者，具体操作取决于选择的提供者。"
+          : "Several compatible providers are available. Operations depend on the selected provider."
+        : provider
+          ? zh
+            ? "此服务尚无操作说明，请联系插件作者补充声明。"
+            : "This service has no operation description. Ask the plugin author to complete its declaration."
+          : zh
+            ? "尚未找到版本与传输方式兼容的服务提供者。"
+            : "No service provider with a compatible version and transport was found.",
+      ...incomplete(provider?.manifest),
+      ...(ambiguous ? { effects: [] } : {}),
       providerId: provider?.manifest.id,
       providerName:
-        provider?.manifest.name ??
+        (provider ? providerName(provider.manifest) : undefined) ??
         (locale.startsWith("zh") ? "其他插件" : "Other plugin"),
       requested: true,
-      state: statusFor(
-        true,
-        consumer,
-        provider ? availabilityOf(provider.status) : undefined,
-        "service-method",
-      ),
+      state: ambiguous
+        ? "binding-required"
+        : statusFor(
+            true,
+            consumer,
+            provider ? availabilityOf(provider.status) : undefined,
+            "service-method",
+          ),
       technicalTarget: requirement.contract,
     });
   }
@@ -282,24 +384,36 @@ export function collectPluginAccess(
         .map((command) => ({
           id: command.id,
           title: command.title,
-          description: locale.startsWith("zh")
-            ? "已注册此命令，尚未声明具体数据效果。"
-            : "Registered command without a declared data effect.",
-          effect: "unspecified" as const,
+          description: zh
+            ? "此版本未提供操作说明，请联系插件作者补充声明。"
+            : "This version has no operation description. Ask the plugin author to complete its declaration.",
+          ...incomplete(source),
+          tags:
+            command.readOnly === true
+              ? [
+                  {
+                    id: "read-only-mode",
+                    title: zh ? "支持只读模式" : "Available in read-only mode",
+                  },
+                ]
+              : [],
           providerId: source.id,
-          providerName: source.name,
+          providerName: providerName(source),
           requested: false,
           state: "not-requested" as const,
           technicalTarget: command.id,
           commandVisibility: command.visibility ?? "private",
+          parameters: Object.keys(
+            (command.inputSchema?.properties ?? {}) as object,
+          ),
         })),
   );
   return {
     requested: [...rows.values()],
     catalog: [
-      ...published.map(
-        (entry) => rows.get(entry.definition.id) ?? toRow(entry, false),
-      ),
+      ...published
+        .map((entry) => rows.get(entry.definition.id) ?? toRow(entry, false))
+        .filter((row) => row.commandVisibility !== "private"),
       ...registeredCommands
         .filter((row) => row.commandVisibility === "public")
         .map((row) => rows.get(row.id) ?? row),

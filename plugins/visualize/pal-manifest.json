@@ -158,6 +158,60 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.visualize.open",
+          "title": "Read visualization",
+          "description": "Read a visualization's saved HTML and state within the bound conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取可视化内容",
+              "description": "读取当前会话可视化内容保存的 HTML 和状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.visualizations",
+            "title": "Visualizations",
+            "locales": {
+              "zh-CN": {
+                "title": "可视化"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.visualize.open"
+          }
+        },
+        {
+          "id": "pal.visualize.state",
+          "title": "Save visualization state",
+          "description": "Persist interaction state for a visualization in the bound conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存可视化状态",
+              "description": "保存当前会话可视化内容的交互状态。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.visualizations",
+            "title": "Visualizations",
+            "locales": {
+              "zh-CN": {
+                "title": "可视化"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.visualize.state"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.visualize.open",

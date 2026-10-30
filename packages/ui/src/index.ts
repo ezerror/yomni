@@ -84,6 +84,7 @@ export {
   ExtensionCatalogList,
   ExtensionDetailHeader,
 } from "./extension-presentation.js";
+export * from "./extension-access-catalog.js";
 export { LinkPreview, type LinkPreviewData } from "./link-preview.js";
 
 export * from "./storage-bar.js";

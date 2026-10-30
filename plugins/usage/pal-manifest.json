@@ -41,6 +41,34 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.usage.snapshot",
+          "title": "Read usage statistics",
+          "description": "Aggregate saved model usage, token counts, run duration and tool usage.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取用量统计",
+              "description": "汇总已保存的模型用量、Token 数量、运行时长和工具使用情况。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.usage",
+            "title": "Usage",
+            "locales": {
+              "zh-CN": {
+                "title": "用量"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.usage.snapshot"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.usage.snapshot",

@@ -641,6 +641,320 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.terminal.open",
+          "title": "Open terminal",
+          "description": "Start a shell in the conversation workspace and open its terminal panel.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开终端",
+              "description": "在会话工作区启动 Shell 并打开终端面板。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.open"
+          }
+        },
+        {
+          "id": "pal.terminal.send",
+          "title": "Send terminal input",
+          "description": "Send text or keys to a terminal owned by this conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "发送终端输入",
+              "description": "向当前会话的终端发送文本或按键。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.send"
+          }
+        },
+        {
+          "id": "pal.terminal.read",
+          "title": "Read terminal output",
+          "description": "Read buffered output and status from a terminal in this conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取终端输出",
+              "description": "读取当前会话终端的缓冲输出与状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.read"
+          }
+        },
+        {
+          "id": "pal.terminal.resize",
+          "title": "Resize terminal",
+          "description": "Change a terminal's row and column dimensions.",
+          "locales": {
+            "zh-CN": {
+              "title": "调整终端尺寸",
+              "description": "修改终端的行列尺寸。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.resize"
+          }
+        },
+        {
+          "id": "pal.terminal.wait",
+          "title": "Wait for terminal output",
+          "description": "Wait until output is idle, the process exits or the timeout is reached, then return new output.",
+          "locales": {
+            "zh-CN": {
+              "title": "等待终端输出",
+              "description": "等待输出空闲、进程退出或超时，然后返回新增输出。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.wait"
+          }
+        },
+        {
+          "id": "pal.terminal.close",
+          "title": "Close terminal",
+          "description": "Close the selected terminal and stop its process.",
+          "locales": {
+            "zh-CN": {
+              "title": "关闭终端",
+              "description": "关闭选定终端并停止其进程。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.close"
+          }
+        },
+        {
+          "id": "pal.terminal.focus",
+          "title": "Focus terminal",
+          "description": "Activate the selected terminal in its panel.",
+          "locales": {
+            "zh-CN": {
+              "title": "切换终端",
+              "description": "在面板中激活选定终端。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.focus"
+          }
+        },
+        {
+          "id": "pal.terminal.list",
+          "title": "List terminals",
+          "description": "Read terminal names, working directories and process states for this conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "列出终端",
+              "description": "读取当前会话终端的名称、工作目录和进程状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.list"
+          }
+        },
+        {
+          "id": "pal.terminal.input",
+          "title": "Write terminal keystrokes",
+          "description": "Send raw keyboard data from the terminal panel to its shell process.",
+          "locales": {
+            "zh-CN": {
+              "title": "写入终端按键",
+              "description": "将终端面板的原始键盘输入发送给 Shell 进程。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.input"
+          }
+        },
+        {
+          "id": "pal.terminal.detect",
+          "title": "Detect installed shells",
+          "description": "Read installed shell choices and WSL distributions.",
+          "locales": {
+            "zh-CN": {
+              "title": "检测已安装终端",
+              "description": "读取已安装的 Shell 选项及 WSL 发行版。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.detect"
+          }
+        },
+        {
+          "id": "pal.terminal.presentation.read",
+          "title": "Read terminal operation",
+          "description": "Read command output, execution state and available controls for a terminal conversation card.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取终端操作",
+              "description": "读取终端会话卡片的命令输出、执行状态及可用操作。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.presentation.read"
+          }
+        },
+        {
+          "id": "pal.terminal.presentation.act",
+          "title": "Control terminal operation",
+          "description": "Send interactive input or stop the command associated with a conversation card.",
+          "locales": {
+            "zh-CN": {
+              "title": "控制终端操作",
+              "description": "向会话卡片关联的交互命令输入内容或停止命令。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.terminal.presentation.act"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.terminal.open",

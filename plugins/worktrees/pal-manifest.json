@@ -448,10 +448,25 @@
       "access": [
         {
           "id": "pal.worktrees.list",
-          "title": "列出工作树",
-          "description": "列出工作树",
+          "title": "List worktrees",
+          "description": "Read Git worktrees, branches and checkout states in the current workspace.",
+          "locales": {
+            "zh-CN": {
+              "title": "列出工作树",
+              "description": "读取当前工作区的 Git 工作树、分支及检出状态。"
+            }
+          },
           "effect": "read",
           "scope": "project",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
           "target": {
             "kind": "command",
             "id": "pal.worktrees.list"
@@ -459,10 +474,25 @@
         },
         {
           "id": "pal.worktrees.create",
-          "title": "创建工作树",
-          "description": "创建工作树",
+          "title": "Create worktree",
+          "description": "Create a worktree from an explicit ref with full, deferred or sparse checkout.",
+          "locales": {
+            "zh-CN": {
+              "title": "创建工作树",
+              "description": "从指定引用创建完整、延迟或稀疏检出的工作树。"
+            }
+          },
           "effect": "write",
           "scope": "project",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
           "target": {
             "kind": "command",
             "id": "pal.worktrees.create"
@@ -470,10 +500,25 @@
         },
         {
           "id": "pal.worktrees.materialize",
-          "title": "完成检出",
-          "description": "完成检出",
+          "title": "Populate worktree",
+          "description": "Check out files into an existing deferred worktree.",
+          "locales": {
+            "zh-CN": {
+              "title": "完成工作树检出",
+              "description": "将文件检出到已有的延迟工作树。"
+            }
+          },
           "effect": "write",
           "scope": "project",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
           "target": {
             "kind": "command",
             "id": "pal.worktrees.materialize"
@@ -481,10 +526,25 @@
         },
         {
           "id": "pal.worktrees.checkout",
-          "title": "切换工作树分支",
-          "description": "切换工作树分支",
+          "title": "Change worktree revision",
+          "description": "Check out an existing branch or detached commit in a managed clean worktree.",
+          "locales": {
+            "zh-CN": {
+              "title": "切换工作树版本",
+              "description": "在受管理且干净的工作树中检出现有分支或分离提交。"
+            }
+          },
           "effect": "write",
           "scope": "project",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
           "target": {
             "kind": "command",
             "id": "pal.worktrees.checkout"
@@ -492,13 +552,80 @@
         },
         {
           "id": "pal.worktrees.remove",
-          "title": "移除工作树",
-          "description": "移除工作树",
+          "title": "Remove worktree",
+          "description": "Remove a managed worktree and update conversation workspace bindings.",
+          "locales": {
+            "zh-CN": {
+              "title": "移除工作树",
+              "description": "移除受管理的工作树并更新会话工作区绑定。"
+            }
+          },
           "effect": "write",
           "scope": "project",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
           "target": {
             "kind": "command",
             "id": "pal.worktrees.remove"
+          }
+        },
+        {
+          "id": "pal.worktrees.project.load",
+          "title": "Read available workspaces",
+          "description": "Read worktrees, branches, preparation settings and the current conversation workspace.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取可用工作区",
+              "description": "读取工作树、分支、准备设置及当前会话工作区。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.project.load"
+          }
+        },
+        {
+          "id": "pal.worktrees.project.select",
+          "title": "Select conversation workspace",
+          "description": "Bind the conversation to a worktree or local workspace, or configure creation of a new worktree.",
+          "locales": {
+            "zh-CN": {
+              "title": "选择会话工作区",
+              "description": "将会话绑定到工作树或本地工作区，或配置新建工作树。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.worktrees.project.select"
           }
         }
       ]

@@ -16,6 +16,16 @@ export type PluginCommandDeclaration = Omit<
   "run" | "resolveAccountMenu"
 >;
 
+/** Display metadata shared by business groups and optional descriptive tags. */
+export interface PluginAccessLabel {
+  readonly id: string;
+  readonly title: string;
+  readonly locales?: Readonly<Record<string, { readonly title?: string }>>;
+}
+
+export type PluginAccessEffect =
+  "read" | "write" | "observe" | "external" | "execute";
+
 /** Describes an operation offered by any provider, including built-in providers. */
 export interface PluginAccessDefinition {
   readonly id: string;
@@ -24,7 +34,12 @@ export interface PluginAccessDefinition {
   readonly locales?: Readonly<
     Record<string, { readonly title?: string; readonly description?: string }>
   >;
-  readonly effect: "read" | "write" | "observe" | "external" | "execute";
+  readonly group?: PluginAccessLabel;
+  readonly tags?: readonly PluginAccessLabel[];
+  /** Primary effect, retained for consumers of the original declaration format. */
+  readonly effect: PluginAccessEffect;
+  /** All effects of a compound operation, including the primary effect. */
+  readonly effects?: readonly PluginAccessEffect[];
   readonly scope: "filesystem" | "project" | "conversation" | "global";
   readonly target:
     | { readonly kind: "permission"; readonly id: PluginPermission }

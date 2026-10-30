@@ -1405,93 +1405,10 @@
     min-height: 52px;
   }
 }
-.plugin-access-catalog {
-  margin-top: 18px;
-}
-.plugin-access-heading,
-.plugin-access-row-heading,
-.plugin-access-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.plugin-access-heading h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.plugin-access-heading p,
-.plugin-access-row p,
-.plugin-access-empty {
-  margin: 3px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-.plugin-access-toolbar {
-  margin: 10px 0;
-  flex-wrap: wrap;
-}
-.plugin-access-toolbar .mu-field {
-  min-width: 140px;
-  max-width: 190px;
-}
-.plugin-access-filters {
-  display: flex;
-  gap: 2px;
-  flex-wrap: wrap;
-}
-.plugin-access-list {
-  list-style: none;
-  padding: 0;
-  margin: 10px 0 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  overflow: hidden;
-}
-.plugin-access-row {
-  padding: 9px 11px;
-  font-size: 12px;
-}
-.plugin-access-row + .plugin-access-row {
-  border-top: 1px solid var(--border);
-}
-.plugin-access-row-heading strong {
-  font-weight: 550;
-}
-.plugin-access-state {
-  flex: none;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-.plugin-access-state-active,
-.plugin-access-state-provider-ready {
-  color: light-dark(#167449, #83c9a5);
-}
-.plugin-access-meta {
-  display: flex;
-  gap: 10px;
-  margin-top: 5px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-.plugin-access-row details,
-.plugin-access-provided,
 .plugin-technical-declarations {
   margin-top: 8px;
   color: var(--text-muted);
   font-size: 11px;
-}
-.plugin-access-row details code {
-  display: block;
-  margin-top: 4px;
-  overflow-wrap: anywhere;
-}
-.plugin-access-provided > .plugin-access-list {
-  margin-top: 8px;
-}
-.plugin-access-catalog-compact .plugin-access-row {
-  padding: 7px 9px;
 }
 
 /* Host geometry; extension identities and cards are shared in packages/ui. */

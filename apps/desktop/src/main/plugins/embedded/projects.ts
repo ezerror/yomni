@@ -9,6 +9,12 @@ import {
 import type { PluginSource } from "@anypal/plugin-host";
 import { z } from "zod";
 import type { ProjectService } from "../../projects/project-service";
+import {
+  accessGroup,
+  accessOperationId,
+  describeAccess,
+  type AccessDescription,
+} from "./access-presentation";
 
 const OWNER = "pal.app-projects";
 const READ = `${OWNER}.read`;
@@ -17,6 +23,93 @@ const id = z.string().min(1).max(80);
 const path = z.string().min(1).max(4096);
 const name = z.string().trim().min(1).max(80);
 const target = z.object({ id }).strict();
+const GROUP = accessGroup("pal.projects", "Projects", "项目");
+const descriptions: Record<string, AccessDescription> = {
+  list: [
+    "List projects",
+    "Read registered projects and the current selection",
+    "列出项目",
+    "读取已登记项目与当前选中项目",
+  ],
+  snapshot: [
+    "Read project snapshot",
+    "Read the project catalog with its revision",
+    "读取项目快照",
+    "读取项目目录及其版本",
+  ],
+  get: [
+    "Read project details",
+    "Read a project's name, location and connection settings",
+    "读取项目详情",
+    "读取项目名称、位置和连接设置",
+  ],
+  openers: [
+    "List project editors",
+    "Read applications available to open a local project",
+    "列出项目编辑器",
+    "读取可打开本地项目的应用列表",
+  ],
+  workspacePath: [
+    "Read workspace location",
+    "Resolve the working directory for a project or conversation",
+    "读取工作区位置",
+    "查询项目或会话使用的工作目录",
+  ],
+  importDirectory: [
+    "Import a project",
+    "Register an existing directory as a project",
+    "导入项目",
+    "将现有目录登记为项目",
+  ],
+  createDirectory: [
+    "Create a project directory",
+    "Create a directory and register it as a project",
+    "创建项目目录",
+    "创建目录并登记为项目",
+  ],
+  ensureWorkspace: [
+    "Prepare a conversation workspace",
+    "Create or reuse the working directory for a conversation",
+    "准备会话工作区",
+    "为会话创建或复用工作目录",
+  ],
+  select: [
+    "Select a project",
+    "Change the current project",
+    "切换项目",
+    "修改当前选中的项目",
+  ],
+  rename: [
+    "Rename a project",
+    "Change the project display name",
+    "重命名项目",
+    "修改项目显示名称",
+  ],
+  relocate: [
+    "Change project location",
+    "Update the directory associated with a project",
+    "更改项目位置",
+    "修改项目关联的目录",
+  ],
+  remove: [
+    "Remove a project",
+    "Remove a project from the application and clean up its registration",
+    "移除项目",
+    "从应用移除项目并清理登记信息",
+  ],
+  openWith: [
+    "Open a project in an editor",
+    "Launch a selected external editor for a local project",
+    "在编辑器中打开项目",
+    "使用选定的外部编辑器打开本地项目",
+  ],
+  reveal: [
+    "Reveal a project directory",
+    "Open a local project directory in the system file manager",
+    "显示项目目录",
+    "在系统文件管理器中打开本地项目目录",
+  ],
+};
 
 export interface ProjectProviderPorts {
   listOpeners(projectId: string): unknown;
@@ -61,11 +154,34 @@ export function projectsSource(
     "reveal",
   ];
   const access: PluginAccessDefinition[] = [
+    {
+      id: READ,
+      ...describeAccess(GROUP, [
+        "Read projects",
+        "Read project details, working directories and catalog changes",
+        "读取项目",
+        "读取项目详情、工作目录和目录变化",
+      ]),
+      effect: "read",
+      scope: "global",
+      target: { kind: "permission", id: READ },
+    },
+    {
+      id: WRITE,
+      ...describeAccess(GROUP, [
+        "Manage projects",
+        "Create, update, remove and open projects",
+        "管理项目",
+        "创建、修改、移除和打开项目",
+      ]),
+      effect: "write",
+      scope: "global",
+      target: { kind: "permission", id: WRITE },
+    },
     ...readMethods.map(
       (operation): PluginAccessDefinition => ({
-        id: `${OWNER}.catalog.${operation}`,
-        title: operation,
-        description: `Project catalog: ${operation}`,
+        id: accessOperationId(`${OWNER}.catalog`, operation),
+        ...describeAccess(GROUP, descriptions[operation]!),
         effect: "read",
         scope: "global",
         target: {
@@ -77,9 +193,8 @@ export function projectsSource(
     ),
     ...writeMethods.map(
       (operation): PluginAccessDefinition => ({
-        id: `${OWNER}.operations.${operation}`,
-        title: operation,
-        description: `Project operation: ${operation}`,
+        id: accessOperationId(`${OWNER}.operations`, operation),
+        ...describeAccess(GROUP, descriptions[operation]!),
         effect:
           operation === "openWith" || operation === "reveal"
             ? "external"
@@ -94,8 +209,12 @@ export function projectsSource(
     ),
     {
       id: `${OWNER}.catalog.changed`,
-      title: "Project changes",
-      description: "Observe committed project catalog changes",
+      ...describeAccess(GROUP, [
+        "Observe project changes",
+        "Receive project catalog updates after they are saved",
+        "订阅项目变化",
+        "接收项目目录保存后的更新",
+      ]),
       effect: "observe",
       scope: "global",
       target: {

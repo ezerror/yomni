@@ -338,6 +338,61 @@
   ],
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.workflow.presentation.read",
+          "title": "Read workflow state",
+          "description": "Read the current workflow, its node states and available model options.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取工作流状态",
+              "description": "读取当前工作流、节点状态及可选模型。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.workflows",
+            "title": "Workflows",
+            "locales": {
+              "zh-CN": {
+                "title": "工作流"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.workflow.presentation.read"
+          }
+        },
+        {
+          "id": "pal.workflow.presentation.act",
+          "title": "Manage workflow",
+          "description": "Edit workflow definitions or graphs, send feedback, open the canvas, and run, stop or resume workflows.",
+          "locales": {
+            "zh-CN": {
+              "title": "管理工作流",
+              "description": "编辑工作流定义或图结构、提交反馈、打开画布，以及执行、停止或恢复工作流。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.workflows",
+            "title": "Workflows",
+            "locales": {
+              "zh-CN": {
+                "title": "工作流"
+              }
+            }
+          },
+          "effects": ["execute", "write"],
+          "target": {
+            "kind": "command",
+            "id": "pal.workflow.presentation.act"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.workflow.presentation.read",

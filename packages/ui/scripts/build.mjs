@@ -18,6 +18,7 @@ for (const file of [
   "scroll-area.css",
   "tasks.css",
   "extension-presentation.css",
+  "extension-access-catalog.css",
   "management-workspace.css",
   "library-browser.css",
   "editor-controls.css",

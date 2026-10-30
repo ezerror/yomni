@@ -21,12 +21,99 @@ import type { HistoryIndexClient } from "../../infrastructure/history-index-clie
 import type { RunService } from "../../services/run-service";
 import { searchConversations } from "../../services/conversation-search";
 import { HostError } from "../../infrastructure/host-error";
+import {
+  accessGroup,
+  accessOperationId,
+  describeAccess,
+  type AccessDescription,
+} from "./access-presentation";
 
 export const CONVERSATION_OWNER = "pal.app-conversations";
 export const CONVERSATION_READ = `${CONVERSATION_OWNER}.read`;
 export const CONVERSATION_WRITE = `${CONVERSATION_OWNER}.write`;
 const READ_CONTRACT = CONVERSATION_CATALOG_CONTRACT.contract;
 const WRITE_CONTRACT = CONVERSATION_OPERATIONS_CONTRACT.contract;
+const GROUP = accessGroup("pal.conversations", "Conversations", "会话");
+const descriptions: Record<string, AccessDescription> = {
+  list: [
+    "List conversations",
+    "Read conversations in a selected project",
+    "列出会话",
+    "读取所选项目中的会话列表",
+  ],
+  get: [
+    "Read conversation details",
+    "Read saved messages, settings and run state for a conversation",
+    "读取会话详情",
+    "读取会话保存的消息、设置和运行状态",
+  ],
+  search: [
+    "Search conversations",
+    "Search conversation titles and message content across selected projects",
+    "搜索会话",
+    "在所选项目中搜索会话标题和消息内容",
+  ],
+  workspace: [
+    "Read conversation workspace",
+    "Resolve the working directory and workspace source used by a conversation",
+    "读取会话工作区",
+    "查询会话使用的工作目录及其来源",
+  ],
+  previewMessageDeletion: [
+    "Preview message deletion",
+    "Read the messages and related data affected by deleting a turn",
+    "预览消息删除",
+    "查看删除一轮对话将影响的消息及相关数据",
+  ],
+  create: [
+    "Create a conversation",
+    "Create a conversation in a project and prepare its working directory",
+    "创建会话",
+    "在项目中创建会话并准备工作目录",
+  ],
+  update: [
+    "Update conversation settings",
+    "Change the title, pin, archive, visibility or goal state of a conversation",
+    "修改会话设置",
+    "修改会话标题、置顶、归档、可见性或目标状态",
+  ],
+  remove: [
+    "Delete a conversation",
+    "Delete a conversation and optionally forget data derived from it",
+    "删除会话",
+    "删除会话，并可选择清理由该会话生成的数据",
+  ],
+  setBookmark: [
+    "Change a message bookmark",
+    "Add or remove a bookmark on a message",
+    "修改消息书签",
+    "添加或移除消息书签",
+  ],
+  deleteMessageTurn: [
+    "Delete a message turn",
+    "Delete a reviewed conversation turn after checking its revision",
+    "删除一轮消息",
+    "核对版本后删除已预览的一轮对话",
+  ],
+  fork: [
+    "Branch a conversation",
+    "Create a conversation branch at a message and copy its attachments",
+    "创建会话分支",
+    "从指定消息创建会话分支并复制附件",
+  ],
+  clearQueue: [
+    "Clear queued messages",
+    "Remove the reviewed set of messages waiting to be sent",
+    "清空待发送消息",
+    "移除已核对的一组待发送消息",
+  ],
+  changeQueuedInput: [
+    "Edit queued messages",
+    "Edit, remove or reorder a message waiting to be sent",
+    "调整待发送消息",
+    "编辑、删除或调整待发送消息的顺序",
+  ],
+};
 const id = z.string().uuid();
 const project = z.string().min(1).max(80);
 const sessionInput = z.object({ id, projectId: project.optional() }).strict();
@@ -179,7 +266,8 @@ export function conversationOperationsSource(ports: {
         );
         const path = task?.released
           ? undefined
-          : (task?.path ?? found.workspaceBinding?.path ??
+          : (task?.path ??
+            found.workspaceBinding?.path ??
             ((await projects.call(
               "workspacePath",
               { id: value.projectId, sessionId: workspaceSession },
@@ -192,8 +280,16 @@ export function conversationOperationsSource(ports: {
         return {
           projectId: value.projectId,
           sessionId: value.sessionId,
-          source: task ? "task" : found.workspaceBinding ? "resource" : projectPath ? "project" : "session",
-          ...(found.workspaceBinding && !task ? { resourceId: found.workspaceBinding.resourceId } : {}),
+          source: task
+            ? "task"
+            : found.workspaceBinding
+              ? "resource"
+              : projectPath
+                ? "project"
+                : "session",
+          ...(found.workspaceBinding && !task
+            ? { resourceId: found.workspaceBinding.resourceId }
+            : {}),
           ...(path ? { path } : {}),
         };
       }),
@@ -344,10 +440,34 @@ export function conversationOperationsSource(ports: {
     "changeQueuedInput",
   ];
   const access: PluginAccessDefinition[] = [
+    {
+      id: CONVERSATION_READ,
+      ...describeAccess(GROUP, [
+        "Read conversations",
+        "Read conversation messages and working directories, and observe saved changes",
+        "读取会话",
+        "读取会话消息与工作目录，并订阅保存后的变化",
+      ]),
+      effect: "read",
+      effects: ["read", "observe"],
+      scope: "project",
+      target: { kind: "permission", id: CONVERSATION_READ },
+    },
+    {
+      id: CONVERSATION_WRITE,
+      ...describeAccess(GROUP, [
+        "Manage conversations",
+        "Create, edit, branch and delete conversations and queued messages",
+        "管理会话",
+        "创建、编辑、分支、删除会话并管理待发送消息",
+      ]),
+      effect: "write",
+      scope: "project",
+      target: { kind: "permission", id: CONVERSATION_WRITE },
+    },
     ...readMethods.map((operation) => ({
-      id: `${CONVERSATION_OWNER}.catalog.${operation}`,
-      title: operation,
-      description: `Read conversation data: ${operation}`,
+      id: accessOperationId(`${CONVERSATION_OWNER}.catalog`, operation),
+      ...describeAccess(GROUP, descriptions[operation]!),
       effect: "read" as const,
       scope: "conversation" as const,
       target: {
@@ -357,9 +477,8 @@ export function conversationOperationsSource(ports: {
       },
     })),
     ...writeMethods.map((operation) => ({
-      id: `${CONVERSATION_OWNER}.operations.${operation}`,
-      title: operation,
-      description: `Modify conversations: ${operation}`,
+      id: accessOperationId(`${CONVERSATION_OWNER}.operations`, operation),
+      ...describeAccess(GROUP, descriptions[operation]!),
       effect: "write" as const,
       scope: "conversation" as const,
       target: {
@@ -370,8 +489,12 @@ export function conversationOperationsSource(ports: {
     })),
     {
       id: `${CONVERSATION_OWNER}.catalog.changed`,
-      title: "会话变化",
-      description: "订阅数据保存后的变化通知",
+      ...describeAccess(GROUP, [
+        "Observe conversation changes",
+        "Receive conversation updates after they are saved",
+        "订阅会话变化",
+        "接收会话保存后的更新",
+      ]),
       effect: "observe",
       scope: "conversation",
       target: {
@@ -401,7 +524,34 @@ export function conversationOperationsSource(ports: {
         projects: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
         projectOperations: { ...PROJECT_OPERATIONS_CONTRACT, autoBind: true },
       },
-      declarations: { provides: { permissions, access } },
+      declarations: {
+        provides: { permissions, access },
+        consumes: {
+          access: [
+            {
+              id: "pal.app-projects.catalog.get",
+              reason: "Check the project that owns a conversation",
+            },
+            {
+              id: "pal.app-projects.catalog.workspace-path",
+              reason: "Resolve a conversation's working directory",
+            },
+            {
+              id: "pal.app-projects.catalog.snapshot",
+              reason:
+                "Reconcile conversation drafts with the current project catalog",
+            },
+            {
+              id: "pal.app-projects.catalog.changed",
+              reason: "Discard drafts after their project is removed",
+            },
+            {
+              id: "pal.app-projects.operations.ensure-workspace",
+              reason: "Prepare a working directory for a new conversation",
+            },
+          ],
+        },
+      },
       provides: {
         [`${CONVERSATION_OWNER}.catalog`]: CONVERSATION_CATALOG_CONTRACT,
         [`${CONVERSATION_OWNER}.operations`]: CONVERSATION_OPERATIONS_CONTRACT,

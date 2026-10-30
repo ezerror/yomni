@@ -97,7 +97,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.httpRoutes": 1,
   "pal.command.dispatch": 1,
   "pal.plugin.slots": 1,
-  "pal.plugin.declarations": 2,
+  "pal.plugin.declarations": 3,
   "pal.plugin.files.commands": 8,
   "pal.permission.clipboard.write": 1,
   "pal.permission.fs.read": 1,
@@ -237,6 +237,15 @@ export function requiredHostCapabilities(
     manifest.declarations?.provides?.permissions?.map((p) => p.id) ?? [],
   );
   if (manifest.declarations) result["pal.plugin.declarations"] = 1;
+  if (
+    manifest.declarations?.provides?.access?.some(
+      (entry) =>
+        entry.group !== undefined ||
+        entry.tags !== undefined ||
+        entry.effects !== undefined,
+    )
+  )
+    result["pal.plugin.declarations"] = 3;
   if (
     manifest.declarations?.consumes?.commands?.some(
       (c) => c.id === "pal.fs.read" || c.id === "pal.fs.write",

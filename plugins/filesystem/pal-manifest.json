@@ -382,6 +382,220 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.filesystem.extract-attachment",
+          "title": "Read document attachment",
+          "description": "Extract readable text and metadata from an attachment in the bound conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文档附件",
+              "description": "提取当前会话附件中的可读文本与文档信息。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.extract-attachment"
+          }
+        },
+        {
+          "id": "pal.filesystem.read",
+          "title": "Read file or directory",
+          "description": "Read authorized files, directory entries and supported document or image previews.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件或目录",
+              "description": "读取授权范围内的文件、目录条目及受支持的文档或图片预览。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.read"
+          }
+        },
+        {
+          "id": "pal.filesystem.create",
+          "title": "Create file",
+          "description": "Preview and apply creation of a file with version checks.",
+          "locales": {
+            "zh-CN": {
+              "title": "创建文件",
+              "description": "预览并应用新文件创建，执行版本校验。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.create"
+          }
+        },
+        {
+          "id": "pal.filesystem.edit",
+          "title": "Replace file text",
+          "description": "Read source text, preview replacements and apply verified text edits.",
+          "locales": {
+            "zh-CN": {
+              "title": "替换文件文本",
+              "description": "读取源文本、预览替换结果并应用经过校验的文本修改。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.edit"
+          }
+        },
+        {
+          "id": "pal.filesystem.copy",
+          "title": "Copy or move file lines",
+          "description": "Preview and apply copying or moving lines between files.",
+          "locales": {
+            "zh-CN": {
+              "title": "复制或移动文件行",
+              "description": "预览并应用文件之间的行复制或移动。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.copy"
+          }
+        },
+        {
+          "id": "pal.filesystem.presentation.read",
+          "title": "Read file change preview",
+          "description": "Read the file operation's proposed or completed changes for its conversation card.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件变更预览",
+              "description": "读取会话卡片对应文件操作的待应用或已完成变更。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.presentation.read"
+          }
+        },
+        {
+          "id": "pal.filesystem.changes.barrier",
+          "title": "Flush file change events",
+          "description": "Emit a barrier so consumers can finish processing prior file changes for the bound run.",
+          "locales": {
+            "zh-CN": {
+              "title": "同步文件变更事件",
+              "description": "发送同步标记，使订阅方完成处理当前运行此前的文件变更。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.filesystem.changes",
+            "operation": "barrier"
+          }
+        },
+        {
+          "id": "pal.filesystem.changes.applied",
+          "title": "Subscribe to file changes",
+          "description": "Receive applied file contents, streaming edit previews and synchronization markers in the bound conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "订阅文件变更",
+              "description": "接收当前会话已应用的文件内容、流式编辑预览和同步标记。"
+            }
+          },
+          "effect": "observe",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.filesystem.changes",
+            "operation": "applied"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.filesystem.extract-attachment",

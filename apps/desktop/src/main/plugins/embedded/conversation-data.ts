@@ -9,11 +9,13 @@ import type {
 import type { PluginSource } from "@anypal/plugin-host";
 import type { ConversationService } from "../../services/conversation-service";
 import { inheritedConversationOrigins } from "../../services/conversation-inherited-origins";
+import { accessGroup } from "./access-presentation";
 
 const OWNER = "pal.app-conversations";
 const HISTORY = `${OWNER}.history`;
 const EVENTS = `${OWNER}.events`;
 const MAX_EVENTS = 512;
+const GROUP = accessGroup("pal.conversations", "Conversations", "会话");
 
 /** Product conversation code is packaged as a normal service provider. */
 export function conversationDataSource(conversations: ConversationService): {
@@ -115,6 +117,7 @@ export function conversationDataSource(conversations: ConversationService): {
         access: [
           {
             id: `${OWNER}.history.list`,
+            group: GROUP,
             title: "List conversations",
             description: "Read the conversation list in a project",
             locales: {
@@ -130,6 +133,7 @@ export function conversationDataSource(conversations: ConversationService): {
           },
           {
             id: `${OWNER}.history.snapshot`,
+            group: GROUP,
             title: "Read conversation snapshot",
             description: "Read messages and run state from a conversation",
             locales: {
@@ -144,10 +148,17 @@ export function conversationDataSource(conversations: ConversationService): {
             },
           },
           {
-            id: `${OWNER}.history.inheritedOrigins`,
+            id: `${OWNER}.history.inherited-origins`,
+            group: GROUP,
             title: "Resolve inherited message origins",
             description:
               "Resolve host-recorded branch origins for inherited text",
+            locales: {
+              zh: {
+                title: "查找继承消息来源",
+                description: "根据会话分支记录查找继承文本的原始会话",
+              },
+            },
             effect: "read",
             scope: "conversation",
             target: {
@@ -158,6 +169,7 @@ export function conversationDataSource(conversations: ConversationService): {
           },
           {
             id: `${OWNER}.events.changed`,
+            group: GROUP,
             title: "Observe run events",
             description: "Receive conversation run and tool events",
             locales: {
@@ -173,6 +185,7 @@ export function conversationDataSource(conversations: ConversationService): {
           },
           {
             id: `${OWNER}.events.since`,
+            group: GROUP,
             title: "Read recent run events",
             description: "Replay conversation events since a cursor",
             locales: {

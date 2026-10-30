@@ -1,5 +1,7 @@
 import type { PluginAccessDefinition } from "./plugin-declarations";
 import type { PluginPermission } from "./plugins";
+import { ACCESS_GROUPS, HOST_COMMAND_ACCESS } from "./host-command-access";
+export { ACCESS_GROUPS, BUILTIN_ACCESS_COMMANDS } from "./host-command-access";
 
 /** The app's built-in provider publishes the same operation shape as a plugin. */
 export const BUILTIN_ACCESS_PROVIDER = {
@@ -245,6 +247,33 @@ const entries: readonly Entry[] = [
   ],
 ];
 
+const permissionGroups: Readonly<Record<string, keyof typeof ACCESS_GROUPS>> = {
+  "pal.runs.interact": "runs",
+  "pal.fs.read": "files",
+  "pal.fs.write": "files",
+  "pal.clipboard.write": "app",
+  "pal.history.read": "conversations",
+  "pal.history.write": "conversations",
+  "pal.runs.observe": "runs",
+  "pal.runs.intercept": "runs",
+  "pal.prompts.read": "prompts",
+  "pal.prompts.write": "prompts",
+  "pal.storage.read": "storage",
+  "pal.storage.write": "storage",
+  "pal.network.fetch": "network",
+  "pal.process.spawn": "processes",
+  "pal.browser.control": "browser",
+  "pal.desktop.windows": "app",
+  "pal.plugins.manage": "plugins",
+  "pal.host.inject": "app",
+  "pal.tools.intercept": "runs",
+  "pal.notifications.show": "interactions",
+  "pal.runs.schedule": "runs",
+  "pal.runs.delegate": "agents",
+  "pal.models.generate": "models",
+  "pal.models.background": "models",
+  "pal.audio.record": "audio",
+};
 const permissionAccess: readonly PluginAccessDefinition[] = entries.map(
   ([id, title, zhTitle, description, zhDescription, effect, scope]) => ({
     id,
@@ -252,6 +281,7 @@ const permissionAccess: readonly PluginAccessDefinition[] = entries.map(
     description,
     locales: { zh: { title: zhTitle, description: zhDescription } },
     effect,
+    group: ACCESS_GROUPS[permissionGroups[id]!],
     scope,
     target: { kind: "permission", id },
   }),
@@ -259,35 +289,5 @@ const permissionAccess: readonly PluginAccessDefinition[] = entries.map(
 
 export const BUILTIN_ACCESS_DEFINITIONS: readonly PluginAccessDefinition[] = [
   ...permissionAccess,
-  {
-    id: "pal.files.open",
-    title: "Open a file",
-    description: "Open a file in the application",
-    locales: { zh: { title: "打开文件", description: "在应用中打开文件" } },
-    effect: "execute",
-    scope: "project",
-    target: { kind: "command", id: "pal.files.open" },
-  },
-  {
-    id: "pal.frontend.context",
-    title: "Read page context",
-    description: "Read the current plugin page context",
-    locales: {
-      zh: { title: "读取页面上下文", description: "读取当前插件页面上下文" },
-    },
-    effect: "read",
-    scope: "global",
-    target: { kind: "command", id: "pal.frontend.context" },
-  },
-  {
-    id: "pal.frontend.settings",
-    title: "Use plugin settings",
-    description: "Read or save the plugin's settings",
-    locales: {
-      zh: { title: "使用插件设置", description: "读取或保存此插件的设置" },
-    },
-    effect: "execute",
-    scope: "global",
-    target: { kind: "command", id: "pal.frontend.settings" },
-  },
+  ...HOST_COMMAND_ACCESS,
 ];

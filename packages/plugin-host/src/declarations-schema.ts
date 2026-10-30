@@ -42,6 +42,24 @@ export const providerSchema = z
     command: id,
   })
   .strict();
+const accessLabelSchema = z
+  .object({
+    id,
+    title: z.string().min(1).max(120),
+    locales: z
+      .record(
+        z.object({ title: z.string().min(1).max(120).optional() }).strict(),
+      )
+      .optional(),
+  })
+  .strict();
+const accessEffectSchema = z.enum([
+  "read",
+  "write",
+  "observe",
+  "external",
+  "execute",
+]);
 const accessDefinitionSchema = z
   .object({
     id,
@@ -57,7 +75,10 @@ const accessDefinitionSchema = z
           .strict(),
       )
       .optional(),
-    effect: z.enum(["read", "write", "observe", "external", "execute"]),
+    group: accessLabelSchema.optional(),
+    tags: z.array(accessLabelSchema).optional(),
+    effect: accessEffectSchema,
+    effects: z.array(accessEffectSchema).min(1).optional(),
     scope: z.enum(["filesystem", "project", "conversation", "global"]),
     target: z.union([
       z.object({ kind: z.literal("permission"), id }).strict(),
@@ -71,7 +92,11 @@ const accessDefinitionSchema = z
         .strict(),
     ]),
   })
-  .strict();
+  .strict()
+  .refine((entry) => !entry.effects || entry.effects.includes(entry.effect), {
+    path: ["effects"],
+    message: "Effects must include the primary effect",
+  });
 export const declarationsSchema = z
   .object({
     provides: z

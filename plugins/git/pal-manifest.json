@@ -70,6 +70,164 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.git.review.load",
+          "title": "Read change review",
+          "description": "Read captured turn changes or current Git changes, file contents and comparison options.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取变更审查",
+              "description": "读取已记录的轮次变更或当前 Git 变更、文件内容和比较选项。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.review.load"
+          }
+        },
+        {
+          "id": "pal.git.review.patch",
+          "title": "Read file patch",
+          "description": "Build and return a text patch from the selected file comparison.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件补丁",
+              "description": "根据选定文件的比较结果生成并返回文本补丁。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.review.patch"
+          }
+        },
+        {
+          "id": "pal.git.review.preview",
+          "title": "Preview turn file changes",
+          "description": "Read the captured before and after contents for a file in a completed turn.",
+          "locales": {
+            "zh-CN": {
+              "title": "预览轮次文件变更",
+              "description": "读取已记录轮次中文件修改前后的内容。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.review.preview"
+          }
+        },
+        {
+          "id": "pal.git.review.open",
+          "title": "Open turn change review",
+          "description": "Open the Git review panel from a turn change reference.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开轮次变更审查",
+              "description": "从轮次变更引用打开 Git 审查面板。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.review.open"
+          }
+        },
+        {
+          "id": "pal.git.project.load",
+          "title": "Read project change summary",
+          "description": "Read the current repository's changed-file count and added or removed lines.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取项目变更摘要",
+              "description": "读取当前仓库的变更文件数及新增、删除行数。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.project.load"
+          }
+        },
+        {
+          "id": "pal.git.project.open",
+          "title": "Open project changes",
+          "description": "Open the Git review panel for the current project.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开项目变更",
+              "description": "打开当前项目的 Git 变更审查面板。"
+            }
+          },
+          "effect": "execute",
+          "scope": "project",
+          "group": {
+            "id": "pal.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.git.project.open"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.git.review.load",
