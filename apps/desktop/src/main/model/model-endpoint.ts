@@ -1,7 +1,11 @@
-import type { DiscoverModelsInput, ModelProtocol } from "@anypal/contracts";
+import type {
+  CatalogModel,
+  DiscoverModelsInput,
+  ModelProtocol,
+} from "@anypal/contracts";
 import {
   completionEndpoint,
-  mergeChatModels,
+  modelSupportsPurpose,
   modelsEndpoint,
   validateModelHeaders,
 } from "@anypal/model-catalog";
@@ -12,6 +16,7 @@ export interface ModelEndpoint {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly headers?: Readonly<Record<string, string>>;
+  readonly catalogModels?: readonly CatalogModel[];
 }
 
 export interface ModelEndpointAdapter {
@@ -54,15 +59,27 @@ export class HttpModelEndpoint implements ModelEndpointAdapter {
       throw new Error(
         `读取模型列表失败 / Model discovery failed (HTTP ${response.status})`,
       );
-    const body = (await response.json()) as { data?: { id?: unknown }[] };
+    const body = (await response.json()) as { data?: unknown[] };
     if (!Array.isArray(body.data))
       throw new Error("Invalid model list response");
-    const ids = body.data
-      .map((item) => item?.id)
-      .filter((id): id is string => typeof id === "string");
-    if (endpoint.purpose === "embedding")
-      return [...new Set([...seeds, ...ids])];
-    return mergeChatModels(seeds, ids);
+    const ids = body.data.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const rawId = (item as { id?: unknown }).id;
+      if (typeof rawId !== "string" || !rawId.trim()) return [];
+      const id = rawId.trim();
+      return modelSupportsPurpose(
+        id,
+        endpoint.purpose ?? "chat",
+        item,
+        endpoint.catalogModels?.find((model) => model.id === id),
+      )
+        ? [id]
+        : [];
+    });
+    // Seeds are explicit caller choices; discovery never removes configured IDs.
+    return [
+      ...new Set([...seeds, ...ids].map((id) => id.trim()).filter(Boolean)),
+    ];
   }
 
   async test(endpoint: ModelEndpoint, model: string): Promise<void> {

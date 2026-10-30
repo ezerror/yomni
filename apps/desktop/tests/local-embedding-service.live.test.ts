@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 import { LocalEmbeddingService } from "../src/main/services/local-embedding-service";
 
-test.skipIf(!process.env.PAL_LOCAL_EMBED_TEST_DIR)(
-  "downloads, runs and restarts a local ONNX model",
-  async () => {
+test.skipIf(!process.env.PAL_LOCAL_EMBED_TEST_DIR).each([
+  { model: "BAAI/bge-small-zh-v1.5", dimension: 512 },
+  { model: "sentence-transformers/all-MiniLM-L6-v2", dimension: 384 },
+])(
+  "downloads, runs and restarts local ONNX $model",
+  async ({ model, dimension }) => {
     const root = process.env.PAL_LOCAL_EMBED_TEST_DIR!;
-    const model = "BAAI/bge-small-zh-v1.5";
     const service = new LocalEmbeddingService(root);
     try {
       await service.install(model);
@@ -18,7 +20,7 @@ test.skipIf(!process.env.PAL_LOCAL_EMBED_TEST_DIR)(
         new AbortController().signal,
       );
       expect(first).toHaveLength(2);
-      expect(first[0]).toHaveLength(512);
+      expect(first[0]).toHaveLength(dimension);
       expect(first[0]!.every(Number.isFinite)).toBe(true);
       await service.setEnabled(model, false);
       await expect(
@@ -35,7 +37,7 @@ test.skipIf(!process.env.PAL_LOCAL_EMBED_TEST_DIR)(
         ["知识库检索"],
         new AbortController().signal,
       );
-      expect(again[0]).toHaveLength(512);
+      expect(again[0]).toHaveLength(dimension);
     } finally {
       reopened.close();
     }

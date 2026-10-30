@@ -1,6 +1,33 @@
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> = {
+  "publicTasks.actionFailed": "Could not complete the task action. Try again.",
+  "publicTasks.extension": "Extension task",
+  "publicTasks.otherProject": "Other project",
+  "publicTasks.otherConversation": "Other conversation",
+  "embeddingModels.add": "Add embedding service",
+  "embeddingModels.edit": "Edit embedding service",
+  "embeddingModels.editService": "Edit {{name}}",
+  "embeddingModels.save": "Save embedding service",
+  "embeddingModels.onnx": "ONNX (Local)",
+  "embeddingModels.manageLocal": "Configure ONNX",
+  "embeddingModels.models": "Embedding models",
+  "embeddingModels.localModels": "Local embedding models",
+  "embeddingModels.localSummary": "{{count}} downloaded, {{enabled}} enabled",
+  "embeddingModels.loading": "Loading local models…",
+  "embeddingModels.downloaded": "Downloaded",
+  "embeddingModels.notDownloaded": "Not downloaded",
+  "embeddingModels.downloading": "Downloading…",
+  "embeddingModels.download": "Download {{model}}",
+  "embeddingModels.dimensions": "{{count}} dimensions",
+  "embeddingModels.done": "Done",
+  "embeddingModels.addHint": "Add an embedding model ID.",
+  "embeddingModels.requestFailed":
+    "Could not complete the request. Check the address, API key, and model ID, then retry.",
+  "embeddingModels.toggleFailed":
+    "Could not change the local model state. Try again.",
+  "embeddingModels.loadFailed":
+    "Could not load local models. Reopen settings and try again.",
   "conversation.refreshFailed":
     "Conversation refresh failed. Displayed content is retained. Please retry.",
   "conversation.retryRefresh": "Reload conversations",

@@ -26,8 +26,9 @@ export function WindowTitlebar(): React.JSX.Element {
       else if (action === "redo") document.execCommand("redo");
       else window.dispatchEvent(new Event(action));
     };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+    // Let focused controls and plugin editors handle their shortcuts first.
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
   }, [navigation.sidebar]);
   useEffect(() => {
     const update = (event: Event) =>

@@ -101,7 +101,7 @@ try {
   await row("更新参考.md").focus();
   await page.keyboard.press("Shift+F10");
   await expect(
-    page.getByRole("menuitem", { name: "打开", exact: true }),
+    page.getByRole("menuitem", { name: "打开 Enter", exact: true }),
   ).toBeFocused();
   await h.capture("drive-keyboard-context-dark");
   await page.keyboard.press("Escape");

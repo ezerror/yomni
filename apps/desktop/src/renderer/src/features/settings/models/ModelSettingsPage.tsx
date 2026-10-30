@@ -18,6 +18,7 @@ import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { EmbeddingServiceDialog } from "./EmbeddingServiceDialog";
 import { EmbeddingSettings } from "./EmbeddingSettings";
+import { isModelTaskCancelled } from "./model-operation-errors";
 import { VendorAccountsSection } from "./VendorAccountsSection";
 
 interface Props {
@@ -40,6 +41,7 @@ export function ModelSettingsPage({
   const label = (zh: string, en: string) =>
     i18n.language.startsWith("zh") ? zh : en;
   const [editing, setEditing] = useState<ModelProfile | null | undefined>();
+  const [editingLocal, setEditingLocal] = useState(false);
   const [deleting, setDeleting] = useState<ModelProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +50,8 @@ export function ModelSettingsPage({
     Awaited<ReturnType<typeof window.pal.models.localEmbeddings>>
   >([]);
   const [localLoading, setLocalLoading] = useState(true);
-  const [localBusy, setLocalBusy] = useState("");
+  const [localBusy, setLocalBusy] = useState<string[]>([]);
+  const [localError, setLocalError] = useState("");
   useEffect(() => {
     if (page !== "embedding") return;
     let active = true;
@@ -60,13 +63,7 @@ export function ModelSettingsPage({
           if (active) setLocalModels(models);
         })
         .catch(() => {
-          if (active)
-            setError(
-              label(
-                "无法读取本地向量模型，请重新打开设置。",
-                "Could not load local embedding models. Reopen settings and try again.",
-              ),
-            );
+          if (active) setLocalError(t("embeddingModels.loadFailed"));
         })
         .finally(() => {
           if (active) setLocalLoading(false);
@@ -79,38 +76,34 @@ export function ModelSettingsPage({
     };
   }, [page]);
   async function installLocal(model: string) {
-    setLocalBusy(model);
-    setError("");
+    setLocalBusy((current) => [...new Set([...current, model])]);
+    setLocalError("");
     try {
       await window.pal.models.installLocalEmbedding(model);
       setLocalModels(await window.pal.models.localEmbeddings());
       setNotice(label("本地向量模型已就绪", "Local embedding model is ready"));
-    } catch {
-      setError(
+    } catch (cause) {
+      if (isModelTaskCancelled(cause)) return;
+      setLocalError(
         label(
           "本地模型未能安装，请检查 uv 是否可用及网络连接后重试。",
           "Could not install the local model. Check uv and your network connection, then retry.",
         ),
       );
     } finally {
-      setLocalBusy("");
+      setLocalBusy((current) => current.filter((id) => id !== model));
     }
   }
   async function toggleLocal(model: string, enabled: boolean) {
-    setLocalBusy(model);
-    setError("");
+    setLocalBusy((current) => [...new Set([...current, model])]);
+    setLocalError("");
     try {
       await window.pal.models.setLocalEmbeddingEnabled(model, enabled);
       setLocalModels(await window.pal.models.localEmbeddings());
     } catch {
-      setError(
-        label(
-          "无法更改本地模型状态，请重试。",
-          "Could not change the local model state. Try again.",
-        ),
-      );
+      setLocalError(t("embeddingModels.toggleFailed"));
     } finally {
-      setLocalBusy("");
+      setLocalBusy((current) => current.filter((id) => id !== model));
     }
   }
   useEffect(() => {
@@ -190,7 +183,10 @@ export function ModelSettingsPage({
             <Button
               variant="primary"
               disabled={busy}
-              onClick={() => setEditing(null)}
+              onClick={() => {
+                setEditingLocal(false);
+                setEditing(null);
+              }}
             >
               <Plus size={16} />
               {page === "embedding"
@@ -236,9 +232,9 @@ export function ModelSettingsPage({
         </Tabs>
         {(page === "models" || page === "embedding") && (
           <>
-            {error && (
+            {(error || (page === "embedding" && localError)) && (
               <p role="alert" className="form-status error">
-                {error}
+                {error || localError}
               </p>
             )}
             {notice && (
@@ -252,9 +248,7 @@ export function ModelSettingsPage({
                 loading={localLoading}
                 profiles={apiProfiles}
                 busy={busy}
-                localBusy={localBusy}
-                onInstall={(id) => void installLocal(id)}
-                onToggleLocal={(id, enabled) => void toggleLocal(id, enabled)}
+                onEditLocal={() => setEditingLocal(true)}
                 onEdit={setEditing}
                 onDelete={setDeleting}
                 onToggle={(profile) =>
@@ -360,20 +354,35 @@ export function ModelSettingsPage({
             addRequest={addAccountRequest}
           />
         )}
-        {editing !== undefined &&
+        {(editing !== undefined || editingLocal) &&
           (page === "embedding" ? (
             <EmbeddingServiceDialog
-              profile={editing}
-              onClose={() => setEditing(undefined)}
+              profile={editing ?? null}
+              initialLocal={editingLocal}
+              local={{
+                models: localModels,
+                loading: localLoading,
+                busy: localBusy,
+                error: localError,
+                onInstall: (id) => void installLocal(id),
+                onToggle: (id, enabled) => void toggleLocal(id, enabled),
+              }}
+              onClose={() => {
+                setEditing(undefined);
+                setEditingLocal(false);
+              }}
               onSaved={async (close) => {
                 await onChanged();
-                if (close) setEditing(undefined);
+                if (close) {
+                  setEditing(undefined);
+                  setEditingLocal(false);
+                }
                 setNotice(label("向量服务已保存", "Embedding service saved"));
               }}
             />
           ) : (
             <ServiceProfileDialog
-              profile={editing}
+              profile={editing ?? null}
               purpose="chat"
               onClose={() => setEditing(undefined)}
               onSaved={async (close) => {

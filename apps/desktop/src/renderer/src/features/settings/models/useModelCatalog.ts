@@ -46,10 +46,10 @@ async function load(refresh: boolean) {
   }
 }
 /** Shared parameter reference; never determines account model availability. */
-export function useModelCatalog() {
+export function useModelCatalog(enabled = true) {
   const value = useSyncExternalStore(subscribe, snapshot);
   useEffect(() => {
-    if (!requested) void load(false);
-  }, []);
+    if (enabled && !requested) void load(false);
+  }, [enabled]);
   return { ...value, refresh: () => load(true) };
 }

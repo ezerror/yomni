@@ -56,6 +56,48 @@ const profile: ModelProfile = {
 };
 
 describe("model settings boundaries", () => {
+  it("uses catalog output facts only for an exact provider endpoint during discovery", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pal-discovery-"));
+    paths.push(dir);
+    const repository = new ModelProfileRepository(join(dir, "models.json"), {
+      encrypt: (value) => value,
+      decrypt: (value) => value,
+    });
+    const catalog = new ModelCatalogService();
+    vi.spyOn(catalog, "list").mockResolvedValue({
+      source: "test",
+      updatedAt: "",
+      models: [
+        {
+          providerId: "openai",
+          providerName: "OpenAI",
+          id: "specialized",
+          name: "Specialized",
+          input: ["text"],
+          output: ["audio"],
+        },
+      ],
+    });
+    const service = new ModelProfileService(repository, catalog);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ data: [{ id: "specialized" }] })),
+      ),
+    );
+    const request = { protocol: "openai-chat" as const, seedModels: [] };
+    expect(
+      await service.discover({
+        ...request,
+        baseUrl: "https://api.openai.com/v1/",
+      }),
+    ).toEqual([]);
+    expect(
+      await service.discover({ ...request, baseUrl: "https://relay.test/v1" }),
+    ).toEqual(["specialized"]);
+  });
+
   it("persists embedding services and probes their embedding endpoint", async () => {
     const dir = await mkdtemp(join(tmpdir(), "pal-embedding-"));
     paths.push(dir);

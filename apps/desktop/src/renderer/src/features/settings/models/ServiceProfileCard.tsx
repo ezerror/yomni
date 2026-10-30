@@ -1,6 +1,5 @@
-import { Copy, Pencil, Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { IconButton, ManageItem } from "@anypal/ui";
+import { ModelServiceCard } from "@anypal/ui";
 import type { ModelProfile } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 
@@ -22,51 +21,24 @@ export function ServiceProfileCard({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   return (
-    <ManageItem
-      variant="row"
-      density="compact"
+    <ModelServiceCard
       icon={<ModelBrandIcon model={profile.defaultModel} size={22} />}
       title={profile.name}
       description={`${profile.protocol === "anthropic-messages" ? "Anthropic Messages" : "OpenAI Compatible"} · ${profile.models.length} ${t("api.models")}`}
       enabled={profile.enabled}
       onEnabledChange={onToggle}
-      onOpen={onEdit}
+      onEdit={onEdit}
+      onCopy={onCopy}
+      onDelete={onDelete}
       disabled={busy}
-      actions={
-        <>
-          <IconButton
-            variant="quiet"
-            size="small"
-            disabled={busy}
-            aria-label={t("api.edit")}
-            title={t("api.edit")}
-            onClick={onEdit}
-          >
-            <Pencil size={15} />
-          </IconButton>
-          <IconButton
-            variant="quiet"
-            size="small"
-            disabled={busy}
-            aria-label={t("api.copy")}
-            title={t("api.copy")}
-            onClick={onCopy}
-          >
-            <Copy size={15} />
-          </IconButton>
-          <IconButton
-            data-tone="danger"
-            variant="quiet"
-            size="small"
-            disabled={busy}
-            aria-label={t("api.delete")}
-            title={t("api.delete")}
-            onClick={onDelete}
-          >
-            <Trash2 size={15} />
-          </IconButton>
-        </>
-      }
+      labels={{
+        edit:
+          profile.purpose === "embedding"
+            ? t("embeddingModels.editService", { name: profile.name })
+            : t("api.edit"),
+        copy: t("api.copy"),
+        remove: t("api.delete"),
+      }}
     />
   );
 }

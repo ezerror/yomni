@@ -40,6 +40,7 @@ export * from "./activity-list.js";
 export * from "./collection-workspace.js";
 export * from "./management-workspace.js";
 export * from "./model-card.js";
+export * from "./model-service-card.js";
 export * from "./request-headers.js";
 export * from "./agent-question.js";
 export * from "./ask-user-questions.js";
@@ -78,7 +79,11 @@ export {
 export * from "./agent-identity.js";
 
 export * from "./model-capabilities.js";
-export { ExtensionCatalogItem, ExtensionCatalogList, ExtensionDetailHeader } from "./extension-presentation.js";
+export {
+  ExtensionCatalogItem,
+  ExtensionCatalogList,
+  ExtensionDetailHeader,
+} from "./extension-presentation.js";
 export { LinkPreview, type LinkPreviewData } from "./link-preview.js";
 
 export * from "./storage-bar.js";

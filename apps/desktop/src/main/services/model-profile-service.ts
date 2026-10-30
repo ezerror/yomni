@@ -14,6 +14,7 @@ import {
   withCatalogBudgets,
   withCatalogModels,
   catalogEfforts,
+  MODEL_PROVIDER_PRESETS,
 } from "@anypal/model-catalog";
 import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
 import { ModelRuntimeFactory } from "../model/model-runtime-factory";
@@ -85,8 +86,20 @@ export class ModelProfileService {
   }
 
   async discover(input: DiscoverModelsInput): Promise<readonly string[]> {
+    const endpoint = await this.resolveEndpoint(input);
+    const catalog = await this.catalog.list();
+    const provider = MODEL_PROVIDER_PRESETS.find(
+      (preset) =>
+        preset.baseUrl.replace(/\/+$/, "") ===
+        endpoint.baseUrl.replace(/\/+$/, ""),
+    );
     return this.endpoint.discover(
-      await this.resolveEndpoint(input),
+      {
+        ...endpoint,
+        catalogModels: provider
+          ? catalog.models.filter((model) => model.providerId === provider.id)
+          : [],
+      },
       input.seedModels,
     );
   }

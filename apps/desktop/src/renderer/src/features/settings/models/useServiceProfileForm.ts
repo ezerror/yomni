@@ -7,6 +7,7 @@ import type {
   ModelConfiguration,
 } from "@anypal/contracts";
 import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
+import { refreshedModelCandidates } from "./model-candidates";
 
 export interface ServiceProfileForm {
   readonly purpose: "chat" | "embedding";
@@ -22,6 +23,7 @@ export interface ServiceProfileForm {
   readonly apiKey: string;
   readonly models: string;
   readonly availableModels: readonly string[];
+  readonly manualModels: readonly string[];
 }
 const initialForm: ServiceProfileForm = {
   purpose: "chat",
@@ -37,6 +39,7 @@ const initialForm: ServiceProfileForm = {
   apiKey: "",
   models: "",
   availableModels: [],
+  manualModels: [],
 };
 export const selectedModelIds = (value: string): string[] => [
   ...new Set(
@@ -68,7 +71,18 @@ export function useServiceProfileForm(
           baseUrl: profile.baseUrl,
           apiKey: "",
           models: profile.models.join("\n"),
-          availableModels: profile.availableModels ?? profile.models,
+          availableModels:
+            profile.purpose === "embedding"
+              ? [
+                  ...new Set([
+                    ...profile.models,
+                    ...(profile.manualModels ?? []),
+                  ]),
+                ]
+              : (profile.availableModels ?? profile.models),
+          manualModels:
+            profile.manualModels ??
+            (profile.purpose === "embedding" ? profile.models : []),
         }
       : { ...initialForm, purpose },
   );
@@ -174,20 +188,25 @@ export function useServiceProfileForm(
       validateConnection();
       const values = await window.pal.models.discoverModels(connection());
       setDiscovered(values);
-      update("availableModels", [
-        ...new Set([...form.availableModels, ...values]),
-      ]);
+      update(
+        "availableModels",
+        refreshedModelCandidates(
+          values,
+          selectedModelIds(form.models),
+          form.manualModels,
+        ),
+      );
       setStatus(t("settings.modelsFetched", { count: values.length }));
     });
   const autoFetch = useRef(fetchModels);
   autoFetch.current = fetchModels;
   useEffect(() => {
-    if (!form.apiKey.trim()) return;
+    if (form.purpose === "embedding" || !form.apiKey.trim()) return;
     const timer = setTimeout(() => {
       void autoFetch.current();
     }, 900);
     return () => clearTimeout(timer);
-  }, [form.apiKey, form.baseUrl, form.protocol]);
+  }, [form.apiKey, form.baseUrl, form.protocol, form.purpose]);
   const test = (model: string) =>
     perform(async () => {
       validateConnection();

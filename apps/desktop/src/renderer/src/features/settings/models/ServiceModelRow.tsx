@@ -69,6 +69,8 @@ export function ServiceModelRow({
   return (
     <ModelCard
       id={id}
+      density="compact"
+      disabled={editor.busy}
       title={configuration?.alias || id}
       subtitle={subtitle}
       icon={<ModelBrandIcon model={id} size={20} />}

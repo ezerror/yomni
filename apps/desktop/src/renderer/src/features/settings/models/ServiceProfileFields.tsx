@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "@anypal/ui/icons";
+import { Cpu, Eye, EyeOff } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
+import {
+  MODEL_PROVIDER_PRESETS,
+  providerSupportsPurpose,
+} from "@anypal/model-catalog";
 import type { ModelProtocol } from "@anypal/contracts";
 import { Button, DialogInset, Input, Select, ToggleRow } from "@anypal/ui";
 import { Form, FormItem } from "@anypal/ui/settings";
@@ -12,58 +15,84 @@ import type { useServiceProfileForm } from "./useServiceProfileForm";
 export function ServiceProfileFields({
   editor,
   advanced,
+  localMode = false,
+  onServiceChange,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
   advanced: boolean;
+  localMode?: boolean;
+  onServiceChange?: (value: string) => void;
 }) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
   const [showKey, setShowKey] = useState(false);
+  const presets = MODEL_PROVIDER_PRESETS.filter(
+    (preset) =>
+      providerSupportsPurpose(preset, form.purpose) ||
+      preset.id === form.providerId,
+  );
+  const options = presets.map((preset) => ({
+    value: preset.id,
+    label: preset.name,
+    icon: <ModelBrandIcon model={preset.id} size={16} />,
+  }));
+  if (!options.some((option) => option.value === form.providerId)) {
+    options.push({
+      value: form.providerId,
+      label: form.name,
+      icon: <ModelBrandIcon model={form.providerId} size={16} />,
+    });
+  }
+  if (form.purpose === "embedding" && onServiceChange) {
+    options.unshift({
+      value: "onnx",
+      label: t("embeddingModels.onnx"),
+      icon: <Cpu size={16} />,
+    });
+  }
   return (
     <>
-      <Form columns={2}>
+      <Form columns={localMode ? 1 : 2}>
         <FormItem label={t("models.service")} labelTone="muted">
           <Select
             label={t("models.service")}
-            value={form.providerId}
-            options={MODEL_PROVIDER_PRESETS.filter(
-              (p) => form.purpose === "chat" || p.protocol === "openai-chat",
-            ).map((p) => ({
-              value: p.id,
-              label: p.name,
-              icon: <ModelBrandIcon model={p.id} size={16} />,
-            }))}
-            onValueChange={editor.applyPreset}
+            value={localMode ? "onnx" : form.providerId}
+            options={options}
+            onValueChange={onServiceChange ?? editor.applyPreset}
           />
-          <small className="service-endpoint">
-            {form.baseUrl || t("models.setEndpoint")}
-          </small>
+          {!localMode && (
+            <small className="service-endpoint">
+              {form.baseUrl || t("models.setEndpoint")}
+            </small>
+          )}
         </FormItem>
-        <FormItem label={t("settings.apiKey")} labelTone="muted">
-          <Input
-            label={t("settings.apiKey")}
-            hideLabel
-            type={showKey ? "text" : "password"}
-            value={form.apiKey}
-            autoComplete="off"
-            placeholder={t("settings.apiKeyHint")}
-            onChange={(value) => update("apiKey", value)}
-            rightIcon={
-              <Button
-                variant="quiet"
-                size="icon"
-                aria-label={t(
-                  showKey ? "settings.hideKey" : "settings.showKey",
-                )}
-                onClick={() => setShowKey(!showKey)}
-              >
-                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
-              </Button>
-            }
-          />
-        </FormItem>
+        {!localMode && (
+          <FormItem label={t("settings.apiKey")} labelTone="muted">
+            <Input
+              label={t("settings.apiKey")}
+              hideLabel
+              type={showKey ? "text" : "password"}
+              value={form.apiKey}
+              autoComplete="off"
+              placeholder={t("settings.apiKeyHint")}
+              onChange={(value) => update("apiKey", value)}
+              rightIcon={
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  aria-label={t(
+                    showKey ? "settings.hideKey" : "settings.showKey",
+                  )}
+                  onClick={() => setShowKey(!showKey)}
+                >
+                  {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                </Button>
+              }
+            />
+          </FormItem>
+        )}
       </Form>
-      {(advanced || form.providerId === "custom") && (
+      {!localMode && (advanced || form.providerId === "custom") && (
         <DialogInset>
           <Form columns={2}>
             <FormItem label={t("settings.profileName")} labelTone="muted">

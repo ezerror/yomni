@@ -6,6 +6,7 @@ export { resolveModelBudget, validateModelBudget } from "./runtime-budget";
 export { modelBudgetPreset } from "./budget-presets";
 
 export * from "./provider-presets";
+export * from "./model-purpose";
 export function completionEndpoint(
   baseUrl: string,
   protocol: ModelProtocol,
@@ -31,23 +32,6 @@ export function modelsEndpoint(
   return protocol === "anthropic-messages"
     ? `${value}/v1/models`
     : `${value}/models`;
-}
-
-const NON_CHAT_MODEL =
-  /(embedding|rerank|tts|whisper|speech[-_]?to|dall-?e|image[-_]?(edit|gen)|text[-_]to[-_]?(video|speech)|ocr|moderation)/i;
-
-export function mergeChatModels(
-  ...lists: readonly (readonly string[])[]
-): readonly string[] {
-  const seen = new Set<string>();
-  return lists
-    .flatMap((list) => list)
-    .filter((model) => {
-      const value = model.trim();
-      if (!value || NON_CHAT_MODEL.test(value) || seen.has(value)) return false;
-      seen.add(value);
-      return true;
-    });
 }
 
 export { resolveHeaderVariables } from "./header-variables";

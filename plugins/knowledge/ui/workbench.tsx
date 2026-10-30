@@ -98,6 +98,10 @@ export function App({
     [treeQuery, setTreeQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform)
+    ? "Cmd"
+    : "Ctrl";
   useEffect(() => {
     let narrow: boolean | undefined;
     const resize = () => {
@@ -173,10 +177,14 @@ export function App({
     libraryId = data?.libraryId,
     parentId = data?.folderId ?? "",
   ) => setOperation({ kind: "folder", action: "create", libraryId, parentId });
-  const documentActions = (doc: DocumentSummary): MenuItem[] => [
+  const documentActions = (
+    doc: DocumentSummary,
+    shortcuts = false,
+  ): MenuItem[] => [
     {
       label: t("Open"),
       icon: FileText,
+      ...(shortcuts ? { shortcut: "Enter" } : {}),
       onSelect: () => void openDocument(doc.id),
     },
     ...(data?.vector.documents[doc.id]?.status === "failed"
@@ -194,6 +202,7 @@ export function App({
       label: { rename: t("Rename"), move: t("Move to…"), copy: t("Copy to…") }[
         action
       ],
+      ...(shortcuts && action === "rename" ? { shortcut: "F2" } : {}),
       onSelect: () =>
         setOperation({
           kind: "document",
@@ -208,6 +217,7 @@ export function App({
       label: t("Delete"),
       icon: Trash2,
       danger: true,
+      ...(shortcuts ? { shortcut: "Delete" } : {}),
       separatorBefore: true,
       onSelect: () =>
         setOperation({
@@ -223,6 +233,7 @@ export function App({
   const folderActions = (
     id: string,
     libraryId = data?.libraryId,
+    shortcuts = false,
   ): MenuItem[] => {
     const item = data?.libraries
       .find((item) => item.id === libraryId)
@@ -244,6 +255,9 @@ export function App({
           move: t("Move to…"),
           delete: t("Delete"),
         }[action],
+        ...(shortcuts && action !== "move"
+          ? { shortcut: action === "rename" ? "F2" : "Delete" }
+          : {}),
         ...(action === "delete" ? { danger: true, separatorBefore: true } : {}),
         onSelect: () =>
           setOperation({
@@ -505,6 +519,7 @@ export function App({
     {
       label: t("Delete"),
       danger: true,
+      shortcut: "Delete",
       separatorBefore: true,
       disabled: c.working,
       onSelect: () => selectionOperation("delete", [...targets]),
@@ -559,6 +574,27 @@ export function App({
         className="knowledge-workbench"
         data-sidebar={sidebarOpen}
         aria-busy={c.working}
+        onKeyDown={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            event.repeat ||
+            event.altKey ||
+            event.shiftKey ||
+            !(event.ctrlKey || event.metaKey) ||
+            event.key.toLowerCase() !== "f" ||
+            c.working ||
+            operation ||
+            settings ||
+            c.preview ||
+            (event.target as Element).closest("[role=dialog],[role=menu]")
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          searchInput.current?.focus();
+          searchInput.current?.select();
+        }}
       >
         {sidebarOpen && (
           <aside
@@ -769,23 +805,29 @@ export function App({
                 </span>
               )}
             </div>
-            <form
-              className="knowledge-content-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                search();
-              }}
+            <Tooltip
+              content={`${t("Search knowledge")} (${shortcutModifier}+F)`}
             >
-              <Input
-                label={t("Search knowledge")}
-                hideLabel
-                leftIcon={<Search size={14} />}
-                value={c.query}
-                onChange={c.setQuery}
-                placeholder={t("Search project and shared files")}
-                disabled={c.working}
-              />
-            </form>
+              <form
+                className="knowledge-content-search"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  search();
+                }}
+              >
+                <Input
+                  ref={searchInput}
+                  label={t("Search knowledge")}
+                  aria-keyshortcuts="Control+F Meta+F"
+                  hideLabel
+                  leftIcon={<Search size={14} />}
+                  value={c.query}
+                  onChange={c.setQuery}
+                  placeholder={t("Search project and shared files")}
+                  disabled={c.working}
+                />
+              </form>
+            </Tooltip>
             <div className="knowledge-header-actions">
               <KnowledgeIndexSummary
                 controller={c}
@@ -997,14 +1039,17 @@ export function App({
                         <PanelRight size={15} />
                       </Button>
                     </Tooltip>
-                    <Button
-                      size="small"
-                      variant="quiet"
-                      disabled={!c.dirty || c.saving || !c.editorReady}
-                      onClick={() => void c.save()}
-                    >
-                      {t("Save")}
-                    </Button>
+                    <Tooltip content={`${t("Save")} (${shortcutModifier}+S)`}>
+                      <Button
+                        size="small"
+                        variant="quiet"
+                        aria-keyshortcuts="Control+S Meta+S"
+                        disabled={!c.dirty || c.saving || !c.editorReady}
+                        onClick={() => void c.save()}
+                      >
+                        {t("Save")}
+                      </Button>
+                    </Tooltip>
                     <Menu
                       className="knowledge-action-menu"
                       label={t("Document actions")}
@@ -1243,6 +1288,7 @@ export function App({
                         : []),
                       {
                         label: t("Delete"),
+                        shortcut: "Delete",
                         danger: true,
                         separatorBefore: true,
                         disabled: c.working,
@@ -1266,6 +1312,7 @@ export function App({
                   },
                   {
                     label: t("Select all"),
+                    shortcut: `${shortcutModifier}+A`,
                     disabled: !files.length,
                     onSelect: () =>
                       setSelection(new Set(files.map((file) => file.id))),
@@ -1288,9 +1335,10 @@ export function App({
                   targets.length > 1
                     ? bulkActions(targets)
                     : item.kind === "folder"
-                      ? folderActions(item.id)
+                      ? folderActions(item.id, data.libraryId, true)
                       : documentActions(
                           data.documents.find((doc) => doc.id === item.id)!,
+                          true,
                         )
                 }
                 sortBy={sortBy}

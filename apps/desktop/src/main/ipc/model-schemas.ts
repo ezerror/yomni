@@ -67,6 +67,7 @@ export const saveModelProfileSchema = z.object({
     .array(z.string().trim().min(1).max(200))
     .max(500)
     .optional(),
+  manualModels: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
   models: z.array(z.string().max(200)).max(500),
 });
 
