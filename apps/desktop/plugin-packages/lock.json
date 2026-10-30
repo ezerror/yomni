@@ -20,6 +20,24 @@
       }
     },
     {
+      "id": "pal.app-assistants",
+      "version": "1.0.0",
+      "directory": "app-assistants",
+      "package": "pal.app-assistants-1.0.0-win32-x64-136-a78e7ba17066.pal.tgz",
+      "packageName": "@anypal/plugin-assistants",
+      "sha256": "66b2234e1ecfdc1066b9700408b40069af6a4bf8d89d3b7242e59912cfd3e32a",
+      "generation": "a78e7ba17066a6be931914ffb4438743012b0063948f512eff33aa1be68bac48",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "136",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/assistants",
+        "commit": "0d440c13d62ffa83bd45c5db9e842623ec3da4b8",
+        "dirty": true
+      }
+    },
+    {
       "id": "pal.browser",
       "version": "0.1.2",
       "directory": "browser",
@@ -401,17 +419,17 @@
       "id": "pal.visualize",
       "version": "0.1.0",
       "directory": "visualize",
-      "package": "pal.visualize-0.1.0-win32-x64-136-8198713c708c.pal.tgz",
+      "package": "pal.visualize-0.1.0-win32-x64-136-bc5aade76773.pal.tgz",
       "packageName": "@anypal/plugin-visualize",
-      "sha256": "1ae99a69b71e4a96f37f26feff978e01841b0fa9bc720de31a52ccf4159aece1",
-      "generation": "8198713c708cf9770781f5cc6a8767ca913d63a4b8730fb348a4f9670314f255",
+      "sha256": "001b4cfc4334373e2a165d8549d6ef8ec42487e49f2e10064e391011f42c9822",
+      "generation": "bc5aade76773eee744be80a99f5f054426e9fedc5cb8ededdb0911ea9f270fe9",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/visualize",
-        "commit": "29649648fa889ba0e7923079bb5ce9516187608c",
+        "commit": "5ea378c5210a7c67ed66f794e7bf5b5d1e2162cb",
         "dirty": true
       }
     },

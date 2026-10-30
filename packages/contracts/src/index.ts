@@ -33,6 +33,7 @@ export * from "./attachment-content";
 export * from "./run-changes";
 export * from "./projects";
 export * from "./workspace-bindings";
+export * from "./workspace-mode";
 
 export * from "./web-pages";
 

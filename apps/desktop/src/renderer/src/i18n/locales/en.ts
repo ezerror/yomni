@@ -28,6 +28,11 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Could not change the local model state. Try again.",
   "embeddingModels.loadFailed":
     "Could not load local models. Reopen settings and try again.",
+  "conversation.sourceUnavailable":
+    "Couldn't open this conversation's source. Check that its plugin is enabled, then retry.",
+  "conversation.sourceConflict":
+    "More than one plugin can open this conversation. Check enabled plugins, then retry.",
+  "conversation.sourceRetry": "Retry",
   "conversation.refreshFailed":
     "Conversation refresh failed. Displayed content is retained. Please retry.",
   "conversation.retryRefresh": "Reload conversations",

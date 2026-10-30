@@ -126,6 +126,9 @@ export class AccountModelAdapter implements ModelAdapter {
     for await (const event of this.models.streamSimple(this.model, context, {
       signal: request.signal,
       sessionId: request.sessionId,
+      ...(request.maxOutputTokens === undefined
+        ? {}
+        : { maxTokens: request.maxOutputTokens }),
       ...(this.reasoning === "default" || this.reasoning === "none"
         ? {}
         : { reasoning: this.reasoning }),

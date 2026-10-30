@@ -3,7 +3,11 @@ import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
-import { conversationModel, saveConversationModel } from "./conversation-model";
+import {
+  conversationModel,
+  conversationModelLocked,
+  saveConversationModel,
+} from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import {
   useCallback,
@@ -40,6 +44,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   Conversation,
+  NativeConversationPresentation,
   ChatMessage,
   ModelProfile,
   ModelSelection,
@@ -113,6 +118,10 @@ import {
 } from "../../app/composer-draft-store";
 
 interface Props {
+  readonly presentation?:
+    | NativeConversationPresentation<React.ReactNode>
+    | undefined;
+  readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
@@ -135,9 +144,9 @@ interface Props {
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
-  readonly projectSelector?: (
-    variant: "inline" | "composer",
-  ) => React.ReactNode;
+  readonly projectSelector?:
+    | ((variant: "inline" | "composer") => React.ReactNode)
+    | undefined;
   readonly sourceTarget?:
     | { sessionId: string; messageId: string; key: number }
     | undefined;
@@ -166,6 +175,8 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  presentation = {},
+  conversationPending = false,
   projectName,
   workbenchView,
   workbenchBusy = false,
@@ -248,7 +259,10 @@ export function ChatWorkspace({
   const draftExecution = executionDraftKey
     ? readComposerDraft(executionDraftKey).execution
     : undefined;
-  const sessionModel = conversationModel(conversation, selectedModel);
+  const sessionModel = conversationModel(
+    conversation,
+    presentation.defaultSelection ?? selectedModel,
+  );
   useEffect(() => {
     if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
     try {
@@ -260,6 +274,7 @@ export function ChatWorkspace({
   const nextModel =
     draftExecution?.selection ??
     (conversation ? sessionModel : workbenchModel) ??
+    presentation.defaultSelection ??
     selectedModel;
   const roleKey =
     workbenchView?.conversationView?.roleTasks &&
@@ -500,7 +515,9 @@ export function ChatWorkspace({
     conversation?.executionBinding?.execution ??
     conversation?.delegateExecution;
   const selection =
-    !activeComposerDraft && roleExecution
+    !activeComposerDraft &&
+    roleExecution &&
+    conversationModelLocked(conversation)
       ? roleExecution.selection
       : workbenchView
         ? nextModel
@@ -559,32 +576,35 @@ export function ChatWorkspace({
         item.owner === source?.owner &&
         item.slot === "pal.ui.panel",
     );
-  const sourceBadge = (
-    <ConversationSourceBadges
-      executorName={conversation?.executionBinding?.name}
-      sourceLabel={source ? sourceLabel : undefined}
-      sourceIcon={
-        sourcePresentation?.icon ?? (nativeRoleTask ? "role" : "clock")
-      }
-      openSourceLabel={t("conversation.openTaskSource", { name: sourceLabel })}
-      onOpenSource={
-        source && (sourceHeader || sourcePanel || sourceWorkbench)
-          ? () => {
-              if (sourceHeader) openPluginUi(sourceHeader.id);
-              else if (sourcePanel && sourcePanelTarget)
-                panels.open(
-                  sourcePanel.id,
-                  sourceLabel,
-                  sourcePanelTarget.resource,
-                  undefined,
-                  "right",
-                );
-              else onOpenScheduledTask(source);
-            }
-          : undefined
-      }
-    />
-  );
+  const sourceBadge =
+    presentation.showSourceBadge === false ? null : (
+      <ConversationSourceBadges
+        executorName={conversation?.executionBinding?.name}
+        sourceLabel={source ? sourceLabel : undefined}
+        sourceIcon={
+          sourcePresentation?.icon ?? (nativeRoleTask ? "role" : "clock")
+        }
+        openSourceLabel={t("conversation.openTaskSource", {
+          name: sourceLabel,
+        })}
+        onOpenSource={
+          source && (sourceHeader || sourcePanel || sourceWorkbench)
+            ? () => {
+                if (sourceHeader) openPluginUi(sourceHeader.id);
+                else if (sourcePanel && sourcePanelTarget)
+                  panels.open(
+                    sourcePanel.id,
+                    sourceLabel,
+                    sourcePanelTarget.resource,
+                    undefined,
+                    "right",
+                  );
+                else onOpenScheduledTask(source);
+              }
+            : undefined
+        }
+      />
+    );
   const taskSource =
     roleExecution &&
     !conversation?.delegationSource &&
@@ -719,7 +739,7 @@ export function ChatWorkspace({
     skill,
     setSkill,
   } = useComposerDraft(
-    projectId,
+    !workbenchView ? (presentation.contextKey ?? projectId) : projectId,
     activeComposerDraft ? undefined : conversation?.id,
     nodeDraftScope,
     draftGeneration,
@@ -1486,6 +1506,10 @@ export function ChatWorkspace({
     modeOverride?: import("@anypal/contracts").StartRunInput["executionMode"],
     throwOnFailure = false,
   ): Promise<void> {
+    if (conversationPending) {
+      if (throwOnFailure) throw new Error(t("conversation.refreshFailed"));
+      return;
+    }
     const timingTraceId = crypto.randomUUID();
     const sendAt = performance.now();
     void window.pal.runs
@@ -1719,6 +1743,7 @@ export function ChatWorkspace({
     }
   }
   const submitPanelDraft = useStableEvent(async () => {
+    if (conversationPending) throw new Error(t("conversation.refreshFailed"));
     if (
       pendingRef.current ||
       (workbenchView && !activeComposerDraft && (running || workbenchBusy)) ||
@@ -1772,10 +1797,16 @@ export function ChatWorkspace({
       pendingRef.current = true;
       setPending(true);
       return (async () => {
-        updateComposerDraft(composerDraftKey(projectId, conversation.id), {
-          input: message.content,
-          attachments: message.attachments ?? [],
-        });
+        updateComposerDraft(
+          composerDraftKey(
+            presentation.contextKey ?? projectId,
+            conversation.id,
+          ),
+          {
+            input: message.content,
+            attachments: message.attachments ?? [],
+          },
+        );
         const preview = unwrapHostResult(
           await window.pal.conversations.previewMessageDeletion(
             conversation.id,
@@ -1975,6 +2006,7 @@ export function ChatWorkspace({
     ],
   );
   const centered =
+    !presentation.title &&
     !activeConversationView &&
     !conversation?.messages.length &&
     !running &&
@@ -2123,6 +2155,7 @@ export function ChatWorkspace({
   return (
     <section
       ref={detailLayout.ref}
+      aria-busy={conversationPending || undefined}
       data-native-detail-narrow={
         workbenchView ? detailLayout.narrow : undefined
       }
@@ -2184,7 +2217,7 @@ export function ChatWorkspace({
             setMaterialImporting(false);
           });
       }}
-      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${presentation.className ? ` ${presentation.className}` : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -2206,9 +2239,11 @@ export function ChatWorkspace({
       <ChatTopbar
         className="topbar"
         titleIcon={
-          conversation &&
-          conversation.projectId !== "independent" &&
-          !workbenchView ? (
+          presentation.icon && !workbenchView ? (
+            presentation.icon
+          ) : conversation &&
+            conversation.projectId !== "independent" &&
+            !workbenchView ? (
             <Tooltip content={projectName ?? projectId}>
               <span
                 className="conversation-project-icon"
@@ -2222,7 +2257,9 @@ export function ChatWorkspace({
         title={
           workbenchView?.workbench
             ? localizeMetadata(workbenchView.workbench, i18n.language).title
-            : (conversation?.title ?? t("conversation.new"))
+            : (presentation.title ??
+              conversation?.title ??
+              t("conversation.new"))
         }
         titleAccessory={
           <>
@@ -2259,6 +2296,7 @@ export function ChatWorkspace({
         }
         actions={
           <>
+            {!workbenchView && presentation.headerActions}
             {conversationViewSwitch}
             {workbenchView?.conversationView?.sessionMountAction &&
               modelKey &&
@@ -2400,7 +2438,7 @@ export function ChatWorkspace({
                   : "Task conversation"}
               </ChatToolbarButton>
             )}
-            <PluginHeaderSlot />
+            {<PluginHeaderSlot />}
             {stageDescriptor?.stage && (
               <ChatToolbarButton
                 className="stage-toggle"
@@ -2626,18 +2664,23 @@ export function ChatWorkspace({
                 {!centered && !conversation?.messages.length && !running && (
                   <ConversationWelcome
                     className="empty-state"
-                    icon={<AppMark />}
-                    title={t("conversation.emptyTitle")}
+                    icon={presentation.welcomeIcon ?? <AppMark />}
+                    title={presentation.title ?? t("conversation.emptyTitle")}
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
                     executorEnabled={
+                      !presentation.executor &&
                       !workbenchView &&
                       !activeComposerDraft &&
                       !conversation?.executionBinding
                     }
                     projectSelector={projectSelector}
-                    disabled={pending || running}
+                    actions={presentation.welcomeActions}
+                    contributionsEnabled={
+                      presentation.showWelcomeContributions ?? true
+                    }
+                    disabled={conversationPending || pending || running}
                   />
                 )}
                 <MessageFollowUp.Provider
@@ -2723,9 +2766,12 @@ export function ChatWorkspace({
                     {t("conversation.error")}：{error || stream.error}
                   </p>
                 )}
-                {cumulative && !running && !scopedDetail && (
-                  <RunStatistics metrics={cumulative} cumulative />
-                )}
+                {presentation.showMetrics !== false &&
+                  cumulative &&
+                  !running &&
+                  !scopedDetail && (
+                    <RunStatistics metrics={cumulative} cumulative />
+                  )}
               </ChatMessageList>
             </div>
           ) : null}
@@ -2829,7 +2875,7 @@ export function ChatWorkspace({
           }
         >
           <ChatComposerDock
-            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${!activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
+            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${presentation.showMetrics !== false && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
             ref={composerRef}
           >
             {immersive && (
@@ -2887,22 +2933,27 @@ export function ChatWorkspace({
               <>
                 <ConversationWelcome
                   className="empty-state"
-                  icon={<AppMark />}
-                  title={t("conversation.emptyTitle")}
+                  icon={presentation.welcomeIcon ?? <AppMark />}
+                  title={presentation.title ?? t("conversation.emptyTitle")}
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}
                   executorEnabled={
+                    !presentation.executor &&
                     !workbenchView &&
                     !activeComposerDraft &&
                     !conversation?.executionBinding
                   }
                   projectSelector={projectSelector}
-                  disabled={pending || running}
+                  actions={presentation.welcomeActions}
+                  contributionsEnabled={
+                    presentation.showWelcomeContributions ?? true
+                  }
+                  disabled={conversationPending || pending || running}
                 />
               </>
             )}
-            {!workbenchView && !conversation && (
+            {!workbenchView && !conversation && projectSelector && (
               <div className="composer-project-bar">
                 <div className="composer-project-bar-project">
                   {projectSelector?.("composer")}
@@ -3200,6 +3251,7 @@ export function ChatWorkspace({
               )}
             {!activeComposerDraft && <PluginBeforeComposerSlot />}
             <ChatComposer
+              showMetrics={presentation.showMetrics ?? true}
               autoFocus={
                 !conversation ||
                 (sourceTarget?.sessionId !== conversation.id &&
@@ -3251,10 +3303,13 @@ export function ChatWorkspace({
               onInput={setInput}
               selection={selection}
               onSelection={changeSelection}
-              selectionLocked={!activeComposerDraft && !!roleExecution}
+              selectionLocked={
+                !activeComposerDraft && conversationModelLocked(conversation)
+              }
               profiles={profiles}
               running={!activeComposerDraft && running}
               pending={
+                conversationPending ||
                 pending ||
                 (!!workbenchView &&
                   !activeComposerDraft &&
@@ -3262,7 +3317,7 @@ export function ChatWorkspace({
                 (!!activeComposerDraft &&
                   composerDraftStartBlocked(activeComposerDraft))
               }
-              waitForCompletion={!!workbenchView}
+              waitForCompletion={!!workbenchView || conversationPending}
               onSettings={onOpenSettings}
               onSend={() => void send()}
               onCommandMessage={async (id) => {

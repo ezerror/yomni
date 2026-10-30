@@ -112,6 +112,7 @@ export interface ModelSelection {
 }
 
 export interface StartRunInput {
+  /** A catalog reference resolved and bound to the conversation by the host. */
   readonly executor?:
     | import("./conversation-executors").ConversationExecutorRef
     | undefined;

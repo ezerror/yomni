@@ -19,6 +19,7 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly modeControl?: React.ReactNode;
   readonly projectId: string;
   readonly sessionId: string;
   readonly showNotifications?: boolean;
@@ -36,6 +37,7 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  modeControl,
   projectId,
   sessionId,
   showNotifications = true,
@@ -87,7 +89,7 @@ export function Sidebar({
         <AnimatedSidebarContent>
           <AnimatedSidebarHeader>
             <span className="app-sidebar-brand">
-              <PalBrand />
+              {modeControl ?? <PalBrand />}
             </span>
             {showNotifications && <NotificationEntry anchored />}
             <Tooltip

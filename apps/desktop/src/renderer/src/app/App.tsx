@@ -4,7 +4,27 @@ import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { ChatApp, Button } from "@anypal/ui";
+import { ChatApp, Button, DialogNotice } from "@anypal/ui";
+import {
+  ConversationNavigation,
+  ConversationRoutingError,
+  resolveConversationRoute,
+  isConversationNavigationPending,
+  waitForConversationNavigation,
+  type ConversationRoute,
+} from "./conversation-routing";
+import { ConversationSourceSurface } from "./ConversationSourceSurface";
+import type {
+  NativeConversationPresentation,
+  WorkspaceModeContext,
+  PluginWorkspaceModeProps,
+} from "@anypal/contracts";
+import {
+  useWorkspaceModes,
+  WorkspaceModePicker,
+  WorkspaceModeRenderer,
+} from "./workspace-modes";
+import { reportOperationError } from "../features/errors/operation-error-events";
 import { ActivityBar } from "./ActivityBar";
 import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
@@ -80,10 +100,65 @@ function StreamingChatWorkspace({
   return <ChatWorkspace {...props} streams={streams} />;
 }
 
+interface ApplicationNavigation {
+  readonly projectId?: string;
+  readonly target: import("@anypal/contracts").NotificationTarget;
+  readonly key: number;
+  readonly attention?: boolean | undefined;
+  readonly messageId?: string | undefined;
+  readonly route?: ConversationRoute | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly resolving?: boolean | undefined;
+}
+
 export function App(): React.JSX.Element {
   useBrowserAnnotations();
   const projects = useProjects();
   const account = useWorkspaceAccount();
+  const { i18n, t } = useTranslation("core");
+  const modes = useWorkspaceModes(
+    account,
+    projects.snapshot?.activeId ?? "independent",
+    i18n.language,
+  );
+  const routing = useRef(new ConversationNavigation());
+  const completion = useRef<
+    { id: number; complete(value: boolean): void } | undefined
+  >(undefined);
+  const [routingBusy, setRoutingBusy] = useState(false);
+  useEffect(() => () => routing.current.cancel(), []);
+  const [routingFailure, setRoutingFailure] = useState<{
+    sessionId: string;
+    code: "unavailable" | "conflict";
+    target?: import("@anypal/contracts").NotificationTarget | undefined;
+    attention?: boolean | undefined;
+    messageId?: string | undefined;
+    expectedProjectId?: string | undefined;
+    childPanel?: boolean | undefined;
+  }>();
+  const modeLocationsKey = `pal.workspace-mode.locations.v1:${account}`;
+  const modeLocations = useRef(
+    new Map<string, { projectId: string; scope: string }>(
+      (() => {
+        try {
+          const saved: unknown = JSON.parse(
+            localStorage.getItem(modeLocationsKey) ?? "[]",
+          );
+          return Array.isArray(saved)
+            ? saved.filter(
+                (entry) =>
+                  Array.isArray(entry) &&
+                  typeof entry[0] === "string" &&
+                  typeof entry[1]?.projectId === "string" &&
+                  typeof entry[1]?.scope === "string",
+              )
+            : [];
+        } catch {
+          return [];
+        }
+      })(),
+    ),
+  );
   const navigationKey = `pal:workspace-scope:${account}`;
   const [scope, setScope] = useState(() => {
     try {
@@ -126,6 +201,9 @@ export function App(): React.JSX.Element {
       changeScope("recent");
   }, [projects.snapshot, projects.busy, scope]);
   const changeScope = async (value: string): Promise<boolean> => {
+    routing.current.cancel();
+    setRoutingBusy(false);
+    setRoutingFailure(undefined);
     let selected = false;
     await projects.perform(async () => {
       const result = await window.pal.projects.select(
@@ -137,45 +215,202 @@ export function App(): React.JSX.Element {
     });
     return selected;
   };
-  const [navigation, setNavigation] = useState<{
-    projectId?: string;
-    target: import("@anypal/contracts").NotificationTarget;
-    key: number;
-    attention?: boolean | undefined;
-  }>();
+  const [navigation, setNavigation] = useState<ApplicationNavigation>();
+  const openConversation = useStableEvent(
+    async (
+      sessionId: string,
+      options: {
+        target?: import("@anypal/contracts").NotificationTarget | undefined;
+        attention?: boolean | undefined;
+        messageId?: string | undefined;
+        expectedProjectId?: string | undefined;
+        childPanel?: boolean | undefined;
+      } = {},
+    ): Promise<boolean> => {
+      const request = routing.current.begin();
+      setRoutingBusy(true);
+      setRoutingFailure(undefined);
+      setNavigation({
+        projectId: projects.snapshot?.activeId ?? "independent",
+        target: options.target ?? { type: "conversation", sessionId },
+        key: request.id,
+        signal: request.signal,
+        resolving: true,
+      });
+      try {
+        let conversation = await conversationApi.get(
+          sessionId as import("@anypal/contracts").SessionId,
+        );
+        request.signal.throwIfAborted();
+        if (!conversation || conversation.deletedAt)
+          throw new ConversationRoutingError("unavailable");
+        if (
+          options.expectedProjectId &&
+          conversation.projectId !== options.expectedProjectId
+        )
+          throw new ConversationRoutingError("unavailable");
+        let childSessionId: string | undefined;
+        if (options.childPanel && conversation.delegationSource) {
+          const parent = await conversationApi.get(
+            conversation.delegationSource.parentSessionId,
+          );
+          request.signal.throwIfAborted();
+          if (
+            parent &&
+            !parent.deletedAt &&
+            parent.projectId === conversation.projectId
+          ) {
+            childSessionId = conversation.id;
+            conversation = parent;
+          }
+        }
+        setNavigation((current) =>
+          current?.key === request.id
+            ? { ...current, projectId: conversation.projectId }
+            : current,
+        );
+        if (
+          options.messageId &&
+          !childSessionId &&
+          !conversation.messages.some(
+            (message) => message.id === options.messageId,
+          )
+        )
+          throw new ConversationRoutingError("unavailable");
+        const descriptors = await window.pal.plugins.uiList(
+          conversation.projectId,
+          conversation.id,
+        );
+        request.signal.throwIfAborted();
+        const route = await resolveConversationRoute(
+          conversation,
+          modes.entries,
+          descriptors,
+          request.signal,
+        );
+        const resolvedConversation = conversation;
+        await routing.current.selectProject(request.signal, async () => {
+          let selected = false;
+          await projects.perform(async () => {
+            request.signal.throwIfAborted();
+            const result = await window.pal.projects.select(
+              resolvedConversation.projectId,
+            );
+            if (!result.ok) throw new Error(result.error.message);
+            selected = true;
+          });
+          if (!selected) throw new ConversationRoutingError("unavailable");
+        });
+        request.signal.throwIfAborted();
+        modes.select(route.modeId);
+        if (scope !== "recent") setScope(conversation.projectId);
+        const applied = new Promise<boolean>((resolve) => {
+          const abort = () => resolve(false);
+          request.signal.addEventListener("abort", abort, { once: true });
+          completion.current = {
+            id: request.id,
+            complete: (value) => {
+              request.signal.removeEventListener("abort", abort);
+              resolve(value);
+            },
+          };
+        });
+        setNavigation({
+          projectId: conversation.projectId,
+          target: options.target ?? {
+            type: "conversation",
+            sessionId: conversation.id,
+          },
+          attention: options.attention,
+          messageId: childSessionId ? undefined : options.messageId,
+          key: request.id,
+          route,
+          signal: request.signal,
+        });
+        if (!(await waitForConversationNavigation(applied, request.signal))) {
+          request.signal.throwIfAborted();
+          throw new ConversationRoutingError("unavailable");
+        }
+        request.signal.throwIfAborted();
+        if (childSessionId)
+          window.dispatchEvent(
+            new CustomEvent("pal.open-child", {
+              detail: { sessionId: childSessionId },
+            }),
+          );
+        return true;
+      } catch (error) {
+        if (!request.signal.aborted) {
+          console.warn("Conversation source navigation failed", error);
+          routing.current.cancel();
+          setRoutingBusy(false);
+          setRoutingFailure({
+            sessionId,
+            ...options,
+            code:
+              error instanceof ConversationRoutingError
+                ? error.code
+                : "unavailable",
+          });
+        }
+        return false;
+      } finally {
+        if (!request.signal.aborted) setRoutingBusy(false);
+      }
+    },
+  );
+  async function changeMode(id: string) {
+    routing.current.cancel();
+    setRoutingBusy(false);
+    setRoutingFailure(undefined);
+    if (modes.active && projects.snapshot)
+      modeLocations.current.set(modes.active.item.id, {
+        projectId: projects.snapshot.activeId,
+        scope,
+      });
+    try {
+      localStorage.setItem(
+        modeLocationsKey,
+        JSON.stringify([...modeLocations.current]),
+      );
+    } catch {}
+    modes.select(id);
+    setNavigation(undefined);
+    const previous = modeLocations.current.get(id);
+    if (previous) {
+      await projects.perform(async () => {
+        const result = await window.pal.projects.select(previous.projectId);
+        if (!result.ok) throw Error(result.error.message);
+      });
+      setScope(previous.scope);
+    }
+  }
   useEffect(
     () =>
       window.pal.surfaces.onOpenConversation((value) => {
-        void (async () => {
-          if (value.projectId !== projects.snapshot?.activeId)
-            await projects.perform(async () => {
-              const result = await window.pal.projects.select(
-                value.projectId,
-              );
-              if (!result.ok) throw Error(result.error.message);
-            });
-          setNavigation({
-            projectId: value.projectId,
-            target: { type: "conversation", sessionId: value.sessionId },
-            key: Date.now(),
-          });
-          if (scope !== "recent" && value.projectId) setScope(value.projectId);
-        })();
+        void openConversation(value.sessionId);
       }),
     [projects.snapshot?.activeId, scope],
   );
   useEffect(
     () =>
       window.pal.notifications.onNavigate((value) => {
+        if (value.target.type !== "settings") {
+          void openConversation(value.target.sessionId, {
+            target: value.target,
+          });
+          return;
+        }
+        routing.current.cancel();
+        setRoutingBusy(false);
+        setRoutingFailure(undefined);
         void (async () => {
           if (
             value.projectId &&
             value.projectId !== projects.snapshot?.activeId
           )
             await projects.perform(async () => {
-              const result = await window.pal.projects.select(
-                value.projectId!,
-              );
+              const result = await window.pal.projects.select(value.projectId!);
               if (!result.ok) throw Error(result.error.message);
             });
           setNavigation({ ...value, key: Date.now() });
@@ -200,30 +435,61 @@ export function App(): React.JSX.Element {
   return (
     <>
       <OperationErrorOverlay />
+      {routingFailure && (
+        <div className="conversation-source-error" role="alert">
+          <DialogNotice>
+            {t(
+              routingFailure.code === "conflict"
+                ? "conversation.sourceConflict"
+                : "conversation.sourceUnavailable",
+            )}
+            <Button
+              onClick={() => {
+                void openConversation(routingFailure.sessionId, routingFailure);
+              }}
+            >
+              {t("conversation.sourceRetry")}
+            </Button>
+          </DialogNotice>
+        </div>
+      )}
       <ProjectApp
+        modes={modes}
+        onModeChange={(id) => {
+          void changeMode(id);
+        }}
         projectId={projects.snapshot.activeId}
         projectBusy={projects.busy}
+        routingBusy={routingBusy || !!routingFailure}
+        onCancelNavigation={() => {
+          routing.current.cancel();
+          setRoutingBusy(false);
+          setRoutingFailure(undefined);
+          setNavigation(undefined);
+        }}
+        onNavigationApplied={(key, value) => {
+          if (completion.current?.id === key) {
+            if (value) setRoutingFailure(undefined);
+            completion.current.complete(value);
+          }
+        }}
         scope={scope}
         projectItems={projects.snapshot.items}
         onScopeChange={changeScope}
-        onOpenConversation={(item, attention) => {
-          void (async () => {
-            if (item.projectId !== projects.snapshot?.activeId)
-              await projects.perform(async () => {
-                const result = await window.pal.projects.select(
-                  item.projectId,
-                );
-                if (!result.ok) throw Error(result.error.message);
-              });
-            setNavigation({
-              projectId: item.projectId,
-              target: { type: "conversation", sessionId: item.id },
-              key: Date.now(),
-              attention,
-            });
-            if (scope !== "recent") setScope(item.projectId);
-          })();
-        }}
+        onOpenConversation={(
+          item,
+          attention,
+          messageId,
+          expectedProjectId,
+          childPanel,
+        ) =>
+          openConversation(item.id, {
+            attention,
+            messageId,
+            expectedProjectId,
+            childPanel,
+          })
+        }
         navigation={navigation}
         projectSelector={(variant) => (
           <ComposerProjectPicker
@@ -232,7 +498,7 @@ export function App(): React.JSX.Element {
             snapshot={projects.snapshot!}
             busy={projects.busy}
             perform={projects.perform}
-            onSelectProject={changeScope}
+            onSelectProject={(value) => void changeScope(value)}
           />
         )}
         picker={(renderConversations, onNew, conversationItems) => (
@@ -258,6 +524,8 @@ export function App(): React.JSX.Element {
   );
 }
 function ProjectApp({
+  modes,
+  onModeChange,
   scope,
   projectItems,
   onScopeChange,
@@ -267,14 +535,25 @@ function ProjectApp({
   picker,
   projectSelector,
   navigation,
+  routingBusy,
+  onCancelNavigation,
+  onNavigationApplied,
 }: {
+  modes: ReturnType<typeof useWorkspaceModes>;
+  onModeChange: (id: string) => void;
   scope: string;
   projectItems: import("@anypal/contracts").ProjectSnapshot["items"];
   onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
-    item: import("@anypal/contracts").ConversationSummary,
+    item: Pick<import("@anypal/contracts").ConversationSummary, "id">,
     attention?: boolean,
-  ) => void;
+    messageId?: string,
+    expectedProjectId?: string,
+    childPanel?: boolean,
+  ) => Promise<boolean>;
+  routingBusy: boolean;
+  onCancelNavigation: () => void;
+  onNavigationApplied: (id: number, success: boolean) => void;
   projectId: string;
   projectBusy: boolean;
   picker: (
@@ -286,20 +565,42 @@ function ProjectApp({
     items: readonly import("@anypal/contracts").ConversationSummary[],
   ) => React.ReactNode;
   projectSelector: (variant: "inline" | "composer") => React.ReactNode;
-  navigation?:
-    | {
-        projectId?: string;
-        target: import("@anypal/contracts").NotificationTarget;
-        key: number;
-        attention?: boolean | undefined;
-      }
-    | undefined;
+  navigation?: ApplicationNavigation | undefined;
 }): React.JSX.Element {
+  const workspaceAccount = useWorkspaceAccount();
   const listProjects = useMemo(
     () => [...projectItems.map((item) => item.id), "independent"],
     [projectItems],
   );
-  const conversations = useConversations(projectId, listProjects);
+  const modeId = modes.active?.item.id ?? "";
+  const [boundContext, setBoundContext] = useState<{
+    mode: string;
+    value: WorkspaceModeContext;
+  }>();
+  const modeContext =
+    boundContext?.mode === modeId ? boundContext.value : undefined;
+  const customMode = !!modeContext;
+  const conversations = useConversations(
+    projectId,
+    listProjects,
+    customMode
+      ? {
+          key: `${modeId}:${modeContext?.key ?? ""}`,
+          executor: modeContext?.executor,
+        }
+      : undefined,
+  );
+  const completedNavigation = useRef<number | undefined>(undefined);
+  const [issuedNavigation, setIssuedNavigation] = useState(0);
+  if (
+    navigation?.target.type === "conversation" &&
+    navigation.target.sessionId === conversations.active?.id
+  )
+    completedNavigation.current = navigation.key;
+  const conversationNavigationPending = isConversationNavigationPending(
+    navigation,
+    completedNavigation.current,
+  );
   const uiSessionId = scopedUiSession(projectId, conversations.active);
   const api = useModelProfiles();
   const streamStore = useRunStreamStore(conversations.refresh);
@@ -314,7 +615,13 @@ function ProjectApp({
     key: number;
   }>();
   async function newDraft(targetProject = "independent"): Promise<void> {
+    onCancelNavigation();
     if (projectBusy) return;
+    if (modeContext?.newConversation) {
+      await modeContext.newConversation();
+      return;
+    }
+    if (navigation) completedNavigation.current = navigation.key;
     if (projectId !== targetProject && !(await onScopeChange(targetProject)))
       return;
     conversations.newDraft(targetProject);
@@ -363,6 +670,10 @@ function ProjectApp({
   }, [settings, preferredPresentation]);
   const pageSettings = settings !== null && settingsPresentation === "page";
   const [workbench, setWorkbench] = useState("home");
+  useEffect(() => {
+    setSettings(null);
+    setWorkbench("home");
+  }, [modeId]);
   const [workbenchResource, setWorkbenchResource] = useState<string>();
   const [workbenchError, setWorkbenchError] = useState("");
   const [workbenches, setWorkbenches] = useState<
@@ -484,11 +795,14 @@ function ProjectApp({
       return;
     crossProjectReplay.current = undefined;
     void (async () => {
-      if (target.sessionId)
-        await conversations.select(
-          target.sessionId as import("@anypal/contracts").SessionId,
-        );
-      else {
+      if (target.sessionId) {
+        if (
+          !(await onOpenConversation({
+            id: target.sessionId as import("@anypal/contracts").SessionId,
+          }))
+        )
+          return;
+      } else {
         conversations.newDraft();
         window.dispatchEvent(new Event("pal.conversation-created-draft"));
       }
@@ -530,22 +844,26 @@ function ProjectApp({
       state.index = index;
       state.replay = target;
       void (async () => {
-        if (target.projectId !== projectId) {
-          crossProjectReplay.current = target;
-          const result = await window.pal.projects.select(target.projectId);
-          if (!result.ok) throw Error(result.error.message);
+        if (target.sessionId) {
+          if (
+            !(await onOpenConversation({
+              id: target.sessionId as import("@anypal/contracts").SessionId,
+            }))
+          )
+            throw new Error("Conversation source unavailable");
+          setWorkbench(target.workbench);
+          setWorkbenchResource(target.resource);
+          setSettings(target.settings);
           return;
         }
-        if (target.sessionId) {
-          const source = await conversationApi.get(
-            target.sessionId as import("@anypal/contracts").SessionId,
-          );
-          if (!source || source.deletedAt) throw Error("对话不可用");
-          await conversations.select(source.id);
-        } else {
-          conversations.newDraft();
-          window.dispatchEvent(new Event("pal.conversation-created-draft"));
+        if (target.projectId !== projectId) {
+          crossProjectReplay.current = target;
+          if (!(await onScopeChange(target.projectId)))
+            throw new Error("Project unavailable");
+          return;
         }
+        conversations.newDraft();
+        window.dispatchEvent(new Event("pal.conversation-created-draft"));
         setWorkbench(target.workbench);
         setWorkbenchResource(target.resource);
         setSettings(target.settings);
@@ -586,7 +904,7 @@ function ProjectApp({
   const shellRef = useRef<HTMLDivElement>(null);
   const [shellWidth, setShellWidth] = useState(Infinity);
   useEffect(() => {
-    const element = shellRef.current?.querySelector<HTMLElement>(".shell");
+    const element = shellRef.current;
     if (!element) return;
     const observer = new ResizeObserver(() =>
       setShellWidth(element.getBoundingClientRect().width),
@@ -617,11 +935,9 @@ function ProjectApp({
       unread.has(item.id) && !item.archived && !item.hidden && !item.deletedAt,
   ).length;
   useEffect(() => {
-    void window.pal.desktopShell
-      .setUnreadCount(unreadCount)
-      .catch((error) => {
-        console.warn("Taskbar unread sync failed", error);
-      });
+    void window.pal.desktopShell.setUnreadCount(unreadCount).catch((error) => {
+      console.warn("Taskbar unread sync failed", error);
+    });
   }, [unreadCount]);
   useConversationReadTracking(
     !settings && !activeWorkbench && !builtinWorkbenchPage
@@ -652,6 +968,14 @@ function ProjectApp({
     )
       return;
     if (consumedNavigation.current === navigation.key) return;
+    if (navigation.resolving) return;
+    if (navigation.signal?.aborted) return;
+    if (navigation.route && navigation.route.modeId !== modeId) return;
+    if (
+      navigation.route?.contextKey !== undefined &&
+      modeContext?.key !== navigation.route.contextKey
+    )
+      return;
     consumedNavigation.current = navigation.key;
     if (navigation.target.type === "settings") {
       if (navigation.target.section === "plugins") {
@@ -669,17 +993,57 @@ function ProjectApp({
         ? { sessionId: target.sessionId, key: navigation.key }
         : undefined,
     );
-    setWorkbench("home");
+    const surface = navigation.route?.surface;
+    if (surface?.descriptor.slot === "pal.ui.workbench") {
+      setWorkbenches((items) => [
+        ...items.filter((item) => item.id !== surface.descriptor.id),
+        { ...surface.descriptor, scopeProjectId: projectId },
+      ]);
+      setWorkbenchResource(surface.resource);
+      setWorkbench(surface.descriptor.id);
+    } else setWorkbench("home");
     setSettings(null);
-    setSourceTarget(undefined);
-    void conversations.select(
-      target.sessionId as import("@anypal/contracts").SessionId,
+    setSourceTarget(
+      navigation.messageId
+        ? {
+            sessionId: target.sessionId,
+            messageId: navigation.messageId,
+            key: navigation.key,
+          }
+        : undefined,
     );
+    void conversations
+      .select(
+        target.sessionId as import("@anypal/contracts").SessionId,
+        navigation.signal,
+      )
+      .then(() => {
+        if (!navigation.signal?.aborted) setIssuedNavigation(navigation.key);
+      })
+      .catch(() => onNavigationApplied(navigation.key, false));
     if (target.type === "panel")
       window.dispatchEvent(
         new CustomEvent("pal.notification-panel", { detail: target }),
       );
-  }, [navigation, projectId]);
+  }, [navigation, projectId, modeId, modeContext?.key]);
+  useEffect(() => {
+    if (
+      !navigation ||
+      navigation.target.type === "settings" ||
+      navigation.signal?.aborted ||
+      issuedNavigation !== navigation.key
+    )
+      return;
+    if (conversations.active?.id === navigation.target.sessionId) {
+      completedNavigation.current = navigation.key;
+      onNavigationApplied(navigation.key, true);
+    } else if (conversations.error) onNavigationApplied(navigation.key, false);
+  }, [
+    navigation,
+    issuedNavigation,
+    conversations.active?.id,
+    conversations.error,
+  ]);
   useEffect(() => {
     const toggleSidebar = () => setSidebarCollapsed((value) => !value);
     const newConversation = () => {
@@ -709,10 +1073,594 @@ function ProjectApp({
     (mergedNavigation ||
       hasSidebarNavigation ||
       !(activeWorkbench || builtinWorkbenchPage));
-  const showActivityBar = !mergedNavigation || !sidebarVisible;
-  return (
+  const showActivityBar = !sidebarVisible || !mergedNavigation;
+  const modeLifetime = useRef<
+    { key: string; controller: AbortController; users: number } | undefined
+  >(undefined);
+  const modeHandle = modes.active?.item.handle ?? "";
+  if (!modeLifetime.current || modeLifetime.current.key !== modeHandle) {
+    modeLifetime.current?.controller.abort();
+    modeLifetime.current = {
+      key: modeHandle,
+      controller: new AbortController(),
+      users: 0,
+    };
+  }
+  const lifetime = modeLifetime.current;
+  const modeController = lifetime.controller;
+  useEffect(() => {
+    lifetime.users++;
+    const stop = modes.active?.mount.onDispose(() => modeController.abort());
+    return () => {
+      stop?.();
+      lifetime.users--;
+      void Promise.resolve().then(() => {
+        if (!lifetime.users) modeController.abort();
+      });
+    };
+  }, [modes.active?.mount, lifetime, modeController]);
+  const openModeConversation = useStableEvent(async (id: string) => {
+    modeController.signal.throwIfAborted();
+    if (
+      !(await onOpenConversation({
+        id: id as import("@anypal/contracts").SessionId,
+      }))
+    )
+      throw new Error(
+        "Couldn't open the conversation source. Retry the navigation.",
+      );
+  });
+  const openModeFile = useStableEvent(async (path: string) => {
+    modeController.signal.throwIfAborted();
+    if (
+      /^(?:[A-Za-z]:|[\\/])/.test(path) ||
+      path.includes("\0") ||
+      path
+        .split(/[\\/]/)
+        .some((part) => part === ".." || part.toLowerCase() === ".git")
+    )
+      throw new Error("Expected a workspace-relative path");
+    const result = await window.pal.plugins.hostCommandExecute({
+      id: "pal.files.open",
+      input: { path },
+      projectId,
+      sessionId: conversations.active?.id ?? "",
+      locale: i18n.language,
+    });
+    if (!result.opened) throw new Error("No file viewer is available");
+  });
+  const openModeSettings = useStableEvent((page?: string) => {
+    modeController.signal.throwIfAborted();
+    if (page?.startsWith("host-")) {
+      const requested = page.slice(5);
+      const section = requested === "models-embedding" ? "models" : requested;
+      if (
+        ![
+          "general",
+          "theme",
+          "models",
+          "storage",
+          "notifications",
+          "accounts",
+        ].includes(section)
+      )
+        throw new Error("Settings page is unavailable");
+      setSettings(section as SettingsSection);
+      setSettingsPage(requested === "models-embedding" ? "embedding" : "");
+    } else if (
+      page &&
+      ![
+        "general",
+        "theme",
+        "models",
+        "storage",
+        "notifications",
+        "accounts",
+      ].includes(page)
+    ) {
+      setSettings(`plugin:${modes.active?.item.owner ?? ""}`);
+      setSettingsPage(page);
+    } else {
+      setSettings((page ?? "models") as SettingsSection);
+      setSettingsPage("");
+    }
+  });
+  const updateModeContext = useStableEvent(
+    (value: WorkspaceModeContext | null) => {
+      if (modeController.signal.aborted) return;
+      setBoundContext(value ? { mode: modeId, value } : undefined);
+    },
+  );
+  const workspaceApi = useMemo<
+    PluginWorkspaceModeProps<React.ReactNode>["api"]
+  >(
+    () => ({
+      signal: modeController.signal,
+      command: {
+        execute: async <T,>(id: string, input: unknown) => {
+          modeController.signal.throwIfAborted();
+          const entry = modes.active;
+          if (!entry) throw new Error("Workspace mode unavailable");
+          return entry.mount.invoke(entry.item, {
+            command: id,
+            input,
+          }) as Promise<T>;
+        },
+      },
+      openConversation: async (id) => {
+        modeController.signal.throwIfAborted();
+        await openModeConversation(id);
+      },
+      openSettings: (page) => {
+        modeController.signal.throwIfAborted();
+        openModeSettings(page);
+      },
+      openFile: async (path) => {
+        modeController.signal.throwIfAborted();
+        await openModeFile(path);
+      },
+      openPanel: async () => {
+        throw new Error("Panel navigation is not mounted");
+      },
+      onChanged: (listener) => {
+        modeController.signal.throwIfAborted();
+        const stopUi = window.pal.plugins.onUiChanged((event) => {
+          if (!event.owner || event.owner === modes.active?.item.owner)
+            listener();
+        });
+        const stopConversations = window.pal.conversations.onChanged(() =>
+          listener(),
+        );
+        const stop = () => {
+          stopUi();
+          stopConversations();
+          modeController.signal.removeEventListener("abort", stop);
+        };
+        modeController.signal.addEventListener("abort", stop, { once: true });
+        return stop;
+      },
+      setContext: (value) => {
+        if (!modeController.signal.aborted) updateModeContext(value);
+      },
+      selectExecutor: (executor) => {
+        modeController.signal.throwIfAborted();
+        setBoundContext((current) => ({
+          mode: modeId,
+          value: {
+            ...(current?.mode === modeId ? current.value : { key: modeId }),
+            executor: executor ?? undefined,
+          },
+        }));
+      },
+      setDefaultSelection: (defaultSelection) => {
+        modeController.signal.throwIfAborted();
+        setBoundContext((current) => ({
+          mode: modeId,
+          value: {
+            ...(current?.mode === modeId ? current.value : { key: modeId }),
+            defaultSelection: defaultSelection ?? undefined,
+          },
+        }));
+      },
+    }),
+    [
+      modeHandle,
+      modeController,
+      openModeConversation,
+      openModeSettings,
+      openModeFile,
+      updateModeContext,
+    ],
+  );
+  const publicProfiles = useMemo(
+    () =>
+      api.enabledProfiles.map(
+        ({ headers: _headers, baseUrl: _baseUrl, connection, ...profile }) => ({
+          ...profile,
+          baseUrl: "",
+          ...(connection
+            ? {
+                connection:
+                  connection.kind === "account"
+                    ? { kind: "account" as const, accountId: "" }
+                    : connection.kind === "agent"
+                      ? {
+                          kind: "agent" as const,
+                          adapterId: connection.adapterId,
+                          instanceId: "",
+                        }
+                      : connection,
+              }
+            : {}),
+        }),
+      ),
+    [api.enabledProfiles],
+  );
+  const modeProps = (
+    defaultLayout: React.ReactNode,
+    renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"],
+  ): PluginWorkspaceModeProps<React.ReactNode> => ({
+    api: workspaceApi,
+    snapshot: {
+      view:
+        settings !== null
+          ? "settings"
+          : activeWorkbench || builtinWorkbenchPage
+            ? "workbench"
+            : "conversation",
+      accountKey: workspaceAccount,
+      projectId,
+      sessionId: conversations.active?.id,
+      locale: i18n.language,
+      selection,
+      models: publicProfiles,
+      conversation: conversations.active
+        ? {
+            id: conversations.active.id,
+            projectId: conversations.active.projectId,
+            title: conversations.active.title,
+            updatedAt: conversations.active.updatedAt,
+            ...(conversations.active.workspaceBinding
+              ? { workspaceBinding: conversations.active.workspaceBinding }
+              : {}),
+          }
+        : undefined,
+      context: modeContext,
+      navigation:
+        navigation &&
+        (!navigation.route || navigation.route.modeId === modeId) &&
+        navigation.target.type !== "settings" &&
+        !navigation.signal?.aborted
+          ? {
+              id: navigation.key,
+              projectId: navigation.projectId ?? projectId,
+              sessionId: navigation.target.sessionId,
+              contextKey: navigation.route?.contextKey,
+            }
+          : undefined,
+    },
+    modeSwitcher: (
+      <WorkspaceModePicker
+        entries={modes.entries}
+        active={modes.active}
+        onSelect={onModeChange}
+        locale={i18n.language}
+      />
+    ),
+    accountFooter: (
+      <div className="app-sidebar-navigation-footer">
+        <AccountMenu
+          expanded
+          projectId={projectId}
+          sessionId={uiSessionId}
+          onSettings={setSettings}
+        />
+        <PublicTasks />
+        <AppUpdateEntry />
+      </div>
+    ),
+    defaultLayout,
+    renderNativeConversation,
+  });
+  const renderNativeConversation = (
+    presentation: NativeConversationPresentation<React.ReactNode> = {},
+  ) => (
+    <div className="content-slot">
+      <CommandPalette
+        projectIds={[...projectItems.map((item) => item.id), "independent"]}
+        projectLabels={Object.fromEntries(
+          projectItems.map((item) => [item.id, projectLabel(item, t)]),
+        )}
+        onConversation={onOpenConversation}
+        projectId={projectId}
+        sessionId={conversations.active?.id ?? ""}
+        workbenches={workbenches}
+        onWorkbench={(id) => {
+          setWorkbenchResource(undefined);
+          setWorkbench(id);
+          setSettings(null);
+        }}
+        commands={[
+          {
+            id: "builtin.new",
+            title: t("conversation.new"),
+            category: t("navigation.conversations"),
+            keywords: ["new", "chat", "新建"],
+            kind: "action",
+            run: () => {
+              setWorkbench("home");
+              setSettings(null);
+              newDraft();
+            },
+          },
+          {
+            id: "builtin.settings",
+            title: t("navigation.settings"),
+            category: t("navigation.settings"),
+            keywords: ["settings", "preferences", "设置"],
+            kind: "navigation",
+            run: () => setSettings("general"),
+          },
+          {
+            id: "builtin.plugins",
+            title: t("plugins.title"),
+            category: t("navigation.settings"),
+            keywords: ["plugins", "extensions", "插件"],
+            kind: "navigation",
+            run: () => {
+              setWorkbenchResource(undefined);
+              setWorkbench("plugins");
+              setSettings(null);
+            },
+          },
+          {
+            id: "builtin.connectors",
+            title: i18n.language.startsWith("zh") ? "连接器" : "Connectors",
+            category: t("navigation.conversations"),
+            keywords: ["connectors", "mcp", "连接器"],
+            kind: "navigation",
+            run: () => openWorkbenchNavigation("connectors"),
+          },
+          {
+            id: "builtin.home",
+            title: i18n.language.startsWith("zh")
+              ? "返回对话"
+              : "Go to conversations",
+            category: t("navigation.conversations"),
+            keywords: ["home", "conversation", "对话"],
+            kind: "navigation",
+            run: () => {
+              setWorkbench("home");
+              setSettings(null);
+            },
+          },
+          {
+            id: "builtin.sidebar",
+            title: i18n.language.startsWith("zh")
+              ? "切换侧边栏"
+              : "Toggle sidebar",
+            category: i18n.language.startsWith("zh") ? "视图" : "View",
+            keywords: ["sidebar", "toggle", "侧边栏"],
+            kind: "action",
+            run: () => setSidebarCollapsed((value) => !value),
+          },
+          ...projectItems.map((item) => ({
+            id: `builtin.project.${item.id}`,
+            title: i18n.language.startsWith("zh")
+              ? `打开项目：${projectLabel(item, t)}`
+              : `Open project: ${projectLabel(item, t)}`,
+            category: i18n.language.startsWith("zh") ? "项目" : "Projects",
+            keywords: [item.name, item.path, "project", "项目"],
+            kind: "navigation" as const,
+            run: () => {
+              onScopeChange(item.id);
+              setWorkbench("home");
+              setSettings(null);
+            },
+          })),
+        ]}
+      />
+      <div
+        className="workbench-home"
+        hidden={
+          (!!activeWorkbench &&
+            activeWorkbench.conversationView?.placement !== "workbench") ||
+          builtinWorkbenchPage ||
+          pageSettings ||
+          presentation.hidden
+        }
+      >
+        <PanelDock>
+          <div className="workbench-chat">
+            <StreamingChatWorkspace
+              conversationPending={
+                routingBusy ||
+                projectBusy ||
+                conversationNavigationPending ||
+                !!presentation.pending
+              }
+              presentation={{
+                ...presentation,
+                showSourceBadge: presentation.showSourceBadge ?? true,
+                executor: presentation.executor ?? modeContext?.executor,
+                defaultSelection:
+                  presentation.defaultSelection ??
+                  modeContext?.defaultSelection,
+                contextKey: customMode
+                  ? `mode:${modeId}:${modeContext?.key ?? ""}`
+                  : presentation.contextKey,
+              }}
+              projectName={
+                Object.fromEntries(
+                  projectItems.map((item) => [item.id, projectLabel(item, t)]),
+                )[conversations.active?.projectId ?? ""]
+              }
+              workbenchView={
+                activeWorkbench?.conversationView?.placement === "workbench"
+                  ? activeWorkbench
+                  : undefined
+              }
+              workbenchBusy={
+                !!activeWorkbench?.conversationView &&
+                conversations.items.some(
+                  (item) =>
+                    item.projectId === projectId &&
+                    runningSessions.has(item.id),
+                )
+              }
+              onOpenConversation={async (id) => {
+                if (
+                  !(await onOpenConversation({
+                    id: id as import("@anypal/contracts").SessionId,
+                  }))
+                )
+                  throw new Error("Couldn't open the conversation source");
+              }}
+              onOpenScheduledTask={(source) => {
+                void (async () => {
+                  const available = await window.pal.plugins.workbenches(
+                    source.projectId,
+                  );
+                  const descriptor = available.find(
+                    (item) =>
+                      item.id === source.workbenchId &&
+                      item.owner === source.owner,
+                  );
+                  if (!descriptor)
+                    throw new Error(t("conversation.scheduledUnavailable"));
+                  setWorkbenches((items) => [
+                    ...items.filter((item) => item.id !== descriptor.id),
+                    descriptor,
+                  ]);
+                  setWorkbenchResource(source.taskId);
+                  setWorkbench(descriptor.id);
+                  setSettings(null);
+                  setWorkbenchError("");
+                })().catch((cause) => setWorkbenchError(String(cause)));
+              }}
+              onRefresh={conversations.refresh}
+              onBranch={(id, content) =>
+                conversations.fork(id, content, selection)
+              }
+              onOpenBranchSource={async (origin) => {
+                if (
+                  !(await onOpenConversation(
+                    { id: origin.sessionId },
+                    undefined,
+                    origin.messageId,
+                    projectId,
+                  ))
+                )
+                  return;
+              }}
+              onNewConversation={
+                activeWorkbench?.conversationView?.placement === "workbench"
+                  ? conversations.newDraft
+                  : newDraft
+              }
+              projectId={projectId}
+              projectSelector={
+                presentation.showProjectSelector === false
+                  ? undefined
+                  : projectSelector
+              }
+              sourceTarget={sourceTarget}
+              attentionTarget={attentionTarget}
+              streamStore={streamStore}
+              conversation={
+                conversations.active?.projectId === projectId
+                  ? conversations.active
+                  : null
+              }
+              draftGeneration={conversations.draftGeneration}
+              selectionGeneration={conversations.selectionGeneration}
+              profiles={api.enabledProfiles}
+              selection={selection}
+              onSelection={setSelection}
+              onSend={(
+                content,
+                model,
+                attachments,
+                contextMode,
+                contextInput,
+                binding,
+                executionMode,
+                hidden,
+                workspace,
+              ) =>
+                conversations.send(
+                  content,
+                  model,
+                  attachments,
+                  contextMode,
+                  contextInput,
+                  binding,
+                  executionMode,
+                  hidden,
+                  workspace,
+                  presentation.executor,
+                )
+              }
+              onOpenSettings={() => setSettings("models")}
+            />
+          </div>
+        </PanelDock>
+      </div>
+      {pluginsPage && (
+        <main className="plugins-workbench" aria-label={t("plugins.title")}>
+          <PluginSettingsPage
+            key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
+            initialPluginId={workbenchResource}
+            projectId={projectId}
+            sessionId={conversations.active?.id}
+          />
+        </main>
+      )}
+      {connectorsPage && (
+        <ConnectorWorkbench projectId={projectId} sessionId={uiSessionId} />
+      )}
+      {settings !== null && (
+        <SettingsContainer
+          presentation={settingsPresentation}
+          onClose={() => setSettings(null)}
+        >
+          <SettingsPage
+            initialPage={settingsPage}
+            projectId={projectId}
+            section={settings}
+            sessionId={conversations.active?.id}
+            onSectionChange={(section) => {
+              setSettingsPage("");
+              setSettings(section);
+            }}
+            onBack={() => setSettings(null)}
+            profiles={api.profiles}
+            onProfilesChanged={api.refresh}
+          />
+        </SettingsContainer>
+      )}
+      {activeWorkbench &&
+        activeWorkbench.conversationView?.placement !== "workbench" &&
+        !pageSettings && (
+          <PluginWorkbench
+            key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`}
+            descriptor={activeWorkbench}
+            projectId={activeWorkbench.scopeProjectId}
+            resource={workbenchResource}
+          />
+        )}
+      {workbenchError && (
+        <p className="run-error" role="alert">
+          {workbenchError}
+        </p>
+      )}
+
+      {(api.error || conversations.error) && (
+        <p role="alert" className="app-error">
+          {api.error || conversations.error}
+          {!api.error && conversations.error && (
+            <Button
+              onClick={() => {
+                if (
+                  conversationNavigationPending &&
+                  navigation?.target.type === "conversation"
+                )
+                  void conversations.select(
+                    navigation.target
+                      .sessionId as import("@anypal/contracts").SessionId,
+                  );
+                else void conversations.retryRefresh();
+              }}
+            >
+              {t("conversation.retryRefresh")}
+            </Button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+  const defaultLayout = (
     <div
-      ref={shellRef}
       className={`application-layout${mergedNavigation && sidebarVisible ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
     >
       {showActivityBar && (
@@ -753,6 +1701,14 @@ function ProjectApp({
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
+            modeControl={
+              <WorkspaceModePicker
+                entries={modes.entries}
+                active={modes.active}
+                onSelect={onModeChange}
+                locale={i18n.language}
+              />
+            }
             projectId={projectId}
             sessionId={conversations.active?.id ?? ""}
             showNotifications={sidebarVisible}
@@ -886,9 +1842,8 @@ function ProjectApp({
               setSourceTarget(undefined);
               setAttentionTarget(undefined);
               const item = conversations.items.find((item) => item.id === id);
-              if (item && item.projectId !== projectId)
-                onOpenConversation(item);
-              else void conversations.select(id);
+              if (item) void onOpenConversation(item);
+              else void onOpenConversation({ id });
               setWorkbench("home");
               setSettings(null);
             }}
@@ -971,331 +1926,45 @@ function ProjectApp({
               : ""
           }
         />
-        <div className="content-slot">
-          <PluginUiProvider
-            projectId={projectId}
-            sessionId={uiSessionId}
-            openConversation={async (id, messageId) => {
-              const source = await conversationApi
-                .get(id as import("@anypal/contracts").SessionId)
-                .catch(() => null);
-              if (!source || source.projectId !== projectId || source.deletedAt)
-                return false;
-              if (source.delegationSource) {
-                window.dispatchEvent(
-                  new CustomEvent("pal.open-child", {
-                    detail: { sessionId: source.id },
-                  }),
-                );
-                return true;
-              }
-              if (
-                messageId &&
-                !source.messages.some((message) => message.id === messageId)
-              )
-                return false;
-              await conversations.select(source.id);
-              setSourceTarget(
-                messageId
-                  ? { sessionId: id, messageId, key: Date.now() }
-                  : undefined,
-              );
-              setSettings(null);
-              setWorkbench("home");
-              return true;
-            }}
-          >
-            <PanelProvider
-              ensureSession={conversations.ensureSession}
-              shellWidth={shellWidth}
-              sidebarVisible={sidebarVisible}
-            >
-              <CommandPalette
-                projectIds={[
-                  ...projectItems.map((item) => item.id),
-                  "independent",
-                ]}
-                projectLabels={Object.fromEntries(
-                  projectItems.map((item) => [item.id, projectLabel(item, t)]),
-                )}
-                onConversation={onOpenConversation}
-                projectId={projectId}
-                sessionId={conversations.active?.id ?? ""}
-                workbenches={workbenches}
-                onWorkbench={(id) => {
-                  setWorkbenchResource(undefined);
-                  setWorkbench(id);
-                  setSettings(null);
-                }}
-                commands={[
-                  {
-                    id: "builtin.new",
-                    title: t("conversation.new"),
-                    category: t("navigation.conversations"),
-                    keywords: ["new", "chat", "新建"],
-                    kind: "action",
-                    run: () => {
-                      setWorkbench("home");
-                      setSettings(null);
-                      newDraft();
-                    },
-                  },
-                  {
-                    id: "builtin.settings",
-                    title: t("navigation.settings"),
-                    category: t("navigation.settings"),
-                    keywords: ["settings", "preferences", "设置"],
-                    kind: "navigation",
-                    run: () => setSettings("general"),
-                  },
-                  {
-                    id: "builtin.plugins",
-                    title: t("plugins.title"),
-                    category: t("navigation.settings"),
-                    keywords: ["plugins", "extensions", "插件"],
-                    kind: "navigation",
-                    run: () => {
-                      setWorkbenchResource(undefined);
-                      setWorkbench("plugins");
-                      setSettings(null);
-                    },
-                  },
-                  {
-                    id: "builtin.connectors",
-                    title: i18n.language.startsWith("zh")
-                      ? "连接器"
-                      : "Connectors",
-                    category: t("navigation.conversations"),
-                    keywords: ["connectors", "mcp", "连接器"],
-                    kind: "navigation",
-                    run: () => openWorkbenchNavigation("connectors"),
-                  },
-                  {
-                    id: "builtin.home",
-                    title: i18n.language.startsWith("zh")
-                      ? "返回对话"
-                      : "Go to conversations",
-                    category: t("navigation.conversations"),
-                    keywords: ["home", "conversation", "对话"],
-                    kind: "navigation",
-                    run: () => {
-                      setWorkbench("home");
-                      setSettings(null);
-                    },
-                  },
-                  {
-                    id: "builtin.sidebar",
-                    title: i18n.language.startsWith("zh")
-                      ? "切换侧边栏"
-                      : "Toggle sidebar",
-                    category: i18n.language.startsWith("zh") ? "视图" : "View",
-                    keywords: ["sidebar", "toggle", "侧边栏"],
-                    kind: "action",
-                    run: () => setSidebarCollapsed((value) => !value),
-                  },
-                  ...projectItems.map((item) => ({
-                    id: `builtin.project.${item.id}`,
-                    title: i18n.language.startsWith("zh")
-                      ? `打开项目：${projectLabel(item, t)}`
-                      : `Open project: ${projectLabel(item, t)}`,
-                    category: i18n.language.startsWith("zh")
-                      ? "项目"
-                      : "Projects",
-                    keywords: [item.name, item.path, "project", "项目"],
-                    kind: "navigation" as const,
-                    run: () => {
-                      onScopeChange(item.id);
-                      setWorkbench("home");
-                      setSettings(null);
-                    },
-                  })),
-                ]}
-              />
-              <div
-                className="workbench-home"
-                hidden={
-                  (!!activeWorkbench &&
-                    activeWorkbench.conversationView?.placement !==
-                      "workbench") ||
-                  builtinWorkbenchPage ||
-                  pageSettings
-                }
-              >
-                <PanelDock>
-                  <div className="workbench-chat">
-                    <StreamingChatWorkspace
-                      projectName={
-                        Object.fromEntries(
-                          projectItems.map((item) => [
-                            item.id,
-                            projectLabel(item, t),
-                          ]),
-                        )[conversations.active?.projectId ?? ""]
-                      }
-                      workbenchView={
-                        activeWorkbench?.conversationView?.placement ===
-                        "workbench"
-                          ? activeWorkbench
-                          : undefined
-                      }
-                      workbenchBusy={
-                        !!activeWorkbench?.conversationView &&
-                        conversations.items.some(
-                          (item) =>
-                            item.projectId === projectId &&
-                            runningSessions.has(item.id),
-                        )
-                      }
-                      onOpenConversation={async (id) => {
-                        await conversations.select(id);
-                      }}
-                      onOpenScheduledTask={(source) => {
-                        void (async () => {
-                          const available =
-                            await window.pal.plugins.workbenches(
-                              source.projectId,
-                            );
-                          const descriptor = available.find(
-                            (item) =>
-                              item.id === source.workbenchId &&
-                              item.owner === source.owner,
-                          );
-                          if (!descriptor)
-                            throw new Error(
-                              t("conversation.scheduledUnavailable"),
-                            );
-                          setWorkbenches((items) => [
-                            ...items.filter(
-                              (item) => item.id !== descriptor.id,
-                            ),
-                            descriptor,
-                          ]);
-                          setWorkbenchResource(source.taskId);
-                          setWorkbench(descriptor.id);
-                          setSettings(null);
-                          setWorkbenchError("");
-                        })().catch((cause) => setWorkbenchError(String(cause)));
-                      }}
-                      onRefresh={conversations.refresh}
-                      onBranch={(id, content) =>
-                        conversations.fork(id, content, selection)
-                      }
-                      onOpenBranchSource={async (origin) => {
-                        const source = await conversationApi.get(
-                          origin.sessionId,
-                        );
-                        if (
-                          !source ||
-                          source.projectId !== projectId ||
-                          !source.messages.some(
-                            (message) => message.id === origin.messageId,
-                          )
-                        )
-                          throw new Error(
-                            t("conversation.branchSourceUnavailable"),
-                          );
-                        await conversations.select(source.id);
-                        setSourceTarget({
-                          sessionId: source.id,
-                          messageId: origin.messageId,
-                          key: Date.now(),
-                        });
-                      }}
-                      onNewConversation={
-                        activeWorkbench?.conversationView?.placement ===
-                        "workbench"
-                          ? conversations.newDraft
-                          : newDraft
-                      }
-                      projectId={projectId}
-                      projectSelector={projectSelector}
-                      sourceTarget={sourceTarget}
-                      attentionTarget={attentionTarget}
-                      streamStore={streamStore}
-                      conversation={
-                        conversations.active?.projectId === projectId
-                          ? conversations.active
-                          : null
-                      }
-                      draftGeneration={conversations.draftGeneration}
-                      selectionGeneration={conversations.selectionGeneration}
-                      profiles={api.enabledProfiles}
-                      selection={selection}
-                      onSelection={setSelection}
-                      onSend={conversations.send}
-                      onOpenSettings={() => setSettings("models")}
-                    />
-                  </div>
-                </PanelDock>
-              </div>
-              {pluginsPage && (
-                <main
-                  className="plugins-workbench"
-                  aria-label={t("plugins.title")}
-                >
-                  <PluginSettingsPage
-                    key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
-                    initialPluginId={workbenchResource}
-                    projectId={projectId}
-                    sessionId={conversations.active?.id}
-                  />
-                </main>
-              )}
-              {connectorsPage && (
-                <ConnectorWorkbench
-                  projectId={projectId}
-                  sessionId={uiSessionId}
-                />
-              )}
-              {settings !== null && (
-                <SettingsContainer
-                  presentation={settingsPresentation}
-                  onClose={() => setSettings(null)}
-                >
-                  <SettingsPage
-                    initialPage={settingsPage}
-                    projectId={projectId}
-                    section={settings}
-                    sessionId={conversations.active?.id}
-                    onSectionChange={(section) => {
-                      setSettingsPage("");
-                      setSettings(section);
-                    }}
-                    onBack={() => setSettings(null)}
-                    profiles={api.profiles}
-                    onProfilesChanged={api.refresh}
-                  />
-                </SettingsContainer>
-              )}
-              {activeWorkbench &&
-                activeWorkbench.conversationView?.placement !== "workbench" &&
-                !pageSettings && (
-                  <PluginWorkbench
-                    key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`}
-                    descriptor={activeWorkbench}
-                    projectId={activeWorkbench.scopeProjectId}
-                    resource={workbenchResource}
-                  />
-                )}
-              {workbenchError && (
-                <p className="run-error" role="alert">
-                  {workbenchError}
-                </p>
-              )}
-            </PanelProvider>
-          </PluginUiProvider>
-          {(api.error || conversations.error) && (
-            <p role="alert" className="app-error">
-              {api.error || conversations.error}
-              {!api.error && conversations.error && (
-                <Button onClick={() => void conversations.retryRefresh()}>
-                  {t("conversation.retryRefresh")}
-                </Button>
-              )}
-            </p>
-          )}
-        </div>
+        {renderNativeConversation()}
       </ChatApp>
     </div>
+  );
+  return (
+    <PluginUiProvider
+      projectId={projectId}
+      sessionId={uiSessionId}
+      openConversation={async (id, messageId) => {
+        return onOpenConversation(
+          { id: id as import("@anypal/contracts").SessionId },
+          undefined,
+          messageId,
+          projectId,
+          true,
+        );
+      }}
+    >
+      <PanelProvider
+        ensureSession={conversations.ensureSession}
+        shellWidth={shellWidth}
+        sidebarVisible={sidebarVisible}
+      >
+        {navigation &&
+          navigation.target.type !== "settings" &&
+          conversations.active?.id === navigation.target.sessionId &&
+          !navigation.signal?.aborted && (
+            <ConversationSourceSurface
+              request={navigation.key}
+              surface={navigation.route?.surface}
+            />
+          )}
+        <div ref={shellRef} className="workspace-mode-viewport">
+          <WorkspaceModeRenderer
+            entry={modes.active}
+            props={modeProps(defaultLayout, renderNativeConversation)}
+          />
+        </div>
+      </PanelProvider>
+    </PluginUiProvider>
   );
 }

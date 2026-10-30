@@ -11,12 +11,31 @@ import {
   readdir,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, relative, sep } from "node:path";
 import { cachedDevelopmentBuild } from "./shared-plugin-cache.mjs";
 import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
 } from "./dev-user-directory.mjs";
+
+/** Exclude development roots while preserving nested runtime assets with the same names. */
+export async function copyDevelopmentPlugin(source, target) {
+  const excluded = new Set([
+    ".git",
+    "node_modules",
+    "src",
+    "tests",
+    "vendor",
+    "tools",
+  ]);
+  await cp(source, target, {
+    recursive: true,
+    filter: (path) => {
+      const inside = relative(source, path);
+      return !inside || !excluded.has(inside.split(sep)[0]);
+    },
+  });
+}
 
 export function resolvePlugin(plugin, host) {
   const directory = existsSync(join(resolve(plugin), "package.json"))
@@ -316,15 +335,22 @@ export async function startPluginDev(
   );
   const internal = join(host, "plugins");
   const names = await corePluginDirectories(
-    join(app, "config/default.yml"), internal,
+    join(app, "config/default.yml"),
+    internal,
     (await bundledSkillCatalog()).map((skill) => skill.id),
   );
-  if (defaultsOnly) selected = selected.filter((item) => names.includes(basename(item.directory)));
+  if (defaultsOnly)
+    selected = selected.filter((item) =>
+      names.includes(basename(item.directory)),
+    );
   const replacing = new Set(selected.map((item) => item.id));
   for (const name of names) {
     const directory = join(internal, name);
-    const metadata = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
-    if (!replacing.has(metadata.pal.id)) selected.push({ directory, id: metadata.pal.id });
+    const metadata = JSON.parse(
+      await readFile(join(directory, "package.json"), "utf8"),
+    );
+    if (!replacing.has(metadata.pal.id))
+      selected.push({ directory, id: metadata.pal.id });
   }
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
@@ -337,14 +363,6 @@ export async function startPluginDev(
   });
   const plugins = join(session, "plugins");
   await mkdir(plugins);
-  const copy = (source, target) =>
-    cp(source, target, {
-      recursive: true,
-      filter: (path) =>
-        ![".git", "node_modules", "src", "tests", "vendor", "tools"].includes(
-          basename(path),
-        ),
-    });
   const configFile = join(session, "default.yml");
   await writeFile(configFile, stringify(config));
   const targets = selected.map((item) => ({
@@ -366,17 +384,21 @@ export async function startPluginDev(
       });
       console.log(`[plugins:cache] ${item.id}: ${result}`);
     });
-    await runPluginTasks(targets, async (item) => {
-      // Targets belong to this newly created development session.
-      if (dirname(resolve(item.target)) !== resolve(plugins))
-        throw new Error("Invalid development target");
-      await copy(item.directory, item.target);
-      await linkDevelopmentDependencies(
-        item.directory,
-        host,
-        join(item.target, "node_modules"),
-      );
-    }, concurrency);
+    await runPluginTasks(
+      targets,
+      async (item) => {
+        // Targets belong to this newly created development session.
+        if (dirname(resolve(item.target)) !== resolve(plugins))
+          throw new Error("Invalid development target");
+        await copyDevelopmentPlugin(item.directory, item.target);
+        await linkDevelopmentDependencies(
+          item.directory,
+          host,
+          join(item.target, "node_modules"),
+        );
+      },
+      concurrency,
+    );
     console.log(
       `[plugins:ready] total preparation ${((performance.now() - startupStarted) / 1000).toFixed(1)}s (${selected.length} plugins, concurrency ${concurrency})`,
     );
@@ -384,16 +406,22 @@ export async function startPluginDev(
       `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
     );
     if (prepareOnly) return { plugins, dataDir };
-    console.log("[plugins] Source watching disabled; restart npm run dev to apply plugin changes.");
-    await run(app, [
-      "--ignore-scripts",
-      "run",
-      "dev",
-      "--",
-      "--plugins-dir",
-      plugins,
-      ...args,
-    ], env);
+    console.log(
+      "[plugins] Source watching disabled; restart npm run dev to apply plugin changes.",
+    );
+    await run(
+      app,
+      [
+        "--ignore-scripts",
+        "run",
+        "dev",
+        "--",
+        "--plugins-dir",
+        plugins,
+        ...args,
+      ],
+      env,
+    );
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", interrupt);

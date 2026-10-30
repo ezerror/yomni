@@ -6,6 +6,8 @@
 **/release/
 /plugins/*/vendor/
 .tmp/
+/plugins/assistants/runtime/python/
+**/__pycache__/
 *.log
 /.codegraph/
 /.codex/
@@ -42,3 +44,6 @@
 !plugins/knowledge/LICENSE
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
+!plugins/assistants/LICENSE
+!plugins/assistants/runtime/vendor/LICENSE
+!plugins/assistants/runtime/THIRD_PARTY_NOTICES

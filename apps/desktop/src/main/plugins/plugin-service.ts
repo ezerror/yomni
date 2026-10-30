@@ -218,14 +218,12 @@ export class PluginService {
   // Startup replays prepared packages before the first runtime activation.
   private activationReady = false;
   scheduling:
-    | import("../services/scheduled-run-host").ScheduledRunHostApi
-    | undefined;
+    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
-    | import("../services/delegation-service").DelegationService
-    | undefined;
+    import("../services/delegation-service").DelegationService | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -939,10 +937,11 @@ export class PluginService {
     input: import("@anypal/contracts").PluginSlotRequest,
     context: import("@anypal/contracts").ToolContext,
     request: import("@anypal/contracts").PluginUiRequest,
+    policy: { readonly readOnly?: boolean } = {},
   ) {
     return this.toolRegistry.withContext(context, () =>
       this.runtime.slotInstances.call(
-        { key: sourceKey, owner, context, request },
+        { key: sourceKey, owner, context, request, ...policy },
         input,
         (contributor, module) =>
           this.hostRenderer(contributor, context.projectId ?? "", module),
@@ -1274,18 +1273,36 @@ export class PluginService {
                   const background = new PluginBackgroundModels(
                     options.models!,
                   );
+                  const lifetime = entry.controller!.signal;
+                  const scoped = async <T>(
+                    call: () => Promise<T>,
+                  ): Promise<T> => {
+                    lifetime.throwIfAborted();
+                    const result = await call();
+                    lifetime.throwIfAborted();
+                    return result;
+                  };
                   return {
                     models: {
-                      list: () => background.list(),
-                      lease: (modelId: string) =>
-                        background.lease(modelId, entry.controller!.signal),
-                      listEmbeddings: () => background.listEmbeddings(),
-                      embed: (modelId: string, texts: readonly string[]) =>
-                        background.embed(
-                          modelId,
-                          texts,
-                          entry.controller!.signal,
+                      list: () => scoped(() => background.list()),
+                      listTextModels: () =>
+                        scoped(() => background.listTextModels()),
+                      complete: (
+                        request: import("@anypal/contracts").PluginTextCompletionRequest,
+                        signal?: AbortSignal,
+                      ) =>
+                        background.complete(
+                          request,
+                          signal
+                            ? AbortSignal.any([lifetime, signal])
+                            : lifetime,
                         ),
+                      lease: (modelId: string) =>
+                        background.lease(modelId, lifetime),
+                      listEmbeddings: () =>
+                        scoped(() => background.listEmbeddings()),
+                      embed: (modelId: string, texts: readonly string[]) =>
+                        background.embed(modelId, texts, lifetime),
                     },
                   };
                 },

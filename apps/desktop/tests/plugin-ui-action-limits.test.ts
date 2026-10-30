@@ -255,17 +255,32 @@ test("dense data views use immutable opt-in budgets without widening default con
       context.signal,
     ),
   ).toThrow();
+  const {
+    hostRenderer: _renderer,
+    workbench: _workbench,
+    ...ordinary
+  } = contribution;
+  const inline = {
+    ...ordinary,
+    slot: "pal.conversation.before-composer" as const,
+  };
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example.graph",
+      inline,
+      context.signal,
+    ),
+  ).not.toThrow();
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
       {
-        ...contribution,
-        slot: "pal.conversation.header",
+        ...inline,
         viewLimits: { maxChars: 5000000, maxValues: 30000 },
       },
       context.signal,
     ),
-  ).toThrow("frontend panel");
+  ).toThrow("Extended view limits require a frontend panel or a host renderer");
 });
 
 test("declarative configuration panels explicitly admit long form submissions", async () => {
@@ -339,14 +354,13 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
     new UiRegistry(() => true).register(
       "example.editor",
       {
-        id: "example.editor.header",
-        slot: "pal.conversation.header",
-        frontend: "header",
+        id: "example.editor.inline",
+        slot: "pal.conversation.before-composer",
         requiredPermissions: [],
         actionLimits: { maxValueChars: 5000 },
-        render: async () => ({ title: "Header", children: [] }),
+        render: async () => ({ title: "Inline", children: [] }),
       },
       context.signal,
     ),
-  ).toThrow("require a panel");
+  ).toThrow("Extended action limits require a panel or a host renderer");
 });

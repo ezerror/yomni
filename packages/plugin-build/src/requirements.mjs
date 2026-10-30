@@ -53,9 +53,42 @@ export function inferHostRequirements(directory, manifest) {
               ts.isInterfaceDeclaration(parent.parent.parent)
             )
               owner = `${parent.parent.parent.name.text}.${parent.parent.name.getText()}`;
-            if (owner === "PluginBackgroundModelsApi" && ["listEmbeddings", "embed"].includes(name))
+            if (
+              owner === "PluginBackgroundModelsApi" &&
+              ["listEmbeddings", "embed"].includes(name)
+            )
               requirements["pal.context.models.embeddings"] = 1;
-            if (owner === "PluginHostWorkbenchProps" || owner === "PluginHostWorkbenchApi") {
+            if (
+              owner === "PluginBackgroundModelsApi" &&
+              ["listTextModels", "complete"].includes(name)
+            )
+              requirements["pal.context.models.text"] = 1;
+            if (
+              (owner === "WorkspaceModeSnapshot" && name === "navigation") ||
+              [
+                "WorkspaceModeNavigation",
+                "WorkspaceModeConversationRouting",
+                "WorkspaceConversationResolutionInput",
+                "WorkspaceConversationResolutionMatch",
+              ].includes(owner)
+            ) {
+              requirements["pal.ui.workspace-mode.conversation-routing"] = 1;
+              requirements["pal.ui.workspace-mode"] = 1;
+              continue;
+            }
+            if (
+              owner === "PluginWorkspaceModeProps" ||
+              owner === "PluginWorkspaceModeProps.api" ||
+              owner === "NativeConversationPresentation" ||
+              owner === "WorkspaceModeSnapshot"
+            ) {
+              requirements["pal.ui.workspace-mode"] = 1;
+              continue;
+            }
+            if (
+              owner === "PluginHostWorkbenchProps" ||
+              owner === "PluginHostWorkbenchApi"
+            ) {
               requirements["pal.ui.workbench.hostRenderer"] = 1;
               continue;
             }

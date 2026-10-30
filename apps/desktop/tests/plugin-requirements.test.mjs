@@ -19,15 +19,41 @@ import {
 } from "@anypal/contracts";
 const exec = promisify(execFile);
 it("infers the host workbench contract from published props without inventing member capabilities", async () => {
-  const root=await mkdtemp(join(tmpdir(),"pal-workbench-requirements-"));
+  const root = await mkdtemp(join(tmpdir(), "pal-workbench-requirements-"));
   try {
-    await mkdir(join(root,"ui"));
-    await writeFile(join(root,"tsconfig.json"),JSON.stringify({compilerOptions:{strict:true,module:"ESNext",moduleResolution:"Bundler",paths:{"@anypal/contracts":[resolve("../../packages/contracts/src/index.ts")]}}}));
-    await writeFile(join(root,"ui/workbench.ts"),'import type { PluginHostWorkbenchProps } from "@anypal/contracts"; export function render(props: PluginHostWorkbenchProps) { void props.api.ready(); return props.snapshot; }');
-    const result=inferHostRequirements(root,{apiVersion:1,id:"example.board",name:"Board",version:"1.0.0",main:"dist/index.cjs",permissions:[]});
+    await mkdir(join(root, "ui"));
+    await writeFile(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          paths: {
+            "@anypal/contracts": [
+              resolve("../../packages/contracts/src/index.ts"),
+            ],
+          },
+        },
+      }),
+    );
+    await writeFile(
+      join(root, "ui/workbench.ts"),
+      'import type { PluginHostWorkbenchProps } from "@anypal/contracts"; export function render(props: PluginHostWorkbenchProps) { void props.api.ready(); return props.snapshot; }',
+    );
+    const result = inferHostRequirements(root, {
+      apiVersion: 1,
+      id: "example.board",
+      name: "Board",
+      version: "1.0.0",
+      main: "dist/index.cjs",
+      permissions: [],
+    });
     expect(result["pal.ui.workbench.hostRenderer"]).toBe(1);
     expect(result).not.toHaveProperty("pal.ui.workbench.hostRenderer.api");
-  } finally { await rm(root,{recursive:true,force:true}); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 it("infers declared file and interaction capabilities without a legacy permissions array", () => {
   const manifest = {
@@ -56,12 +82,28 @@ it("infers declared file and interaction capabilities without a legacy permissio
 });
 it("gates shared slots, history writes and same-origin service routes", () => {
   const manifest = {
-    apiVersion: 1, id: "example.routes", name: "Routes", version: "1.0.0", main: "dist/index.cjs",
-    extensions: ["pal.conversation.composer.dock", "pal.sidebar.footer.action", "pal.settings.general.item"],
+    apiVersion: 1,
+    id: "example.routes",
+    name: "Routes",
+    version: "1.0.0",
+    main: "dist/index.cjs",
+    extensions: [
+      "pal.conversation.composer.dock",
+      "pal.sidebar.footer.action",
+      "pal.settings.general.item",
+    ],
     permissions: ["pal.history.write"],
     frontends: { main: { root: "dist/ui", entry: "index.html" } },
     consumes: { state: { contract: "example.state", apiVersion: 1 } },
-    httpRoutes: [{ frontend: "main", path: "state", method: "GET", service: "state", operation: "get" }],
+    httpRoutes: [
+      {
+        frontend: "main",
+        path: "state",
+        method: "GET",
+        service: "state",
+        operation: "get",
+      },
+    ],
   };
   expect(requiredHostCapabilities(manifest)).toMatchObject({
     "pal.extension.conversation.composer.dock": 1,
@@ -72,7 +114,9 @@ it("gates shared slots, history writes and same-origin service routes", () => {
     "pal.frontend.httpRoutes": 1,
   });
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
-  expect(samePluginApproval(manifest, { ...manifest, httpRoutes: [] })).toBe(false);
+  expect(samePluginApproval(manifest, { ...manifest, httpRoutes: [] })).toBe(
+    false,
+  );
 });
 it("requires the interactive media overlay revision for plugins that use it", () => {
   const manifest = {
@@ -84,9 +128,15 @@ it("requires the interactive media overlay revision for plugins that use it", ()
     extensions: ["pal.window.overlay"],
     requiresHost: { "pal.extension.window.overlay": 2 },
   };
-  expect(requiredHostCapabilities(manifest)["pal.extension.window.overlay"]).toBe(2);
-  expect(hostCompatibilityIssues(manifest, { "pal.plugin.api": 1, "pal.extension.window.overlay": 1 }))
-    .toContain("Unsupported host capability: pal.extension.window.overlay@2");
+  expect(
+    requiredHostCapabilities(manifest)["pal.extension.window.overlay"],
+  ).toBe(2);
+  expect(
+    hostCompatibilityIssues(manifest, {
+      "pal.plugin.api": 1,
+      "pal.extension.window.overlay": 1,
+    }),
+  ).toContain("Unsupported host capability: pal.extension.window.overlay@2");
 });
 it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-requirements-"));
@@ -109,7 +159,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); }`,
+      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -122,6 +172,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     });
     expect(result).toMatchObject({
       "pal.context.models.embeddings": 1,
+      "pal.context.models.text": 1,
       "pal.extension.ui.panel": 1,
       "pal.context.public": 1,
       "pal.toast.show": 1,

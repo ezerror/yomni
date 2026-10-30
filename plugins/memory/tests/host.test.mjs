@@ -10,7 +10,9 @@ import { defaultConfig } from "../src/types.ts";
 test("built plugin integrates with a simulated PAL host and keeps model credentials out of UI snapshots", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pal-memory-host-"));
   const signal = new AbortController();
+  let requests = 0;
   const server = createServer((req, res) => {
+    requests++;
     res.setHeader("Content-Type", "application/json");
     if (req.url.includes("/recall"))
       res.end(
@@ -87,6 +89,19 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
     { ...request, caller: "test.consumer", depth: 0 },
   );
   assert.equal(service.status, "ok");
+  const beforeMissingProject = requests;
+  const missingProject = { ...request, projectId: undefined };
+  assert.deepEqual(
+    await contributions.contextProviders[0].provide(missingProject),
+    [],
+  );
+  const unavailableSearch = contributions.tools[0].execute(
+    { query: "历史" },
+    missingProject,
+  );
+  assert.equal(typeof unavailableSearch.then, "function");
+  assert.equal((await unavailableSearch).status, "unavailable");
+  assert.equal(requests, beforeMissingProject);
   const view = await contributions.ui[0].render(
     { id: "pal.memory.panel", sessionId: request.sessionId },
     { ...request, projectId: "one" },

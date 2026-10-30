@@ -57,6 +57,47 @@ async function fixture(t) {
     signal: new AbortController().signal,
   };
 }
+test("configuration gates recording and automatic recall", async (t) => {
+  const f = await fixture(t);
+  let recalls = 0;
+  f.engine.recall = async () => {
+    recalls++;
+    return [];
+  };
+  f.store.config.configured = false;
+  await f.memory.observe(event());
+  f.store.config.configured = true;
+  f.store.config.automatic = false;
+  await f.memory.observe(event());
+  await f.memory.tick(f.signal);
+  assert.equal(Object.keys(f.store.sources).length, 0);
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(
+    await f.memory.context({
+      projectId: "project-a",
+      query: "主题偏好",
+      maxChars: 1000,
+      signal: f.signal,
+    }),
+    [],
+  );
+  assert.equal(recalls, 0);
+});
+
+test("disabling automatic recording pauses queued extraction and still permits deletion", async (t) => {
+  const f = await fixture(t);
+  await f.memory.observe(event());
+  const source = Object.values(f.store.sources)[0];
+  f.store.config.automatic = false;
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "pending");
+  assert.equal(f.calls.length, 0);
+  await f.memory.forgetSession(source.project, source.session);
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "deleted");
+  assert.deepEqual(f.calls, ["delete"]);
+});
+
 test("duplicate and concurrent observations persist once; never extract assistant guesses", async (t) => {
   const f = await fixture(t);
   await Promise.all(Array.from({ length: 8 }, () => f.memory.observe(event())));
@@ -176,14 +217,10 @@ test("project scope, cross-session recall, character budget and cancellation", a
     [],
   );
 });
-test("failed runs, disabled recording and truncated sources", async (t) => {
+test("failed runs are skipped and truncated source provenance is retained", async (t) => {
   const f = await fixture(t);
   await f.memory.observe({ ...event(), outcome: "failed" });
   assert.equal(Object.keys(f.store.sources).length, 0);
-  f.store.config.automatic = false;
-  await f.memory.observe(event());
-  assert.equal(Object.keys(f.store.sources).length, 0);
-  f.store.config.automatic = true;
   await f.memory.observe({ ...event(), truncated: true });
   assert.equal(Object.values(f.store.sources)[0].truncated, true);
 });

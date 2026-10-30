@@ -6,53 +6,18 @@ import { registerFileNavigation } from "../src/main/plugins/navigation/file-navi
 import { registerClipboardCommands } from "../src/main/plugins/clipboard/clipboard-command-service";
 import { expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import {
-  mkdtemp,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-} from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/agent-host";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
-import { schedulingExtension } from "../src/main/plugins/scheduling-extension";
+import { bundledPluginHost } from "./fixtures/bundled-plugin-host";
 
 it("ships only PAL declarations and activates every declared default", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-bundled-declarations-"));
   const tools = new ToolRegistry();
-  const runtime = new AgentPluginRuntime(
-    tools,
-    () => true,
-    async (id) => {
-      const directory = join(root, "storage", id);
-      await mkdir(directory, { recursive: true });
-      return directory;
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [
-      schedulingExtension(
-        () => true,
-        () => new AbortController().signal,
-        () => ({
-          capture: async () => {
-            throw new Error("No live test run");
-          },
-          start: async () => {
-            throw new Error("No live test run");
-          },
-          inspect: async () => ({ busy: false, outcome: "unknown" as const }),
-        }),
-      ),
-    ],
-  );
+  const { runtime, providerIds } = await bundledPluginHost(root, tools);
   registerFileNavigation(runtime);
   registerClipboardCommands(runtime, () => {});
   for (const [owner, definitions] of [
@@ -144,14 +109,19 @@ it("ships only PAL declarations and activates every declared default", async () 
       runtime.add({ ...source, load });
     }
     // The file panel declares a callable command from the terminal provider.
-    await runtime.reconcile(new Set(["pal.terminal"]));
-    await runtime.reconcile(new Set(shipped.map((plugin) => plugin.id)));
+    await runtime.reconcile(new Set([...providerIds, "pal.terminal"]));
+    await runtime.reconcile(
+      new Set([...providerIds, ...shipped.map((plugin) => plugin.id)]),
+    );
     expect(
-      runtime.list().map((plugin) => ({
-        id: plugin.manifest.id,
-        state: plugin.state,
-        error: plugin.error,
-      })),
+      runtime
+        .list()
+        .filter((plugin) => wanted.has(plugin.manifest.id))
+        .map((plugin) => ({
+          id: plugin.manifest.id,
+          state: plugin.state,
+          error: plugin.error,
+        })),
     ).toEqual(
       shipped.map((plugin) => ({
         id: plugin.id,
@@ -159,6 +129,11 @@ it("ships only PAL declarations and activates every declared default", async () 
         error: undefined,
       })),
     );
+    for (const id of providerIds)
+      expect(
+        runtime.list().find((plugin) => plugin.manifest.id === id)?.state,
+        id,
+      ).toBe("active");
     for (const id of excluded) {
       expect(loads.has(id)).toBe(false);
       expect(runtime.available(id, "p")).toBe(false);
@@ -187,13 +162,20 @@ it("ships only PAL declarations and activates every declared default", async () 
             section.when.anyToolAvailable.some((id: string) =>
               tools.enabled(id, promptRequest),
             ));
-        expect(
-          sections.some(
-            (item) =>
-              item.owner === plugin.manifest.id && item.id === section.id,
-          ),
-          plugin.manifest.id,
-        ).toBe(expected);
+        const collected = sections.find(
+          (item) => item.owner === plugin.manifest.id && item.id === section.id,
+        );
+        // Dynamic providers may have no material for this conversation. Static
+        // guidance must appear whenever its declared tool condition is met.
+        if (section.mode === "static" || !expected)
+          expect(!!collected, plugin.manifest.id).toBe(expected);
+        if (collected) {
+          expect(expected, plugin.manifest.id).toBe(true);
+          expect(
+            collected.text.trim().length,
+            plugin.manifest.id,
+          ).toBeGreaterThan(0);
+        }
       }
     }
     expect(tools.entries().length).toBeGreaterThan(0);

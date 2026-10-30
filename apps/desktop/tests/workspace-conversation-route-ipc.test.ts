@@ -1,0 +1,214 @@
+import { EventEmitter } from "node:events";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
+import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
+import { ToolRegistry } from "@anypal/agent-host";
+import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
+import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
+import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
+
+vi.mock("electron", () => ({
+  ipcMain: { handle: vi.fn() },
+  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
+}));
+import { ipcMain } from "electron";
+import { PluginService } from "../src/main/plugins/plugin-service";
+import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
+import {
+  APP_SHELL_OWNER,
+  workspaceModeKinds,
+  workspaceModeSlots,
+} from "../src/main/plugins/embedded/app-shell";
+
+beforeEach(() => vi.mocked(ipcMain.handle).mockClear());
+
+async function fixture(
+  options: { resolverWrites?: boolean; admitResolver?: boolean } = {},
+) {
+  const owner = "example.research";
+  const lifetime = new AbortController();
+  const available = (id: string) =>
+    id === APP_SHELL_OWNER || !lifetime.signal.aborted;
+  const slots = new SlotRegistry(available);
+  const commands = new CommandRegistry(available);
+  const instances = new SlotInstanceService(slots, commands);
+  slots.register(APP_SHELL_OWNER, workspaceModeKinds, workspaceModeSlots, []);
+  const resolve = vi.fn(async (_input, execution) => {
+    expect(execution.context.projectId).toBeUndefined();
+    expect(execution.context.sessionId).toBe("");
+    return { contextKey: "research" };
+  });
+  const edit = vi.fn(async () => ({ edited: true }));
+  commands.register(
+    owner,
+    [
+      {
+        id: `${owner}.resolve`,
+        title: "Resolve conversation",
+        readOnly: !options.resolverWrites,
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+        run: resolve,
+      },
+      {
+        id: `${owner}.edit`,
+        title: "Edit research",
+        readOnly: false,
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+        run: edit,
+      },
+    ],
+    lifetime.signal,
+  );
+  const contribution = {
+    id: `${owner}.mode`,
+    target: { slot: WORKSPACE_MODE_SLOT, version: 1 },
+    content: {
+      title: "Research",
+      component: { module: "mode", export: "default" },
+      props: {},
+      resolveConversation: `${owner}.resolve`,
+    },
+    commands: [
+      ...(options.admitResolver === false ? [] : [`${owner}.resolve`]),
+      `${owner}.edit`,
+    ],
+  };
+  const dispose = slots.register(owner, [], [], [contribution]);
+  // Exercise the production service adapter and substrate, without starting OS services.
+  const plugins = Object.assign(Object.create(PluginService.prototype), {
+    toolRegistry: new ToolRegistry(),
+    runtime: { slotInstances: instances },
+    onUiChanged: () => () => {},
+  }) as PluginService;
+  registerPluginUiIpc(
+    plugins,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const handler = vi
+    .mocked(ipcMain.handle)
+    .mock.calls.findLast(
+      ([name]) => name === "plugins:workspace-slot-call",
+    )![1];
+  const sender = Object.assign(new EventEmitter(), {
+    id: 7,
+    mainFrame: {},
+    isDestroyed: () => false,
+  });
+  const event = { sender, senderFrame: sender.mainFrame } as never;
+  const call = (request: PluginSlotRequest) =>
+    handler(event, {
+      projectId: "independent",
+      locale: "en",
+      request,
+    });
+  const mount = async () =>
+    (await call({
+      operation: "mount",
+      slot: WORKSPACE_MODE_SLOT,
+      context: {},
+    })) as { id: string; snapshot: PluginSlotSnapshot };
+  const mounted = await mount();
+  const invoke = (
+    command: string,
+    handle = mounted.snapshot.contributions[0]!.handle,
+  ) =>
+    call({
+      operation: "invoke",
+      mount: mounted.id,
+      handle,
+      command,
+      input: {},
+    });
+  return {
+    owner,
+    lifetime,
+    dispose,
+    sender,
+    call,
+    mount,
+    mounted,
+    invoke,
+    resolve,
+    edit,
+  };
+}
+
+it("rejects a writing command declared as a resolver before invoking its handler", async () => {
+  const f = await fixture({ resolverWrites: true });
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Read-only slot cannot execute a writing command",
+  );
+  expect(f.resolve).not.toHaveBeenCalled();
+  expect(await f.invoke(`${f.owner}.edit`)).toEqual({ edited: true });
+  expect(f.edit).toHaveBeenCalledOnce();
+});
+
+it("reads through a declared resolver without making ordinary UI commands read-only", async () => {
+  const f = await fixture();
+  expect(await f.invoke(`${f.owner}.resolve`)).toEqual({
+    contextKey: "research",
+  });
+  expect(await f.invoke(`${f.owner}.edit`)).toEqual({ edited: true });
+  expect(f.resolve).toHaveBeenCalledOnce();
+  expect(f.edit).toHaveBeenCalledOnce();
+});
+
+it("requires the resolver command to be admitted by the contribution", async () => {
+  const f = await fixture({ admitResolver: false });
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Command not admitted by contribution",
+  );
+  expect(f.resolve).not.toHaveBeenCalled();
+  expect(await f.invoke(`${f.owner}.edit`)).toEqual({ edited: true });
+});
+
+it("rejects handles invalidated by a slot update before invoking any command", async () => {
+  const f = await fixture();
+  const current = (await f.call({
+    operation: "update",
+    mount: f.mounted.id,
+    context: { locale: "zh-CN" },
+  })) as PluginSlotSnapshot;
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Stale slot contribution",
+  );
+  await expect(f.invoke(`${f.owner}.edit`)).rejects.toThrow(
+    "Stale slot contribution",
+  );
+  expect(f.resolve).not.toHaveBeenCalled();
+  expect(f.edit).not.toHaveBeenCalled();
+  expect(
+    await f.invoke(`${f.owner}.resolve`, current.contributions[0]!.handle),
+  ).toEqual({
+    contextKey: "research",
+  });
+});
+
+it.each(["destroyed", "navigation", "contributor"] as const)(
+  "revokes resolver calls when the %s lifetime ends",
+  async (reason) => {
+    const f = await fixture();
+    if (reason === "destroyed") f.sender.emit("destroyed");
+    else if (reason === "navigation")
+      f.sender.emit(
+        "did-start-navigation",
+        {},
+        "https://elsewhere.invalid",
+        false,
+        true,
+      );
+    else {
+      f.lifetime.abort();
+      f.dispose();
+    }
+    await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow();
+    await expect(f.invoke(`${f.owner}.edit`)).rejects.toThrow();
+    expect(f.resolve).not.toHaveBeenCalled();
+    expect(f.edit).not.toHaveBeenCalled();
+  },
+);

@@ -5,6 +5,37 @@
   min-width: 0;
   background: var(--app-bg);
 }
+.workspace-mode-viewport {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.workspace-mode-switch.mu-select-trigger {
+  min-width: 0;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+}
+.workspace-mode-status {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+.conversation-source-error {
+  position: fixed;
+  z-index: 10000;
+  right: 12px;
+  bottom: 12px;
+  max-width: min(360px, calc(100vw - 24px));
+}
 .activity-bar {
   flex: 0 0 56px;
   display: flex;

@@ -89,3 +89,90 @@ it.each(["tool-round-prepared", "tool-started"] as const)(
     expect(execute).not.toHaveBeenCalled();
   },
 );
+
+it("routes public conversation and workspace scope through extensions without forwarding legacy identity metadata", async () => {
+  const collectContext = vi.fn(async () => []);
+  const collectPromptSections = vi.fn(async () => []);
+  const observeToolInput = vi.fn(async () => undefined);
+  const execute = vi.fn(async () => "read result");
+  let round = 0;
+  const loop = new AgentLoop({
+    collectContext,
+    collectPromptSections,
+    executor: {
+      definitions: () => [
+        {
+          id: "read",
+          title: "Read",
+          description: "Read from the current workspace",
+          inputSchema: {},
+          requiredPermissions: [],
+        },
+      ],
+      title: () => "Read",
+      observeToolInput,
+      execute,
+      completedCall: () => undefined,
+    },
+    model: {
+      async *stream() {
+        if (round++ === 0) {
+          yield {
+            type: "tool-input-delta" as const,
+            id: "call",
+            name: "read",
+            delta: "{}",
+          };
+          yield {
+            type: "tool-call" as const,
+            id: "call",
+            name: "read",
+            input: {},
+          };
+        } else yield { type: "text-delta" as const, text: "done" };
+        yield { type: "completed" as const };
+      },
+    },
+  });
+  const input = {
+    ...request(),
+    projectId: "workspace-owner",
+    workspacePath: "C:/workspaces/research",
+    assistantId: "legacy-untyped-input",
+    messages: [
+      {
+        id: "user",
+        role: "user" as const,
+        content: "Read the research notes",
+        createdAt: "2026-10-30",
+      },
+    ],
+  };
+  const events: AgentEvent[] = [];
+  for await (const event of loop.run(input)) events.push(event);
+  const scope = {
+    projectId: input.projectId,
+    workspacePath: input.workspacePath,
+    sessionId: input.sessionId,
+    runId: input.runId,
+    signal: input.signal,
+  };
+  expect(collectContext).toHaveBeenCalledTimes(2);
+  expect(collectPromptSections).toHaveBeenCalledTimes(2);
+  expect(observeToolInput).toHaveBeenCalledOnce();
+  expect(execute).toHaveBeenCalledOnce();
+  for (const callback of [collectContext, collectPromptSections]) {
+    for (const [captured] of callback.mock.calls as unknown as [unknown][]) {
+      expect(captured).toMatchObject(scope);
+      expect(captured).not.toHaveProperty("assistantId");
+    }
+  }
+  for (const callback of [observeToolInput, execute]) {
+    const captured = (
+      callback.mock.calls[0] as unknown as [unknown, unknown]
+    )[1];
+    expect(captured).toMatchObject(scope);
+    expect(captured).not.toHaveProperty("assistantId");
+  }
+  expect(events.at(-1)?.type).toBe("completed");
+});

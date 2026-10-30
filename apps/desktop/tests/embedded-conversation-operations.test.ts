@@ -4,6 +4,10 @@ import {
 } from "../src/main/plugins/embedded/executors";
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
   CONVERSATION_CATALOG_CONTRACT,
   CONVERSATION_OPERATIONS_CONTRACT,
@@ -26,6 +30,9 @@ import { ProjectService } from "../src/main/projects/project-service";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
+  const directory = await mkdtemp(
+    join(tmpdir(), "pal-embedded-conversations-"),
+  );
   const sessionId = "aee48aaf-974c-4bd4-9b93-56e77809a18b" as SessionId;
   const initial: Conversation = {
     id: sessionId,
@@ -93,10 +100,10 @@ it("routes the shell and external conversation observers through declared projec
     }),
   });
   const notifications: { alias: string; value: unknown }[] = [];
-  const runtime = new PluginRuntime(
-    [],
+  const runtime = new AgentPluginRuntime(
+    new ToolRegistry(),
     () => true,
-    async () => "unused",
+    async () => directory,
   );
   runtime.add(
     executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
@@ -158,17 +165,25 @@ it("routes the shell and external conversation observers through declared projec
     ]);
     const read = handles!.conversations!;
     const list = conversations.list.bind(conversations);
-    vi.spyOn(conversations, "list").mockImplementationOnce(async (projectId) => {
-      await new Promise(resolve => setTimeout(resolve, 6000));
-      return list(projectId);
-    });
+    vi.spyOn(conversations, "list").mockImplementationOnce(
+      async (projectId) => {
+        await new Promise((resolve) => setTimeout(resolve, 6000));
+        return list(projectId);
+      },
+    );
     vi.useFakeTimers();
     try {
-      const slow = read.call("list", { projectId: "default" }, { projectId: "default" });
+      const slow = read.call(
+        "list",
+        { projectId: "default" },
+        { projectId: "default" },
+      );
       const checked = expect(slow).resolves.toEqual([initial]);
       await vi.advanceTimersByTimeAsync(6001);
       await checked;
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(handles!.edits).toBeUndefined();
     const write = runtime.serviceHandle(
@@ -275,6 +290,7 @@ it("routes the shell and external conversation observers through declared projec
     await expect(read.call("get", { id: sessionId })).rejects.toThrow();
   } finally {
     await runtime.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

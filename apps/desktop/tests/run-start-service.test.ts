@@ -194,6 +194,39 @@ describe("RunStartService", () => {
     expect(workspacePath).not.toHaveBeenCalled();
   });
 
+  it("uses the bound resource workspace even when a caller supplies another directory", async () => {
+    const workspacePath = vi.fn(() => "D:/resources/ordinary");
+    const executors = {
+      prepare: vi.fn(
+        async (_input: StartRunInput, _stored: unknown, _context: unknown) =>
+          undefined,
+      ),
+      available: vi.fn(() => true),
+    };
+    const { service, conversations } = harness(
+      workspacePath,
+      undefined,
+      executors,
+    );
+    conversations.get.mockResolvedValue({
+      projectId: input.projectId,
+      workspaceBinding: {
+        resourceId: "unrelated.directory",
+        path: "D:/resources/ordinary",
+      },
+      messages: [],
+    } as never);
+    const prepared = await service.prepare({
+      ...input,
+      executor: { source: "unrelated.provider.source", id: "role" },
+      workspacePath: "D:/other-project",
+    });
+    expect(prepared.workspacePath).toBe("D:/resources/ordinary");
+    expect(executors.prepare.mock.calls[0]?.[2]).toMatchObject({
+      workspacePath: "D:/resources/ordinary",
+    });
+  });
+
   it("rejects direct execution for a non-Agent model", async () => {
     const { service } = harness();
     await expect(

@@ -6,6 +6,19 @@ import { RunStatistics } from "./RunStatistics";
 export type RunPanelActivity = "waiting" | "generating" | "tool";
 
 export function ComposerRunPanel({
+  enabled = true,
+  ...props
+}: React.ComponentProps<typeof ActiveComposerRunPanel> & {
+  readonly enabled?: boolean;
+}) {
+  return enabled ? (
+    <ActiveComposerRunPanel {...props} />
+  ) : (
+    <div className="composer-stack">{props.children}</div>
+  );
+}
+
+function ActiveComposerRunPanel({
   children,
   running,
   runKey,

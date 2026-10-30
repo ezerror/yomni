@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, relative, isAbsolute } from "node:path";
+import { dirname, join, relative, isAbsolute, resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { tmpdir } from "node:os";
+import { build } from "esbuild";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 async function fixture(
@@ -11,10 +14,32 @@ async function fixture(
     devDependencies?: Record<string, string>;
     source: string;
     files?: Record<string, string>;
+    outsideHost?: boolean;
   },
   run: (root: string) => Promise<void>,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-own-dependencies-"));
+  if (
+    options.outsideHost &&
+    process.platform === "win32" &&
+    !process.env.LOCALAPPDATA
+  )
+    throw new Error(
+      "An OS temporary directory is required for dependency fixtures",
+    );
+  const temporary = options.outsideHost
+    ? process.platform === "win32"
+      ? join(process.env.LOCALAPPDATA!, "Temp")
+      : "/tmp"
+    : tmpdir();
+  if (options.outsideHost) {
+    const inside = relative(resolve("../.."), temporary);
+    if (!inside || (!inside.startsWith("..") && !isAbsolute(inside)))
+      throw new Error(
+        "Missing-dependency fixtures must be outside the host tree",
+      );
+  }
+  await mkdir(temporary, { recursive: true });
+  const root = await mkdtemp(join(temporary, "pal-own-dependencies-"));
   try {
     const type = options.type ?? "commonjs";
     const files = {
@@ -46,7 +71,7 @@ async function fixture(
     }
     await run(root);
   } finally {
-    const checked = relative(tmpdir(), root);
+    const checked = relative(temporary, root);
     if (!checked || checked.startsWith("..") || isAbsolute(checked))
       throw Error("Unsafe fixture cleanup");
     await rm(root, { recursive: true, force: true });
@@ -102,19 +127,55 @@ describe("plugin-owned dependency resolution", () => {
         },
       ),
   );
-  it("does not borrow a missing production dependency from the host", () =>
-    fixture(
-      {
-        dependencies: { "better-sqlite3": "13.0.3" },
-        source:
-          'import Database from "better-sqlite3";export const kind=typeof Database;export const activate=async()=>({});',
-      },
-      async (root) => {
-        await buildPlugin(root);
-        const plugin = await localPluginSource(root);
-        await expect(plugin.load()).rejects.toThrow(/better-sqlite3/);
-      },
-    ));
+  it.each(["commonjs", "module"] as const)(
+    "reports a missing %s production dependency outside the host tree",
+    (type) =>
+      fixture(
+        {
+          type,
+          outsideHost: true,
+          dependencies: { "better-sqlite3": "13.0.3" },
+          source:
+            'import Database from "better-sqlite3";export const kind=typeof Database;export const activate=async()=>({});',
+        },
+        async (root) => {
+          await buildPlugin(root);
+          const worker = join(root, "load-worker.cjs");
+          await build({
+            entryPoints: [resolve("tests/fixtures/plugin-load-worker.ts")],
+            outfile: worker,
+            platform: "node",
+            format: "cjs",
+            bundle: true,
+            logLevel: "silent",
+          });
+          const env: NodeJS.ProcessEnv = {
+            ...process.env,
+            ELECTRON_RUN_AS_NODE: "1",
+          };
+          delete env.NODE_PATH;
+          const output = await promisify(execFile)(
+            process.execPath,
+            [
+              "--no-global-search-paths",
+              worker,
+              join(
+                root,
+                type === "module" ? "dist/index.mjs" : "dist/index.cjs",
+              ),
+              type,
+            ],
+            { cwd: root, env, windowsHide: true },
+          );
+          expect(JSON.parse(output.stdout)).toMatchObject({
+            loaded: false,
+            code:
+              type === "module" ? "ERR_MODULE_NOT_FOUND" : "MODULE_NOT_FOUND",
+            message: expect.stringContaining("better-sqlite3"),
+          });
+        },
+      ),
+  );
   it("rejects undeclared imports even if a module exists in a developer checkout", () =>
     fixture({ source, files: dependency }, async (root) => {
       await expect(buildPlugin(root)).rejects.toThrow(/Undeclared dependency/);

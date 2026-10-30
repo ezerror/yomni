@@ -1,12 +1,15 @@
 import type { PluginManifest } from "./plugins";
 import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
+import { WORKSPACE_MODE_KIND, WORKSPACE_MODE_SLOT } from "./workspace-mode";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.host.attachments.extract-document": 1,
   "pal.host.attachments.transcribe-audio": 1,
   "pal.ui.workbench.hostRenderer": 1,
   "pal.ui.workbench.openConversation": 1,
+  "pal.ui.workspace-mode": 1,
+  "pal.ui.workspace-mode.conversation-routing": 1,
   "pal.plugin.connectors": 1,
   "pal.context.artifactDirectories": 1,
   "pal.conversations.history.inheritedOrigins": 1,
@@ -16,6 +19,8 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.services.dynamicBindings": 1,
   "pal.conversations.executors.settings": 1,
   "pal.conversations.executors.identity": 1,
+  "pal.conversations.executors.policy-mode": 1,
+  "pal.conversations.executors.resolve": 1,
   "pal.conversation.welcome": 1,
   "pal.conversation.composerMode.locales": 1,
   "pal.ui.form.extended": 1,
@@ -141,6 +146,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.scheduling.executor": 1,
   "pal.context.scheduling.presentation.locales": 1,
   "pal.context.models.embeddings": 1,
+  "pal.context.models.text": 1,
   "pal.permission.audio.record": 1,
   "pal.permission.process.spawn": 1,
   "pal.permission.network.fetch": 1,
@@ -237,6 +243,21 @@ export function requiredHostCapabilities(
     manifest.declarations?.provides?.permissions?.map((p) => p.id) ?? [],
   );
   if (manifest.declarations) result["pal.plugin.declarations"] = 1;
+  const workspaceModes =
+    manifest.declarations?.consumes?.slots?.filter((entry) =>
+      "slot" in entry.target
+        ? entry.target.slot === WORKSPACE_MODE_SLOT
+        : entry.target.kind === WORKSPACE_MODE_KIND,
+    ) ?? [];
+  if (workspaceModes.length) result["pal.ui.workspace-mode"] = 1;
+  if (
+    workspaceModes.some((entry) =>
+      ["resolveConversation", "conversationSource"].some((field) =>
+        Object.hasOwn(entry.content, field),
+      ),
+    )
+  )
+    result["pal.ui.workspace-mode.conversation-routing"] = 1;
   if (
     manifest.declarations?.provides?.access?.some(
       (entry) =>

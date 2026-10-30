@@ -503,6 +503,8 @@ const api: DesktopApi = {
       ),
     toolSlotOpen: (input) =>
       ipcRenderer.invoke("plugins:tool-slot-open", input),
+    workspaceSlotCall: (input) =>
+      ipcRenderer.invoke("plugins:workspace-slot-call", input),
     toolSlotCall: (token, input) =>
       ipcRenderer
         .invoke("plugins:tool-slot-call", token, input)

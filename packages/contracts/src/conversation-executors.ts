@@ -25,6 +25,10 @@ export interface ConversationExecutorItem {
 export interface ConversationExecutorDefinition
   extends ConversationExecutorItem {
   readonly revision: string;
+  /** Defaults to fixed. Conversation mode lets the caller choose the primary model per turn. */
+  readonly modelPolicy?: "fixed" | "conversation" | undefined;
+  /** Snapshot is the default; latest resolves this same provider reference at each new run. */
+  readonly policyMode?: "snapshot" | "latest" | undefined;
   readonly role?: DelegateDefinition | undefined;
   readonly members?: readonly DelegateDefinition[] | undefined;
 }
@@ -41,6 +45,16 @@ export interface ConversationExecutorCatalog {
   }[];
   readonly unavailable: readonly string[];
 }
+export interface ConversationExecutorResolutionInput {
+  readonly reference: ConversationExecutorRef;
+  readonly projectId: string;
+  /** May only repeat the calling context's host-bound session. */
+  readonly sessionId?: string;
+}
+export interface ConversationExecutorResolutionResult {
+  readonly owner: string;
+  readonly definition: ConversationExecutorDefinition;
+}
 /** Host-resolved policy, committed with the first user message and retained on follow-ups. */
 export interface ConversationExecutionBinding {
   readonly reference: ConversationExecutorRef;
@@ -49,6 +63,8 @@ export interface ConversationExecutionBinding {
   readonly kind: "agent" | "team";
   readonly icon?: import("./plugin-delegation").AgentIcon;
   readonly revision: string;
+  readonly modelPolicy?: "fixed" | "conversation" | undefined;
+  readonly policyMode?: "snapshot" | "latest" | undefined;
   readonly execution: DelegateExecution;
   readonly members: readonly (DelegateDefinition & {
     readonly tools: readonly string[];

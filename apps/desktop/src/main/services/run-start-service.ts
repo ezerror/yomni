@@ -93,7 +93,7 @@ export class RunStartService {
     signal?.throwIfAborted();
     authorize?.();
     const content = input.content.trim();
-    const workspacePath =
+    let workspacePath =
       input.workspacePath ??
       (await this.workspacePath(input.projectId, input.sessionId));
     stage("prepare.workspace");
@@ -105,6 +105,11 @@ export class RunStartService {
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
+    if (current?.workspaceBinding)
+      workspacePath = await this.workspacePath(
+        input.projectId,
+        input.sessionId,
+      );
     stage("prepare.conversation.read");
     let executionBinding: ConversationExecutionBinding | undefined;
     const executorContext: ToolContext = {

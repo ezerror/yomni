@@ -784,12 +784,18 @@ export class RunService {
       throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
       // Capture the requested root before configuration/storage awaits can change it.
-      const workspacePath =
+      let workspacePath =
         input.workspacePath ??
         (await this.workspacePath(input.projectId, input.sessionId));
-      const current = this.workspacePreparation
-        ? await this.conversations.get(input.sessionId)
-        : null;
+      const current =
+        this.workspacePreparation || input.workspacePath
+          ? await this.conversations.get(input.sessionId)
+          : null;
+      if (current?.workspaceBinding)
+        workspacePath = await this.workspacePath(
+          input.projectId,
+          input.sessionId,
+        );
       if (
         this.workspacePreparation &&
         current &&
@@ -797,6 +803,7 @@ export class RunService {
         !current.scheduledSource &&
         !current.delegationSource &&
         !current.delegateExecution &&
+        !current.workspaceBinding &&
         input.executionMode === "default" &&
         !input.workspacePath &&
         !input.contextMode &&

@@ -39,9 +39,7 @@ it("activates migrated pets and voice with real declarations and command dispatc
   );
   try {
     for (const name of ["pets", "voice-input"])
-      runtime.add(
-        await localPluginSource(resolve(`../../plugins/${name}`)),
-      );
+      runtime.add(await localPluginSource(resolve(`../../plugins/${name}`)));
     await runtime.reconcile(new Set(["pal.pets", "pal.voice-input"]));
     expect(
       runtime.list().map((entry) => ({
@@ -72,7 +70,10 @@ it("activates migrated pets and voice with real declarations and command dispatc
         { id: "settings", locale: "zh-CN", sessionId: "s" },
         ["pal.pets.snapshot"],
       ),
-    ).toMatchObject({ pets: [] });
+    ).toMatchObject({
+      pets: [{ name: "小橘", version: 3, builtin: true }],
+      error: undefined,
+    });
     await expect(
       runtime.commands.executeBound(
         "pal.voice-input",

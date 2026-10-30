@@ -24,6 +24,11 @@ export const zhCN = {
     "操作未完成，请检查地址、密钥和模型 ID 后重试。",
   "embeddingModels.toggleFailed": "无法更改本地模型状态，请重试。",
   "embeddingModels.loadFailed": "无法读取本地模型，请重新打开设置后重试。",
+  "conversation.sourceUnavailable":
+    "无法打开这条对话的来源。请确认相关插件已启用，然后重试。",
+  "conversation.sourceConflict":
+    "多个插件都声明可打开这条对话。请检查已启用的插件，然后重试。",
+  "conversation.sourceRetry": "重试",
   "conversation.refreshFailed": "会话刷新失败，已显示的内容仍保留。请重试。",
   "conversation.retryRefresh": "重新加载会话",
   "conversations.pinScope": "置顶方式",

@@ -14,7 +14,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     alias: [
       ...["contracts", "agent-host", "plugin-host"].map((name) => ({
-        find: `@anypal/${name}`,
+        find: new RegExp(`^@anypal/${name}$`),
         replacement: fileURLToPath(
           new URL(`../../packages/${name}/src/index.ts`, import.meta.url),
         ),

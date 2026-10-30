@@ -68,6 +68,7 @@ async function fixture(
       permissions: [],
       tools: [definition],
       extensions: ["pal.conversation.header"],
+      hostRenderers: { header: { root: "ui", entry: "header.js" } },
       contributions: ["commands"],
       config: { count: { type: "number", title: "Count", default: 1 } },
     },
@@ -77,6 +78,7 @@ async function fixture(
           {
             id: "test.settings.header",
             slot: "pal.conversation.header",
+            hostRenderer: "header",
             requiredPermissions: [],
             render: async (_request, context) => ({
               title: String(
@@ -118,6 +120,12 @@ async function fixture(
           },
         ],
       }),
+    }),
+    readFrontend: async () => ({
+      mime: "text/javascript",
+      body: new TextEncoder().encode(
+        "export default function Header() { return null; }",
+      ),
     }),
   };
   const service = new PluginService(
@@ -583,9 +591,7 @@ it("commits beside the project destination even when application staging is on a
   const plan = (await installer.resolve({ source }, h.context("a").signal))
     .plans![0]!;
   const result = await installer.install(plan.id, "p", h.context("a").signal);
-  expect(result.rootPath).toBe(
-    join(project, ".pal", "skills", "cross-volume"),
-  );
+  expect(result.rootPath).toBe(join(project, ".pal", "skills", "cross-volume"));
   expect(await readdir(join(project, ".pal", "skills"))).toEqual([
     "cross-volume",
   ]);

@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Conversation, ModelSelection } from "@anypal/contracts";
 import {
   conversationModel,
+  conversationModelLocked,
   saveConversationModel,
 } from "../src/renderer/src/features/chat/conversation-model";
 
@@ -53,4 +54,35 @@ test("existing conversations retain independent choices without changing new con
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("conversation model policies allow changes while fixed role tasks retain their policy", () => {
+  const fixed = {
+    executionBinding: { execution: {} },
+  } as Conversation;
+  expect(conversationModelLocked(null)).toBe(false);
+  expect(conversationModelLocked(fixed)).toBe(true);
+  expect(
+    conversationModelLocked({
+      ...fixed,
+      executionBinding: {
+        ...fixed.executionBinding!,
+        modelPolicy: "conversation",
+      },
+    }),
+  ).toBe(false);
+  const selectable = {
+    ...fixed,
+    executionBinding: {
+      ...fixed.executionBinding!,
+      modelPolicy: "conversation",
+    },
+  } as Conversation;
+  expect(conversationModelLocked(selectable)).toBe(false);
+  expect(
+    conversationModelLocked({
+      ...selectable,
+      delegateExecution: {} as NonNullable<Conversation["delegateExecution"]>,
+    }),
+  ).toBe(true);
 });

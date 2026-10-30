@@ -11,6 +11,7 @@ import { AnthropicMessagesAdapter } from "./anthropic-messages-adapter";
 export function createModelAdapter(
   profile: ResolvedModelProfile,
   input: StartRunInput,
+  overrides: { readonly extraBody?: Readonly<Record<string, unknown>> } = {},
 ): ModelAdapter {
   if (profile.connection?.kind === "agent")
     throw new Error(
@@ -27,6 +28,7 @@ export function createModelAdapter(
     input.selection.model,
   );
   const options = {
+    ...overrides,
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
     headers: resolveHeaderVariables(profile.headers, input.sessionId),
     promptCaching: profile.promptCaching ?? false,

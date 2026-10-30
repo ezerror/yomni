@@ -1,0 +1,459 @@
+{
+  "category": "productivity",
+  "activationScope": "global",
+  "permissions": [
+    "pal.app-assistants.read",
+    "pal.app-assistants.write",
+    "pal.runs.delegate",
+    "pal.runs.observe",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.process.spawn",
+    "pal.models.background",
+    "pal.app-conversations.read",
+    "pal.app-conversations.write",
+    "pal.app-projects.read",
+    "pal.app-workspaces.read",
+    "pal.app-workspaces.write",
+    "pal.app-executors.read"
+  ],
+  "tools": [
+    {
+      "id": "assistant_memory",
+      "title": "Assistant memory",
+      "contextCategory": "tools",
+      "description": "Search, save or forget this assistant's local memory. Use save with kind=preference only for an explicit preference in the current direct user message. Task and child-agent output can be saved as sourced facts or notes, never as user preferences. No assistant identity or source can be supplied through arguments.",
+      "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["search", "save", "forget"]
+          },
+          "query": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["preference", "fact", "note"]
+          }
+        }
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "助理记忆"
+        }
+      }
+    },
+    {
+      "id": "assistant_agents",
+      "title": "Child agents",
+      "contextCategory": "agents",
+      "description": "Use the configured child agents as tools for bounded parallel work inside the current task. actions: roles, spawn (roleId, task, optional mode), list, wait (ids), stop (id). Inspect roles before spawning; tools and model policy are frozen by the host. These children join the current run.",
+      "requiredPermissions": ["pal.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["roles", "spawn", "list", "wait", "stop"]
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["foreground", "background"]
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          }
+        }
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "子智能体"
+        }
+      }
+    }
+  ],
+  "promptSections": [
+    {
+      "id": "pal.app-assistants.guidance",
+      "description": "Use persistent assistant context and configured child agents",
+      "mode": "dynamic",
+      "when": {
+        "anyToolAvailable": ["assistant_memory", "assistant_agents"]
+      }
+    }
+  ],
+  "provides": {
+    "pal.app-assistants.domain": {
+      "contract": "pal.assistants",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.app-assistants.read",
+          "title": "Read assistants",
+          "description": "Read assistant settings, conversations and local memories",
+          "scope": "global"
+        },
+        {
+          "id": "pal.app-assistants.write",
+          "title": "Manage assistants",
+          "description": "Manage assistants and local memories",
+          "scope": "global"
+        }
+      ],
+      "commands": [
+        {
+          "id": "pal.app-assistants.executor.list",
+          "title": "Personal assistants",
+          "readOnly": true,
+          "visibility": "private",
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.app-assistants.executor.resolve",
+          "title": "Personal assistants",
+          "readOnly": true,
+          "visibility": "private",
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.app-assistants.conversation.resolve",
+          "title": "Locate assistant conversation",
+          "readOnly": true,
+          "visibility": "private",
+          "requiredPermissions": ["pal.app-assistants.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projectId", "sessionId"],
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "sessionId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.ui",
+          "title": "Manage assistants",
+          "readOnly": false,
+          "visibility": "private",
+          "requiredPermissions": [
+            "pal.app-assistants.read",
+            "pal.app-assistants.write"
+          ],
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.app-assistants.list",
+          "title": "list",
+          "description": "Assistant operation: list",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.app-assistants.get",
+          "title": "get",
+          "description": "Assistant operation: get",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "pal.app-assistants.conversations",
+          "title": "conversations",
+          "description": "Assistant operation: conversations",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "conversations"
+          }
+        },
+        {
+          "id": "pal.app-assistants.memory-list",
+          "title": "memoryList",
+          "description": "Assistant operation: memoryList",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "memoryList"
+          }
+        },
+        {
+          "id": "pal.app-assistants.memory-inspect",
+          "title": "memoryInspect",
+          "description": "Assistant operation: memoryInspect",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "memoryInspect"
+          }
+        },
+        {
+          "id": "pal.app-assistants.create",
+          "title": "create",
+          "description": "Assistant operation: create",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "pal.app-assistants.update",
+          "title": "update",
+          "description": "Assistant operation: update",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "pal.app-assistants.remove",
+          "title": "remove",
+          "description": "Assistant operation: remove",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "pal.app-assistants.open",
+          "title": "open",
+          "description": "Assistant operation: open",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "open"
+          }
+        },
+        {
+          "id": "pal.app-assistants.memory-save",
+          "title": "memorySave",
+          "description": "Assistant operation: memorySave",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "memorySave"
+          }
+        },
+        {
+          "id": "pal.app-assistants.memory-remove",
+          "title": "memoryRemove",
+          "description": "Assistant operation: memoryRemove",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "memoryRemove"
+          }
+        },
+        {
+          "id": "pal.app-assistants.memory-manage",
+          "title": "memoryManage",
+          "description": "Assistant operation: memoryManage",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.assistants",
+            "operation": "memoryManage"
+          }
+        },
+        {
+          "id": "pal.app-assistants.changed",
+          "title": "Assistant changes",
+          "description": "Observe saved assistant changes",
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.assistants",
+            "operation": "changed"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.app-assistants.source",
+          "target": {
+            "slot": "pal.app-executors.sources",
+            "version": 1
+          },
+          "content": {
+            "title": "Personal assistants",
+            "list": "pal.app-assistants.executor.list",
+            "resolve": "pal.app-assistants.executor.resolve"
+          },
+          "commands": [
+            "pal.app-assistants.executor.list",
+            "pal.app-assistants.executor.resolve"
+          ]
+        },
+        {
+          "id": "pal.app-assistants.workspace-mode",
+          "target": {
+            "slot": "pal.app-shell.workspace-modes",
+            "version": 1
+          },
+          "content": {
+            "title": "Assistants",
+            "icon": "bot",
+            "order": 20,
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            },
+            "component": {
+              "module": "assistant-mode",
+              "export": "default"
+            },
+            "props": {},
+            "resolveConversation": "pal.app-assistants.conversation.resolve"
+          },
+          "commands": [
+            "pal.app-assistants.ui",
+            "pal.app-assistants.conversation.resolve"
+          ]
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "个人助理",
+      "description": "管理助理、个人工作区、聊天与本地记忆。"
+    }
+  },
+  "title": "Personal assistants",
+  "author": "PAL",
+  "hostRenderers": {
+    "assistant-mode": {
+      "root": "dist/ui",
+      "entry": "mode.js"
+    }
+  },
+  "consumes": {
+    "conversations": {
+      "contract": "pal.conversations.catalog",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "executors": {
+      "contract": "pal.conversations.executors",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "conversationOperations": {
+      "contract": "pal.conversations.operations",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workspaceBindings": {
+      "contract": "pal.conversations.workspaces",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "requiresHost": {
+    "pal.context.runBackground": 1,
+    "pal.ui.workspace-mode": 1,
+    "pal.ui.workspace-mode.conversation-routing": 1,
+    "pal.context.models.text": 1,
+    "pal.conversations.executors.policy-mode": 1,
+    "pal.conversations.executors.resolve": 1
+  },
+  "contributions": [
+    "permissions",
+    "commands",
+    "slotContributions",
+    "contextProviders",
+    "sessionDeleted",
+    "runCompleted"
+  ]
+}

@@ -166,6 +166,7 @@ function uploadName(file: File, index: number): string {
 }
 
 interface Props {
+  readonly showMetrics?: boolean;
   readonly skill?:
     | import("../../app/composer-draft-store").ComposerSkill
     | undefined;
@@ -218,6 +219,7 @@ interface Props {
   readonly onSettings: () => void;
 }
 export function ChatComposer({
+  showMetrics = true,
   skill,
   onSkill,
   references,
@@ -758,6 +760,7 @@ export function ChatComposer({
   }
   return (
     <ComposerRunPanel
+      enabled={showMetrics}
       key={sessionId ?? projectId}
       running={running}
       runKey={runKey}
@@ -1585,11 +1588,13 @@ export function ChatComposer({
               onChange={onSelection}
               onSettings={onSettings}
             />
-            <ContextUsage
-              context={context}
-              compacting={compacting}
-              model={liveMetrics?.model}
-            />
+            {showMetrics && (
+              <ContextUsage
+                context={context}
+                compacting={compacting}
+                model={liveMetrics?.model}
+              />
+            )}
             <PluginComposerActionsSlot
               disabled={pending || uploading || commandBusy}
               onVoiceChange={setVoice}

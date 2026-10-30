@@ -8,6 +8,7 @@ import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import type {
   PluginManifest,
   PluginModule,
+  PluginUiContribution,
   ServiceCallContext,
   ServiceHandle,
   ToolContribution,
@@ -43,6 +44,43 @@ const source = (
   },
   load: async () => module,
 });
+const headerSource = (
+  id: string,
+  render: PluginUiContribution["render"],
+): PluginSource => {
+  const uiId = `${id}.card`;
+  const plugin = source(
+    id,
+    {
+      activate: async () => ({
+        ui: [
+          {
+            id: uiId,
+            slot: "pal.conversation.header",
+            hostRenderer: "card",
+            requiredPermissions: [],
+            render,
+          },
+        ],
+      }),
+    },
+    [],
+    { provides: { ui: [{ id: uiId, slot: "pal.conversation.header" }] } },
+  );
+  return {
+    ...plugin,
+    manifest: {
+      ...plugin.manifest,
+      hostRenderers: { card: { root: "ui", entry: "card.js" } },
+    },
+    readFrontend: async () => ({
+      mime: "text/javascript",
+      body: new TextEncoder().encode(
+        "export default function Card() { return null; }",
+      ),
+    }),
+  };
+};
 const context = {
   projectId: "one",
   sessionId: "s",
@@ -250,32 +288,9 @@ it("does not let UI context adapters replace host fields or one another", async 
     () => true,
     async () => "storage",
   );
-  runtime.add(
-    source(
-      "example.ui-context",
-      {
-        activate: async () => ({
-          ui: [
-            {
-              id: "example.ui-context.card",
-              slot: "pal.conversation.header",
-              requiredPermissions: [],
-              render,
-            },
-          ],
-        }),
-      },
-      [],
-      {
-        provides: {
-          ui: [
-            { id: "example.ui-context.card", slot: "pal.conversation.header" },
-          ],
-        },
-      },
-    ),
-  );
+  runtime.add(headerSource("example.ui-context", render));
   await runtime.reconcile(new Set(["example.ui-context"]));
+  expect(runtime.list()).toMatchObject([{ state: "active" }]);
   await expect(
     runtime.ui.request(
       { id: "example.ui-context.card", sessionId: "s", locale: "en" },
@@ -293,32 +308,9 @@ it("does not let UI context adapters replace host fields or one another", async 
     () => true,
     async () => "storage",
   );
-  overlapping.add(
-    source(
-      "example.ui-overlap",
-      {
-        activate: async () => ({
-          ui: [
-            {
-              id: "example.ui-overlap.card",
-              slot: "pal.conversation.header",
-              requiredPermissions: [],
-              render,
-            },
-          ],
-        }),
-      },
-      [],
-      {
-        provides: {
-          ui: [
-            { id: "example.ui-overlap.card", slot: "pal.conversation.header" },
-          ],
-        },
-      },
-    ),
-  );
+  overlapping.add(headerSource("example.ui-overlap", render));
   await overlapping.reconcile(new Set(["example.ui-overlap"]));
+  expect(overlapping.list()).toMatchObject([{ state: "active" }]);
   await expect(
     overlapping.ui.request(
       { id: "example.ui-overlap.card", sessionId: "s", locale: "en" },

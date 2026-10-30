@@ -480,6 +480,10 @@ export class ConversationService {
         const branch: Conversation = {
           id: branchId,
           projectId,
+          ...(source.workspaceBinding
+            ? { workspaceBinding: { ...source.workspaceBinding } }
+            : {}),
+          ...(source.hidden ? { hidden: true } : {}),
           title: source.title,
           branchedFrom: {
             sessionId: id,
@@ -828,7 +832,12 @@ export class ConversationService {
         ...(executionBinding
           ? {
               executionBinding:
-                current.executionBinding ?? structuredClone(executionBinding),
+                executionBinding.policyMode === "latest" ||
+                current.executionBinding?.policyMode === "latest" ||
+                current.executionBinding?.modelPolicy === "conversation"
+                  ? structuredClone(executionBinding)
+                  : (current.executionBinding ??
+                    structuredClone(executionBinding)),
             }
           : {}),
         ...(message.executionMode === "goal" &&
@@ -1391,6 +1400,7 @@ export class ConversationService {
     execution: NonNullable<Conversation["delegateExecution"]>,
   ): Promise<Conversation> {
     const now = new Date().toISOString();
+    const parent = await this.get(source.parentSessionId);
     const child: Conversation = {
       id: randomUUID() as SessionId,
       projectId,
@@ -1400,6 +1410,10 @@ export class ConversationService {
       messages: [],
       delegationSource: source,
       delegateExecution: execution,
+      ...(parent?.workspaceBinding
+        ? { workspaceBinding: { ...parent.workspaceBinding } }
+        : {}),
+      ...(parent?.hidden ? { hidden: true } : {}),
     };
     await this.save(child);
     this.emitCreated(child);
