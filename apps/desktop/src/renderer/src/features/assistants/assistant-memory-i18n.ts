@@ -144,7 +144,7 @@ const zh: AssistantMemoryWorkspaceLabels = {
   idleSeconds: "空闲时间（秒）",
   intervalSeconds: "间隔（秒）",
   model: "记忆模型",
-  followModel: "跟随助理模型",
+  followModel: "使用助理默认模型",
   maxTokens: "输出 Token 上限（0 为自动）",
   lightTimeout: "提炼超时秒数（0 为自动）",
   heavyTimeout: "整理超时秒数（0 为自动）",

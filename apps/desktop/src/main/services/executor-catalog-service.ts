@@ -59,6 +59,7 @@ const role = z
 const definition = item
   .extend({
     revision: z.string().min(1).max(120),
+    modelPolicy: z.enum(["fixed", "conversation"]).optional(),
     role: role.optional(),
     members: z.array(role).max(32).optional(),
   })

@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Conversation, ModelSelection } from "@anypal/contracts";
 import {
   conversationModel,
+  conversationModelLocked,
   saveConversationModel,
 } from "../src/renderer/src/features/chat/conversation-model";
 
@@ -53,4 +54,33 @@ test("existing conversations retain independent choices without changing new con
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("assistant chats and selectable executors allow model changes while fixed role tasks retain their policy", () => {
+  const fixed = {
+    executionBinding: { execution: {} },
+  } as Conversation;
+  expect(conversationModelLocked(null)).toBe(false);
+  expect(conversationModelLocked(fixed)).toBe(true);
+  expect(
+    conversationModelLocked({
+      ...fixed,
+      executionBinding: {
+        ...fixed.executionBinding!,
+        modelPolicy: "conversation",
+      },
+    }),
+  ).toBe(false);
+  // Chats saved before modelPolicy was introduced must also be switchable.
+  const assistant = {
+    ...fixed,
+    assistant: { id: "a", kind: "chat" },
+  } as Conversation;
+  expect(conversationModelLocked(assistant)).toBe(false);
+  expect(
+    conversationModelLocked({
+      ...assistant,
+      delegateExecution: {} as NonNullable<Conversation["delegateExecution"]>,
+    }),
+  ).toBe(true);
 });

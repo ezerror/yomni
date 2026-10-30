@@ -318,6 +318,7 @@ export function assistantSource(
       name: assistant.name,
       kind: "agent",
       icon: "bot",
+      modelPolicy: "conversation",
       revision: createHash("sha256")
         .update(JSON.stringify({ assistant, members }))
         .digest("hex"),

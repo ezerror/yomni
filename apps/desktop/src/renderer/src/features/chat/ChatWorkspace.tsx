@@ -3,7 +3,11 @@ import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { assistantComposerScope } from "../assistants/conversation-mode";
 import { useStableEvent } from "./useStableEvent";
-import { conversationModel, saveConversationModel } from "./conversation-model";
+import {
+  conversationModel,
+  conversationModelLocked,
+  saveConversationModel,
+} from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import {
   useCallback,
@@ -260,8 +264,10 @@ export function ChatWorkspace({
   const draftExecution = executionDraftKey
     ? readComposerDraft(executionDraftKey).execution
     : undefined;
-  const sessionModel =
-    assistant?.selection ?? conversationModel(conversation, selectedModel);
+  const sessionModel = conversationModel(
+    conversation,
+    assistant?.selection ?? selectedModel,
+  );
   useEffect(() => {
     if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
     try {
@@ -513,12 +519,13 @@ export function ChatWorkspace({
     conversation?.executionBinding?.execution ??
     conversation?.delegateExecution;
   const selection =
-    assistant?.selection ??
-    (!activeComposerDraft && roleExecution
+    !activeComposerDraft &&
+    roleExecution &&
+    conversationModelLocked(conversation)
       ? roleExecution.selection
       : workbenchView
         ? nextModel
-        : sessionModel);
+        : sessionModel;
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
   );
@@ -1383,7 +1390,7 @@ export function ChatWorkspace({
       return {
         ...(await onSend(
           content,
-          assistant?.selection ?? selected,
+          selected,
           attachmentIds,
           contextMode,
           contextInput,
@@ -3311,8 +3318,7 @@ export function ChatWorkspace({
               selection={selection}
               onSelection={changeSelection}
               selectionLocked={
-                !activeComposerDraft &&
-                (!!roleExecution || !!assistant?.selection)
+                !activeComposerDraft && conversationModelLocked(conversation)
               }
               profiles={profiles}
               running={!activeComposerDraft && running}

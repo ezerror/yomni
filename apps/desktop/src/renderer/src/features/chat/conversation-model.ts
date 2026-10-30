@@ -4,6 +4,18 @@ import { readWorkbenchModel, writeWorkbenchModel } from "./workbench-model";
 export const conversationModelKey = (projectId: string, sessionId: string) =>
   `pal.conversation.model.v1:${encodeURIComponent(projectId)}:${encodeURIComponent(sessionId)}`;
 
+export function conversationModelLocked(
+  conversation: Conversation | null,
+): boolean {
+  if (conversation?.delegateExecution) return true;
+  // Existing assistant chats predate the model policy field and refresh it on their next turn.
+  return (
+    !!conversation?.executionBinding &&
+    conversation.assistant?.kind !== "chat" &&
+    conversation.executionBinding.modelPolicy !== "conversation"
+  );
+}
+
 export function conversationModel(
   conversation: Conversation | null,
   fallback: ModelSelection,

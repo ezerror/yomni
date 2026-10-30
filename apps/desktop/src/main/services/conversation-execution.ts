@@ -25,7 +25,25 @@ export async function prepareConversationExecution(
         input.executor.id !== stored.reference.id)
     )
       throw new Error("当前会话已绑定智能体，请新建会话后切换");
-    return stored;
+    if (stored.modelPolicy !== "conversation") return stored;
+    const execution = await delegation.resolveExecution(
+      {
+        id: "primary",
+        name: stored.name,
+        prompt: stored.execution.prompt,
+        tools: stored.execution.toolIds,
+        limits: stored.execution.limits,
+        selection: input.selection,
+      },
+      input.selection,
+      context,
+      undefined,
+      true,
+    );
+    return {
+      ...stored,
+      execution: { ...stored.execution, selection: execution.selection },
+    };
   }
   if (!input.executor) return undefined;
   if (!resolve) throw new Error("智能体目录暂不可用，请稍后重试");
@@ -34,7 +52,9 @@ export async function prepareConversationExecution(
   if (!definition.role) throw new Error("智能体配置缺少工作指令，请检查配置");
   try {
     const execution = await delegation.resolveExecution(
-      definition.role,
+      definition.modelPolicy === "conversation"
+        ? { ...definition.role, selection: input.selection }
+        : definition.role,
       input.selection,
       context,
       undefined,
@@ -63,6 +83,9 @@ export async function prepareConversationExecution(
       kind: definition.kind,
       ...(definition.icon ? { icon: definition.icon } : {}),
       revision: definition.revision,
+      ...(definition.modelPolicy
+        ? { modelPolicy: definition.modelPolicy }
+        : {}),
       execution,
       members,
     };

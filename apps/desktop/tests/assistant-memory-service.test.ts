@@ -33,6 +33,24 @@ async function fixture(model?: AssistantMemoryPorts["model"]) {
 }
 
 describe("AssistantMemoryService scheduling and maintenance", () => {
+  it("removes a live SQLite memory domain and can reopen it empty without affecting another assistant", async () => {
+    const { directory, service } = await fixture();
+    await service.upsert("one", { text: "First assistant preference" });
+    await service.upsert("two", { text: "Second assistant preference" });
+    const location = join(
+      directory,
+      "octop",
+      createHash("sha256").update("one").digest("hex"),
+    );
+    await service.remove("one");
+    await expect(
+      readFile(join(location, "memory.sqlite")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await service.list("one")).toEqual([]);
+    expect(await service.list("two")).toEqual([
+      expect.objectContaining({ text: "Second assistant preference" }),
+    ]);
+  }, 15000);
   it("reports a safe model failure, retains evidence, and clears the failure after a successful retry", async () => {
     let failed = true;
     const { directory, service } = await fixture(async () => {

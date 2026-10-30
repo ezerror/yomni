@@ -407,7 +407,6 @@ export function useConversations(
       stageAt = performance.now();
     };
     stage("renderer.dispatch");
-    selection = assistant?.selection ?? selection;
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession =
@@ -561,7 +560,7 @@ export function useConversations(
           await runApi.retryQueued({
             sessionId: branch.id,
             projectId: branch.projectId,
-            selection: assistant?.selection ?? selection,
+            selection,
           });
         } finally {
           await refresh();

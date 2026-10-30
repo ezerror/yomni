@@ -39,6 +39,8 @@ await mkdir(projectDirectory, { recursive: true });
 const errors = [];
 const focusChecks = [];
 const checks = [];
+const modelChecksOnly = process.argv.includes("--models-only");
+let modelChecksComplete = false;
 const requests = [];
 const rendererLogs = [];
 let application;
@@ -109,6 +111,7 @@ const server = createServer(async (request, response) => {
     .join("\n");
   requests.push({
     at: Date.now(),
+    model: input.model,
     query,
     system,
     tools: (input.tools ?? []).map((tool) => tool.function?.name),
@@ -382,6 +385,7 @@ async function launch() {
   return page;
 }
 async function step(name, operation) {
+  if (modelChecksOnly && modelChecksComplete) return;
   console.log(`Assistant acceptance: ${name}`);
   await operation();
   checks.push(name);
@@ -423,11 +427,18 @@ async function failNextAssistantList() {
   });
 }
 async function send(message, expected) {
+  const replies = page
+    .locator(".message-row.assistant")
+    .filter({ hasText: expected });
+  const previousReplies = await replies.count();
   const input = page.getByRole("textbox", { name: "Message", exact: true });
   await expect(input).toBeEditable();
   await input.fill(message);
   await expect(input).toHaveValue(message);
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect
+    .poll(() => replies.count(), { timeout: 25000 })
+    .toBeGreaterThan(previousReplies);
   await expect(
     page.locator(".message-row.assistant").filter({ hasText: expected }).last(),
   ).toBeVisible({ timeout: 25_000 });
@@ -473,8 +484,8 @@ async function conversation(id) {
     return value.value;
   }, id);
 }
-async function newChat() {
-  await focusTestWindow();
+async function newChat({ focus = true } = {}) {
+  if (focus) await focusTestWindow();
   await expect(page.locator('section.workspace[aria-busy="true"]')).toHaveCount(
     0,
   );
@@ -482,10 +493,24 @@ async function newChat() {
     .getByRole("button", { name: /^New (?:conversation|chat)$/ })
     .first()
     .click();
-  await expect(page.locator(".message-row.user")).toHaveCount(0);
+  await expect(page.locator(".message-row.user")).toHaveCount(0, {
+    timeout: 20000,
+  });
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeEditable();
+}
+async function chooseModel(model) {
+  const trigger = page.locator(".mu-model-selector-trigger");
+  await expect(trigger).toBeEnabled();
+  await trigger.click();
+  const menu = page.locator(".mu-model-selector-popover");
+  await menu.locator(".mu-model-selector-row").first().click();
+  await menu
+    .getByRole("button", { name: new RegExp(`^${model} · Assistant fixture`) })
+    .click();
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toContainText(model);
 }
 async function openProfile(section = "Profile", chinese = false) {
   const region = page.getByRole("region", {
@@ -680,7 +705,7 @@ try {
       protocol: "openai-chat",
       baseUrl,
       defaultModel: "assistant-fixture",
-      models: ["assistant-fixture"],
+      models: ["assistant-fixture", "assistant-alternate", "memory-fixture"],
       apiKey: "isolated-fixture-only",
     });
     await window.pal.approvals.setMode("full");
@@ -721,7 +746,7 @@ try {
     .activeId;
   await failNextAssistantList();
   await page.reload();
-  await page.evaluate(() => {
+  const installLoadingProbe = () => {
     const probe = { observations: 0, editableWhileLoading: 0 };
     window.__assistantLoadingProbe = probe;
     const inspect = () => {
@@ -740,14 +765,20 @@ try {
       )
         probe.editableWhileLoading += 1;
     };
-    new MutationObserver(inspect).observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["aria-busy", "disabled", "contenteditable"],
-    });
-    inspect();
-  });
+    const observe = () => {
+      new MutationObserver(inspect).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["aria-busy", "disabled", "contenteditable"],
+      });
+      inspect();
+    };
+    if (document.body) observe();
+    else document.addEventListener("DOMContentLoaded", observe, { once: true });
+  };
+  await page.addInitScript(installLoadingProbe);
+  await page.evaluate(installLoadingProbe);
   await step(
     "assistant list failure has a working localized retry",
     async () => {
@@ -799,6 +830,15 @@ try {
       await dialog
         .getByLabel("Standing instructions", { exact: true })
         .fill("PAL_E2E_DEFAULT_V1");
+      await dialog
+        .getByRole("combobox", { name: "Default model", exact: true })
+        .click();
+      await page
+        .getByRole("option", {
+          name: "assistant-fixture Assistant fixture",
+          exact: true,
+        })
+        .click();
       await shot("02-create-settings-light");
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).not.toBeVisible();
@@ -850,8 +890,15 @@ try {
         (item) => item.name === "Fixture A",
       );
       assert.ok(first);
+      assert.equal(first.selection.model, "assistant-fixture");
       await memoryOff();
+      await chooseModel("assistant-alternate");
       await send("fixture:prompt", "PROMPT_V1");
+      assert.equal(
+        requests.filter((entry) => entry.query === "fixture:prompt").at(-1)
+          .model,
+        "assistant-alternate",
+      );
       originalChat = (await conversations(first.id))[0];
       assert.equal(originalChat.assistant.kind, "chat");
       await shot("03-assistant-chat-light");
@@ -881,6 +928,132 @@ try {
     assert.ok(request.system.includes("PAL_E2E_DEFAULT_V2"));
     assert.ok(!request.system.includes("PAL_E2E_DEFAULT_V1"));
   });
+  await step(
+    "assistant chat models switch after a reply and survive reload without changing defaults",
+    async () => {
+      await chooseModel("assistant-fixture");
+      await send("fixture:prompt switched", "PROMPT_V2");
+      assert.equal(
+        requests
+          .filter((entry) => entry.query === "fixture:prompt switched")
+          .at(-1).model,
+        "assistant-fixture",
+      );
+      await chooseModel("assistant-alternate");
+      await page.reload();
+      await expect(page.locator(".mu-model-selector-trigger")).toContainText(
+        "assistant-alternate",
+      );
+      await send("fixture:prompt reloaded", "PROMPT_V2");
+      assert.equal(
+        requests
+          .filter((entry) => entry.query === "fixture:prompt reloaded")
+          .at(-1).model,
+        "assistant-alternate",
+      );
+      assert.equal(
+        (await listAssistants()).find((item) => item.id === first.id).selection
+          .model,
+        "assistant-fixture",
+      );
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("pal.modelSelection")).model,
+        ),
+        "assistant-fixture",
+      );
+      await shot("03c-chat-model-switch");
+      await page.locator(".mu-model-selector-trigger").click();
+      await expect(page.locator(".mu-model-selector-popover")).toBeVisible();
+      await shot("03d-chat-model-menu");
+      await page.keyboard.press("Escape");
+    },
+  );
+  await step(
+    "memory model settings are independent of the current chat model",
+    async () => {
+      const region = await openProfile("Memory");
+      await region.getByRole("tab", { name: "Settings", exact: true }).click();
+      await region
+        .getByRole("combobox", { name: "Memory model", exact: true })
+        .click();
+      await page
+        .getByRole("option", {
+          name: "Assistant fixture / memory-fixture",
+          exact: true,
+        })
+        .click();
+      await region
+        .getByRole("switch", { name: "Automatic extraction", exact: true })
+        .uncheck();
+      await region.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(region).toContainText("Saved");
+      const settings = await page.evaluate(async (id) => {
+        const result = await window.pal.assistants.memory.request(
+          id,
+          "settings_get",
+        );
+        if (!result.ok) throw Error(result.error.message);
+        return result.value;
+      }, first.id);
+      assert.equal(settings.selection.model, "memory-fixture");
+      await shot("03e-memory-model-settings");
+      await region.getByRole("tab", { name: "Overview", exact: true }).click();
+      await region
+        .getByRole("button", { name: "Extract now", exact: true })
+        .click();
+      await expect
+        .poll(
+          () =>
+            requests.some(
+              (entry) =>
+                entry.model === "memory-fixture" &&
+                entry.query.includes("INPUT (raw events to extract from):"),
+            ),
+          { timeout: 20000 },
+        )
+        .toBe(true);
+      await expect
+        .poll(
+          async () => {
+            const result = await page.evaluate(
+              (id) => window.pal.assistants.memory.request(id, "status"),
+              first.id,
+            );
+            if (!result.ok) throw Error(result.error.message);
+            return result.value;
+          },
+          { timeout: 20000 },
+        )
+        .toMatchObject({ failed: false, extracting: false });
+      assert.ok(
+        requests.some(
+          (entry) =>
+            entry.model === "memory-fixture" &&
+            entry.query.includes("INPUT (raw events to extract from):"),
+        ),
+      );
+      await closeProfile();
+      await expect(page.locator(".mu-model-selector-trigger")).toContainText(
+        "assistant-alternate",
+      );
+      if (modelChecksOnly) {
+        await newChat({ focus: false });
+        await expect(page.locator(".mu-model-selector-trigger")).toContainText(
+          "assistant-fixture",
+        );
+        await send("fixture:ping new chat default", "MAIN_AVAILABLE");
+        assert.equal(
+          requests
+            .filter((entry) => entry.query === "fixture:ping new chat default")
+            .at(-1).model,
+          "assistant-fixture",
+        );
+        await shot("03f-new-chat-default");
+      }
+      modelChecksComplete = true;
+    },
+  );
   await step(
     "assistant workspace is real, model-writable and editable through the public file panel",
     async () => {
@@ -981,6 +1154,9 @@ try {
       assert.equal(record?.kind, "preference");
       assert.equal(record?.source.kind, "user");
       await newChat();
+      await expect(page.locator(".mu-model-selector-trigger")).toContainText(
+        "assistant-fixture",
+      );
       const current = (await listAssistants()).find(
         (item) => item.id === first.id,
       );
@@ -1163,6 +1339,15 @@ try {
       await expect(region).toContainText("Saved");
       await tab("Settings");
       await region
+        .getByRole("combobox", { name: "Memory model", exact: true })
+        .click();
+      await page
+        .getByRole("option", {
+          name: "Assistant fixture / memory-fixture",
+          exact: true,
+        })
+        .click();
+      await region
         .getByRole("switch", { name: "Automatic extraction", exact: true })
         .uncheck();
       await region
@@ -1175,6 +1360,20 @@ try {
         .fill('{"temperature":0.1}');
       await region.getByRole("button", { name: "Save", exact: true }).click();
       await expect(region).toContainText("Saved");
+      const memorySettings = await page.evaluate(async (id) => {
+        const result = await window.pal.assistants.memory.request(
+          id,
+          "settings_get",
+        );
+        if (!result.ok) throw Error(result.error.message);
+        return result.value;
+      }, first.id);
+      assert.equal(memorySettings.selection.model, "memory-fixture");
+      assert.equal(
+        (await listAssistants()).find((item) => item.id === first.id).selection
+          .model,
+        "assistant-fixture",
+      );
       await region
         .getByRole("button", { name: "Check storage", exact: true })
         .click();
@@ -1284,6 +1483,13 @@ try {
         return value.value.raw_events;
       }, first.id);
       assert.equal(after, before);
+      assert.ok(
+        requests.some(
+          (entry) =>
+            entry.model === "memory-fixture" &&
+            entry.query.includes("INPUT (raw events to extract from):"),
+        ),
+      );
       await shot("05j-memory-retry-recovered");
       await closeProfile();
     },
@@ -1711,6 +1917,10 @@ try {
     await page.waitForTimeout(300);
     await assertLayout();
     await shot("09-assistant-narrow-dark");
+    await page.locator(".mu-model-selector-trigger").click();
+    await expect(page.locator(".mu-model-selector-popover")).toBeVisible();
+    await shot("09a-model-menu-narrow-dark");
+    await page.keyboard.press("Escape");
     await openProfile("Memory");
     await shot("10-memory-narrow-dark");
     await assertLayout();

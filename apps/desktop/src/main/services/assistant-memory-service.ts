@@ -395,7 +395,13 @@ export class AssistantMemoryService {
     const child = relative(root, target);
     if (!child || child.startsWith("..") || isAbsolute(child))
       throw new Error("Invalid assistant memory directory");
-    await rm(target, { recursive: true, force: true });
+    // Windows may hold SQLite mappings briefly after terminating the worker.
+    await rm(target, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    });
     this.changed();
   }
   async upsert(

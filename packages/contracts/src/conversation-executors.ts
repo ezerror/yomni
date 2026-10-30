@@ -25,6 +25,8 @@ export interface ConversationExecutorItem {
 export interface ConversationExecutorDefinition
   extends ConversationExecutorItem {
   readonly revision: string;
+  /** Defaults to fixed. Conversation mode lets the caller choose the primary model per turn. */
+  readonly modelPolicy?: "fixed" | "conversation" | undefined;
   readonly role?: DelegateDefinition | undefined;
   readonly members?: readonly DelegateDefinition[] | undefined;
 }
@@ -49,6 +51,7 @@ export interface ConversationExecutionBinding {
   readonly kind: "agent" | "team";
   readonly icon?: import("./plugin-delegation").AgentIcon;
   readonly revision: string;
+  readonly modelPolicy?: "fixed" | "conversation" | undefined;
   readonly execution: DelegateExecution;
   readonly members: readonly (DelegateDefinition & {
     readonly tools: readonly string[];

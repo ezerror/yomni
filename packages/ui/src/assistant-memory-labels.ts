@@ -116,7 +116,7 @@ export const assistantMemoryLabels = {
   idleSeconds: "Idle delay (seconds)",
   intervalSeconds: "Interval (seconds)",
   model: "Memory model",
-  followModel: "Use assistant model",
+  followModel: "Use assistant default model",
   maxTokens: "Output token limit (0 = automatic)",
   lightTimeout: "Extraction timeout in seconds (0 = automatic)",
   heavyTimeout: "Organization timeout in seconds (0 = automatic)",

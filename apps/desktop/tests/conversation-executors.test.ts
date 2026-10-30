@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext, ToolContext, StartRunInput } from "@anypal/contracts";
+import type {
+  PluginContext,
+  ToolContext,
+  StartRunInput,
+} from "@anypal/contracts";
 import { EXECUTOR_SOURCE_SLOT } from "@anypal/contracts";
 import {
   executorSource,
@@ -323,5 +327,78 @@ describe("public conversation executor catalog", () => {
         context,
       ),
     ).rejects.toThrow("新建会话");
+  });
+
+  it("uses the conversation model for an opt-in provider and validates follow-up changes without replacing its saved tool policy", async () => {
+    const saved = { ...selection, model: "provider-default" };
+    const resolve = vi.fn(async () => ({
+      owner: "any.provider",
+      definition: {
+        id: "selectable",
+        name: "Selectable",
+        kind: "agent" as const,
+        revision: "1",
+        modelPolicy: "conversation" as const,
+        role: {
+          id: "role",
+          name: "Role",
+          prompt: "Read",
+          tools: ["read"],
+          selection: saved,
+        },
+      },
+    }));
+    const resolveExecution = vi.fn(async (role) => ({
+      prompt: role.prompt,
+      toolIds: ["read"],
+      selection: role.selection,
+      limits: { maxSteps: 12 },
+    }));
+    const input = {
+      projectId: "project",
+      sessionId: "session",
+      content: "Work",
+      selection,
+      executor: { source: "any.provider.source", id: "selectable" },
+    } as StartRunInput;
+    const binding = await prepareConversationExecution(
+      input,
+      undefined,
+      resolve,
+      { resolveExecution },
+      context,
+    );
+    expect(binding?.modelPolicy).toBe("conversation");
+    expect(binding?.execution.selection).toEqual(selection);
+    expect((await resolve()).definition.role.selection).toEqual(saved);
+    resolve.mockClear();
+    const next = {
+      ...selection,
+      model: "other-model",
+      reasoningEffort: "high" as const,
+    };
+    const updated = await prepareConversationExecution(
+      { ...input, selection: next },
+      binding,
+      resolve,
+      { resolveExecution },
+      context,
+    );
+    expect(resolve).not.toHaveBeenCalled();
+    expect(updated?.execution).toEqual({
+      ...binding!.execution,
+      selection: next,
+    });
+    expect(binding?.execution.selection).toEqual(selection);
+    resolveExecution.mockRejectedValueOnce(new Error("Unavailable model"));
+    await expect(
+      prepareConversationExecution(
+        { ...input, selection: next },
+        binding,
+        resolve,
+        { resolveExecution },
+        context,
+      ),
+    ).rejects.toThrow("Unavailable model");
   });
 });
