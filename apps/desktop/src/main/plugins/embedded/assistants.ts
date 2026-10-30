@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   ASSISTANTS_CONTRACT,
+  ASSISTANT_MEMORY_READ_OPERATIONS,
+  ASSISTANT_MEMORY_WRITE_OPERATIONS,
   EXECUTOR_SOURCE_SLOT,
   type AssistantInput,
   type Conversation,
@@ -135,7 +137,14 @@ const permissions: readonly PluginPermissionDefinition[] = [
     scope: "global",
   },
 ];
-const readOperations = ["list", "get", "conversations", "tasks", "memoryList"];
+const readOperations = [
+  "list",
+  "get",
+  "conversations",
+  "tasks",
+  "memoryList",
+  "memoryInspect",
+];
 const writeOperations = [
   "create",
   "update",
@@ -145,6 +154,7 @@ const writeOperations = [
   "cancelTask",
   "memorySave",
   "memoryRemove",
+  "memoryManage",
 ];
 const access: PluginAccessDefinition[] = [
   ...readOperations,
@@ -275,16 +285,6 @@ export function assistantSource(
   service: () => AssistantService,
   ports: AssistantSourcePorts,
 ): PluginSource {
-  const memoryListeners = new Set<() => void>();
-  const memoryChanged = () => {
-    for (const listener of memoryListeners) {
-      try {
-        listener();
-      } catch {
-        /* A closed subscriber cannot roll back saved memory. */
-      }
-    }
-  };
   const resolveAssistant = async (
     assistantId: string,
     context: ToolContext,
@@ -405,6 +405,7 @@ export function assistantSource(
         "slotContributions",
         "contextProviders",
         "sessionDeleted",
+        "runCompleted",
       ],
       tools,
       promptSections: [
@@ -457,6 +458,116 @@ export function assistantSource(
             return value.id;
           };
           const methods: Record<string, PluginServiceMethod> = {
+            memoryInspect: method(ASSISTANTS_READ, async (raw, context) => {
+              const value = z
+                .object({
+                  id,
+                  operation: z.enum(ASSISTANT_MEMORY_READ_OPERATIONS),
+                  input: z.record(z.string(), z.unknown()).optional(),
+                })
+                .strict()
+                .parse(raw);
+              await scopedAssistant(value.id, context);
+              if (value.operation === "conversation_records") {
+                const query = String(value.input?.query ?? "").toLowerCase();
+                const offset = Math.max(0, Number(value.input?.offset) || 0);
+                const limit = Math.min(
+                  100,
+                  Math.max(1, Number(value.input?.limit) || 30),
+                );
+                const summaries = (
+                  await service().conversations(value.id)
+                ).filter(
+                  (item) => !query || item.title.toLowerCase().includes(query),
+                );
+                const rows = await Promise.all(
+                  summaries
+                    .slice(offset, offset + limit)
+                    .map(async (summary) => {
+                      const conversation = await ports.conversation(summary.id);
+                      return {
+                        session_id: summary.id,
+                        title: summary.title,
+                        timestamp: summary.updatedAt,
+                        messages: (conversation?.messages ?? [])
+                          .filter(
+                            (message) =>
+                              ["user", "assistant"].includes(message.role) &&
+                              !message.toolCalls?.length &&
+                              !message.delegationReport,
+                          )
+                          .map((message) => ({
+                            content: message.content,
+                            event_type: `${message.role}_message`,
+                            timestamp: message.createdAt,
+                          })),
+                      };
+                    }),
+                );
+                return {
+                  items: rows,
+                  total: summaries.length,
+                  has_more: offset + limit < summaries.length,
+                };
+              }
+              return service().memory.request(
+                value.id,
+                value.operation,
+                value.input,
+              );
+            }),
+            memoryManage: method(ASSISTANTS_WRITE, async (raw, context) => {
+              const value = z
+                .object({
+                  id,
+                  operation: z.enum(ASSISTANT_MEMORY_WRITE_OPERATIONS),
+                  input: z.record(z.string(), z.unknown()).optional(),
+                })
+                .strict()
+                .parse(raw);
+              const assistant = await scopedAssistant(value.id, context);
+              if (value.operation === "extract") {
+                if (!assistant.memoryEnabled)
+                  throw new Error(
+                    "Enable memory before extracting conversations",
+                  );
+                // The durable observer can arrive later. An explicit extraction
+                // includes completed native turns immediately, with the same receipt.
+                for (const summary of await service().conversations(value.id)) {
+                  const conversation = await ports.conversation(summary.id);
+                  let user: { content: string; createdAt: string } | undefined;
+                  for (const message of conversation?.messages ?? []) {
+                    if (message.role === "user") user = message;
+                    if (
+                      message.role !== "assistant" ||
+                      !user ||
+                      !message.outcome ||
+                      message.outcome !== "completed" ||
+                      message.toolCalls?.length ||
+                      message.delegationReport
+                    )
+                      continue;
+                    context.signal.throwIfAborted();
+                    await service().memory.capture(value.id, {
+                      runId: `message:${message.id}`,
+                      sessionId: summary.id,
+                      user: user.content,
+                      userAt: user.createdAt,
+                      assistant: message.content,
+                      assistantAt: message.createdAt,
+                    });
+                    user = undefined;
+                  }
+                }
+              }
+              const result = await service().memory.request(
+                value.id,
+                value.operation,
+                value.input,
+              );
+
+              return result;
+            }),
             list: method(ASSISTANTS_READ, async (_raw, context) => {
               if (!context.sessionId) return service().list();
               return [
@@ -575,36 +686,66 @@ export function assistantSource(
                 ...(value.input.id ? { id: value.input.id } : {}),
                 source: { kind: "manual" },
               });
-              memoryChanged();
+
               return entry;
             }),
             memoryRemove: method(ASSISTANTS_WRITE, async (raw, context) => {
               const value = z.object({ id, entryId: id }).strict().parse(raw);
               await scopedAssistant(value.id, context);
               await service().memory.delete(value.id, value.entryId);
-              memoryChanged();
             }),
           };
           return {
             permissions,
             slotContributions: contributions,
+            async runCompleted(event, observation) {
+              if (event.outcome === "failed" || event.outcome === "cancelled")
+                return;
+              const current = await bound({
+                ...event,
+                signal: observation.signal,
+              }).catch(() => undefined);
+              if (
+                !current?.assistant.memoryEnabled ||
+                current.identity.kind !== "chat" ||
+                current.conversation.delegationSource
+              )
+                return;
+              const user = event.messages.find(
+                (message) => message.role === "user",
+              );
+              const reply = [...event.messages]
+                .reverse()
+                .find((message) => message.role === "assistant");
+              if (!user || !reply) return;
+              observation.signal.throwIfAborted();
+              const original = current.conversation.messages.find(
+                (message) => message.id === user.id,
+              );
+              await service().memory.capture(current.assistant.id, {
+                runId: `message:${reply.id}`,
+                sessionId: event.sessionId,
+                user: user.text,
+                assistant: reply.text,
+                ...(event.completedAt
+                  ? { assistantAt: event.completedAt }
+                  : {}),
+                ...(original ? { userAt: original.createdAt } : {}),
+              });
+            },
             async sessionDeleted(event, signal) {
               activation.signal.throwIfAborted();
               signal.throwIfAborted();
               await service().onSessionDeleted(event.sessionId as SessionId);
               if (!event.forgetDerivedData) return;
-              let changed = false;
+
               for (const assistant of service().list()) {
-                for (const entry of await service().memory.list(assistant.id)) {
-                  activation.signal.throwIfAborted();
-                  signal.throwIfAborted();
-                  if (entry.source.sessionId === event.sessionId) {
-                    await service().memory.delete(assistant.id, entry.id);
-                    changed = true;
-                  }
-                }
+                signal.throwIfAborted();
+                await service().memory.forgetSession(
+                  assistant.id,
+                  event.sessionId,
+                );
               }
-              if (changed) memoryChanged();
             },
             commands: commands.map((command, index) => ({
               ...command,
@@ -637,10 +778,9 @@ export function assistantSource(
                           emit({});
                       };
                       const unsubscribe = service().onChanged(changed);
-                      memoryListeners.add(changed);
+
                       return () => {
                         unsubscribe();
-                        memoryListeners.delete(changed);
                       };
                     },
                   },
@@ -656,6 +796,7 @@ export function assistantSource(
                     current.assistant.id,
                     request.query,
                     request.maxChars,
+                    request.sessionId,
                   );
                   return text ? [{ id: "assistant-memory", text }] : [];
                 },
@@ -731,7 +872,7 @@ export function assistantSource(
                         ...(value.id ? { id: value.id } : {}),
                       },
                     );
-                    memoryChanged();
+
                     return entry;
                   }
                   if (!value.id)
@@ -750,7 +891,7 @@ export function assistantSource(
                     current.assistant.id,
                     value.id,
                   );
-                  memoryChanged();
+
                   return { removed };
                 }
                 if (definition.id === "assistant_task") {

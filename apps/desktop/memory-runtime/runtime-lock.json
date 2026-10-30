@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "python": {
+    "version": "3.13.18",
+    "release": "20261026",
+    "targets": {
+      "win32-x64": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.13.18%2B20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+        "sha256": "7369f7a35f261222a6ac8b3a87c1c88eeebee8af945d85346202591a64038dd3",
+        "executable": "python/python.exe"
+      }
+    }
+  },
+  "octopMemory": {
+    "version": "1.0.2",
+    "repository": "https://github.com/TencentCloud/octop-memory",
+    "commit": "ed11d5413246f7ab76f29e814a70e6afe32a022a",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 orcakit"
+  }
+}

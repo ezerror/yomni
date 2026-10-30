@@ -36,6 +36,12 @@ const api: DesktopApi = {
     startTask: (input) => ipcRenderer.invoke("assistants:startTask", input),
     cancelTask: (id) => ipcRenderer.invoke("assistants:cancelTask", { id }),
     memory: {
+      request: (id, operation, input) =>
+        ipcRenderer.invoke("assistants:memoryRequest", {
+          id,
+          operation,
+          input,
+        }),
       list: (id) => ipcRenderer.invoke("assistants:memoryList", { id }),
       save: (id, input) =>
         ipcRenderer.invoke("assistants:memorySave", { id, input }),

@@ -633,6 +633,7 @@ export function useAssistantControls({
   const profile =
     profileOpen && profileAssistant ? (
       <AssistantProfileLayout
+        contentWidth={profileSection === "memory" ? 1100 : undefined}
         name={profileAssistant.name}
         sections={profileSections}
         activeSection={profileSection}
@@ -673,6 +674,11 @@ export function useAssistantControls({
             key={profileAssistant.id}
             assistant={profileAssistant}
             assistants={assistants}
+            profiles={profiles}
+            onOpenConversation={async (conversation) => {
+              closeProfile();
+              await onOpenConversation?.(conversation);
+            }}
           />
         ) : profileSection === "tasks" ? (
           <AssistantTasksPage

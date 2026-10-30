@@ -79,6 +79,7 @@ import { registerIpc, registerThemeIpc } from "./ipc/register-ipc";
 import { registerAssistantIpc } from "./ipc/register-assistant-ipc";
 import { AssistantService } from "./services/assistant-service";
 import { AssistantMemoryService } from "./services/assistant-memory-service";
+import { completeMemoryModel } from "./services/assistant-memory-model";
 import { assistantSource } from "./plugins/embedded/assistants";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
 import { JsonProjectRepository } from "./infrastructure/json-project-repository";
@@ -543,7 +544,7 @@ app.whenReady().then(async () => {
       ),
   );
   configureResourceArtifacts(paths.pluginStorage, artifactDirectories);
-  const assistants = new AssistantService(
+  const assistants: AssistantService = new AssistantService(
     join(paths.root, "data", "assistants"),
     {
       conversations,
@@ -574,6 +575,20 @@ app.whenReady().then(async () => {
     },
     new AssistantMemoryService(
       join(paths.root, "data", "assistants", "memory"),
+      {
+        runtimeDirectory: app.isPackaged
+          ? join(process.resourcesPath, "memory-runtime")
+          : resolve(__dirname, "../../memory-runtime"),
+        workspace: (id) => assistants.get(id).workspacePath,
+        model: (id, request, settings, signal) =>
+          completeMemoryModel(
+            models,
+            assistants.get(id).selection,
+            request,
+            settings,
+            signal,
+          ),
+      },
     ),
   );
   await assistants.initialize();

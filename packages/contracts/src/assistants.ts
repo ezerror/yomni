@@ -50,6 +50,81 @@ export interface AssistantMemoryRecord {
   readonly updatedAt: string;
 }
 
+export const ASSISTANT_MEMORY_READ_OPERATIONS = [
+  "handshake",
+  "stats_counts",
+  "stats_growth",
+  "stats_atom_kinds",
+  "recent_journal",
+  "list_atoms",
+  "list_raw_events",
+  "list_entities",
+  "list_episodes",
+  "list_journal",
+  "list_candidates",
+  "get_atom",
+  "get_entity",
+  "get_episode",
+  "get_raw_event",
+  "get_candidate",
+  "terminal_about_me",
+  "terminal_current_focus",
+  "terminal_things_you_told_me",
+  "terminal_recent_stories",
+  "terminal_entities",
+  "tree",
+  "documents_get",
+  "conversation_records",
+  "settings_get",
+  "status",
+  "storage_check",
+  "storage_backups",
+  "portable_export",
+] as const;
+export const ASSISTANT_MEMORY_WRITE_OPERATIONS = [
+  "create_atom",
+  "replace_atom",
+  "deprecate_atom",
+  "promote_candidate",
+  "reject_candidate",
+  "extract",
+  "reconcile_documents",
+  "document_save",
+  "settings_save",
+  "storage_backup",
+  "storage_optimize",
+  "storage_restore",
+  "storage_delete_backup",
+  "portable_import",
+  "entity_page_save",
+  "entity_page_regenerate",
+  "forget_session",
+] as const;
+export type AssistantMemoryOperation =
+  | (typeof ASSISTANT_MEMORY_READ_OPERATIONS)[number]
+  | (typeof ASSISTANT_MEMORY_WRITE_OPERATIONS)[number];
+export interface AssistantMemorySettings {
+  readonly automatic: boolean;
+  readonly trigger: "idle" | "interval";
+  readonly idleSeconds: number;
+  readonly intervalSeconds: number;
+  readonly selection: ModelSelection | null;
+  readonly maxTokens: number;
+  readonly thinking: "auto" | "off" | "on";
+  readonly extraBody: Readonly<Record<string, unknown>>;
+  readonly lightTimeoutSeconds: number;
+  readonly heavyTimeoutSeconds: number;
+  readonly maxRetries: number;
+  readonly retryBackoffSeconds: number;
+  readonly proactive: {
+    readonly enabled: boolean;
+    readonly activeStart: string;
+    readonly activeEnd: string;
+    readonly minIntervalHours: number;
+    readonly maxIntervalHours: number;
+  };
+}
+
 export interface AssistantTask {
   readonly id: string;
   readonly assistantId: string;
@@ -106,6 +181,11 @@ export interface AssistantsApi {
   }): Promise<HostResult<AssistantTask>>;
   cancelTask(id: string): Promise<HostResult<void>>;
   readonly memory: {
+    request<T = unknown>(
+      id: string,
+      operation: AssistantMemoryOperation,
+      input?: Readonly<Record<string, unknown>>,
+    ): Promise<HostResult<T>>;
     list(id: string): Promise<HostResult<readonly AssistantMemoryRecord[]>>;
     save(
       id: string,

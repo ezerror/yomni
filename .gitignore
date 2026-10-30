@@ -6,6 +6,8 @@
 **/release/
 /plugins/*/vendor/
 .tmp/
+/apps/desktop/memory-runtime/python/
+**/__pycache__/
 *.log
 /.codegraph/
 .env
@@ -40,3 +42,5 @@
 !plugins/knowledge/LICENSE
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
+!apps/desktop/memory-runtime/vendor/LICENSE
+!apps/desktop/memory-runtime/THIRD_PARTY_NOTICES

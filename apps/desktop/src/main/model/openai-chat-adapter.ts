@@ -19,6 +19,7 @@ import { completionEndpoint } from "@anypal/model-catalog";
 import { openAiMessages, ToolArguments } from "./tool-wire";
 
 export interface OpenAiChatAdapterOptions {
+  readonly extraBody?: Readonly<Record<string, unknown>>;
   readonly maxOutputTokens?: number;
   readonly baseUrl: string;
   readonly apiKey: string;
@@ -62,6 +63,7 @@ export class OpenAiChatAdapter implements ModelAdapter {
               : {}),
           },
           body: JSON.stringify({
+            ...this.options.extraBody,
             model: this.options.model,
             ...(this.options.maxOutputTokens
               ? { max_tokens: this.options.maxOutputTokens }

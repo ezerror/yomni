@@ -208,6 +208,48 @@ async function fixture() {
 }
 
 describe("assistant embedded provider", () => {
+  it("captures durable completed chat snapshots once and excludes failed or delegated runs", async () => {
+    const { contributions, assistant, conversation, memory, service, records } =
+      await fixture();
+    const event = {
+      assistantId: assistant.id,
+      projectId: conversation.projectId,
+      sessionId: conversation.id,
+      runId: "captured-run",
+      outcome: "completed" as const,
+      messages: [
+        { id: "user", role: "user", text: "Remember the blue notebook." },
+        { id: "reply", role: "assistant", text: "I will remember it." },
+      ],
+    };
+    const observation = {
+      signal: new AbortController().signal,
+      generate: async () => "unused",
+    };
+    await contributions.runCompleted!(event, observation);
+    await contributions.runCompleted!(event, observation);
+    expect(await memory.request(assistant.id, "stats_counts")).toMatchObject({
+      raw_events: 2,
+    });
+    await contributions.runCompleted!(
+      { ...event, runId: "failed", outcome: "failed" },
+      observation,
+    );
+    await service.update({ id: assistant.id, memoryEnabled: false });
+    await contributions.runCompleted!(
+      { ...event, runId: "disabled" },
+      observation,
+    );
+    await service.update({ id: assistant.id, memoryEnabled: true });
+    records.set(conversation.id, {
+      ...conversation,
+      assistant: { ...conversation.assistant!, kind: "task" },
+    });
+    await contributions.runCompleted!({ ...event, runId: "task" }, observation);
+    expect(await memory.request(assistant.id, "stats_counts")).toMatchObject({
+      raw_events: 2,
+    });
+  });
   it("activates through the real Agent host and exposes its declared services, tools and context", async () => {
     const { directory, source, assistant, context, memory } = await fixture();
     const registry = new ToolRegistry();
@@ -303,8 +345,7 @@ describe("assistant embedded provider", () => {
           text: expect.stringContaining("assistant_task"),
         }),
       ]);
-      await memory.upsert(assistant.id, {
-        id: "derived-in-host",
+      const derived = await memory.upsert(assistant.id, {
         text: "A fact derived from this session",
         source: { kind: "user", sessionId: context.sessionId },
       });
@@ -322,7 +363,7 @@ describe("assistant embedded provider", () => {
       ).toBe(true);
       expect(
         (await memory.list(assistant.id)).map((entry) => entry.id),
-      ).not.toContain("derived-in-host");
+      ).not.toContain(derived.id);
     } finally {
       await runtime.close();
     }
@@ -340,18 +381,15 @@ describe("assistant embedded provider", () => {
       at: "2999-01-01T00:00:00.000Z",
     });
     await memory.upsert(assistant.id, {
-      id: "derived",
       text: "A fact from this chat",
       source: { kind: "user", sessionId: conversation.id },
     });
     await memory.upsert(assistant.id, {
-      id: "manual",
       text: "A manually managed preference",
       kind: "preference",
       source: { kind: "manual" },
     });
     await memory.upsert(assistant.id, {
-      id: "other-session",
       text: "A separate task fact",
       source: { kind: "task", sessionId: "other-session" },
     });
@@ -370,8 +408,8 @@ describe("assistant embedded provider", () => {
       new AbortController().signal,
     );
     expect(
-      (await memory.list(assistant.id)).map((entry) => entry.id).sort(),
-    ).toEqual(["manual", "other-session"]);
+      (await memory.list(assistant.id)).map((entry) => entry.text).sort(),
+    ).toEqual(["A manually managed preference", "A separate task fact"]);
   });
 
   it("declares reusable services, permission checks and saved-change events for independent consumers", async () => {

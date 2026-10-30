@@ -8,6 +8,7 @@ for (const file of [
   "activity-list.css",
   "agent-identity.css",
   "assistants.css",
+  "assistant-memory.css",
   "settings-records.css",
   "accent-text.css",
   "link-preview.css",

@@ -190,6 +190,30 @@ async function fixture() {
 }
 
 describe("AssistantService", () => {
+  it("dispatches a due check-in once, using the assistant's care instructions and normal result delivery", async () => {
+    const { service, memory, inputs, complete, records } = await fixture();
+    const assistant = service.list()[0]!;
+    const origin = await service.open(assistant.id);
+    await memory.request(assistant.id, "document_save", {
+      name: "PROACTIVE.md",
+      content: "Ask one brief question in Chinese.",
+    });
+    vi.spyOn(memory, "proactiveDue").mockResolvedValue(true);
+    await service.tick();
+    const task = (await service.tasks(assistant.id))[0]!;
+    expect(task.status).toBe("running");
+    expect(inputs[0]?.content).toContain("Ask one brief question in Chinese.");
+    await service.tick();
+    expect(inputs).toHaveLength(1);
+    await complete(task, "今天感觉如何？");
+    expect(
+      records
+        .get(origin.id)
+        ?.messages.some((message) =>
+          String(message.content).includes("今天感觉如何？"),
+        ),
+    ).toBe(true);
+  });
   it("creates isolated real workspaces and retains their files across renaming, fresh chats and restarts", async () => {
     const { service, makeService, records } = await fixture();
     const first = service.list()[0]!;

@@ -651,6 +651,7 @@ export interface AssistantProfileSection {
 }
 
 export interface AssistantProfileLayoutProps {
+  contentWidth?: number | undefined;
   name: string;
   avatar?: ReactNode;
   sections: readonly AssistantProfileSection[];
@@ -681,6 +682,7 @@ export function AssistantProfileActions({ children }: { children: ReactNode }) {
 
 /** A secondary navigation column with a single, independently scrolling content page. */
 export function AssistantProfileLayout({
+  contentWidth,
   name,
   avatar,
   sections,
@@ -703,6 +705,13 @@ export function AssistantProfileLayout({
     <AssistantProfileActionTarget.Provider value={actionTarget}>
       <section
         className="mu-assistant-profile"
+        style={
+          contentWidth
+            ? ({
+                "--mu-assistant-profile-content-width": `${contentWidth}px`,
+              } as React.CSSProperties)
+            : undefined
+        }
         role="region"
         aria-label={copy.title}
       >

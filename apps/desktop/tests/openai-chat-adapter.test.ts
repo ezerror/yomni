@@ -5,6 +5,49 @@ import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OpenAiChatAdapter", () => {
+  it("applies memory inference parameters while retaining the host messages and model", async () => {
+    let body: any;
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response("data: [DONE]\n\n");
+    });
+    const adapter = new OpenAiChatAdapter({
+      baseUrl: "https://fixture.test/v1",
+      model: "host-model",
+      reasoningEffort: "none",
+      apiKey: "",
+      maxOutputTokens: 2048,
+      extraBody: {
+        temperature: 0.1,
+        model: "other",
+        messages: [],
+        stream: false,
+      },
+    });
+    for await (const _ of adapter.stream({
+      sessionId: "s" as SessionId,
+      runId: "r" as RunId,
+      messages: [
+        {
+          id: "u",
+          role: "user",
+          content: "Extract this evidence",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      tools: [],
+      signal: new AbortController().signal,
+    })) {
+      /* drain */
+    }
+    expect(body).toMatchObject({
+      temperature: 0.1,
+      model: "host-model",
+      max_tokens: 2048,
+      stream: true,
+      messages: [{ role: "user", content: "Extract this evidence" }],
+    });
+  });
   it.each([
     ["https://api.deepseek.com", "custom-alias", "high"],
     ["https://gateway.test/v1", "deepseek/deepseek-reasoner", "high"],

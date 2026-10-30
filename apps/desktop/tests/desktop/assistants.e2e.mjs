@@ -95,7 +95,91 @@ const server = createServer(async (request, response) => {
         },
       ],
     });
-  if (query.includes("fixture:workspace-task-write")) {
+  if (query.includes("INPUT (raw events to extract from):")) {
+    const raw = JSON.parse(
+      query
+        .split("INPUT (raw events to extract from):")
+        .at(-1)
+        .split("OUTPUT:")[0]
+        .trim(),
+    );
+    if (query.includes("You are an Episode Extractor")) {
+      const diary = raw.find(
+        (event) =>
+          event.event_type === "user_message" &&
+          event.content.includes("felt anxious"),
+      );
+      send({
+        content: JSON.stringify({
+          episodes: diary
+            ? [
+                {
+                  summary: "The user felt anxious after a difficult meeting.",
+                  verbatim_quote: diary.content,
+                  quote_event_id: diary.event_id,
+                  source_refs: [diary.event_id],
+                  occurred_at: diary.timestamp,
+                  emotion: "anxious",
+                  intensity: 4,
+                  people: [],
+                  topics: ["work"],
+                },
+              ]
+            : [],
+        }),
+      });
+    } else {
+      const user = raw.find((event) => event.event_type === "user_message");
+      send({
+        content: JSON.stringify({
+          candidates: user
+            ? [
+                {
+                  candidate_type: "Fact",
+                  title: "Acceptance source",
+                  assertion: user.content,
+                  verbatim_quote: user.content,
+                  quote_event_id: user.event_id,
+                  subject: {
+                    name: "User",
+                    entity_type: "Person",
+                    entity_id_hint: "",
+                  },
+                  target_entities: [],
+                  source_refs: [user.event_id],
+                  confidence: "medium",
+                  importance: "low",
+                  recommended_action: "needs_review",
+                  promotion_reason: "Review the source before accepting.",
+                },
+              ]
+            : [],
+        }),
+      });
+    }
+  } else if (query.includes("summary_markdown")) {
+    send({
+      content: JSON.stringify({
+        headline: "Assistant context",
+        summary_markdown: "Reviewed assistant memories.",
+        topics: ["preferences"],
+      }),
+    });
+  } else if (
+    !input.tools?.length &&
+    (query.includes("episodes") ||
+      query.includes("same_entity") ||
+      query.includes("manual_documents"))
+  ) {
+    send({
+      content: JSON.stringify({
+        episodes: [],
+        same_entity: false,
+        decision: "keep",
+        actions: [],
+      }),
+    });
+  } else if (query.includes("fixture:workspace-task-write")) {
     if (!results.length)
       call("filesystem_create", {
         path: "task-workspace.txt",
@@ -190,6 +274,7 @@ const server = createServer(async (request, response) => {
   response.end("data: [DONE]\n\n");
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
+console.log("Assistant acceptance: local model ready");
 const env = {
   ...process.env,
   PAL_TEST_DATA: data,
@@ -201,6 +286,7 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 
 async function launch() {
+  console.log("Assistant acceptance: launching isolated Electron");
   application = await electron.launch({
     args: [
       "--disable-gpu",
@@ -210,7 +296,10 @@ async function launch() {
     env,
   });
   const logs = [];
-  application.process().stderr.on("data", (chunk) => logs.push(String(chunk)));
+  application.process().stderr.on("data", (chunk) => {
+    logs.push(String(chunk));
+    void writeFile(join(artifacts, "electron-live.log"), logs.join(""));
+  });
   application.process().stdout.on("data", (chunk) => logs.push(String(chunk)));
   application.process().once("exit", () => {
     void writeFile(
@@ -219,8 +308,21 @@ async function launch() {
     );
   });
   page = await application.firstWindow({ timeout: 30_000 });
-  await page.waitForFunction(() => Boolean(window.pal?.userAccounts));
+  console.log("Assistant acceptance: first window loaded", page.url());
+  page.on("console", (message) => {
+    if (message.type() === "error")
+      console.log("Initial renderer:", message.text());
+  });
+  await page.waitForFunction(
+    () => Boolean(window.pal?.userAccounts),
+    undefined,
+    { timeout: 30000 },
+  );
   const session = await page.evaluate(() => window.pal.userAccounts.session());
+  console.log(
+    "Assistant acceptance: account session ready",
+    session.setupRequired,
+  );
   if (session.setupRequired)
     page = await setupAdministrator(application, page, {
       username: "assistant-fixture",
@@ -339,6 +441,10 @@ async function conversation(id) {
   }, id);
 }
 async function newChat() {
+  await focusTestWindow();
+  await expect(page.locator('section.workspace[aria-busy="true"]')).toHaveCount(
+    0,
+  );
   await page
     .getByRole("button", { name: /^New (?:conversation|chat)$/ })
     .first()
@@ -872,6 +978,10 @@ try {
     "profile memory supports add, edit, delete and returning to chat",
     async () => {
       const dialog = await openProfile("Memory");
+      await dialog
+        .getByRole("tab", { name: "Memory library", exact: true })
+        .click();
+      await dialog.getByRole("tab", { name: "List", exact: true }).click();
       await expect(
         dialog
           .locator(".mu-assistant-profile-header")
@@ -885,28 +995,38 @@ try {
       await dialog
         .getByRole("button", { name: "Add memory", exact: true })
         .click();
-      await dialog
+      await page
+        .getByRole("dialog", { name: "Add memory", exact: true })
         .getByLabel("Memory", { exact: true })
         .fill("Manual fixture fact");
-      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Add memory", exact: true })
+        .getByRole("button", { name: "Save", exact: true })
+        .click();
       const entry = dialog
-        .locator(".mu-assistant-memory-entry")
+        .locator(".mu-memory-record")
         .filter({ hasText: "Manual fixture fact" });
       await expect(entry).toBeVisible();
-      await entry
-        .getByRole("button", { name: "Edit memory", exact: true })
-        .click();
-      await dialog
+      await entry.getByRole("button", { name: "Edit", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Edit", exact: true })
         .getByLabel("Memory", { exact: true })
         .fill("Updated fixture fact");
-      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Edit", exact: true })
+        .getByRole("button", { name: "Save", exact: true })
+        .click();
       const updated = dialog
-        .locator(".mu-assistant-memory-entry")
+        .locator(".mu-memory-record")
         .filter({ hasText: "Updated fixture fact" });
       await expect(updated).toBeVisible();
       await shot("05-memory-light");
       await updated
-        .getByRole("button", { name: "Remove memory", exact: true })
+        .getByRole("button", { name: "Forget", exact: true })
+        .click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Confirm", exact: true })
         .click();
       await expect(updated).toHaveCount(0);
       await closeProfile();
@@ -915,6 +1035,148 @@ try {
           entry.text.includes("fixture fact"),
         ),
       );
+    },
+  );
+  await step(
+    "expert memory workbench exposes real documents, extraction, diary, settings and storage",
+    async () => {
+      await send(
+        "I felt anxious after a difficult meeting today. fixture:ping",
+        "MAIN_AVAILABLE",
+      );
+      const region = await openProfile("Memory");
+      const tab = async (name) => {
+        await region.getByRole("tab", { name, exact: true }).click();
+        await expect(region.locator(".mu-memory-workspace")).toBeVisible();
+      };
+      await region
+        .getByRole("button", { name: "Extract now", exact: true })
+        .click();
+      await expect(
+        region.getByRole("button", {
+          name: "Extracting memories",
+          exact: true,
+        }),
+      ).not.toBeVisible({ timeout: 60000 });
+      await expect(region.locator(".mu-dialog-notice-error")).toHaveCount(0);
+      await shot("05a-memory-overview-light");
+      await tab("User profile");
+      await shot("05b-memory-user-profile");
+      await tab("Candidates");
+      await expect(region.locator(".mu-memory-record").first()).toBeVisible();
+      await region
+        .getByRole("button", { name: "View sources", exact: true })
+        .first()
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Details", exact: true }),
+      ).toBeVisible();
+      await shot("05c-memory-source-dialog");
+      await page.keyboard.press("Escape");
+      const accept = region
+        .getByRole("button", { name: "Accept", exact: true })
+        .first();
+      if (await accept.isVisible()) {
+        await accept.click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Confirm", exact: true })
+          .click();
+      }
+      await tab("Memory library");
+      await region
+        .getByRole("tab", { name: "Raw material", exact: true })
+        .click();
+      await expect(region.locator(".mu-memory-record").first()).toBeVisible();
+      await shot("05d-memory-raw-material");
+      for (const [name, filename, value] of [
+        [
+          "Strong memory",
+          "MEMORY.md",
+          "Owner rule: discuss plans before publishing.",
+        ],
+        ["User file", "USER.md", "Call me Alex. Prefer concise answers."],
+      ]) {
+        await tab(name);
+        const field = region.getByLabel(filename, { exact: true });
+        await expect(field).toBeEditable();
+        await field.fill(value);
+        await region.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(region).toContainText("Document saved");
+        assert.equal(
+          await readFile(join(first.workspacePath, filename), "utf8"),
+          value,
+        );
+      }
+      await shot("05e-memory-user-file");
+      await tab("Emotional diary");
+      await expect(region).toContainText(
+        "The user felt anxious after a difficult meeting.",
+      );
+      await shot("05f-memory-emotional-diary");
+      await tab("Organization log");
+      await expect(region.locator(".mu-memory-record").first()).toBeVisible();
+      await tab("Conversations");
+      await region.locator(".mu-memory-topic > summary").first().click();
+      await expect(
+        region.getByRole("button", { name: "Open chat", exact: true }).first(),
+      ).toBeVisible();
+      await shot("05g-memory-conversations");
+      await tab("Proactive care");
+      await region
+        .getByLabel("Active hours start", { exact: true })
+        .fill("10:00");
+      await region.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(region).toContainText("Saved");
+      await tab("Settings");
+      await region
+        .getByRole("switch", { name: "Automatic extraction", exact: true })
+        .uncheck();
+      await region
+        .getByLabel("Output token limit (0 = automatic)", { exact: true })
+        .fill("0");
+      await region
+        .getByLabel("OpenAI-compatible request parameters (JSON)", {
+          exact: true,
+        })
+        .fill('{"temperature":0.1}');
+      await region.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(region).toContainText("Saved");
+      await region
+        .getByRole("button", { name: "Check storage", exact: true })
+        .click();
+      await expect(region).toContainText("Healthy");
+      await region
+        .getByRole("button", { name: "Create backup", exact: true })
+        .click();
+      await expect(region).toContainText("Backup created");
+      const exported = join(artifacts, "memory.hmpkg");
+      await (
+        await application.browserWindow(page)
+      ).evaluate((window, path) => {
+        window.webContents.session.once("will-download", (_event, item) =>
+          item.setSavePath(path),
+        );
+      }, exported);
+      await region
+        .getByRole("button", { name: "Export memory", exact: true })
+        .click();
+      await expect
+        .poll(async () => (await stat(exported).catch(() => null))?.size ?? 0, {
+          timeout: 20000,
+        })
+        .toBeGreaterThan(0);
+      assert.equal((await readFile(exported)).subarray(0, 2).toString(), "PK");
+      await region
+        .getByLabel("Memory package", { exact: true })
+        .setInputFiles(exported);
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Import memory", exact: true })
+        .click();
+      await expect(region).toContainText("Memories imported");
+      await shot("05h-memory-settings-storage");
+      await closeProfile();
     },
   );
   await step("another assistant has an isolated memory domain", async () => {
@@ -1525,6 +1787,8 @@ try {
         await assertLayout();
       }
       const memory = await openProfile("记忆", true);
+      await memory.getByRole("tab", { name: "记忆库", exact: true }).click();
+      await memory.getByRole("tab", { name: "列表视图", exact: true }).click();
       await expect(
         memory.getByRole("button", { name: "添加记忆", exact: true }),
       ).toBeVisible();

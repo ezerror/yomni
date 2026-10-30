@@ -1,4 +1,5 @@
 import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
+import { prepareMemoryRuntime } from "./prepare-memory-runtime.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -45,6 +46,7 @@ const appDir = join(staging, "app");
 const resources = join(staging, "resources");
 await mkdir(appDir, { recursive: true });
 await mkdir(join(resources, "plugins"), { recursive: true });
+await prepareMemoryRuntime(join(resources, "memory-runtime"));
 await buildWindowsUpdateHelper(join(resources, "update-helper"));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(

@@ -1,0 +1,14 @@
+Octop Memory 1.0.2
+Copyright (c) 2026 orcakit
+https://github.com/TencentCloud/octop-memory
+Source revision: ed11d5413246f7ab76f29e814a70e6afe32a022a
+The unmodified engine is redistributed under MIT. See vendor/LICENSE.
+PAL's worker.py is a separate transport and lifecycle adapter.
+
+CPython 3.13.18 (python-build-standalone release 20261026)
+https://github.com/astral-sh/python-build-standalone
+The pinned Windows x64 runtime and its included libraries are distributed
+with their original licenses in python/python/LICENSE.txt and the runtime
+library directories. runtime-lock.json records the release and SHA-256.
+The runtime is downloaded only during development/build preparation and
+copied into the desktop distribution. Installed PAL does not download it.

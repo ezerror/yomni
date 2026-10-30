@@ -77,9 +77,15 @@ export {
 
 export * from "./agent-identity.js";
 export * from "./assistants.js";
+export * from "./assistant-memory.js";
+export * from "./assistant-memory-labels.js";
 
 export * from "./model-capabilities.js";
-export { ExtensionCatalogItem, ExtensionCatalogList, ExtensionDetailHeader } from "./extension-presentation.js";
+export {
+  ExtensionCatalogItem,
+  ExtensionCatalogList,
+  ExtensionDetailHeader,
+} from "./extension-presentation.js";
 export { LinkPreview, type LinkPreviewData } from "./link-preview.js";
 
 export * from "./storage-bar.js";

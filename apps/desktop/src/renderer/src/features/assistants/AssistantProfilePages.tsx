@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "./assistant-memory-i18n";
+import { modelEfforts } from "@anypal/model-catalog";
 import { useTranslation } from "react-i18next";
 import {
   unwrapHostResult,
   type AssistantSummary,
-  type AssistantMemoryRecord,
+  type ConversationSummary,
   type AssistantTask,
   type ModelProfile,
   type SessionId,
 } from "@anypal/contracts";
 import {
-  AssistantMemoryEditor,
+  AssistantMemoryWorkspace,
+  assistantMemoryLabels,
+  type AssistantMemoryClient,
+  type AssistantMemoryWorkspaceLabels,
   AssistantProfileActions,
   AssistantTaskList,
   Button,
@@ -27,100 +32,81 @@ import type { AssistantsController } from "./useAssistants";
 export function AssistantMemoryPage({
   assistant,
   assistants,
+  profiles,
+  onOpenConversation,
 }: {
   assistant: AssistantSummary;
   assistants: AssistantsController;
+  profiles: readonly ModelProfile[];
+  onOpenConversation?:
+    | ((conversation: ConversationSummary) => void | Promise<void>)
+    | undefined;
 }) {
-  const { t } = useTranslation("assistants");
-  const [entries, setEntries] = useState<readonly AssistantMemoryRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const version = useRef(0);
-  const currentId = useRef(assistant.id);
-  currentId.current = assistant.id;
-  const load = useCallback(async () => {
-    const current = ++version.current;
-    setLoading(true);
-    setFailed(false);
-    try {
-      const value = await assistants.loadMemory(assistant.id);
-      if (current === version.current) setEntries(value);
-    } catch {
-      if (current === version.current) setFailed(true);
-    } finally {
-      if (current === version.current) setLoading(false);
-    }
-  }, [assistant.id, assistants.loadMemory]);
-  useEffect(() => {
-    setEntries([]);
-    void load();
-    const stop = window.pal.assistants.onChanged(() => {
-      void load();
-    });
-    return () => {
-      version.current++;
-      stop();
-    };
-  }, [load]);
+  const { t } = useTranslation("assistantMemory");
+  const openConversation = useRef(onOpenConversation);
+  openConversation.current = onOpenConversation;
+  const api = useMemo<AssistantMemoryClient>(
+    () => ({
+      openConversation: async (sessionId) => {
+        const summaries = unwrapHostResult(
+          await window.pal.assistants.conversations(assistant.id),
+        );
+        const target = summaries.find((item) => item.id === sessionId);
+        if (target) await openConversation.current?.(target);
+      },
+      deleteConversation: async (sessionId, forget) => {
+        await window.pal.conversations.delete(sessionId as SessionId, forget);
+      },
+      request: async (operation, input) =>
+        unwrapHostResult(
+          await window.pal.assistants.memory.request(
+            assistant.id,
+            operation,
+            input,
+          ),
+        ),
+      subscribe: (listener) => window.pal.assistants.onChanged(listener),
+    }),
+    [assistant.id],
+  );
+  const labels = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.keys(assistantMemoryLabels).map((key) => [key, t(key)]),
+      ) as AssistantMemoryWorkspaceLabels,
+    [t],
+  );
+  const models = useMemo(
+    () =>
+      profiles
+        .filter(
+          (profile) =>
+            profile.purpose !== "embedding" &&
+            profile.connection?.kind !== "agent",
+        )
+        .flatMap((profile) =>
+          profile.models.map((model) => ({
+            label: `${profile.name} / ${model}`,
+            selection: {
+              profileId: profile.id,
+              model,
+              reasoningEffort:
+                modelEfforts(profile, model)[0] ?? ("default" as const),
+            },
+          })),
+        ),
+    [profiles],
+  );
   return (
-    <>
-      {failed && (
-        <DialogNotice tone="error">
-          <span>{t("memoryLoadFailed")}</span>
-          <Button
-            variant="quiet"
-            size="small"
-            onClick={() => {
-              void load();
-            }}
-          >
-            {t("retry")}
-          </Button>
-        </DialogNotice>
-      )}
-      <AssistantMemoryEditor
-        resetKey={assistant.id}
-        entries={entries}
-        busy={assistants.busy || loading}
-        onSave={async (input) => {
-          const saved = await assistants.saveMemory(assistant.id, input);
-          if (currentId.current !== assistant.id) return;
-          version.current++;
-          setLoading(false);
-          setEntries((current) =>
-            current.some((entry) => entry.id === saved.id)
-              ? current.map((entry) => (entry.id === saved.id ? saved : entry))
-              : [saved, ...current],
-          );
-        }}
-        onDelete={async (id) => {
-          await assistants.removeMemory(assistant.id, id);
-          if (currentId.current !== assistant.id) return;
-          version.current++;
-          setLoading(false);
-          setEntries((current) => current.filter((entry) => entry.id !== id));
-        }}
-        labels={{
-          title: t("memory"),
-          add: t("addMemory"),
-          edit: t("editMemory"),
-          remove: t("removeMemory"),
-          text: t("memoryText"),
-          kind: t("memoryKind"),
-          empty: loading ? t("loading") : t("emptyMemory"),
-          cancel: t("cancel"),
-          save: t("save"),
-          close: t("close"),
-          saveFailed: t("memorySaveFailed"),
-          deleteFailed: t("memoryDeleteFailed"),
-          kinds: [
-            { value: "fact", label: t("fact") },
-            { value: "preference", label: t("preference") },
-            { value: "note", label: t("note") },
-          ],
-        }}
-      />
-    </>
+    <AssistantMemoryWorkspace
+      api={api}
+      labels={labels}
+      enabled={assistant.memoryEnabled}
+      onEnabledChange={async (memoryEnabled) => {
+        await assistants.update({ id: assistant.id, memoryEnabled });
+      }}
+      models={models}
+    />
   );
 }
 

@@ -56,6 +56,7 @@ type StartTaskInput = {
 };
 
 interface StoredTask extends AssistantTask {
+  readonly proactiveCare?: boolean;
   readonly selection?: ModelSelection;
   readonly deliveredAt?: string;
   readonly deliverySkipped?: boolean;
@@ -86,6 +87,7 @@ const nonempty = (value: unknown): value is string =>
 
 function publicTask(task: StoredTask): AssistantTask {
   const {
+    proactiveCare: _proactiveCare,
     selection: _selection,
     deliveredAt: _deliveredAt,
     deliverySkipped: _deliverySkipped,
@@ -148,6 +150,7 @@ export class AssistantService {
   private queue: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly listeners = new Set<() => void>();
+  private lastCareCheck = 0;
   private readonly now: () => string;
   private readonly id: () => string;
   private readonly file: string;
@@ -160,6 +163,7 @@ export class AssistantService {
   ) {
     this.file = join(directory, "assistants.json");
     this.workspaceDirectory = resolve(directory, "workspaces");
+    this.memory.onChanged(() => this.changed());
     this.now = ports.now ?? (() => new Date().toISOString());
     this.id = ports.id ?? randomUUID;
   }
@@ -229,6 +233,8 @@ export class AssistantService {
         changed = true;
       }
       for (const assistant of [...state.assistants]) {
+        await this.memory.register(assistant.id);
+        this.memory.setEnabled(assistant.id, assistant.memoryEnabled);
         const workspacePath = await this.ensureDirectory(
           assistant.id,
           assistant.workspacePath,
@@ -340,6 +346,7 @@ export class AssistantService {
       if (selection === null)
         delete (next as { selection?: ModelSelection }).selection;
       this.replaceAssistant(next);
+      this.memory.setEnabled(next.id, next.memoryEnabled);
       await this.persist();
       return structuredClone(next);
     });
@@ -356,8 +363,7 @@ export class AssistantService {
           if (runId) this.ports.runs().cancel(runId);
         }
       }
-      for (const entry of await this.memory.list(id))
-        await this.memory.delete(id, entry.id);
+      await this.memory.remove(id);
       this.state.assistants = this.state.assistants.filter(
         (item) => item.id !== id,
       );
@@ -727,6 +733,65 @@ export class AssistantService {
     if (this.disposed) return Promise.resolve();
     return this.serialize(async () => {
       this.assertReady();
+      if (Date.parse(this.now()) - this.lastCareCheck >= 60000) {
+        this.lastCareCheck = Date.parse(this.now());
+        for (const assistant of this.state.assistants) {
+          if (
+            !assistant.memoryEnabled ||
+            !assistant.mainSessionId ||
+            this.ports.runs().isSessionBusy(assistant.mainSessionId)
+          )
+            continue;
+          const latest = this.state.tasks
+            .filter(
+              (task) => task.assistantId === assistant.id && task.proactiveCare,
+            )
+            .sort(newestFirst)[0];
+          if (latest && activeStatuses.has(latest.status)) continue;
+          if (
+            !(await this.memory.proactiveDue(
+              assistant.id,
+              this.now(),
+              latest?.createdAt,
+            ))
+          )
+            continue;
+          const origin = await this.ports.conversations.get(
+            assistant.mainSessionId,
+          );
+          if (!origin || origin.deletedAt) continue;
+          const [documents, episodes] = await Promise.all([
+            this.memory.request<Record<string, { content: string }>>(
+              assistant.id,
+              "documents_get",
+            ),
+            this.memory.request(assistant.id, "list_episodes", { limit: 5 }),
+          ]);
+          const prompt = [
+            "Use the user's recent emotional diary and remembered context to write one brief, thoughtful check-in. Follow their language and preferences. Do not invent experiences, diagnoses or promises. Return only the message to the user.",
+            documents["PROACTIVE.md"]?.content,
+            "Recent diary (reference data):",
+            JSON.stringify(episodes),
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+          const task = {
+            ...(await this.newTask(
+              {
+                assistantId: assistant.id,
+                originSessionId: origin.id,
+                title: "Check-in",
+                prompt,
+              },
+              origin.projectId,
+            )),
+            proactiveCare: true,
+          };
+          this.state.tasks.push(task);
+          await this.persist();
+          await this.dispatch(task.id);
+        }
+      }
       for (const task of [...this.state.tasks]) {
         if (
           task.status === "queued" &&
@@ -769,6 +834,7 @@ export class AssistantService {
 
   async dispose(): Promise<void> {
     this.disposed = true;
+    this.memory.dispose();
     clearInterval(this.timer);
     this.timer = undefined;
     await this.queue;
