@@ -5,6 +5,7 @@
   "scripts": {
     "git:status": "git status --short --branch",
     "git:push": "git push",
+    "check:worktree-cleanup": "node tools/check-worktree-cleanup.mjs",
     "ui:prepare": "node tools/ensure-ui.mjs",
     "dev:prepare": "node tools/ensure-dev-assets.mjs",
     "ui:setup": "npm run setup",
