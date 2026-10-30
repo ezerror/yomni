@@ -8,10 +8,55 @@ import {
 } from "@anypal/contracts";
 import type { PluginSource } from "@anypal/plugin-host";
 import type { WorkspaceBindingService } from "../../services/workspace-binding-service";
+import {
+  accessGroup,
+  accessOperationId,
+  describeAccess,
+  type AccessDescription,
+} from "./access-presentation";
 
 const OWNER = "pal.app-workspaces";
 const READ = `${OWNER}.read`;
 const WRITE = `${OWNER}.write`;
+const GROUP = accessGroup("pal.workspaces", "Workspaces", "工作区");
+const descriptions: Record<string, AccessDescription> = {
+  snapshot: [
+    "Read workspace usage",
+    "Read which conversations use each working directory",
+    "读取工作区占用",
+    "读取各个工作目录关联的会话",
+  ],
+  bind: [
+    "Change conversation workspace",
+    "Bind or release the working directory used by a conversation",
+    "切换会话工作区",
+    "绑定或解除会话使用的工作目录",
+  ],
+  createConversation: [
+    "Create a conversation in a workspace",
+    "Create a conversation bound to the selected working directory",
+    "在工作区创建会话",
+    "创建使用所选工作目录的会话",
+  ],
+  prepareRemoval: [
+    "Prepare workspace removal",
+    "Reserve a working directory for removal and check its conversation usage",
+    "准备移除工作区",
+    "锁定待移除的工作目录并检查其会话占用",
+  ],
+  finishRemoval: [
+    "Finish workspace removal",
+    "Complete removal coordination and release the directory reservation",
+    "完成工作区移除",
+    "完成目录移除协调并解除锁定",
+  ],
+  cancelRemoval: [
+    "Cancel workspace removal",
+    "Cancel pending removal and release the directory reservation",
+    "取消工作区移除",
+    "取消待处理的目录移除并解除锁定",
+  ],
+};
 const project = z.string().min(1).max(80);
 const session = z.string().uuid();
 const path = z.string().min(1).max(4096);
@@ -59,11 +104,34 @@ export function workspaceBindingsSource(
     "cancelRemoval",
   ];
   const access: PluginAccessDefinition[] = [
+    {
+      id: READ,
+      ...describeAccess(GROUP, [
+        "Read workspace usage",
+        "Read conversation workspace bindings and changes",
+        "读取工作区占用",
+        "读取会话工作区绑定及其变化",
+      ]),
+      effect: "read",
+      scope: "project",
+      target: { kind: "permission", id: READ },
+    },
+    {
+      id: WRITE,
+      ...describeAccess(GROUP, [
+        "Manage conversation workspaces",
+        "Bind working directories, create conversations and coordinate directory removal",
+        "管理会话工作区",
+        "绑定工作目录、创建会话并协调目录移除",
+      ]),
+      effect: "write",
+      scope: "project",
+      target: { kind: "permission", id: WRITE },
+    },
     ...readMethods.map(
       (operation): PluginAccessDefinition => ({
-        id: `${OWNER}.${operation}`,
-        title: operation,
-        description: `Conversation workspace: ${operation}`,
+        id: accessOperationId(OWNER, operation),
+        ...describeAccess(GROUP, descriptions[operation]!),
         effect: "read",
         scope: "project",
         target: {
@@ -75,9 +143,8 @@ export function workspaceBindingsSource(
     ),
     ...writeMethods.map(
       (operation): PluginAccessDefinition => ({
-        id: `${OWNER}.${operation}`,
-        title: operation,
-        description: `Conversation workspace: ${operation}`,
+        id: accessOperationId(OWNER, operation),
+        ...describeAccess(GROUP, descriptions[operation]!),
         effect: "write",
         scope: "project",
         target: {
@@ -89,8 +156,12 @@ export function workspaceBindingsSource(
     ),
     {
       id: `${OWNER}.changed`,
-      title: "对话工作区变化",
-      description: "订阅对话绑定变化",
+      ...describeAccess(GROUP, [
+        "Observe workspace changes",
+        "Receive changes to conversation working-directory bindings",
+        "订阅工作区变化",
+        "接收会话工作目录绑定的变化",
+      ]),
       effect: "observe",
       scope: "project",
       target: {

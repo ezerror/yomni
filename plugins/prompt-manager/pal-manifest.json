@@ -46,6 +46,61 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.prompt-manager.read",
+          "title": "Read prompt settings",
+          "description": "Read global or project prompt blocks, inherited overrides and their revision.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取提示词设置",
+              "description": "读取全局或项目提示词内容、继承的覆盖配置及版本。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.prompts",
+            "title": "Prompts",
+            "locales": {
+              "zh-CN": {
+                "title": "提示词"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.prompt-manager.read"
+          }
+        },
+        {
+          "id": "pal.prompt-manager.save",
+          "title": "Save prompt overrides",
+          "description": "Save global or project prompt edits after checking the source and revision.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存提示词覆盖",
+              "description": "核对原始内容及版本后保存全局或项目提示词覆盖。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.prompts",
+            "title": "Prompts",
+            "locales": {
+              "zh-CN": {
+                "title": "提示词"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.prompt-manager.save"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.prompt-manager.read",

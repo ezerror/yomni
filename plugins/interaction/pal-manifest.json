@@ -203,11 +203,130 @@
     "provides": {
       "access": [
         {
-          "id": "pal.interaction.questions.list",
-          "title": "Read pending run questions",
-          "description": "Read questions in an explicitly bound run",
+          "id": "pal.interaction.plan.request",
+          "title": "Request plan approval",
+          "description": "Present a plan to the user and wait for approval or further feedback.",
+          "locales": {
+            "zh-CN": {
+              "title": "请求计划审批",
+              "description": "向用户展示计划，等待批准或进一步反馈。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.interaction.plan.request"
+          }
+        },
+        {
+          "id": "pal.interaction.question.ask",
+          "title": "Ask user questions",
+          "description": "Present questions and wait for the user's answers or cancellation.",
+          "locales": {
+            "zh-CN": {
+              "title": "向用户提问",
+              "description": "展示问题并等待用户回答或取消。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.interaction.question.ask"
+          }
+        },
+        {
+          "id": "pal.interaction.presentation.read",
+          "title": "Read question or approval",
+          "description": "Read a bound question, its answer or the plan approval state for a conversation card.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取提问或审批",
+              "description": "读取会话卡片对应的问题、答案或计划审批状态。"
+            }
+          },
           "effect": "read",
           "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.interaction.presentation.read"
+          }
+        },
+        {
+          "id": "pal.interaction.presentation.respond",
+          "title": "Answer question or approval",
+          "description": "Submit an answer, cancellation, plan approval or request to continue planning.",
+          "locales": {
+            "zh-CN": {
+              "title": "回答提问或审批",
+              "description": "提交问题答案、取消、计划批准或继续规划的反馈。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.interaction.presentation.respond"
+          }
+        },
+        {
+          "id": "pal.interaction.questions.list",
+          "title": "Read pending run questions",
+          "description": "Read pending questions in the explicitly bound conversation and run.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取待回答问题",
+              "description": "读取明确绑定的会话与运行中待回答的问题。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
           "target": {
             "kind": "service-method",
             "contract": "pal.run.questions",
@@ -217,9 +336,24 @@
         {
           "id": "pal.interaction.questions.respond",
           "title": "Answer run questions",
-          "description": "Submit a user answer to a pending question in a bound run",
+          "description": "Submit a user answer to a pending question in the bound conversation and run.",
+          "locales": {
+            "zh-CN": {
+              "title": "回答运行中的问题",
+              "description": "向绑定会话与运行中的待回答问题提交用户答案。"
+            }
+          },
           "effect": "write",
           "scope": "conversation",
+          "group": {
+            "id": "pal.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
+          },
           "target": {
             "kind": "service-method",
             "contract": "pal.run.questions",

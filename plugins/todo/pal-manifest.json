@@ -134,6 +134,35 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.todo.manage",
+          "title": "Manage conversation tasks",
+          "description": "Read, add, update or delete tasks and their completion state in the current conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "管理会话任务",
+              "description": "读取、添加、更新或删除当前会话任务及其完成状态。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.tasks",
+            "title": "Tasks",
+            "locales": {
+              "zh-CN": {
+                "title": "任务"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.todo.manage"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.todo.manage",

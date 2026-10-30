@@ -7,8 +7,10 @@ import {
 } from "@anypal/contracts";
 import type { PluginSource } from "@anypal/plugin-host";
 import type { ExecutorCatalogService } from "../../services/executor-catalog-service";
+import { accessGroup, describeAccess } from "./access-presentation";
 export const EXECUTOR_OWNER = "pal.app-executors";
 export const EXECUTOR_READ = `${EXECUTOR_OWNER}.read`;
+const GROUP = accessGroup("pal.agents", "Agents and teams", "智能体与团队");
 const kinds: readonly PluginKindDefinition[] = [
   {
     id: `${EXECUTOR_OWNER}.source`,
@@ -94,9 +96,49 @@ export function executorSource(
           commands,
           access: [
             {
+              id: EXECUTOR_READ,
+              ...describeAccess(GROUP, [
+                "Read available agents",
+                "Read agents and teams available in the current project",
+                "读取可用智能体",
+                "读取当前项目可用的智能体与团队",
+              ]),
+              effect: "read",
+              scope: "project",
+              target: { kind: "permission", id: EXECUTOR_READ },
+            },
+            {
+              id: `${EXECUTOR_OWNER}.list`,
+              ...describeAccess(GROUP, [
+                "List the default assistant",
+                "Read the default PAL assistant entry",
+                "列出默认助手",
+                "读取 PAL 默认助手条目",
+              ]),
+              effect: "read",
+              scope: "project",
+              target: { kind: "command", id: `${EXECUTOR_OWNER}.list` },
+            },
+            {
+              id: `${EXECUTOR_OWNER}.resolve`,
+              ...describeAccess(GROUP, [
+                "Read the default assistant",
+                "Read the selected default assistant and its configuration revision",
+                "读取默认助手",
+                "读取所选默认助手及其配置版本",
+              ]),
+              effect: "read",
+              scope: "project",
+              target: { kind: "command", id: `${EXECUTOR_OWNER}.resolve` },
+            },
+            {
               id: `${EXECUTOR_OWNER}.catalog`,
-              title: "读取智能体目录",
-              description: "查询智能体与团队",
+              ...describeAccess(GROUP, [
+                "List available agents and teams",
+                "Read agent and team entries published by enabled sources",
+                "列出可用智能体与团队",
+                "读取已启用来源发布的智能体与团队条目",
+              ]),
               effect: "read",
               scope: "project",
               target: {

@@ -21,8 +21,52 @@ import type { AttachmentService } from "../../extensions/attachment-service";
 import type { ApprovalService } from "../../tools/approval-service";
 import { readJson, writeJson } from "../../infrastructure/atomic-json";
 import { redactHistory } from "../../services/history-redaction";
+import {
+  accessGroup,
+  describeAccess,
+  type AccessDescription,
+} from "./access-presentation";
 
 const OWNER = "pal.app-runs";
+const GROUP = accessGroup("pal.runs", "Runs", "运行");
+const descriptions: Record<string, AccessDescription> = {
+  options: [
+    "Read run options",
+    "Read models and agents available for starting a conversation run",
+    "读取运行选项",
+    "读取启动会话运行时可用的模型与智能体",
+  ],
+  start: [
+    "Start a conversation run",
+    "Submit a message and attachments and start an agent run",
+    "启动会话运行",
+    "提交消息和附件并启动智能体运行",
+  ],
+  snapshot: [
+    "Read a submitted run",
+    "Read response text, status, tool activity and result attachments from a run submitted by this plugin",
+    "读取已提交运行",
+    "读取本插件提交的运行状态、回复、工具活动和结果附件",
+  ],
+  stop: [
+    "Stop a submitted run",
+    "Cancel an active run submitted by this plugin",
+    "停止已提交运行",
+    "取消本插件提交的活动运行",
+  ],
+  list: [
+    "Read pending run interactions",
+    "Read pending questions and approval requests for a run submitted by this plugin",
+    "读取待处理运行交互",
+    "读取本插件提交运行中的待回答问题和审批请求",
+  ],
+  respond: [
+    "Respond to a run interaction",
+    "Submit a user's answer or approval decision to a run submitted by this plugin",
+    "回应运行交互",
+    "向本插件提交的运行转交用户回答或审批决定",
+  ],
+};
 export const RUN_EXECUTE = `${OWNER}.execute`;
 export const RUN_OBSERVE = `${OWNER}.observe`;
 export const RUN_RESPOND = `${OWNER}.respond`;
@@ -575,24 +619,83 @@ export function conversationRunsSource(
         ]),
       ),
       declarations: {
+        consumes: {
+          access: [
+            {
+              id: "pal.interaction.questions.list",
+              reason: "Read questions for a run submitted by this plugin",
+              optional: true,
+            },
+            {
+              id: "pal.interaction.questions.respond",
+              reason: "Relay a user's answer to a pending question",
+              optional: true,
+            },
+          ],
+        },
         provides: {
           permissions,
-          access: contracts.flatMap((contract, index) =>
-            operations[index]!.map((operation) => ({
-              id: `${OWNER}.${index ? "interactions" : "runs"}.${operation}`,
-              title: operation,
-              description: `Conversation run ${operation}`,
-              effect: ["start", "stop", "respond"].includes(operation)
-                ? ("write" as const)
-                : ("read" as const),
-              scope: "conversation" as const,
-              target: {
-                kind: "service-method" as const,
-                contract: contract.contract,
-                operation,
-              },
-            })),
-          ),
+          access: [
+            {
+              id: RUN_EXECUTE,
+              ...describeAccess(GROUP, [
+                "Run conversations",
+                "Submit messages and attachments and stop runs submitted by this plugin",
+                "执行会话运行",
+                "提交消息与附件，并停止本插件发起的运行",
+              ]),
+              effect: "execute",
+              effects: ["execute", "write"],
+              scope: "project",
+              target: { kind: "permission", id: RUN_EXECUTE },
+            },
+            {
+              id: RUN_OBSERVE,
+              ...describeAccess(GROUP, [
+                "Read submitted runs",
+                "Read available run options and results from runs submitted by this plugin",
+                "读取已提交运行",
+                "读取可用运行选项以及本插件提交的运行结果",
+              ]),
+              effect: "read",
+              scope: "project",
+              target: { kind: "permission", id: RUN_OBSERVE },
+            },
+            {
+              id: RUN_RESPOND,
+              ...describeAccess(GROUP, [
+                "Respond to run interactions",
+                "Read and answer questions and approval requests in this plugin's submitted runs",
+                "回应运行交互",
+                "读取并回答本插件提交运行中的问题与审批请求",
+              ]),
+              effect: "write",
+              effects: ["read", "write"],
+              scope: "project",
+              target: { kind: "permission", id: RUN_RESPOND },
+            },
+            ...contracts.flatMap((contract, index) =>
+              operations[index]!.map((operation) => ({
+                id: `${OWNER}.${index ? "interactions" : "runs"}.${operation}`,
+                ...describeAccess(GROUP, descriptions[operation]!),
+                effect:
+                  operation === "respond"
+                    ? ("write" as const)
+                    : ["start", "stop"].includes(operation)
+                      ? ("execute" as const)
+                      : ("read" as const),
+                ...(operation === "start"
+                  ? { effects: ["execute", "write"] as const }
+                  : {}),
+                scope: "conversation" as const,
+                target: {
+                  kind: "service-method" as const,
+                  contract: contract.contract,
+                  operation,
+                },
+              })),
+            ),
+          ],
         },
       },
     },

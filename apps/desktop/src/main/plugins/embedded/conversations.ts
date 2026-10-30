@@ -42,6 +42,7 @@ export function conversationProviderSource(
         ...projection.source.manifest.provides,
       },
       declarations: {
+        ...operations.manifest.declarations,
         provides: {
           ...operations.manifest.declarations!.provides,
           access: [

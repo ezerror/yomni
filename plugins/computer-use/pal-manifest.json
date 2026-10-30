@@ -293,6 +293,217 @@
   ],
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.computer-use.status",
+          "title": "Read computer control status",
+          "description": "Read driver availability, control settings, active sessions and recent operation status.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取电脑操作状态",
+              "description": "读取驱动可用性、操作设置、当前会话和近期操作状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.status"
+          }
+        },
+        {
+          "id": "pal.computer-use.tools",
+          "title": "Read desktop operation schemas",
+          "description": "Read the installed driver's supported observation and action schemas.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取桌面操作定义",
+              "description": "读取已安装驱动支持的观察与操作参数定义。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.tools"
+          }
+        },
+        {
+          "id": "pal.computer-use.observe",
+          "title": "Observe computer",
+          "description": "Read allowed windows, screenshots and accessibility information through the desktop driver.",
+          "locales": {
+            "zh-CN": {
+              "title": "观察电脑",
+              "description": "通过桌面驱动读取允许范围内的窗口、截图和无障碍信息。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.observe"
+          }
+        },
+        {
+          "id": "pal.computer-use.action",
+          "title": "Control computer",
+          "description": "Perform a validated desktop action using the selected window and a recent observation.",
+          "locales": {
+            "zh-CN": {
+              "title": "操作电脑",
+              "description": "根据选定窗口及近期观察结果执行桌面操作。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.action"
+          }
+        },
+        {
+          "id": "pal.computer-use.release",
+          "title": "Release computer session",
+          "description": "Close the current conversation's driver connection and invalidate its observations.",
+          "locales": {
+            "zh-CN": {
+              "title": "释放电脑操作会话",
+              "description": "关闭当前会话的驱动连接，并使其观察结果失效。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.release"
+          }
+        },
+        {
+          "id": "pal.computer-use.install",
+          "title": "Install computer driver",
+          "description": "Download and install the pinned desktop driver into plugin storage.",
+          "locales": {
+            "zh-CN": {
+              "title": "安装电脑操作驱动",
+              "description": "下载指定版本的桌面驱动并安装到插件存储中。"
+            }
+          },
+          "effect": "external",
+          "scope": "global",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "effects": ["external", "write"],
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.install"
+          }
+        },
+        {
+          "id": "pal.computer-use.stop",
+          "title": "Stop computer control",
+          "description": "Cancel active desktop actions, close all driver sessions and pause further control.",
+          "locales": {
+            "zh-CN": {
+              "title": "停止电脑操作",
+              "description": "取消当前桌面操作，关闭全部驱动会话并暂停后续操作。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.stop"
+          }
+        },
+        {
+          "id": "pal.computer-use.resume",
+          "title": "Resume computer control",
+          "description": "Allow desktop operations again after they were paused.",
+          "locales": {
+            "zh-CN": {
+              "title": "恢复电脑操作",
+              "description": "恢复已暂停的桌面操作能力。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "pal.computer-use",
+            "title": "Computer control",
+            "locales": {
+              "zh-CN": {
+                "title": "电脑操作"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.computer-use.resume"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.computer-use.status",

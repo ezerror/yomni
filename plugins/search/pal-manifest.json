@@ -258,6 +258,86 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.search.content",
+          "title": "Search project contents",
+          "description": "Search matching text in workspace files and return bounded results.",
+          "locales": {
+            "zh-CN": {
+              "title": "搜索项目内容",
+              "description": "搜索工作区文件中的匹配文本并返回受长度限制的结果。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.search.content"
+          }
+        },
+        {
+          "id": "pal.search.files",
+          "title": "Find project files",
+          "description": "Find workspace files by name or pattern.",
+          "locales": {
+            "zh-CN": {
+              "title": "查找项目文件",
+              "description": "按名称或模式查找工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.search.files"
+          }
+        },
+        {
+          "id": "pal.search.research",
+          "title": "Research project evidence",
+          "description": "Combine project searches and relevant source excerpts for a focused code question.",
+          "locales": {
+            "zh-CN": {
+              "title": "检索项目证据",
+              "description": "针对具体代码问题组合项目搜索及相关源码片段。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.search.research"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.search.content",

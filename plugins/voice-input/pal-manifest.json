@@ -130,6 +130,141 @@
   "contributions": ["composer"],
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.voice-input.status",
+          "title": "Read speech status",
+          "description": "Read speech model readiness, transcription settings and installation progress.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取语音状态",
+              "description": "读取语音模型就绪状态、转写设置和安装进度。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.voice-input.status"
+          }
+        },
+        {
+          "id": "pal.voice-input.install",
+          "title": "Prepare speech model installation",
+          "description": "Submit a background task to install local speech models and dependencies.",
+          "locales": {
+            "zh-CN": {
+              "title": "准备安装语音模型",
+              "description": "提交后台任务以安装本地语音模型与依赖。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "pal.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.voice-input.install"
+          }
+        },
+        {
+          "id": "pal.voice-input.install.run",
+          "title": "Install local speech models",
+          "description": "Download and install the selected speech models, decoder and runtime dependencies.",
+          "locales": {
+            "zh-CN": {
+              "title": "安装本地语音模型",
+              "description": "下载并安装选定语音模型、解码器和运行依赖。"
+            }
+          },
+          "effect": "external",
+          "scope": "global",
+          "group": {
+            "id": "pal.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["external", "write", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "pal.voice-input.install.run"
+          }
+        },
+        {
+          "id": "pal.voice-input.transcribe",
+          "title": "Transcribe recording",
+          "description": "Run local speech recognition or transcript cleanup and return text for the composer.",
+          "locales": {
+            "zh-CN": {
+              "title": "转写录音",
+              "description": "运行本地语音识别或转写文本整理，并返回输入框所需文本。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["execute", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.voice-input.transcribe"
+          }
+        },
+        {
+          "id": "pal.voice-input.transcribe-attachment",
+          "title": "Transcribe audio attachment",
+          "description": "Read a conversation audio attachment and transcribe it with the installed local speech model.",
+          "locales": {
+            "zh-CN": {
+              "title": "转写音频附件",
+              "description": "读取会话音频附件并使用已安装的本地语音模型转写。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["read", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "pal.voice-input.transcribe-attachment"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.voice-input.status",

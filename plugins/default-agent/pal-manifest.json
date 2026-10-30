@@ -23,5 +23,37 @@
     "pal.plugin.promptSections": 1,
     "pal.plugin.declarations": 1
   },
-  "declarations": {}
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "pal.default-agent.runtime.run",
+          "title": "Run agent",
+          "description": "Run the configured agent loop and stream model responses and tool execution events.",
+          "locales": {
+            "zh-CN": {
+              "title": "运行智能体",
+              "description": "运行配置的智能体循环，并流式返回模型响应和工具执行事件。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.runs",
+            "title": "Runs",
+            "locales": {
+              "zh-CN": {
+                "title": "运行"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent.runtime",
+            "operation": "run"
+          }
+        }
+      ]
+    }
+  }
 }

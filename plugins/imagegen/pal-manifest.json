@@ -114,6 +114,113 @@
   ],
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.imagegen.generate",
+          "title": "Generate or edit image",
+          "description": "Send a prompt and optional reference images to the configured provider and save the generated image.",
+          "locales": {
+            "zh-CN": {
+              "title": "生成或编辑图像",
+              "description": "将提示词及可选参考图片发送到配置的服务商，并保存生成的图像。"
+            }
+          },
+          "effect": "external",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.imagegen",
+            "title": "Image generation",
+            "locales": {
+              "zh-CN": {
+                "title": "图像生成"
+              }
+            }
+          },
+          "effects": ["external", "read", "write"],
+          "target": {
+            "kind": "command",
+            "id": "pal.imagegen.generate"
+          }
+        },
+        {
+          "id": "pal.imagegen.status",
+          "title": "Read image provider status",
+          "description": "Read whether an API key is configured and list available provider connections.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取图像服务状态",
+              "description": "读取 API 密钥是否已配置，并列出可用的服务连接。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.imagegen",
+            "title": "Image generation",
+            "locales": {
+              "zh-CN": {
+                "title": "图像生成"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.imagegen.status"
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.save",
+          "title": "Save image API key",
+          "description": "Store the image provider API key in protected plugin credential storage.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存图像 API 密钥",
+              "description": "将图像服务 API 密钥保存到受保护的插件凭据存储。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.imagegen",
+            "title": "Image generation",
+            "locales": {
+              "zh-CN": {
+                "title": "图像生成"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.imagegen.credentials.save"
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.clear",
+          "title": "Remove image API key",
+          "description": "Delete the saved image provider API key.",
+          "locales": {
+            "zh-CN": {
+              "title": "移除图像 API 密钥",
+              "description": "删除已保存的图像服务 API 密钥。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.imagegen",
+            "title": "Image generation",
+            "locales": {
+              "zh-CN": {
+                "title": "图像生成"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.imagegen.credentials.clear"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.imagegen.generate",

@@ -50,6 +50,34 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.notifications.publish",
+          "title": "Publish notification",
+          "description": "Create a notification with a title and message linked to the current conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "发布通知",
+              "description": "创建包含标题和正文、关联当前会话的通知。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.notifications.publish"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.notifications.publish",

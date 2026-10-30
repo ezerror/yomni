@@ -43,10 +43,26 @@
       "access": [
         {
           "id": "pal.memory.query.search",
-          "title": "查询项目记忆",
-          "description": "检索当前项目的历史事实和用户偏好",
+          "title": "Search project memory",
+          "description": "Send search text to the configured local or remote memory service and read visible facts and preferences for the current project.",
+          "locales": {
+            "zh-CN": {
+              "title": "检索项目记忆",
+              "description": "将检索文本发送到配置的本地或远程记忆服务，读取当前项目可用的历史事实与偏好。"
+            }
+          },
           "effect": "read",
+          "effects": ["read", "external"],
           "scope": "project",
+          "group": {
+            "id": "pal.memory",
+            "title": "Memory",
+            "locales": {
+              "zh-CN": {
+                "title": "记忆"
+              }
+            }
+          },
           "target": {
             "kind": "service-method",
             "contract": "pal.memory.query",

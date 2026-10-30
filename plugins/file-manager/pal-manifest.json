@@ -36,6 +36,426 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.file-manager.list",
+          "title": "List files and folders",
+          "description": "Read directory entries in the current workspace or opened folder.",
+          "locales": {
+            "zh-CN": {
+              "title": "列出文件与文件夹",
+              "description": "读取当前工作区或已打开文件夹中的目录条目。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.list"
+          }
+        },
+        {
+          "id": "pal.file-manager.search",
+          "title": "Search files",
+          "description": "Search file names within the current workspace or opened folder.",
+          "locales": {
+            "zh-CN": {
+              "title": "搜索文件",
+              "description": "在当前工作区或已打开文件夹中搜索文件名。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.search"
+          }
+        },
+        {
+          "id": "pal.file-manager.watch",
+          "title": "Track file changes",
+          "description": "Read file change notifications since the supplied cursor.",
+          "locales": {
+            "zh-CN": {
+              "title": "跟踪文件变化",
+              "description": "读取指定游标之后的文件变化通知。"
+            }
+          },
+          "effect": "observe",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.watch"
+          }
+        },
+        {
+          "id": "pal.file-manager.sync",
+          "title": "Check file versions",
+          "description": "Read size and modification stamps for opened files to detect changes or removal.",
+          "locales": {
+            "zh-CN": {
+              "title": "检查文件版本",
+              "description": "读取已打开文件的大小与修改时间，检测文件变化或移除。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.sync"
+          }
+        },
+        {
+          "id": "pal.file-manager.read",
+          "title": "Read file contents",
+          "description": "Read text or preview content, including paged reads of large files.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件内容",
+              "description": "读取文本或预览内容，支持大文件分页读取。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.read"
+          }
+        },
+        {
+          "id": "pal.file-manager.save",
+          "title": "Save file",
+          "description": "Write edited text after verifying that the source file version is unchanged.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存文件",
+              "description": "核对源文件版本后保存编辑过的文本。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.save"
+          }
+        },
+        {
+          "id": "pal.file-manager.create",
+          "title": "Create file or folder",
+          "description": "Create an empty file or directory in the current workspace.",
+          "locales": {
+            "zh-CN": {
+              "title": "创建文件或文件夹",
+              "description": "在当前工作区创建空文件或文件夹。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.create"
+          }
+        },
+        {
+          "id": "pal.file-manager.rename",
+          "title": "Rename or move file",
+          "description": "Rename a file or folder or move it within the current workspace.",
+          "locales": {
+            "zh-CN": {
+              "title": "重命名或移动文件",
+              "description": "在当前工作区重命名或移动文件、文件夹。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.rename"
+          }
+        },
+        {
+          "id": "pal.file-manager.delete",
+          "title": "Delete file or folder",
+          "description": "Remove a selected workspace file or directory and its contents.",
+          "locales": {
+            "zh-CN": {
+              "title": "删除文件或文件夹",
+              "description": "删除指定工作区文件，或删除文件夹及其内容。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.delete"
+          }
+        },
+        {
+          "id": "pal.file-manager.open",
+          "title": "Open file in application",
+          "description": "Launch the selected application for a file.",
+          "locales": {
+            "zh-CN": {
+              "title": "使用应用打开文件",
+              "description": "使用选定的应用打开文件。"
+            }
+          },
+          "effect": "execute",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.open"
+          }
+        },
+        {
+          "id": "pal.file-manager.reveal",
+          "title": "Open in File Manager",
+          "description": "Open a file or folder in the PAL File Manager panel.",
+          "locales": {
+            "zh-CN": {
+              "title": "在文件管理器中打开",
+              "description": "在 PAL 文件管理器面板中打开文件或文件夹。"
+            }
+          },
+          "effect": "execute",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.reveal"
+          }
+        },
+        {
+          "id": "pal.file-manager.git-status",
+          "title": "Read file Git status",
+          "description": "Read Git status entries for files in the current workspace.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件 Git 状态",
+              "description": "读取当前工作区文件的 Git 状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.git-status"
+          }
+        },
+        {
+          "id": "pal.file-manager.follow-link",
+          "title": "Open linked file",
+          "description": "Resolve a relative document link and open the referenced workspace file.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开链接文件",
+              "description": "解析文档中的相对链接并打开指向的工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "effects": ["read", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.follow-link"
+          }
+        },
+        {
+          "id": "pal.file-manager.default-application",
+          "title": "Read default application",
+          "description": "Look up the system's default application for the selected file.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取默认应用",
+              "description": "查询系统为选定文件配置的默认应用。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.default-application"
+          }
+        },
+        {
+          "id": "pal.file-manager.context-action",
+          "title": "Run file menu action",
+          "description": "Read paths or application choices, open files or terminals, attach to chat, and copy or move entries.",
+          "locales": {
+            "zh-CN": {
+              "title": "执行文件菜单操作",
+              "description": "读取路径或可选应用，打开文件或终端，添加文件到会话，以及复制或移动条目。"
+            }
+          },
+          "effect": "execute",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "effects": ["execute", "read", "write"],
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.context-action"
+          }
+        },
+        {
+          "id": "pal.file-manager.save-as",
+          "title": "Save file as",
+          "description": "Save a copy to a user-selected destination after checking the source version.",
+          "locales": {
+            "zh-CN": {
+              "title": "文件另存为",
+              "description": "核对源文件版本后，将副本保存到用户选择的位置。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.file-manager.save-as"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.file-manager.list",

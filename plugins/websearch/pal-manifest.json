@@ -236,6 +236,114 @@
   },
   "declarations": {
     "provides": {
+      "access": [
+        {
+          "id": "pal.websearch.search",
+          "title": "Search the web",
+          "description": "Submit a query to the configured search engine and return matching web results.",
+          "locales": {
+            "zh-CN": {
+              "title": "搜索网页",
+              "description": "向配置的搜索引擎提交查询并返回匹配的网页结果。"
+            }
+          },
+          "effect": "external",
+          "scope": "project",
+          "group": {
+            "id": "pal.web",
+            "title": "Web search",
+            "locales": {
+              "zh-CN": {
+                "title": "网页检索"
+              }
+            }
+          },
+          "effects": ["external", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.websearch.search"
+          }
+        },
+        {
+          "id": "pal.websearch.fetch",
+          "title": "Read web page",
+          "description": "Load a web address through the configured browser and extract readable page text.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取网页",
+              "description": "通过配置的浏览器加载网址并提取可读网页文本。"
+            }
+          },
+          "effect": "external",
+          "scope": "project",
+          "group": {
+            "id": "pal.web",
+            "title": "Web search",
+            "locales": {
+              "zh-CN": {
+                "title": "网页检索"
+              }
+            }
+          },
+          "effects": ["external", "read"],
+          "target": {
+            "kind": "command",
+            "id": "pal.websearch.fetch"
+          }
+        },
+        {
+          "id": "pal.websearch.browsers",
+          "title": "Detect web browsers",
+          "description": "Read installed browser choices for web search.",
+          "locales": {
+            "zh-CN": {
+              "title": "检测网页浏览器",
+              "description": "读取可用于网页检索的已安装浏览器。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.web",
+            "title": "Web search",
+            "locales": {
+              "zh-CN": {
+                "title": "网页检索"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.websearch.browsers"
+          }
+        },
+        {
+          "id": "pal.websearch.diagnostics",
+          "title": "Read search diagnostics",
+          "description": "Read recent web search and page fetch operation diagnostics.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取检索诊断",
+              "description": "读取近期网页搜索及页面读取的操作诊断。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.web",
+            "title": "Web search",
+            "locales": {
+              "zh-CN": {
+                "title": "网页检索"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.websearch.diagnostics"
+          }
+        }
+      ],
       "commands": [
         {
           "id": "pal.websearch.search",
