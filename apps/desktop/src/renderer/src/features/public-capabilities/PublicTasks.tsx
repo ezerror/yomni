@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { TaskCenter } from "@anypal/ui";
 import { usePublicTasks } from "./task-store";
 
@@ -9,13 +10,14 @@ type Names = {
 };
 /** The global task entry lives in the activity rail; presentation is shared UI. */
 export function PublicTasks() {
+  const { t } = useTranslation("core");
   const tasks = usePublicTasks();
   const [open, setOpen] = useState(false),
     [error, setError] = useState("");
   const [names, setNames] = useState<Names>({
     projects: {},
     sessions: {},
-    sources: {},
+    sources: { "pal.host": "PAL" },
   });
   const projectKey = JSON.stringify(
     [
@@ -30,7 +32,11 @@ export function PublicTasks() {
     if (!open) return;
     let alive = true;
     void (async () => {
-      const next: Names = { projects: {}, sessions: {}, sources: {} };
+      const next: Names = {
+        projects: {},
+        sessions: {},
+        sources: { "pal.host": "PAL" },
+      };
       const projects = await window.pal.projects.list().catch(() => undefined);
       for (const project of projects?.items ?? [])
         next.projects[project.id] = project.name;
@@ -60,20 +66,21 @@ export function PublicTasks() {
   }, [open, projectKey]);
   const run = (promise: Promise<unknown>) => {
     setError("");
-    void promise.catch(() => setError("任务操作失败，请重试"));
+    void promise.catch(() => setError(t("publicTasks.actionFailed")));
   };
   return (
     <TaskCenter
       tasks={tasks.map((task) => ({
         ...task,
-        sourceLabel: names.sources[task.owner] || "扩展任务",
+        sourceLabel: names.sources[task.owner] || t("publicTasks.extension"),
         projectLabel: task.binding.projectId
-          ? names.projects[task.binding.projectId] || "其他项目"
+          ? names.projects[task.binding.projectId] ||
+            t("publicTasks.otherProject")
           : undefined,
         sessionLabel: task.binding.sessionId
           ? names.sessions[
               `${task.binding.projectId}\0${task.binding.sessionId}`
-            ] || "其他会话"
+            ] || t("publicTasks.otherConversation")
           : undefined,
       }))}
       error={error}

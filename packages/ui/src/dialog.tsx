@@ -8,6 +8,7 @@ import { cx, useUi } from "./provider.js";
 export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   title: string;
   description?: string;
   children: ReactNode;
@@ -19,7 +20,7 @@ export interface DialogProps {
   presentation?: "modal" | "inline";
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, footerStart, icon, size = "default", className, presentation = "modal" }: DialogProps) {
+export function Dialog({ open, onOpenChange, onEscapeKeyDown, title, description, children, footer, footerStart, icon, size = "default", className, presentation = "modal" }: DialogProps) {
   const { portal, locale } = useUi();
   if (presentation === "inline") return <section className={cx("mu-dialog", "mu-dialog-inline", size !== "default" && `mu-dialog-${size}`, className)} aria-label={title}>
     <header className="mu-dialog-header"><span className="mu-dialog-icon" aria-hidden="true">{icon ?? <Info size={16} />}</span><div className="mu-dialog-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div></header>
@@ -31,6 +32,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       <RDialog.Overlay className="mu-dialog-overlay" />
       <RDialog.Content
         className={cx("mu-dialog", size !== "default" && `mu-dialog-${size}`, className)}
+        onEscapeKeyDown={onEscapeKeyDown}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus({ preventScroll: true });

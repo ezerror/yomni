@@ -554,6 +554,8 @@ export interface DesktopApi {
         id: string;
         label: string;
         size: string;
+        dimension?: number;
+        sizeBytes?: number;
         installed: boolean;
         enabled: boolean;
         installing: boolean;

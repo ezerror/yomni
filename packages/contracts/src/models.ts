@@ -63,6 +63,8 @@ export interface ModelProfile {
   readonly defaultModel: string;
   readonly models: readonly string[];
   readonly availableModels?: readonly string[];
+  /** Explicitly added IDs, retained when disabled. Absent on legacy profiles. */
+  readonly manualModels?: readonly string[];
   readonly hasApiKey: boolean;
   readonly updatedAt: string;
 }
@@ -85,6 +87,8 @@ export interface SaveModelProfileInput {
   readonly defaultModel: string;
   readonly models: readonly string[];
   readonly availableModels?: readonly string[];
+  /** Explicitly added IDs, including disabled models. */
+  readonly manualModels?: readonly string[];
   /** Empty means preserve the existing secret while editing. */
   readonly apiKey?: string;
 }

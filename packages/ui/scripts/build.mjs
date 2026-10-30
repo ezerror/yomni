@@ -22,6 +22,7 @@ for (const file of [
   "library-browser.css",
   "editor-controls.css",
   "indexing-status.css",
+  "model-card.css",
   "tokens.css",
   "styles.css",
   "chat.css",

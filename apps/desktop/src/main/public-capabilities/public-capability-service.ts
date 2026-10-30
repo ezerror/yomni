@@ -54,6 +54,23 @@ export class PublicCapabilityService {
   get accountSignal() {
     return this.accountController.signal;
   }
+  /** Native capabilities use the same task state, cancellation and presentation as plugins. */
+  async runHostTask(
+    title: string,
+    run: (context: import("@anypal/contracts").TaskContext) => Promise<void>,
+  ): Promise<void> {
+    const signal = this.accountSignal;
+    const id = this.runtime.tasks.start({
+      owner: "pal.host",
+      title,
+      scope: "project",
+      binding: {},
+      signal,
+      run,
+    });
+    // Keep the caller pending until cancellation has finished cleaning up its resources.
+    await this.runtime.tasks.result(id);
+  }
   reset() {
     this.accountController.abort(new Error("Account changed"));
     this.accountController = new AbortController();

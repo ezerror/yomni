@@ -1,0 +1,53 @@
+.mu-model-card.mu-model-card-compact,
+.mu-model-card.mu-model-card-compact:hover {
+  box-shadow: none;
+  background: var(--mu-card);
+}
+.mu-model-card-compact.mu-model-card:hover .mu-model-card-header,
+.mu-model-card-compact.mu-model-card-expanded .mu-model-card-header {
+  background: var(--mu-control);
+}
+.mu-model-card-compact .mu-model-card-header {
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.mu-model-card-compact .mu-model-card-title {
+  padding: 4px 6px;
+}
+.mu-model-card-compact .mu-model-card-title > span {
+  min-width: 0;
+}
+.mu-model-card-compact .mu-model-card-title strong,
+.mu-model-card-compact .mu-model-card-title small {
+  overflow-wrap: anywhere;
+}
+.mu-model-card-compact .mu-model-card-title:hover,
+.mu-model-card-compact .mu-model-card-title:focus-visible,
+.mu-model-card-compact.mu-model-card-expanded .mu-model-card-title {
+  background: var(--mu-soft) !important;
+  box-shadow: none;
+}
+.mu-model-card-compact .mu-model-card-title-static,
+.mu-model-card-compact .mu-model-card-title-static:hover {
+  cursor: default;
+  background: transparent !important;
+  box-shadow: none;
+}
+.mu-model-card-compact .mu-model-card-actions {
+  gap: 3px;
+}
+.mu-model-card-compact .mu-model-card-actions .mu-button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.mu-model-card-compact .mu-model-card-actions .mu-switch {
+  margin-left: 5px;
+}
+@media (max-width: 650px) {
+  .mu-model-card-compact .mu-model-card-actions {
+    width: auto;
+    margin-left: auto;
+  }
+}

@@ -49,7 +49,9 @@ try {
     page.getByRole("menuitem", { name: "Rename", exact: true }),
   ).toHaveCount(0);
   await screenshot("bulk-menu-light");
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Delete Delete", exact: true })
+    .click();
   const dialog = page.getByRole("dialog", {
     name: "Delete selected items",
     exact: true,
@@ -178,7 +180,7 @@ try {
   await row("Renamed.md").focus();
   await page.keyboard.press("Shift+F10");
   await expect(
-    page.getByRole("menuitem", { name: "打开", exact: true }),
+    page.getByRole("menuitem", { name: "打开 Enter", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(row("Renamed.md")).toBeFocused();

@@ -522,6 +522,7 @@ app.whenReady().then(async () => {
   );
   models.localEmbeddings = new LocalEmbeddingService(
     join(paths.root, "data", "models", "embeddings"),
+    (title, run) => plugins.publicCapabilities.runHostTask(title, run),
   );
   app.once("before-quit", () => models.localEmbeddings?.close());
   const vendorAccounts = new AccountService(

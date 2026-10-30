@@ -36,6 +36,7 @@ describe("window menu shortcuts", () => {
   });
 
   it.each([
+    { defaultPrevented: true },
     { ctrlKey: false },
     { altKey: true },
     { shiftKey: true },
@@ -44,4 +45,29 @@ describe("window menu shortcuts", () => {
   ])("ignores plain typing, other chords, IME and held keys: %j", (change) => {
     expect(windowShortcut({ ...key, ...change })).toBeUndefined();
   });
+
+  it.each(["b", "y"])(
+    "leaves Ctrl+%s to editors across ShadowRoot boundaries",
+    (value) => {
+      const host = { tagName: "DIV" } as HTMLElement;
+      for (const editor of [
+        { tagName: "INPUT" },
+        { tagName: "TEXTAREA" },
+        { tagName: "DIV", isContentEditable: true },
+        { tagName: "DIV", getAttribute: () => "textbox" },
+      ]) {
+        expect(
+          windowShortcut({
+            ...key,
+            key: value,
+            target: host,
+            composedPath: () => [editor as unknown as HTMLElement, host],
+          }),
+        ).toBeUndefined();
+      }
+      expect(windowShortcut({ ...key, key: value, target: host })).toBe(
+        value === "b" ? "pal.toggle-sidebar" : "redo",
+      );
+    },
+  );
 });

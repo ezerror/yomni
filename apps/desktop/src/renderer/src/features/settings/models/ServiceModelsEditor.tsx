@@ -9,13 +9,27 @@ import {
   type useServiceProfileForm,
 } from "./useServiceProfileForm";
 
+// Radix checks Escape at document capture, before the input's React handler.
+export function preserveModelInputEscape(event: KeyboardEvent): void {
+  if (
+    event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element &&
+          target.hasAttribute("data-model-add-input"),
+      )
+  )
+    event.preventDefault();
+}
+
 export function ServiceModelsEditor({
   editor,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
 }) {
   const { t } = useTranslation("core");
-  const { catalog } = useModelCatalog();
+  const { catalog } = useModelCatalog(editor.form.purpose === "chat");
   const { form, update } = editor;
   const [query, setQuery] = useState("");
   const [enabledOnly, setEnabledOnly] = useState(false);
@@ -76,6 +90,7 @@ export function ServiceModelsEditor({
   function addCustom(value = custom) {
     const id = value.trim();
     if (!id || id.length > 200) return;
+    update("manualModels", [...new Set([...form.manualModels, id])]);
     // Finding an existing model must not change its enabled state.
     if (!form.availableModels.includes(id) && !models.includes(id)) {
       update("availableModels", [...form.availableModels, id]);
@@ -95,8 +110,13 @@ export function ServiceModelsEditor({
     >
       <header className="service-section-heading">
         <div>
-          <h3>{t("api.models")}</h3>
-          <p>{t("models.selectionHelp")}</p>
+          <h3>
+            {t(
+              form.purpose === "embedding"
+                ? "embeddingModels.models"
+                : "api.models",
+            )}
+          </h3>
         </div>
         <div className="service-model-heading-actions">
           <Button
@@ -109,16 +129,18 @@ export function ServiceModelsEditor({
             <Plus size={14} />
             {t("models.addModel")}
           </Button>
-          <Button
-            variant="quiet"
-            size="small"
-            className="service-fetch"
-            loading={editor.busy}
-            onClick={() => void editor.fetchModels()}
-          >
-            <RefreshCw size={14} />
-            {t("models.fetch")}
-          </Button>
+          {form.purpose === "chat" && (
+            <Button
+              variant="quiet"
+              size="small"
+              className="service-fetch"
+              loading={editor.busy}
+              onClick={() => void editor.fetchModels()}
+            >
+              <RefreshCw size={14} />
+              {t("models.fetch")}
+            </Button>
+          )}
         </div>
       </header>
       <div className="service-model-toolbar">
@@ -141,7 +163,7 @@ export function ServiceModelsEditor({
         </Button>
       </div>
       {adding && (
-        <div className="service-custom-model">
+        <div className="service-custom-model" data-model-add-input>
           <div>
             <div>
               <Input
@@ -199,6 +221,10 @@ export function ServiceModelsEditor({
                 form.availableModels.filter((m) => m !== id),
               );
               update("models", models.filter((m) => m !== id).join("\n"));
+              update(
+                "manualModels",
+                form.manualModels.filter((m) => m !== id),
+              );
               setExpanded("");
             }}
           />
@@ -209,7 +235,9 @@ export function ServiceModelsEditor({
               {t(
                 models.length || form.availableModels.length || query
                   ? "models.noCandidates"
-                  : "models.fetchHint",
+                  : form.purpose === "embedding"
+                    ? "embeddingModels.addHint"
+                    : "models.fetchHint",
               )}
             </p>
             {query.trim() && query.trim().length <= 200 ? (

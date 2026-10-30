@@ -4,20 +4,13 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
-
-export const LOCAL_EMBEDDING_MODELS = [
-  { id: "BAAI/bge-small-zh-v1.5", label: "BGE Small 中文", size: "约 90 MB" },
-  {
-    id: "jinaai/jina-embeddings-v2-base-zh",
-    label: "Jina 中文",
-    size: "约 600 MB",
-  },
-  {
-    id: "intfloat/multilingual-e5-large",
-    label: "Multilingual E5 Large",
-    size: "约 2.2 GB",
-  },
-] as const;
+import { terminateTree } from "../connections/transport/terminate-tree";
+import type { TaskContext } from "@anypal/contracts";
+import {
+  LOCAL_EMBEDDING_MODELS,
+  LOCAL_EMBEDDING_RUNTIME_VERSION,
+} from "./local-embedding-catalog";
+export { LOCAL_EMBEDDING_MODELS } from "./local-embedding-catalog";
 
 const workerScript = String.raw`
 import json, sys
@@ -46,6 +39,7 @@ class LocalEmbeddingWorker {
   private readonly pending = new Map<string, Pending>();
   private readonly ready: Promise<void>;
   private failed = false;
+  private stopped = false;
 
   constructor(model: string, cache: string) {
     this.child = spawn(
@@ -57,7 +51,7 @@ class LocalEmbeddingWorker {
         "--python",
         "3.12",
         "--with",
-        "fastembed==0.7.4",
+        `fastembed==${LOCAL_EMBEDDING_RUNTIME_VERSION}`,
         "--with",
         "socksio",
         "python",
@@ -69,6 +63,7 @@ class LocalEmbeddingWorker {
       ],
       {
         windowsHide: true,
+        detached: process.platform !== "win32",
         stdio: "pipe",
         env: {
           ...process.env,
@@ -80,7 +75,7 @@ class LocalEmbeddingWorker {
     this.child.stderr.resume();
     this.ready = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.child.kill();
+        terminateTree(this.child);
         fail();
       }, 15 * 60_000);
       timer.unref();
@@ -173,17 +168,30 @@ class LocalEmbeddingWorker {
     });
   }
   stop() {
-    this.child.kill();
+    if (this.stopped) return;
+    this.stopped = true;
+    this.failed = true;
+    terminateTree(this.child);
     this.failPending();
   }
 }
 
 /** Owns optional ONNX workers and their downloaded models for one PAL profile. */
 export class LocalEmbeddingService {
-  private readonly workers = new Map<string, LocalEmbeddingWorker>();
+  private readonly workers = new Map<string, EmbeddingWorker>();
   private readonly installing = new Map<string, Promise<void>>();
   private writes: Promise<void> = Promise.resolve();
-  constructor(private readonly root: string) {}
+  constructor(
+    private readonly root: string,
+    private readonly runTask?: (
+      title: string,
+      run: (context: TaskContext) => Promise<void>,
+    ) => Promise<void>,
+    private readonly createWorker = (
+      model: string,
+      cache: string,
+    ): EmbeddingWorker => new LocalEmbeddingWorker(model, cache),
+  ) {}
   private async installed(): Promise<string[]> {
     const saved = await readJson<unknown>(
       join(this.root, "installed.json"),
@@ -238,7 +246,7 @@ export class LocalEmbeddingService {
   private worker(model: string) {
     let worker = this.workers.get(model);
     if (!worker) {
-      worker = new LocalEmbeddingWorker(model, join(this.root, "models"));
+      worker = this.createWorker(model, join(this.root, "models"));
       this.workers.set(model, worker);
     }
     return worker;
@@ -248,16 +256,27 @@ export class LocalEmbeddingService {
       throw new Error("不支持的本地向量模型");
     const existing = this.installing.get(model);
     if (existing) return existing;
-    const operation = (async () => {
+    const run = async ({ signal }: Pick<TaskContext, "signal">) => {
+      signal.throwIfAborted();
       await mkdir(this.root, { recursive: true });
+      signal.throwIfAborted();
       const worker = this.worker(model);
+      const abort = () => worker.stop();
+      signal.addEventListener("abort", abort, { once: true });
       try {
         await worker.start();
-        await worker.embed(["PAL 模型测试"], AbortSignal.timeout(120_000));
+        signal.throwIfAborted();
+        await worker.embed(
+          ["PAL embedding test"],
+          AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+        );
+        signal.throwIfAborted();
         this.writes = this.writes
           .catch(() => {})
           .then(async () => {
+            signal.throwIfAborted();
             const installed = await this.installed();
+            signal.throwIfAborted();
             await writeJson(join(this.root, "installed.json"), [
               ...new Set([...installed, model]),
             ]);
@@ -265,10 +284,18 @@ export class LocalEmbeddingService {
         await this.writes;
       } catch (error) {
         worker.stop();
-        this.workers.delete(model);
+        if (this.workers.get(model) === worker) this.workers.delete(model);
         throw error;
+      } finally {
+        signal.removeEventListener("abort", abort);
       }
-    })().finally(() => this.installing.delete(model));
+    };
+    // The shared task service keeps installation visible after the dialog closes.
+    const operation = (
+      this.runTask
+        ? this.runTask(model, run)
+        : run({ signal: new AbortController().signal })
+    ).finally(() => this.installing.delete(model));
     this.installing.set(model, operation);
     return operation;
   }
@@ -290,4 +317,10 @@ export class LocalEmbeddingService {
     for (const worker of this.workers.values()) worker.stop();
     this.workers.clear();
   }
+}
+
+interface EmbeddingWorker {
+  start(): Promise<void>;
+  embed(texts: readonly string[], signal: AbortSignal): Promise<number[][]>;
+  stop(): void;
 }

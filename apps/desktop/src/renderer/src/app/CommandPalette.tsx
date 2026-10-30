@@ -67,6 +67,7 @@ export function CommandPalette({
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (
+        !event.defaultPrevented &&
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
         !event.isComposing &&
@@ -80,10 +81,10 @@ export function CommandPalette({
       }
     };
     const show = () => setOpen(true);
-    window.addEventListener("keydown", key, true);
+    window.addEventListener("keydown", key);
     window.addEventListener("pal.open-command-palette", show);
     return () => {
-      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("keydown", key);
       window.removeEventListener("pal.open-command-palette", show);
     };
   }, []);

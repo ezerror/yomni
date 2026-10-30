@@ -10,7 +10,10 @@ import {
   filterSuggestionItems,
   insertOrUpdateBlockForSlashMenu,
 } from "@blocknote/core";
-import { SuggestionMenu } from "@blocknote/core/extensions";
+import {
+  FormattingToolbarExtension,
+  SuggestionMenu,
+} from "@blocknote/core/extensions";
 import { en, zh } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import {
@@ -288,6 +291,18 @@ export function BlockEditor(props: BlockEditorProps) {
           !(event.ctrlKey || event.metaKey)
         )
           return;
+        if (
+          event.key.toLowerCase() === "f" &&
+          !event.altKey &&
+          !event.shiftKey &&
+          !link
+        ) {
+          // Search keeps the editor's selection for returning to the document,
+          // but its floating formatting controls must not follow that focus.
+          editor
+            .getExtension(FormattingToolbarExtension)
+            ?.store.setState(false);
+        }
         if (event.key.toLowerCase() === "s") {
           event.preventDefault();
           latest.current.onSave?.();

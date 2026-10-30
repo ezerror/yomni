@@ -118,7 +118,9 @@ try {
     .getByRole("checkbox", { name: "选择全部文件", exact: true })
     .check();
   await page.getByRole("button", { name: "所选项目操作", exact: true }).click();
-  await page.getByRole("menuitem", { name: "删除", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "删除 Delete", exact: true })
+    .click();
   await page
     .getByRole("dialog", { name: "删除所选项目", exact: true })
     .getByRole("button", { name: "删除", exact: true })

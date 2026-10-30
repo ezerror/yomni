@@ -1,127 +1,20 @@
 @import "./model-editor-motion.css";
 
-/* Embedding models are a compact catalog of local models and remote endpoints. */
+/* Remote and local embeddings share the model service presentation. */
 .embedding-settings {
   display: grid;
-  gap: 28px;
-  margin-top: 18px;
-}
-.embedding-section {
   min-width: 0;
 }
-.embedding-section-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
+.embedding-service-dialog .local-embedding-models .service-model-list {
+  max-height: min(50dvh, 420px);
+  overflow: auto;
 }
-.embedding-section-heading h3 {
-  margin: 0;
-  color: var(--mu-ink);
-  font-size: 13px;
-  font-weight: 650;
-}
-.embedding-section-heading p {
-  margin: 4px 0 0;
-  color: var(--mu-muted);
-  font-size: 12px;
-}
-.embedding-section-heading > span {
-  color: var(--mu-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.embedding-local-list,
-.embedding-remote-list,
-.embedding-model-rows {
-  border-top: 1px solid var(--mu-line);
-}
-.embedding-local-row,
-.embedding-remote-row,
-.embedding-dialog-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--mu-line);
-}
-.embedding-local-row > div,
-.embedding-remote-info,
-.embedding-dialog-model {
-  display: grid;
+.embedding-service-dialog .service-model-toolbar {
   min-width: 0;
-  gap: 3px;
+  flex-wrap: wrap;
 }
-.embedding-local-row strong,
-.embedding-remote-info strong,
-.embedding-dialog-model strong {
-  color: var(--mu-ink);
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.embedding-local-row small,
-.embedding-remote-info small {
-  color: var(--mu-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.embedding-remote-actions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 3px;
-}
-.embedding-empty {
-  margin: 0;
-  padding: 14px 0;
-  border-top: 1px solid var(--mu-line);
-  color: var(--mu-muted);
-  font-size: 12px;
-}
-.embedding-section > .mu-field {
-  max-width: 340px;
-  margin-bottom: 10px;
-}
-.embedding-service-dialog .model-service-editor-fields {
-  gap: 20px;
-}
-.embedding-dialog-models {
-  min-width: 0;
-}
-.embedding-add-model {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.embedding-add-model > .mu-field {
-  flex: 1;
-  min-width: 0;
-}
-.embedding-dialog-model {
-  flex: 1;
-}
-.embedding-dialog-model > .mu-field {
-  max-width: 250px;
-}
-.embedding-service-dialog .service-endpoint {
-  display: block;
-  margin-top: 6px;
-  color: var(--mu-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 650px) {
-  .embedding-dialog-row {
-    flex-wrap: wrap;
-  }
-  .embedding-dialog-model {
-    flex-basis: 100%;
-  }
+.embedding-service-dialog .service-model-toolbar > .mu-field {
+  min-width: min(220px, 100%);
 }
 
 .service-dialog-actions {

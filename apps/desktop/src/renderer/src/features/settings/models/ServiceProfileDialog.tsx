@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { SlidersHorizontal, Plug, Check } from "@anypal/ui/icons";
 import { Button, Dialog, DialogNotice, DialogSection } from "@anypal/ui";
 import type { ModelProfile } from "@anypal/contracts";
-import { ServiceModelsEditor } from "./ServiceModelsEditor";
+import {
+  ServiceModelsEditor,
+  preserveModelInputEscape,
+} from "./ServiceModelsEditor";
 import { ServiceProfileFields } from "./ServiceProfileFields";
 import {
   selectedModelIds,
@@ -27,6 +30,7 @@ export function ServiceProfileDialog({
   return (
     <Dialog
       open
+      onEscapeKeyDown={preserveModelInputEscape}
       onOpenChange={(open) => {
         if (!open && !editor.busy) onClose();
       }}

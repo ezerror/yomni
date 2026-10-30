@@ -41,6 +41,15 @@ export class ModelProfileRepository {
         throw new Error("API 配置不存在，无法保存已删除的配置");
       const id = existing?.id ?? randomUUID();
       const apiKey = input.apiKey?.trim();
+      const purpose = input.purpose ?? existing?.purpose ?? "chat";
+      const models = uniqueModelIds(input.models);
+      const manualModels = uniqueModelIds([
+        ...(input.manualModels ??
+          existing?.manualModels ??
+          (purpose === "embedding" ? existing?.models : []) ??
+          []),
+        ...(purpose === "embedding" ? models : []),
+      ]);
       if (
         existing?.encryptedApiKey &&
         existing.baseUrl !== input.baseUrl.trim().replace(/\/+$/, "") &&
@@ -50,7 +59,7 @@ export class ModelProfileRepository {
           "更改服务地址后请重新填写密钥 / Re-enter the key after changing the endpoint",
         );
       const stored: StoredModelProfile = {
-        purpose: input.purpose ?? existing?.purpose ?? "chat",
+        purpose,
         providerId: input.providerId ?? "custom",
         headers: input.headers ?? {},
         modelConfigurations: input.modelConfigurations ?? {},
@@ -64,14 +73,16 @@ export class ModelProfileRepository {
         protocol: input.protocol,
         baseUrl: input.baseUrl.trim().replace(/\/+$/, ""),
         defaultModel: input.models[0]?.trim() ?? "",
-        availableModels: [
-          ...new Set([...(input.availableModels ?? []), ...input.models]),
-        ],
-        models: [
-          ...new Set(
-            [...input.models].map((model) => model.trim()).filter(Boolean),
-          ),
-        ],
+        availableModels:
+          purpose === "embedding"
+            ? manualModels
+            : uniqueModelIds([
+                ...(input.availableModels ?? []),
+                ...manualModels,
+                ...models,
+              ]),
+        manualModels,
+        models,
         encryptedApiKey:
           apiKey === undefined || apiKey === ""
             ? (existing?.encryptedApiKey ?? "")
@@ -154,9 +165,32 @@ export class ModelProfileRepository {
     };
   }
 
-  private read(): Promise<StoredModelProfile[]> {
-    return readJson(this.path, []);
+  private async read(): Promise<StoredModelProfile[]> {
+    const profiles = await readJson<StoredModelProfile[]>(this.path, []);
+    return profiles.map((profile) => {
+      if (profile.purpose !== "embedding") return profile;
+      // Old discovery results have no provenance. Preserve selected IDs; newly
+      // hand-entered IDs have a separate durable list, including disabled ones.
+      const manualModels = uniqueModelIds([
+        ...(profile.manualModels ?? profile.models),
+        ...profile.models,
+      ]);
+      return {
+        ...profile,
+        manualModels,
+        availableModels: manualModels,
+        modelConfigurations: Object.fromEntries(
+          Object.entries(profile.modelConfigurations ?? {}).filter(([id]) =>
+            manualModels.includes(id),
+          ),
+        ),
+      };
+    });
   }
+}
+
+function uniqueModelIds(models: readonly string[]): string[] {
+  return [...new Set(models.map((model) => model.trim()).filter(Boolean))];
 }
 
 function toPublicProfile(profile: StoredModelProfile): ModelProfile {
@@ -189,8 +223,11 @@ function validateProfile(profile: StoredModelProfile): void {
   for (const [model, config] of Object.entries(
     profile.modelConfigurations ?? {},
   )) {
-    if (!profile.models.includes(model))
-      throw new Error("Model configuration must belong to a selected model");
+    if (
+      !profile.models.includes(model) &&
+      !profile.availableModels?.includes(model)
+    )
+      throw new Error("Model configuration must belong to an available model");
     if (
       config.supportsImages !== undefined &&
       typeof config.supportsImages !== "boolean"
