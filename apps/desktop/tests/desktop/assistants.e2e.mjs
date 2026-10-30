@@ -41,6 +41,8 @@ const focusChecks = [];
 const checks = [];
 const modelChecksOnly = process.argv.includes("--models-only");
 let modelChecksComplete = false;
+const sidebarChecksOnly = process.argv.includes("--sidebar-only");
+let sidebarChecksComplete = false;
 const requests = [];
 const rendererLogs = [];
 let application;
@@ -386,6 +388,7 @@ async function launch() {
 }
 async function step(name, operation) {
   if (modelChecksOnly && modelChecksComplete) return;
+  if (sidebarChecksOnly && sidebarChecksComplete) return;
   console.log(`Assistant acceptance: ${name}`);
   await operation();
   checks.push(name);
@@ -904,6 +907,206 @@ try {
       await shot("03-assistant-chat-light");
     },
   );
+  if (sidebarChecksOnly)
+    await step(
+      "assistant sidebar creates, lists and restores separate chats",
+      async () => {
+        const history = () =>
+          page.getByRole("group", {
+            name: "Chat history: Fixture A",
+            exact: true,
+          });
+        const chat = (title) =>
+          history().getByRole("button", { name: title, exact: true });
+        await expect(
+          history().locator('.mu-assistant-conversation[aria-current="page"]'),
+        ).toHaveCount(1);
+        await page
+          .getByRole("button", { name: "New chat: Fixture A", exact: true })
+          .click();
+        await expect(page.locator(".message-row.user")).toHaveCount(0, {
+          timeout: 20000,
+        });
+        await send("fixture:sidebar-second", "PROJECT_REPLY");
+        const secondChat = (await listAssistants()).find(
+          (item) => item.id === first.id,
+        ).mainSessionId;
+        assert.notEqual(secondChat, originalChat.id);
+        assert.equal((await conversation(secondChat)).assistant.id, first.id);
+        assert.equal(
+          await realpath(
+            (await conversation(secondChat)).workspaceBinding.path,
+          ),
+          await realpath(first.workspacePath),
+        );
+        await page.evaluate(
+          async ({ first, second }) => {
+            for (const [id, title] of [
+              [first, "Earlier assistant chat"],
+              [second, "Second assistant chat"],
+            ]) {
+              const result = await window.pal.conversations.update(id, {
+                title,
+              });
+              if (!result.ok) throw Error(result.error.message);
+            }
+          },
+          { first: originalChat.id, second: secondChat },
+        );
+        await expect(chat("Earlier assistant chat")).toBeVisible();
+        await expect(chat("Second assistant chat")).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+        const input = page.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
+        await input.fill("Second chat unsent draft");
+        await chat("Earlier assistant chat").click();
+        await expect(page.locator(".message-row.user")).toContainText([
+          "fixture:prompt",
+        ]);
+        await expect(chat("Earlier assistant chat")).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+        await expect(input).toHaveValue("");
+        await chat("Second assistant chat").click();
+        await expect(input).toHaveValue("Second chat unsent draft");
+        const extra = await page.evaluate(async (id) => {
+          const ids = [];
+          for (let index = 1; index <= 8; index++) {
+            const opened = await window.pal.assistants.open(id, {
+              fresh: true,
+            });
+            if (!opened.ok) throw Error(opened.error.message);
+            ids.push(opened.value.id);
+            const renamed = await window.pal.conversations.update(
+              opened.value.id,
+              { title: `Saved chat ${index}` },
+            );
+            if (!renamed.ok) throw Error(renamed.error.message);
+          }
+          return ids;
+        }, first.id);
+        await expect(chat("Saved chat 8")).toBeVisible();
+        const initialMore = history().getByRole("button", {
+          name: "Show more",
+          exact: true,
+        });
+        if (await initialMore.isVisible()) await initialMore.click();
+        await expect(
+          history().locator(".mu-assistant-conversation"),
+        ).toHaveCount(10);
+        await history()
+          .getByRole("button", { name: "Show less", exact: true })
+          .click();
+        await expect(
+          history().locator(".mu-assistant-conversation"),
+        ).toHaveCount(8);
+        await history()
+          .getByRole("button", { name: "Show more", exact: true })
+          .click();
+        const hidden = await page.evaluate(
+          (id) => window.pal.conversations.update(id, { hidden: true }),
+          extra[0],
+        );
+        if (!hidden.ok) throw Error(hidden.error.message);
+        await expect(chat("Saved chat 1")).toHaveCount(0);
+        await expect(
+          history().locator(".mu-assistant-conversation"),
+        ).toHaveCount(9);
+        await page.mouse.move(360, 100);
+        await shot("sidebar-chats-light");
+        await application.close();
+        application = undefined;
+        await launch();
+        await expect(history()).toBeVisible();
+        await expect(
+          history().locator(".mu-assistant-conversation").first(),
+        ).toBeVisible();
+        const more = history().getByRole("button", {
+          name: "Show more",
+          exact: true,
+        });
+        if (await more.isVisible()) await more.click();
+        await expect(chat("Earlier assistant chat")).toBeVisible();
+        await chat("Second assistant chat").click();
+        await expect(
+          page.getByRole("textbox", { name: "Message", exact: true }),
+        ).toHaveValue("Second chat unsent draft");
+        const otherNewChat = page.getByRole("button", {
+          name: "New chat: My assistant",
+          exact: true,
+        });
+        await expect(otherNewChat).toBeEnabled();
+        await otherNewChat.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator(".topbar")).toContainText("My assistant");
+        await expect(
+          page.getByRole("group", {
+            name: "Chat history: My assistant",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("group", {
+            name: "Chat history: Fixture A",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+        await expect(
+          page.locator(".mu-assistant-conversations"),
+        ).not.toContainText("Second assistant chat");
+        await assistantContact("Fixture A").click();
+        await expect(history()).toBeVisible();
+        await expect(
+          history().locator(".mu-assistant-conversation").first(),
+        ).toBeVisible();
+        if (await more.isVisible()) await more.click();
+        await expect(chat("Earlier assistant chat")).toBeVisible();
+        await page
+          .getByRole("button", { name: "Account menu", exact: true })
+          .click();
+        await page
+          .getByRole("menuitem", { name: "Appearance", exact: true })
+          .hover();
+        await page
+          .getByRole("menuitem", { name: "Color mode", exact: true })
+          .hover();
+        await page.getByRole("menuitem", { name: "Dark", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "dark",
+        );
+        await viewport(760, 760);
+        await expect(page.locator(".assistant-overview-slot")).toHaveCount(0);
+        await assertLayout();
+        await page.mouse.move(360, 100);
+        await shot("sidebar-chats-narrow-dark");
+        await page
+          .getByRole("button", { name: "Account menu", exact: true })
+          .click();
+        await page
+          .getByRole("menuitem", { name: "Appearance", exact: true })
+          .hover();
+        await page
+          .getByRole("menuitem", { name: "Language", exact: true })
+          .hover();
+        await page
+          .getByRole("menuitem", { name: "简体中文", exact: true })
+          .click();
+        await expect(
+          page.getByRole("button", { name: "新聊天: Fixture A", exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("group", { name: "聊天记录: Fixture A", exact: true }),
+        ).toBeVisible();
+        await shot("sidebar-chats-zh-dark");
+        sidebarChecksComplete = true;
+      },
+    );
   await step("settings affect the next turn in an existing chat", async () => {
     const dialog = await openProfile();
     await shot("03b-profile-light");

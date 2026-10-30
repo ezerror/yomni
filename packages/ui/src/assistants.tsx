@@ -15,6 +15,8 @@ import {
   Bot,
   Brain,
   Folder,
+  MessageSquare,
+  MessageSquarePlus,
   Pencil,
   Plus,
   Settings,
@@ -83,6 +85,11 @@ export interface AssistantListItem {
   avatar?: ReactNode;
 }
 
+export interface AssistantListConversation {
+  id: string;
+  title: string;
+}
+
 export interface AssistantListLabels {
   title: string;
   create: string;
@@ -90,6 +97,11 @@ export interface AssistantListLabels {
   loading: string;
   retry: string;
   profile: string;
+  newConversation: string;
+  conversations: string;
+  emptyConversations: string;
+  showMore: string;
+  showLess: string;
 }
 
 export interface AssistantListProps {
@@ -98,6 +110,13 @@ export interface AssistantListProps {
   onSelect: (id: string) => void;
   onCreate: () => void;
   onOpenProfile?: ((id: string) => void) | undefined;
+  onNewConversation?: ((assistantId: string) => void) | undefined;
+  conversations?: readonly AssistantListConversation[] | undefined;
+  activeConversationId?: string | null | undefined;
+  onSelectConversation?: ((id: string) => void) | undefined;
+  conversationsLoading?: boolean | undefined;
+  conversationsError?: string | undefined;
+  onRetryConversations?: (() => void) | undefined;
   labels?: Partial<AssistantListLabels>;
   busy?: boolean;
   loading?: boolean;
@@ -112,6 +131,13 @@ export function AssistantList({
   onSelect,
   onCreate,
   onOpenProfile,
+  onNewConversation,
+  conversations = [],
+  activeConversationId,
+  onSelectConversation,
+  conversationsLoading,
+  conversationsError,
+  onRetryConversations,
   labels,
   busy,
   loading,
@@ -126,8 +152,24 @@ export function AssistantList({
     loading: "Loading…",
     retry: "Retry",
     profile: "Assistant profile",
+    newConversation: "New chat",
+    conversations: "Chats",
+    emptyConversations: "No chats yet",
+    showMore: "Show more",
+    showLess: "Show less",
     ...labels,
   };
+  const [showAll, setShowAll] = useState(false);
+  const activeConversationIndex = conversations.findIndex(
+    (item) => item.id === activeConversationId,
+  );
+  useEffect(() => setShowAll(false), [activeId]);
+  useEffect(() => {
+    if (activeConversationIndex >= 8) setShowAll(true);
+  }, [activeId, activeConversationIndex]);
+  const visibleConversations = showAll
+    ? conversations
+    : conversations.slice(0, 8);
   return (
     <nav
       className={cx("mu-assistant-list", className)}
@@ -165,31 +207,125 @@ export function AssistantList({
         )}
         {items.map((item) => (
           <div key={item.id} className="mu-assistant-contact">
-            <Button
-              variant="quiet"
-              className="mu-assistant-list-item"
-              aria-current={item.id === activeId ? "page" : undefined}
-              onClick={() => onSelect(item.id)}
+            <div
+              className="mu-assistant-contact-heading"
+              data-actions={
+                Number(!!onNewConversation) + Number(!!onOpenProfile)
+              }
             >
-              <span className="mu-assistant-avatar" aria-hidden="true">
-                {item.avatar ?? <Bot size={17} />}
-              </span>
-              <span className="mu-assistant-list-copy">
-                <span>{item.name}</span>
-                {item.description && <small>{item.description}</small>}
-              </span>
-            </Button>
-            {onOpenProfile && (
-              <Tooltip content={copy.profile}>
-                <IconButton
-                  variant="quiet"
-                  size="icon"
-                  aria-label={`${copy.profile}: ${item.name}`}
-                  onClick={() => onOpenProfile(item.id)}
-                >
-                  <Settings size={14} />
-                </IconButton>
-              </Tooltip>
+              <Button
+                variant="quiet"
+                className="mu-assistant-list-item"
+                aria-current={item.id === activeId ? "page" : undefined}
+                onClick={() => onSelect(item.id)}
+              >
+                <span className="mu-assistant-avatar" aria-hidden="true">
+                  {item.avatar ?? <Bot size={17} />}
+                </span>
+                <span className="mu-assistant-list-copy">
+                  <span>{item.name}</span>
+                  {item.description && <small>{item.description}</small>}
+                </span>
+              </Button>
+              <div className="mu-assistant-contact-actions">
+                {onNewConversation && (
+                  <Tooltip content={copy.newConversation}>
+                    <IconButton
+                      variant="quiet"
+                      size="icon"
+                      className={
+                        item.id === activeId
+                          ? "mu-assistant-new-chat-active"
+                          : undefined
+                      }
+                      aria-label={`${copy.newConversation}: ${item.name}`}
+                      disabled={busy}
+                      onClick={() => onNewConversation(item.id)}
+                    >
+                      <MessageSquarePlus size={14} />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {onOpenProfile && (
+                  <Tooltip content={copy.profile}>
+                    <IconButton
+                      variant="quiet"
+                      size="icon"
+                      aria-label={`${copy.profile}: ${item.name}`}
+                      onClick={() => onOpenProfile(item.id)}
+                    >
+                      <Settings size={14} />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </div>
+            </div>
+            {item.id === activeId && onSelectConversation && (
+              <div
+                className="mu-assistant-conversations"
+                role="group"
+                aria-label={`${copy.conversations}: ${item.name}`}
+                aria-busy={conversationsLoading || undefined}
+              >
+                {conversationsError && (
+                  <div
+                    className="mu-assistant-conversations-status"
+                    role="alert"
+                  >
+                    <span>{conversationsError}</span>
+                    {onRetryConversations && (
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        disabled={conversationsLoading}
+                        onClick={onRetryConversations}
+                      >
+                        {copy.retry}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {visibleConversations.map((conversation) => (
+                  <Tooltip
+                    key={conversation.id}
+                    content={conversation.title || copy.newConversation}
+                  >
+                    <Button
+                      variant="quiet"
+                      className="mu-assistant-conversation"
+                      aria-current={
+                        conversation.id === activeConversationId
+                          ? "page"
+                          : undefined
+                      }
+                      onClick={() => onSelectConversation(conversation.id)}
+                    >
+                      <MessageSquare size={13} />
+                      <span>{conversation.title || copy.newConversation}</span>
+                    </Button>
+                  </Tooltip>
+                ))}
+                {!conversations.length && !conversationsError && (
+                  <span
+                    className="mu-assistant-conversations-status"
+                    role="status"
+                  >
+                    {conversationsLoading
+                      ? copy.loading
+                      : copy.emptyConversations}
+                  </span>
+                )}
+                {conversations.length > 8 && (
+                  <Button
+                    variant="quiet"
+                    size="small"
+                    className="mu-assistant-conversations-more"
+                    onClick={() => setShowAll((value) => !value)}
+                  >
+                    {showAll ? copy.showLess : copy.showMore}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         ))}

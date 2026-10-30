@@ -395,8 +395,8 @@ export function App(): React.JSX.Element {
         onSelectAssistant={(id) => {
           void openAssistant(id);
         }}
-        onNewAssistantChat={() =>
-          assistant ? openAssistant(assistant.id, true) : Promise.resolve()
+        onNewAssistantChat={(id = assistant?.id) =>
+          id ? openAssistant(id, true) : Promise.resolve()
         }
         projectId={projects.snapshot.activeId}
         projectBusy={projects.busy}
@@ -480,7 +480,7 @@ function ProjectApp({
   assistants: AssistantsController;
   assistant?: AssistantSummary | undefined;
   onSelectAssistant: (id: string) => void;
-  onNewAssistantChat: () => Promise<void>;
+  onNewAssistantChat: (id?: string) => Promise<void>;
   scope: string;
   projectItems: import("@anypal/contracts").ProjectSnapshot["items"];
   onScopeChange: (value: string) => Promise<boolean>;
@@ -530,6 +530,15 @@ function ProjectApp({
   const [assistantOverviewOpen, setAssistantOverviewOpen] = useState(
     () => window.innerWidth >= 1000,
   );
+  useEffect(() => {
+    const compact = window.matchMedia("(max-width: 999px)");
+    const collapseOverview = () => {
+      if (compact.matches) setAssistantOverviewOpen(false);
+    };
+    collapseOverview();
+    compact.addEventListener("change", collapseOverview);
+    return () => compact.removeEventListener("change", collapseOverview);
+  }, []);
   const [assistantWorkspaceError, setAssistantWorkspaceError] = useState(false);
   const [pendingAssistantProfile, setPendingAssistantProfile] =
     useState<string>();
@@ -1052,6 +1061,35 @@ function ProjectApp({
                     onSelectAssistant(id);
                   }}
                   onCreate={assistantControls.openCreate}
+                  onNewConversation={(id) => {
+                    setPendingAssistantProfile(undefined);
+                    assistantControls.closeProfile();
+                    setSourceTarget(undefined);
+                    setWorkbench("home");
+                    setSettings(null);
+                    void onNewAssistantChat(id);
+                  }}
+                  conversations={assistantControls.history}
+                  activeConversationId={conversations.active?.id}
+                  conversationsLoading={assistantControls.historyLoading}
+                  conversationsError={
+                    assistantControls.historyFailed
+                      ? assistantText("historyFailed")
+                      : undefined
+                  }
+                  onRetryConversations={() => {
+                    void assistantControls.refreshHistory();
+                  }}
+                  onSelectConversation={(id) => {
+                    const entry = assistantControls.history.find(
+                      (item) => item.id === id,
+                    );
+                    if (!entry) return;
+                    setPendingAssistantProfile(undefined);
+                    assistantControls.closeProfile();
+                    setSourceTarget(undefined);
+                    onOpenConversation(entry);
+                  }}
                   onOpenProfile={(id) => {
                     const item = assistants.items.find(
                       (entry) => entry.id === id,
@@ -1081,6 +1119,11 @@ function ProjectApp({
                     loading: assistantText("loading"),
                     retry: assistantText("retry"),
                     profile: assistantText("profile"),
+                    newConversation: assistantText("newChat"),
+                    conversations: assistantText("history"),
+                    emptyConversations: assistantText("noHistory"),
+                    showMore: assistantText("showMoreChats"),
+                    showLess: assistantText("showFewerChats"),
                   }}
                 />
               ) : undefined

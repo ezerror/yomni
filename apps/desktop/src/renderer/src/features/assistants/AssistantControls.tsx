@@ -172,7 +172,13 @@ export function useAssistantControls({
     useState<ConversationExecutorCatalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogFailed, setCatalogFailed] = useState(false);
-  const [history, setHistory] = useState<readonly ConversationSummary[]>([]);
+  const [historyEntries, setHistory] = useState<readonly ConversationSummary[]>(
+    [],
+  );
+  const history = useMemo(
+    () => historyEntries.filter((entry) => entry.assistant?.id === active?.id),
+    [historyEntries, active?.id],
+  );
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -381,12 +387,23 @@ export function useAssistantControls({
   useEffect(() => {
     if (!active?.id) return;
     void loadHistory();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void loadHistory();
+      }, 100);
+    };
     const stop = window.pal.assistants.onChanged(() => {
-      void loadHistory();
+      refresh();
     });
+    const stopConversations = window.pal.conversations.onChanged(refresh);
     return () => {
       historyVersion.current++;
+      clearTimeout(timer);
       stop();
+      stopConversations();
     };
   }, [active?.id, loadHistory]);
   const openSettings = useCallback(
@@ -911,6 +928,10 @@ export function useAssistantControls({
     closeProfile,
     welcomeActions,
     overview,
+    history,
+    historyLoading,
+    historyFailed,
+    refreshHistory: loadHistory,
     openCreate: dialogs.openCreate,
     openSettings,
     openMemory,
