@@ -396,7 +396,7 @@ export function useConversations(
           scopeRef.current === selectionKey &&
           projectRef.current === projectId
         ) {
-          moveNewComposerDraft(projectId, receipt.sessionId);
+          moveNewComposerDraft(draftScope, receipt.sessionId);
           await select(receipt.sessionId as SessionId).catch((cause: unknown) =>
             reportError(cause),
           );

@@ -89,19 +89,19 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
     { ...request, caller: "test.consumer", depth: 0 },
   );
   assert.equal(service.status, "ok");
-  const beforeAssistant = requests;
-  const assistantContext = { ...request, assistantId: "assistant-one" };
+  const beforeMissingProject = requests;
+  const missingProject = { ...request, projectId: undefined };
   assert.deepEqual(
-    await contributions.contextProviders[0].provide(assistantContext),
+    await contributions.contextProviders[0].provide(missingProject),
     [],
   );
-  const assistantSearch = contributions.tools[0].execute(
+  const unavailableSearch = contributions.tools[0].execute(
     { query: "历史" },
-    assistantContext,
+    missingProject,
   );
-  assert.equal(typeof assistantSearch.then, "function");
-  assert.equal((await assistantSearch).status, "unavailable");
-  assert.equal(requests, beforeAssistant);
+  assert.equal(typeof unavailableSearch.then, "function");
+  assert.equal((await unavailableSearch).status, "unavailable");
+  assert.equal(requests, beforeMissingProject);
   const view = await contributions.ui[0].render(
     { id: "pal.memory.panel", sessionId: request.sessionId },
     { ...request, projectId: "one" },

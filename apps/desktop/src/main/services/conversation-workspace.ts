@@ -29,17 +29,19 @@ export async function conversationWorkspace(
       false,
     );
   const task = conversation.scheduledSource?.workspace;
+  let binding = conversation.workspaceBinding;
+  if (!task && !binding && conversation.delegationSource) {
+    const parent = await conversations.get(
+      conversation.delegationSource.parentSessionId,
+    );
+    if (!parent || parent.projectId !== projectId)
+      throw new Error("Parent workspace is unavailable");
+    binding = parent.workspaceBinding;
+  }
   const workspaceSession =
-    projectId === "independent"
+    !task && !binding && projectId === "independent"
       ? await conversations.workspaceSession(sessionId, projectId)
       : sessionId;
-  const delegate = conversation.delegationSource;
-  const parent = delegate
-    ? await conversations.get(delegate.parentSessionId)
-    : undefined;
-  if (delegate && (!parent || parent.projectId !== projectId))
-    throw new Error("Parent workspace is unavailable");
-  const binding = conversation.workspaceBinding ?? parent?.workspaceBinding;
   if (!task && binding && !conversations.resolveWorkspaceResource)
     throw new Error("Workspace resource resolver unavailable");
   const boundPath =

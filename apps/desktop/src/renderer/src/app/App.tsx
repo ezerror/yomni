@@ -1419,7 +1419,6 @@ function ProjectApp({
     >
       {showActivityBar && (
         <ActivityBar
-          tasks={<PublicTasks />}
           accountMenu={
             <AccountMenu
               projectId={projectId}
@@ -1468,33 +1467,29 @@ function ProjectApp({
             sessionId={conversations.active?.id ?? ""}
             showNotifications={sidebarVisible}
             navigation={
-              true ? (
-                <WorkbenchDropZone
-                  className="app-sidebar-workbenches"
-                  sidebar
-                  onMove={moveWorkbenchNavigation}
-                >
-                  {sidebarWorkbenchIds
-                    .filter(
-                      (id) =>
-                        ["plugins", "connectors"].includes(id) ||
-                        workbenches.some((item) => item.id === id),
-                    )
-                    .map((id) => (
-                      <WorkbenchEntry
-                        key={id}
-                        builtinId={
-                          id === "connectors" ? "connectors" : "plugins"
-                        }
-                        item={workbenches.find((item) => item.id === id)}
-                        active={settings ? "settings" : workbench}
-                        sidebar
-                        onOpen={openWorkbenchNavigation}
-                        onMove={moveWorkbenchNavigation}
-                      />
-                    ))}
-                </WorkbenchDropZone>
-              ) : undefined
+              <WorkbenchDropZone
+                className="app-sidebar-workbenches"
+                sidebar
+                onMove={moveWorkbenchNavigation}
+              >
+                {sidebarWorkbenchIds
+                  .filter(
+                    (id) =>
+                      ["plugins", "connectors"].includes(id) ||
+                      workbenches.some((item) => item.id === id),
+                  )
+                  .map((id) => (
+                    <WorkbenchEntry
+                      key={id}
+                      builtinId={id === "connectors" ? "connectors" : "plugins"}
+                      item={workbenches.find((item) => item.id === id)}
+                      active={settings ? "settings" : workbench}
+                      sidebar
+                      onOpen={openWorkbenchNavigation}
+                      onMove={moveWorkbenchNavigation}
+                    />
+                  ))}
+              </WorkbenchDropZone>
             }
             footer={
               mergedNavigation ? (

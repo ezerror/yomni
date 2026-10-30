@@ -16,7 +16,6 @@ const Context = createContext({
   projectId: "",
   sessionId: "",
   descriptors: [] as readonly PluginUiDescriptor[],
-  uiReady: false,
   catalogError: "",
   refreshCatalog: () => {},
   tools: [] as readonly ToolDefinition[],
@@ -57,10 +56,8 @@ export function PluginUiProvider({
   );
   const [uiStatus, setUiStatus] = useState({
     scope,
-    ready: false,
     error: "",
   });
-  const uiReady = uiStatus.scope === scope && uiStatus.ready;
   const catalogError = uiStatus.scope === scope ? uiStatus.error : "";
   const [toolSnapshot, setToolSnapshot] = useState<{
     scope: string;
@@ -82,7 +79,7 @@ export function PluginUiProvider({
   const [openId, open] = useState("");
   const refreshRef = useRef(() => {});
   const refreshCatalog = useStableEvent(() => {
-    setUiStatus({ scope, ready: false, error: "" });
+    setUiStatus({ scope, error: "" });
     refreshRef.current();
   });
   useEffect(() => {
@@ -115,7 +112,7 @@ export function PluginUiProvider({
       },
       ui: (items) => {
         setCatalogSnapshot({ projectId, items });
-        setUiStatus({ scope, ready: true, error: "" });
+        setUiStatus({ scope, error: "" });
       },
       tools: (snapshot) =>
         setToolSnapshot({
@@ -126,16 +123,11 @@ export function PluginUiProvider({
         setToolSnapshot((previous) =>
           previous?.scope === scope ? previous : { scope, tools: [] },
         ),
-      error: (error) =>
-        setUiStatus((previous) => ({
-          scope,
-          ready: previous.scope === scope && previous.ready,
-          error,
-        })),
+      error: (error) => setUiStatus({ scope, error }),
     });
     const refresh = catalog.refresh;
     refreshRef.current = refresh;
-    setUiStatus({ scope, ready: false, error: "" });
+    setUiStatus({ scope, error: "" });
     if (previousProject.current !== projectId) {
       setCatalogSnapshot({ projectId, items: [] });
     }
@@ -188,7 +180,6 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
-      uiReady,
       catalogError,
       refreshCatalog,
       tools,
@@ -203,7 +194,6 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
-      uiReady,
       catalogError,
       refreshCatalog,
       tools,

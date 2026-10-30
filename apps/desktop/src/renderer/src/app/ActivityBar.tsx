@@ -21,9 +21,7 @@ export function ActivityBar({
   showConnectors = true,
   onMove,
   accountMenu,
-  tasks,
 }: {
-  tasks?: React.ReactNode;
   hasUnread?: boolean;
   accountMenu?: React.ReactNode;
   showPlugins?: boolean;
@@ -92,7 +90,7 @@ export function ActivityBar({
       </WorkbenchDropZone>
       <div className="activity-bar-footer">
         <AppUpdateEntry />
-        {tasks ?? <PublicTasks />}
+        <PublicTasks />
         {showNotifications && <NotificationEntry />}
         {accountMenu ?? (
           <Tooltip content={t("navigation.settings")} side="right">

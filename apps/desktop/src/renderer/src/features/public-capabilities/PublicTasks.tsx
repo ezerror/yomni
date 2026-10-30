@@ -1,15 +1,6 @@
 import { useEffect, useState } from "react";
 import { TaskCenter } from "@anypal/ui";
 import { usePublicTasks } from "./task-store";
-import type { TaskSnapshot } from "@anypal/contracts";
-
-export interface TaskCenterSource {
-  readonly tasks: readonly TaskSnapshot[];
-  readonly label: string;
-  cancel(id: string): Promise<void>;
-  dismiss(id: string): Promise<void>;
-  result(id: string): Promise<unknown>;
-}
 
 type Names = {
   projects: Record<string, string>;
@@ -17,13 +8,8 @@ type Names = {
   sources: Record<string, string>;
 };
 /** The global task entry lives in the activity rail; presentation is shared UI. */
-export function PublicTasks({
-  additionalSource,
-}: { additionalSource?: TaskCenterSource | undefined } = {}) {
-  const nativeTasks = usePublicTasks();
-  const tasks = [...nativeTasks, ...(additionalSource?.tasks ?? [])];
-  const additional = (id: string) =>
-    additionalSource?.tasks.some((task) => task.id === id);
+export function PublicTasks() {
+  const tasks = usePublicTasks();
   const [open, setOpen] = useState(false),
     [error, setError] = useState("");
   const [names, setNames] = useState<Names>({
@@ -80,9 +66,7 @@ export function PublicTasks({
     <TaskCenter
       tasks={tasks.map((task) => ({
         ...task,
-        sourceLabel: additional(task.id)
-          ? additionalSource!.label
-          : names.sources[task.owner] || "扩展任务",
+        sourceLabel: names.sources[task.owner] || "扩展任务",
         projectLabel: task.binding.projectId
           ? names.projects[task.binding.projectId] || "其他项目"
           : undefined,
@@ -97,25 +81,9 @@ export function PublicTasks({
         setOpen(next);
         if (next) setError("");
       }}
-      onCancel={(id) =>
-        run(
-          additional(id)
-            ? additionalSource!.cancel(id)
-            : window.pal.publicHost.cancelTask(id),
-        )
-      }
-      onDismiss={(id) =>
-        run(
-          additional(id)
-            ? additionalSource!.dismiss(id)
-            : window.pal.publicHost.dismissTask(id),
-        )
-      }
-      onResult={(id) =>
-        additional(id)
-          ? additionalSource!.result(id)
-          : window.pal.publicHost.taskResult(id)
-      }
+      onCancel={(id) => run(window.pal.publicHost.cancelTask(id))}
+      onDismiss={(id) => run(window.pal.publicHost.dismissTask(id))}
+      onResult={(id) => window.pal.publicHost.taskResult(id)}
     />
   );
 }

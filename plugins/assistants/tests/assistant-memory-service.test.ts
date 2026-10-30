@@ -177,6 +177,79 @@ describe("AssistantMemoryService scheduling and maintenance", () => {
       raw_events: 0,
     });
   });
+  it.each(["reenable", "restart"] as const)(
+    "cancels extraction without a model failure and resumes automatically after %s",
+    async (lifecycle) => {
+      let started!: () => void;
+      const modelStarted = new Promise<void>((done) => {
+        started = done;
+      });
+      let modelCalls = 0;
+      const { directory, ports, service, advance } = await fixture(
+        async (_id, _request, _settings, signal) => {
+          modelCalls++;
+          if (modelCalls === 1) {
+            started();
+            return new Promise<string>((_resolve, reject) => {
+              signal.addEventListener("abort", () => reject(signal.reason), {
+                once: true,
+              });
+            });
+          }
+          return JSON.stringify({ candidates: [], episodes: [] });
+        },
+      );
+      await service.request("one", "settings_save", { maxRetries: 0 });
+      await service.capture("one", {
+        runId: "interrupted-run",
+        sessionId: "chat",
+        user: "Keep this conversation after memory resumes",
+        assistant: "Okay",
+      });
+      advance();
+      await service.tick();
+      await modelStarted;
+      const interrupted = service.extract("one");
+      let resumed = service;
+      if (lifecycle === "reenable") {
+        service.setEnabled("one", false);
+        service.setEnabled("one", true);
+      } else {
+        await service.dispose();
+        resumed = new AssistantMemoryService(directory, ports);
+        instances.push(resumed);
+        await resumed.register("one");
+        resumed.setEnabled("one", true);
+      }
+      expect(await interrupted).toMatchObject({
+        failed: false,
+        cancelled: true,
+      });
+      expect(await resumed.request("one", "status")).toEqual({
+        extracting: false,
+        pending: true,
+        failed: false,
+      });
+      const errorFile = join(
+        directory,
+        "octop",
+        createHash("sha256").update("one").digest("hex"),
+        "last-model-failure.json",
+      );
+      await expect(readFile(errorFile, "utf8")).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await resumed.tick();
+      await expect
+        .poll(() => resumed.request("one", "status"), { timeout: 5000 })
+        .toEqual({ extracting: false, pending: false, failed: false });
+      expect(modelCalls).toBeGreaterThan(1);
+      expect(await resumed.request("one", "stats_counts")).toMatchObject({
+        raw_events: 2,
+      });
+    },
+    15000,
+  );
   it("serializes restoration with concurrent readers and preserves the snapshot", async () => {
     const { service } = await fixture();
     await service.upsert("one", { text: "Original memory" });

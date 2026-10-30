@@ -70,7 +70,10 @@ type PendingExtraction = { sessionId: string; at: number; lastTurnAt: number };
 export class AssistantMemoryService {
   private workers = new Map<string, OctopMemoryWorker>();
   private pending = new Map<string, PendingExtraction>();
-  private extracting = new Map<string, Promise<unknown>>();
+  private extracting = new Map<
+    string,
+    { task: Promise<unknown>; controller: AbortController }
+  >();
   private failures = new Map<string, boolean>();
   private modelFailures = new Map<string, AssistantMemoryFailure>();
   private listeners = new Set<() => void>();
@@ -118,7 +121,10 @@ export class AssistantMemoryService {
   }
   setEnabled(id: string, enabled: boolean): void {
     this.enabled.set(id, enabled);
-    if (!enabled) this.workers.get(`${id}:background`)?.close();
+    if (!enabled) {
+      this.extracting.get(id)?.controller.abort();
+      this.workers.get(`${id}:background`)?.close();
+    }
   }
   async settings(id: string): Promise<AssistantMemorySettings> {
     const saved = await readJson<Partial<AssistantMemorySettings>>(
@@ -179,6 +185,7 @@ export class AssistantMemoryService {
           try {
             return await this.ports.model(id, request, settings, callSignal);
           } catch (error) {
+            signal.throwIfAborted();
             last = error;
           }
           if (attempt < settings.maxRetries)
@@ -219,10 +226,13 @@ export class AssistantMemoryService {
     input: Record<string, unknown> = {},
     background = false,
     exclusive = false,
+    signal?: AbortSignal,
   ): Promise<T> {
+    signal?.throwIfAborted();
     if (!exclusive) await this.maintenance.get(id);
     const settings = await this.settings(id);
     if (!exclusive) await this.maintenance.get(id);
+    signal?.throwIfAborted();
     return this.worker(id, background).request<T>(
       operation,
       { ...input, __config: { maxTokens: settings.maxTokens || 2048 } },
@@ -383,7 +393,7 @@ export class AssistantMemoryService {
   async remove(id: string): Promise<void> {
     this.setEnabled(id, false);
     this.closeWorkers(id);
-    await this.extracting.get(id)?.catch(() => {});
+    await this.extracting.get(id)?.task.catch(() => {});
     await this.maintenance.get(id);
     this.pending.delete(id);
     this.failures.delete(id);
@@ -483,13 +493,21 @@ export class AssistantMemoryService {
     this.changed();
   }
   async extract(id: string, sessionId = ""): Promise<unknown> {
-    if (this.extracting.has(id)) return this.extracting.get(id);
+    const current = this.extracting.get(id);
+    if (current) return current.task;
+    const controller = new AbortController();
+    const { signal } = controller;
+    if (this.disposed || this.enabled.get(id) === false) controller.abort();
     this.modelFailures.delete(id);
     const pending = this.pending.get(id);
     const task = (async () => {
       const records = await this.call<{ items: { session_id: string }[] }>(
         id,
         "conversation_records",
+        {},
+        false,
+        false,
+        signal,
       );
       const sessions = sessionId
         ? [sessionId]
@@ -502,8 +520,11 @@ export class AssistantMemoryService {
             "extract",
             { sessionId: session },
             true,
+            false,
+            signal,
           ),
         );
+      signal.throwIfAborted();
       const failed = results.some((item) => Boolean(item.failure_reason));
       this.failures.set(id, failed);
       if (failed && !this.modelFailures.has(id)) {
@@ -532,6 +553,11 @@ export class AssistantMemoryService {
       return { results, failed };
     })()
       .catch(async (error) => {
+        if (signal.aborted) {
+          this.failures.delete(id);
+          this.modelFailures.delete(id);
+          return { results: [], failed: false, cancelled: true };
+        }
         const failure = memoryFailure(error);
         this.failures.set(id, true);
         this.modelFailures.set(id, failure);
@@ -545,7 +571,7 @@ export class AssistantMemoryService {
         this.extracting.delete(id);
         this.changed();
       });
-    this.extracting.set(id, task);
+    this.extracting.set(id, { task, controller });
     this.changed();
     return task;
   }
@@ -577,13 +603,16 @@ export class AssistantMemoryService {
     if (this.stopping) return this.stopping;
     this.disposed = true;
     clearInterval(this.timer);
+    const extractions = [...this.extracting.values()];
+    for (const extraction of extractions) extraction.controller.abort();
     const workers = [...this.workers.values()];
     for (const worker of workers) worker.close();
     this.workers.clear();
     this.listeners.clear();
-    this.stopping = Promise.all(
-      workers.map((worker) => worker.waitForClose()),
-    ).then(() => {});
+    this.stopping = Promise.all([
+      ...workers.map((worker) => worker.waitForClose()),
+      ...extractions.map((extraction) => extraction.task.catch(() => {})),
+    ]).then(() => {});
     return this.stopping;
   }
 }

@@ -166,14 +166,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     tools: [
       {
         definition: manifest.tools[0] as ToolDefinition,
-        execute: async (input, context) =>
-          context.assistantId
-            ? {
-                status: "unavailable",
-                message:
-                  "Use the assistant's local memory tool for this conversation.",
-              }
-            : search(input, context.projectId, context.signal),
+        execute: (input, context) =>
+          search(input, context.projectId, context.signal),
       },
     ],
     services: {

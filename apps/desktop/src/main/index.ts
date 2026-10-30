@@ -1167,7 +1167,6 @@ app.whenReady().then(async () => {
       workspaceBindings.bind(projectId, sessionId, resource),
   });
   plugins.delegation = runs.delegation;
-  app.once("before-quit", () => {});
   runs.resolveExecutor = (reference, context) =>
     executorCatalog.resolve(reference, context);
   runs.executorAvailable = (reference, context) =>
@@ -1517,11 +1516,7 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.warn("[Observation replay initialization]", error);
     });
-  const projectRemoval = new ProjectRemovalService(projects, {
-    forgetProject: async (id) => {
-      await plugins.forgetProject(id);
-    },
-  });
+  const projectRemoval = new ProjectRemovalService(projects, plugins);
   await projectRemoval.replayPending();
   registerProjectIpc(appShellClient(plugins));
   const updates = new AppUpdateService({
