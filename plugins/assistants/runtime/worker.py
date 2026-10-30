@@ -218,6 +218,11 @@ class Worker:
                     item = sessions.setdefault(key, {"session_id": key, "messages": [], "timestamp": row["timestamp"]})
                     item["messages"].append(row)
             return {"items": list(sessions.values())}
+        if method == "extraction_sessions":
+            with self.sql() as connection:
+                return [row[0] for row in connection.execute(
+                    f"SELECT session_id FROM {self.memory.namespace}_raw_events WHERE session_id IS NOT NULL AND session_id<>'' GROUP BY session_id ORDER BY MAX(timestamp) DESC, session_id",
+                )]
         if method == "tree":
             entities = dashboard_data.list_entities(self.memory, {"limit": 500})["items"]
             for entity in entities:

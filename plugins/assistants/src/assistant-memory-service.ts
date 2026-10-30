@@ -65,14 +65,26 @@ const DEFAULTS: AssistantMemorySettings = {
   },
 };
 type PendingExtraction = { sessionId: string; at: number; lastTurnAt: number };
-type Extraction = { task: Promise<unknown>; controller: AbortController };
+type Extraction = {
+  sessionId: string;
+  task: Promise<unknown>;
+  controller: AbortController;
+};
+type ExtractionResult = {
+  results: Record<string, unknown>[];
+  failed: boolean;
+  cancelled?: boolean;
+};
 
 /** Octop Memory owns memory semantics; PAL owns transport, models and lifecycle. */
 export class AssistantMemoryService {
   private workers = new Map<string, OctopMemoryWorker>();
-  private pending = new Map<string, PendingExtraction>();
+  private pending = new Map<string, Map<string, PendingExtraction>>();
+  private pendingWrites = new Map<string, Promise<void>>();
+  private scheduled = new Map<string, Promise<void>>();
+  private generations = new Map<string, number>();
   private extracting = new Map<string, Extraction>();
-  private failures = new Map<string, boolean>();
+  private failures = new Map<string, Map<string, AssistantMemoryFailure>>();
   private modelFailures = new Map<string, AssistantMemoryFailure>();
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval>;
@@ -140,21 +152,91 @@ export class AssistantMemoryService {
   private location(id: string): string {
     return join(this.directory, "octop", this.namespace(id));
   }
+  private async persistPending(id: string): Promise<void> {
+    const previous = this.pendingWrites.get(id);
+    const write = Promise.resolve(previous)
+      .catch(() => {})
+      .then(() => {
+        const sessions = [...(this.pending.get(id)?.values() ?? [])];
+        return writeJson(
+          join(this.location(id), "pending.json"),
+          sessions.length ? { version: 2, sessions } : null,
+        );
+      });
+    this.pendingWrites.set(id, write);
+    try {
+      await write;
+    } finally {
+      if (this.pendingWrites.get(id) === write) this.pendingWrites.delete(id);
+    }
+  }
+  private async updateFailure(
+    id: string,
+    sessionId: string,
+    failure?: AssistantMemoryFailure,
+  ): Promise<void> {
+    const failures =
+      this.failures.get(id) ?? new Map<string, AssistantMemoryFailure>();
+    if (failure) failures.set(sessionId, failure);
+    else failures.delete(sessionId);
+    if (failures.size) this.failures.set(id, failures);
+    else this.failures.delete(id);
+    const remaining = [...failures.values()].at(-1);
+    if (remaining) {
+      this.modelFailures.set(id, remaining);
+      await writeJson(join(this.location(id), "last-model-failure.json"), {
+        ...remaining,
+        at: new Date().toISOString(),
+      });
+    } else {
+      this.modelFailures.delete(id);
+      await rm(join(this.location(id), "last-model-failure.json"), {
+        force: true,
+      });
+    }
+  }
   async register(id: string): Promise<void> {
-    const saved = await readJson<PendingExtraction | null>(
+    await this.pendingWrites.get(id);
+    const saved = await readJson<unknown>(
       join(this.location(id), "pending.json"),
       null,
     );
-    if (
+    const legacy = !!saved && typeof saved === "object" && "sessionId" in saved;
+    const entries =
       saved &&
-      Number.isFinite(saved.at) &&
-      typeof saved.sessionId === "string"
-    )
-      this.pending.set(id, saved);
+      typeof saved === "object" &&
+      "sessions" in saved &&
+      Array.isArray(saved.sessions)
+        ? saved.sessions
+        : legacy
+          ? [saved]
+          : [];
+    const sessions =
+      this.pending.get(id) ?? new Map<string, PendingExtraction>();
+    for (const entry of entries) {
+      if (
+        entry &&
+        typeof entry === "object" &&
+        typeof entry.sessionId === "string" &&
+        entry.sessionId &&
+        Number.isFinite(entry.at) &&
+        !sessions.has(entry.sessionId)
+      )
+        sessions.set(entry.sessionId, {
+          sessionId: entry.sessionId,
+          at: entry.at,
+          lastTurnAt: Number.isFinite(entry.lastTurnAt)
+            ? entry.lastTurnAt
+            : entry.at,
+        });
+    }
+    if (sessions.size) this.pending.set(id, sessions);
+    if (legacy) await this.persistPending(id);
   }
   setEnabled(id: string, enabled: boolean): void {
     this.enabled.set(id, enabled);
     if (!enabled) {
+      this.generations.set(id, (this.generations.get(id) ?? 0) + 1);
       this.extracting.get(id)?.controller.abort();
       this.workers.get(`${id}:background`)?.close();
     }
@@ -361,7 +443,7 @@ export class AssistantMemoryService {
     if (operation === "status")
       return {
         extracting: this.extracting.has(id),
-        failed: this.failures.get(id) ?? false,
+        failed: this.failures.has(id),
         ...(this.modelFailures.has(id)
           ? { failure: this.modelFailures.get(id) }
           : {}),
@@ -396,9 +478,10 @@ export class AssistantMemoryService {
         await this.wait(Promise.resolve(previous), signal);
         signal?.throwIfAborted();
         started = true;
+        this.generations.set(id, (this.generations.get(id) ?? 0) + 1);
         this.extracting.get(id)?.controller.abort();
         this.closeWorkers(id);
-        return await this.call<T>(
+        const result = await this.call<T>(
           id,
           operation,
           { ...input },
@@ -406,11 +489,22 @@ export class AssistantMemoryService {
           true,
           signal,
         );
+        if (operation === "forget_session") {
+          const sessionId = String(input.sessionId ?? "");
+          const pending = this.pending.get(id);
+          pending?.delete(sessionId);
+          if (!pending?.size) this.pending.delete(id);
+          await this.persistPending(id);
+          await this.updateFailure(id, sessionId);
+        }
+        return result;
       } finally {
         if (started) {
           this.closeWorkers(id);
-          this.failures.delete(id);
-          this.modelFailures.delete(id);
+          if (operation !== "forget_session") {
+            this.failures.delete(id);
+            this.modelFailures.delete(id);
+          }
           this.changed();
         }
         release();
@@ -457,16 +551,13 @@ export class AssistantMemoryService {
     signal?.throwIfAborted();
     if (!existsSync(join(this.location(id), "memory.sqlite"))) return;
     await this.request(id, "forget_session", { sessionId }, signal);
-    if (this.pending.get(id)?.sessionId === sessionId) this.pending.delete(id);
-    await writeJson(
-      join(this.location(id), "pending.json"),
-      this.pending.get(id) ?? null,
-    );
   }
   async remove(id: string): Promise<void> {
     this.setEnabled(id, false);
     this.closeWorkers(id);
     await this.extracting.get(id)?.task.catch(() => {});
+    await this.scheduled.get(id)?.catch(() => {});
+    await this.pendingWrites.get(id);
     await this.maintenance.get(id);
     this.pending.delete(id);
     this.failures.delete(id);
@@ -582,12 +673,15 @@ export class AssistantMemoryService {
     );
     // Capture can commit in Python before cancellation loses its reply. Replaying
     // that receipt must restore scheduling, without postponing an existing queue.
-    if (result.duplicate && this.pending.has(id)) return;
+    if (result.duplicate && this.pending.get(id)?.has(turn.sessionId)) return;
     const settings = await this.settings(id);
     if (settings.automatic) {
+      const sessions =
+        this.pending.get(id) ?? new Map<string, PendingExtraction>();
+      if (result.duplicate && sessions.has(turn.sessionId)) return;
       const now = Date.parse(this.ports.now?.() ?? new Date().toISOString());
-      const previous = this.pending.get(id);
-      this.pending.set(id, {
+      const previous = sessions.get(turn.sessionId);
+      sessions.set(turn.sessionId, {
         sessionId: turn.sessionId,
         lastTurnAt: now,
         at:
@@ -595,10 +689,8 @@ export class AssistantMemoryService {
             ? now + settings.idleSeconds * 1000
             : (previous?.at ?? now + settings.intervalSeconds * 1000),
       });
-      await writeJson(
-        join(this.location(id), "pending.json"),
-        this.pending.get(id),
-      );
+      this.pending.set(id, sessions);
+      await this.persistPending(id);
     }
     this.changed();
   }
@@ -608,103 +700,186 @@ export class AssistantMemoryService {
     requestSignal?: AbortSignal,
   ): Promise<unknown> {
     requestSignal?.throwIfAborted();
+    const generation = this.generations.get(id) ?? 0;
+    const stopped = () =>
+      this.disposed ||
+      this.enabled.get(id) === false ||
+      (this.generations.get(id) ?? 0) !== generation;
+    if (stopped()) return { results: [], failed: false, cancelled: true };
+    if (sessionId) return this.extractSession(id, sessionId, requestSignal);
+    const results: Record<string, unknown>[] = [];
+    let failed = false;
+    const handled = new Set<string>();
     const current = this.extracting.get(id);
-    if (current) return this.waitExtraction(current, requestSignal);
-    const controller = new AbortController();
-    const { signal } = controller;
-    if (this.disposed || this.enabled.get(id) === false) controller.abort();
-    this.modelFailures.delete(id);
-    const pending = this.pending.get(id);
-    const task = (async () => {
-      const records = await this.call<{ items: { session_id: string }[] }>(
+    if (current) {
+      handled.add(current.sessionId);
+      try {
+        const result = (await this.waitExtraction(
+          current,
+          requestSignal,
+        )) as ExtractionResult;
+        results.push(...result.results);
+        failed ||= result.failed;
+        if (result.cancelled || stopped())
+          return { results, failed, cancelled: true };
+      } catch {
+        if (stopped() || requestSignal?.aborted)
+          return { results, failed, cancelled: true };
+        failed = true;
+      }
+    }
+    // This is a work catalog, not the paginated conversation dashboard.
+    let stored: string[];
+    try {
+      stored = await this.call<string[]>(
         id,
-        "conversation_records",
+        "extraction_sessions",
         {},
         false,
         false,
+        requestSignal,
+      );
+    } catch (error) {
+      if (stopped()) return { results, failed, cancelled: true };
+      throw error;
+    }
+    const sessions = [
+      ...new Set([...stored, ...(this.pending.get(id)?.keys() ?? [])]),
+    ];
+    for (const session of sessions) {
+      if (stopped()) return { results, failed, cancelled: true };
+      if (handled.has(session)) continue;
+      try {
+        const result = (await this.extractSession(
+          id,
+          session,
+          requestSignal,
+        )) as ExtractionResult;
+        results.push(...result.results);
+        failed ||= result.failed;
+        if (result.cancelled) return { results, failed, cancelled: true };
+      } catch {
+        if (requestSignal?.aborted) return { results, failed, cancelled: true };
+        failed = true;
+      }
+    }
+    return { results, failed };
+  }
+  private async extractSession(
+    id: string,
+    sessionId: string,
+    requestSignal?: AbortSignal,
+  ): Promise<unknown> {
+    requestSignal?.throwIfAborted();
+    const generation = this.generations.get(id) ?? 0;
+    for (;;) {
+      const current = this.extracting.get(id);
+      if (!current) break;
+      if (current.sessionId === sessionId)
+        return this.waitExtraction(current, requestSignal);
+      // Cancelling a queued session must not cancel the other session's model.
+      await this.wait(
+        current.task.catch(() => {}),
+        requestSignal,
+      );
+    }
+    requestSignal?.throwIfAborted();
+    if (
+      this.disposed ||
+      this.enabled.get(id) === false ||
+      (this.generations.get(id) ?? 0) !== generation
+    )
+      return { results: [], failed: false, cancelled: true };
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.modelFailures.delete(id);
+    const pending = this.pending.get(id)?.get(sessionId);
+    const task = (async () => {
+      const result = await this.call<Record<string, unknown>>(
+        id,
+        "extract",
+        { sessionId },
+        true,
+        false,
         signal,
       );
-      const sessions = sessionId
-        ? [sessionId]
-        : [...new Set(records.items.map((item) => item.session_id))];
-      const results = [];
-      for (const session of sessions)
-        results.push(
-          await this.call<Record<string, unknown>>(
-            id,
-            "extract",
-            { sessionId: session },
-            true,
-            false,
-            signal,
-          ),
-        );
       signal.throwIfAborted();
-      const failed = results.some((item) => Boolean(item.failure_reason));
-      this.failures.set(id, failed);
-      if (failed && !this.modelFailures.has(id)) {
-        this.modelFailures.set(
-          id,
-          memoryFailure(
-            results.find((item) => item.failure_reason)?.failure_reason,
-          ),
-        );
+      const failed = Boolean(result.failure_reason);
+      await this.updateFailure(
+        id,
+        sessionId,
+        failed
+          ? (this.modelFailures.get(id) ?? memoryFailure(result.failure_reason))
+          : undefined,
+      );
+      const sessions = this.pending.get(id);
+      if (!failed && sessions?.get(sessionId) === pending) {
+        sessions?.delete(sessionId);
+        if (!sessions?.size) this.pending.delete(id);
+        await this.persistPending(id);
       }
-      if (failed)
-        await writeJson(join(this.location(id), "last-model-failure.json"), {
-          ...this.modelFailures.get(id),
-          at: new Date().toISOString(),
-        });
-      if (!failed) {
-        this.modelFailures.delete(id);
-        await rm(join(this.location(id), "last-model-failure.json"), {
-          force: true,
-        });
-      }
-      if (!failed && this.pending.get(id) === pending) {
-        this.pending.delete(id);
-        await writeJson(join(this.location(id), "pending.json"), null);
-      }
-      return { results, failed };
+      return { results: [result], failed };
     })()
       .catch(async (error) => {
         if (signal.aborted) {
-          this.failures.delete(id);
-          this.modelFailures.delete(id);
+          await this.updateFailure(id, sessionId);
           return { results: [], failed: false, cancelled: true };
         }
         const failure = memoryFailure(error);
-        this.failures.set(id, true);
-        this.modelFailures.set(id, failure);
-        await writeJson(join(this.location(id), "last-model-failure.json"), {
-          ...failure,
-          at: new Date().toISOString(),
-        });
+        await this.updateFailure(id, sessionId, failure);
         throw error;
       })
       .finally(() => {
-        this.extracting.delete(id);
+        if (this.extracting.get(id)?.controller === controller)
+          this.extracting.delete(id);
         this.changed();
       });
-    this.extracting.set(id, { task, controller });
+    const current = { sessionId, task, controller };
+    this.extracting.set(id, current);
     this.changed();
-    return this.waitExtraction({ task, controller }, requestSignal);
+    return this.waitExtraction(current, requestSignal);
   }
   async tick(): Promise<void> {
-    for (const [id, pending] of this.pending) {
-      if (
-        pending.at <=
-          Date.parse(this.ports.now?.() ?? new Date().toISOString()) &&
-        this.enabled.get(id) !== false &&
-        (await this.settings(id)).automatic &&
-        !this.extracting.has(id) &&
-        !this.failures.get(id) &&
-        !this.maintenance.has(id)
-      ) {
-        void this.extract(id).catch(() => {
-          this.failures.set(id, true);
-          this.changed();
+    if (this.disposed) return;
+    for (const id of this.pending.keys()) {
+      if (this.scheduled.has(id) || this.enabled.get(id) === false) continue;
+      const task = this.drain(id);
+      this.scheduled.set(id, task);
+      void task
+        .catch((error) => console.warn("Memory schedule failed", error))
+        .finally(() => {
+          if (this.scheduled.get(id) === task) this.scheduled.delete(id);
         });
+    }
+  }
+  private async drain(id: string): Promise<void> {
+    while (
+      !this.disposed &&
+      this.enabled.get(id) !== false &&
+      !this.maintenance.has(id)
+    ) {
+      const current = this.extracting.get(id);
+      if (current) {
+        await current.task.catch(() => {});
+        continue;
+      }
+      if (!(await this.settings(id)).automatic) return;
+      const now = Date.parse(this.ports.now?.() ?? new Date().toISOString());
+      const pending = [...(this.pending.get(id)?.values() ?? [])]
+        .filter(
+          (item) =>
+            item.at <= now && !this.failures.get(id)?.has(item.sessionId),
+        )
+        .sort((left, right) => left.at - right.at)[0];
+      if (!pending) return;
+      try {
+        const result = (await this.extractSession(
+          id,
+          pending.sessionId,
+        )) as ExtractionResult;
+        if (result.cancelled) return;
+      } catch {
+        // This session retains its evidence and failure; continue other due sessions.
       }
     }
   }
@@ -727,6 +902,8 @@ export class AssistantMemoryService {
     this.stopping = Promise.all([
       ...workers.map((worker) => worker.waitForClose()),
       ...extractions.map((extraction) => extraction.task.catch(() => {})),
+      ...[...this.scheduled.values()].map((task) => task.catch(() => {})),
+      ...this.pendingWrites.values(),
     ]).then(() => {});
     return this.stopping;
   }

@@ -23,17 +23,17 @@
       "id": "pal.app-assistants",
       "version": "1.0.0",
       "directory": "app-assistants",
-      "package": "pal.app-assistants-1.0.0-win32-x64-136-2da4a01033ba.pal.tgz",
+      "package": "pal.app-assistants-1.0.0-win32-x64-136-a78e7ba17066.pal.tgz",
       "packageName": "@anypal/plugin-assistants",
-      "sha256": "78541b9ec61fa311afdfc412f51291cdfcabf06658483c4c8462709822882342",
-      "generation": "2da4a01033ba89f5a17b72b78c64e3852aeeb387a04335b90597b43fb011e6b1",
+      "sha256": "66b2234e1ecfdc1066b9700408b40069af6a4bf8d89d3b7242e59912cfd3e32a",
+      "generation": "a78e7ba17066a6be931914ffb4438743012b0063948f512eff33aa1be68bac48",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/assistants",
-        "commit": "9118c19ea8808b469be73f129a39d7b862a86d2f",
+        "commit": "0d440c13d62ffa83bd45c5db9e842623ec3da4b8",
         "dirty": true
       }
     },
