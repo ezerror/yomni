@@ -189,6 +189,65 @@ it("rejects handles invalidated by a slot update before invoking any command", a
   });
 });
 
+it("accepts repeated disposal without releasing another source's live instance", async () => {
+  const f = await fixture();
+  const request = { operation: "dispose" as const, mount: f.mounted.id };
+  const handler = vi
+    .mocked(ipcMain.handle)
+    .mock.calls.findLast(
+      ([name]) => name === "plugins:workspace-slot-call",
+    )![1];
+  const other = Object.assign(new EventEmitter(), {
+    id: 8,
+    mainFrame: {},
+    isDestroyed: () => false,
+  });
+  const otherEvent = { sender: other, senderFrame: other.mainFrame } as never;
+  await handler(otherEvent, {
+    projectId: "independent",
+    locale: "en",
+    request: { operation: "mount", slot: WORKSPACE_MODE_SLOT, context: {} },
+  });
+  await expect(
+    handler(otherEvent, { projectId: "independent", locale: "en", request }),
+  ).rejects.toThrow("Slot instance unavailable");
+  expect(await f.invoke(`${f.owner}.resolve`)).toEqual({
+    contextKey: "research",
+  });
+  await expect(f.call(request)).resolves.toBeNull();
+  await expect(f.call(request)).resolves.toBeNull();
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Slot instance unavailable",
+  );
+});
+
+it("accepts late disposal after the source lifetime has already removed its instance", async () => {
+  const f = await fixture();
+  f.sender.emit(
+    "did-start-navigation",
+    {},
+    "https://elsewhere.invalid",
+    false,
+    true,
+  );
+  await expect(
+    f.call({ operation: "dispose", mount: f.mounted.id }),
+  ).resolves.toBeNull();
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Workspace mode scope changed",
+  );
+  const replacement = await f.mount();
+  await expect(
+    f.call({ operation: "dispose", mount: f.mounted.id }),
+  ).resolves.toBeNull();
+  await expect(
+    f.call({ operation: "snapshot", mount: replacement.id }),
+  ).resolves.toMatchObject({ revision: replacement.snapshot.revision });
+  await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
+    "Slot instance unavailable",
+  );
+});
+
 it.each(["destroyed", "navigation", "contributor"] as const)(
   "revokes resolver calls when the %s lifetime ends",
   async (reason) => {

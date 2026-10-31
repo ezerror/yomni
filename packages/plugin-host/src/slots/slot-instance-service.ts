@@ -152,6 +152,10 @@ export class SlotInstanceService {
       this.instances.set(id, entry);
       return { id, snapshot };
     }
+    // The source lifetime or registry may have already released this instance.
+    // Repeated cleanup is harmless; live instances still require their owner.
+    if (input.operation === "dispose" && !this.instances.has(input.mount))
+      return null;
     const entry = this.get(source, input.mount);
     if (input.operation === "dispose") {
       this.dispose(input.mount, entry);

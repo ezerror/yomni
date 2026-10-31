@@ -721,8 +721,10 @@ export function registerPluginUiIpc(
       binding = { scope, controller: new AbortController() };
       workspaceSlots.set(event.sender.id, binding);
     }
-    if (!binding || binding.scope !== scope)
+    if (!binding || binding.scope !== scope) {
+      if (value.request.operation === "dispose") return null;
       throw new Error("Workspace mode scope changed");
+    }
     if (!workspaceSlotWindows.has(event.sender)) {
       workspaceSlotWindows.add(event.sender);
       const senderId = event.sender.id;

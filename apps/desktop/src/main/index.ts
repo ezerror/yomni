@@ -504,7 +504,7 @@ app.whenReady().then(async () => {
       signal: new AbortController().signal,
     }),
   );
-  app.on("before-quit", () => {
+  app.on("will-quit", () => {
     ssh.dispose();
     uninstallRemoteTransport();
   });
@@ -524,7 +524,7 @@ app.whenReady().then(async () => {
     join(paths.root, "data", "models", "embeddings"),
     (title, run) => plugins.publicCapabilities.runHostTask(title, run),
   );
-  app.once("before-quit", () => models.localEmbeddings?.close());
+  app.once("will-quit", () => models.localEmbeddings?.close());
   const vendorAccounts = new AccountService(
     new AccountStore(
       join(paths.accounts, "vendor-accounts.json"),
@@ -886,7 +886,7 @@ app.whenReady().then(async () => {
   };
   models.connections = connections;
   registerConnections(connections);
-  app.on("before-quit", () => connections.close());
+  app.on("will-quit", () => connections.close());
   const mcp = new McpService(
     registry,
     plugins.config,
@@ -1113,7 +1113,9 @@ app.whenReady().then(async () => {
       : surfaces.openPluginPanel(owner, context, id, resource);
   let closing = false;
   let closed = false;
-  app.on("before-quit", (event) => {
+  // Electron has now closed the windows and revoked their UI bindings. Keep
+  // services alive until then, including when a before-quit listener cancels exit.
+  app.on("will-quit", (event) => {
     if (closed) return;
     event.preventDefault();
     if (closing) return;
@@ -1589,7 +1591,7 @@ app.whenReady().then(async () => {
     console.info("[pal.startup]", JSON.stringify(startupStages));
   accountWindows.ready();
   updates.start();
-  app.once("before-quit", () => updates.stop());
+  app.once("will-quit", () => updates.stop());
   if (desktopShell)
     void desktopShell
       .command(pendingShellArgs ?? process.argv)
@@ -1614,12 +1616,12 @@ app.whenReady().then(async () => {
         ).response === 0,
       reload: (ids) => surfaces.reloadDevelopmentViews(ids),
     });
-    app.once("before-quit", () => {
+    app.once("will-quit", () => {
       void closeBridge();
     });
   }
   market.start();
-  app.once("before-quit", () => market.stop());
+  app.once("will-quit", () => market.stop());
 
   app.on("activate", () => {
     accountWindows?.show();
