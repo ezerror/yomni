@@ -26,14 +26,13 @@ export async function loadTrustedComponent(
   if (uiReferences.length) {
     // New bundles retain only the named exports they use. Previously published
     // bundles can still request the complete namespace through the same bridge.
-    shared.uiFull = uiReferences.every((match) => match[1])
-      ? {
-          ...shared.uiFull,
-          ...(await loadUiComponents([
-            ...new Set(uiReferences.map((match) => match[1]!)),
-          ])),
-        }
+    const components = uiReferences.every((match) => match[1])
+      ? await loadUiComponents([
+          ...new Set(uiReferences.map((match) => match[1]!)),
+        ])
       : await import("@anypal/ui");
+    // Read the current namespace after loading so concurrent renderers accumulate.
+    shared.uiFull = { ...shared.uiFull, ...components };
   }
   if (/__palTrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("@anypal/ui/tool-execution");

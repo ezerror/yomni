@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { Button } from "@anypal/ui/primitives";
+import { Button, Select } from "@anypal/ui/primitives";
+import * as uiLoaders from "@anypal/ui/component-loaders";
 import { UiProvider } from "@anypal/ui/provider";
 import { loadTrustedComponent } from "../src/renderer/src/features/plugin-ui/trusted-renderer-module";
 
@@ -10,11 +11,13 @@ afterEach(() => {
   delete bridge.__palTrustedRenderer;
   vi.restoreAllMocks();
 });
-function blobTransport(source: string) {
+function blobTransport(...sources: string[]) {
   // Node's module loader uses data URLs; production still uses a fresh Blob URL.
-  vi.spyOn(URL, "createObjectURL").mockReturnValue(
-    `data:text/javascript;base64,${Buffer.from(source).toString("base64")}#${crypto.randomUUID()}`,
-  );
+  const transport = vi.spyOn(URL, "createObjectURL");
+  for (const source of sources)
+    transport.mockReturnValueOnce(
+      `data:text/javascript;base64,${Buffer.from(source).toString("base64")}#${crypto.randomUUID()}`,
+    );
 }
 
 it("loads a new renderer's named components without filling the entire UI namespace", async () => {
@@ -40,3 +43,40 @@ it("rejects undeclared UI exports before evaluating the renderer", async () => {
     ),
   ).rejects.toThrow("Unknown public UI export");
 });
+
+it.each([false, true])(
+  "preserves both concurrent renderers when Select finishes first=%s",
+  async (selectFirst) => {
+    type Components = Awaited<ReturnType<typeof uiLoaders.loadUiComponents>>;
+    const ready = new Map<string, (components: Components) => void>();
+    const loader = vi
+      .spyOn(uiLoaders, "loadUiComponents")
+      .mockImplementation(
+        (names) => new Promise((resolve) => ready.set(names[0]!, resolve)),
+      );
+    const sources = {
+      Button: "export default globalThis.__palTrustedRenderer.uiFull.Button;",
+      Select: "export default globalThis.__palTrustedRenderer.uiFull.Select;",
+    };
+    const order = selectFirst
+      ? (["Select", "Button"] as const)
+      : (["Button", "Select"] as const);
+    blobTransport(...order.map((name) => sources[name]));
+    const pending = [
+      loadTrustedComponent(sources.Button),
+      loadTrustedComponent(sources.Select),
+    ];
+    expect(loader).toHaveBeenCalledTimes(2);
+    for (const name of order)
+      ready.get(name)!({ [name]: { Button, Select }[name] });
+    const outcomes = await Promise.allSettled(pending);
+    expect(outcomes).toEqual([
+      { status: "fulfilled", value: Button },
+      { status: "fulfilled", value: Select },
+    ]);
+    expect(bridge.__palTrustedRenderer!.uiFull).toMatchObject({
+      Button,
+      Select,
+    });
+  },
+);
