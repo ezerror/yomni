@@ -1,8 +1,14 @@
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import {
+  ToolCatalogExecutor,
+  ToolExecutor,
+  ToolRegistry,
+} from "@anypal/agent-host";
+import { parse } from "yaml";
 import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";
 import { ToolSettingsService } from "../src/main/tools/tool-settings-service";
 const roots: string[] = [];
@@ -56,6 +62,114 @@ it("reads legacy enablement as off/on-demand without selecting residents", async
   expect((await settings.settings()).tools[0]?.loadingMode).toBe("resident");
   await settings.setEnabled(["tool_0"], false, false);
   expect((await settings.settings()).tools[0]?.loadingMode).toBe("off");
+});
+it("ships a usable first-run toolkit while preserving explicit user choices and restart", async () => {
+  const { file } = await fixture();
+  const defaults = new URL("../config/default.yml", import.meta.url);
+  const document = parse(await readFile(defaults, "utf8"));
+  const ids = Object.keys(document.profiles.default.tools);
+  expect(ids).toHaveLength(11);
+  const manifests = await Promise.all(
+    [
+      "filesystem",
+      "search",
+      "terminal",
+      "interaction",
+      "todo",
+      "websearch",
+    ].map(async (name) =>
+      JSON.parse(
+        await readFile(
+          new URL(
+            `../../../plugins/${name}/pal-manifest.json`,
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      ),
+    ),
+  );
+  const reopen = async () => {
+    const registry = new ToolRegistry();
+    for (const manifest of manifests) {
+      for (const tool of manifest.tools) {
+        registry.register(manifest.title, {
+          definition: {
+            ...tool,
+            title: tool.title ?? tool.id,
+            requiredPermissions: [],
+          },
+          ...(tool.workspaceEffects === "input"
+            ? { hasWorkspaceEffects: () => false }
+            : {}),
+          execute: async () => "ok",
+        });
+      }
+    }
+    const config = new PluginConfigStore(
+      file,
+      () => {
+        throw new Error("No plugin configuration needed");
+      },
+      { defaultPath: fileURLToPath(defaults) },
+    );
+    const settings = new ToolSettingsService(registry, config);
+    await settings.initialize();
+    return { settings, registry };
+  };
+  let { settings, registry } = await reopen();
+  const initial = await settings.settings();
+  expect(
+    initial.tools
+      .filter((tool) => !tool.managed && tool.loadingMode === "resident")
+      .map((tool) => tool.definition.id)
+      .sort(),
+  ).toEqual([...ids].sort());
+  expect(initial.residentCount).toBe(11);
+  const executor = new ToolCatalogExecutor(
+    new ToolExecutor(registry, async () => true),
+  );
+  expect(
+    executor
+      .definitions()
+      .map((tool) => tool.id)
+      .sort(),
+  ).toEqual([...ids, "pal_tool_search", "pal_tool_call"].sort());
+  await writeFile(
+    file,
+    "version: 1\nprofiles:\n  default:\n    tools:\n      filesystem_read: { enabled: false }\n      terminal_execute: { enabled: true }\n      web_search: { loadingMode: 'off' }\n      web_fetch: { loadingMode: on-demand }\n",
+  );
+  ({ settings, registry } = await reopen());
+  const modes = Object.fromEntries(
+    (await settings.settings()).tools.map((tool) => [
+      tool.definition.id,
+      tool.loadingMode,
+    ]),
+  );
+  expect(modes).toMatchObject({
+    filesystem_read: "off",
+    terminal_execute: "on-demand",
+    web_search: "off",
+    web_fetch: "on-demand",
+    glob_files: "resident",
+    terminal_session: "resident",
+  });
+  expect((await settings.settings()).residentCount).toBe(7);
+  await settings.setLoadingMode(["glob_files"], "off", {
+    projectId: "project",
+  });
+  ({ settings, registry } = await reopen());
+  expect(
+    (await settings.settings({ projectId: "project" })).tools.find(
+      (tool) => tool.definition.id === "glob_files",
+    )?.loadingMode,
+  ).toBe("off");
+  await settings.setLoadingMode(["glob_files"], null, { projectId: "project" });
+  expect(
+    (await settings.settings({ projectId: "project" })).tools.find(
+      (tool) => tool.definition.id === "glob_files",
+    )?.loadingMode,
+  ).toBe("resident");
 });
 it("atomically rejects the 33rd resident tool and allows replacing one", async () => {
   const { settings, file, ids } = await fixture();

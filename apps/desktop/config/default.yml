@@ -8,6 +8,19 @@ profiles:
       host:
         agent:
           { provider: pal.default-agent, service: pal.default-agent.runtime }
+    # A small first-run toolkit; explicit user and project choices take precedence.
+    tools:
+      filesystem_read: { loadingMode: resident }
+      filesystem_create: { loadingMode: resident }
+      filesystem_replace_edit: { loadingMode: resident }
+      glob_files: { loadingMode: resident }
+      grep_search: { loadingMode: resident }
+      terminal_execute: { loadingMode: resident }
+      terminal_session: { loadingMode: resident }
+      ask_user_question: { loadingMode: resident }
+      todo_manage: { loadingMode: resident }
+      web_search: { loadingMode: resident }
+      web_fetch: { loadingMode: resident }
     plugins:
       pal.agents: { enabled: true }
       pal.app-assistants: { enabled: true }

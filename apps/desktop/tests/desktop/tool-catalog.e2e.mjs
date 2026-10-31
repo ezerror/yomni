@@ -12,7 +12,7 @@ const data = await mkdtemp(join(artifacts, "profile-"));
 const requests = [],
   executions = [],
   errors = [];
-let target, resident;
+let target, resident, initialResidents;
 const server = createServer(async (request, response) => {
   if (request.method !== "POST")
     return void response
@@ -67,11 +67,12 @@ const server = createServer(async (request, response) => {
       );
     }
     assert.equal(request.url, "/model/chat/completions");
-    assert.equal(body.tools.length, 3);
+    assert.equal(body.tools.length, initialResidents.length + 3);
     const names = body.tools.map((tool) => tool.function.name);
     assert(names.includes(resident));
     assert(names.includes("pal_tool_search"));
     assert(names.includes("pal_tool_call"));
+    for (const id of initialResidents) assert(names.includes(id));
     assert(!JSON.stringify(body.tools).includes("Fixture capability 197"));
     const stage = requests.length % 3;
     requests.push(body);
@@ -116,6 +117,7 @@ const env = {
   PAL_DATA_DIR: data,
   PAL_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
+  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
 };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, page;
@@ -202,6 +204,57 @@ try {
   );
   await attach();
   await enableDefaultAgent(app, page);
+  // Development directory imports still use the production permission approval flow.
+  // Packaged first-party sources are trusted by the product's existing bundled-source policy.
+  await app.evaluate(({ dialog }) => {
+    globalThis.__toolOriginalDialog = dialog.showMessageBox;
+    dialog.showMessageBox = async () => ({
+      response: 1,
+      checkboxChecked: false,
+    });
+  });
+  try {
+    await page.evaluate(async () => {
+      for (const id of [
+        "pal.filesystem",
+        "pal.search",
+        "pal.terminal",
+        "pal.interaction",
+        "pal.todo",
+        "pal.websearch",
+      ]) {
+        const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+        if (!ticket.ok) throw new Error(ticket.error.message);
+        await window.pal.plugins.setEnabled(id, null, true, ticket.value.token);
+      }
+    });
+  } finally {
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = globalThis.__toolOriginalDialog;
+      delete globalThis.__toolOriginalDialog;
+    });
+  }
+  initialResidents = await page.evaluate(async () =>
+    (await window.pal.tools.settings()).tools
+      .filter((tool) => !tool.managed && tool.loadingMode === "resident")
+      .map((tool) => tool.definition.id),
+  );
+  assert.deepEqual(
+    [...initialResidents].sort(),
+    [
+      "filesystem_read",
+      "filesystem_create",
+      "filesystem_replace_edit",
+      "glob_files",
+      "grep_search",
+      "terminal_execute",
+      "terminal_session",
+      "ask_user_question",
+      "todo_manage",
+      "web_search",
+      "web_fetch",
+    ].sort(),
+  );
   const catalog = await page.evaluate(async (base) => {
     await window.pal.mcp.save({
       name: "Tool catalog fixture",
@@ -242,13 +295,14 @@ try {
   await choose(title, "常驻");
   await choose(title, "按需");
   await choose(title, "常驻");
+  const remaining = 32 - initialResidents.length;
   await page.evaluate(
     async (ids) => window.pal.tools.setLoadingMode(ids, "resident"),
-    ids.slice(1, 32),
+    ids.slice(1, remaining),
   );
   await page.reload();
   await openCatalog();
-  const nextTitle = catalog.tools[32].definition.title;
+  const nextTitle = catalog.tools[remaining].definition.title;
   await page.getByRole("combobox", { name: nextTitle, exact: true }).click();
   await expect(page.getByRole("option", { name: /^常驻/ })).toHaveAttribute(
     "aria-disabled",
@@ -262,7 +316,7 @@ try {
     } catch (error) {
       return String(error).includes("TOOL_RESIDENT_LIMIT");
     }
-  }, ids[32]);
+  }, ids[remaining]);
   assert(rejected);
   for (const theme of ["light", "dark"]) {
     await page.evaluate(
@@ -400,6 +454,7 @@ try {
         errors,
         restarted: true,
         toolCount: 198,
+        initialResidents,
         residentLimit: settings.residentLimit,
       },
       null,
