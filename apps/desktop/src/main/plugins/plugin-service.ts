@@ -218,12 +218,14 @@ export class PluginService {
   // Startup replays prepared packages before the first runtime activation.
   private activationReady = false;
   scheduling:
-    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
+    | import("../services/scheduled-run-host").ScheduledRunHostApi
+    | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
-    import("../services/delegation-service").DelegationService | undefined;
+    | import("../services/delegation-service").DelegationService
+    | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -2489,6 +2491,14 @@ export class PluginService {
                 ? (scopedEntry.enabled ?? null)
                 : null,
             effectiveEnabled: this.runtime.available(id, projectId),
+            serviceConnections: this.runtime.serviceConnections(
+              id,
+              projectId,
+              (owner) => {
+                const provider = this.sources.get(owner);
+                return !!provider && this.isGranted(owner, provider);
+              },
+            ),
             issues: [...(scopedEntry?.issues ?? [])],
           };
         }),

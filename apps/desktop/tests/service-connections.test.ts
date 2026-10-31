@@ -1,0 +1,309 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  AgentPluginRuntime as PluginRuntime,
+  ToolRegistry,
+} from "@anypal/agent-host";
+import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import type {
+  PluginManifest,
+  PluginServiceRequirement,
+  PluginStatus,
+  ServiceHandle,
+} from "@anypal/contracts";
+import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
+
+const contract = "example.records";
+const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
+  parsePluginManifest({
+    id,
+    apiVersion: 1,
+    version: "1.0.0",
+    name: id,
+    main: "index.js",
+    permissions: [],
+    declarations: {},
+    ...extra,
+  });
+function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
+  const disabled = new Set<string>();
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    (id, project) => !disabled.has(`${id}:${project ?? ""}`),
+    async () => "unused",
+  );
+  const invoke = vi.fn(async (id: string) => id);
+  let fail = false;
+  let services: Readonly<Record<string, ServiceHandle>> | undefined;
+  const addProvider = (
+    id: string,
+    offer = { contract, apiVersion: 1 },
+    permission = false,
+  ) => {
+    const source: PluginSource = {
+      manifest: manifest(id, {
+        permissions: permission ? ["pal.storage.read"] : [],
+        provides: { [id + ".records"]: offer },
+        declarations: {
+          provides: {
+            access: [
+              {
+                id: id + ".list",
+                title: id + " records",
+                description: "Read records",
+                effect: "read",
+                scope: "project",
+                target: {
+                  kind: "service-method",
+                  contract: offer.contract,
+                  operation: "list",
+                },
+              },
+            ],
+          },
+        },
+      }),
+      load: async () => ({
+        activate: async () => {
+          if (fail && id === "example.a")
+            throw new Error("private startup failure");
+          return {
+            services: {
+              [id + ".records"]: {
+                ...offer,
+                methods: {
+                  list: {
+                    requiredPermissions: permission ? ["pal.storage.read"] : [],
+                    call: () => invoke(id),
+                  },
+                },
+              },
+            },
+          };
+        },
+      }),
+    };
+    runtime.add(source);
+    return source;
+  };
+  const consumer = manifest("example.consumer", {
+    consumes: {
+      records: { contract, apiVersion: 1, optional: true, ...requirement },
+    },
+  });
+  runtime.add({
+    manifest: consumer,
+    load: async () => ({
+      activate: async (context) => {
+        services = context.services;
+      },
+    }),
+  });
+  const bind = (id = "example.a", service = id + ".records") => ({
+    [consumer.id]: { records: { provider: id, service } },
+  });
+  const snapshot = (project?: string, granted?: (id: string) => boolean) =>
+    runtime.serviceConnections(consumer.id, project, granted)[0]!;
+  const reconcile = (
+    ids = ["example.a", "example.b", consumer.id],
+    bindings = bind(),
+  ) => runtime.reconcile(new Set(ids), bindings);
+  return {
+    runtime,
+    consumer,
+    disabled,
+    addProvider,
+    bind,
+    snapshot,
+    reconcile,
+    invoke,
+    set fail(value: boolean) {
+      fail = value;
+    },
+    get handle() {
+      return services?.records;
+    },
+  };
+}
+
+describe("runtime service connection diagnostics", () => {
+  it("reports the selected provider among several candidates and projects the same facts into details", async () => {
+    const f = fixture();
+    const a = f.addProvider("example.a");
+    const b = f.addProvider("example.b");
+    await f.reconcile();
+    const snapshot = f.snapshot();
+    expect(snapshot).toMatchObject({
+      state: "connected",
+      binding: f.bind()[f.consumer.id]!.records,
+      restartRequired: false,
+    });
+    expect(f.invoke).not.toHaveBeenCalled();
+    expect(await f.handle!.call("list", {})).toBe("example.a");
+    const installed = [a, b].map(
+      ({ manifest }) =>
+        ({
+          manifest,
+          effectiveEnabled: true,
+          granted: true,
+        }) as unknown as PluginStatus,
+    );
+    const catalog = collectPluginAccess(f.consumer, installed, {
+      manifest: f.consumer,
+      granted: true,
+      effectiveEnabled: true,
+      serviceConnections: [snapshot],
+    } as unknown as PluginStatus);
+    expect(catalog.requested).toHaveLength(1);
+    expect(catalog.requested[0]).toMatchObject({
+      providerId: "example.a",
+      connection: snapshot,
+      state: "provider-ready",
+    });
+    Reflect.set(snapshot.binding!, "provider", "tampered");
+    expect(f.snapshot().binding!.provider).toBe("example.a");
+    await f.runtime.close();
+  });
+  it("keeps the current static provider when new configuration is pending", async () => {
+    const f = fixture();
+    f.addProvider("example.a");
+    f.addProvider("example.b");
+    await f.reconcile();
+    await f.reconcile(undefined, f.bind("example.b"));
+    expect(await f.handle!.call("list", {})).toBe("example.a");
+    expect(f.snapshot()).toMatchObject({
+      state: "connected",
+      restartRequired: true,
+      binding: { provider: "example.a" },
+      pendingBinding: { provider: "example.b" },
+    });
+    await f.runtime.close();
+    await f.reconcile(undefined, f.bind("example.b"));
+    expect(await f.handle!.call("list", {})).toBe("example.b");
+    expect(f.snapshot()).toMatchObject({
+      state: "connected",
+      restartRequired: false,
+      binding: { provider: "example.b" },
+    });
+    await f.runtime.close();
+  });
+  it("does not substitute another provider when the selected provider is disabled in a project", async () => {
+    const f = fixture();
+    f.addProvider("example.a");
+    f.addProvider("example.b");
+    await f.reconcile();
+    f.disabled.add("example.a:p");
+    expect(f.snapshot("p")).toMatchObject({
+      state: "provider-disabled",
+      binding: { provider: "example.a" },
+    });
+    await expect(
+      f.handle!.call("list", null, { projectId: "p" }),
+    ).rejects.toThrow();
+    expect(f.snapshot("other").state).toBe("connected");
+    expect(f.snapshot(undefined, (id) => id !== "example.a").state).toBe(
+      "provider-unapproved",
+    );
+    await f.runtime.close();
+  });
+  it.each([
+    ["provider-missing", "absent", undefined, undefined],
+    ["service-missing", "example.a", "example.a.absent", undefined],
+    [
+      "contract-mismatch",
+      "example.a",
+      undefined,
+      { contract: "example.other", apiVersion: 1 },
+    ],
+    ["version-mismatch", "example.a", undefined, { contract, apiVersion: 2 }],
+    [
+      "transport-mismatch",
+      "example.a",
+      undefined,
+      { contract, apiVersion: 1, transport: "reference" },
+    ],
+  ] as const)(
+    "explains %s without executing the service",
+    async (state, id, service, offer) => {
+      const f = fixture();
+      f.addProvider("example.a", offer);
+      await f.reconcile(["example.a", f.consumer.id], f.bind(id, service));
+      expect(f.snapshot()).toMatchObject({ state, binding: { provider: id } });
+      expect(f.handle).toBeUndefined();
+      expect(f.invoke).not.toHaveBeenCalled();
+      if (state === "version-mismatch")
+        expect(f.snapshot().offeredVersion).toBe(2);
+      expect(f.runtime.available(f.consumer.id)).toBe(true);
+      await f.runtime.close();
+    },
+  );
+  it("distinguishes permissions, startup failure and a provider that has not started", async () => {
+    const f = fixture();
+    f.addProvider("example.a", undefined, true);
+    await f.reconcile(["example.a", f.consumer.id]);
+    expect(f.snapshot().state).toBe("permission-denied");
+    await f.runtime.close();
+    const failed = fixture();
+    failed.addProvider("example.a");
+    failed.fail = true;
+    await failed.reconcile(["example.a", failed.consumer.id]);
+    expect(failed.snapshot().state).toBe("provider-error");
+    expect(JSON.stringify(failed.snapshot())).not.toContain(
+      "private startup failure",
+    );
+    await failed.runtime.close();
+    const idle = fixture();
+    idle.addProvider("example.a");
+    await idle.reconcile([idle.consumer.id]);
+    expect(idle.snapshot().state).toBe("provider-unavailable");
+    await idle.runtime.close();
+  });
+  it.each([false, true])(
+    "handles provider restart according to dynamic=%s",
+    async (dynamic) => {
+      const f = fixture(
+        dynamic ? { bindingMode: "dynamic", autoBind: true } : {},
+      );
+      f.addProvider("example.a");
+      await f.reconcile(["example.a", f.consumer.id]);
+      const old = f.handle!;
+      await f.reconcile([f.consumer.id]);
+      await f.reconcile(["example.a", f.consumer.id]);
+      await expect(old.call("list", {})).rejects.toThrow();
+      expect(f.snapshot().state).toBe(
+        dynamic ? "connected" : "restart-required",
+      );
+      if (dynamic) expect(await f.handle!.call("list", {})).toBe("example.a");
+      await f.runtime.close();
+    },
+  );
+  it("requires a reconnect when a static optional handle was absent at activation", async () => {
+    const f = fixture();
+    f.addProvider("example.a");
+    f.fail = true;
+    await f.reconcile(["example.a", f.consumer.id]);
+    expect(f.handle).toBeUndefined();
+    f.fail = false;
+    await f.reconcile(["example.a", f.consumer.id]);
+    expect(f.handle).toBeUndefined();
+    expect(f.snapshot().state).toBe("restart-required");
+    await f.runtime.close();
+    await f.reconcile(["example.a", f.consumer.id]);
+    expect(await f.handle!.call("list", {})).toBe("example.a");
+    expect(f.snapshot().state).toBe("connected");
+    await f.runtime.close();
+  });
+  it("requires selection for ambiguous auto bindings and never auto-selects without opt-in", async () => {
+    for (const autoBind of [true, false]) {
+      const f = fixture({ autoBind });
+      f.addProvider("example.a");
+      f.addProvider("example.b");
+      await f.reconcile(undefined, {});
+      expect(f.snapshot()).toMatchObject({
+        state: autoBind ? "binding-ambiguous" : "binding-missing",
+      });
+      expect(f.snapshot().binding).toBeUndefined();
+      expect(f.handle).toBeUndefined();
+      await f.runtime.close();
+    }
+  });
+});

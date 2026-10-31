@@ -4,6 +4,9 @@ import { TaskService } from "./tasks/task-service";
 import type {
   PluginManifest,
   PluginModule,
+  PluginServiceConnection,
+  PluginServiceConnectionState,
+  PluginServiceRequirement,
   ToolContext,
 } from "@anypal/contracts";
 import { TranslationRegistry } from "./translation-registry";
@@ -20,7 +23,7 @@ import {
 import { SlotRegistry } from "./slots/slot-registry";
 import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
-import { ServiceRegistry } from "./service-registry";
+import { ServiceRegistry, serviceContractIssue } from "./service-registry";
 import { validateContributionDeclarations } from "./contribution-declarations";
 
 export interface PluginSource {
@@ -38,6 +41,7 @@ export interface PluginRuntimeEntry {
   serviceBindings?: Readonly<
     Record<string, import("@anypal/contracts").ServiceBinding>
   >;
+  serviceProviders?: ReadonlyMap<string, AbortSignal | undefined>;
   settings?: import("@anypal/contracts").PluginSettingsContribution;
   source: PluginSource;
   module?: PluginModule;
@@ -154,6 +158,22 @@ export class PluginRuntime {
     Map<string | undefined, AbortController>
   >();
   private bindings: import("@anypal/contracts").ServiceBindings = {};
+  private wanted: ReadonlySet<string> = new Set();
+  private matchingProviders(
+    id: string,
+    requirement: PluginServiceRequirement,
+    wanted: ReadonlySet<string>,
+  ) {
+    return [...this.entries].filter(
+      ([provider, entry]) =>
+        // Optional self-consumers can connect after registration; required ones cycle.
+        (provider !== id || requirement.optional) &&
+        wanted.has(provider) &&
+        Object.values(entry.source.manifest.provides ?? {}).some(
+          (offer) => !serviceContractIssue(requirement, offer),
+        ),
+    );
+  }
   private resolvedBindings(
     id: string,
     wanted: ReadonlySet<string>,
@@ -162,25 +182,11 @@ export class PluginRuntime {
     const requirements = this.entries.get(id)?.source.manifest.consumes ?? {};
     for (const [alias, requirement] of Object.entries(requirements)) {
       if (bindings[alias] || !requirement.autoBind) continue;
-      const candidates = [...this.entries].filter(([provider, entry]) => {
-        // An optional self-consumer may resolve after its own service registers.
-        // Required self-consumers would create an activation cycle.
-        if ((provider === id && !requirement.optional) || !wanted.has(provider))
-          return false;
-        return Object.values(entry.source.manifest.provides ?? {}).some(
-          (offer) =>
-            offer.contract === requirement.contract &&
-            offer.apiVersion === requirement.apiVersion &&
-            (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
-        );
-      });
+      const candidates = this.matchingProviders(id, requirement, wanted);
       if (candidates.length !== 1) continue;
       const [provider, entry] = candidates[0]!;
       const service = Object.entries(entry.source.manifest.provides ?? {}).find(
-        ([, offer]) =>
-          offer.contract === requirement.contract &&
-          offer.apiVersion === requirement.apiVersion &&
-          (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
+        ([, offer]) => !serviceContractIssue(requirement, offer),
       )?.[0];
       if (service) bindings[alias] = { provider, service };
     }
@@ -378,6 +384,13 @@ export class PluginRuntime {
       entry.controller?.signal,
       true,
     );
+    entry.serviceProviders = new Map(
+      Object.keys(handles).map((alias) => [
+        alias,
+        this.entries.get(entry.serviceBindings?.[alias]?.provider ?? "")
+          ?.controller?.signal,
+      ]),
+    );
     const activation = entry.controller?.signal;
     for (const [alias, requirement] of Object.entries(
       entry.source.manifest.consumes ?? {},
@@ -558,6 +571,121 @@ export class PluginRuntime {
       ...(entry.error ? { error: entry.error } : {}),
     }));
   }
+  /** The same binding and admission facts used for injected service handles. */
+  serviceConnections(
+    id: string,
+    projectId?: string,
+    granted: (owner: string) => boolean = () => true,
+  ): readonly PluginServiceConnection[] {
+    const entry = this.entries.get(id);
+    if (!entry) return [];
+    const desired = this.resolvedBindings(id, this.wanted);
+    const enabled = (value: PluginRuntimeEntry) =>
+      this.enabled(
+        value.source.manifest.id,
+        value.source.manifest.activationScope === "global"
+          ? undefined
+          : projectId,
+      );
+    const failures: Record<string, PluginServiceConnectionState> = {
+      CONTRACT_MISMATCH: "contract-mismatch",
+      VERSION_MISMATCH: "version-mismatch",
+      TRANSPORT_MISMATCH: "transport-mismatch",
+      PERMISSION: "permission-denied",
+      MISSING_SERVICE: "service-missing",
+      MISSING_BINDING: "binding-missing",
+    };
+    return structuredClone(
+      Object.entries(entry.source.manifest.consumes ?? {}).map(
+        ([alias, requirement]) => {
+          const binding =
+            entry.state === "active"
+              ? entry.serviceBindings?.[alias]
+              : desired[alias];
+          const pending = desired[alias];
+          const restartRequired =
+            entry.state === "active" &&
+            (binding?.provider !== pending?.provider ||
+              binding?.service !== pending?.service);
+          const provider = binding && this.entries.get(binding.provider);
+          const offer =
+            binding && provider?.source.manifest.provides?.[binding.service];
+          const state = (): PluginServiceConnectionState => {
+            if (!binding) {
+              if (restartRequired) return "restart-required";
+              if (
+                this.matchingProviders(id, requirement, this.wanted).length >
+                  1 &&
+                requirement.autoBind
+              )
+                return "binding-ambiguous";
+              const compatible = this.matchingProviders(
+                id,
+                requirement,
+                new Set(this.entries.keys()),
+              );
+              if (compatible.length) {
+                if (!requirement.autoBind) return "binding-missing";
+                return compatible.every(([owner]) => !granted(owner))
+                  ? "provider-unapproved"
+                  : "provider-disabled";
+              }
+              const offers = [...this.entries.values()]
+                .flatMap((value) =>
+                  Object.values(value.source.manifest.provides ?? {}),
+                )
+                .filter((value) => value.contract === requirement.contract);
+              if (!offers.length) return "provider-missing";
+              return offers.some(
+                (value) => value.apiVersion === requirement.apiVersion,
+              )
+                ? "transport-mismatch"
+                : "version-mismatch";
+            }
+            if (!provider) return "provider-missing";
+            if (!offer) return "service-missing";
+            const issue = serviceContractIssue(requirement, offer);
+            if (issue) return failures[issue]!;
+            if (!granted(binding.provider)) return "provider-unapproved";
+            if (!enabled(provider)) return "provider-disabled";
+            if (provider.state === "error") return "provider-error";
+            if (!this.available(binding.provider, projectId))
+              return "provider-unavailable";
+            try {
+              this.services.check(id, alias, requirement, binding);
+            } catch (error) {
+              return (
+                failures[(error as { code?: string }).code ?? ""] ??
+                "service-missing"
+              );
+            }
+            if (!granted(id) || !enabled(entry) || entry.state !== "active")
+              return "consumer-inactive";
+            if (!this.available(id, projectId)) return "consumer-unavailable";
+            if (
+              requirement.bindingMode !== "dynamic" &&
+              (!entry.serviceProviders?.has(alias) ||
+                entry.serviceProviders.get(alias) !==
+                  provider.controller?.signal)
+            )
+              return "restart-required";
+            return "connected";
+          };
+          const connectionState = state();
+          return {
+            alias,
+            requirement,
+            ...(binding ? { binding } : {}),
+            state: connectionState,
+            restartRequired:
+              restartRequired || connectionState === "restart-required",
+            ...(restartRequired && pending ? { pendingBinding: pending } : {}),
+            ...(offer ? { offeredVersion: offer.apiVersion } : {}),
+          };
+        },
+      ),
+    );
+  }
   available(
     id: string,
     projectId?: string,
@@ -640,6 +768,7 @@ export class PluginRuntime {
     bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
   ): Promise<void> {
     const previousBindings = this.bindings;
+    this.wanted = new Set(wanted);
     this.bindings = structuredClone(bindings);
     // Revoke schemas and abort cooperatively before invoking plugin teardown.
     for (const [id, entry] of this.entries) {

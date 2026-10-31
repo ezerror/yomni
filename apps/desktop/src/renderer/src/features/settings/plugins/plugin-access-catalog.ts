@@ -5,6 +5,7 @@ import {
   type PluginAccessDefinition,
   type PluginManifest,
   type PluginStatus,
+  type PluginServiceConnection,
 } from "@anypal/contracts";
 
 export type AccessEffect = PluginAccessDefinition["effect"] | "unspecified";
@@ -16,9 +17,11 @@ export type AccessState =
   | "provider-missing"
   | "provider-ready"
   | "binding-required"
+  | "connection-unknown"
   | "active";
 
 export interface AccessRow {
+  readonly connection?: PluginServiceConnection | undefined;
   readonly id: string;
   readonly title: string;
   readonly description: string;
@@ -119,7 +122,7 @@ export function collectPluginAccess(
   for (const source of available) {
     const installedStatus = manifests.get(source.id)?.status;
     manifests.set(source.id, {
-      manifest: source,
+      manifest: consumer ? (installedStatus?.manifest ?? source) : source,
       ...(installedStatus ? { status: installedStatus } : {}),
     });
   }
@@ -151,6 +154,7 @@ export function collectPluginAccess(
     ),
   );
   const rows = new Map<string, AccessRow>();
+  const connectedRows = new Map<string, AccessRow>();
   const toRow = (
     entry: PublishedAccess,
     requested: boolean,
@@ -240,6 +244,15 @@ export function collectPluginAccess(
   }
   for (const use of manifest.declarations?.consumes?.access ?? []) {
     const entry = byId.get(use.id);
+    const target = entry?.definition.target;
+    if (
+      target &&
+      (target.kind === "service-method" || target.kind === "service-event") &&
+      Object.values(manifest.consumes ?? {}).some(
+        (requirement) => requirement.contract === target.contract,
+      )
+    )
+      continue;
     if (entry) rows.set(use.id, toRow(entry, true, use.reason));
     else
       rows.set(use.id, {
@@ -306,68 +319,137 @@ export function collectPluginAccess(
     }
   }
   for (const [alias, requirement] of Object.entries(manifest.consumes ?? {})) {
-    const candidates = [...manifests.values()].filter(({ manifest: source }) =>
-      Object.values(source.provides ?? {}).some(
-        (offer) =>
-          offer.contract === requirement.contract &&
-          offer.apiVersion === requirement.apiVersion &&
-          (offer.transport ?? "clone") === (requirement.transport ?? "clone"),
-      ),
+    const connection = consumer?.serviceConnections?.find(
+      (item) =>
+        item.alias === alias &&
+        item.requirement.contract === requirement.contract &&
+        item.requirement.apiVersion === requirement.apiVersion &&
+        (item.requirement.transport ?? "clone") ===
+          (requirement.transport ?? "clone"),
     );
-    const enabled = candidates.filter(
-      (candidate) => candidate.status?.effectiveEnabled,
+    const provider = connection?.binding
+      ? manifests.get(connection.binding.provider)
+      : undefined;
+    const connectionState: AccessState = !consumer
+      ? "review"
+      : !connection
+        ? "connection-unknown"
+        : connection.state === "connected"
+          ? "provider-ready"
+          : connection.state === "binding-ambiguous" ||
+              connection.state === "binding-missing"
+            ? "binding-required"
+            : connection.state === "provider-disabled" ||
+                connection.state === "provider-unapproved"
+              ? "provider-inactive"
+              : connection.state === "consumer-inactive"
+                ? !consumer.granted
+                  ? "review"
+                  : "inactive"
+                : "provider-missing";
+    // Installation review describes prospective access, never a runtime connection.
+    const previewProviders = new Set(
+      !consumer
+        ? [...manifests.values()]
+            .filter(({ manifest: source }) =>
+              Object.values(source.provides ?? {}).some(
+                (offer) =>
+                  offer.contract === requirement.contract &&
+                  offer.apiVersion === requirement.apiVersion &&
+                  (offer.transport ?? "clone") ===
+                    (requirement.transport ?? "clone"),
+              ),
+            )
+            .map(({ manifest: source }) => source.id)
+        : [],
     );
-    const eligible = enabled.length ? enabled : candidates;
-    const provider = eligible.length === 1 ? eligible[0] : undefined;
+    const incompatible =
+      connection &&
+      [
+        "contract-mismatch",
+        "version-mismatch",
+        "transport-mismatch",
+        "service-missing",
+      ].includes(connection.state);
     const operations = published.filter(
       ({ definition, providerId }) =>
-        provider?.manifest.id === providerId &&
+        !incompatible &&
+        (provider?.manifest.id === providerId ||
+          previewProviders.has(providerId)) &&
         (definition.target.kind === "service-method" ||
           definition.target.kind === "service-event") &&
         definition.target.contract === requirement.contract,
     );
     if (operations.length) {
+      const requests = (manifest.declarations?.consumes?.access ?? []).flatMap(
+        (use) => {
+          const target = byId.get(use.id)?.definition.target;
+          return target &&
+            (target.kind === "service-method" ||
+              target.kind === "service-event") &&
+            target.contract === requirement.contract
+            ? [{ use, target }]
+            : [];
+        },
+      );
       const explicit = operations.filter(({ definition }) =>
-        manifest.declarations?.consumes?.access?.some(
-          (use) => use.id === definition.id,
+        requests.some(
+          ({ target }) =>
+            target.kind === definition.target.kind &&
+            target.operation === (definition.target as typeof target).operation,
         ),
       );
-      for (const entry of explicit.length ? explicit : operations)
-        if (!rows.has(entry.definition.id))
-          rows.set(entry.definition.id, toRow(entry, true));
+      for (const entry of explicit.length ? explicit : operations) {
+        const purpose = requests.find(
+          ({ target }) =>
+            target.kind === entry.definition.target.kind &&
+            target.operation ===
+              (entry.definition.target as typeof target).operation,
+        )?.use.reason;
+        const row: AccessRow = {
+          ...toRow(entry, true, purpose),
+          id: `service:${alias}:${entry.definition.id}`,
+          state: connectionState,
+          connection,
+          technicalTarget: `${alias}: ${connection?.binding?.service ?? requirement.contract}`,
+        };
+        rows.set(row.id, row);
+        if (!connectedRows.has(entry.definition.id))
+          connectedRows.set(entry.definition.id, row);
+      }
       continue;
     }
-    const ambiguous = eligible.length > 1;
     rows.set(`service:${alias}`, {
       id: `service:${alias}`,
       title: locale.startsWith("zh") ? "插件服务访问" : "Plugin service access",
-      description: ambiguous
-        ? zh
-          ? "有多个兼容的服务提供者，具体操作取决于选择的提供者。"
-          : "Several compatible providers are available. Operations depend on the selected provider."
-        : provider
+      description:
+        provider && !incompatible
           ? zh
             ? "此服务尚无操作说明，请联系插件作者补充声明。"
             : "This service has no operation description. Ask the plugin author to complete its declaration."
           : zh
-            ? "尚未找到版本与传输方式兼容的服务提供者。"
-            : "No service provider with a compatible version and transport was found.",
+            ? "使用插件提供的服务。"
+            : "Use a service provided by a plugin.",
       ...incomplete(provider?.manifest),
-      ...(ambiguous ? { effects: [] } : {}),
-      providerId: provider?.manifest.id,
+      effects: [],
+      providerId: connection?.binding?.provider,
       providerName:
         (provider ? providerName(provider.manifest) : undefined) ??
-        (locale.startsWith("zh") ? "其他插件" : "Other plugin"),
+        (consumer && !connection
+          ? zh
+            ? "连接状态未知"
+            : "Connection unknown"
+          : connection?.binding
+            ? zh
+              ? "提供方不可用"
+              : "Unavailable provider"
+            : zh
+              ? "尚未连接"
+              : "Not connected"),
       requested: true,
-      state: ambiguous
-        ? "binding-required"
-        : statusFor(
-            true,
-            consumer,
-            provider ? availabilityOf(provider.status) : undefined,
-            "service-method",
-          ),
-      technicalTarget: requirement.contract,
+      state: connectionState,
+      connection,
+      technicalTarget: `${alias}: ${connection?.binding?.service ?? requirement.contract}`,
     });
   }
   const describedCommands = new Set(
@@ -412,7 +494,12 @@ export function collectPluginAccess(
     requested: [...rows.values()],
     catalog: [
       ...published
-        .map((entry) => rows.get(entry.definition.id) ?? toRow(entry, false))
+        .map((entry) => ({
+          ...(rows.get(entry.definition.id) ??
+            connectedRows.get(entry.definition.id) ??
+            toRow(entry, false)),
+          id: entry.definition.id,
+        }))
         .filter((row) => row.commandVisibility !== "private"),
       ...registeredCommands
         .filter((row) => row.commandVisibility === "public")

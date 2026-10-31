@@ -18,6 +18,7 @@ export * from "./plugin-models";
 export * from "./model-configuration";
 export * from "./vendor-accounts";
 export * from "./plugins";
+export * from "./plugin-service-connections";
 export * from "./plugin-revisions";
 export * from "./plugin-history";
 export * from "./plugin-conversation-data";

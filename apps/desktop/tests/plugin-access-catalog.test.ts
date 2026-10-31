@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PluginManifest, PluginStatus } from "@anypal/contracts";
+import type {
+  PluginManifest,
+  PluginStatus,
+  PluginServiceConnection,
+} from "@anypal/contracts";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
 import {
@@ -60,8 +64,111 @@ const status = (
   granted = true,
   effectiveEnabled = true,
 ) => ({ manifest, granted, effectiveEnabled }) as PluginStatus;
+const connected = (
+  manifest = consumer,
+  state: PluginServiceConnection["state"] = "connected",
+  binding: PluginServiceConnection["binding"] | null = {
+    provider: provider.id,
+    service: "example.data.history",
+  },
+) =>
+  ({
+    ...status(manifest),
+    serviceConnections: [
+      {
+        alias: "records",
+        requirement: manifest.consumes!.records!,
+        state,
+        binding: binding ?? undefined,
+        restartRequired: false,
+      },
+    ],
+  }) as PluginStatus;
 
 describe("plugin access catalogue", () => {
+  it("uses the actual provider's operation description for a contract-based request", () => {
+    const alternative: PluginManifest = {
+      ...provider,
+      id: "example.alternative",
+      name: "Alternative Data",
+      provides: {
+        "example.alternative.history": {
+          contract: "example.history",
+          apiVersion: 1,
+        },
+      },
+      declarations: {
+        provides: {
+          access: [
+            {
+              ...provider.declarations!.provides!.access![0]!,
+              id: "example.alternative.list",
+              title: "Read alternative records",
+            },
+          ],
+        },
+      },
+    };
+    const source = connected(consumer, "connected", {
+      provider: alternative.id,
+      service: "example.alternative.history",
+    });
+    const result = collectPluginAccess(
+      consumer,
+      [status(provider), status(alternative)],
+      source,
+    );
+    const services = result.requested.filter((row) => row.connection);
+    expect(services).toHaveLength(1);
+    expect(services[0]).toMatchObject({
+      providerId: alternative.id,
+      providerName: "Alternative Data",
+      title: "Read alternative records",
+      reason: "Show project records",
+    });
+    expect(
+      result.requested.some((row) => row.id === "example.data.history.list"),
+    ).toBe(false);
+  });
+  it("does not infer a connection when the runtime snapshot is absent", () => {
+    const result = collectPluginAccess(
+      consumer,
+      [status(provider)],
+      status(consumer),
+    );
+    expect(
+      result.requested.find((row) => row.id === "service:records"),
+    ).toMatchObject({
+      state: "connection-unknown",
+      providerName: "Connection unknown",
+    });
+    expect(result.requested.some((row) => row.state === "provider-ready")).toBe(
+      false,
+    );
+  });
+
+  it("keeps aliases distinct when the same contract is bound twice", () => {
+    const requester = {
+      ...consumer,
+      declarations: {},
+      consumes: { ...consumer.consumes, archived: consumer.consumes!.records! },
+    };
+    const source = connected(requester);
+    const connections = [
+      ...source.serviceConnections!,
+      { ...source.serviceConnections![0]!, alias: "archived" },
+    ];
+    const result = collectPluginAccess(requester, [status(provider)], {
+      ...source,
+      serviceConnections: connections,
+    });
+    expect(result.requested.map((row) => row.id)).toContain(
+      "service:records:example.data.history.list",
+    );
+    expect(result.requested.map((row) => row.id)).toContain(
+      "service:archived:example.data.history.list",
+    );
+  });
   it("preserves business groups, translated tags and compound effects through parsing", () => {
     const declaration = {
       ...provider.declarations!.provides!.access![0]!,
@@ -161,20 +268,24 @@ describe("plugin access catalogue", () => {
     const result = collectPluginAccess(
       requester,
       [status(provider)],
-      status(requester),
+      connected(requester),
       "en",
       [provider],
     );
     expect(
-      result.requested.find((row) => row.id === "example.data.history.list"),
+      result.requested.find(
+        (row) => row.id === "service:records:example.data.history.list",
+      ),
     ).toMatchObject({ effect: "read", state: "provider-ready" });
-    expect(result.requested.some((row) => row.id.startsWith("service:"))).toBe(
+    expect(result.requested.some((row) => row.id === "service:records")).toBe(
       false,
     );
     expect(
-      collectPluginAccess(requester, [], status(requester)).requested.find(
-        (row) => row.id === "service:records",
-      ),
+      collectPluginAccess(
+        requester,
+        [],
+        connected(requester, "provider-missing", null),
+      ).requested.find((row) => row.id === "service:records"),
     ).toMatchObject({ effect: "unspecified", state: "provider-missing" });
   });
 
@@ -221,13 +332,13 @@ describe("plugin access catalogue", () => {
       const installed = collectPluginAccess(
         requester,
         [status(provider, true, enabled)],
-        status(requester),
+        connected(requester, enabled ? "connected" : "provider-disabled"),
         "en",
         [updated],
       );
       expect(installed.requested[0]).toMatchObject({
-        title: "Update records",
-        effect: "write",
+        title: "List records",
+        effect: "read",
         state,
       });
     }
@@ -257,14 +368,17 @@ describe("plugin access catalogue", () => {
       const result = collectPluginAccess(
         requester,
         [status(incompatible)],
-        status(requester),
+        connected(
+          requester,
+          apiVersion === 2 ? "version-mismatch" : "transport-mismatch",
+        ),
       );
       expect(result.requested).toHaveLength(1);
       expect(result.requested[0]).toMatchObject({
         id: "service:records",
         effect: "unspecified",
         state: "provider-missing",
-        technicalTarget: "example.history",
+        technicalTarget: "records: example.data.history",
       });
       expect(
         result.catalog.find((row) => row.id === "example.data.history.list"),
@@ -302,7 +416,7 @@ describe("plugin access catalogue", () => {
     const result = collectPluginAccess(
       requester,
       [status(provider), status(alternative)],
-      status(requester),
+      connected(requester, "binding-ambiguous", null),
     );
     expect(result.requested).toHaveLength(1);
     expect(result.requested[0]).toMatchObject({
@@ -322,11 +436,11 @@ describe("plugin access catalogue", () => {
     const uniqueEnabled = collectPluginAccess(
       requester,
       [status(provider), status(alternative, true, false)],
-      status(requester),
+      connected(requester),
     );
     expect(uniqueEnabled.requested).toHaveLength(1);
     expect(uniqueEnabled.requested[0]).toMatchObject({
-      id: "example.data.history.list",
+      id: "service:records:example.data.history.list",
       effect: "read",
       state: "provider-ready",
     });
@@ -374,7 +488,7 @@ describe("plugin access catalogue", () => {
     const consumed = collectPluginAccess(
       requester,
       [status(source)],
-      status(requester),
+      connected(requester),
       "zh-CN",
     );
     expect(
@@ -432,27 +546,35 @@ describe("plugin access catalogue", () => {
     expect(
       pending.requested.find((row) => row.id === "pal.history.read")?.state,
     ).toBe("review");
-    const blocked = collectPluginAccess(consumer, installed, status(consumer));
+    const blocked = collectPluginAccess(
+      consumer,
+      installed,
+      connected(consumer, "provider-disabled"),
+    );
     expect(
-      blocked.requested.find((row) => row.id === "example.data.history.list")
-        ?.state,
+      blocked.requested.find(
+        (row) => row.id === "service:records:example.data.history.list",
+      )?.state,
     ).toBe("provider-inactive");
     const active = collectPluginAccess(
       consumer,
       [status(provider)],
-      status(consumer),
+      connected(),
     );
     expect(
       active.requested.find((row) => row.id === "pal.history.read")?.state,
     ).toBe("active");
     expect(
-      active.requested.find((row) => row.id === "example.data.history.list")
-        ?.state,
+      active.requested.find(
+        (row) => row.id === "service:records:example.data.history.list",
+      )?.state,
     ).toBe("provider-ready");
     expect(
-      collectPluginAccess(consumer, [], status(consumer)).requested.find(
-        (row) => row.id === "example.data.history.list",
-      )?.state,
+      collectPluginAccess(
+        consumer,
+        [],
+        connected(consumer, "provider-missing", null),
+      ).requested.find((row) => row.id === "service:records")?.state,
     ).toBe("provider-missing");
     expect(
       active.catalog.find((row) => row.id === "example.data.history.list")
@@ -530,7 +652,7 @@ describe("plugin access catalogue", () => {
     const requested = collectPluginAccess(
       requester,
       [status(manifest)],
-      status(requester),
+      connected(requester),
     );
     expect(
       requested.catalog.find((row) => row.id === "example.data.export")?.state,

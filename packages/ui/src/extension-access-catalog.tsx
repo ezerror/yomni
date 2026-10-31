@@ -4,9 +4,18 @@ import { Search } from "./icons.js";
 import { Button, Input } from "./primitives.js";
 import { cx, useUi } from "./provider.js";
 import { SettingsDisclosure } from "./settings.js";
+import type {
+  PluginServiceConnection,
+  PluginServiceConnectionState,
+} from "@anypal/contracts";
 
 export type ExtensionAccessEffect =
-  "read" | "write" | "observe" | "external" | "execute" | "unspecified";
+  | "read"
+  | "write"
+  | "observe"
+  | "external"
+  | "execute"
+  | "unspecified";
 
 export type ExtensionAccessState =
   | "not-requested"
@@ -16,10 +25,12 @@ export type ExtensionAccessState =
   | "provider-missing"
   | "provider-ready"
   | "binding-required"
+  | "connection-unknown"
   | "active";
 
 /** Presentation data only. The caller resolves declarations and runtime state. */
 export interface ExtensionAccessRow {
+  readonly connection?: PluginServiceConnection | undefined;
   readonly id: string;
   readonly title: string;
   readonly description: string;
@@ -31,7 +42,11 @@ export interface ExtensionAccessRow {
   readonly providerName: string;
   readonly reason?: string | undefined;
   readonly scope?:
-    "filesystem" | "project" | "conversation" | "global" | undefined;
+    | "filesystem"
+    | "project"
+    | "conversation"
+    | "global"
+    | undefined;
   readonly commandVisibility?: "public" | "private" | undefined;
   readonly technicalTarget?: string | undefined;
   readonly parameters?: readonly string[] | undefined;
@@ -86,9 +101,29 @@ const english = {
     "provider-missing": "No compatible provider",
     "provider-ready": "Provider enabled",
     "binding-required": "Provider not determined",
+    "connection-unknown": "Connection status unavailable",
     active: "Enabled",
   },
   preInstall: "Pre-install declaration",
+  optional: "Optional",
+  connection: {
+    connected: "Connected",
+    "binding-missing": "Not connected",
+    "binding-ambiguous": "Choose a provider",
+    "provider-missing": "Provider missing",
+    "provider-disabled": "Provider disabled",
+    "provider-unapproved": "Provider needs approval",
+    "provider-error": "Provider failed to start",
+    "provider-unavailable": "Provider unavailable",
+    "service-missing": "Service unavailable",
+    "contract-mismatch": "Service does not match",
+    "version-mismatch": "Version mismatch",
+    "transport-mismatch": "Connection types do not match",
+    "permission-denied": "Required permission missing",
+    "consumer-inactive": "Plugin not active",
+    "consumer-unavailable": "Plugin unavailable",
+    "restart-required": "Reconnect plugin",
+  } satisfies Record<PluginServiceConnectionState, string>,
 };
 const chinese: typeof english = {
   title: "数据与操作能力",
@@ -128,10 +163,107 @@ const chinese: typeof english = {
     "provider-missing": "无兼容提供者",
     "provider-ready": "提供者已启用",
     "binding-required": "提供者未确定",
+    "connection-unknown": "连接状态暂不可用",
     active: "已启用",
   },
   preInstall: "安装前声明",
+  optional: "可选",
+  connection: {
+    connected: "已连接",
+    "binding-missing": "尚未连接",
+    "binding-ambiguous": "需要选择提供方",
+    "provider-missing": "提供方缺失",
+    "provider-disabled": "提供方未启用",
+    "provider-unapproved": "提供方待确认",
+    "provider-error": "提供方启动失败",
+    "provider-unavailable": "提供方暂不可用",
+    "service-missing": "服务不可用",
+    "contract-mismatch": "服务不匹配",
+    "version-mismatch": "版本不匹配",
+    "transport-mismatch": "连接方式不匹配",
+    "permission-denied": "缺少所需权限",
+    "consumer-inactive": "本插件未运行",
+    "consumer-unavailable": "本插件暂不可用",
+    "restart-required": "需要重新连接插件",
+  },
 };
+
+function connectionHelp(
+  connection: PluginServiceConnection,
+  zh: boolean,
+): string | undefined {
+  if (connection.restartRequired || connection.state === "restart-required")
+    return zh
+      ? "停用后重新启用本插件，以应用连接变更。"
+      : "Disable and enable this plugin to apply the connection change.";
+  const help: Partial<
+    Record<PluginServiceConnectionState, readonly [string, string]>
+  > = {
+    "binding-missing": [
+      "Configure a provider for this service.",
+      "请为此服务选择提供方。",
+    ],
+    "binding-ambiguous": [
+      "Several enabled providers match. Choose one in the composition configuration.",
+      "有多个已启用的兼容提供方，请在组合配置中指定一个。",
+    ],
+    "provider-missing": [
+      "Install a provider for this service, or update the selected connection.",
+      "请安装此服务的提供方，或更改当前连接。",
+    ],
+    "provider-disabled": [
+      "Enable the provider in this scope to use this connection.",
+      "请在当前范围启用提供方以使用此连接。",
+    ],
+    "provider-unapproved": [
+      "Review and approve the provider's requested access.",
+      "请审阅并确认提供方申请的权限。",
+    ],
+    "provider-error": [
+      "Check the provider's status and enable it again.",
+      "请检查提供方的状态，再重新启用。",
+    ],
+    "provider-unavailable": [
+      "Check the provider's dependencies and availability in this scope.",
+      "请检查提供方的依赖及其在当前范围的可用状态。",
+    ],
+    "service-missing": [
+      "The selected provider does not offer this service. Update or choose a compatible provider.",
+      "当前提供方未提供此服务，请更新或选择兼容的提供方。",
+    ],
+    "contract-mismatch": [
+      "The selected service does not match this plugin's request. Choose a compatible service.",
+      "所选服务与本插件需要的服务不同，请选择兼容服务。",
+    ],
+    "transport-mismatch": [
+      "The plugins use different connection types. Update them to compatible versions.",
+      "两个插件使用的连接方式不同，请更新为兼容版本。",
+    ],
+    "permission-denied": [
+      "This plugin has not declared the permissions required by the selected service. Update the plugin declaration.",
+      "本插件未声明所选服务需要的权限，请更新插件声明。",
+    ],
+    "consumer-inactive": [
+      "Enable and approve this plugin to use the selected connection.",
+      "请启用并确认本插件，以使用所选连接。",
+    ],
+    "consumer-unavailable": [
+      "Resolve this plugin's other unavailable dependencies before using the connection.",
+      "请先解决本插件其他不可用的依赖，再使用此连接。",
+    ],
+  };
+  if (connection.state === "version-mismatch") {
+    const required = connection.requirement.apiVersion;
+    return connection.offeredVersion === undefined
+      ? zh
+        ? `尚无提供方支持所需版本 ${required}，请更新为兼容的插件版本。`
+        : `No provider supports the required version ${required}. Update to compatible plugin versions.`
+      : zh
+        ? `需要版本 ${required}，当前提供方为版本 ${connection.offeredVersion}。请更新为兼容的插件版本。`
+        : `Version ${required} is required; the provider offers version ${connection.offeredVersion}. Update to compatible plugin versions.`;
+  }
+  return help[connection.state]?.[zh ? 1 : 0];
+}
 
 function groupRows(rows: readonly ExtensionAccessRow[]) {
   const groups = new Map<
@@ -177,6 +309,7 @@ export function ExtensionAccessCatalog({
         row.title,
         row.description,
         row.reason,
+        row.connection && copy.connection[row.connection.state],
         row.providerName,
         row.group.title,
         row.group.id,
@@ -316,6 +449,7 @@ export function ExtensionAccessCatalog({
                         ...row.tags.map((tag) => tag.title),
                         row.scope && copy.scope[row.scope],
                         row.commandVisibility === "private" && copy.internal,
+                        row.connection?.requirement.optional && copy.optional,
                         row.scope === "filesystem" &&
                           row.state === "active" &&
                           copy.approvedPaths,
@@ -347,7 +481,9 @@ export function ExtensionAccessCatalog({
                               {row.state === "review" &&
                               reviewContext === "install"
                                 ? copy.preInstall
-                                : copy.state[row.state]}
+                                : row.connection
+                                  ? copy.connection[row.connection.state]
+                                  : copy.state[row.state]}
                             </span>
                           )}
                         </div>
@@ -382,6 +518,21 @@ export function ExtensionAccessCatalog({
                           )}
                         </SettingsDisclosure>
                       </div>
+                      {row.connection &&
+                        connectionHelp(
+                          row.connection,
+                          (locale ?? ui.locale).startsWith("zh"),
+                        ) && (
+                          <p
+                            className="mu-extension-access-description"
+                            data-connection-state={row.connection.state}
+                          >
+                            {connectionHelp(
+                              row.connection,
+                              (locale ?? ui.locale).startsWith("zh"),
+                            )}
+                          </p>
+                        )}
                     </li>
                   );
                 })}

@@ -718,6 +718,8 @@ export interface PluginModule {
 }
 
 export interface PluginStatus {
+  /** Current scoped service assignments and admission, produced by the runtime. */
+  readonly serviceConnections?: readonly import("./plugin-service-connections").PluginServiceConnection[];
   /** Present when an independently installed package overrides app-shipped bytes. */
   readonly bundledVersion?: string;
   readonly package?: import("./plugin-market").PluginPackageRecord;

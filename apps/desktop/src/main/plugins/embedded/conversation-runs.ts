@@ -619,20 +619,6 @@ export function conversationRunsSource(
         ]),
       ),
       declarations: {
-        consumes: {
-          access: [
-            {
-              id: "pal.interaction.questions.list",
-              reason: "Read questions for a run submitted by this plugin",
-              optional: true,
-            },
-            {
-              id: "pal.interaction.questions.respond",
-              reason: "Relay a user's answer to a pending question",
-              optional: true,
-            },
-          ],
-        },
         provides: {
           permissions,
           access: [

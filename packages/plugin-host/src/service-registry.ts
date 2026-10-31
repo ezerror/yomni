@@ -3,6 +3,7 @@ import type {
   PluginPermission,
   PluginService,
   PluginServiceRequirement,
+  ServiceContract,
   ServiceBinding,
   ServiceCallContext,
   ServiceCallScope,
@@ -22,6 +23,18 @@ export const SERVICE_MAX_TIMEOUT_MS = 1_800_000;
 export const SERVICE_MAX_DEPTH = 8;
 const HOST = "\0host"; // Not a valid manifest ID; never injected into plugin context.
 const callDepth = new AsyncLocalStorage<number>();
+
+/** Shared by admission, automatic binding and read-only connection diagnostics. */
+export function serviceContractIssue(
+  required: ServiceContract,
+  offered: ServiceContract,
+) {
+  if (offered.contract !== required.contract) return "CONTRACT_MISMATCH";
+  if (offered.apiVersion !== required.apiVersion) return "VERSION_MISMATCH";
+  if ((offered.transport ?? "clone") !== (required.transport ?? "clone"))
+    return "TRANSPORT_MISMATCH";
+  return undefined;
+}
 
 interface Registered {
   owner: string;
@@ -231,20 +244,18 @@ export class ServiceRegistry {
     const entry = this.entries.get(name);
     if (!entry || entry.owner !== binding.provider)
       throw new ServiceError("MISSING_SERVICE", "Missing service: " + name);
-    if (entry.service.contract !== requirement.contract)
+    const issue = serviceContractIssue(requirement, entry.service);
+    if (issue === "CONTRACT_MISMATCH")
       throw new ServiceError(
         "CONTRACT_MISMATCH",
         "Service contract mismatch: " + alias,
       );
-    if (entry.service.apiVersion !== requirement.apiVersion)
+    if (issue === "VERSION_MISMATCH")
       throw new ServiceError(
         "VERSION_MISMATCH",
         `Service ${name} requires apiVersion ${requirement.apiVersion}, provider offers ${entry.service.apiVersion}`,
       );
-    if (
-      (entry.service.transport ?? "clone") !==
-      (requirement.transport ?? "clone")
-    )
+    if (issue === "TRANSPORT_MISMATCH")
       throw new ServiceError(
         "TRANSPORT_MISMATCH",
         "Service transport mismatch: " + alias,
