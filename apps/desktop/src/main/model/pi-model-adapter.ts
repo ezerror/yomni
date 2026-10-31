@@ -19,6 +19,7 @@ import {
 import { fetchModel, readModelChunk } from "./model-transport";
 import { fetchChatCompletion } from "./chat-completion-request";
 import { piMessages, piReplay, piUsage } from "./pi-messages";
+import { PiToolCatalog } from "./pi-tool-catalog";
 
 export interface PiStreamSource {
   streamSimple(
@@ -109,13 +110,10 @@ export class PiModelAdapter implements ModelAdapter {
         },
       );
     };
+    const catalog = new PiToolCatalog(request.tools);
     const context: Context = {
-      messages: piMessages(request.messages, this.model),
-      tools: request.tools.map((tool) => ({
-        name: tool.id,
-        description: tool.description,
-        parameters: tool.inputSchema as never,
-      })),
+      messages: catalog.messages(piMessages(request.messages, this.model)),
+      tools: catalog.tools,
     };
     const reasoning =
       this.reasoning === "none" || this.reasoning === "default"
@@ -229,6 +227,22 @@ export class PiModelAdapter implements ModelAdapter {
             call.name &&
             pending.get(event.contentIndex)
           ) {
+            if (catalog.isRouted(call)) {
+              try {
+                const original = catalog.original(call);
+                yield {
+                  type: "tool-input-delta",
+                  id: original.id,
+                  name: original.name,
+                  delta: JSON.stringify(original.arguments),
+                  reset: true,
+                };
+              } catch {
+                /* Wait until the routing name and input object are present. */
+              }
+              pending.delete(event.contentIndex);
+              continue;
+            }
             yield {
               type: "tool-input-delta",
               id: call.id,
@@ -264,10 +278,22 @@ export class PiModelAdapter implements ModelAdapter {
               "Invalid or incomplete tool arguments",
               usage,
             );
-          if (event.message.content?.length)
-            yield { type: "model-blocks", blocks: piReplay(event.message) };
+          let replay = event.message;
+          try {
+            if (replay.content) replay = catalog.replay(replay);
+          } catch (error) {
+            throw new ModelStreamInterruptedError(
+              "tool-arguments-partial",
+              String(error),
+              usage,
+            );
+          }
+          if (replay.content?.length)
+            yield { type: "model-blocks", blocks: piReplay(replay) };
           // A call is executable only after the whole response has committed successfully.
-          for (const call of calls)
+          for (const call of replay.content?.filter(
+            (block) => block.type === "toolCall",
+          ) ?? [])
             yield {
               type: "tool-call",
               id: call.id,

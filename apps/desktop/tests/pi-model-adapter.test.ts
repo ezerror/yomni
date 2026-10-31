@@ -65,6 +65,100 @@ const drain = async (adapter: ModelAdapter, input = request()) => {
 };
 
 describe("shared pi-ai bridge", () => {
+  it("keeps 198 enabled tools callable within the 128-tool wire limit and replays their results", async () => {
+    const tools = Array.from({ length: 198 }, (_, index) => ({
+      id: `tool_${index}`,
+      title: `Tool ${index}`,
+      description: `Run operation ${index}`,
+      requiredPermissions: [],
+      inputSchema: {
+        type: "object",
+        properties: { value: { type: "number" } },
+        required: ["value"],
+      },
+    }));
+    const bodies: any[] = [];
+    vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      bodies.push(body);
+      if (body.tools.length > 128)
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: `Invalid tools: maximum length 128, got ${body.tools.length}`,
+              type: "invalid_request_error",
+              param: "tools",
+              code: "array_above_max_length",
+            },
+          }),
+          { status: 400 },
+        );
+      if (bodies.length > 1) return new Response(chatDone);
+      const router = body.tools.at(-1).function.name;
+      return new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "call_197", function: { name: router, arguments: JSON.stringify({ call: { tool: "tool_197", input: { value: 197 } } }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
+      );
+    });
+    const adapter = createApiModelAdapter(apiOptions);
+    const events = await drain(adapter, { ...request(), tools });
+    expect(bodies[0].tools).toHaveLength(128);
+    const catalog = JSON.stringify(bodies[0].tools);
+    for (const tool of tools) expect(catalog).toContain(`"${tool.id}"`);
+    const call = events.find((event) => event.type === "tool-call");
+    expect(call).toEqual({
+      type: "tool-call",
+      id: "call_197",
+      name: "tool_197",
+      input: { value: 197 },
+    });
+    expect(
+      events.filter((event) => event.type === "tool-input-delta").at(-1),
+    ).toMatchObject({
+      id: "call_197",
+      name: "tool_197",
+      delta: '{"value":197}',
+      reset: true,
+    });
+    const blocks = events.find((event) => event.type === "model-blocks");
+    expect(blocks?.type).toBe("model-blocks");
+    await drain(adapter, {
+      ...request(),
+      tools,
+      messages: [
+        {
+          id: "a",
+          role: "assistant",
+          content: "",
+          createdAt: "",
+          toolCalls: [
+            { id: "call_197", name: "tool_197", input: { value: 197 } },
+          ],
+          ...(blocks?.type === "model-blocks"
+            ? { modelBlocks: blocks.blocks }
+            : {}),
+        },
+        {
+          id: "result",
+          role: "tool",
+          content: "done",
+          createdAt: "",
+          toolCallId: "call_197",
+        },
+      ],
+    });
+    const replay = bodies[1].messages.find(
+      (message: any) => message.role === "assistant",
+    ).tool_calls[0];
+    expect(replay.function.name).toBe(bodies[1].tools.at(-1).function.name);
+    expect(JSON.parse(replay.function.arguments)).toEqual({
+      call: { tool: "tool_197", input: { value: 197 } },
+    });
+    expect(
+      bodies[1].messages.find((message: any) => message.role === "tool")
+        .tool_call_id,
+    ).toBe(replay.id);
+  });
+
   it("keeps legal long tool IDs distinct before pi-ai applies OpenAI's shorter wire limit", async () => {
     let body: any;
     vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {

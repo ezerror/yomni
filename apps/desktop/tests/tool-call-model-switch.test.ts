@@ -6,8 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 import { expect, it } from "vitest";
-import type { Models, Model, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type {
+  Context,
+  Models,
+  Model,
+  SimpleStreamOptions,
+} from "@earendil-works/pi-ai";
 import { streamSimple } from "@earendil-works/pi-ai/api/openai-codex-responses";
+import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type {
   ModelProfile,
   RunEvent,
@@ -29,6 +35,7 @@ it("continues calling tools across account/API switches after closing and reopen
   const root = await mkdtemp(join(tmpdir(), "pal-model-switch-"));
   const calls: { protocol: string; body: any }[] = [];
   const executions: { id: string; turn: number }[] = [];
+  const approvedNames: string[] = [];
   const errors: string[] = [];
   let turn = 0;
   let round = 0;
@@ -42,6 +49,13 @@ it("continues calling tools across account/API switches after closing and reopen
       const body = JSON.parse(bytes.toString());
       const protocol = request.url!.startsWith("/account") ? "account" : "api";
       calls.push({ protocol, body });
+      expect(body.tools).toHaveLength(128);
+      const router = body.tools.find(
+        (tool: any) =>
+          (tool.function?.name ?? tool.name) === "pal_tool_dispatch",
+      );
+      expect(router).toBeDefined();
+      const routedInput = { call: { tool: "lookup", input: { turn } } };
       if (protocol === "api") {
         const requests = body.messages.flatMap(
           (message: any) => message.tool_calls ?? [],
@@ -98,8 +112,8 @@ it("continues calling tools across account/API switches after closing and reopen
                   id: `call_api_${turn}`,
                   type: "function",
                   function: {
-                    name: "lookup",
-                    arguments: JSON.stringify({ turn }),
+                    name: "pal_tool_dispatch",
+                    arguments: JSON.stringify(routedInput),
                   },
                 },
               ],
@@ -114,8 +128,8 @@ it("continues calling tools across account/API switches after closing and reopen
               type: "function_call",
               id: `fc_${String(turn).repeat(50)}`,
               call_id: `call_${String(turn).repeat(32)}`,
-              name: "lookup",
-              arguments: JSON.stringify({ turn }),
+              name: "pal_tool_dispatch",
+              arguments: JSON.stringify(routedInput),
             }
           : {
               type: "message",
@@ -191,10 +205,10 @@ it("continues calling tools across account/API switches after closing and reopen
   const sdk = {
     streamSimple: (
       _model: unknown,
-      context: Parameters<typeof streamSimple>[1],
+      context: Context,
       options: SimpleStreamOptions,
     ) =>
-      streamSimple(model, context, {
+      streamSimple(model, normalizeContext(context), {
         ...options,
         apiKey: token,
         transport: "sse",
@@ -233,6 +247,19 @@ it("continues calling tools across account/API switches after closing and reopen
     adapter: async () => new PiModelAdapter(sdk, model, "none"),
   }));
   const registry = new ToolRegistry();
+  for (let index = 0; index < 197; index++)
+    registry.register("fixture.tools", {
+      definition: {
+        id: `a${String(index).padStart(3, "0")}`,
+        title: `Other ${index}`,
+        description: "Unused fixture operation",
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+      },
+      execute: async () => {
+        throw new Error("The fixture only calls lookup");
+      },
+    });
   registry.register("fixture.tools", {
     definition: {
       id: "lookup",
@@ -276,7 +303,10 @@ it("continues calling tools across account/API switches after closing and reopen
         }),
         (event) => events.push(event),
         (profile, input) => factory.create(profile, input),
-        new ToolExecutor(registry, async () => true),
+        new ToolExecutor(registry, async (call) => {
+          approvedNames.push(call.name);
+          return true;
+        }),
       );
       const before = calls.length;
       await runs.start({
@@ -323,6 +353,7 @@ it("continues calling tools across account/API switches after closing and reopen
       expect(file).toContain(`call_${"1".repeat(32)}|fc_${"1".repeat(50)}`);
     }
     expect(executions.map((call) => call.turn)).toEqual([1, 2, 3, 4]);
+    expect(approvedNames).toEqual(["lookup", "lookup", "lookup", "lookup"]);
     expect(executions[0]!.id).toContain("|fc_");
     expect(executions[2]!.id).toContain("|fc_");
     expect(executions[1]!.id).toBe("call_api_2");
