@@ -97,4 +97,44 @@ describe("built-in plugin access coverage", () => {
       provided.find((row) => row.id === "pal.agents.settings.save")?.effects,
     ).toContain("write");
   });
+
+  it.each([
+    ["en", "Assistants", "Read assistant data", "Manage assistant data"],
+    ["zh-CN", "助理", "读取助理资料", "管理助理资料"],
+  ])(
+    "presents complete assistant capabilities in %s",
+    (locale, group, read, write) => {
+      const assistants = manifests.find(
+        (manifest) => manifest.id === "pal.app-assistants",
+      )!;
+      const result = collectPluginAccess(
+        assistants,
+        [],
+        undefined,
+        locale,
+        manifests,
+      );
+      expect(new Set(result.provided.map((row) => row.group.title))).toEqual(
+        new Set([group]),
+      );
+      for (const [suffix, title, effect] of [
+        ["read", read, "read"],
+        ["write", write, "write"],
+      ]) {
+        const row = result.requested.find(
+          (entry) => entry.technicalTarget === `pal.app-assistants.${suffix}`,
+        );
+        expect(row?.title).toBe(title);
+        expect(row?.effect).toBe(effect);
+        expect(row?.description).toBeTruthy();
+      }
+      expect(
+        new Set(
+          result.provided.find(
+            (row) => row.id === "pal.app-assistants.ui",
+          )?.effects,
+        ),
+      ).toEqual(new Set(["read", "write"]));
+    },
+  );
 });

@@ -195,158 +195,510 @@
       "access": [
         {
           "id": "pal.app-assistants.list",
-          "title": "list",
-          "description": "Assistant operation: list",
+          "title": "List assistants",
+          "description": "Read the names and settings of available assistants.",
           "effect": "read",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "list"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出助理",
+              "description": "查看可用助理的名称和设置。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.get",
-          "title": "get",
-          "description": "Assistant operation: get",
+          "title": "Read assistant settings",
+          "description": "Read one assistant's instructions, model, tools and child agents.",
           "effect": "read",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "get"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取助理设置",
+              "description": "查看单个助理的指令、模型、工具和子智能体。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.conversations",
-          "title": "conversations",
-          "description": "Assistant operation: conversations",
+          "title": "List assistant chats",
+          "description": "Read the chat list belonging to an assistant.",
           "effect": "read",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "conversations"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出助理聊天",
+              "description": "查看属于某个助理的聊天列表。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.memory-list",
-          "title": "memoryList",
-          "description": "Assistant operation: memoryList",
+          "title": "List assistant memories",
+          "description": "Read the saved memories belonging to an assistant.",
           "effect": "read",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "memoryList"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出助理记忆",
+              "description": "查看属于某个助理的已保存记忆。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.memory-inspect",
-          "title": "memoryInspect",
-          "description": "Assistant operation: memoryInspect",
+          "title": "Inspect assistant memory",
+          "description": "Search and inspect an assistant's memories, source chats, documents, settings and storage status, or export a copy.",
           "effect": "read",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "memoryInspect"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "查看助理记忆资料",
+              "description": "搜索和查看助理的记忆、来源聊天、文档、设置及存储状态，或导出副本。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.create",
-          "title": "create",
-          "description": "Assistant operation: create",
+          "title": "Create assistants",
+          "description": "Create an assistant with its own settings and workspace.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "create"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "创建助理",
+              "description": "创建具有独立设置和工作区的助理。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.update",
-          "title": "update",
-          "description": "Assistant operation: update",
+          "title": "Change assistant settings",
+          "description": "Change an assistant's name, instructions, model, tools, child agents and memory settings.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "update"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "修改助理设置",
+              "description": "修改助理的名称、指令、模型、工具、子智能体和记忆设置。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.remove",
-          "title": "remove",
-          "description": "Assistant operation: remove",
+          "title": "Remove assistants",
+          "description": "Remove an assistant and its local memories.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "remove"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "移除助理",
+              "description": "移除助理及其本地记忆。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.open",
-          "title": "open",
-          "description": "Assistant operation: open",
+          "title": "Open assistant chats",
+          "description": "Open an assistant's existing chat or create a new chat in its workspace.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "open"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "打开助理聊天",
+              "description": "打开助理已有的聊天，或在其工作区中创建新聊天。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.memory-save",
-          "title": "memorySave",
-          "description": "Assistant operation: memorySave",
+          "title": "Save assistant memories",
+          "description": "Add or update a memory belonging to an assistant.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "memorySave"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "保存助理记忆",
+              "description": "添加或更新属于某个助理的记忆。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.memory-remove",
-          "title": "memoryRemove",
-          "description": "Assistant operation: memoryRemove",
+          "title": "Remove assistant memories",
+          "description": "Delete a saved memory belonging to an assistant.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "memoryRemove"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "移除助理记忆",
+              "description": "删除属于某个助理的已保存记忆。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.memory-manage",
-          "title": "memoryManage",
-          "description": "Assistant operation: memoryManage",
+          "title": "Manage assistant memory",
+          "description": "Edit memories and documents, extract memories from chats, change memory settings, and manage backups or imports.",
           "effect": "write",
           "scope": "global",
           "target": {
             "kind": "service-method",
             "contract": "pal.assistants",
             "operation": "memoryManage"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "管理助理记忆资料",
+              "description": "编辑记忆和文档、从聊天提取记忆、修改记忆设置，以及管理备份或导入资料。"
+            }
           }
         },
         {
           "id": "pal.app-assistants.changed",
-          "title": "Assistant changes",
-          "description": "Observe saved assistant changes",
+          "title": "Watch assistant changes",
+          "description": "Receive updates when assistant settings or local memories change.",
           "effect": "observe",
           "scope": "global",
           "target": {
             "kind": "service-event",
             "contract": "pal.assistants",
             "operation": "changed"
+          },
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "订阅助理变化",
+              "description": "在助理设置或本地记忆变化时接收更新。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.read",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.app-assistants.read"
+          },
+          "title": "Read assistant data",
+          "description": "Read assistant settings, chat lists and local memories.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取助理资料",
+              "description": "查看助理设置、聊天列表和本地记忆。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.write",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.app-assistants.write"
+          },
+          "title": "Manage assistant data",
+          "description": "Create, change or remove assistants, open their chats, and manage their local memories.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "管理助理资料",
+              "description": "创建、修改或移除助理，打开助理聊天，并管理其本地记忆。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.executor.list",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "pal.app-assistants.executor.list"
+          },
+          "title": "List selectable assistants",
+          "description": "Show available assistants in the conversation assistant picker.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出可选助理",
+              "description": "在聊天的助理选择器中显示可用助理。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.executor.resolve",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "pal.app-assistants.executor.resolve"
+          },
+          "title": "Read assistant configuration",
+          "description": "Read the selected assistant's instructions, tools, model and child-agent configuration for a conversation.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取助理执行配置",
+              "description": "为聊天读取所选助理的指令、工具、模型和子智能体配置。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.conversation.resolve",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "pal.app-assistants.conversation.resolve"
+          },
+          "title": "Locate assistant chats",
+          "description": "Identify which assistant owns a chat so it opens in the matching assistant workspace.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "定位助理聊天",
+              "description": "识别聊天所属的助理，以便在对应的助理工作区中打开。"
+            }
+          }
+        },
+        {
+          "id": "pal.app-assistants.ui",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "pal.app-assistants.ui"
+          },
+          "effects": ["read", "write"],
+          "title": "Use the assistant workspace",
+          "description": "View and manage assistants, open their chats, and inspect or change their local memories from the assistant workspace.",
+          "group": {
+            "id": "pal.app-assistants",
+            "title": "Assistants",
+            "locales": {
+              "zh-CN": {
+                "title": "助理"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "使用助理工作区",
+              "description": "在助理工作区中查看和管理助理、打开聊天，以及查看或修改本地记忆。"
+            }
           }
         }
       ]

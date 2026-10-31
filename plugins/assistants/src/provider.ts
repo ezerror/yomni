@@ -7,7 +7,7 @@ import {
   type ConversationExecutorRef,
   type DelegateDefinition,
   type ModelSelection,
-  type PluginAccessDefinition,
+  type PluginCommandDeclaration,
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
@@ -105,104 +105,10 @@ export interface AssistantSourcePorts {
   conversation(sessionId: SessionId): Promise<Conversation | null | undefined>;
 }
 
-const permissions: readonly PluginPermissionDefinition[] = [
-  {
-    id: ASSISTANTS_READ,
-    title: "Read assistants",
-    description: "Read assistant settings, conversations and local memories",
-    scope: "global",
-  },
-  {
-    id: ASSISTANTS_WRITE,
-    title: "Manage assistants",
-    description: "Manage assistants and local memories",
-    scope: "global",
-  },
-];
-const readOperations = [
-  "list",
-  "get",
-  "conversations",
-
-  "memoryList",
-  "memoryInspect",
-];
-const writeOperations = [
-  "create",
-  "update",
-  "remove",
-  "open",
-
-  "memorySave",
-  "memoryRemove",
-  "memoryManage",
-];
-const access: PluginAccessDefinition[] = [
-  ...readOperations,
-  ...writeOperations,
-].map((operation) => ({
-  id: `${ASSISTANTS_OWNER}.${operation.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-  title: operation,
-  description: `Assistant operation: ${operation}`,
-  effect: readOperations.includes(operation) ? "read" : "write",
-  scope: "global",
-  target: {
-    kind: "service-method",
-    contract: ASSISTANTS_CONTRACT.contract,
-    operation,
-  },
-}));
-access.push({
-  id: `${ASSISTANTS_OWNER}.changed`,
-  title: "Assistant changes",
-  description: "Observe saved assistant changes",
-  effect: "observe",
-  scope: "global",
-  target: {
-    kind: "service-event",
-    contract: ASSISTANTS_CONTRACT.contract,
-    operation: "changed",
-  },
-});
-const executorCommands = ["list", "resolve"].map((operation) => ({
-  id: `${ASSISTANTS_OWNER}.executor.${operation}`,
-  title: "Personal assistants",
-  readOnly: true,
-  visibility: "private" as const,
-  requiredPermissions: [],
-  inputSchema: { type: "object" },
-}));
-const commands = [
-  ...executorCommands,
-  {
-    id: `${ASSISTANTS_OWNER}.conversation.resolve`,
-    title: "Locate assistant conversation",
-    readOnly: true,
-    visibility: "private" as const,
-    requiredPermissions: [ASSISTANTS_READ],
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["projectId", "sessionId"],
-      properties: {
-        projectId: { type: "string", minLength: 1, maxLength: 80 },
-        sessionId: {
-          type: "string",
-          pattern:
-            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-        },
-      },
-    },
-  },
-  {
-    id: `${ASSISTANTS_OWNER}.ui`,
-    title: "Manage assistants",
-    readOnly: false,
-    visibility: "private" as const,
-    requiredPermissions: [ASSISTANTS_READ, ASSISTANTS_WRITE],
-    inputSchema: { type: "object" },
-  },
-];
+const permissions = manifest.declarations.provides
+  .permissions as readonly PluginPermissionDefinition[];
+const commands = manifest.declarations.provides
+  .commands as readonly PluginCommandDeclaration[];
 const contributions = manifest.declarations.consumes.slots;
 const tools: readonly ToolDefinition[] = [
   {
