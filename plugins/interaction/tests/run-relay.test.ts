@@ -72,27 +72,27 @@ it("relays batch answers incrementally while preserving run scope and the origin
   });
   expect(questions.relayList("p", "s", "r")).toEqual([]);
 });
-it("includes the plan being approved and cancellation never grants approval", async () => {
+it("includes question context and cancellation never supplies an answer", async () => {
   const questions = new Questions(host);
   const result = questions.ask(
     {
       questions: [
         {
-          id: "plan",
-          title: "Approve?",
+          id: "decision",
+          title: "Choose an option",
           options: [
-            { id: "approve", title: "Approve" },
-            { id: "continue", title: "Keep planning" },
+            { id: "first", title: "First option" },
+            { id: "second", title: "Second option" },
           ],
           skippable: false,
         },
       ],
     },
     scope,
-    "Concrete plan contents",
+    "Question background",
   );
   const request = questions.relayList("p", "s", "r")[0]!;
-  expect(request.description).toBe("Concrete plan contents");
+  expect(request.description).toBe("Question background");
   questions.relayRespond("p", "s", "r", request.id, false, scope.signal);
   expect(await result).toMatchObject({ cancelled: true, answered: false });
 });

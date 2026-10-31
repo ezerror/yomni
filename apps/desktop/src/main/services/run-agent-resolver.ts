@@ -3,7 +3,6 @@ import type {
   AgentRuntimeDependencies,
   AgentRuntimeFactory,
   ModelAdapter,
-  ChatMessage,
   RunId,
   StartRunInput,
 } from "@anypal/contracts";
@@ -16,11 +15,7 @@ import {
 } from "../model/user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
-import {
-  approvedPlanInHistory,
-  executionModeInstructions,
-  planningExecutor,
-} from "./execution-mode";
+import { executionModeInstructions } from "./execution-mode";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 export type ModelAdapterFactory = (
@@ -95,7 +90,6 @@ export class RunAgentResolver {
       primary?: boolean;
       team?: boolean;
     },
-    history: readonly ChatMessage[] = [],
   ): Promise<AgentRuntime> {
     if (delegate && profile.connection?.kind === "agent")
       throw new HostError(
@@ -154,14 +148,8 @@ export class RunAgentResolver {
     }
     const model = this.createAdapter(profile, input);
     const executor = delegate?.executor ?? this.executor;
-    const planExecutor =
-      input.executionMode === "plan" && executor
-        ? planningExecutor(executor, approvedPlanInHistory(history))
-        : undefined;
     const modeInstructions = () =>
-      planExecutor?.isApproved()
-        ? "The user explicitly approved the submitted plan through approve_plan. Implement it now using the available tools, verify the result, and report what changed. Do not ask for approval again."
-        : executionModeInstructions(input.executionMode);
+      executionModeInstructions(input.executionMode);
     return this.createAgent({
       ...(this.collectContext ? { collectContext: this.collectContext } : {}),
       ...(this.collectPromptSections || delegate || modeInstructions()
@@ -211,7 +199,7 @@ export class RunAgentResolver {
       context: resolveModelBudget(profile, input.selection.model),
       model: this.attachments ? withUserImages(model, this.attachments) : model,
       diagnostics: (event) => console.info("[AgentLoop]", { runId, ...event }),
-      ...(executor ? { executor: planExecutor ?? executor } : {}),
+      ...(executor ? { executor } : {}),
       ...(delegate ? { limits: delegate.execution.limits } : {}),
     });
   }

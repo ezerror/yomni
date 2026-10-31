@@ -6,49 +6,9 @@ import {
 } from "@anypal/plugin-sdk";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");
-const approvalDefinition = declaredTool(manifest, "approve_plan");
 export const activate: PluginModule["activate"] = async (host) => {
   const questions = new Questions(host);
   const tools: import("@anypal/plugin-sdk").ToolContribution[] = [
-    {
-      definition: approvalDefinition,
-      async prepare(input) {
-        const plan = (input as { plan?: unknown })?.plan;
-        if (typeof plan !== "string" || !plan.trim() || plan.length > 100000)
-          throw new Error("A complete plan is required");
-        return {
-          input: { plan: plan.trim() },
-          preview: null,
-          executionTimeoutMs: 1800000,
-        };
-      },
-      async execute(input, context) {
-        const answer = await questions.ask(
-          {
-            questions: [
-              {
-                id: "plan",
-                title: "Approve execution of this plan?",
-                options: [
-                  { id: "approve", title: "Approve and execute" },
-                  { id: "continue", title: "Keep planning" },
-                ],
-                skippable: false,
-              },
-            ],
-          },
-          context,
-          (input as { plan: string }).plan,
-        );
-        return {
-          approved:
-            answer.answered &&
-            !answer.cancelled &&
-            answer.responses[0]?.selectedIds.includes("approve") === true,
-          feedback: answer.responses[0]?.otherText ?? "",
-        };
-      },
-    },
     {
       definition,
       async prepare(input) {
@@ -70,17 +30,13 @@ export const activate: PluginModule["activate"] = async (host) => {
         visibility: declaration.visibility as "private",
         inputSchema: declaration.inputSchema,
         async run(input, execution) {
-          if (declaration.id === "pal.interaction.plan.request")
-            return tools[0]!.execute(input, execution.context);
           if (declaration.id === "pal.interaction.question.ask")
-            return tools[1]!.execute(input, execution.context);
+            return tools[0]!.execute(input, execution.context);
           const { request, context } = execution;
           if (
             !request.toolCallId ||
             !request.tool ||
-            !["ask_user_question", "approve_plan"].includes(
-              request.tool.name,
-            ) ||
+            request.tool.name !== "ask_user_question" ||
             request.approvalId
           )
             throw new Error("Interaction presentation binding required");
@@ -89,44 +45,15 @@ export const activate: PluginModule["activate"] = async (host) => {
             if (request.tool.result !== undefined)
               throw new Error("Interaction is no longer pending");
             const action = input as { action: string; value?: string };
-            if (request.tool.name === "approve_plan") {
-              if (!["approve", "continue"].includes(action.action))
-                throw new Error("Invalid plan action");
-              questions.respond(
-                request.toolCallId,
-                JSON.stringify({
-                  answers: {
-                    plan: {
-                      questionId: "plan",
-                      selectedIds: [action.action],
-                      otherText:
-                        action.action === "continue"
-                          ? (action.value ?? "")
-                          : "",
-                    },
-                  },
-                }),
-                context,
-              );
-            } else {
-              if (!["answer", "cancel"].includes(action.action))
-                throw new Error("Invalid question action");
-              questions.respond(
-                request.toolCallId,
-                action.value,
-                context,
-                action.action === "cancel",
-              );
-            }
+            if (!["answer", "cancel"].includes(action.action))
+              throw new Error("Invalid question action");
+            questions.respond(
+              request.toolCallId,
+              action.value,
+              context,
+              action.action === "cancel",
+            );
             return { ok: true };
-          }
-          if (request.tool.name === "approve_plan") {
-            const result = request.tool.result
-              ? (JSON.parse(request.tool.result) as { approved?: boolean })
-              : undefined;
-            if (!snapshot && !result)
-              throw new Error("Plan approval is no longer available");
-            return { approved: result?.approved ?? null };
           }
           const answer = request.tool.result
             ? JSON.parse(request.tool.result)
@@ -141,7 +68,6 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       });
   }).activate(host);
-  const ids = ["pal.interaction.plan.request", "pal.interaction.question.ask"];
   return {
     ...registered,
     services: {
@@ -200,12 +126,14 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       },
     },
-    tools: tools.map((tool, index) => ({
+    tools: tools.map((tool) => ({
       ...tool,
       execute: (input, context) => {
         if (!host.command)
           throw new Error("Host command dispatcher unavailable");
-        return host.command(context).execute(ids[index]!, input);
+        return host
+          .command(context)
+          .execute("pal.interaction.question.ask", input);
       },
     })),
   };

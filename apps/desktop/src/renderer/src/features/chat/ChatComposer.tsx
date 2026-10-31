@@ -21,7 +21,6 @@ import {
   Brain,
   Gauge,
   Plus,
-  Lightbulb,
   Target,
   GitBranch,
 } from "@anypal/ui/icons";
@@ -286,7 +285,7 @@ export function ChatComposer({
       );
     }
   };
-  const changeExecutionMode = async (mode: "default" | "plan" | "goal") => {
+  const changeExecutionMode = async (mode: "default" | "goal") => {
     if (mode !== "default")
       for (const item of pluginModes.modes)
         if (item.enabled) await changePluginMode(item.id, false);
@@ -311,12 +310,6 @@ export function ChatComposer({
     })),
     ...(advancedModeAvailable && !running
       ? [
-          {
-            id: "host.plan",
-            title: t("conversation.commandPlan"),
-            description: t("conversation.commandPlanDescription"),
-            aliases: ["plan"],
-          },
           {
             id: "host.goal",
             title: t("conversation.commandGoal"),
@@ -421,11 +414,7 @@ export function ChatComposer({
   ]);
   async function executeCommand(id: string) {
     if (commandBusy || uploading || pending) return;
-    if (
-      (id === "host.plan" || id === "host.goal") &&
-      (!advancedModeAvailable || running)
-    )
-      return;
+    if (id === "host.goal" && (!advancedModeAvailable || running)) return;
     commands.dismiss();
     commands.remember(id);
     if (id.startsWith("skill:")) {
@@ -446,8 +435,8 @@ export function ChatComposer({
       });
       return;
     }
-    if (id === "host.plan" || id === "host.goal") {
-      await changeExecutionMode(id === "host.plan" ? "plan" : "goal");
+    if (id === "host.goal") {
+      await changeExecutionMode("goal");
       onInput(input.replace(/^\/\S+\s*/, ""));
       textarea.current?.focus();
       return;
@@ -1381,9 +1370,7 @@ export function ChatComposer({
                   disabled={commandBusy}
                   onClick={() => void executeCommand(item.id)}
                 >
-                  {item.id === "host.plan" ? (
-                    <Lightbulb size={16} aria-hidden="true" />
-                  ) : item.id === "host.goal" ? (
+                  {item.id === "host.goal" ? (
                     <Target size={16} aria-hidden="true" />
                   ) : item.id === "host.model" ? (
                     <Brain size={16} aria-hidden="true" />
@@ -1513,18 +1500,8 @@ export function ChatComposer({
           <ApprovalModeMenu />
           {executionMode !== "default" && (
             <span className="composer-mode-chip">
-              {executionMode === "plan" ? (
-                <Lightbulb size={14} aria-hidden="true" />
-              ) : (
-                <Target size={14} aria-hidden="true" />
-              )}
-              <span>
-                {t(
-                  executionMode === "plan"
-                    ? "conversation.modePlan"
-                    : "conversation.modeGoal",
-                )}
-              </span>
+              <Target size={14} aria-hidden="true" />
+              <span>{t("conversation.modeGoal")}</span>
               <button
                 type="button"
                 disabled={running || pending || commandBusy}
@@ -1618,11 +1595,9 @@ export function ChatComposer({
                   : t(
                       running
                         ? "conversation.stop"
-                        : executionMode === "plan"
-                          ? "conversation.createPlan"
-                          : executionMode === "goal"
-                            ? "conversation.createGoal"
-                            : "conversation.send",
+                        : executionMode === "goal"
+                          ? "conversation.createGoal"
+                          : "conversation.send",
                     )
               }
               aria-label={
@@ -1633,11 +1608,9 @@ export function ChatComposer({
                   : t(
                       running
                         ? "conversation.stop"
-                        : executionMode === "plan"
-                          ? "conversation.createPlan"
-                          : executionMode === "goal"
-                            ? "conversation.createGoal"
-                            : "conversation.send",
+                        : executionMode === "goal"
+                          ? "conversation.createGoal"
+                          : "conversation.send",
                     )
               }
               disabled={

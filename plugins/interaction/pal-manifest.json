@@ -16,10 +16,6 @@
       "entry": "question-result.js",
       "root": "dist/ui"
     },
-    "plan-approval": {
-      "entry": "plan-approval.js",
-      "root": "dist/ui"
-    },
     "interaction-presentation": {
       "root": "dist/ui",
       "entry": "interaction-presentation.js"
@@ -27,31 +23,6 @@
   },
   "extensions": [],
   "tools": [
-    {
-      "id": "approve_plan",
-      "title": "计划审批",
-      "description": "Submit a complete Markdown plan for explicit user approval before implementation. Call once after research and clarification. The tool waits for the user's decision. Only an explicit approval permits implementation; keep planning means revise the plan without changing files.",
-      "executionKind": "interaction",
-      "requiredPermissions": [],
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "plan": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100000
-          }
-        },
-        "required": ["plan"]
-      },
-      "presentation": {
-        "icon": "message",
-        "kind": "question",
-        "tone": "violet",
-        "targets": ["plan"]
-      }
-    },
     {
       "id": "ask_user_question",
       "description": "Ask one question or up to 12 related questions in one call. Always provide questions: [{id,title,options:[{id,title,description}],multiSelect,allowOther,skippable,freeText,freeTextPlaceholder,freeTextMultiline,otherPlaceholder,nextLabel,layout,chipPosition}]. Omitted options means free text. allowOther and skippable default true. layout: inline/stacked; chipPosition: left/right. The user navigates questions and submits all answers together. Returns responses with questionId, selectedIds, selectedOptions, otherText and skipped. A single question also uses a one-element questions array. Wait for the real response without polling. Skipping/cancellation is not consent or operation approval. Maximum wait 30 minutes.",
@@ -203,32 +174,6 @@
     "provides": {
       "access": [
         {
-          "id": "pal.interaction.plan.request",
-          "title": "Request plan approval",
-          "description": "Present a plan to the user and wait for approval or further feedback.",
-          "locales": {
-            "zh-CN": {
-              "title": "请求计划审批",
-              "description": "向用户展示计划，等待批准或进一步反馈。"
-            }
-          },
-          "effect": "execute",
-          "scope": "conversation",
-          "group": {
-            "id": "pal.interaction",
-            "title": "Questions and approvals",
-            "locales": {
-              "zh-CN": {
-                "title": "提问与审批"
-              }
-            }
-          },
-          "target": {
-            "kind": "command",
-            "id": "pal.interaction.plan.request"
-          }
-        },
-        {
           "id": "pal.interaction.question.ask",
           "title": "Ask user questions",
           "description": "Present questions and wait for the user's answers or cancellation.",
@@ -257,11 +202,11 @@
         {
           "id": "pal.interaction.presentation.read",
           "title": "Read question or approval",
-          "description": "Read a bound question, its answer or the plan approval state for a conversation card.",
+          "description": "Read a bound question and its answer for a conversation card.",
           "locales": {
             "zh-CN": {
               "title": "读取提问或审批",
-              "description": "读取会话卡片对应的问题、答案或计划审批状态。"
+              "description": "读取会话卡片对应的问题和答案。"
             }
           },
           "effect": "read",
@@ -283,11 +228,11 @@
         {
           "id": "pal.interaction.presentation.respond",
           "title": "Answer question or approval",
-          "description": "Submit an answer, cancellation, plan approval or request to continue planning.",
+          "description": "Submit an answer or cancel a pending question.",
           "locales": {
             "zh-CN": {
               "title": "回答提问或审批",
-              "description": "提交问题答案、取消、计划批准或继续规划的反馈。"
+              "description": "提交问题答案或取消待回答的问题。"
             }
           },
           "effect": "write",
@@ -362,25 +307,6 @@
         }
       ],
       "commands": [
-        {
-          "id": "pal.interaction.plan.request",
-          "title": "计划审批",
-          "visibility": "private",
-          "readOnly": false,
-          "requiredPermissions": ["pal.notifications.show"],
-          "inputSchema": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "plan": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100000
-              }
-            },
-            "required": ["plan"]
-          }
-        },
         {
           "id": "pal.interaction.question.ask",
           "title": "询问用户",
@@ -510,7 +436,7 @@
             "additionalProperties": false,
             "properties": {
               "action": {
-                "enum": ["answer", "cancel", "approve", "continue"]
+                "enum": ["answer", "cancel"]
               },
               "value": {
                 "type": "string",
@@ -532,7 +458,7 @@
             "version": 1
           },
           "content": {
-            "toolNames": ["ask_user_question", "approve_plan"],
+            "toolNames": ["ask_user_question"],
             "component": {
               "module": "interaction-presentation",
               "export": "default"
@@ -566,9 +492,9 @@
       "id": "pal.interaction.tool-guidance",
       "description": "User Interaction tool usage guidance",
       "mode": "static",
-      "text": "When ask_user_question is available, use it whenever you need to ask the user for information. Collect the answer through the tool rather than ending with a plain-text question. Do not ask unnecessary questions when the request is already clear. Group related questions into one call using questions. Use free text by omitting options for open-ended questions; do not invent choices just to use the tool. Support single choice, multiple choice and optional skips. Wait for the real user response; do not poll or treat skipping or cancellation as consent. If ask_user_question is unavailable, ask in plain text. This guidance does not replace explicit plan or operation approval requirements.",
+      "text": "When ask_user_question is available, use it whenever you need to ask the user for information. Collect the answer through the tool rather than ending with a plain-text question. Do not ask unnecessary questions when the request is already clear. Group related questions into one call using questions. Use free text by omitting options for open-ended questions; do not invent choices just to use the tool. Support single choice, multiple choice and optional skips. Wait for the real user response; do not poll or treat skipping or cancellation as consent. If ask_user_question is unavailable, ask in plain text. This guidance does not replace explicit operation approval requirements.",
       "when": {
-        "anyToolAvailable": ["approve_plan", "ask_user_question"]
+        "anyToolAvailable": ["ask_user_question"]
       }
     }
   ]

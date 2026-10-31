@@ -17,50 +17,28 @@ const input = {
 const runtime = { async *run() {} } satisfies AgentRuntime;
 
 describe("RunAgentResolver", () => {
-  it.each([false, true])(
-    "enforces Plan around the selected executor and tracks approval (team=%s)",
-    async (team) => {
-      const tool = (id: string) => ({
-        id,
-        title: id,
-        description: id,
-        inputSchema: {},
-        requiredPermissions: [],
-      });
-      const execute = vi.fn(async (call: { name: string }) =>
-        call.name === "approve_plan"
-          ? JSON.stringify({ approved: true })
-          : "done",
-      );
+  it.each(["default", "goal"] as const)(
+    "passes the selected executor through in %s mode",
+    async (mode) => {
       const selected = {
-        definitions: () => [
-          tool("filesystem_read"),
-          tool("filesystem_create"),
-          tool("approve_plan"),
-          tool("delegate"),
-        ],
-        execute,
+        definitions: () => [],
+        execute: vi.fn(),
         title: (name: string) => name,
         completedCall: () => undefined,
       };
-      const baseExecute = vi.fn();
       const createAgent = vi.fn(
-        (_deps: import("@anypal/contracts").AgentRuntimeDependencies) =>
+        (_dependencies: import("@anypal/contracts").AgentRuntimeDependencies) =>
           runtime,
       );
       const resolver = new RunAgentResolver(
         undefined,
         createAgent,
         vi.fn() as never,
-        undefined,
-        undefined,
-        undefined,
-        { ...selected, execute: baseExecute } as never,
       );
       const limits = { maxSteps: 12 };
       await resolver.resolve(
         { id: "profile", models: ["model"] } as never,
-        { ...input, executionMode: "plan" },
+        { ...input, executionMode: mode },
         runId,
         async () => [],
         {
@@ -72,45 +50,16 @@ describe("RunAgentResolver", () => {
           },
           executor: selected,
           primary: true,
-          team,
+          team: true,
         },
       );
       const dependencies = createAgent.mock.calls[0]![0];
-      const executor = dependencies.executor!;
-      const context = {
-        projectId: input.projectId,
-        sessionId: input.sessionId,
-        runId,
-        signal: new AbortController().signal,
-      };
-      expect(executor.definitions(context).map((tool) => tool.id)).toEqual([
-        "filesystem_read",
-        "approve_plan",
-      ]);
-      for (const name of ["filesystem_create", "delegate"])
-        await expect(
-          executor.execute({ id: name, name, input: {} }, context),
-        ).rejects.toThrow("plan mode");
-      expect(execute).not.toHaveBeenCalled();
-      await executor.execute(
-        { id: "approval", name: "approve_plan", input: {} },
-        context,
-      );
-      expect(executor.definitions(context).map((tool) => tool.id)).toContain(
-        "filesystem_create",
-      );
-      await executor.execute(
-        { id: "write", name: "filesystem_create", input: {} },
-        context,
-      );
-      expect(execute).toHaveBeenCalledTimes(2);
-      expect(baseExecute).not.toHaveBeenCalled();
+      expect(dependencies.executor).toBe(selected);
       expect(dependencies.limits).toBe(limits);
-      expect(
-        (await dependencies.collectPromptSections!({} as never)).find(
-          (section) => section.id === "execution-mode",
-        )?.text,
-      ).toContain("Implement it now");
+      const sections = await dependencies.collectPromptSections!({} as never);
+      expect(sections.some((section) => section.id === "execution-mode")).toBe(
+        mode === "goal",
+      );
     },
   );
   it("adds team coordination only to selected teams, including saved legacy role instructions", async () => {

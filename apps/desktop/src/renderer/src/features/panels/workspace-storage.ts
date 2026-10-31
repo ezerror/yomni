@@ -59,6 +59,7 @@ export async function loadWorkspace(
         tab &&
         typeof tab.key === "string" &&
         typeof tab.id === "string" &&
+        tab.id !== "host.plan-document" &&
         typeof tab.title === "string" &&
         typeof tab.sessionId === "string",
     )

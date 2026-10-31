@@ -63,41 +63,6 @@ export function partitionProcessInteractions(
   return sections;
 }
 
-/** Keep an interaction boundary in the visible timeline without changing history. */
-export function splitProcessAtTool(
-  items: readonly ProcessItem[],
-  callId: string,
-): { before: ProcessItem[]; after: ProcessItem[] } {
-  const before: ProcessItem[] = [];
-  const after: ProcessItem[] = [];
-  let passed = false;
-  for (const item of items) {
-    if (item.kind !== "tools") {
-      (passed ? after : before).push(item);
-      continue;
-    }
-    const index = item.calls.findIndex((call) => call.id === callId);
-    if (index < 0) {
-      (passed ? after : before).push(item);
-      continue;
-    }
-    if (index > 0)
-      before.push({
-        ...item,
-        id: `${item.id}-before`,
-        calls: item.calls.slice(0, index),
-      });
-    if (index + 1 < item.calls.length)
-      after.push({
-        ...item,
-        id: `${item.id}-after`,
-        calls: item.calls.slice(index + 1),
-      });
-    passed = true;
-  }
-  return { before, after };
-}
-
 export function groupTurns(messages: readonly ChatMessage[]) {
   const turns: { id: string; user?: ChatMessage; steps: ChatMessage[] }[] = [];
   for (const message of new Map(

@@ -200,20 +200,20 @@
       }
     },
     {
+      "sha256": "b51a7aa2db3c4f3a6409ce3df0ffc0400ed73a174d89e98cf2fab59c9f1319fd",
+      "generation": "d74b4d3ffd125df7082fb1cb8e7426866a934a8cb4c65d7dac3921fd9b9e0cea",
       "id": "pal.interaction",
       "version": "0.1.1",
-      "directory": "interaction",
-      "package": "pal.interaction-0.1.1-win32-x64-136-29f74d20c5f1.pal.tgz",
+      "package": "pal.interaction-0.1.1-win32-x64-136-d74b4d3ffd12.pal.tgz",
       "packageName": "@anypal/plugin-interaction",
-      "sha256": "bf38997c29eba55bb2f9b795dcc9402931d4c2138852b1d3071288b35bf2b4ac",
-      "generation": "29f74d20c5f1505e2ca7ff23379907f4cd0f033897811a79ec81db62766b37e1",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "interaction",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/interaction",
-        "commit": "29649648fa889ba0e7923079bb5ce9516187608c",
+        "commit": "15607fde6f78e3ac6e4bdfaed3ab4d97050f4be3",
         "dirty": true
       }
     },

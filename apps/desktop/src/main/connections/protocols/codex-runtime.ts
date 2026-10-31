@@ -83,21 +83,12 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding && !binding.pending ? { excludeTurns: true } : {}),
         model: this.selection.model,
         cwd: physicalPath(request.workspacePath),
-        approvalPolicy:
-          this.executionMode === "plan" || approvalMode === "full"
-            ? "never"
-            : "on-request",
+        approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
         developerInstructions:
-          this.executionMode === "plan"
-            ? "Plan mode: do not generate or edit images or consume image generation usage; only inspect and plan."
-            : "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. PAL saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
+          "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. PAL saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
         sandbox:
-          this.executionMode === "plan"
-            ? "read-only"
-            : approvalMode === "full"
-              ? "danger-full-access"
-              : "workspace-write",
+          approvalMode === "full" ? "danger-full-access" : "workspace-write",
       };
       if (this.ports.imageTask) {
         threadParams.developerInstructions =

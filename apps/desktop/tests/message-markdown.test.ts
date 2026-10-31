@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { MessageMarkdown } from "../src/renderer/src/features/chat/MessageMarkdown";
-import { PlanSidePanel } from "../src/renderer/src/features/chat/PlanDocument";
 import { codeText } from "../src/renderer/src/features/chat/MarkdownElements";
 
 vi.mock("react-i18next", () => ({
@@ -25,7 +24,14 @@ vi.mock("../src/renderer/src/features/chat/MarkdownImage", () => ({
 
 const render = (content: string) =>
   renderToStaticMarkup(createElement(MessageMarkdown, { content }));
-describe("shared message and plan Markdown", () => {
+describe("message Markdown", () => {
+  it("keeps historical text inside custom wrappers readable", () => {
+    expect(
+      render(
+        "<proposed_plan>\n# Existing plan\n\nKeep the saved content.\n</proposed_plan>",
+      ),
+    ).toContain("Keep the saved content.");
+  });
   it("marks Chinese paragraphs including nested inline content for prose spacing", () => {
     expect(
       render("第一段。\n\nSecond **中文** paragraph.").match(
@@ -71,14 +77,6 @@ describe("shared message and plan Markdown", () => {
         ";\n",
       ]),
     ).toBe("const answer = 42;\n");
-  });
-  it("uses identical rich Markdown rendering in the plan sidebar", () => {
-    const content =
-      "$x^2$\n\n```js\nconst x = 1;\n```\n\n![image](https://example.com/a.png)";
-    const html = renderToStaticMarkup(
-      createElement(PlanSidePanel, { messageId: "plan", content }),
-    );
-    expect(html).toContain(render(content).replace(/^<link[^>]+\/>/, ""));
   });
   it("keeps GFM and escapes HTML rather than executing it", () => {
     const html = render(

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
 import QuestionResult from "./question-result";
-import PlanApproval from "./plan-approval";
 import manifest from "../pal-manifest.json";
 interface Props {
   context: {
@@ -43,7 +42,8 @@ export default function InteractionPresentation({
           setError("");
         }
       } catch (error) {
-        if (alive && selected === sequence && !api.signal.aborted) setError(String(error));
+        if (alive && selected === sequence && !api.signal.aborted)
+          setError(String(error));
       }
     };
     void refresh();
@@ -76,10 +76,8 @@ export default function InteractionPresentation({
   const definition = manifest.tools.find(
     (tool) => tool.id === context.tool.name,
   )!;
-  const Component =
-    context.tool.name === "approve_plan" ? PlanApproval : QuestionResult;
   return (
-    <Component
+    <QuestionResult
       call={{ id: "", name: context.tool.name, input: context.tool.input }}
       result={context.tool.result}
       title={

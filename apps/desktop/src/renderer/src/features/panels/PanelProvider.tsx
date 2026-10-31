@@ -51,7 +51,6 @@ export interface PanelTab {
   nativeSurfaceId?: string;
   scope?: "project" | "conversation";
   childSessionId?: string;
-  plan?: { messageId: string; content: string };
   stageId?: string;
   key: string;
   id: string;
@@ -110,7 +109,6 @@ const Context = createContext({
       endColumn?: number;
     },
   ): boolean => false,
-  openPlan: (_messageId: string, _title: string, _content: string) => {},
 });
 export const usePanels = () => useContext(Context);
 export function PanelProvider({
@@ -544,33 +542,6 @@ export function PanelProvider({
         setLayout((current) => selectTab(current, key));
       },
       open,
-      openPlan: (messageId, title, content) => {
-        if (!sessionId) return;
-        const key = JSON.stringify([
-          "host.plan-document",
-          sessionId,
-          messageId,
-        ]);
-        setTabs((current) =>
-          current.some((tab) => tab.key === key)
-            ? current
-            : [
-                ...current,
-                {
-                  key,
-                  id: "host.plan-document",
-                  title,
-                  sessionId,
-                  frontend: false,
-                  plan: { messageId, content },
-                },
-              ],
-        );
-        revealRight();
-        setLayout((current) =>
-          moveTabToRegion(openTab(current, key), key, "right"),
-        );
-      },
       close: (key) => closeKeys(new Set([key])),
       closeSide: (key, side) => {
         const pane = paneForTab(layout, key);

@@ -84,7 +84,7 @@ export interface ChatMessage {
       readonly detail?: string;
     }[];
   };
-  readonly executionMode?: "default" | "plan" | "goal";
+  readonly executionMode?: "default" | "goal";
   /** Persisted input boundary, separate from the retained conversation history. */
   readonly contextMode?: "compiled";
   readonly contextInput?: string;

@@ -68,15 +68,6 @@ export function ToolTimeline({
   const pendingId = running ? calls.at(-1)?.id : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (
-      running &&
-      calls.at(-1)?.name === "approve_plan" &&
-      pendingId &&
-      !manual.current.has(pendingId)
-    )
-      setExpanded((current) =>
-        current.has(pendingId) ? current : new Set([...current, pendingId]),
-      );
     if (autoFollow && (running || wasRunning.current))
       setExpanded(
         new Set([
@@ -163,9 +154,11 @@ export function ToolTimeline({
               call.input &&
               typeof call.input === "object" &&
               "__streamingPreview" in call.input
-                ? (call.input as {
-                    __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
-                  }).__streamingPreview
+                ? (
+                    call.input as {
+                      __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
+                    }
+                  ).__streamingPreview
                 : undefined
             }
             state={state}

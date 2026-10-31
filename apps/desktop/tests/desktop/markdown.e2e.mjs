@@ -13,11 +13,10 @@ import { createRoot } from 'react-dom/client';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { MessageMarkdown } from '/${source}/features/chat/MessageMarkdown.tsx';
-import { PlanSidePanel } from '/${source}/features/chat/PlanDocument.tsx';
 import '/${source}/features/chat/messages.css';
 i18next.use(initReactI18next).init({ lng: 'zh', resources: {} });
 const root = createRoot(document.getElementById('root'));
-window.show = (content) => root.render(React.createElement(React.Fragment, null, React.createElement("div", {id: "message", className: "markdown"}, React.createElement(MessageMarkdown, {content})), React.createElement("div", {id: "plan"}, React.createElement(PlanSidePanel, {messageId: "test", content}))));
+window.show = (content) => root.render(React.createElement(React.Fragment, null, React.createElement("div", {id: "message", className: "markdown"}, React.createElement(MessageMarkdown, {content}))));
 window.show(${JSON.stringify(content)});
 `;
 const server = await createServer({
@@ -66,7 +65,7 @@ try {
   });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(server.resolvedUrls.local[0]);
-  for (const id of ["message", "plan"]) {
+  for (const id of ["message"]) {
     await expect(page.locator(`#${id} .markdown-mermaid svg`)).toBeVisible({
       timeout: 60000,
     });
@@ -115,9 +114,8 @@ try {
     window.show("```mermaid\nsequenceDiagram\nAlice->>Bob: Hello\n```"),
   );
   await expect(page.locator("#message .markdown-mermaid svg")).toBeVisible();
-  await expect(page.locator("#plan .markdown-mermaid svg")).toBeVisible();
   console.log(
-    "Markdown browser checks passed: diagrams, math, highlighting, copy, shared sidebar, theme change and invalid-source recovery.",
+    "Markdown browser checks passed: diagrams, math, highlighting, copy, theme change and invalid-source recovery.",
   );
 } finally {
   await browser.close();

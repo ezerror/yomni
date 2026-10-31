@@ -3,12 +3,7 @@ import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
-import {
-  LoaderCircle,
-  CheckCheck,
-  Lightbulb,
-  GitBranch,
-} from "@anypal/ui/icons";
+import { LoaderCircle, CheckCheck, GitBranch } from "@anypal/ui/icons";
 import { Button, AgentIdentity, type AgentIdentityProps } from "@anypal/ui";
 import { useTranslation } from "react-i18next";
 import type {
@@ -23,7 +18,6 @@ import {
   groupTurns,
   isLiveFinalAnswer,
   projectProcess,
-  splitProcessAtTool,
   type ProcessItem,
 } from "./processProjection";
 export { groupTurns } from "./processProjection";
@@ -32,11 +26,6 @@ import "./process-timeline.css";
 import "./setup-activity.css";
 import { PluginMessageAttachments } from "../plugin-ui/PluginMessageAttachments";
 import { messagePluginAttachments } from "../../../../shared/plugin-message-attachments";
-import { extractProposedPlan } from "./plan-document";
-import { planDocumentTitle } from "./plan-document";
-import { PlanActions } from "./PlanDocument";
-import { usePanels } from "../panels/PanelProvider";
-import { ToolTimeline } from "./ToolTimeline";
 
 export const ConversationMessages = memo(function ConversationMessages({
   identity,
@@ -63,12 +52,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   onQuote?:
     | ((
         message: ChatMessage,
-        mode?:
-          | "quote"
-          | "restore"
-          | "branch"
-          | "edit"
-          | "regenerate",
+        mode?: "quote" | "restore" | "branch" | "edit" | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
   sourceMessageId?: string | undefined;
@@ -174,7 +158,6 @@ export const ConversationMessages = memo(function ConversationMessages({
               deletion={deletion}
               bookmarks={bookmarks}
               onQuote={onQuote}
-              planTurn={turn.user?.executionMode === "plan"}
               definitions={definitions}
               runMetrics={index === turns.length - 1 ? runMetrics : undefined}
               stopped={index === turns.length - 1 && stoppedByHost}
@@ -309,7 +292,6 @@ const ProcessTurn = memo(function ProcessTurn({
   deletion,
   bookmarks,
   onQuote,
-  planTurn = false,
   steps,
   live,
   running,
@@ -326,15 +308,9 @@ const ProcessTurn = memo(function ProcessTurn({
   onQuote?:
     | ((
         message: ChatMessage,
-        mode?:
-          | "quote"
-          | "restore"
-          | "branch"
-          | "edit"
-          | "regenerate",
+        mode?: "quote" | "restore" | "branch" | "edit" | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
-  planTurn?: boolean;
   stopped?: boolean;
   runMetrics?: import("@anypal/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
@@ -345,7 +321,6 @@ const ProcessTurn = memo(function ProcessTurn({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const { i18n } = useTranslation();
-  const panels = usePanels();
   const zh = i18n.language.startsWith("zh");
   const liveFinalAnswer = isLiveFinalAnswer(live);
   const identities = useRef(new Map<string, string>());
@@ -378,31 +353,14 @@ const ProcessTurn = memo(function ProcessTurn({
       projectProcess(liveProcess ? [...steps, liveProcess] : steps, running),
     [steps, live, running],
   );
-  const proposedPlan =
-    planTurn && final?.content ? extractProposedPlan(final.content) : undefined;
   const finalView = useMemo(
-    () =>
-      final
-        ? { ...final, content: proposedPlan || final.content, thinking: "" }
-        : undefined,
-    [final, proposedPlan],
+    () => (final ? { ...final, thinking: "" } : undefined),
+    [final],
   );
   const liveFinalView = useMemo(
     () => (live ? { ...live, thinking: "" } : undefined),
     [live],
   );
-  const planCall = items
-    .flatMap((item) => (item.kind === "tools" ? item.calls : []))
-    .filter((call) => call.name === "approve_plan")
-    .at(-1);
-  const submittedPlan =
-    typeof (planCall?.input as { plan?: unknown } | undefined)?.plan ===
-    "string"
-      ? (planCall!.input as { plan: string }).plan
-      : undefined;
-  const processSegments = planCall
-    ? splitProcessAtTool(items, planCall.id)
-    : { before: items, after: [] };
   const results = useMemo(
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
@@ -486,25 +444,16 @@ const ProcessTurn = memo(function ProcessTurn({
             className="conversation-agent-identity"
           />
         )}
-      {(processSegments.before.length > 0 ||
-        (!planCall &&
-          (running ||
-            stopped ||
-            steps.some((message) => message.delegationReport)))) && (
+      {(items.length > 0 ||
+        running ||
+        stopped ||
+        steps.some((message) => message.delegationReport)) && (
         <ProcessActivity
           label={elapsed}
-          status={
-            planCall
-              ? "complete"
-              : running
-                ? "running"
-                : stopped
-                  ? "denied"
-                  : "complete"
-          }
+          status={running ? "running" : stopped ? "denied" : "complete"}
           collapseOnComplete={!detail}
           defaultOpen={detail || running || (stopped && !final?.content)}
-          items={processSegments.before}
+          items={items}
           renderItems={activityItems}
           results={results}
           running={running}
@@ -544,104 +493,15 @@ const ProcessTurn = memo(function ProcessTurn({
           )}
         </ProcessActivity>
       )}
-      {submittedPlan && planCall && (
-        <section
-          className="plan-document"
-          aria-label={zh ? "计划文档" : "Plan document"}
-        >
-          <header>
-            <Lightbulb size={16} aria-hidden="true" />
-            <span>{zh ? "计划" : "Plan"}</span>
-            <PlanActions
-              messageId={planCall.id}
-              content={submittedPlan}
-              onOpen={() =>
-                panels.openPlan(
-                  planCall.id,
-                  planDocumentTitle(submittedPlan, zh ? "计划" : "Plan"),
-                  submittedPlan,
-                )
-              }
-            />
-          </header>
-          <div className="plan-document-preview">
-            <MessageView
-              message={{
-                id: planCall.id,
-                role: "assistant",
-                content: submittedPlan,
-                createdAt: "",
-              }}
-              intermediate
-            />
-          </div>
-        </section>
-      )}
-      {planCall && (
-        <div className="plan-approval-timeline">
-          <ToolTimeline
-            calls={[planCall]}
-            results={results}
-            running={running}
-            {...(definitions ? { definitions } : {})}
-            initiallyExpanded
-          />
-        </div>
-      )}
-      {processSegments.after.length > 0 && (
-        <ProcessActivity
-          label={zh ? "执行过程" : "Execution"}
-          status={running ? "running" : stopped ? "denied" : "complete"}
-          collapseOnComplete={!detail}
-          defaultOpen={detail || running}
-          items={processSegments.after}
-          renderItems={activityItems}
-          results={results}
-          running={running}
-          definitions={definitions}
+      {final?.content && finalView && (
+        <MessageView
+          message={finalView}
+          onQuote={onQuote}
+          bookmarks={bookmarks}
+          deletion={deletion}
+          after={turnAttachments}
         />
       )}
-      {final?.content &&
-        finalView &&
-        (proposedPlan ? (
-          <section
-            className="plan-document"
-            aria-label={zh ? "计划文档" : "Plan document"}
-          >
-            <header>
-              <Lightbulb size={16} aria-hidden="true" />
-              <span>{zh ? "计划" : "Plan"}</span>
-              <PlanActions
-                messageId={final.id}
-                content={proposedPlan}
-                onOpen={() =>
-                  panels.openPlan(
-                    final.id,
-                    planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"),
-                    proposedPlan,
-                  )
-                }
-              />
-            </header>
-            <div className="plan-document-preview">
-              <MessageView
-                message={finalView}
-                onQuote={onQuote}
-                bookmarks={bookmarks}
-                deletion={deletion}
-                after={turnAttachments}
-              />
-            </div>
-          </section>
-        ) : (
-          <MessageView
-            message={finalView}
-            onQuote={onQuote}
-            bookmarks={bookmarks}
-            deletion={deletion}
-            after={turnAttachments}
-          />
-        ))}
       {live?.content && liveFinalAnswer && liveFinalView && (
         <MessageView
           message={liveFinalView}

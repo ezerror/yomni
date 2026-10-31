@@ -186,7 +186,7 @@ describe("Codex external runtime", () => {
       sandbox: "danger-full-access",
     });
   });
-  it("uses a read-only sandbox for plan turns even when global access is full", async () => {
+  it("keeps goal turns on the configured approval policy", async () => {
     const rpc = new FixtureRpc();
     await collect(
       new CodexRuntime(
@@ -198,17 +198,17 @@ describe("Codex external runtime", () => {
           approvalMode: () => "full",
         },
         selection,
-        "plan",
+        "goal",
       ),
     );
     expect(rpc.calls[0]?.params).toMatchObject({
       approvalPolicy: "never",
-      sandbox: "read-only",
+      sandbox: "danger-full-access",
     });
     expect(
       rpc.calls.find((call) => call.method === "turn/start")?.params.input[0]
         .text,
-    ).toMatch(/Do not (?:make changes|change files)/);
+    ).toContain("Goal mode is active");
   });
   it("streams without nesting another agent loop, persists a resume binding and sends only new user input", async () => {
     const rpc = new FixtureRpc();

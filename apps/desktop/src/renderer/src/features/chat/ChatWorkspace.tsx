@@ -208,7 +208,9 @@ export function ChatWorkspace({
   useEffect(() => {
     setExecutionMode(
       conversation?.messages.filter((message) => message.role === "user").at(-1)
-        ?.executionMode ?? "default",
+        ?.executionMode === "goal"
+        ? "goal"
+        : "default",
     );
   }, [conversation?.id]);
   const panels = usePanels();

@@ -207,7 +207,6 @@ export class RunExecutionService {
               ),
             }
           : undefined,
-        context.messages,
       );
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
