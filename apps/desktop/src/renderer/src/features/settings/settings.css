@@ -133,23 +133,6 @@
     padding-inline: 0;
   }
 }
-.content-slot {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-}
-[hidden] {
-  display: none !important;
-}
-.app-error {
-  position: absolute;
-  top: 50px;
-  left: 20px;
-  right: 20px;
-  color: var(--danger);
-}
 .settings-workspace {
   min-width: 0;
   min-height: 0;

@@ -59,6 +59,9 @@
 * {
   box-sizing: border-box;
 }
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   min-width: 0;
@@ -184,6 +187,7 @@ select:focus-visible {
 }
 .workspace {
   display: grid;
+  position: relative;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr) auto;

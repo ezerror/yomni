@@ -12,6 +12,73 @@ const data = await mkdtemp(join(artifacts, "profile-"));
 const errors = [],
   stderr = [],
   requests = [];
+const layouts = [];
+async function verifyWorkspaceLayout(page, name) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const main = document
+          .querySelector(".mu-chat-app-main")
+          .getBoundingClientRect();
+        const home = document
+          .querySelector(".workbench-home")
+          .getBoundingClientRect();
+        return Math.abs(main.bottom - home.bottom);
+      }),
+    )
+    .toBeLessThanOrEqual(2);
+  const layout = await page.evaluate(() => {
+    const selectors = [
+      ".mu-chat-app-main",
+      ".content-slot",
+      ".workbench-home",
+      ".panel-workspace-layout",
+      ".panel-upper",
+      ".panel-primary",
+      ".panel-region-bottom",
+      ".panel-region-right",
+    ];
+    return {
+      viewport: { width: innerWidth, height: innerHeight },
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      regions: Object.fromEntries(
+        selectors.flatMap((selector) => {
+          const element = document.querySelector(selector);
+          const rect = element?.getBoundingClientRect();
+          return rect?.width && rect.height ? [[selector, rect.toJSON()]] : [];
+        }),
+      ),
+    };
+  });
+  const main = layout.regions[".mu-chat-app-main"];
+  for (const [selector, rect] of Object.entries(layout.regions)) {
+    assert(
+      rect.bottom <= main.bottom + 2,
+      `${name}: ${selector} exceeds workspace`,
+    );
+    assert(rect.top >= main.top - 2, `${name}: ${selector} exceeds workspace`);
+    if (![".panel-primary"].includes(selector))
+      assert(
+        Math.abs(rect.bottom - main.bottom) <= 2,
+        `${name}: ${selector} leaves unused height`,
+      );
+  }
+  assert(!layout.overflow, `${name}: horizontal overflow`);
+  layouts.push({ name, ...layout });
+}
+async function showRightPanel(page) {
+  const toggle = page
+    .getByRole("button", { name: "Toggle sidebar panel", exact: true })
+    .first();
+  if ((await toggle.getAttribute("aria-pressed")) !== "true")
+    await toggle.click();
+  await expect
+    .poll(
+      async () =>
+        (await page.locator(".panel-region-right").boundingBox())?.width ?? 0,
+    )
+    .toBeGreaterThan(300);
+}
 const server = createServer(async (request, response) => {
   if (request.method !== "POST")
     return void response
@@ -73,7 +140,33 @@ try {
       password: "startup-loading-123",
     }),
   );
-  const page = await workspacePage(app);
+  let page;
+  if (process.env.PAL_STARTUP_RENDERER_URL) {
+    await expect
+      .poll(
+        () =>
+          app
+            .windows()
+            .some(
+              (candidate) =>
+                !candidate.isClosed() &&
+                candidate
+                  .url()
+                  .startsWith(process.env.PAL_STARTUP_RENDERER_URL) &&
+                !candidate.url().includes("#"),
+            ),
+        { timeout: 60000 },
+      )
+      .toBe(true);
+    page = app
+      .windows()
+      .find(
+        (candidate) =>
+          !candidate.isClosed() &&
+          candidate.url().startsWith(process.env.PAL_STARTUP_RENDERER_URL) &&
+          !candidate.url().includes("#"),
+      );
+  } else page = await workspacePage(app);
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(page.locator(".workspace")).toBeVisible();
   await enableDefaultAgent(app, page);
@@ -86,6 +179,8 @@ try {
       ),
       name,
     );
+  // A cold workspace must fill its surface before any optional page supplies CSS.
+  await verifyWorkspaceLayout(page, "cold-start-before-settings");
   if (process.env.PAL_STARTUP_RENDERER_URL)
     for (const name of initial)
       assert(
@@ -98,6 +193,38 @@ try {
     path: join(artifacts, "initial-light.png"),
     animations: "disabled",
   });
+  await page.setViewportSize({ width: 2560, height: 1700 });
+  await page
+    .getByRole("button", { name: "Toggle sidebar panel", exact: true })
+    .click();
+  await expect(page.locator(".panel-region-right")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".panel-region-bottom")).toBeVisible();
+  await expect(page.locator(".panel-region-bottom .xterm")).toBeVisible({
+    timeout: 15000,
+  });
+  // Opening the first terminal can create a conversation and switch dock scope.
+  await showRightPanel(page);
+  await page.waitForTimeout(600);
+  await verifyWorkspaceLayout(page, "large-window-panels-before-settings");
+  await page.screenshot({
+    path: join(artifacts, "panels-large-light.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 760, height: 800 });
+  await verifyWorkspaceLayout(page, "narrow-window-panels-before-settings");
+  await page.screenshot({
+    path: join(artifacts, "panels-narrow-light.png"),
+    animations: "disabled",
+  });
+  await page
+    .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+    .first()
+    .click();
+  await page.setViewportSize({ width: 1400, height: 900 });
   // These entry points remain usable the first time their code is requested.
   await page.evaluate(() =>
     window.dispatchEvent(new Event("pal.open-settings")),
@@ -241,6 +368,46 @@ try {
   await expect(
     page.getByText("Message rendering works.", { exact: true }),
   ).toBeVisible();
+  await verifyWorkspaceLayout(page, "history-dark");
+  // Normal messages must have their own geometry without loading a stage UI.
+  await expect
+    .poll(() =>
+      page.locator(".standard-conversation").evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const viewport = element.closest(".mu-message-scroller-viewport");
+        const bounds = viewport.getBoundingClientRect();
+        return Math.abs(
+          (rect.left + rect.right) / 2 -
+            (bounds.left + viewport.clientLeft + viewport.clientWidth / 2),
+        );
+      }),
+    )
+    .toBeLessThanOrEqual(2);
+  await expect(page.locator(".standard-conversation")).toHaveCSS(
+    "display",
+    "flex",
+  );
+  await page.setViewportSize({ width: 2560, height: 1700 });
+  await page
+    .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".panel-region-bottom")).toBeVisible();
+  await expect(page.locator(".panel-region-bottom .xterm")).toBeVisible({
+    timeout: 15000,
+  });
+  await showRightPanel(page);
+  await page.waitForTimeout(600);
+  await verifyWorkspaceLayout(page, "large-window-history-panels-dark");
+  await page.screenshot({
+    path: join(artifacts, "panels-large-dark.png"),
+    animations: "disabled",
+  });
+  await page
+    .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+    .first()
+    .click();
+  await page.setViewportSize({ width: 1400, height: 900 });
   await page.screenshot({
     path: join(artifacts, "message-dark.png"),
     animations: "disabled",
@@ -251,6 +418,7 @@ try {
   await expect(
     page.getByRole("heading", { name: "Deferred ready", exact: true }),
   ).toBeVisible();
+  await verifyWorkspaceLayout(page, "history-narrow-zh");
   await page.screenshot({
     path: join(artifacts, "message-narrow-zh.png"),
     animations: "disabled",
@@ -271,7 +439,7 @@ try {
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(
-      { initial, saved, requests: requests.length, errors, stderr },
+      { initial, saved, layouts, requests: requests.length, errors, stderr },
       null,
       2,
     ),
