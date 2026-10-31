@@ -81,6 +81,7 @@ it("supplies current available plugin tool versions to context providers", async
   );
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "fixture.owner",
       name: "fixture",
@@ -117,6 +118,7 @@ it("supplies current available plugin tool versions to context providers", async
   });
   runtime.add({
     manifest: {
+      declarations: {},
       apiVersion: 1,
       id: "fixture.observer",
       name: "observer",

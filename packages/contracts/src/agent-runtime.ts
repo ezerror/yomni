@@ -142,6 +142,8 @@ export type RecoveryKind = "transport" | "context" | "continuation";
 
 /** Host retains permission enforcement, approval and result ownership. */
 export interface AgentToolExecutor {
+  /** Complete currently permitted catalog, for guidance and execution metadata, not prompt serialization. */
+  catalog?(context?: ToolContext): readonly ToolDefinition[];
   definitions(context?: ToolContext): readonly ToolDefinition[];
   observeToolInput?(
     call: { id: string; name: string; delta: string; reset?: boolean },

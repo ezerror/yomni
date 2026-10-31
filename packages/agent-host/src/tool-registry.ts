@@ -13,6 +13,8 @@ export interface RegisteredTool {
 }
 
 export class ToolRegistry {
+  loadingMode: (id: string, context?: ToolContext) => "resident" | "on-demand" =
+    () => "on-demand";
   private readonly contexts = new AsyncLocalStorage<ToolContext>();
   private readonly filters: ((
     tool: RegisteredTool,
@@ -71,7 +73,7 @@ export class ToolRegistry {
     )
       throw new Error("Input workspace effects require a declared evaluator");
     const id = tool.definition.id;
-    if (id === "tool_result_read")
+    if (["tool_result_read", "pal_tool_search", "pal_tool_call"].includes(id))
       throw new Error("Tool ID is reserved by the kernel");
     if (!/^[a-zA-Z0-9_]{1,64}$/.test(id))
       throw new Error(

@@ -393,7 +393,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.disableGlobalAction": "Disable globally",
   "plugins.project": "Current project",
   "plugins.conversation": "Current conversation",
-  "plugins.toolPreferences": "Tool availability",
+  "plugins.toolPreferences": "Tool loading",
   "plugins.defaultValue": "Default",
   "plugins.import": "Import local plugin",
   "plugins.uninstall": "Uninstall plugin",

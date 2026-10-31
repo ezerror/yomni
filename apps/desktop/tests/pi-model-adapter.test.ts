@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ToolCatalogExecutor } from "@anypal/agent-host";
 import type { AssistantMessage, Model } from "@earendil-works/pi-ai";
 import { streamSimple as anthropicStreamSimple } from "@earendil-works/pi-ai/api/anthropic-messages";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
@@ -65,7 +66,7 @@ const drain = async (adapter: ModelAdapter, input = request()) => {
 };
 
 describe("shared pi-ai bridge", () => {
-  it("keeps 198 enabled tools callable within the 128-tool wire limit and replays their results", async () => {
+  it("keeps 198 on-demand tools behind a small catalog and replays original results", async () => {
     const tools = Array.from({ length: 198 }, (_, index) => ({
       id: `tool_${index}`,
       title: `Tool ${index}`,
@@ -96,14 +97,20 @@ describe("shared pi-ai bridge", () => {
       if (bodies.length > 1) return new Response(chatDone);
       const router = body.tools.at(-1).function.name;
       return new Response(
-        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "call_197", function: { name: router, arguments: JSON.stringify({ call: { tool: "tool_197", input: { value: 197 } } }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "call_197", function: { name: router, arguments: JSON.stringify({ tool: "tool_197", input: { value: 197 } }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
       );
     });
     const adapter = createApiModelAdapter(apiOptions);
-    const events = await drain(adapter, { ...request(), tools });
-    expect(bodies[0].tools).toHaveLength(128);
-    const catalog = JSON.stringify(bodies[0].tools);
-    for (const tool of tools) expect(catalog).toContain(`"${tool.id}"`);
+    const executor = new ToolCatalogExecutor({
+      definitions: () => tools,
+      title: (name) => name,
+      execute: async () => "done",
+      completedCall: () => undefined,
+    });
+    const activeTools = executor.definitions();
+    const events = await drain(adapter, { ...request(), tools: activeTools });
+    expect(bodies[0].tools).toHaveLength(2);
+    expect(JSON.stringify(bodies[0].tools)).not.toContain("Run operation 197");
     const call = events.find((event) => event.type === "tool-call");
     expect(call).toEqual({
       type: "tool-call",
@@ -123,7 +130,7 @@ describe("shared pi-ai bridge", () => {
     expect(blocks?.type).toBe("model-blocks");
     await drain(adapter, {
       ...request(),
-      tools,
+      tools: activeTools,
       messages: [
         {
           id: "a",
@@ -151,7 +158,8 @@ describe("shared pi-ai bridge", () => {
     ).tool_calls[0];
     expect(replay.function.name).toBe(bodies[1].tools.at(-1).function.name);
     expect(JSON.parse(replay.function.arguments)).toEqual({
-      call: { tool: "tool_197", input: { value: 197 } },
+      tool: "tool_197",
+      input: { value: 197 },
     });
     expect(
       bodies[1].messages.find((message: any) => message.role === "tool")

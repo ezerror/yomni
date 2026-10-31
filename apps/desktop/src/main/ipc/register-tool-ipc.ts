@@ -23,6 +23,17 @@ export function registerToolIpc(
   ipcMain.handle("tools:settings", (_event, scope: unknown) =>
     settings.settings(scopeSchema.optional().parse(scope)),
   );
+  ipcMain.handle("tools:set-loading-mode", (_event, input: unknown) => {
+    const value = z
+      .object({
+        ids: z.array(z.string().min(1).max(200)).max(200),
+        mode: z.enum(["off", "resident", "on-demand"]).nullable(),
+        scope: scopeSchema.optional(),
+      })
+      .strict()
+      .parse(input);
+    return settings.setLoadingMode(value.ids, value.mode, value.scope);
+  });
   ipcMain.handle("tools:set-enabled", (_event, input: unknown) => {
     const value = z
       .object({

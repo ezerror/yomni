@@ -6,7 +6,11 @@ import type {
   RunId,
   StartRunInput,
 } from "@anypal/contracts";
-import type { ToolExecutor } from "@anypal/agent-host";
+import {
+  ToolCatalogExecutor,
+  TOOL_SEARCH_NAME,
+  type ToolExecutor,
+} from "@anypal/agent-host";
 import { resolveModelBudget } from "@anypal/model-catalog";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import {
@@ -42,6 +46,7 @@ export class RunAgentResolver {
     context: import("@anypal/contracts").ToolContext,
     input?: unknown,
   ): boolean {
+    if (name === TOOL_SEARCH_NAME) return false;
     const tool = this.executor
       ?.definitions(context)
       .find((item) => item.id === name.replace(/-/g, "_"));
@@ -60,6 +65,7 @@ export class RunAgentResolver {
     context: import("@anypal/contracts").ToolContext,
     input?: unknown,
   ): boolean {
+    if (name === TOOL_SEARCH_NAME) return true;
     name = name.replace(/-/g, "_");
     const tool = this.executor
       ?.definitions(context)
@@ -199,7 +205,7 @@ export class RunAgentResolver {
       context: resolveModelBudget(profile, input.selection.model),
       model: this.attachments ? withUserImages(model, this.attachments) : model,
       diagnostics: (event) => console.info("[AgentLoop]", { runId, ...event }),
-      ...(executor ? { executor } : {}),
+      ...(executor ? { executor: new ToolCatalogExecutor(executor) } : {}),
       ...(delegate ? { limits: delegate.execution.limits } : {}),
     });
   }

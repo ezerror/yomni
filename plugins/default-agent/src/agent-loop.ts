@@ -102,7 +102,9 @@ export class AgentLoop implements AgentRuntime {
       const promptSections = this.#collectPromptSections
         ? await this.#collectPromptSections({
             availableToolIds: (
-              this.#executor?.definitions(request) ?? request.tools
+              this.#executor?.catalog?.(request) ??
+              this.#executor?.definitions(request) ??
+              request.tools
             ).map((tool) => tool.id),
             sessionId: request.sessionId,
             runId: request.runId,
@@ -115,6 +117,7 @@ export class AgentLoop implements AgentRuntime {
         : [];
       // Host preparation refreshes CLI-installed skills before taking the tool snapshot.
       const tools = this.#executor?.definitions(request) ?? request.tools;
+      const toolCatalog = this.#executor?.catalog?.(request) ?? tools;
       const policyBlocks: PromptDocumentBlock[] = [
         {
           owner: "pal.default-agent",
@@ -428,7 +431,7 @@ export class AgentLoop implements AgentRuntime {
         { ...request, messages: prepared.messages, tools },
         turn[0]!,
       );
-      for (const batch of toolBatches(calls, tools)) {
+      for (const batch of toolBatches(calls, toolCatalog)) {
         await pauseBoundary();
         for (const call of batch) yield { type: "tool-started", call };
         const results: ChatMessage[] = [];
@@ -474,7 +477,7 @@ export class AgentLoop implements AgentRuntime {
             toolId: call.name,
             outcome: "completed",
           });
-          const toolCategory = tools.find(
+          const toolCategory = toolCatalog.find(
             (tool) => tool.id === call.name,
           )?.contextCategory;
           const message: ChatMessage = {

@@ -5,8 +5,9 @@ import {
   localizeMetadata,
   type ConfigurationScope,
   type ToolSettingsSnapshot,
+  type ToolLoadingMode,
 } from "@anypal/contracts";
-import { Button, ManageItem } from "@anypal/ui";
+import { Button, ManageItem, ToolLoadingSelect } from "@anypal/ui";
 
 export function ToolOverrides({
   owner,
@@ -48,6 +49,7 @@ export function ToolOverrides({
   const tools =
     snapshot?.tools.filter(
       (tool) =>
+        !tool.managed &&
         tool.owner === owner &&
         (!toolIds || toolIds.includes(tool.definition.id)),
     ) ?? [];
@@ -59,12 +61,12 @@ export function ToolOverrides({
         ))}
       </div>
     ) : null;
-  const change = async (id: string, enabled: boolean | null) => {
+  const change = async (id: string, mode: ToolLoadingMode | null) => {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await window.pal.tools.setEnabled([id], enabled, false, scope);
+      await window.pal.tools.setLoadingMode([id], mode, scope);
       setSnapshot(await window.pal.tools.settings(scope));
     } catch (cause) {
       setError(String(cause));
@@ -90,15 +92,21 @@ export function ToolOverrides({
                   ? "plugins.global"
                   : "plugins.defaultValue",
             )}
-            enabled={tool.enabled}
             disabled={disabled || busy}
-            onEnabledChange={() =>
-              void change(tool.definition.id, !tool.enabled)
+            actions={
+              <ToolLoadingSelect
+                label={localizeMetadata(tool.definition, i18n.language).title}
+                value={tool.loadingMode ?? (tool.enabled ? "on-demand" : "off")}
+                disabled={disabled || busy}
+                residentCount={snapshot?.residentCount}
+                residentLimit={snapshot?.residentLimit}
+                onChange={(mode) => void change(tool.definition.id, mode)}
+              />
             }
           />
           {scope.projectId !== null &&
-            tool.override !== null &&
-            tool.override !== undefined && (
+            tool.loadingOverride !== null &&
+            tool.loadingOverride !== undefined && (
               <Button
                 variant="quiet"
                 disabled={busy}
@@ -111,9 +119,13 @@ export function ToolOverrides({
       ))}
       {error && (
         <p role="alert">
-          {i18n.language.startsWith("zh")
-            ? "工具设置更新失败，请重试。"
-            : "Unable to update tool settings. Please retry."}
+          {error.includes("TOOL_RESIDENT_LIMIT")
+            ? i18n.language.startsWith("zh")
+              ? `最多常驻 ${snapshot?.residentLimit ?? 32} 项工具，请先将其他工具设为按需。`
+              : `At most ${snapshot?.residentLimit ?? 32} resident tools. Set another tool to On demand first.`
+            : i18n.language.startsWith("zh")
+              ? "工具设置更新失败，请重试。"
+              : "Unable to update tool settings. Please retry."}
         </p>
       )}
     </section>

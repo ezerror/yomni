@@ -409,3 +409,4 @@
 /* Focus never adds an outline or a control halo. */
 :focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){outline:none!important}
 :focus:not(dialog):not([role="dialog"]):not(#pal-focus-reset#pal-focus-reset#pal-focus-reset),:is(.mu-choice-trigger,.search-box):focus-within:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){box-shadow:none!important}
+.mu-scope .mu-select-trigger.mu-tool-loading-select:focus,.mu-scope .mu-select-trigger.mu-tool-loading-select:focus-visible,.mu-scope .mu-select-trigger.mu-tool-loading-select[data-state="open"]{outline:none;box-shadow:none;border-color:var(--mu-line)}

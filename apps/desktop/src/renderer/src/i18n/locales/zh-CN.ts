@@ -363,7 +363,7 @@ export const zhCN = {
   "plugins.disableGlobalAction": "全局停用",
   "plugins.project": "当前项目",
   "plugins.conversation": "当前会话",
-  "plugins.toolPreferences": "工具开关",
+  "plugins.toolPreferences": "工具加载",
   "plugins.defaultValue": "默认值",
   "plugins.import": "导入本地插件",
   "plugins.uninstall": "卸载插件",

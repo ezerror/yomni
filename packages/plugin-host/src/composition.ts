@@ -76,7 +76,13 @@ const documentSchema = z
               .record(
                 z.string().min(1).max(200),
                 z
-                  .object({ enabled: z.boolean().nullable().optional() })
+                  .object({
+                    enabled: z.boolean().nullable().optional(),
+                    loadingMode: z
+                      .enum(["off", "resident", "on-demand"])
+                      .nullable()
+                      .optional(),
+                  })
                   .strict(),
               )
               .optional(),
@@ -95,10 +101,13 @@ const documentSchema = z
                 // must not invalidate the entire shared configuration layer.
                 z
                   .unknown()
-                  .transform((value): Record<string, unknown> =>
-                    value && typeof value === "object" && !Array.isArray(value)
-                      ? (value as Record<string, unknown>)
-                      : { invalidEntry: value },
+                  .transform(
+                    (value): Record<string, unknown> =>
+                      value &&
+                      typeof value === "object" &&
+                      !Array.isArray(value)
+                        ? (value as Record<string, unknown>)
+                        : { invalidEntry: value },
                   ),
               )
               .optional(),

@@ -95,17 +95,17 @@
       "id": "pal.default-agent",
       "version": "0.1.2",
       "directory": "default-agent",
-      "package": "pal.default-agent-0.1.2-win32-x64-136-d963a279e4ea.pal.tgz",
+      "package": "pal.default-agent-0.1.2-win32-x64-136-2ac4553ee862.pal.tgz",
       "packageName": "@anypal/plugin-default-agent",
-      "sha256": "e20383aa781b751007862497a9e8858515c87e0565af0efdd70aeabd77745b69",
-      "generation": "d963a279e4ea6a283dd4f0f8d2113ceb7b97f3a74a2576d6471a3ebce5ec3f39",
+      "sha256": "f5abfa0fb07f9757af7c6cea466400ecfb117876302a1d07d22073597b44f1ca",
+      "generation": "2ac4553ee86258cb29d3aa08412efec896fe83aa36ed33de3659a2975494c5cc",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/default-agent",
-        "commit": "296e4f0d26cc9d1d6c16a82fd69bb523553340e9",
+        "commit": "7dc38b2646b46f777b6c14229b9233932adfa928",
         "dirty": true
       }
     },

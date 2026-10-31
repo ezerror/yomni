@@ -6,8 +6,14 @@ import type {
   PluginConfigUpdate,
   PluginConfigValues,
   PluginManifest,
+  ToolLoadingMode,
 } from "@anypal/contracts";
-import { validateConfig, type CompositionLayer } from "@anypal/plugin-host";
+import {
+  validateConfig,
+  parseCompositionDocument,
+  type CompositionLayer,
+} from "@anypal/plugin-host";
+import { resolveToolLoading } from "../tools/tool-loading";
 import { HostError } from "../infrastructure/host-error";
 import {
   editCompositionLayer,
@@ -281,6 +287,14 @@ export class PluginConfigStore {
     sessionId?: string,
     fallback = true,
   ) {
+    if (section === "tools") {
+      const value = this.toolLoading(id, projectId, sessionId);
+      return {
+        enabled: value.mode !== "off",
+        source: value.source,
+        override: value.override === null ? null : value.override !== "off",
+      };
+    }
     let enabled = fallback;
     let source: "default" | "global" | "project" | "overlay" = "default";
     let override: boolean | null = null;
@@ -304,6 +318,13 @@ export class PluginConfigStore {
     projectId: string | null,
     sessionId?: string,
   ) {
+    if (section === "tools")
+      return this.setToolLoadingModes(
+        [id],
+        enabled === null ? null : enabled ? "on-demand" : "off",
+        projectId,
+        sessionId,
+      );
     await setScopedEnabled(
       await this.target(projectId, sessionId),
       this.profile,
@@ -311,6 +332,65 @@ export class PluginConfigStore {
       id,
       enabled,
     );
+    await this.refresh(projectId, sessionId);
+    await this.options.scopeCommitted?.(projectId, sessionId);
+  }
+  toolLoading(id: string, projectId: string | null, sessionId?: string) {
+    return resolveToolLoading(
+      this.layers(projectId, sessionId),
+      this.profile,
+      id,
+    );
+  }
+  async setToolLoadingModes(
+    ids: readonly string[],
+    mode: ToolLoadingMode | null,
+    projectId: string | null,
+    sessionId?: string,
+    validate?: (
+      layers: readonly CompositionLayer[],
+      previous: readonly CompositionLayer[],
+    ) => void,
+  ) {
+    const path = await this.target(projectId, sessionId);
+    await editCompositionLayer(path, async (document) => {
+      await this.refresh(projectId, sessionId);
+      for (const id of ids) {
+        const keys = ["profiles", this.profile, "tools", id];
+        if (document.hasIn([...keys, "enabled"]))
+          document.deleteIn([...keys, "enabled"]);
+        if (mode === null) {
+          if (document.hasIn([...keys, "loadingMode"]))
+            document.deleteIn([...keys, "loadingMode"]);
+        } else document.setIn([...keys, "loadingMode"], mode);
+      }
+      const candidate = parseCompositionDocument(document.toJS());
+      const scopes = [...this.scopes(), { projectId, sessionId }];
+      for (const scope of scopes) {
+        const layers = this.layers(scope.projectId, scope.sessionId);
+        if (
+          projectId !== null &&
+          configurationScopeKey(scope.projectId, scope.sessionId) !==
+            configurationScopeKey(projectId, sessionId)
+        )
+          continue;
+        const level = projectId === null ? "global" : "project";
+        const next = layers.map((layer) => {
+          if (layer.path !== path) return layer;
+          const { error: _error, ...valid } = layer;
+          return { ...valid, document: candidate };
+        });
+        if (!next.some((layer) => layer.path === path))
+          next.splice(
+            next.findIndex((layer) => layer.level === "overlay") < 0
+              ? next.length
+              : next.findIndex((layer) => layer.level === "overlay"),
+            0,
+            { level, path, document: candidate },
+          );
+        validate?.(next, layers);
+      }
+    });
     await this.refresh(projectId, sessionId);
     await this.options.scopeCommitted?.(projectId, sessionId);
   }

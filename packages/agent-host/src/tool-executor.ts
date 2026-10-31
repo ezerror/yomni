@@ -68,13 +68,18 @@ export class ToolExecutor implements AgentToolExecutor {
     return item && Date.now() - item.at < 30 * 60_000 ? item : undefined;
   }
   private readonly active = new Map<string, ToolCall>();
-  private readonly inputPreviews = new Map<string, { call: ToolCall; at: number }>();
+  private readonly inputPreviews = new Map<
+    string,
+    { call: ToolCall; at: number }
+  >();
   activeCall(sessionId: string, callId: string): ToolCall | undefined {
     return this.active.get(JSON.stringify([sessionId, callId]));
   }
   previewCall(sessionId: string, callId: string): ToolCall | undefined {
     const entry = this.inputPreviews.get(JSON.stringify([sessionId, callId]));
-    return entry && Date.now() - entry.at < 10 * 60_000 ? entry.call : undefined;
+    return entry && Date.now() - entry.at < 10 * 60_000
+      ? entry.call
+      : undefined;
   }
   ownsActiveCall(owner: string, context: ToolContext): boolean {
     const call =
@@ -157,11 +162,15 @@ export class ToolExecutor implements AgentToolExecutor {
       : this.definitionsInContext();
   }
   private definitionsInContext(context?: ToolContext) {
-    const definitions = this.available(context).map((item) =>
-      context && item.contribution.definitionForContext
+    const definitions = this.available(context).map((item) => ({
+      ...(context && item.contribution.definitionForContext
         ? item.contribution.definitionForContext(context)
-        : item.contribution.definition,
-    );
+        : item.contribution.definition),
+      loadingMode: this.registry.loadingMode(
+        item.contribution.definition.id,
+        context,
+      ),
+    }));
     return context && this.results.has(context)
       ? [...definitions, resultReadDefinition]
       : definitions;

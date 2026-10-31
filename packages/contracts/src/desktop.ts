@@ -390,6 +390,11 @@ export interface DesktopApi {
     remove(id: string): Promise<HostResult<void>>;
   };
   readonly tools: {
+    setLoadingMode(
+      ids: readonly string[],
+      mode: import("./tool-settings").ToolLoadingMode | null,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<void>;
     settings(
       scope?: import("./plugin-config").ConfigurationScope,
     ): Promise<import("./tool-settings").ToolSettingsSnapshot>;

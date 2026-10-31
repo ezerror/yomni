@@ -637,6 +637,12 @@ const api: DesktopApi = {
     remove: (id) => ipcRenderer.invoke("projects:remove", id),
   },
   tools: {
+    setLoadingMode: (ids, mode, scope) =>
+      ipcRenderer.invoke("tools:set-loading-mode", {
+        ids,
+        mode,
+        ...(scope ? { scope } : {}),
+      }),
     settings: (scope) => ipcRenderer.invoke("tools:settings", scope),
     setEnabled: (ids, enabled, owner, scope) =>
       ipcRenderer.invoke("tools:set-enabled", {

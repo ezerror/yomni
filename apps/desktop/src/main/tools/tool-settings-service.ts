@@ -1,15 +1,31 @@
 import type {
   ToolSettingsSnapshot,
   ConfigurationScope,
+  ToolLoadingMode,
 } from "@anypal/contracts";
+import { MAX_RESIDENT_TOOLS } from "@anypal/contracts";
+import { resolveToolLoading } from "./tool-loading";
+import { HostError } from "../infrastructure/host-error";
 import type { PluginConfigStore } from "../plugins/plugin-config-store";
-import type { ToolRegistry } from "@anypal/agent-host";
+import {
+  toolSearchDefinition,
+  toolCallDefinition,
+  type ToolRegistry,
+} from "@anypal/agent-host";
 /** Host-owned scope and user preferences; provider implementations never own global settings. */
 export class ToolSettingsService {
   constructor(
     private readonly registry: ToolRegistry,
     private readonly configuration: PluginConfigStore,
   ) {
+    registry.loadingMode = (id, context) =>
+      configuration.toolLoading(
+        id,
+        context?.projectId ?? null,
+        context?.sessionId,
+      ).mode === "resident"
+        ? "resident"
+        : "on-demand";
     this.registry.addAvailabilityFilter(
       (tool, context) =>
         configuration.setting(
@@ -42,9 +58,16 @@ export class ToolSettingsService {
           scope.projectId,
           scope.sessionId,
         );
+        const loading = this.configuration.toolLoading(
+          contribution.definition.id,
+          scope.projectId,
+          scope.sessionId,
+        );
         return {
           owner: ownerPluginId,
           definition: contribution.definition,
+          loadingMode: loading.mode,
+          loadingOverride: loading.override,
           enabled:
             setting.enabled &&
             this.configuration.setting(
@@ -58,7 +81,18 @@ export class ToolSettingsService {
         };
       });
     return {
-      tools,
+      tools: [
+        ...tools,
+        ...[toolSearchDefinition, toolCallDefinition].map((definition) => ({
+          owner: "pal.host",
+          enabled: true,
+          managed: true,
+          definition,
+        })),
+      ],
+      residentCount: tools.filter((tool) => tool.loadingMode === "resident")
+        .length,
+      residentLimit: MAX_RESIDENT_TOOLS,
       disabledTools: tools
         .filter((tool) => !tool.enabled)
         .map((tool) => tool.definition.id),
@@ -79,6 +113,12 @@ export class ToolSettingsService {
     owner: boolean,
     scope: ConfigurationScope = { projectId: null },
   ): Promise<void> {
+    if (!owner)
+      return this.setLoadingMode(
+        ids,
+        enabled === null ? null : enabled ? "on-demand" : "off",
+        scope,
+      );
     return (async () => {
       for (const id of ids)
         await this.configuration.setEnabled(
@@ -89,5 +129,38 @@ export class ToolSettingsService {
           scope.sessionId,
         );
     })();
+  }
+  setLoadingMode(
+    ids: readonly string[],
+    mode: ToolLoadingMode | null,
+    scope: ConfigurationScope = { projectId: null },
+  ): Promise<void> {
+    return this.configuration.setToolLoadingModes(
+      ids,
+      mode,
+      scope.projectId,
+      scope.sessionId,
+      (layers, previous) => {
+        const countResidents = (items: typeof layers) =>
+          this.registry
+            .entries()
+            .filter(
+              ({ contribution }) =>
+                resolveToolLoading(
+                  items,
+                  this.configuration.profile,
+                  contribution.definition.id,
+                ).mode === "resident",
+            ).length;
+        const count = countResidents(layers);
+        if (count > MAX_RESIDENT_TOOLS && count > countResidents(previous))
+          throw new HostError(
+            "INVALID_STATE",
+            "tool-settings",
+            `TOOL_RESIDENT_LIMIT: At most ${MAX_RESIDENT_TOOLS} resident tools. Set other tools to On demand first.`,
+            false,
+          );
+      },
+    );
   }
 }

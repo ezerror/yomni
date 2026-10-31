@@ -212,6 +212,11 @@ export interface ToolPresentation {
   }[];
 }
 export interface ToolDefinition {
+  /** Resolved host preference, not a permission grant. Omitted declarations default to on-demand. */
+  readonly loadingMode?: Exclude<
+    import("./tool-settings").ToolLoadingMode,
+    "off"
+  >;
   /** Optional source attribution for request context statistics. */
   readonly contextCategory?: "tools" | "agents" | "mcp" | "skills";
   /** Optional change-snapshot policy only; never grants permissions or skips approval. */

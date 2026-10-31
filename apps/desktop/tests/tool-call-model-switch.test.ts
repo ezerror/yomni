@@ -49,13 +49,17 @@ it("continues calling tools across account/API switches after closing and reopen
       const body = JSON.parse(bytes.toString());
       const protocol = request.url!.startsWith("/account") ? "account" : "api";
       calls.push({ protocol, body });
-      expect(body.tools).toHaveLength(128);
+      expect(body.tools).toHaveLength(2);
+      expect(JSON.stringify(body.tools)).not.toContain("Lookup fixture data");
       const router = body.tools.find(
-        (tool: any) =>
-          (tool.function?.name ?? tool.name) === "pal_tool_dispatch",
+        (tool: any) => (tool.function?.name ?? tool.name) === "pal_tool_call",
       );
       expect(router).toBeDefined();
-      const routedInput = { call: { tool: "lookup", input: { turn } } };
+      const searching = round === 0;
+      const callName = searching ? "pal_tool_search" : "pal_tool_call";
+      const routedInput = searching
+        ? { query: "lookup" }
+        : { tool: "lookup", input: { turn } };
       if (protocol === "api") {
         const requests = body.messages.flatMap(
           (message: any) => message.tool_calls ?? [],
@@ -102,17 +106,17 @@ it("continues calling tools across account/API switches after closing and reopen
         }
       }
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      const wantsTool = round++ === 0;
+      const wantsTool = round++ < 2;
       if (protocol === "api") {
         const delta = wantsTool
           ? {
               tool_calls: [
                 {
                   index: 0,
-                  id: `call_api_${turn}`,
+                  id: searching ? `search_api_${turn}` : `call_api_${turn}`,
                   type: "function",
                   function: {
-                    name: "pal_tool_dispatch",
+                    name: callName,
                     arguments: JSON.stringify(routedInput),
                   },
                 },
@@ -126,9 +130,13 @@ it("continues calling tools across account/API switches after closing and reopen
         const item = wantsTool
           ? {
               type: "function_call",
-              id: `fc_${String(turn).repeat(50)}`,
-              call_id: `call_${String(turn).repeat(32)}`,
-              name: "pal_tool_dispatch",
+              id: searching
+                ? `fc_search_${turn}`
+                : `fc_${String(turn).repeat(50)}`,
+              call_id: searching
+                ? `search_${turn}`
+                : `call_${String(turn).repeat(32)}`,
+              name: callName,
               arguments: JSON.stringify(routedInput),
             }
           : {
@@ -331,7 +339,7 @@ it("continues calling tools across account/API switches after closing and reopen
         .toBe(true);
       expect(events.filter((event) => event.type === "run.failed")).toEqual([]);
       expect(errors).toEqual([]);
-      expect(calls.length - before).toBe(2);
+      expect(calls.length - before).toBe(3);
       expect(
         calls.slice(before).every((call) => call.protocol === protocol),
       ).toBe(true);
@@ -341,10 +349,11 @@ it("continues calling tools across account/API switches after closing and reopen
       expect(reopened?.run?.status).toBe("completed");
       expect(
         reopened?.messages.filter((message) => message.role === "tool"),
-      ).toHaveLength(turn);
+      ).toHaveLength(turn * 2);
       expect(
-        reopened?.messages.find((message) => message.toolCalls?.length)
-          ?.toolCalls?.[0]?.id,
+        reopened?.messages
+          .flatMap((message) => message.toolCalls ?? [])
+          .find((call) => call.name === "lookup")?.id,
       ).toBe(`call_${"1".repeat(32)}|fc_${"1".repeat(50)}`);
       const file = await readFile(
         join(root, "conversations", `${sessionId}.json`),
