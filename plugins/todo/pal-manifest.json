@@ -1,6 +1,8 @@
 {
   "title": "TODO",
   "activationScope": "scoped",
+  "permissions": ["pal.runs.observe"],
+  "contributions": ["sessionDeleted"],
   "author": "PAL",
   "category": "tasks",
   "icon": "tasks",

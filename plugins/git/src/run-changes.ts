@@ -4,7 +4,15 @@ import {
   readlink,
   readFile as workspaceReadFile,
 } from "./adapters/host";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
 import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
@@ -183,11 +191,55 @@ function changed(
   };
 }
 
-/** Workspace snapshots are the baseline. Git optionally accelerates discovery
- * and clean-file reads; it is never required or initialized by this plugin. */
+/** Turn reviews collect changes published by file writers. Separate Git queries
+ * provide current and committed diffs without initializing a repository. */
 export class WorkspaceChangeReview {
   constructor(private readonly storage: string) {}
   private readonly active = new Map<string, ChangeReview>();
+  private readonly deleted = new Set<string>();
+  private readonly writes = new Map<string, Promise<void>>();
+  async deleteSession(sessionId: string, signal: AbortSignal): Promise<void> {
+    this.deleted.add(sessionId);
+    this.active.delete(sessionId);
+    await this.writes.get(sessionId)?.catch(() => {});
+    signal.throwIfAborted();
+    const directory = dirname(this.path(sessionId, ""));
+    let entries: string[];
+    try {
+      entries = await readdir(directory);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+    for (const name of entries) {
+      signal.throwIfAborted();
+      await rm(join(directory, name), { force: true });
+    }
+    await rmdir(directory);
+  }
+  private async save(review: ChangeReview): Promise<void> {
+    const { sessionId, runId } = review;
+    const writing = (this.writes.get(sessionId) ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (this.deleted.has(sessionId)) return;
+        const target = this.path(sessionId, runId);
+        await mkdir(dirname(target), { recursive: true });
+        const temporary = `${target}.${randomUUID()}.tmp`;
+        await writeFile(temporary, JSON.stringify(review));
+        await rename(temporary, target);
+        await writeFile(
+          join(dirname(target), "latest.json"),
+          JSON.stringify({ runId }),
+        );
+      });
+    this.writes.set(sessionId, writing);
+    try {
+      await writing;
+    } finally {
+      if (this.writes.get(sessionId) === writing) this.writes.delete(sessionId);
+    }
+  }
   activeReview(sessionId: string): ChangeReview | undefined {
     return this.active.get(sessionId);
   }
@@ -204,6 +256,8 @@ export class WorkspaceChangeReview {
     service: ServiceHandle,
     changedUi: () => void,
   ) {
+    if (this.deleted.has(context.sessionId))
+      throw new Error("This conversation was deleted.");
     const review: ChangeReview = {
       projectId: context.projectId,
       sessionId: context.sessionId,
@@ -389,17 +443,11 @@ export class WorkspaceChangeReview {
         if (this.active.get(context.sessionId) === review)
           this.active.delete(context.sessionId);
         changedUi();
-        if (!review.files.length) return undefined;
+        if (!review.files.length || this.deleted.has(context.sessionId))
+          return undefined;
         if (incomplete) review.incomplete = true;
-        const target = this.path(context.sessionId, context.runId);
-        await mkdir(dirname(target), { recursive: true });
-        const temporary = `${target}.${randomUUID()}.tmp`;
-        await writeFile(temporary, JSON.stringify(review));
-        await rename(temporary, target);
-        await writeFile(
-          join(dirname(target), "latest.json"),
-          JSON.stringify({ runId: context.runId }),
-        );
+        await this.save(review);
+        if (this.deleted.has(context.sessionId)) return undefined;
         return this.summary(review);
       },
       dispose: () => {

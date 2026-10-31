@@ -159,8 +159,10 @@ export class AgentContributions implements PluginRuntimeExtension {
   }
   sessionCleanupOwners(): string[] {
     return [...this.entries]
-      .filter(([, entry]) =>
-        entry.source.manifest.permissions.includes("pal.runs.observe"),
+      .filter(
+        ([, entry]) =>
+          entry.source.manifest.permissions.includes("pal.runs.observe") &&
+          entry.source.manifest.contributions?.includes("sessionDeleted"),
       )
       .map(([id]) => id);
   }

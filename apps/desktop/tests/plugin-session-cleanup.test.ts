@@ -5,6 +5,72 @@ import { ToolRegistry } from "@anypal/agent-host";
 import type { Conversation, SessionId } from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
+it("keeps observation-only services available while deletion schedules declared cleanup owners", async () => {
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    () => true,
+    async () => "unused",
+  );
+  const service = { contract: "test.observer", apiVersion: 1 };
+  runtime.add({
+    manifest: {
+      id: "test.observer",
+      name: "observer",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "index.cjs",
+      permissions: ["pal.runs.observe"],
+      declarations: {},
+      provides: { "test.observer.control": service },
+    },
+    load: async () => ({
+      activate: async () => ({
+        services: {
+          "test.observer.control": {
+            ...service,
+            methods: {
+              remove: {
+                call: async () => {
+                  runtime.setCleanupPending(runtime.sessionCleanupOwners());
+                  return "deleted";
+                },
+              },
+            },
+          },
+        },
+      }),
+    }),
+  });
+  runtime.add({
+    manifest: {
+      id: "test.cleanup",
+      name: "cleanup",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "index.cjs",
+      permissions: ["pal.runs.observe"],
+      declarations: {},
+      contributions: ["sessionDeleted"],
+    },
+    load: async () => ({
+      activate: async () => ({ sessionDeleted: async () => {} }),
+    }),
+  });
+  try {
+    await runtime.reconcile(new Set(["test.observer", "test.cleanup"]));
+    expect(runtime.sessionCleanupOwners()).toEqual(["test.cleanup"]);
+    const handle = runtime.services.hostHandle(
+      { provider: "test.observer", service: "test.observer.control" },
+      service,
+    );
+    await expect(handle.call("remove", {})).resolves.toBe("deleted");
+    expect(runtime.available("test.observer")).toBe(true);
+    expect(runtime.available("test.cleanup")).toBe(false);
+  } finally {
+    await runtime.close();
+  }
+});
+
 it("retains disabled plugin cleanup, delivers the host-bound choice, and retries failures", async () => {
   let enabled = true;
   const cleanup = vi.fn(async () => {});

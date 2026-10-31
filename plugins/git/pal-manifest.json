@@ -5,6 +5,7 @@
     "ssh"
   ],
   "activationScope": "scoped",
+  "permissions": ["pal.runs.observe"],
   "extensions": [
     "pal.ui.panel",
     "pal.conversation.before-composer"
@@ -24,6 +25,7 @@
     }
   },
   "contributions": [
+    "sessionDeleted",
     "runChanges"
   ],
   "consumes": {

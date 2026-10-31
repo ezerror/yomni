@@ -71,6 +71,8 @@ test("official SDK sends scoped retain, operation, recall, source and delete req
   );
   assert.equal(retain.body.operation_id, source.operation);
   assert.equal(retain.body.items[0].document_id, "doc");
+  assert.equal(retain.body.items[0].metadata.source, "pal-user-messages");
+  assert.match(bankId("one"), /^pal-[a-f0-9]{32}$/);
   assert.ok(
     requests.every(
       (req) =>

@@ -72,6 +72,10 @@ export const activate: PluginModule["activate"] = async (host) => {
   });
   return {
     ...(await plugin.activate(host)),
+    async sessionDeleted(event, signal) {
+      await changes.deleteSession(event.sessionId, signal);
+      host.invalidateUi?.(event.sessionId);
+    },
     runChanges: {
       async begin(context) {
         const service = host.services?.fileChanges;

@@ -12,7 +12,7 @@ import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
 import type { PluginBackgroundModelLease } from "@anypal/contracts";
 
 export const bankId = (project: string) =>
-  `modera-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
+  `pal-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
 export const sourceId = (project: string, run: string) =>
   createHash("sha256")
     .update(JSON.stringify([project, run]))
@@ -98,7 +98,7 @@ export class HindsightEngine implements MemoryEngine {
       metadata: {
         session: source.session,
         truncated: String(source.truncated),
-        source: "modera-user-messages",
+        source: "pal-user-messages",
       },
       updateMode: "replace",
       signal,

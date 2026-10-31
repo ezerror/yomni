@@ -9,7 +9,7 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
   try {
     let registered: Awaited<ReturnType<typeof todo>>;
     const host = {
-      commands: (context: any) => ({
+      command: (context: any) => ({
         execute: async (id: string, input: unknown) => {
           const command = registered!.commands!.find((item) => item.id === id)!;
           return command.run!(input, {

@@ -1,19 +1,30 @@
 import manifest from "../pal-manifest.json";
 import { definePlugin, declaredTool } from "@anypal/plugin-sdk";
 import { randomUUID, createHash } from "node:crypto";
-import { readFile, writeFile, rename } from "node:fs/promises";
+import { readFile, writeFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type {
-  PluginModule,
-  ToolDefinition,
-  ToolContribution,
-} from "@anypal/plugin-sdk";
+import type { PluginModule, ToolContribution } from "@anypal/plugin-sdk";
 import { todoUi } from "./ui";
 
 const definition = declaredTool(manifest, "todo_manage");
 type Todo = { id: string; content: string; status: string };
 export const activate: PluginModule["activate"] = async (host) => {
   const queues = new Map<string, Promise<unknown>>();
+  const deleted = new Set<string>();
+  const sessionKey = (sessionId: string) =>
+    createHash("sha256").update(sessionId).digest("hex");
+  const enqueue = <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    const operation = (queues.get(key) ?? Promise.resolve())
+      .catch(() => {})
+      .then(run);
+    queues.set(key, operation);
+    void operation
+      .finally(() => {
+        if (queues.get(key) === operation) queues.delete(key);
+      })
+      .catch(() => {});
+    return operation;
+  };
   const execute: ToolContribution["execute"] = async (input, context) => {
     const { action, todoId, content, status } = input as {
       action: string;
@@ -42,66 +53,64 @@ export const activate: PluginModule["activate"] = async (host) => {
       throw new Error("Invalid TODO status");
     if (!context.sessionId)
       throw new Error("TODO requires a bound conversation");
-    const key = createHash("sha256").update(context.sessionId).digest("hex");
-    const operation = (queues.get(key) ?? Promise.resolve())
-      .catch(() => {})
-      .then(async () => {
-        context.signal.throwIfAborted();
-        const path = join(host.storagePath, `${key}.json`);
-        let todos: Todo[];
-        try {
-          todos = JSON.parse(await readFile(path, "utf8")) as Todo[];
-        } catch (cause) {
-          if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
-          todos = [];
-        }
-        if (action === "get") return { todos };
-        if (action === "add") {
-          if (!contents.length || todos.length + contents.length > 500)
-            throw new Error("Content required; maximum 500 items");
-          todos.push(
-            ...contents.map((value) => ({
-              id: randomUUID(),
-              content: value.trim(),
-              status: "pending",
-            })),
-          );
-        } else {
-          const ids = Array.isArray(todoId) ? todoId : [todoId];
-          if (
-            !ids.length ||
-            ids.length > 100 ||
-            new Set(ids).size !== ids.length ||
-            ids.some(
-              (id) =>
-                typeof id !== "string" || !todos.some((todo) => todo.id === id),
-            )
+    const key = sessionKey(context.sessionId);
+    const assertAvailable = () => {
+      context.signal.throwIfAborted();
+      if (deleted.has(key))
+        throw new Error(
+          "This conversation was deleted. Start a new conversation.",
+        );
+    };
+    return enqueue(key, async () => {
+      assertAvailable();
+      const path = join(host.storagePath, `${key}.json`);
+      let todos: Todo[];
+      try {
+        todos = JSON.parse(await readFile(path, "utf8")) as Todo[];
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
+        todos = [];
+      }
+      if (action === "get") return { todos };
+      if (action === "add") {
+        if (!contents.length || todos.length + contents.length > 500)
+          throw new Error("Content required; maximum 500 items");
+        todos.push(
+          ...contents.map((value) => ({
+            id: randomUUID(),
+            content: value.trim(),
+            status: "pending",
+          })),
+        );
+      } else {
+        const ids = Array.isArray(todoId) ? todoId : [todoId];
+        if (
+          !ids.length ||
+          ids.length > 100 ||
+          new Set(ids).size !== ids.length ||
+          ids.some(
+            (id) =>
+              typeof id !== "string" || !todos.some((todo) => todo.id === id),
           )
-            throw new Error("Unknown TODO ID or invalid batch");
-          if (action === "delete")
-            todos = todos.filter((todo) => !ids.includes(todo.id));
-          else {
-            for (const item of todos.filter((todo) => ids.includes(todo.id))) {
-              if (typeof content === "string") item.content = content;
-              if (status) item.status = status;
-            }
+        )
+          throw new Error("Unknown TODO ID or invalid batch");
+        if (action === "delete")
+          todos = todos.filter((todo) => !ids.includes(todo.id));
+        else {
+          for (const item of todos.filter((todo) => ids.includes(todo.id))) {
+            if (typeof content === "string") item.content = content;
+            if (status) item.status = status;
           }
         }
-        context.signal.throwIfAborted();
-        const temporary = `${path}.tmp`;
-        await writeFile(temporary, JSON.stringify(todos));
-        context.signal.throwIfAborted();
-        await rename(temporary, path);
-        host.invalidateUi?.(context.sessionId);
-        return { todos };
-      });
-    queues.set(key, operation);
-    void operation
-      .finally(() => {
-        if (queues.get(key) === operation) queues.delete(key);
-      })
-      .catch(() => {});
-    return operation;
+      }
+      assertAvailable();
+      const temporary = `${path}.tmp`;
+      await writeFile(temporary, JSON.stringify(todos));
+      assertAvailable();
+      await rename(temporary, path);
+      host.invalidateUi?.(context.sessionId);
+      return { todos };
+    });
   };
   const registered = await definePlugin((pal) => {
     const declaration = manifest.declarations.provides.commands[0]!;
@@ -113,14 +122,24 @@ export const activate: PluginModule["activate"] = async (host) => {
     for (const slot of manifest.declarations.consumes.slots)
       pal.slots.contribute(slot);
     for (const ui of todoUi((input, context) => {
-      if (!host.command)
-        throw new Error("Host command dispatcher unavailable");
+      if (!host.command) throw new Error("Host command dispatcher unavailable");
       return host.command(context).execute("pal.todo.manage", input);
     }))
       pal.ui.register(ui);
   }).activate(host);
   return {
     ...registered,
+    async sessionDeleted(event, signal) {
+      const key = sessionKey(event.sessionId);
+      deleted.add(key);
+      await enqueue(key, async () => {
+        signal.throwIfAborted();
+        const path = join(host.storagePath, `${key}.json`);
+        await rm(path, { force: true });
+        await rm(`${path}.tmp`, { force: true });
+        host.invalidateUi?.(event.sessionId);
+      });
+    },
     tools: [
       {
         definition,
