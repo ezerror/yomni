@@ -3,11 +3,7 @@ import { AgentLoop } from "./fixtures/default-agent";
 import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
 import { type ModelAdapter } from "@anypal/contracts";
 import type { RunId, SessionId } from "@anypal/contracts";
-import {
-  ToolArguments,
-  anthropicMessages,
-  openAiMessage,
-} from "../src/main/model/tool-wire";
+import { anthropicMessages, openAiMessages } from "./fixtures/model-wire";
 
 const context = {
   sessionId: "s" as SessionId,
@@ -238,11 +234,8 @@ describe("tool execution boundary", () => {
     });
     expect(events.filter((event) => event.type === "messages")).toHaveLength(1);
   });
-  it("joins fragmented arguments and roundtrips tool messages", () => {
-    const calls = new ToolArguments();
-    calls.add(0, "call", "echo", '{"text":');
-    calls.add(0, "", "", '"你好"}');
-    const call = calls.finish()[0]!;
+  it("roundtrips paired tool messages through pi-ai", async () => {
+    const call = { id: "call", name: "echo", input: { text: "你好" } };
     const assistant = {
       id: "1",
       role: "assistant" as const,
@@ -257,8 +250,10 @@ describe("tool execution boundary", () => {
       toolCallId: "call",
       createdAt: "",
     };
-    expect(openAiMessage(result).tool_call_id).toBe("call");
-    expect(anthropicMessages([assistant, result])[1]).toMatchObject({
+    expect((await openAiMessages([assistant, result]))[1]!.tool_call_id).toBe(
+      "call",
+    );
+    expect((await anthropicMessages([assistant, result]))[1]).toMatchObject({
       role: "user",
       content: [{ type: "tool_result", tool_use_id: "call" }],
     });

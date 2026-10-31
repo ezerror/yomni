@@ -5,8 +5,7 @@ import {
   modelEfforts,
   resolveModelBudget,
 } from "@anypal/model-catalog";
-import { OpenAiChatAdapter } from "./openai-chat-adapter";
-import { AnthropicMessagesAdapter } from "./anthropic-messages-adapter";
+import { createApiModelAdapter } from "./pi-api-adapter";
 
 export function createModelAdapter(
   profile: ResolvedModelProfile,
@@ -29,6 +28,8 @@ export function createModelAdapter(
   );
   const options = {
     ...overrides,
+    protocol: profile.protocol,
+    ...(profile.providerId ? { providerId: profile.providerId } : {}),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
     headers: resolveHeaderVariables(profile.headers, input.sessionId),
     promptCaching: profile.promptCaching ?? false,
@@ -46,7 +47,5 @@ export function createModelAdapter(
         }
       : {}),
   };
-  return profile.protocol === "anthropic-messages"
-    ? new AnthropicMessagesAdapter(options)
-    : new OpenAiChatAdapter(options);
+  return createApiModelAdapter(options);
 }

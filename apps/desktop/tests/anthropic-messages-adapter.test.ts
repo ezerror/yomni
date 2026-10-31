@@ -1,30 +1,43 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunId, SessionId } from "@anypal/contracts";
-import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
+import {
+  anthropicStart,
+  anthropicDone,
+  anthropicStream,
+} from "./fixtures/model-streams";
 
 afterEach(() => vi.unstubAllGlobals());
+const request = {
+  sessionId: "s" as SessionId,
+  runId: "r" as RunId,
+  tools: [],
+  messages: [],
+  signal: new AbortController().signal,
+};
+const adapter = (options = {}) =>
+  createApiModelAdapter({
+    protocol: "anthropic-messages",
+    baseUrl: "https://example.test",
+    apiKey: "",
+    model: "test",
+    reasoningEffort: "none",
+    ...options,
+  });
 
-describe("AnthropicMessagesAdapter", () => {
+describe("pi-ai Anthropic transport", () => {
   it.each([true, false])(
     "sends cache markers only when enabled (%s)",
     async (promptCaching) => {
-      let payload = "";
-      vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-        payload = String(init?.body);
-        return new Response('data: {"type":"message_stop"}\n\n');
+      let body: any;
+      vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+        body = JSON.parse(String(init.body));
+        return new Response(
+          anthropicStream([anthropicStart, ...anthropicDone]),
+        );
       });
-      const adapter = new AnthropicMessagesAdapter({
-        baseUrl: "https://example.test",
-        apiKey: "",
-        model: "test",
-        reasoningEffort: "none",
-        promptCaching,
-      });
-      for await (const _ of adapter.stream({
-        sessionId: "s" as SessionId,
-        runId: "r" as RunId,
-        tools: [],
-        signal: new AbortController().signal,
+      for await (const _ of adapter({ promptCaching }).stream({
+        ...request,
         messages: [
           { id: "sys", role: "system", content: "policy", createdAt: "" },
           { id: "u", role: "user", content: "task", createdAt: "" },
@@ -32,63 +45,102 @@ describe("AnthropicMessagesAdapter", () => {
       })) {
         /* drain */
       }
-      expect(payload.includes("cache_control")).toBe(promptCaching);
-      expect(JSON.parse(payload).system).toEqual(
-        promptCaching
-          ? [
-              {
-                type: "text",
-                text: "policy",
-                cache_control: { type: "ephemeral" },
-              },
-            ]
-          : "policy",
+      expect(JSON.stringify(body).includes("cache_control")).toBe(
+        promptCaching,
       );
+      expect(body.system[0].text).toBe("policy");
     },
   );
-  it("maps Anthropic text and thinking stream events", async () => {
-    let body: Record<string, unknown> | undefined;
-    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+  it("maps Anthropic text, signed thinking and cached usage", async () => {
+    let body: any;
+    vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
       return new Response(
-        [
-          'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":0,"cache_read_input_tokens":20,"cache_creation_input_tokens":5}}}',
-          'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"分析"}}',
-          'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"完成"}}',
-          'event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":8}}',
-          'event: message_stop\ndata: {"type":"message_stop"}',
-        ].join("\n\n") + "\n\n",
+        anthropicStream([
+          {
+            ...anthropicStart,
+            message: {
+              ...anthropicStart.message,
+              usage: {
+                input_tokens: 10,
+                output_tokens: 0,
+                cache_read_input_tokens: 20,
+                cache_creation_input_tokens: 5,
+              },
+            },
+          },
+          {
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "thinking", thinking: "", signature: "" },
+          },
+          {
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "thinking_delta", thinking: "analysis" },
+          },
+          {
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "signature_delta", signature: "signed" },
+          },
+          { type: "content_block_stop", index: 0 },
+          {
+            type: "content_block_start",
+            index: 1,
+            content_block: { type: "text", text: "" },
+          },
+          {
+            type: "content_block_delta",
+            index: 1,
+            delta: { type: "text_delta", text: "done" },
+          },
+          { type: "content_block_stop", index: 1 },
+          {
+            type: "message_delta",
+            delta: { stop_reason: "end_turn", stop_sequence: null },
+            usage: { output_tokens: 8 },
+          },
+          { type: "message_stop" },
+        ]),
       );
     });
-    const adapter = new AnthropicMessagesAdapter({
-      baseUrl: "https://api.anthropic.com",
-      apiKey: "secret",
-      model: "claude-test",
-      reasoningEffort: "high",
-    });
     const events = [];
-    for await (const event of adapter.stream({
-      sessionId: "00000000-0000-0000-0000-000000000001" as SessionId,
-      runId: "00000000-0000-0000-0000-000000000002" as RunId,
-      messages: [],
-      tools: [],
-      signal: new AbortController().signal,
-    }))
+    for await (const event of adapter({ reasoningEffort: "high" }).stream(
+      request,
+    ))
       events.push(event);
-    expect(events).toEqual([
-      { type: "thinking-delta", text: "分析" },
-      { type: "text-delta", text: "完成" },
-      {
-        type: "completed",
-        usage: {
-          inputTokens: 35,
-          outputTokens: 8,
-          cacheReadTokens: 20,
-          cacheWriteTokens: 5,
+    expect(events).toEqual(
+      expect.arrayContaining([
+        { type: "thinking-delta", text: "analysis" },
+        { type: "text-delta", text: "done" },
+        {
+          type: "completed",
+          usage: {
+            inputTokens: 35,
+            outputTokens: 8,
+            cacheReadTokens: 20,
+            cacheWriteTokens: 5,
+          },
         },
-      },
-    ]);
-    expect(body).toHaveProperty("output_config", { effort: "high" });
+      ]),
+    );
+    expect(events.find((e) => e.type === "model-blocks")).toMatchObject({
+      blocks: [
+        {
+          type: "pal.pi-message",
+          content: expect.arrayContaining([
+            {
+              type: "thinking",
+              thinking: "analysis",
+              thinkingSignature: "signed",
+            },
+          ]),
+        },
+      ],
+    });
+    expect(body.output_config).toEqual({ effort: "high" });
   });
 
   it("does not report an error frame as successful completion", async () => {
@@ -96,27 +148,21 @@ describe("AnthropicMessagesAdapter", () => {
       "fetch",
       async () =>
         new Response(
-          'data: {"type":"error","error":{"message":"overloaded"}}\n\n',
+          anthropicStream([
+            anthropicStart,
+            {
+              type: "error",
+              error: { type: "overloaded_error", message: "overloaded" },
+            },
+          ]),
         ),
     );
-    const adapter = new AnthropicMessagesAdapter({
-      baseUrl: "https://example.test",
-      apiKey: "",
-      model: "test",
-      reasoningEffort: "none",
-    });
-    const drain = async () => {
-      for await (const _event of adapter.stream({
-        sessionId: "test" as SessionId,
-        runId: "test" as RunId,
-        messages: [],
-        tools: [],
-        signal: new AbortController().signal,
-      })) {
-        /* drain */
-      }
-    };
-    await expect(drain()).rejects.toThrow("overloaded");
+    await expect(
+      (async () => {
+        for await (const _ of adapter().stream(request)) {
+        }
+      })(),
+    ).rejects.toThrow("overloaded");
   });
 
   it("exposes presentation progress without executing an uncommitted tool call", async () => {
@@ -124,32 +170,32 @@ describe("AnthropicMessagesAdapter", () => {
       "fetch",
       async () =>
         new Response(
-          [
-            'data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call","name":"write"}}',
-            'data: {"type":"content_block_delta","index":0,"delta":{"partial_json":"{\\"path\\":\\"a\\"}"}}',
-          ].join("\n\n") + "\n\n",
+          anthropicStream([
+            anthropicStart,
+            {
+              type: "content_block_start",
+              index: 0,
+              content_block: {
+                type: "tool_use",
+                id: "call",
+                name: "write",
+                input: {},
+              },
+            },
+            {
+              type: "content_block_delta",
+              index: 0,
+              delta: { type: "input_json_delta", partial_json: '{"path":"a"}' },
+            },
+          ]),
         ),
     );
-    const adapter = new AnthropicMessagesAdapter({
-      baseUrl: "https://example.test",
-      apiKey: "",
-      model: "test",
-      reasoningEffort: "none",
-    });
     const events: unknown[] = [];
-    const drain = async () => {
-      for await (const event of adapter.stream({
-        sessionId: "s" as SessionId,
-        runId: "r" as RunId,
-        messages: [],
-        tools: [],
-        signal: new AbortController().signal,
-      }))
-        events.push(event);
-    };
-    await expect(drain()).rejects.toEqual(
-      expect.objectContaining({ state: "tool-calls-complete" }),
-    );
+    await expect(
+      (async () => {
+        for await (const event of adapter().stream(request)) events.push(event);
+      })(),
+    ).rejects.toMatchObject({ state: "tool-calls-complete" });
     expect(events).toEqual([
       {
         type: "tool-input-delta",

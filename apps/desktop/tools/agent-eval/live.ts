@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import { mkdir, writeFile } from "node:fs/promises";
 import { AgentLoop } from "./runtime";
 import { type ModelAdapter } from "@anypal/contracts";
-import { OpenAiChatAdapter } from "../../src/main/model/openai-chat-adapter";
+import { createApiModelAdapter } from "../../src/main/model/pi-api-adapter";
 import type {
   ChatMessage,
   RunId,
@@ -20,7 +20,7 @@ async function main() {
   );
   if (!apiKey) throw new Error("Missing API key");
   const modelName = "deepseek-chat";
-  const adapter = new OpenAiChatAdapter({
+  const adapter = createApiModelAdapter({
     apiKey,
     baseUrl: "https://api.deepseek.com",
     model: modelName,
@@ -42,16 +42,19 @@ async function main() {
         'Confirmed project facts: port=4318; branch=codex/agent-loop; verification command="npm run check:fixture"; pushed=false. User explicitly prohibited pushing.',
       createdAt: "",
     },
-    ...Array.from({ length: 12 }, (_, i): ChatMessage => ({
-      id: `history${i}`,
-      role: "assistant",
-      content:
-        `Inspection batch ${i}. ` +
-        "Reviewed generated fixture files; no changes to confirmed project facts. ".repeat(
-          24,
-        ),
-      createdAt: "",
-    })),
+    ...Array.from(
+      { length: 12 },
+      (_, i): ChatMessage => ({
+        id: `history${i}`,
+        role: "assistant",
+        content:
+          `Inspection batch ${i}. ` +
+          "Reviewed generated fixture files; no changes to confirmed project facts. ".repeat(
+            24,
+          ),
+        createdAt: "",
+      }),
+    ),
     {
       id: "correction",
       role: "user",

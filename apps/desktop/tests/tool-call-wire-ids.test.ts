@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@anypal/contracts";
-import { anthropicMessages, openAiMessages } from "../src/main/model/tool-wire";
+import { anthropicMessages, openAiMessages } from "./fixtures/model-wire";
 
 const callId = "call_cdfedfaec5134584aff2895e63d39dfd";
 const first = `${callId}|fc_02672feaabd6ec4d016ae36be924b881909a5f979e7e5a47ae`;
@@ -27,11 +27,14 @@ const history = (ids: string[]): ChatMessage[] => [
     }),
   ),
 ];
-function wireIds(protocol: "chat" | "anthropic", messages: ChatMessage[]) {
+async function wireIds(
+  protocol: "chat" | "anthropic",
+  messages: ChatMessage[],
+) {
   const wire =
     protocol === "chat"
-      ? openAiMessages(messages)
-      : anthropicMessages(messages);
+      ? await openAiMessages(messages)
+      : await anthropicMessages(messages);
   if (protocol === "chat")
     return {
       calls: (wire[0]!.tool_calls as { id: string }[]).map((call) => call.id),
@@ -48,7 +51,7 @@ function wireIds(protocol: "chat" | "anthropic", messages: ChatMessage[]) {
 describe.each(["chat", "anthropic"] as const)(
   "%s tool call replay",
   (protocol) => {
-    it("maps composite, long and invalid IDs without losing pairing, uniqueness or persisted identities", () => {
+    it("maps composite, long and invalid IDs without losing pairing, uniqueness or persisted identities", async () => {
       const ids = [
         first,
         second,
@@ -60,32 +63,32 @@ describe.each(["chat", "anthropic"] as const)(
       ];
       const messages = history(ids);
       const original = JSON.stringify(messages);
-      const wire = wireIds(protocol, messages);
+      const wire = await wireIds(protocol, messages);
       expect(wire.calls.every((id) => /^[a-zA-Z0-9_-]{1,64}$/.test(id))).toBe(
         true,
       );
       expect(new Set(wire.calls).size).toBe(ids.length);
       expect(wire.results).toEqual(wire.calls);
       expect(wire.calls.slice(-2)).toEqual(ids.slice(-2));
-      expect(wireIds(protocol, JSON.parse(original))).toEqual(wire);
+      expect(await wireIds(protocol, JSON.parse(original))).toEqual(wire);
       expect(JSON.stringify(messages)).toBe(original);
     });
 
-    it("avoids collisions with a legal ID that resembles a mapped ID, independently of message order", () => {
-      const mapped = wireIds(protocol, history([first])).calls[0]!;
+    it("avoids collisions with a legal ID that resembles a mapped ID, independently of message order", async () => {
+      const mapped = (await wireIds(protocol, history([first]))).calls[0]!;
       expect(mapped).not.toBe(first);
-      const wire = wireIds(protocol, history([first, mapped]));
+      const wire = await wireIds(protocol, history([first, mapped]));
       expect(wire.calls[0]).not.toBe(wire.calls[1]);
       expect(wire.calls[1]).toBe(mapped);
       expect(wire.results).toEqual(wire.calls);
-      expect(wireIds(protocol, history([mapped, first])).calls).toEqual(
+      expect((await wireIds(protocol, history([mapped, first]))).calls).toEqual(
         [...wire.calls].reverse(),
       );
     });
   },
 );
 
-it("maps Anthropic native tool blocks with their results while preserving signed thinking blocks", () => {
+it("maps Anthropic native tool blocks with their results while preserving signed thinking blocks", async () => {
   const messages = history([first]);
   const thinking = {
     type: "thinking",
@@ -100,7 +103,7 @@ it("maps Anthropic native tool blocks with their results while preserving signed
     ],
   };
   const original = JSON.stringify(messages);
-  const wire = anthropicMessages(messages);
+  const wire = await anthropicMessages(messages);
   const blocks = wire[0]!.content as Record<string, unknown>[];
   const results = wire[1]!.content as Record<string, unknown>[];
   expect(blocks[0]).toEqual(thinking);

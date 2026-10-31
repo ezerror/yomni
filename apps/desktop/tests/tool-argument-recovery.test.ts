@@ -1,3 +1,4 @@
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   ModelStreamInterruptedError,
@@ -6,7 +7,6 @@ import {
   type SessionId,
 } from "@anypal/contracts";
 import { AgentLoop } from "./fixtures/default-agent";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 
 afterEach(() => vi.unstubAllGlobals());
 const request = {
@@ -17,7 +17,7 @@ const request = {
   signal: new AbortController().signal,
 };
 const frame = (argumentsJson: string) =>
-  `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "question", function: { name: "ask_user_question", arguments: argumentsJson } }] } }] })}\n\ndata: [DONE]\n\n`;
+  `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "question", function: { name: "ask_user_question", arguments: argumentsJson } }] } }] })}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`;
 
 it("regenerates invalid streamed JSON and executes only the complete replacement", async () => {
   const input = { questions: [{ title: "需要收集的信息", freeText: true }] };
@@ -29,12 +29,12 @@ it("regenerates invalid streamed JSON and executes only the complete replacement
         ? frame('{"questions":[{"title":"unfinished"')
         : bodies.length === 2
           ? frame(JSON.stringify(input))
-          : "data: [DONE]\n\n",
+          : 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
     );
   });
   const execute = vi.fn(async (_call: ToolCall) => "answered");
   const loop = new AgentLoop({
-    model: new OpenAiChatAdapter({
+    model: createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "",
       model: "test",
@@ -71,7 +71,7 @@ it("bounds repeated invalid arguments without executing a tool", async () => {
   vi.stubGlobal("fetch", fetch);
   const execute = vi.fn(async () => "unused");
   const loop = new AgentLoop({
-    model: new OpenAiChatAdapter({
+    model: createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "",
       model: "test",

@@ -13,7 +13,11 @@ export async function fetchChatCompletion(
   recovery?: RecoveryBudgetPort,
 ): Promise<Response> {
   const key = `${url}\0${String(body.model)}`;
-  const parameter = tokenParameters.get(key) ?? "max_tokens";
+  const parameter =
+    tokenParameters.get(key) ??
+    (body.max_completion_tokens === undefined
+      ? "max_tokens"
+      : "max_completion_tokens");
   const send = (field: TokenParameter) =>
     fetchModel(
       url,

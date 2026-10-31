@@ -1,7 +1,7 @@
+import { anthropicStart } from "./fixtures/model-streams";
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ModelRequest } from "@anypal/contracts";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
-import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
 
 afterEach(() => vi.unstubAllGlobals());
 const options = {
@@ -57,11 +57,12 @@ it("OpenAI joins tool argument deltas and sends tool schemas", async () => {
         },
       ]
         .map((event) => `data: ${JSON.stringify(event)}\n\n`)
-        .join("") + "data: [DONE]\n\n",
+        .join("") +
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
     );
   });
   const events = [];
-  for await (const event of new OpenAiChatAdapter(options).stream(request))
+  for await (const event of createApiModelAdapter(options).stream(request))
     events.push(event);
   expect(body.tools).toHaveLength(1);
   expect(
@@ -80,6 +81,7 @@ it("Anthropic preserves signed thinking and tool blocks for continuation", async
     async () =>
       new Response(
         [
+          anthropicStart,
           {
             type: "content_block_start",
             index: 0,
@@ -110,21 +112,37 @@ it("Anthropic preserves signed thinking and tool blocks for continuation", async
             index: 1,
             delta: { type: "input_json_delta", partial_json: '{"text":"hi"}' },
           },
+          { type: "content_block_stop", index: 0 },
+          { type: "content_block_stop", index: 1 },
+          {
+            type: "message_delta",
+            delta: { stop_reason: "tool_use", stop_sequence: null },
+            usage: { output_tokens: 0 },
+          },
           { type: "message_stop" },
         ]
-          .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+          .map(
+            (event) =>
+              `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+          )
           .join(""),
       ),
   );
   const events = [];
-  for await (const event of new AnthropicMessagesAdapter(options).stream(
-    request,
-  ))
+  for await (const event of createApiModelAdapter({
+    ...options,
+    protocol: "anthropic-messages",
+  }).stream(request))
     events.push(event);
   expect(events.find((event) => event.type === "model-blocks")).toMatchObject({
     blocks: [
-      { type: "thinking", thinking: "plan", signature: "signed" },
-      { type: "tool_use", input: { text: "hi" } },
+      {
+        type: "pal.pi-message",
+        content: [
+          { type: "thinking", thinking: "plan", thinkingSignature: "signed" },
+          { type: "toolCall", arguments: { text: "hi" } },
+        ],
+      },
     ],
   });
   expect(events.find((event) => event.type === "tool-call")).toMatchObject({

@@ -5,10 +5,7 @@ import { deflateSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { builtPlugin } from "./built-plugin";
 import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import {
-  openAiMessages,
-  anthropicMessages,
-} from "../src/main/model/tool-wire";
+import { openAiMessages, anthropicMessages } from "./fixtures/model-wire";
 function pixelPng() {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data]);
@@ -74,8 +71,10 @@ it("passes a real filesystem image through the installed plugin, executor and pr
         createdAt: "",
       },
     ];
-    expect(JSON.stringify(openAiMessages(messages))).toContain("image_url");
-    expect(JSON.stringify(anthropicMessages(messages))).toContain(
+    expect(JSON.stringify(await openAiMessages(messages))).toContain(
+      "image_url",
+    );
+    expect(JSON.stringify(await anthropicMessages(messages))).toContain(
       '"media_type":"image/png"',
     );
   } finally {

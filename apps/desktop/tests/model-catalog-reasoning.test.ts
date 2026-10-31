@@ -1,3 +1,9 @@
+import {
+  anthropicStart,
+  anthropicDone,
+  anthropicStream,
+} from "./fixtures/model-streams";
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MODEL_CATALOG_URL,
@@ -14,8 +20,6 @@ import type {
   RunId,
   SessionId,
 } from "@anypal/contracts";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
-import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
 import { createModelAdapter } from "../src/main/model/create-model-adapter";
 import { ModelCatalogService } from "../src/main/services/model-catalog-service";
 import { ModelProfileService } from "../src/main/services/model-profile-service";
@@ -234,9 +238,15 @@ describe("reasoning wire parameters", () => {
   it.each(["none", "max", "default"] as const)(
     "sends DeepSeek %s without substituting another level",
     async (reasoningEffort) => {
-      const fetch = vi.fn().mockResolvedValue(new Response("data: [DONE]\n\n"));
+      const fetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          ),
+        );
       vi.stubGlobal("fetch", fetch);
-      const adapter = new OpenAiChatAdapter({
+      const adapter = createApiModelAdapter({
         baseUrl: profile.baseUrl,
         apiKey: "",
         model: "pro",
@@ -247,8 +257,12 @@ describe("reasoning wire parameters", () => {
         /* drain */
       }
       const body = JSON.parse(fetch.mock.calls[0]![1].body);
-      expect(body.thinking.type).toBe(
-        reasoningEffort === "none" ? "disabled" : "enabled",
+      expect(body.thinking?.type).toBe(
+        reasoningEffort === "default"
+          ? undefined
+          : reasoningEffort === "none"
+            ? "disabled"
+            : "enabled",
       );
       expect(body.reasoning_effort).toBe(
         reasoningEffort === "max" ? "max" : undefined,
@@ -260,9 +274,12 @@ describe("reasoning wire parameters", () => {
     async (reasoningEffort: ReasoningEffort) => {
       const fetch = vi
         .fn()
-        .mockResolvedValue(new Response('data: {"type":"message_stop"}\n\n'));
+        .mockResolvedValue(
+          new Response(anthropicStream([anthropicStart, ...anthropicDone])),
+        );
       vi.stubGlobal("fetch", fetch);
-      for await (const _ of new AnthropicMessagesAdapter({
+      for await (const _ of createApiModelAdapter({
+        protocol: "anthropic-messages",
         baseUrl: "https://api.anthropic.com",
         apiKey: "",
         model: "claude",

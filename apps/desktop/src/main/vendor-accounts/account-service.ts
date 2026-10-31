@@ -14,7 +14,7 @@ import type {
   VendorModel,
 } from "@anypal/contracts";
 import { AccountStore } from "./account-store";
-import { AccountModelAdapter } from "./account-adapter";
+import { PiModelAdapter } from "../model/pi-model-adapter";
 import { AccountLogin } from "./account-login";
 import { accountCatalogEntry } from "./vendor-account-catalog";
 import type { ModelCatalogService } from "../services/model-catalog-service";
@@ -218,7 +218,7 @@ export class AccountService {
     accountId: string,
     modelId: string,
     reasoning: ReasoningEffort,
-  ): Promise<AccountModelAdapter> {
+  ): Promise<PiModelAdapter> {
     const account = (await this.store.list()).find(
       (item) => item.id === accountId && item.connected && item.enabled,
     );
@@ -232,7 +232,7 @@ export class AccountService {
       model = models.getModel(account.vendorId, modelId);
     }
     if (!model) throw new Error("厂商账户模型已不可用，请刷新列表");
-    return new AccountModelAdapter(models, model, reasoning);
+    return new PiModelAdapter(models, model, reasoning);
   }
   async remove(accountId: string): Promise<void> {
     this.login?.cancelAccount(accountId);

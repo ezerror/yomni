@@ -48,6 +48,26 @@ function harness(external = false, persistCheckpoint = true) {
 }
 
 describe("RunStreamProjector", () => {
+  it("keeps final replay blocks and clears them at stored tool or message boundaries", async () => {
+    const { projector } = harness();
+    const blocks = [{ type: "signed", signature: "opaque" }];
+    await projector.accept({ type: "model-blocks", blocks });
+    expect(projector.modelBlocks).toEqual(blocks);
+    blocks[0]!.signature = "changed after emission";
+    expect(projector.modelBlocks?.[0]?.signature).toBe("opaque");
+    await projector.accept({
+      type: "tool-round-prepared",
+      assistant: { ...user, role: "assistant" },
+    });
+    expect(projector.modelBlocks).toBeUndefined();
+    await projector.accept({ type: "model-blocks", blocks });
+    await projector.accept({
+      type: "messages",
+      messages: [{ ...user, role: "assistant" }],
+    });
+    expect(projector.modelBlocks).toBeUndefined();
+  });
+
   it("persists request attribution with metrics and replaces it at the next request boundary", async () => {
     const { projector, store } = harness();
     const breakdown = {

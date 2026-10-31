@@ -297,6 +297,9 @@ export class RunExecutionService {
           : projection.content,
         createdAt: new Date().toISOString(),
         thinking: projection.thinking,
+        ...(projection.modelBlocks
+          ? { modelBlocks: projection.modelBlocks }
+          : {}),
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
         metrics: projection.metrics.snapshot(),
         outcome: "completed",

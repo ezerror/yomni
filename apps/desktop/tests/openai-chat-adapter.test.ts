@@ -1,17 +1,19 @@
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("OpenAiChatAdapter", () => {
+describe("pi-ai OpenAI Chat transport", () => {
   it("applies memory inference parameters while retaining the host messages and model", async () => {
     let body: any;
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
       body = JSON.parse(String(init?.body));
-      return new Response("data: [DONE]\n\n");
+      return new Response(
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      );
     });
-    const adapter = new OpenAiChatAdapter({
+    const adapter = createApiModelAdapter({
       baseUrl: "https://fixture.test/v1",
       model: "host-model",
       reasoningEffort: "none",
@@ -68,7 +70,9 @@ describe("OpenAiChatAdapter", () => {
               "The `reasoning_content` in the thinking mode must be passed back to the API.",
               { status: 400 },
             )
-          : new Response("data: [DONE]\n\n");
+          : new Response(
+              'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+            );
       });
       const messages = [
         { role: "assistant", content: "Context handoff" },
@@ -91,7 +95,7 @@ describe("OpenAiChatAdapter", () => {
         createdAt: "2026-09-14T00:00:00Z",
       })) as ChatMessage[];
       const before = JSON.stringify(messages);
-      const adapter = new OpenAiChatAdapter({
+      const adapter = createApiModelAdapter({
         baseUrl,
         model,
         reasoningEffort,
@@ -123,10 +127,10 @@ describe("OpenAiChatAdapter", () => {
       "fetch",
       async () =>
         new Response(
-          'data: {"choices":[{"delta":{"phase":"commentary","content":"Inspecting"}}]}\n\ndata: [DONE]\n\n',
+          'data: {"choices":[{"delta":{"phase":"commentary","content":"Inspecting"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
         ),
     );
-    const adapter = new OpenAiChatAdapter({
+    const adapter = createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "",
       model: "test",
@@ -152,7 +156,7 @@ describe("OpenAiChatAdapter", () => {
       'data: {"choices":[{"delta":{"reasoning_content":"先分析"}}]}\n\n',
       'data: {"choices":[{"delta":{"content":"你',
       '好"}}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}\n\n',
-      "data: [DONE]\n\n",
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
     ];
     let requestBody: Record<string, unknown> | undefined;
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
@@ -167,7 +171,7 @@ describe("OpenAiChatAdapter", () => {
         }),
       );
     });
-    const adapter = new OpenAiChatAdapter({
+    const adapter = createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "secret",
       model: "test-model",
@@ -183,10 +187,19 @@ describe("OpenAiChatAdapter", () => {
     }))
       events.push(event);
 
-    expect(events).toEqual([
+    expect(events.filter((event) => event.type !== "model-blocks")).toEqual([
       { type: "thinking-delta", text: "先分析" },
       { type: "text-delta", text: "你好" },
-      { type: "completed", usage: { inputTokens: 12, outputTokens: 3 } },
+      {
+        type: "completed",
+        usage: {
+          inputTokens: 12,
+          outputTokens: 3,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          reasoningTokens: 0,
+        },
+      },
     ]);
     expect(requestBody?.reasoning_effort).toBe("high");
   });
@@ -195,9 +208,11 @@ describe("OpenAiChatAdapter", () => {
     let requestBody: Record<string, unknown> | undefined;
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
       requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return new Response("data: [DONE]\n\n");
+      return new Response(
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      );
     });
-    const adapter = new OpenAiChatAdapter({
+    const adapter = createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "",
       model: "test-model",
@@ -228,7 +243,7 @@ describe("OpenAiChatAdapter", () => {
     ],
   ] as const)("classifies an unfinished stream as %s", async (body, state) => {
     vi.stubGlobal("fetch", async () => new Response(body));
-    const adapter = new OpenAiChatAdapter({
+    const adapter = createApiModelAdapter({
       baseUrl: "https://example.test/v1",
       apiKey: "",
       model: "test-model",

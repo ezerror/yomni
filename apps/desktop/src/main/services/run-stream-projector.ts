@@ -24,6 +24,7 @@ export class RunStreamProjector {
   private thinkingValue = "";
   private phaseValue: ChatMessage["phase"];
   private reasoningValue: ChatMessage["reasoning"];
+  private blocksValue: ChatMessage["modelBlocks"];
   private lastMetricsAt = 0;
   private warnedDraftConflict = false;
 
@@ -57,6 +58,9 @@ export class RunStreamProjector {
   }
   get reasoning(): ChatMessage["reasoning"] {
     return this.reasoningValue;
+  }
+  get modelBlocks(): ChatMessage["modelBlocks"] {
+    return this.blocksValue;
   }
 
   private async publishMetrics(): Promise<void> {
@@ -107,6 +111,7 @@ export class RunStreamProjector {
       if (event.phase === "start") this.metrics.resetThinking();
       await this.publishMetrics();
     } else if (event.type === "tool-round-prepared") {
+      this.blocksValue = undefined;
       this.phaseValue = undefined;
       this.contentValue = "";
       this.thinkingValue = "";
@@ -139,6 +144,7 @@ export class RunStreamProjector {
         throughMessageId: event.checkpoint.throughMessageId,
       });
     } else if (event.type === "messages") {
+      this.blocksValue = undefined;
       this.phaseValue = undefined;
       await this.store.appendToolTurn(this.sessionId, event.messages);
       this.contentValue = "";
@@ -184,6 +190,8 @@ export class RunStreamProjector {
         ...(event.preview ? { preview: event.preview } : {}),
       });
       return false;
+    } else if (event.type === "model-blocks") {
+      this.blocksValue = structuredClone(event.blocks);
     } else if (event.type === "message-phase") {
       this.phaseValue = event.phase;
       await this.publish({

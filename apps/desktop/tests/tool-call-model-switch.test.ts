@@ -23,7 +23,7 @@ import { RunService } from "./fixtures/default-agent";
 import { ConversationService } from "../src/main/services/conversation-service";
 import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
 import { ModelRuntimeFactory } from "../src/main/model/model-runtime-factory";
-import { AccountModelAdapter } from "../src/main/vendor-accounts/account-adapter";
+import { PiModelAdapter } from "../src/main/model/pi-model-adapter";
 
 it("continues calling tools across account/API switches after closing and reopening saved history", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-model-switch-"));
@@ -186,7 +186,7 @@ it("continues calling tools across account/API switches after closing and reopen
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   };
   // Inject fixture authentication only; use pi's real Codex Responses serializer,
-  // transport and stream parser, rather than synthesizing AccountModelAdapter events.
+  // transport and stream parser, rather than synthesizing PiModelAdapter events.
   const token = `fixture.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "offline-account" } })).toString("base64url")}.fixture`;
   const sdk = {
     streamSimple: (
@@ -230,7 +230,7 @@ it("continues calling tools across account/API switches after closing and reopen
     },
   };
   const factory = new ModelRuntimeFactory(() => ({
-    adapter: async () => new AccountModelAdapter(sdk, model, "none"),
+    adapter: async () => new PiModelAdapter(sdk, model, "none"),
   }));
   const registry = new ToolRegistry();
   registry.register("fixture.tools", {

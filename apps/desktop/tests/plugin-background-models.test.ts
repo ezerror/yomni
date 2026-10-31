@@ -4,7 +4,7 @@ import { PluginBackgroundModels } from "../src/main/services/plugin-background-m
 import type { ModelProfileService } from "../src/main/services/model-profile-service";
 import type { ModelAdapter } from "@anypal/contracts";
 import { createModelAdapter } from "../src/main/model/create-model-adapter";
-import { AccountModelAdapter } from "../src/main/vendor-accounts/account-adapter";
+import { PiModelAdapter } from "../src/main/model/pi-model-adapter";
 
 const servers: Server[] = [];
 
@@ -197,7 +197,7 @@ test("text inference retains the shared OpenAI output parameter negotiation for 
     expect(body.max_completion_tokens).toBe(64);
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(
-      'data: {"choices":[{"delta":{"content":"complete"}}]}\n\ndata: [DONE]\n\n',
+      'data: {"choices":[{"delta":{"content":"complete"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
     );
   });
   servers.push(upstream);
@@ -230,7 +230,15 @@ test("text inference retains the shared OpenAI output parameter negotiation for 
       },
       new AbortController().signal,
     ),
-  ).toEqual({ text: "complete" });
+  ).toEqual({
+    text: "complete",
+    usage: {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    },
+  });
   expect(requests).toHaveLength(2);
 });
 
@@ -286,7 +294,7 @@ test("account text transport forwards an explicit per-call output budget to its 
       };
     },
   }));
-  const adapter = new AccountModelAdapter(
+  const adapter = new PiModelAdapter(
     { streamSimple } as never,
     {} as never,
     "high",

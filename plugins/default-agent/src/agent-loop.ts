@@ -128,8 +128,8 @@ export class AgentLoop implements AgentRuntime {
             item.purpose === "mode"
               ? ("mode" as const)
               : item.owner === "host"
-              ? ("runtime" as const)
-              : ("guidance" as const),
+                ? ("runtime" as const)
+                : ("guidance" as const),
         })),
       ];
       const transformed = await this.#transformPromptDocument?.(
@@ -389,6 +389,7 @@ export class AgentLoop implements AgentRuntime {
                     thinking,
                     ...(reasoning ? { reasoning } : {}),
                     ...(phase ? { phase } : {}),
+                    ...(blocks ? { modelBlocks: blocks } : {}),
                     createdAt: new Date().toISOString(),
                   },
                 ]
@@ -399,6 +400,7 @@ export class AgentLoop implements AgentRuntime {
           yield { type: "messages", messages: saved };
           continue;
         }
+        if (blocks) yield { type: "model-blocks", blocks };
         yield {
           type: "completed",
           ...(reasoning ? { reasoning } : {}),

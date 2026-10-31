@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { codingFixtures } from "./coding-fixtures";
 import { runCodingFixture, scriptedCodingModel } from "./coding-run";
-import { OpenAiChatAdapter } from "../../src/main/model/openai-chat-adapter";
+import { createApiModelAdapter } from "../../src/main/model/pi-api-adapter";
 import type { ModelAdapter } from "@anypal/contracts";
 import { parseToolCombination } from "./coding-workspace";
 
@@ -62,7 +62,7 @@ async function main() {
     });
     if (!apiKey) throw new Error("Missing key");
   }
-  const adapter = new OpenAiChatAdapter({
+  const adapter = createApiModelAdapter({
     apiKey,
     baseUrl: "https://api.deepseek.com",
     model: "deepseek-chat",

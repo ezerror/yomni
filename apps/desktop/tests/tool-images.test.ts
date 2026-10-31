@@ -1,9 +1,6 @@
 import { it, expect } from "vitest";
 import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import {
-  openAiMessages,
-  anthropicMessages,
-} from "../src/main/model/tool-wire";
+import { openAiMessages, anthropicMessages } from "./fixtures/model-wire";
 import type { ChatMessage } from "@anypal/contracts";
 it("keeps bounded images outside text truncation and emits provider image blocks after a tool batch", async () => {
   const image = { mimeType: "image/png" as const, data: "aGVsbG8=" };
@@ -36,10 +33,10 @@ it("keeps bounded images outside text truncation and emits provider image blocks
     },
     { id: "2", role: "tool", toolCallId: "two", content: "ok", createdAt: "" },
   ];
-  const openai = openAiMessages(messages);
+  const openai = await openAiMessages(messages);
   expect(openai.map((item) => item.role)).toEqual(["tool", "tool", "user"]);
   expect(JSON.stringify(openai)).toContain("image_url");
-  expect(JSON.stringify(anthropicMessages(messages))).toContain(
+  expect(JSON.stringify(await anthropicMessages(messages))).toContain(
     '"media_type":"image/png"',
   );
 });

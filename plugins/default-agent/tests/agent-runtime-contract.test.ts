@@ -18,6 +18,46 @@ const request = (): ModelRequest => ({
   signal: new AbortController().signal,
 });
 
+it("preserves replay metadata for tool-free replies and replies followed by queued input", async () => {
+  const blocks = [
+    { type: "thinking", thinking: "reason", signature: "signed" },
+  ];
+  let rounds = 0;
+  let queued = false;
+  const loop = new AgentLoop({
+    takeInput: async (safe) => {
+      if (!safe || queued) return [];
+      queued = true;
+      return [
+        { id: "queued", role: "user", content: "Continue", createdAt: "" },
+      ];
+    },
+    model: {
+      async *stream(input) {
+        if (rounds++ === 1) {
+          expect(
+            input.messages.find((message) => message.role === "assistant")
+              ?.modelBlocks,
+          ).toEqual(blocks);
+        }
+        yield { type: "text-delta", text: "reply" };
+        yield { type: "model-blocks", blocks };
+        yield { type: "completed" };
+      },
+    },
+  });
+  const events: AgentEvent[] = [];
+  for await (const event of loop.run(request())) events.push(event);
+  expect(rounds).toBe(2);
+  expect(events.find((event) => event.type === "messages")).toMatchObject({
+    messages: [{ modelBlocks: blocks }, { id: "queued" }],
+  });
+  expect(events.slice(-2)).toEqual([
+    { type: "model-blocks", blocks },
+    { type: "completed" },
+  ]);
+});
+
 function fixture() {
   const execute = vi.fn(async () => "host result");
   const reset = vi.fn();

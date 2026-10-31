@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage } from "@anypal/contracts";
 
-const legalId = (id: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(id);
-
 /** Transport aliases never replace the opaque IDs retained in PAL history. */
 export function toolCallWireIds(
   messages: readonly ChatMessage[],
+  maxLength: 40 | 64 = 64,
 ): (id: string) => string {
+  const legalId = (id: string) =>
+    /^[a-zA-Z0-9_-]+$/.test(id) && id.length <= maxLength;
   const originals = new Set<string>();
   for (const message of messages) {
     for (const call of message.toolCalls ?? []) originals.add(call.id);
@@ -29,7 +30,10 @@ export function toolCallWireIds(
     do {
       const seed = attempt === 0 ? id : JSON.stringify([id, attempt]);
       attempt++;
-      alias = `call_${createHash("sha256").update(seed).digest("base64url")}`;
+      alias = `call_${createHash("sha256")
+        .update(seed)
+        .digest("base64url")
+        .slice(0, maxLength - 5)}`;
     } while (reserved.has(alias));
     aliases.set(id, alias);
     reserved.add(alias);

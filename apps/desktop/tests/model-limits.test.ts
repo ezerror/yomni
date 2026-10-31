@@ -1,8 +1,12 @@
+import {
+  anthropicStart,
+  anthropicDone,
+  anthropicStream,
+} from "./fixtures/model-streams";
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { afterEach, expect, it, vi } from "vitest";
 import { AgentLoop } from "./fixtures/default-agent";
 import { ModelLimitError, isContextLimit } from "@anypal/contracts";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
-import { AnthropicMessagesAdapter } from "../src/main/model/anthropic-messages-adapter";
 import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
 const request = {
   sessionId: "s" as SessionId,
@@ -18,7 +22,9 @@ it("sends configured output budgets through both provider protocols", async () =
   vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
     bodies.push(JSON.parse(String(init.body)));
     return new Response(
-      'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: {"type":"message_stop"}\n\ndata: [DONE]\n\n',
+      bodies.length === 2
+        ? anthropicStream([anthropicStart, ...anthropicDone])
+        : 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
     );
   });
   const options = {
@@ -29,8 +35,8 @@ it("sends configured output budgets through both provider protocols", async () =
     maxOutputTokens: 1234,
   };
   for (const adapter of [
-    new OpenAiChatAdapter(options),
-    new AnthropicMessagesAdapter(options),
+    createApiModelAdapter(options),
+    createApiModelAdapter({ ...options, protocol: "anthropic-messages" }),
   ]) {
     for await (const _ of adapter.stream(request)) {
       /* Drain the response. */
@@ -48,7 +54,7 @@ it("does not emit tool calls or completion when the provider reports length", as
       ),
   );
   const events: import("@anypal/contracts").AgentEvent[] = [];
-  const adapter = new OpenAiChatAdapter({
+  const adapter = createApiModelAdapter({
     baseUrl: "https://example.test",
     apiKey: "",
     model: "m",
@@ -59,7 +65,11 @@ it("does not emit tool calls or completion when the provider reports length", as
       for await (const event of adapter.stream(request)) events.push(event);
     })(),
   ).rejects.toMatchObject({ kind: "output" });
-  expect(events).toEqual([]);
+  expect(
+    events.some(
+      (event) => event.type === "tool-call" || event.type === "completed",
+    ),
+  ).toBe(false);
 });
 
 it("recognizes context errors without retrying unrelated bad requests", () => {
@@ -93,12 +103,15 @@ it("compacts after a context rejection and resumes without exposing the summary"
     summaries = 0;
   const messages: ChatMessage[] = [
     { id: "u", role: "user", content: "Keep the requirement", createdAt: "" },
-    ...Array.from({ length: 18 }, (_, i): ChatMessage => ({
-      id: String(i),
-      role: "assistant",
-      content: "evidence ".repeat(300),
-      createdAt: "",
-    })),
+    ...Array.from(
+      { length: 18 },
+      (_, i): ChatMessage => ({
+        id: String(i),
+        role: "assistant",
+        content: "evidence ".repeat(300),
+        createdAt: "",
+      }),
+    ),
   ];
   const loop = new AgentLoop({
     context: { inputBudget: 200000 },

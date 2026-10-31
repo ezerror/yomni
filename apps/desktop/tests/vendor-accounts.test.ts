@@ -104,6 +104,15 @@ it("keeps two vendor accounts isolated and streams through the PAL model adapter
               type: "done",
               reason: "stop",
               message: {
+                ...model,
+                content: [
+                  {
+                    type: "toolCall",
+                    id: "call-1",
+                    name: "pal.fs.read",
+                    arguments: { path: "a.txt" },
+                  },
+                ],
                 usage: { input: 2, output: 3, cacheRead: 0, cacheWrite: 0 },
               },
             };
@@ -181,15 +190,17 @@ it("keeps two vendor accounts isolated and streams through the PAL model adapter
       signal: new AbortController().signal,
     } as never))
       output.push(event);
-    expect(output).toMatchObject([
+    expect(
+      output.filter((event) => event.type !== "model-blocks"),
+    ).toMatchObject([
       { type: "thinking-delta", text: "inspect" },
+      { type: "text-delta", text: "from account" },
       {
         type: "tool-call",
         id: "call-1",
         name: "pal.fs.read",
         input: { path: "a.txt" },
       },
-      { type: "text-delta", text: "from account" },
       { type: "completed" },
     ]);
     await service.remove(first);

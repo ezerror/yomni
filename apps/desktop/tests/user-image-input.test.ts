@@ -7,10 +7,7 @@ import type {
   ModelProfile,
   ModelRequest,
 } from "@anypal/contracts";
-import {
-  openAiMessages,
-  anthropicMessages,
-} from "../src/main/model/tool-wire";
+import { openAiMessages, anthropicMessages } from "./fixtures/model-wire";
 import { withUserImages } from "../src/main/model/user-image-adapter";
 import { ModelProfileService } from "../src/main/services/model-profile-service";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
@@ -24,9 +21,9 @@ const user = {
 const image = { mimeType: "image/png" as const, data: "AQI=" };
 
 describe("direct image input", () => {
-  it("serializes user images into both API model formats without an OCR step", () => {
+  it("serializes user images into both API model formats without an OCR step", async () => {
     const message = { ...user, images: [image] };
-    expect(openAiMessages([message])).toEqual([
+    expect(await openAiMessages([message])).toEqual([
       {
         role: "user",
         content: [
@@ -38,7 +35,7 @@ describe("direct image input", () => {
         ],
       },
     ]);
-    expect(anthropicMessages([message])).toEqual([
+    expect(await anthropicMessages([message])).toEqual([
       {
         role: "user",
         content: [

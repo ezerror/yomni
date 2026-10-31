@@ -1,3 +1,4 @@
+import { createApiModelAdapter } from "../src/main/model/pi-api-adapter";
 import { describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,8 +25,7 @@ import {
 } from "@anypal/agent-host";
 import { RunService } from "./fixtures/default-agent";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
-import { openAiMessages } from "../src/main/model/tool-wire";
-import { OpenAiChatAdapter } from "../src/main/model/openai-chat-adapter";
+import { openAiMessages } from "./fixtures/model-wire";
 import { ProjectService } from "../src/main/projects/project-service";
 import { NodeWorkspaceDirectory } from "../src/main/infrastructure/node-workspace-directory";
 import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
@@ -310,7 +310,7 @@ describe("RunService", () => {
       >;
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.end(
-        'data: {"choices":[{"delta":{"content":"seen"}}]}\n\ndata: [DONE]\n\n',
+        'data: {"choices":[{"delta":{"content":"seen"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
       );
     });
     try {
@@ -324,7 +324,7 @@ describe("RunService", () => {
         "screen.png",
         Buffer.from([1, 2, 3]),
       );
-      const adapter = new OpenAiChatAdapter({
+      const adapter = createApiModelAdapter({
         baseUrl: `http://127.0.0.1:${address.port}/v1`,
         apiKey: "test",
         model: "deepseek-flash",
@@ -366,11 +366,11 @@ describe("RunService", () => {
         "screen.png",
         Buffer.from([1, 2, 3]),
       );
-      let received: ReturnType<typeof openAiMessages> | undefined;
+      let received: Awaited<ReturnType<typeof openAiMessages>> | undefined;
       const { service, events } = harness(
         {
           async *stream(request) {
-            received = openAiMessages(request.messages);
+            received = await openAiMessages(request.messages);
             yield { type: "text-delta", text: "image received" };
             yield { type: "completed" };
           },
