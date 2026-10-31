@@ -1,4 +1,4 @@
-import { PalLogo } from "@anypal/ui";
+import { PalLogo } from "@anypal/ui/pal-logo";
 
 export function PalBrand() {
   return (

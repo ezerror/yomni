@@ -1,4 +1,5 @@
-import { Menu, Tooltip, type MenuItem } from "@anypal/ui";
+import { Menu, type MenuItem } from "@anypal/ui/menu";
+import { Tooltip } from "@anypal/ui/tooltip";
 import {
   PanelLeft,
   List,
@@ -266,7 +267,6 @@ export function ConversationListToolbar({
               <button
                 type="button"
                 disabled={busy || !count}
-
                 aria-label={t(`conversations.${label}`)}
                 onClick={() => onAction(action)}
               >

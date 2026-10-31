@@ -5,7 +5,8 @@ import {
   Folder,
   MessagesSquare,
 } from "@anypal/ui/icons";
-import { PopoverMorph, MenuPanel, MenuAction } from "@anypal/ui";
+import { PopoverMorph } from "@anypal/ui/popover-morph";
+import { MenuPanel, MenuAction } from "@anypal/ui/menu";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@anypal/contracts";

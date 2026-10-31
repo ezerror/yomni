@@ -1,4 +1,5 @@
-import { MenuSurface, Tooltip } from "@anypal/ui";
+import { MenuSurface } from "@anypal/ui/menu";
+import { Tooltip } from "@anypal/ui/tooltip";
 import {
   Check,
   ChevronDown,
@@ -86,9 +87,7 @@ export function ApprovalModeMenu() {
         </Tooltip>
         <MenuSurface className="approval-mode-popover">
           <p>
-            {zh
-              ? "应如何批准 PAL 操作？"
-              : "How should PAL approve actions?"}
+            {zh ? "应如何批准 PAL 操作？" : "How should PAL approve actions?"}
           </p>
           {options.map((item) => {
             const Icon = item.icon;

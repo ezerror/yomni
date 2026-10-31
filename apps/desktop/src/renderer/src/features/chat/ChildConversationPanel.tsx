@@ -8,7 +8,10 @@ import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
 import { Square, LoaderCircle } from "@anypal/ui/icons";
 import { ToolApprovals } from "./ToolApprovals";
-import { AgentIdentity, Button, MessageScroller, Tooltip } from "@anypal/ui";
+import { AgentIdentity } from "@anypal/ui/agent-identity";
+import { Button } from "@anypal/ui/primitives";
+import { MessageScroller } from "@anypal/ui/message-scroller";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { conversationAgentIdentity } from "./agent-identity";
 
 export function ChildConversationPanel({ sessionId }: { sessionId: string }) {

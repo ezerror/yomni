@@ -271,3 +271,68 @@ it("emits frontend fonts beside bundled CSS for self-only surfaces", async () =>
     ),
   ).toBe("WOFF2_FONT_BYTES");
 });
+
+it.each(["@anypal/ui", "@anypal/ui/primitives"])(
+  "host renderers keep only used public UI exports and retain shared component identity (%s)",
+  async (specifier) => {
+    const manifest = readPluginManifest(root);
+    manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+    await writePluginPackage(root, manifest);
+    const metadata = JSON.parse(
+      await readFile(join(root, "package.json"), "utf8"),
+    );
+    metadata.peerDependencies = { "@anypal/ui": "*" };
+    await writeFile(join(root, "package.json"), JSON.stringify(metadata));
+    await writeFile(
+      join(root, "src/index.ts"),
+      "export const activate = () => ({});",
+    );
+    await mkdir(join(root, "ui"));
+    await writeFile(
+      join(root, "ui/main.tsx"),
+      `import { Button as Action } from ${JSON.stringify(specifier)}; export default Action;`,
+    );
+    const libs = join(root, "node_modules");
+    await mkdir(join(libs, "react"), { recursive: true });
+    await writeFile(
+      join(libs, "react/package.json"),
+      '{"name":"react","type":"module","main":"index.js"}',
+    );
+    await writeFile(join(libs, "react/index.js"), "export default {};");
+    const ui = join(libs, "@anypal/ui");
+    await mkdir(ui, { recursive: true });
+    await writeFile(
+      join(ui, "package.json"),
+      '{"name":"@anypal/ui","type":"module","exports":{"./styles.css":"./styles.css","./primitives":{"import":"./primitives.js"}}}',
+    );
+    await writeFile(join(ui, "styles.css"), "");
+    await writeFile(
+      join(ui, "primitives.js"),
+      'export { Button } from "./index.js";',
+    );
+    await writeFile(
+      join(ui, "index.js"),
+      "export const Button = () => {}; export const UnusedHeavyEditor = () => {};",
+    );
+    for (const file of ["tool-execution.js", "markdown.js"])
+      await writeFile(join(ui, file), "export const dummy = true;");
+    await buildPlugin(root);
+    const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
+    expect(source).toContain("__palTrustedRenderer.uiFull.Button");
+    expect(source).not.toContain("UnusedHeavyEditor");
+    const button = () => "same host component";
+    const previous = globalThis.__palTrustedRenderer;
+    globalThis.__palTrustedRenderer = { uiFull: { Button: button } };
+    try {
+      const module = await import(
+        "data:text/javascript;base64," +
+          Buffer.from(source).toString("base64") +
+          "#" +
+          encodeURIComponent(root)
+      );
+      expect(module.default).toBe(button);
+    } finally {
+      globalThis.__palTrustedRenderer = previous;
+    }
+  },
+);

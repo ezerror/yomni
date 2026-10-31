@@ -5,7 +5,7 @@ import type {
   PluginSlotSnapshot,
   PluginSlotItem,
 } from "@anypal/contracts";
-import { AgentResultProvider } from "@anypal/ui";
+import { AgentResultProvider } from "@anypal/ui/agent-result-link";
 import { ToolResultLink } from "../panels/PreviewLink";
 import { usePluginUi } from "./PluginUiProvider";
 import { loadTrustedComponent } from "./trusted-renderer-module";

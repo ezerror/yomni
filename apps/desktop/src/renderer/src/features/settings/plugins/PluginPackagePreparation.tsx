@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "@anypal/ui/icons";
-import { Button, Dialog } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog } from "@anypal/ui/dialog";
 import type {
   PluginInstallPlan,
   PluginPackagePreparation,

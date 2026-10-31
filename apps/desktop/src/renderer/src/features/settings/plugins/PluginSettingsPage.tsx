@@ -3,20 +3,13 @@ import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useState } from "react";
 import { ChevronDown, Globe2, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import {
-  Button,
-  CollectionToolbar,
-  Menu,
-  ManagementHeader,
-  DialogNotice,
-  Dialog,
-  Input,
-  Select,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  UiProvider,
-} from "@anypal/ui";
+import { Button, Input, Select } from "@anypal/ui/primitives";
+import { CollectionToolbar } from "@anypal/ui/collection";
+import { Menu } from "@anypal/ui/menu";
+import { ManagementHeader } from "@anypal/ui/management-workspace";
+import { DialogNotice, Dialog } from "@anypal/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
+import { UiProvider } from "@anypal/ui/provider";
 import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";

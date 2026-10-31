@@ -4,7 +4,11 @@ import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
 import { LoaderCircle, CheckCheck, GitBranch } from "@anypal/ui/icons";
-import { Button, AgentIdentity, type AgentIdentityProps } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import {
+  AgentIdentity,
+  type AgentIdentityProps,
+} from "@anypal/ui/agent-identity";
 import { useTranslation } from "react-i18next";
 import type {
   ChatMessage,

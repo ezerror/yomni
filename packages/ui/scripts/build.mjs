@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import "./build-reference-css.mjs";
 import "./verify-reference.mjs";
+import "./build-component-loaders.mjs";
 for (const file of [
   "activity-list.css",
   "agent-identity.css",

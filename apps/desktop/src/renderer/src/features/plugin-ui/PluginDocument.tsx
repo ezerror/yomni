@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelSelection } from "@anypal/contracts";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
-import { ChatOverlayCard } from "@anypal/ui";
+import { ChatOverlayCard } from "@anypal/ui/chat";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({
@@ -76,10 +76,7 @@ export function PluginDocument({
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === "pal.plugin.ready") send();
-      if (
-        event.data?.type !== "pal.plugin.action" ||
-        latest.current.disabled
-      )
+      if (event.data?.type !== "pal.plugin.action" || latest.current.disabled)
         return;
       const { action, value } = event.data;
       if (

@@ -6,7 +6,8 @@ import {
   providerSupportsPurpose,
 } from "@anypal/model-catalog";
 import type { ModelProtocol } from "@anypal/contracts";
-import { Button, DialogInset, Input, Select, ToggleRow } from "@anypal/ui";
+import { Button, Input, Select, ToggleRow } from "@anypal/ui/primitives";
+import { DialogInset } from "@anypal/ui/dialog";
 import { Form, FormItem } from "@anypal/ui/settings";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";

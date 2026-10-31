@@ -12,7 +12,7 @@ import { Checkbox } from "./collection-workspace.js";
 import { Menu, type MenuItem } from "./menu.js";
 import { Tooltip } from "./tooltip.js";
 import { LibraryFolderArt } from "./library-browser.js";
-import { FileTypeIcon } from "./file-icon.js";
+import { FileTypeIcon } from "./lazy-file-icon.js";
 import { useFileMarquee } from "./file-marquee.js";
 import { useLibraryText } from "./library-text.js";
 

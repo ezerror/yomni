@@ -4,7 +4,9 @@ import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { ChatApp, Button, DialogNotice } from "@anypal/ui";
+import { ChatApp } from "@anypal/ui/chat";
+import { Button } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
 import {
   ConversationNavigation,
   ConversationRoutingError,
@@ -32,9 +34,6 @@ import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import { PublicTasks } from "../features/public-capabilities/PublicTasks";
 import { AccountMenu } from "../features/accounts/AccountMenu";
-import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
-import { ConnectorWorkbench } from "../features/settings/connectors/ConnectorWorkbench";
-import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@anypal/contracts";
 import "./workbench.css";
 import {
@@ -44,7 +43,7 @@ import {
   type RunStreamStore,
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import { projectLabel } from "../features/projects/project-label";
 import { useTranslation } from "react-i18next";
 import { PanelProvider } from "../features/panels/PanelProvider";
@@ -77,13 +76,31 @@ import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "../features/settings/models/useModelProfiles";
-import {
-  SettingsPage,
-  type SettingsSection,
-} from "../features/settings/SettingsPage";
+import type { SettingsSection } from "../features/settings/SettingsPage";
 
 import { SettingsContainer } from "../features/settings/SettingsContainer";
 import { useSettingsPresentation } from "./settings-presentation";
+
+const PluginWorkbench = lazy(() =>
+  import("../features/plugin-ui/PluginWorkbench").then((module) => ({
+    default: module.PluginWorkbench,
+  })),
+);
+const ConnectorWorkbench = lazy(() =>
+  import("../features/settings/connectors/ConnectorWorkbench").then(
+    (module) => ({ default: module.ConnectorWorkbench }),
+  ),
+);
+const PluginSettingsPage = lazy(() =>
+  import("../features/settings/plugins/PluginSettingsPage").then((module) => ({
+    default: module.PluginSettingsPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import("../features/settings/SettingsPage").then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
 
 function StreamingChatWorkspace({
   streamStore,
@@ -1588,46 +1605,54 @@ function ProjectApp({
       </div>
       {pluginsPage && (
         <main className="plugins-workbench" aria-label={t("plugins.title")}>
-          <PluginSettingsPage
-            key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
-            initialPluginId={workbenchResource}
-            projectId={projectId}
-            sessionId={conversations.active?.id}
-          />
+          <Suspense fallback={null}>
+            <PluginSettingsPage
+              key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
+              initialPluginId={workbenchResource}
+              projectId={projectId}
+              sessionId={conversations.active?.id}
+            />
+          </Suspense>
         </main>
       )}
       {connectorsPage && (
-        <ConnectorWorkbench projectId={projectId} sessionId={uiSessionId} />
+        <Suspense fallback={null}>
+          <ConnectorWorkbench projectId={projectId} sessionId={uiSessionId} />
+        </Suspense>
       )}
       {settings !== null && (
         <SettingsContainer
           presentation={settingsPresentation}
           onClose={() => setSettings(null)}
         >
-          <SettingsPage
-            initialPage={settingsPage}
-            projectId={projectId}
-            section={settings}
-            sessionId={conversations.active?.id}
-            onSectionChange={(section) => {
-              setSettingsPage("");
-              setSettings(section);
-            }}
-            onBack={() => setSettings(null)}
-            profiles={api.profiles}
-            onProfilesChanged={api.refresh}
-          />
+          <Suspense fallback={null}>
+            <SettingsPage
+              initialPage={settingsPage}
+              projectId={projectId}
+              section={settings}
+              sessionId={conversations.active?.id}
+              onSectionChange={(section) => {
+                setSettingsPage("");
+                setSettings(section);
+              }}
+              onBack={() => setSettings(null)}
+              profiles={api.profiles}
+              onProfilesChanged={api.refresh}
+            />
+          </Suspense>
         </SettingsContainer>
       )}
       {activeWorkbench &&
         activeWorkbench.conversationView?.placement !== "workbench" &&
         !pageSettings && (
-          <PluginWorkbench
-            key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`}
-            descriptor={activeWorkbench}
-            projectId={activeWorkbench.scopeProjectId}
-            resource={workbenchResource}
-          />
+          <Suspense fallback={null}>
+            <PluginWorkbench
+              key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`}
+              descriptor={activeWorkbench}
+              projectId={activeWorkbench.scopeProjectId}
+              resource={workbenchResource}
+            />
+          </Suspense>
         )}
       {workbenchError && (
         <p className="run-error" role="alert">

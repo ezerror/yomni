@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, DialogNotice, StorageBar } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
+import { StorageBar } from "@anypal/ui/storage-bar";
 import { SettingsPage } from "@anypal/ui/settings";
 import type { StorageCategory, StorageSnapshot } from "@anypal/contracts";
 import "./storage-settings.css";

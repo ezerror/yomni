@@ -1,5 +1,5 @@
 import { PublicTasks } from "../features/public-capabilities/PublicTasks";
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import { Home, Settings } from "@anypal/ui/icons";
 import type { PluginUiDescriptor } from "@anypal/contracts";

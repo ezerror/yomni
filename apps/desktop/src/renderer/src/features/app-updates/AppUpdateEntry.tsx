@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogNotice, Tooltip } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { Download, RefreshCw } from "@anypal/ui/icons";
-import { MarkdownView } from "@anypal/ui/markdown";
 import type { AppUpdateState } from "../../../../../../../packages/contracts/src/app-update";
 import "./app-updates.css";
+const MarkdownView = lazy(() =>
+  import("@anypal/ui/markdown").then((module) => ({
+    default: module.MarkdownView,
+  })),
+);
 export function AppUpdateEntry() {
   const { i18n } = useTranslation("core"),
     zh = i18n.language.startsWith("zh");
@@ -204,14 +210,16 @@ export function AppUpdateEntry() {
           <section className="app-update-notes">
             <h3>{zh ? "发布说明" : "Release notes"}</h3>
             <div>
-              <MarkdownView
-                components={{
-                  img: () => null,
-                  a: ({ children }) => <span>{children}</span>,
-                }}
-              >
-                {notes}
-              </MarkdownView>
+              <Suspense fallback={null}>
+                <MarkdownView
+                  components={{
+                    img: () => null,
+                    a: ({ children }) => <span>{children}</span>,
+                  }}
+                >
+                  {notes}
+                </MarkdownView>
+              </Suspense>
             </div>
           </section>
         ) : (

@@ -1,4 +1,4 @@
-import { ToolExecution } from "@anypal/ui";
+import { ToolExecution } from "@anypal/ui/tool-execution";
 import { AlertCircle } from "@anypal/ui/icons";
 import type {
   ChatMessage,

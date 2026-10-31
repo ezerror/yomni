@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, PopoverMorph, Tooltip } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { PopoverMorph } from "@anypal/ui/popover-morph";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { MessageSquare, Pencil, Trash2 } from "@anypal/ui/icons";
 import type { Attachment } from "@anypal/contracts";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";

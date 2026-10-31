@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 
 export function CloseApplicationDialog() {
   const [state, setState] = useState({ open: false, tray: false });

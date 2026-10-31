@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch } from "@anypal/ui";
+import { Switch } from "@anypal/ui/primitives";
 import {
   Form,
   FormItem,

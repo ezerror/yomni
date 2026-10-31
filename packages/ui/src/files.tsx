@@ -6,7 +6,7 @@ export {
   type FileLocation,
 } from "./file-location.js";
 export { FileReference } from "./file-reference.js";
-export { FileTypeIcon } from "./file-icon.js";
+export { FileTypeIcon } from "./lazy-file-icon.js";
 export {
   FileTreeView,
   type FileTreeEntry,

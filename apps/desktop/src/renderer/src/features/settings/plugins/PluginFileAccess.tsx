@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
 
 /** Host settings only: plugin pages cannot submit their own grants. */
 export function PluginFileAccess({

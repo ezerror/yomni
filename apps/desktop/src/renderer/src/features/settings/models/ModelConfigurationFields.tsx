@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { CatalogModel, ModelConfiguration } from "@anypal/contracts";
 import { REASONING_EFFORTS, catalogEfforts } from "@anypal/model-catalog";
-import { Input, Select } from "@anypal/ui";
+import { Input, Select } from "@anypal/ui/primitives";
 import { ReasoningEffortControl } from "@anypal/ui/agent";
 
 export function ModelConfigurationFields({

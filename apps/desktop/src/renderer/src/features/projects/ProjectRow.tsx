@@ -13,7 +13,7 @@ import {
   EyeOff,
   ListChecks,
 } from "@anypal/ui/icons";
-import { Menu, type MenuItem } from "@anypal/ui";
+import { Menu, type MenuItem } from "@anypal/ui/menu";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@anypal/contracts";
 import { ProjectPreview } from "./ProjectPreview";
@@ -225,7 +225,6 @@ export function ProjectRow({
         >
           <button
             className="project-select"
-
             aria-current={active ? "true" : undefined}
             disabled={busy}
             aria-expanded={expanded}

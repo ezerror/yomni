@@ -1,4 +1,5 @@
-import { PanelDockAction, Tooltip } from "@anypal/ui";
+import { PanelDockAction } from "@anypal/ui/panel-dock";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { PanelBottom, PanelRight } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { usePanels } from "./PanelProvider";

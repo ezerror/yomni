@@ -4,8 +4,8 @@ import {
   AnimatedSidebar,
   AnimatedSidebarContent,
   AnimatedSidebarHeader,
-  Tooltip,
-} from "@anypal/ui";
+} from "@anypal/ui/animated-sidebar";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { MessageSquarePlus, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";

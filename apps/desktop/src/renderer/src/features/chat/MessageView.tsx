@@ -1,10 +1,7 @@
 import { MessageMarkdown } from "./MessageMarkdown";
-import { Tooltip } from "@anypal/ui";
-import {
-  ChatAttachments,
-  ChatMessageSurface,
-  AgentReasoning,
-} from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
+import { ChatAttachments, ChatMessageSurface } from "@anypal/ui/chat";
+import { AgentReasoning } from "@anypal/ui/agent-activity";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import {
@@ -61,12 +58,7 @@ export const MessageView = memo(function MessageView({
   readonly onQuote?:
     | ((
         message: ChatMessage,
-        mode?:
-          | "quote"
-          | "restore"
-          | "branch"
-          | "edit"
-          | "regenerate",
+        mode?: "quote" | "restore" | "branch" | "edit" | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
 }): React.JSX.Element {
@@ -246,7 +238,9 @@ export const MessageView = memo(function MessageView({
           )}
         </div>
       )}
-      {Children.count(after) > 0 && <div className="message-after">{after}</div>}
+      {Children.count(after) > 0 && (
+        <div className="message-after">{after}</div>
+      )}
       {!editing &&
         !live &&
         !intermediate &&

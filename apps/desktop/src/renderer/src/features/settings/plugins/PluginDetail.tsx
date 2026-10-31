@@ -5,7 +5,8 @@ import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
-import { Button, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
 import { PluginFileAccess } from "./PluginFileAccess";
 
 interface Props {

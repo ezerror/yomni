@@ -2,15 +2,8 @@ import { useState } from "react";
 import { ArrowLeft, Wrench } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@anypal/contracts";
-import {
-  Button,
-  Dialog,
-  DialogNotice,
-  Input,
-  Select,
-  Textarea,
-  Switch,
-} from "@anypal/ui";
+import { Button, Input, Select, Textarea, Switch } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 import { Form, FormItem } from "@anypal/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";

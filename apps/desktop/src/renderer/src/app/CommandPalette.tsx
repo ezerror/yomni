@@ -1,4 +1,7 @@
-import { CommandMenuDialog, type CommandMenuItem } from "@anypal/ui";
+import {
+  CommandMenuDialog,
+  type CommandMenuItem,
+} from "@anypal/ui/command-menu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare } from "@anypal/ui/icons";
 import type {

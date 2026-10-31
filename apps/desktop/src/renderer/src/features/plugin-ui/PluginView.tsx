@@ -4,10 +4,10 @@ import {
   Select,
   Input,
   Textarea,
-  Tooltip,
   ToggleRow,
-  MenuAction,
-} from "@anypal/ui";
+} from "@anypal/ui/primitives";
+import { Tooltip } from "@anypal/ui/tooltip";
+import { MenuAction } from "@anypal/ui/menu";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {

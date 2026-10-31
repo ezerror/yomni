@@ -1,10 +1,7 @@
 import { useTranslation } from "react-i18next";
-import {
-  Input,
-  ModelCard,
-  ModelCardSection,
-  ModelCapabilities,
-} from "@anypal/ui";
+import { Input } from "@anypal/ui/primitives";
+import { ModelCard, ModelCardSection } from "@anypal/ui/model-card";
+import { ModelCapabilities } from "@anypal/ui/model-capabilities";
 import type { CatalogModel } from "@anypal/contracts";
 import { modelInputModalities } from "@anypal/model-catalog";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";

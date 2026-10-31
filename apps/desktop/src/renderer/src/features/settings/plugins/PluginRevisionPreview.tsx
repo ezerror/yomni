@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RevisionPreview } from "@anypal/contracts";
-import { Button, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
 import { pluginRevisionApi } from "../../../app/plugin-api";
 
 export function PluginRevisionPreview({ id }: { id: string }) {

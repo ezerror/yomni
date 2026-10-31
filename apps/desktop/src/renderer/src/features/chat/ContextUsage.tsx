@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { RunMetrics } from "@anypal/contracts";
-import { AgentContextUsage } from "@anypal/ui";
+import { AgentContextUsage } from "@anypal/ui/agent-context-usage";
 import { useLayoutEffect, useRef, useState } from "react";
 /** The desktop and component library render the same request-context view. */
 export function ContextUsage({

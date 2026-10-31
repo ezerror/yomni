@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { PanelResizeHandle } from "@anypal/ui";
+import { PanelResizeHandle } from "@anypal/ui/panel-dock";
 import { usePanels } from "./PanelProvider";
 import {
   regionForPane,

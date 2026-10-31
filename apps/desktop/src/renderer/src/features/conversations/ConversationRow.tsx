@@ -13,7 +13,7 @@ import {
   EyeOff,
   MessageSquare,
 } from "@anypal/ui/icons";
-import { Menu, type MenuItem } from "@anypal/ui";
+import { Menu, type MenuItem } from "@anypal/ui/menu";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@anypal/contracts";
 import { ConversationTitle } from "./ConversationTitle";
@@ -98,7 +98,6 @@ export function ConversationRow({
             type="button"
             className="conversation"
             data-sidebar-session={item.id}
-
             aria-current={active ? "page" : undefined}
             aria-pressed={selected || undefined}
             onClick={onSelect}
@@ -195,7 +194,6 @@ export function ConversationRow({
             {activity && (
               <span
                 className={`conversation-activity ${activity}`}
-
                 role="status"
                 aria-label={t(`conversations.activity.${activity}`)}
               >

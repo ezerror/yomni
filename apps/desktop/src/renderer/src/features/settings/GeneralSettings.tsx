@@ -12,7 +12,7 @@ import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
 import { NetworkSettings } from "./NetworkSettings";
 import { useTranslation } from "react-i18next";
-import { Select } from "@anypal/ui";
+import { Select } from "@anypal/ui/primitives";
 import {
   Form,
   FormItem,

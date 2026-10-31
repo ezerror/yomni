@@ -11,7 +11,8 @@ import type {
   ModelProfile,
   ModelSelection,
 } from "@anypal/contracts";
-import { ModelSelector, ModelCapabilities } from "@anypal/ui";
+import { ModelSelector } from "@anypal/ui/model-selector";
+import { ModelCapabilities } from "@anypal/ui/model-capabilities";
 import { ModelBrandIcon } from "../../components/ModelBrandIcon";
 
 interface Props {

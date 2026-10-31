@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { ExtensionCatalogItem, ExtensionCatalogList } from "@anypal/ui";
+import {
+  ExtensionCatalogItem,
+  ExtensionCatalogList,
+} from "@anypal/ui/extension-presentation";
 import type { PluginStatus } from "@anypal/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 

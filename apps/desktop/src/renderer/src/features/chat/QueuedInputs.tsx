@@ -1,7 +1,8 @@
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Menu } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Menu } from "@anypal/ui/menu";
 import { CornerDownRight, Trash2 } from "@anypal/ui/icons";
 import { FileTypeIcon } from "@anypal/ui/files";
 import {

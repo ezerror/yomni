@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "@anypal/ui/icons";
-import { ChatToolbarButton } from "@anypal/ui";
+import { ChatToolbarButton } from "@anypal/ui/chat";
 import type { PluginUiRequest } from "@anypal/contracts";
 
 export function WorkbenchRolePicker({

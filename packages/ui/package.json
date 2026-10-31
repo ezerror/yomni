@@ -14,6 +14,18 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./model-brand-icon": {
+      "types": "./dist/model-brand-icon.d.ts",
+      "import": "./dist/model-brand-icon.js"
+    },
+    "./line-diff": {
+      "types": "./dist/line-diff.d.ts",
+      "import": "./dist/line-diff.js"
+    },
+    "./component-loaders": {
+      "types": "./dist/component-loaders.d.ts",
+      "import": "./dist/component-loaders.js"
+    },
     "./file-reference.css": "./dist/file-reference.css",
     "./capsule-toolbar.css": "./dist/capsule-toolbar.css",
     "./capsule-toolbar": {
@@ -77,7 +89,159 @@
       "import": "./dist/markdown.js"
     },
     "./markdown.css": "./dist/markdown.css",
-    "./menu.css": "./dist/menu.css"
+    "./menu.css": "./dist/menu.css",
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "import": "./dist/chat.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives.d.ts",
+      "import": "./dist/primitives.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./pal-logo": {
+      "types": "./dist/pal-logo.d.ts",
+      "import": "./dist/pal-logo.js"
+    },
+    "./command-menu": {
+      "types": "./dist/command-menu.d.ts",
+      "import": "./dist/command-menu.js"
+    },
+    "./animated-sidebar": {
+      "types": "./dist/animated-sidebar.d.ts",
+      "import": "./dist/animated-sidebar.js"
+    },
+    "./appearance": {
+      "types": "./dist/appearance.d.ts",
+      "import": "./dist/appearance.js"
+    },
+    "./popover-morph": {
+      "types": "./dist/popover-morph.d.ts",
+      "import": "./dist/popover-morph.js"
+    },
+    "./message-scroller": {
+      "types": "./dist/message-scroller.d.ts",
+      "import": "./dist/message-scroller.js"
+    },
+    "./agent-identity": {
+      "types": "./dist/agent-identity.d.ts",
+      "import": "./dist/agent-identity.js"
+    },
+    "./agent-context-usage": {
+      "types": "./dist/agent-context-usage.d.ts",
+      "import": "./dist/agent-context-usage.js"
+    },
+    "./conversation-welcome": {
+      "types": "./dist/conversation-welcome.d.ts",
+      "import": "./dist/conversation-welcome.js"
+    },
+    "./agent-activity": {
+      "types": "./dist/agent-activity.d.ts",
+      "import": "./dist/agent-activity.js"
+    },
+    "./model-selector": {
+      "types": "./dist/model-selector.d.ts",
+      "import": "./dist/model-selector.js"
+    },
+    "./model-capabilities": {
+      "types": "./dist/model-capabilities.d.ts",
+      "import": "./dist/model-capabilities.js"
+    },
+    "./agent-tool-results": {
+      "types": "./dist/agent-tool-results.d.ts",
+      "import": "./dist/agent-tool-results.js"
+    },
+    "./agent-result-link": {
+      "types": "./dist/agent-result-link.d.ts",
+      "import": "./dist/agent-result-link.js"
+    },
+    "./agent-disclosure": {
+      "types": "./dist/agent-disclosure.d.ts",
+      "import": "./dist/agent-disclosure.js"
+    },
+    "./panel-dock": {
+      "types": "./dist/panel-dock.d.ts",
+      "import": "./dist/panel-dock.js"
+    },
+    "./notifications": {
+      "types": "./dist/notifications.d.ts",
+      "import": "./dist/notifications.js"
+    },
+    "./link-preview": {
+      "types": "./dist/link-preview.d.ts",
+      "import": "./dist/link-preview.js"
+    },
+    "./tasks": {
+      "types": "./dist/tasks.d.ts",
+      "import": "./dist/tasks.js"
+    },
+    "./collection": {
+      "types": "./dist/collection.d.ts",
+      "import": "./dist/collection.js"
+    },
+    "./tabs": {
+      "types": "./dist/tabs.d.ts",
+      "import": "./dist/tabs.js"
+    },
+    "./manage-item": {
+      "types": "./dist/manage-item.d.ts",
+      "import": "./dist/manage-item.js"
+    },
+    "./model-service-card": {
+      "types": "./dist/model-service-card.d.ts",
+      "import": "./dist/model-service-card.js"
+    },
+    "./model-card": {
+      "types": "./dist/model-card.d.ts",
+      "import": "./dist/model-card.js"
+    },
+    "./request-headers": {
+      "types": "./dist/request-headers.d.ts",
+      "import": "./dist/request-headers.js"
+    },
+    "./action-tile": {
+      "types": "./dist/action-tile.d.ts",
+      "import": "./dist/action-tile.js"
+    },
+    "./extension-presentation": {
+      "types": "./dist/extension-presentation.d.ts",
+      "import": "./dist/extension-presentation.js"
+    },
+    "./extension-access-catalog": {
+      "types": "./dist/extension-access-catalog.d.ts",
+      "import": "./dist/extension-access-catalog.js"
+    },
+    "./card": {
+      "types": "./dist/card.d.ts",
+      "import": "./dist/card.js"
+    },
+    "./management-workspace": {
+      "types": "./dist/management-workspace.d.ts",
+      "import": "./dist/management-workspace.js"
+    },
+    "./tool-loading-select": {
+      "types": "./dist/tool-loading-select.d.ts",
+      "import": "./dist/tool-loading-select.js"
+    },
+    "./settings-workspace": {
+      "types": "./dist/settings-workspace.d.ts",
+      "import": "./dist/settings-workspace.js"
+    },
+    "./storage-bar": {
+      "types": "./dist/storage-bar.d.ts",
+      "import": "./dist/storage-bar.js"
+    },
+    "./appearance-settings": {
+      "types": "./dist/appearance-settings.d.ts",
+      "import": "./dist/appearance-settings.js"
+    },
+    "./color-picker": {
+      "types": "./dist/color-picker.d.ts",
+      "import": "./dist/color-picker.js"
+    }
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",

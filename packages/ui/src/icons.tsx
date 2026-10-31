@@ -171,7 +171,7 @@ import { FlowArrowIcon as WorkflowGlyph } from "@phosphor-icons/react/dist/csr/F
 import { WrenchIcon as WrenchGlyph } from "@phosphor-icons/react/dist/csr/Wrench";
 import { XIcon as XGlyph } from "@phosphor-icons/react/dist/csr/X";
 
-import { IconContext } from "@phosphor-icons/react";
+import { IconContext } from "@phosphor-icons/react/dist/lib/context";
 const SelectedIconContext = createContext(false);
 export function SelectedIconProvider({
   active,

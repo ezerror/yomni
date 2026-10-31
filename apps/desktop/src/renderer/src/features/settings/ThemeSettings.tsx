@@ -1,7 +1,9 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TypographySettings, Button, ColorPicker, Select } from "@anypal/ui";
+import { TypographySettings } from "@anypal/ui/appearance-settings";
+import { Button, Select } from "@anypal/ui/primitives";
+import { ColorPicker } from "@anypal/ui/color-picker";
 import {
   Form,
   FormItem,

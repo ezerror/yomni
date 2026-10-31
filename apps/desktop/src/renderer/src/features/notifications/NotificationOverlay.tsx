@@ -4,9 +4,9 @@ import {
   NotificationCard,
   NotificationStack,
   NotificationForm,
-  UiProvider,
-  Tooltip,
-} from "@anypal/ui";
+} from "@anypal/ui/notifications";
+import { UiProvider } from "@anypal/ui/provider";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { CheckCheck, Settings, X, BellOff } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type {
@@ -135,9 +135,7 @@ export function NotificationOverlay() {
           {item.target && (
             <button
               onClick={() =>
-                perform(() =>
-                  window.pal.notifications.change(item.id, "open"),
-                )
+                perform(() => window.pal.notifications.change(item.id, "open"))
               }
             >
               {item.pending ? text("前往处理", "Review") : text("查看", "View")}
@@ -146,9 +144,7 @@ export function NotificationOverlay() {
           {!item.read && (
             <button
               onClick={() =>
-                perform(() =>
-                  window.pal.notifications.change(item.id, "read"),
-                )
+                perform(() => window.pal.notifications.change(item.id, "read"))
               }
             >
               {text("标为已读", "Mark read")}

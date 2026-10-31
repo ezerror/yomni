@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AgentTaskButton } from "@anypal/ui";
+import { AgentTaskButton } from "@anypal/ui/agent-identity";
 import type { Conversation, SessionId, ToolCall } from "@anypal/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";

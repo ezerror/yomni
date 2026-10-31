@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, LoaderCircle } from "@anypal/ui/icons";
-import { Button, Dialog, DialogNotice, Input, Select } from "@anypal/ui";
+import { Button, Input, Select } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 import type {
   VendorAccountProvider,
   VendorLoginEvent,
@@ -54,7 +55,8 @@ export function VendorLoginDialog({
   const latestPrompt = [...events]
     .reverse()
     .find((event) => event.type === "prompt") as
-    Extract<VendorLoginEvent, { type: "prompt" }> | undefined;
+    | Extract<VendorLoginEvent, { type: "prompt" }>
+    | undefined;
   const promptCancelled =
     latestPrompt &&
     events.some(
@@ -66,11 +68,13 @@ export function VendorLoginDialog({
   const authUrl = [...events]
     .reverse()
     .find((event) => event.type === "authUrl") as
-    Extract<VendorLoginEvent, { type: "authUrl" }> | undefined;
+    | Extract<VendorLoginEvent, { type: "authUrl" }>
+    | undefined;
   const deviceCode = [...events]
     .reverse()
     .find((event) => event.type === "deviceCode") as
-    Extract<VendorLoginEvent, { type: "deviceCode" }> | undefined;
+    | Extract<VendorLoginEvent, { type: "deviceCode" }>
+    | undefined;
   async function submit() {
     if (!latestPrompt || !answer.trim() || busy) return;
     setBusy(true);

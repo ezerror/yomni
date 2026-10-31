@@ -3,7 +3,7 @@ import type {
   ConnectionAdapterDescriptor,
 } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
-import { Input, Select, Switch, Textarea } from "@anypal/ui";
+import { Input, Select, Switch, Textarea } from "@anypal/ui/primitives";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { CliDiscovery } from "./CliDiscovery";
 export function ConnectionFields({

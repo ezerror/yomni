@@ -9,7 +9,8 @@ import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
 import { Terminal, RefreshCw } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogInset, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogInset, DialogNotice } from "@anypal/ui/dialog";
 
 export function AgentConnectionEditor({
   connection,

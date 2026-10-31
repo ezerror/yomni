@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { DialogNotice } from "@anypal/ui";
+import { DialogNotice } from "@anypal/ui/dialog";
 import type { DesktopApi } from "@anypal/contracts";
 
 type Diagnostics = Awaited<

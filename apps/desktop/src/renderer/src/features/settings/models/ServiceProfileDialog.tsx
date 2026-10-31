@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SlidersHorizontal, Plug, Check } from "@anypal/ui/icons";
-import { Button, Dialog, DialogNotice, DialogSection } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
 import type { ModelProfile } from "@anypal/contracts";
 import {
   ServiceModelsEditor,

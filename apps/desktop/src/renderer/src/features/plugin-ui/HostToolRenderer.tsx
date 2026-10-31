@@ -1,6 +1,6 @@
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
-import { AgentResultProvider } from "@anypal/ui";
+import { AgentResultProvider } from "@anypal/ui/agent-result-link";
 import { ToolResultLink } from "../panels/PreviewLink";
 import "@anypal/ui/styles.css";
 import type {

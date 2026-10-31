@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Cpu, Search } from "@anypal/ui/icons";
-import { Button, DialogNotice, Input, ModelCard } from "@anypal/ui";
+import { Button, Input } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
+import { ModelCard } from "@anypal/ui/model-card";
 
 export type LocalEmbeddingModel = Awaited<
   ReturnType<typeof window.pal.models.localEmbeddings>

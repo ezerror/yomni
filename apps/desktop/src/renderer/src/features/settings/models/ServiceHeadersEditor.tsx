@@ -1,4 +1,4 @@
-import { RequestHeadersEditor } from "@anypal/ui";
+import { RequestHeadersEditor } from "@anypal/ui/request-headers";
 import { useTranslation } from "react-i18next";
 
 const PRESETS = Object.entries({

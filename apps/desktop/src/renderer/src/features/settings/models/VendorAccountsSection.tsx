@@ -10,14 +10,10 @@ import { useTranslation } from "react-i18next";
 import type { VendorAccountProvider, VendorAccount } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { VendorLoginDialog } from "./VendorLoginDialog";
-import {
-  ActionTile,
-  Button,
-  Dialog,
-  DialogNotice,
-  IconButton,
-  ManageItem,
-} from "@anypal/ui";
+import { ActionTile } from "@anypal/ui/action-tile";
+import { Button, IconButton } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { ManageItem } from "@anypal/ui/manage-item";
 import "./vendor-accounts.css";
 import { SettingsEmptyState } from "@anypal/ui/settings";
 

@@ -2,15 +2,9 @@ import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
 import { Plus, Search } from "@anypal/ui/icons";
-import {
-  Button,
-  Dialog,
-  DialogNotice,
-  Input,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@anypal/ui";
+import { Button, Input } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
 import { SettingsPage } from "@anypal/ui/settings";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile } from "@anypal/contracts";

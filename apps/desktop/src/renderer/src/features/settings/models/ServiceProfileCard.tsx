@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ModelServiceCard } from "@anypal/ui";
+import { ModelServiceCard } from "@anypal/ui/model-service-card";
 import type { ModelProfile } from "@anypal/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 

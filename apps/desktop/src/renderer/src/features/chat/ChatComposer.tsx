@@ -1,6 +1,6 @@
 import { useStableEvent } from "./useStableEvent";
 import { FileTypeIcon } from "@anypal/ui/files";
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
 import {
   ChatAttachments,
   ChatToolbarButton,
@@ -9,7 +9,7 @@ import {
   PromptInputToolbar,
   PromptInputActions,
   PromptInputSubmit,
-} from "@anypal/ui";
+} from "@anypal/ui/chat";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,

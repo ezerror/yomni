@@ -1,4 +1,5 @@
-import { Menu, Tooltip } from "@anypal/ui";
+import { Menu } from "@anypal/ui/menu";
+import { Tooltip } from "@anypal/ui/tooltip";
 import {
   Box,
   CalendarDays,

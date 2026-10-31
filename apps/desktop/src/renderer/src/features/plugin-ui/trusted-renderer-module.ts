@@ -1,9 +1,10 @@
 import * as React from "react";
+import { loadUiComponents } from "@anypal/ui/component-loaders";
 type TrustedRenderer = {
   react: typeof React;
   uiMarkdownCss?: string;
   uiMarkdown?: typeof import("@anypal/ui/markdown");
-  uiFull?: typeof import("@anypal/ui");
+  uiFull?: Partial<typeof import("@anypal/ui")>;
   uiToolExecution?: typeof import("@anypal/ui/tool-execution");
 };
 /** Shared loader for existing host renderers and UI slot modules. No component registry. */
@@ -17,8 +18,23 @@ export async function loadTrustedComponent(
   };
   const shared = bridge.__palTrustedRenderer ?? { react: React };
   bridge.__palTrustedRenderer = shared;
-  if (/__palTrustedRenderer\.uiFull/.test(source))
-    shared.uiFull = await import("@anypal/ui");
+  const uiReferences = [
+    ...source.matchAll(
+      /__palTrustedRenderer\.uiFull(?:\.([A-Za-z_$][\w$]*))?/g,
+    ),
+  ];
+  if (uiReferences.length) {
+    // New bundles retain only the named exports they use. Previously published
+    // bundles can still request the complete namespace through the same bridge.
+    shared.uiFull = uiReferences.every((match) => match[1])
+      ? {
+          ...shared.uiFull,
+          ...(await loadUiComponents([
+            ...new Set(uiReferences.map((match) => match[1]!)),
+          ])),
+        }
+      : await import("@anypal/ui");
+  }
   if (/__palTrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("@anypal/ui/tool-execution");
   if (/__palTrustedRenderer\.uiMarkdown\b/.test(source))

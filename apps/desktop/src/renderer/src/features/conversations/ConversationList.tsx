@@ -12,9 +12,9 @@ import {
   conversationSelectionAnchorElement,
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
-import { Menu, type MenuItem } from "@anypal/ui";
+import { Menu, type MenuItem } from "@anypal/ui/menu";
 import { Pin, PinOff, Eye, Archive } from "@anypal/ui/icons";
-import { SidebarReveal } from "@anypal/ui";
+import { SidebarReveal } from "@anypal/ui/animated-sidebar";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
 import { useBackgroundTasks } from "./BackgroundTasks";
@@ -25,7 +25,7 @@ import type {
   ConversationSummary,
   SessionId,
 } from "@anypal/contracts";
-import { ChatSidebarSection } from "@anypal/ui";
+import { ChatSidebarSection } from "@anypal/ui/chat";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";
@@ -46,7 +46,8 @@ export interface ConversationListProps {
   readonly scrollActive?: boolean | undefined;
   readonly onAttention?: ((id: SessionId) => void) | undefined;
   readonly managementRequest?:
-    { action: "archive" | "hidden" | "select"; key: number } | undefined;
+    | { action: "archive" | "hidden" | "select"; key: number }
+    | undefined;
   readonly compact?: boolean | undefined;
   readonly initialLimit?: number | undefined;
   readonly scopeKey?: string | undefined;

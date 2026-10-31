@@ -1,7 +1,7 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "@anypal/ui/icons";
-import { AgentDisclosure } from "@anypal/ui";
+import { AgentDisclosure } from "@anypal/ui/agent-disclosure";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage, ToolCall, ToolDefinition } from "@anypal/contracts";

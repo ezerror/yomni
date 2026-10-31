@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 import type { ProviderDelegationGrant } from "@anypal/contracts";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";

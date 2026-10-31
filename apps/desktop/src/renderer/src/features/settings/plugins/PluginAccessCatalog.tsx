@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { PluginManifest, PluginStatus } from "@anypal/contracts";
-import { ExtensionAccessCatalog } from "@anypal/ui";
+import { ExtensionAccessCatalog } from "@anypal/ui/extension-access-catalog";
 import { collectPluginAccess } from "./plugin-access-catalog";
 
 export function PluginAccessCatalog({

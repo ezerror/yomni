@@ -12,7 +12,7 @@ import {
   typographyCodeFontFamilies,
   type Appearance,
   type AppearancePreset,
-} from "@anypal/ui";
+} from "@anypal/ui/appearance";
 export type ThemeMode = "system" | "light" | "dark";
 export type UiFont = "system" | "noto" | "yahei";
 export type ContentFont = "ui" | "noto" | "yahei";

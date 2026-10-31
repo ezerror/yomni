@@ -1,4 +1,5 @@
-import { AgentToolOutput, AgentResultProvider } from "@anypal/ui";
+import { AgentToolOutput } from "@anypal/ui/agent-tool-results";
+import { AgentResultProvider } from "@anypal/ui/agent-result-link";
 import type { ToolPresentation } from "@anypal/contracts";
 import { ToolResultLink } from "../panels/PreviewLink";
 /** The app and catalog share result layouts; the host supplies navigation. */

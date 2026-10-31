@@ -1,7 +1,7 @@
 import { Database, Gauge, Repeat, Sigma, Timer } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { RunMetrics } from "@anypal/contracts";
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { ModelBrandIcon } from "../../components/ModelBrandIcon";
 
 export function formatTokens(value: number): string {

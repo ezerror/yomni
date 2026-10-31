@@ -1,4 +1,4 @@
-import { ChatSidebarFooterExtensions } from "@anypal/ui";
+import { ChatSidebarFooterExtensions } from "@anypal/ui/chat";
 import { SettingsExtensionItems } from "@anypal/ui/settings";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginUiProvider } from "./PluginUiProvider";

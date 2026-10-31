@@ -12,7 +12,7 @@ import { conversationStatusIds } from "../conversations/conversation-status";
 import { SshConnectionsDialog } from "./SshConnectionsDialog";
 import { useConversationActivity } from "../conversations/useConversationActivity";
 import { useConversationUnread } from "../conversations/conversation-read-state";
-import { SidebarReveal } from "@anypal/ui";
+import { SidebarReveal } from "@anypal/ui/animated-sidebar";
 import { useSidebarLayout } from "../../app/sidebar-preferences";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,13 +27,9 @@ import {
 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@anypal/contracts";
-import {
-  AnimatedSidebarGroup,
-  Menu,
-  MenuAction,
-  MenuPanel,
-  PopoverMorph,
-} from "@anypal/ui";
+import { AnimatedSidebarGroup } from "@anypal/ui/animated-sidebar";
+import { Menu, MenuAction, MenuPanel } from "@anypal/ui/menu";
+import { PopoverMorph } from "@anypal/ui/popover-morph";
 import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
@@ -349,9 +345,7 @@ export function ProjectPicker({
                 disabled={busy}
                 onSelect={() => {
                   setAdding(false);
-                  void addProject(() =>
-                    window.pal.projects.importDirectory(),
-                  );
+                  void addProject(() => window.pal.projects.importDirectory());
                 }}
               >
                 {t("project.import")}

@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
-import { LinkPreview, WebsiteFavicon } from "@anypal/ui";
+import { LinkPreview } from "@anypal/ui/link-preview";
+import { WebsiteFavicon } from "@anypal/ui/agent-result-link";
 import { FileReference, parseFileReference } from "@anypal/ui/files";
 import { usePanels } from "./PanelProvider";
 const loadPreview = (url: string) => window.pal.app.linkPreview(url);

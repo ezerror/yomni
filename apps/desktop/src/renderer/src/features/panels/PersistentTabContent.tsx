@@ -2,6 +2,8 @@ import { visibleExpandedRegion } from "./dock-region-resize";
 import { paneIds, visibleExpandedPane } from "./dock-layout";
 import { createPortal } from "react-dom";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -17,7 +19,7 @@ import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
-import { ChildConversationPanel } from "../chat/ChildConversationPanel";
+const ChildConversationPanel = lazy(() => import("../chat/ChildConversationPanel").then((module) => ({ default: module.ChildConversationPanel })));
 
 function StagePanelTarget({ id }: { id: string }) {
   const { setStageTarget } = usePanels();
@@ -193,7 +195,9 @@ export function PersistentTabContent({
       }
     >
       {tab.childSessionId ? (
+        <Suspense fallback={null}>
         <ChildConversationPanel sessionId={tab.childSessionId} />
+        </Suspense>
       ) : tab.stageId ? (
         <StagePanelTarget id={tab.stageId} />
       ) : tab.id === "host.injected" ? (

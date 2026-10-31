@@ -5,10 +5,10 @@ import {
   AnimatedSidebar,
   AnimatedSidebarContent,
   AnimatedSidebarItem,
-  SettingsWorkspace,
-  UiProvider,
-  Button,
-} from "@anypal/ui";
+} from "@anypal/ui/animated-sidebar";
+import { SettingsWorkspace } from "@anypal/ui/settings-workspace";
+import { UiProvider } from "@anypal/ui/provider";
+import { Button } from "@anypal/ui/primitives";
 import "@anypal/ui/styles.css";
 
 import { SettingsPage as SettingsContentPage } from "@anypal/ui/settings";

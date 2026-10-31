@@ -7,7 +7,8 @@ import {
   Settings2,
   UserRound,
 } from "@anypal/ui/icons";
-import { ChatToolbarButton, Dialog, DialogSection } from "@anypal/ui";
+import { ChatToolbarButton } from "@anypal/ui/chat";
+import { Dialog, DialogSection } from "@anypal/ui/dialog";
 import type {
   ConversationWorkspace,
   ModelProfile,

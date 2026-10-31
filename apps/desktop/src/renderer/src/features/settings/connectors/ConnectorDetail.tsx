@@ -6,7 +6,8 @@ import {
   type ConnectorCatalogEntry,
   type ConnectorInstance,
 } from "@anypal/contracts";
-import { Button, Dialog, DialogNotice, Input, Switch } from "@anypal/ui";
+import { Button, Input, Switch } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 import { Form, FormItem } from "@anypal/ui/settings";
 import {
   ArrowUpRight,

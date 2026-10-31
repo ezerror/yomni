@@ -1,4 +1,4 @@
-import { UiProvider } from "@anypal/ui";
+import { UiProvider } from "@anypal/ui/provider";
 import { useTranslation } from "react-i18next";
 import { ConnectorSettingsPage } from "./ConnectorSettingsPage";
 

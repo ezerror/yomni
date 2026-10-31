@@ -1,6 +1,9 @@
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ConversationWelcome as Welcome, InlineChoice } from "@anypal/ui";
+import {
+  ConversationWelcome as Welcome,
+  InlineChoice,
+} from "@anypal/ui/conversation-welcome";
 import {
   Bot,
   Users,

@@ -63,6 +63,8 @@ const require = __cjs_mod__.createRequire(import.meta.url);
   renderer: {
     root: resolve("src/renderer"),
     server: {
+      // Prepare the common shell while Electron starts; optional pages stay lazy.
+      warmup: { clientFiles: ["./src/main.tsx", "./src/app/App.tsx"] },
       fs: { allow: [resolve("../.."), resolve("../../node_modules")] },
     },
     resolve: {

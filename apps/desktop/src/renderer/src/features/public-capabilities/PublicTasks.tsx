@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TaskCenter } from "@anypal/ui";
+import { TaskCenter } from "@anypal/ui/tasks";
 import { usePublicTasks } from "./task-store";
 
 type Names = {

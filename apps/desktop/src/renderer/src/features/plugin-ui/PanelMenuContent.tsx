@@ -7,7 +7,8 @@ import {
   type ReactNode,
 } from "react";
 import { UiProvider } from "@anypal/ui/provider";
-import { IconButton, PanelTabList } from "@anypal/ui";
+import { IconButton } from "@anypal/ui/primitives";
+import { PanelTabList } from "@anypal/ui/panel-dock";
 import { Tooltip } from "@anypal/ui/tooltip";
 import { MenuSurface, MenuPanel, MenuAction } from "@anypal/ui/menu";
 import {

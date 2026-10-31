@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Folder, Plus, X, Search } from "@anypal/ui/icons";
-import { InlineChoiceTrigger, PopoverMorph, MenuSurface } from "@anypal/ui";
+import { InlineChoiceTrigger } from "@anypal/ui/conversation-welcome";
+import { PopoverMorph } from "@anypal/ui/popover-morph";
+import { MenuSurface } from "@anypal/ui/menu";
 import type { ProjectSnapshot } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";

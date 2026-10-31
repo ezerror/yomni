@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog } from "@anypal/ui/dialog";
 import { useTranslation } from "react-i18next";
 import type { SshProfile, SshProfileInput } from "@anypal/contracts";
 import "./ssh-connections.css";
@@ -205,9 +206,7 @@ export function SshConnectionsDialog({
                 disabled={!alias.trim()}
                 onClick={() => {
                   void perform(async () => {
-                    setInput(
-                      await window.pal.ssh.importConfig(alias.trim()),
-                    );
+                    setInput(await window.pal.ssh.importConfig(alias.trim()));
                     setSelected(undefined);
                     setDirectory(undefined);
                     setPath("");
@@ -410,9 +409,7 @@ export function SshConnectionsDialog({
                   <Button
                     type="button"
                     onClick={() => {
-                      void perform(() =>
-                        window.pal.ssh.disconnect(selected),
-                      );
+                      void perform(() => window.pal.ssh.disconnect(selected));
                     }}
                   >
                     {t("ssh.disconnect")}

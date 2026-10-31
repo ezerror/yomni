@@ -35,11 +35,11 @@ import { nativeDetailTurn } from "./native-detail-turn";
 import {
   ChatComposerDock,
   ChatMessageList,
-  MessageScroller,
   ChatTopbar,
-  Tooltip,
   ChatToolbarButton,
-} from "@anypal/ui";
+} from "@anypal/ui/chat";
+import { MessageScroller } from "@anypal/ui/message-scroller";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -72,8 +72,12 @@ import { modelAvailable } from "./model-availability";
 import { conversationMetrics } from "./conversationMetrics";
 import { RunStatistics } from "./RunStatistics";
 import { emptyStream, type StreamState } from "./useRunStreams";
-import { ToolApprovals } from "./ToolApprovals";
-import { ConversationMessages } from "./ConversationMessages";
+import {
+  ToolApprovals,
+  ConversationMessages,
+  ConversationStage,
+  ToolTimeline,
+} from "./deferred-chat-content";
 import { MessageBookmarkList } from "./MessageBookmarkList";
 import {
   Folder,
@@ -99,8 +103,6 @@ import { PluginHeaderSlot } from "../plugin-ui/PluginHeaderSlot";
 import { PluginBeforeComposerSlot } from "../plugin-ui/PluginBeforeComposerSlot";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { MessageFollowUp } from "../plugin-ui/MessageFollowUp";
-import { ConversationStage } from "./ConversationStage";
-import { ToolTimeline } from "./ToolTimeline";
 import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { conversationViewState } from "./conversation-view-state";
 import {

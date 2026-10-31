@@ -7,7 +7,9 @@ import {
   type ToolSettingsSnapshot,
   type ToolLoadingMode,
 } from "@anypal/contracts";
-import { Button, ManageItem, ToolLoadingSelect } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { ManageItem } from "@anypal/ui/manage-item";
+import { ToolLoadingSelect } from "@anypal/ui/tool-loading-select";
 
 export function ToolOverrides({
   owner,

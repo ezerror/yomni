@@ -66,7 +66,13 @@ export async function ensureDevAssets() {
         "../../package-lock.json",
         "tsconfig.json",
       ],
-      outputs: ["dist/index.js", "dist/index.d.ts", "dist/styles.css"],
+      outputs: [
+        "dist/index.js",
+        "dist/index.d.ts",
+        "dist/styles.css",
+        "dist/component-loaders.js",
+        "dist/component-loaders.d.ts",
+      ],
       build: () => {
         run(ui, "run", "build");
       },

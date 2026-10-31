@@ -7,7 +7,7 @@ import {
   Settings,
   ArrowUpRight,
 } from "@anypal/ui/icons";
-import { PopoverMorph } from "@anypal/ui";
+import { PopoverMorph } from "@anypal/ui/popover-morph";
 import { type ProjectSnapshot } from "@anypal/contracts";
 import { useTranslation } from "react-i18next";
 

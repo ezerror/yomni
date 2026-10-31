@@ -9,8 +9,8 @@ import "@anypal/ui/scroll-area.css";
 import { initializeTheme } from "./app/theme";
 import { AccountGate } from "./features/accounts/AccountGate";
 import { mountBrowserGuests } from "./features/plugin-ui/browser-guest-host";
+import Workspace from "./app/WorkspaceRoot";
 
-const Workspace = lazy(() => import("./app/WorkspaceRoot"));
 const NotificationOverlay = lazy(() =>
   import("./features/notifications/NotificationOverlay").then((module) => ({
     default: module.NotificationOverlay,

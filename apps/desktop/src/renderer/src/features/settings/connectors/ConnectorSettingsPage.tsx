@@ -1,17 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata, type ConnectorInstance } from "@anypal/contracts";
-import {
-  Button,
-  CatalogCard,
-  DialogNotice,
-  Input,
-  Select,
-  Switch,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@anypal/ui";
+import { Button, Input, Select, Switch } from "@anypal/ui/primitives";
+import { CatalogCard } from "@anypal/ui/collection";
+import { DialogNotice } from "@anypal/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
 import { SettingsPage } from "@anypal/ui/settings";
 import {
   ArrowLeft,

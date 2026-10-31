@@ -1,7 +1,11 @@
-import { App } from "./App";
+import { lazy, Suspense } from "react";
 import { WindowTitlebar } from "./WindowTitlebar";
 import { DesktopAppearanceProvider } from "./DesktopAppearanceProvider";
 import { PublicInteractions } from "../features/public-capabilities/PublicInteractions";
+
+const App = lazy(() =>
+  import("./App").then((module) => ({ default: module.App })),
+);
 
 /** The sign-in window does not need the workspace and its editor dependencies. */
 export default function WorkspaceRoot() {
@@ -9,7 +13,11 @@ export default function WorkspaceRoot() {
     <>
       <WindowTitlebar />
       <DesktopAppearanceProvider>
-        <App />
+        <Suspense
+          fallback={<main className="shell" role="status" aria-label="PAL" />}
+        >
+          <App />
+        </Suspense>
         <PublicInteractions />
       </DesktopAppearanceProvider>
     </>

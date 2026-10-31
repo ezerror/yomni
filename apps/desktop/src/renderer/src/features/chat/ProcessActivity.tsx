@@ -2,7 +2,7 @@ import {
   AgentActivity,
   type AgentActivityProps,
   type AgentActivityItem,
-} from "@anypal/ui";
+} from "@anypal/ui/agent-activity";
 import type { ChatMessage, ToolDefinition } from "@anypal/contracts";
 import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";

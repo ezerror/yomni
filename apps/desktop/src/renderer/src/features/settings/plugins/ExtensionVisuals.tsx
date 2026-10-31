@@ -1,4 +1,4 @@
-import { Switch } from "@anypal/ui";
+import { Switch } from "@anypal/ui/primitives";
 import {
   FileText,
   Folder,

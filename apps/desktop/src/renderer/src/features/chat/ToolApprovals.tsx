@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AgentToolApproval } from "@anypal/ui";
+import { AgentToolApproval } from "@anypal/ui/agent-activity";
 import { useTranslation } from "react-i18next";
 import { useToolApprovals } from "./useToolApprovals";
 import "./tools.css";

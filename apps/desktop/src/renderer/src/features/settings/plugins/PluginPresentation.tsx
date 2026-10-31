@@ -12,7 +12,7 @@ import { ExtensionIcon } from "./ExtensionVisuals";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { ExtensionPoints } from "./ExtensionPoints";
-import { ExtensionDetailHeader } from "@anypal/ui";
+import { ExtensionDetailHeader } from "@anypal/ui/extension-presentation";
 
 export function PluginPresentation({
   manifest,

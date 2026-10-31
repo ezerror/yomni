@@ -1,4 +1,5 @@
-import { Button, Tooltip } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { Clock, UserRound, Workflow } from "@anypal/ui/icons";
 
 interface Props {

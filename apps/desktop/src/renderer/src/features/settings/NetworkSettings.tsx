@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select } from "@anypal/ui";
+import { Button, Input, Select } from "@anypal/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 import type { NetworkProxyMode, NetworkProxySettings } from "@anypal/contracts";
 

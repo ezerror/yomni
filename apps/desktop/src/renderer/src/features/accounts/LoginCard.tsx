@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { PalLogo } from "@anypal/ui";
+import { PalLogo } from "@anypal/ui/pal-logo";
 import { X } from "@anypal/ui/icons";
 import type { AccountSession } from "@anypal/contracts";
 import { accountError, useAccountLabel } from "./account-ui";

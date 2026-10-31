@@ -10,7 +10,7 @@ import {
 } from "./icons.js";
 import { AgentResultLink as PreviewLink } from "./agent-result-link.js";
 import { AgentDataResult } from "./agent-data-result.js";
-import { FileTypeIcon } from "./file-icon.js";
+import { FileTypeIcon } from "./lazy-file-icon.js";
 
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);

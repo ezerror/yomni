@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@anypal/ui/tooltip";
 import {
   CircleAlert,
   Download,

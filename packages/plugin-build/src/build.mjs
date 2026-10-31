@@ -343,15 +343,50 @@ async function buildFrontend(
   const markdownExports = hostEntries.size
     ? await names("@anypal/ui/markdown")
     : [];
+  const sharedUiEntries = new Map([["@anypal/ui", uiExports]]);
+  if (hostEntries.size) {
+    const uiDirectory = dirname(pluginRequire.resolve("@anypal/ui/styles.css"));
+    const uiPackage = JSON.parse(
+      await readFile(join(uiDirectory, "package.json"), "utf8").catch(
+        (error) => {
+          if (error.code !== "ENOENT") throw error;
+          return readFile(join(uiDirectory, "../package.json"), "utf8");
+        },
+      ),
+    );
+    for (const [path, target] of Object.entries(uiPackage.exports ?? {})) {
+      if (
+        path === "." ||
+        !target ||
+        typeof target !== "object" ||
+        !target.import?.endsWith(".js")
+      )
+        continue;
+      const specifier = `@anypal/ui/${path.slice(2)}`;
+      const exports = await names(specifier);
+      // Public component entry points share exactly the same host namespace.
+      // Auxiliary bundles with their own exports retain their existing build path.
+      if (exports.every((name) => uiExports.includes(name)))
+        sharedUiEntries.set(specifier, exports);
+    }
+  }
   const hostImports = {
     name: "trusted-host-react-imports",
     setup(builder) {
       builder.onResolve(
         {
-          filter:
-            /^(react|@anypal\/ui(?:\/(?:tool-execution|markdown(?:\.css)?))?)$/,
+          filter: /^(react|@anypal\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
         },
-        (args) => ({ path: args.path, namespace: "host-react" }),
+        (args) =>
+          sharedUiEntries.has(args.path) ||
+          [
+            "react",
+            "@anypal/ui/tool-execution",
+            "@anypal/ui/markdown",
+            "@anypal/ui/markdown.css",
+          ].includes(args.path)
+            ? { path: args.path, namespace: "host-react" }
+            : undefined,
       );
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents:
@@ -363,7 +398,13 @@ async function buildFrontend(
                 ? `const UI = globalThis.__palTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                 : args.path === "@anypal/ui/tool-execution"
                   ? `const UI = globalThis.__palTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-                  : `const UI = globalThis.__palTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+                  : sharedUiEntries
+                      .get(args.path)
+                      .map(
+                        (name) =>
+                          `export const ${name} = /* @__PURE__ */ (() => globalThis.__palTrustedRenderer.uiFull.${name})();`,
+                      )
+                      .join(" "),
         loader: "js",
       }));
     },

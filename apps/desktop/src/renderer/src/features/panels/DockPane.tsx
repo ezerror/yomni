@@ -14,8 +14,8 @@ import {
   PanelDockTab,
   PanelTabStrip,
   PanelDockToolbar,
-  Tooltip,
-} from "@anypal/ui";
+} from "@anypal/ui/panel-dock";
+import { Tooltip } from "@anypal/ui/tooltip";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
 import { panelIcon } from "./panel-icons";

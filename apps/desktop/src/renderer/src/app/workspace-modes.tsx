@@ -6,7 +6,8 @@ import {
   type PluginSlotMount,
   type PluginWorkspaceModeProps,
 } from "@anypal/contracts";
-import { Button, DialogNotice, Select } from "@anypal/ui";
+import { Button, Select } from "@anypal/ui/primitives";
+import { DialogNotice } from "@anypal/ui/dialog";
 import { loadTrustedComponent } from "../features/plugin-ui/trusted-renderer-module";
 import { usePanels } from "../features/panels/PanelProvider";
 import { usePluginUi } from "../features/plugin-ui/PluginUiProvider";
@@ -68,6 +69,7 @@ export function useWorkspaceModes(
   const [source, setSource] = React.useState<{
     mount: PluginSlotMount;
     items: readonly PluginSlotItem[];
+    locale: string;
   }>();
   const current = React.useRef({ projectId, locale });
   current.current = { projectId, locale };
@@ -94,7 +96,12 @@ export function useWorkspaceModes(
         }
         stop = mount.subscribe(
           (snapshot) => {
-            if (alive) setSource({ mount, items: snapshot.contributions });
+            if (alive)
+              setSource({
+                mount,
+                items: snapshot.contributions,
+                locale: String(snapshot.context.locale ?? ""),
+              });
           },
           () => {
             if (alive) setSource(undefined);
@@ -109,13 +116,13 @@ export function useWorkspaceModes(
     };
   }, [account]);
   React.useEffect(() => {
-    if (source)
+    if (source && source.locale !== locale)
       void source.mount
         .update({ context: { locale } })
         .catch((error) =>
           console.warn("Workspace mode locale update failed", error),
         );
-  }, [source?.mount, locale]);
+  }, [source?.mount, source?.locale, locale]);
   const entries = React.useMemo(
     () =>
       source ? workspaceModeEntries(source.mount, source.items, locale) : [],
@@ -208,8 +215,9 @@ export function WorkspaceModeRenderer({
             });
         })
         .catch((error) => {
+          if (!alive) return;
           console.warn("Workspace mode component unavailable", error);
-          if (alive) setFailed(entry.item.handle);
+          setFailed(entry.item.handle);
         });
     return () => {
       alive = false;

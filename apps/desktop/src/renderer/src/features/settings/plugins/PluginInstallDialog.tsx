@@ -5,7 +5,8 @@ import {
   type PluginInstallPlan,
   type PluginStatus,
 } from "@anypal/contracts";
-import { Button, Dialog, DialogNotice, DialogSection } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
 import { ExtensionPoints } from "./ExtensionPoints";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 export function PluginInstallDialog({

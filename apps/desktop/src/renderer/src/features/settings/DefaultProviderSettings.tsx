@@ -1,6 +1,6 @@
 import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
 import { useEffect, useState, useRef } from "react";
-import { Select } from "@anypal/ui";
+import { Select } from "@anypal/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 

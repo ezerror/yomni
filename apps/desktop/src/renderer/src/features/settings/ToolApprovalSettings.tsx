@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ShieldCheck } from "@anypal/ui/icons";
 import type { RememberedToolApproval } from "@anypal/contracts";
-import { Button, Dialog, DialogNotice } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 import { Form, FormItem } from "@anypal/ui/settings";
 import { useToolLabel } from "../plugin-ui/useToolLabel";
 

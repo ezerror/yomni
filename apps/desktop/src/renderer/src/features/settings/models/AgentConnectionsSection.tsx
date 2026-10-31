@@ -3,7 +3,8 @@ import { Terminal, Pencil, Trash2 } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { AgentConnection } from "@anypal/contracts";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
-import { Button, IconButton, ManageItem } from "@anypal/ui";
+import { Button, IconButton } from "@anypal/ui/primitives";
+import { ManageItem } from "@anypal/ui/manage-item";
 import { SettingsEmptyState } from "@anypal/ui/settings";
 
 export function AgentConnectionsSection({

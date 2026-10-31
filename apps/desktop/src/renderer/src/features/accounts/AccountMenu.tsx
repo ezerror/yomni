@@ -1,6 +1,7 @@
 import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
-import { Menu, type MenuItem, type Appearance } from "@anypal/ui";
+import { Menu, type MenuItem } from "@anypal/ui/menu";
+import { type Appearance } from "@anypal/ui/appearance";
 import {
   Settings,
   Palette,
@@ -85,9 +86,11 @@ export function AccountMenu({
     let generation = 0;
     const refresh = () => {
       const version = ++generation;
-      void window.pal.plugins.commandList(projectId)
+      void window.pal.plugins
+        .commandList(projectId)
         .then((items) => {
-          if (alive && version === generation) setCommands(items.filter((item) => item.accountMenu));
+          if (alive && version === generation)
+            setCommands(items.filter((item) => item.accountMenu));
         })
         .catch((error) => {
           if (alive && version === generation) {
@@ -304,7 +307,9 @@ export function AccountMenu({
     >
       <Menu
         className="account-menu"
-        onOpenChange={(open) => { if (open) setMenuRevision((current) => current + 1); }}
+        onOpenChange={(open) => {
+          if (open) setMenuRevision((current) => current + 1);
+        }}
         label={label("账户菜单", "Account menu")}
         popupPlacement={expanded ? "above-start" : "right-end"}
         triggerContent={

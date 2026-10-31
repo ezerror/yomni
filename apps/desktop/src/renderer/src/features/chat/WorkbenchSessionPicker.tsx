@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListPlus, Search } from "@anypal/ui/icons";
-import { Button, ChatToolbarButton, Dialog } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
+import { ChatToolbarButton } from "@anypal/ui/chat";
+import { Dialog } from "@anypal/ui/dialog";
 import type { ConversationSummary, PluginUiView } from "@anypal/contracts";
 
 interface Props {

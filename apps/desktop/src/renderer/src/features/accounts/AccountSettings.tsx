@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@anypal/ui";
+import { Button } from "@anypal/ui/primitives";
 import { SettingsPage, SettingsPanel } from "@anypal/ui/settings";
 import type { UserAccount, UserRole } from "@anypal/contracts";
 import { AccountField, accountError, useAccountLabel } from "./account-ui";
