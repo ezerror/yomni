@@ -22,7 +22,6 @@
   border-radius: 5px;
   background: transparent;
   color: var(--mu-muted);
-  box-shadow: none;
   font-size: 12px;
   font-weight: 400;
 }
@@ -34,8 +33,6 @@
 }
 .assistant-controls .mu-button.mu-icon-button:focus-visible,
 .assistant-controls .mu-menu-trigger:focus-visible {
-  outline: none;
-  box-shadow: none;
   background: var(--mu-soft);
 }
 .assistant-default-controls {
@@ -61,7 +58,6 @@
   .assistant-default-controls
   .mu-choice-trigger:focus-within {
   border-color: var(--mu-line);
-  box-shadow: none;
 }
 .assistant-default-controls .mu-dialog-notice {
   display: flex;

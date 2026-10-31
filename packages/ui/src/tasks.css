@@ -103,13 +103,11 @@
   overflow-wrap: anywhere;
 }
 .pal-task-title:hover {
-  color: var(--mu-accent-text, var(--mu-accent));
+  color: var(--mu-ink);
 }
 .pal-task-title:focus-visible,
 .pal-task-history:focus-visible,
 .pal-task-center-trigger:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 3px;
   border-radius: 4px;
 }
 .pal-task-meta {
@@ -169,7 +167,7 @@
   height: 4px;
   overflow: hidden;
   background: var(--mu-soft);
-  accent-color: var(--mu-accent);
+  accent-color: var(--mu-ink);
 }
 .pal-progress progress::-webkit-progress-bar {
   background: var(--mu-soft);

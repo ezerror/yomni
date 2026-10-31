@@ -873,10 +873,6 @@
   color: inherit;
   cursor: pointer;
 }
-.chat-image-preview > button:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 3px;
-}
 
 .message-inline-image {
   display: inline-block;

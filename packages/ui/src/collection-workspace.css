@@ -124,12 +124,8 @@
   margin: 0;
   width: 14px;
   height: 14px;
-  accent-color: var(--mu-accent);
+  accent-color: var(--mu-ink);
   cursor: pointer;
-}
-.mu-checkbox input:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 3px;
 }
 .mu-collection-table-scroll {
   overflow: auto;

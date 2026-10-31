@@ -1,11 +1,137 @@
-.mu-model-card.mu-model-card-compact,
-.mu-model-card.mu-model-card-compact:hover {
-  box-shadow: none;
-  background: var(--mu-card);
+.mu-model-card-resetting svg {
+  animation: mu-model-reset calc(0.52s * var(--mu-motion-time-scale, 1))
+    cubic-bezier(0.22, 1, 0.36, 1);
 }
-.mu-model-card-compact.mu-model-card:hover .mu-model-card-header,
-.mu-model-card-compact.mu-model-card-expanded .mu-model-card-header {
+.mu-model-card-section {
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.mu-model-card {
+  min-width: 0;
+  background: var(--mu-card);
+  border-bottom: 1px solid var(--mu-line);
+  transition: background calc(0.18s * var(--mu-motion-time-scale, 1)) ease;
+}
+.mu-model-card:last-child {
+  border-bottom: 0;
+}
+.mu-model-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
   background: var(--mu-control);
+}
+.mu-model-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--mu-soft);
+  color: var(--mu-muted);
+}
+.mu-model-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mu-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color calc(0.18s * var(--mu-motion-time-scale, 1)) ease;
+}
+.mu-model-card-title:hover,
+.mu-model-card-title:focus-visible {
+  background: var(--mu-soft);
+}
+.mu-model-card-title strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mu-model-card-title small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.mu-model-card-title svg {
+  opacity: 0;
+  flex: none;
+}
+.mu-model-card-title:hover svg,
+.mu-model-card-title:focus-visible svg,
+.mu-model-card-expanded .mu-model-card-title svg {
+  opacity: 1;
+}
+.mu-model-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.mu-model-card-actions .mu-button {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.mu-model-card-actions .mu-switch {
+  margin-left: 8px;
+}
+.mu-model-card-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 22px;
+  padding: 18px 20px;
+  border-top: 1px solid var(--mu-line);
+  background: var(--mu-page);
+  animation: none;
+}
+@media (max-width: 650px) {
+  .mu-model-card-header {
+    flex-wrap: wrap;
+  }
+  .mu-model-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+.mu-model-card-section > h4 {
+  margin: 0;
+  color: var(--mu-ink);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
+}
+.mu-model-card-reveal {
+  overflow: hidden;
+}
+.mu-model-card-expanded .mu-model-card-title {
+  background: var(--mu-soft);
+}
+.mu-model-card-header > .mu-model-capabilities {
+  max-width: 45%;
+}
+@media (max-width: 650px) {
+  .mu-model-card-header > .mu-model-capabilities {
+    max-width: 100%;
+    margin-left: 44px;
+    justify-content: flex-start;
+  }
 }
 .mu-model-card-compact .mu-model-card-header {
   min-height: 52px;
@@ -21,18 +147,6 @@
 .mu-model-card-compact .mu-model-card-title strong,
 .mu-model-card-compact .mu-model-card-title small {
   overflow-wrap: anywhere;
-}
-.mu-model-card-compact .mu-model-card-title:hover,
-.mu-model-card-compact .mu-model-card-title:focus-visible,
-.mu-model-card-compact.mu-model-card-expanded .mu-model-card-title {
-  background: var(--mu-soft) !important;
-  box-shadow: none;
-}
-.mu-model-card-compact .mu-model-card-title-static,
-.mu-model-card-compact .mu-model-card-title-static:hover {
-  cursor: default;
-  background: transparent !important;
-  box-shadow: none;
 }
 .mu-model-card-compact .mu-model-card-actions {
   gap: 3px;
@@ -50,4 +164,9 @@
     width: auto;
     margin-left: auto;
   }
+}
+.mu-model-card-title-static,
+.mu-model-card-title-static:hover {
+  cursor: default;
+  background: transparent;
 }

@@ -578,11 +578,9 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
 }
 .browser-address-input .mu-input-shell:focus-within {
   border: 0;
-  box-shadow: none;
 }
 .browser-address .browser-address-input .mu-input {
   min-height: 0;
@@ -591,7 +589,6 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
 }
 
 .browser-annotation-anchor {

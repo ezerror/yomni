@@ -230,6 +230,9 @@ try {
     window.dispatchEvent(new Event("pal.open-settings")),
   );
   await expect(page.locator(".settings-dialog")).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Open settings as", exact: true }),
+  ).toBeVisible();
   assert(
     networkByPage
       .get(page)
@@ -239,6 +242,17 @@ try {
     path: join(artifacts, "settings.png"),
     animations: "disabled",
   });
+  await page
+    .getByRole("combobox", { name: "Open settings as", exact: true })
+    .click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.screenshot({
+    path: join(artifacts, "settings-menu-light.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).not.toBeVisible();
+  await expect(page.locator(".settings-dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".settings-dialog")).not.toBeVisible();
   await page.evaluate(() => {
@@ -412,6 +426,26 @@ try {
     path: join(artifacts, "message-dark.png"),
     animations: "disabled",
   });
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("pal.open-settings")),
+  );
+  await expect(page.locator(".settings-nav")).toBeVisible();
+  await page.locator(".settings-nav").getByRole("button").nth(3).click();
+  await expect(
+    page.getByRole("tablist", { name: "Model pages" }),
+  ).toBeVisible();
+  await page.getByText("Deferred fixture", { exact: true }).first().hover();
+  await page.screenshot({
+    path: join(artifacts, "settings-models-dark.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 760, height: 800 });
+  await page.screenshot({
+    path: join(artifacts, "settings-models-narrow-dark.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".settings-dialog")).not.toBeVisible();
   await page.setViewportSize({ width: 760, height: 800 });
   await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
   await page.reload();

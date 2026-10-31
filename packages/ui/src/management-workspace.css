@@ -105,7 +105,6 @@
   background: var(--mu-ink);
   border-color: var(--mu-ink);
   color: var(--mu-page);
-  box-shadow: none;
 }
 .mu-collection-state.mu-collection-state-outlined
   .mu-button-primary:hover:not(:disabled) {
@@ -193,7 +192,6 @@
   min-height: 28px;
   padding: 4px 9px;
   border-radius: 6px;
-  box-shadow: none;
   font-size: 12px;
 }
 .mu-management-workspace .mu-icon-button,
@@ -202,10 +200,6 @@
   height: 26px;
   min-height: 26px;
   padding: 0;
-}
-.mu-management-workspace .mu-button:hover:not(:disabled),
-.mu-management-header .mu-button:hover:not(:disabled) {
-  box-shadow: none;
 }
 .mu-collection-detail-layout {
   container: mu-collection-detail / inline-size;
@@ -322,7 +316,6 @@
   min-height: 28px;
   padding: 4px 10px;
   border-radius: 6px;
-  box-shadow: none;
   font-size: 12px;
 }
 .mu-dialog.mu-dialog-form .mu-dialog-footer .mu-button-primary {

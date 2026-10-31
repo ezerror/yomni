@@ -67,10 +67,6 @@
   opacity: 0.6;
   cursor: default;
 }
-.operation-error-card button:focus-visible {
-  outline: 2px solid #f5f6f8;
-  outline-offset: 2px;
-}
 .operation-error-card .operation-error-dismiss {
   min-width: 32px;
   margin: -6px -8px -6px 0;

@@ -57,12 +57,8 @@
   text-align: left;
   cursor: pointer;
 }
-.mu-catalog-card-open:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 5px;
-}
 .mu-catalog-card-open:hover .mu-card-title {
-  color: var(--mu-accent);
+  color: var(--mu-ink);
 }
 .mu-catalog-card .mu-card-header {
   display: flex;

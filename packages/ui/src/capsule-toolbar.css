@@ -2,8 +2,6 @@
 .mu-capsule-group button,.mu-capsule-button.mu-capsule-button{box-sizing:border-box;display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font:inherit;cursor:pointer;box-shadow:none;transform:none;transition:none}
 .mu-capsule-group button:hover:not(:disabled),.mu-capsule-group button:is([aria-pressed="true"],[aria-expanded="true"]),.mu-capsule-button.mu-capsule-button:hover:not(:disabled),.mu-capsule-button.mu-capsule-button:is([aria-pressed="true"],[aria-expanded="true"]){background:var(--mu-soft);color:inherit;box-shadow:none;transform:none}
 .mu-capsule-group button:disabled,.mu-capsule-button.mu-capsule-button:disabled{opacity:.4;cursor:default}
-.mu-capsule-group button:focus-visible,.mu-capsule-button.mu-capsule-button:focus-visible{outline:2px solid var(--mu-accent);outline-offset:1px}
 .mu-capsule-group button svg,.mu-capsule-button.mu-capsule-button svg{display:block;flex:none;width:16px;height:16px}
 .mu-capsule-group>.mu-menu-host{display:flex;flex:none;align-items:center;width:28px;height:28px}
 .mu-capsule-group>.mu-menu-host>.mu-menu-trigger{position:static;opacity:1;transform:none}
-.mu-capsule-button.mu-capsule-button[data-hover-tone="accent"]:hover:not(:disabled){background:color-mix(in srgb,var(--mu-accent) 12%,transparent);color:var(--mu-accent)}

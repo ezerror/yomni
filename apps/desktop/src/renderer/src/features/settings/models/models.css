@@ -442,10 +442,6 @@
 .service-headers-form-item {
   grid-column: 1 / -1;
 }
-.model-delete-ui-dialog .mu-button-primary {
-  background: var(--mu-danger);
-  border-color: var(--mu-danger);
-}
 @media (max-width: 760px) {
   .service-connection-card {
     padding: 14px;

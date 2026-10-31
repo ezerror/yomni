@@ -19,11 +19,6 @@
   color: var(--mu-ink);
   background: color-mix(in srgb, var(--mu-ink) 8%, transparent);
 }
-.mu-context-trigger:focus-visible,
-.mu-context-head:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 3px;
-}
 .mu-context-trigger svg {
   width: 20px;
   height: 20px;

@@ -14,7 +14,6 @@
 .mu-message-scroller-bottom-arrow{width:16px;height:16px}
 .mu-message-scroller-bottom:hover{background:var(--mu-hover,var(--mu-card))}
 .mu-message-scroller-bottom:active{transform:translateX(-50%) translateY(1px)}
-.mu-message-scroller-bottom:focus-visible{outline:2px solid var(--mu-ink);outline-offset:3px}
 .mu-message-scroller-bottom-arrow,.mu-message-scroller-bottom-signal{grid-area:1/1;transition:opacity .14s ease-out}
 .mu-message-scroller-bottom-signal{display:flex;align-items:center;justify-content:center;gap:1.5px;width:16px;height:16px;opacity:0;pointer-events:none}
 .mu-message-scroller-bottom-signal>span{width:2px;height:12px;border-radius:1px;background:currentColor;transform:scaleY(.35);animation:mu-message-scroller-signal 1s ease-in-out infinite;animation-delay:calc(var(--mu-signal-index) * -140ms);animation-play-state:paused}
@@ -33,7 +32,7 @@
 .mu-message-scroller-rail button span{flex:none;width:var(--mu-rail-tick-width,5px);height:1.5px;border-radius:1px;background:var(--mu-muted);opacity:.38;transition:width .15s ease-out,opacity .15s,background .15s}
 .mu-message-scroller-rail button[data-visible] span,.mu-message-scroller-rail button[aria-current] span{opacity:1;background:var(--mu-ink)}
 .mu-message-scroller-rail button:hover span,.mu-message-scroller-rail button:focus-visible span{opacity:1;background:var(--mu-ink)}
-.mu-message-scroller-rail button:focus-visible{outline:1px solid var(--mu-line);outline-offset:-1px;border-radius:2px}
+.mu-message-scroller-rail button:focus-visible{border-radius:2px}
 .mu-message-scroller-preview{position:absolute;left:44px;transform:translateY(-50%);width:min(340px,calc(100% - 60px));padding:14px 16px;border:1px solid var(--mu-line);border-radius:16px;background:var(--mu-card);color:var(--mu-ink);box-shadow:0 8px 28px #0002;pointer-events:none;z-index:3;font-size:13px;line-height:1.6}
 .mu-message-scroller-preview strong,.mu-message-scroller-preview p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .mu-message-scroller-preview p{margin:5px 0 0;color:var(--mu-muted)}

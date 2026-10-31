@@ -28,8 +28,7 @@ export const publicDialogStyles = `
 [data-pal-interactions] .pal-dialog button { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:30px;margin:0;padding:5px 12px;border:1px solid transparent;border-radius:999px;background:transparent;color:color-mix(in srgb,var(--text,var(--mu-ink,CanvasText)) 78%,var(--bg,var(--mu-page,Canvas)));font:inherit;cursor:pointer; }
 [data-pal-interactions] .pal-dialog button:hover { background:color-mix(in srgb,var(--text,var(--mu-ink,CanvasText)) 7%,var(--bg,var(--mu-page,Canvas))); }
 [data-pal-interactions] .pal-dialog button:is([type="submit"],[data-variant="primary"]) { background:var(--text,var(--mu-ink,CanvasText));border-color:transparent;color:var(--bg,var(--mu-page,Canvas));font-weight:500; }
-[data-pal-interactions] .pal-dialog button[data-tone="danger"] { background:var(--danger,var(--mu-danger,#b42318));border-color:transparent;color:#fff; }
+[data-pal-interactions] .pal-dialog button[data-tone="danger"] { background:var(--text,var(--mu-ink,CanvasText));border-color:transparent;color:var(--bg,var(--mu-page,Canvas)); }
 [data-pal-interactions] .pal-dialog button:is([type="submit"],[data-variant="primary"]):hover { filter:brightness(.9); }
 [data-pal-interactions] .pal-dialog input { box-sizing:border-box;width:100%;min-width:0;min-height:28px;padding:4px 8px;border-radius:6px;background:var(--bg,var(--mu-page,Canvas)); }
-[data-pal-interactions] .pal-dialog :is(button,input):focus-visible { outline:2px solid var(--accent,var(--mu-accent,#8b5e3c));outline-offset:2px; }
 `;

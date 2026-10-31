@@ -101,7 +101,6 @@
   min-height: 26px;
   padding: 0;
   border: 0;
-  box-shadow: none;
   background: transparent;
 }
 .browser-extension-more > .mu-menu-trigger svg {
@@ -123,7 +122,6 @@
   justify-content: space-between;
   padding: 0 4px;
   font-size: 12px;
-  box-shadow: none;
 }
 .browser-extension-manager {
   position: absolute;
@@ -293,7 +291,6 @@
 .browser-panel .browser-extension-manager .mu-button-ghost {
   border-color: transparent;
   background: transparent;
-  box-shadow: none;
 }
 .browser-panel .browser-extension-manager .browser-extension-toolbar-button {
   width: 28px;

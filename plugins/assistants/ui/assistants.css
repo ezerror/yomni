@@ -7,7 +7,6 @@
   border-color: transparent;
   border-radius: 6px;
   background: transparent;
-  box-shadow: none;
   font-size: 12px;
 }
 .mu-select-trigger.mu-assistant-mode-switch:hover,
@@ -110,7 +109,6 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  box-shadow: none;
   color: var(--mu-muted);
   font-size: 12px;
   font-weight: 400;
@@ -158,7 +156,6 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  box-shadow: none;
   color: var(--mu-ink);
   text-align: left;
   font-size: 12px;
@@ -334,17 +331,6 @@
   flex: none;
   align-items: center;
   gap: 2px;
-}
-.mu-select-trigger.mu-assistant-mode-switch:focus,
-.mu-select-trigger.mu-assistant-mode-switch:focus-visible,
-.mu-assistant-list .mu-button:focus,
-.mu-assistant-list .mu-button:focus-visible,
-.mu-assistant-list .mu-button.mu-icon-button:focus-visible,
-.mu-dialog.mu-assistant-dialog :focus,
-.mu-dialog.mu-assistant-dialog :focus-visible,
-.mu-dialog.mu-assistant-dialog .mu-button:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 .mu-assistant-list .mu-button:focus-visible {
   background: var(--mu-soft);

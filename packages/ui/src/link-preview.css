@@ -38,10 +38,6 @@
   color: var(--mu-ink);
   background: color-mix(in srgb, var(--mu-ink) 8%, transparent);
 }
-.mu-link-preview-open:focus-visible {
-  outline: 2px solid var(--mu-accent);
-  outline-offset: 3px;
-}
 .mu-link-preview[data-state="open"] {
   animation: mu-link-preview-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

@@ -404,8 +404,6 @@
 .pal-wf-editor .mu-input-shell:focus-within,
 .pal-wf-editor .mu-choice-trigger:focus-within,
 .pal-wf-editor .mu-choice-trigger:hover {
-  outline: none;
-  box-shadow: none;
   border-color: var(--wf-edge);
 }
 .pal-wf-field {

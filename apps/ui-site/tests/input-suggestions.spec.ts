@@ -32,7 +32,7 @@ const result = buildSync({
     window.navigations=[];
     const api={snapshot:async()=>snapshot,onChanged:()=>()=>{},toast:{show:async()=>{}},dialog:{},
       menu:{prepare:async()=>{},dismiss:()=>{},show:async()=>null},
-      commands:{execute:async(name,args)=>args?.operation==='history'?[{title:'PAL UI',url:'http://127.0.0.1:4317/',favicon}]:undefined},
+      command:{execute:async(name,args)=>args?.operation==='history'?[{title:'PAL UI',url:'http://127.0.0.1:4317/',favicon}]:undefined},
       webPreview:{onChanged:()=>()=>{},layout:async()=>{},command:async(cmd)=>{if(cmd.type==='navigate'){window.navigations.push(cmd.url);state.url=cmd.url;}return {...state};}}
     };
     createRoot(mount).render(location.search ? <BrowserProvider density="compact" portalContainer={portal}><BrowserPanel api={api} snapshot={snapshot} active/></BrowserProvider> : <App/>);

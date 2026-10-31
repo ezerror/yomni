@@ -15,9 +15,6 @@
   );
   --connector-action: color-mix(in srgb, var(--mu-accent) 78%, #171b22);
 }
-.mu-scope.mu-settings-codex .connector-settings .mu-switch {
-  --mu-accent: var(--connector-action);
-}
 .connector-settings > .mu-settings-heading {
   margin-bottom: 24px;
 }

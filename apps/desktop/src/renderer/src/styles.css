@@ -83,13 +83,6 @@ select {
 button {
   color: inherit;
 }
-button:focus-visible,
-textarea:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid rgba(57, 119, 246, 0.25);
-  outline-offset: 1px;
-}
 .shell {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
