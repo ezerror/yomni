@@ -1,4 +1,4 @@
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { snapshot } from "./file-snapshot";
 import { encodeText, type TextEncoding } from "./codec";
 import { writeTarget } from "./write-path";

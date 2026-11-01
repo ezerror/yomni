@@ -1,4 +1,5 @@
-import type { PluginContext, ToolContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { runCommand, type CommandResult } from "./process";
 
 interface Command {
@@ -21,7 +22,7 @@ interface Command {
 export class InteractiveCommands {
   private commands = new Map<string, Command>();
   private finished = new Map<string, Command>();
-  constructor(private host: PluginContext) {
+  constructor(private host: Omit<PluginContext, "lifetime">) {
     host.signal.addEventListener("abort", () => this.finished.clear(), {
       once: true,
     });

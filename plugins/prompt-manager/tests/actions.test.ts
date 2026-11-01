@@ -2,7 +2,8 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PluginContext, PromptDocumentBlock } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { PromptDocumentBlock } from "@anypal/plugin-sdk/agent";
 import { activate } from "../src/index";
 
 const dirs: string[] = [];

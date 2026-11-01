@@ -2,7 +2,7 @@ import type {
   PublicCapabilitiesApi,
   TaskHandle,
   TaskSnapshot,
-} from "@anypal/contracts";
+} from "@anypal/contracts/plugin";
 /** Transport contains JSON only. Handles and listeners remain in the calling environment. */
 export function createPublicCapabilities(
   invoke: (operation: string, input: unknown) => Promise<unknown>,
@@ -100,7 +100,7 @@ export function createPublicCapabilities(
       files: (input) => call("picker.files", input ?? {}),
     },
     tasks: {
-      async submit<T>(input: import("@anypal/contracts").TaskSubmit) {
+      async submit<T>(input: import("@anypal/contracts/plugin").TaskSubmit) {
         return handle<T>(await call<string>("tasks.submit", input));
       },
       list: (filter) => call("tasks.list", filter ?? {}),

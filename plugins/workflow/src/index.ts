@@ -1,20 +1,24 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import manifest from "../pal-manifest.json";
-import {
-  definePlugin,
-  declaredTool,
-  type PluginModule,
-} from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTool } from "@anypal/plugin-sdk/agent";
 import type { PluginUiContribution, ToolContext } from "@anypal/contracts";
 import { canViewWorkflowCanvas, WorkflowService } from "./service";
 import { WORKFLOW_MODE_GUIDANCE } from "./mode-guidance";
 import { StreamingWorkflowPreview } from "./stream-preview";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 let service: WorkflowService | undefined;
 const streamingPreview = new StreamingWorkflowPreview();
 const tool = (id: string) => declaredTool(manifest, id);
 const permissions = ["pal.storage.read", "pal.storage.write"] as const;
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   service = new WorkflowService(host);
   await service.initialize();
   const current = service;
@@ -152,7 +156,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
     },
   ];
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((pal) => {
     for (const slot of manifest.declarations.consumes.slots)
       pal.slots.contribute(slot);
     for (const declaration of manifest.declarations.provides.commands) {
@@ -217,7 +221,9 @@ export const activate: PluginModule["activate"] = async (host) => {
   };
 };
 
-export const deactivate: NonNullable<PluginModule["deactivate"]> = async () => {
+export const deactivate: NonNullable<
+  PluginModule<DomainPluginContext>["deactivate"]
+> = async () => {
   service?.dispose();
   service = undefined;
 };

@@ -1,13 +1,15 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { processHost } from "./process-host.mjs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type {
-  PluginContext,
-  ToolContext,
-  ToolContribution,
-} from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext, ToolContribution } from "@anypal/plugin-sdk/agent";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
+import { ResourceLifetime } from "../../../../packages/plugin-host/src/resource-lifetime";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 const manifest = readPluginManifest(new URL("../..", import.meta.url));
 
 /** Only supplies the SDK lifecycle contract; no dependency on host internals. */
@@ -18,7 +20,8 @@ export async function terminalFixture() {
   const lifetime = new AbortController();
   let scope = new AbortController();
   const tasks = new Set<Promise<void>>();
-  const host: PluginContext = {
+  const host: DomainPluginContext = {
+    lifetime: new ResourceLifetime(lifetime.signal),
     ...processHost(() => AbortSignal.any([lifetime.signal, scope.signal])),
     pluginId: manifest.id,
     storagePath: root,

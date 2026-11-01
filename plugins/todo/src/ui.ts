@@ -1,4 +1,5 @@
-import type { PluginUiContribution, ToolContribution } from "@anypal/plugin-sdk";
+import type { PluginUiContribution } from "@anypal/plugin-sdk";
+import type { ToolContribution } from "@anypal/plugin-sdk/agent";
 
 type Todo = { id: string; content: string; status: string };
 const permissions = ["pal.storage.read", "pal.storage.write"] as const;
@@ -35,9 +36,9 @@ function parse(value: unknown): Todo[] {
   return value.todos.filter((item): item is Todo =>
     Boolean(
       item &&
-      typeof item.id === "string" &&
-      typeof item.content === "string" &&
-      typeof item.status === "string",
+        typeof item.id === "string" &&
+        typeof item.content === "string" &&
+        typeof item.status === "string",
     ),
   );
 }

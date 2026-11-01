@@ -1,4 +1,5 @@
-import { definePlugin, declaredTools, type PluginModule } from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTools } from "@anypal/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { ComputerService } from "./service";
 
@@ -7,34 +8,58 @@ export const activate: PluginModule["activate"] = async (host) => {
   const runtime = new ComputerService(host);
   service = runtime;
   const registered = await definePlugin((pal) => {
-    for (const declaration of manifest.declarations.provides.commands) pal.command.register({
-      ...declaration, visibility: declaration.visibility as "public" | "private",
-      async run(input, execution) {
-        const context = execution.context;
-        context.signal.throwIfAborted();
-        const operation = declaration.id.slice("pal.computer-use.".length);
-        if (operation === "status") return runtime.status(context);
-        if (operation === "install") return runtime.install(context);
-        if (operation === "stop") return runtime.stop();
-        if (operation === "resume") return runtime.resume();
-        return runtime.execute(operation as "tools" | "observe" | "action" | "release", input, context);
-      },
-    });
+    for (const declaration of manifest.declarations.provides.commands)
+      pal.command.register({
+        ...declaration,
+        visibility: declaration.visibility as "public" | "private",
+        async run(input, execution) {
+          const context = execution.context;
+          context.signal.throwIfAborted();
+          const operation = declaration.id.slice("pal.computer-use.".length);
+          if (operation === "status") return runtime.status(context);
+          if (operation === "install") return runtime.install(context);
+          if (operation === "stop") return runtime.stop();
+          if (operation === "resume") return runtime.resume();
+          return runtime.execute(
+            operation as "tools" | "observe" | "action" | "release",
+            input,
+            context,
+          );
+        },
+      });
   }).activate(host);
   return {
     ...registered,
     sessionDeleted: (event) => runtime.forget(event.projectId, event.sessionId),
-    settings: { timeoutMs: 120000, commands: ["pal.computer-use.status", "pal.computer-use.install", "pal.computer-use.stop", "pal.computer-use.resume"] },
+    settings: {
+      timeoutMs: 120000,
+      commands: [
+        "pal.computer-use.status",
+        "pal.computer-use.install",
+        "pal.computer-use.stop",
+        "pal.computer-use.resume",
+      ],
+    },
     tools: declaredTools(manifest).map((definition) => ({
       definition,
-      async prepare(input) { return { input, preview: input, executionTimeoutMs: 180000 }; },
+      async prepare(input) {
+        return { input, preview: input, executionTimeoutMs: 180000 };
+      },
       async execute(input, context) {
-        if (!host.command) throw new Error("Host command dispatcher unavailable");
-        return host.command(context).execute("pal.computer-use." + definition.id.slice("computer_".length), input);
+        if (!host.command)
+          throw new Error("Host command dispatcher unavailable");
+        return host
+          .command(context)
+          .execute(
+            "pal.computer-use." + definition.id.slice("computer_".length),
+            input,
+          );
       },
     })),
   };
 };
 export const deactivate: PluginModule["deactivate"] = async () => {
-  const current = service; service = undefined; await current?.dispose();
+  const current = service;
+  service = undefined;
+  await current?.dispose();
 };

@@ -7,6 +7,8 @@ import type {
   PromptSectionContribution,
   SkillContribution,
   ToolContribution,
+  PluginContext,
+  PluginModule,
 } from "./plugins";
 /** Optional Agent domain contributions. Installed by the Agent host adapter, not the generic substrate. */
 export interface AgentPluginContributions {
@@ -36,10 +38,24 @@ export interface AgentPluginContributions {
   readonly skills?: readonly SkillContribution[];
   readonly tools?: readonly ToolContribution[];
 }
-export interface AgentPluginContext {
+export interface AgentPluginCapabilities {
+  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
+  readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
+  readonly models?: import("./plugin-models").PluginBackgroundModelsApi;
   /** Business resource ownership, independent of the plugin activation and RPC lease. */
   readonly resources?: {
     signal(context: Partial<ToolContext>): AbortSignal;
   };
   readonly promptDocuments?: import("./prompt-document").PluginPromptDocumentsApi;
+  /** Managed execution belongs to the Agent domain, rather than plugin activation. */
+  runBackground?(
+    context: Omit<ToolContext, "signal"> & { readonly label?: string },
+    task: (signal: AbortSignal) => Promise<void>,
+  ): void;
 }
+
+/** Selected explicitly by plugins that consume the Agent domain adapter. */
+export interface AgentPluginContext
+  extends PluginContext,
+    AgentPluginCapabilities {}
+export type AgentPluginModule = PluginModule<AgentPluginContext>;

@@ -6,6 +6,7 @@ export * from "./composition";
 export * from "./translation-registry";
 export * from "./runtime";
 export * from "./resource-lifetime";
+export * from "./dependency-plan";
 export { ServiceRegistry, ServiceError } from "./service-registry";
 
 export { cancellable } from "./lifecycle";

@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import manifest from "../pal-manifest.json";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -29,6 +31,8 @@ import type {
 } from "@anypal/contracts";
 import type { AssistantService } from "./assistant-service";
 import type { AssistantMemorySource } from "./assistant-memory-service";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 export const ASSISTANTS_OWNER = "pal.app-assistants";
 export const ASSISTANTS_READ = `${ASSISTANTS_OWNER}.read`;
@@ -160,7 +164,7 @@ const tools: readonly ToolDefinition[] = [
   },
 ];
 export async function assistantContributions(
-  activation: PluginContext,
+  activation: DomainPluginContext,
   service: () => AssistantService,
   ports: AssistantSourcePorts,
   uiCall: (

@@ -42,6 +42,10 @@ interface Registered {
   lifetime: AbortController;
   signal: AbortSignal;
 }
+export interface CompletionChannel {
+  readonly signal: AbortSignal;
+  available(): boolean;
+}
 function copy(
   value: unknown,
   side: string,
@@ -88,6 +92,7 @@ export class ServiceRegistry {
     projectId: string | undefined;
     sessionId: string | undefined;
     signal: AbortSignal;
+    available(): boolean;
   }>();
   private readonly active = new Map<string, number>();
   constructor(
@@ -99,11 +104,19 @@ export class ServiceRegistry {
       owner: string,
       projectId: string | undefined,
       controller: AbortController,
+      completion?: boolean,
     ) => () => void = () => () => {},
     private readonly consumerAvailable = available,
     private readonly operationSignal?: (
       scope: ServiceCallScope | undefined,
     ) => AbortSignal,
+    private readonly retainCompletion?: (
+      consumer: string,
+      provider: string,
+    ) => CompletionChannel | undefined,
+    private readonly finalization?: () =>
+      | import("@anypal/contracts").PluginFinalizationLease
+      | undefined,
   ) {}
 
   register(
@@ -213,7 +226,7 @@ export class ServiceRegistry {
         subscriber.projectId === context.projectId &&
         subscriber.sessionId === context.sessionId &&
         !subscriber.signal.aborted &&
-        this.consumerAvailable(subscriber.consumer, context.projectId)
+        subscriber.available()
       )
         return true;
     return false;
@@ -348,18 +361,21 @@ export class ServiceRegistry {
     scope: ServiceCallScope | undefined,
     maximum: number,
     consumerSignal?: AbortSignal,
+    completion?: CompletionChannel,
   ) {
     const check = () => {
       if (
         this.entries.get(name) !== entry ||
         entry.signal.aborted ||
-        !this.available(entry.owner, scope?.projectId)
+        (!this.available(entry.owner, scope?.projectId) &&
+          !completion?.available())
       )
         throw new ServiceError("UNAVAILABLE", `Service unavailable: ${name}`);
       if (
         consumerSignal?.aborted ||
         (consumer !== HOST &&
-          !this.consumerAvailable(consumer, scope?.projectId))
+          !this.consumerAvailable(consumer, scope?.projectId) &&
+          !completion?.available())
       )
         throw new ServiceError("DISABLED", "PLUGIN_DISABLED");
       if (!this.satisfies(consumer, entry.service))
@@ -389,12 +405,13 @@ export class ServiceRegistry {
       ...(consumerSignal ? [consumerSignal] : []),
       ...(scope?.signal ? [scope.signal] : []),
       ...(this.operationSignal ? [this.operationSignal(scope)] : []),
+      ...(completion ? [completion.signal] : []),
     ]);
     signal.throwIfAborted();
     for (const owner of owners)
       this.active.set(owner, (this.active.get(owner) ?? 0) + 1);
     const releases = owners.map((owner) =>
-      this.track(owner, scope?.projectId, controller),
+      this.track(owner, scope?.projectId, controller, !!completion),
     );
     const timer =
       timeout === 0
@@ -419,10 +436,13 @@ export class ServiceRegistry {
       }
       controller.abort(new ServiceError("CANCELLED", "Service channel closed"));
     };
+    const finalization = this.finalization?.();
     const context: ServiceCallContext = {
       caller: consumer === HOST ? "host" : consumer,
       depth,
       signal,
+      ...(consumerSignal ? { ownerSignal: consumerSignal } : {}),
+      ...(finalization ? { finalization } : {}),
       ...(scope?.projectId === undefined ? {} : { projectId: scope.projectId }),
       ...(scope?.sessionId === undefined ? {} : { sessionId: scope.sessionId }),
     };
@@ -556,6 +576,9 @@ export class ServiceRegistry {
         "EVENT",
         `Unknown service event: ${name}.${event}`,
       );
+    const completion = implementation.completion
+      ? this.retainCompletion?.(consumer, entry.owner)
+      : undefined;
     const lease = this.lease(
       consumer,
       name,
@@ -567,6 +590,7 @@ export class ServiceRegistry {
         entry.service.transport === "reference",
       ),
       signal,
+      completion,
     );
     try {
       const subscriber = {
@@ -577,6 +601,14 @@ export class ServiceRegistry {
         projectId: scope?.projectId,
         sessionId: scope?.sessionId,
         signal: lease.signal,
+        available: () => {
+          try {
+            lease.check();
+            return true;
+          } catch {
+            return false;
+          }
+        },
       };
       this.subscribers.add(subscriber);
       const remove = () => this.subscribers.delete(subscriber);

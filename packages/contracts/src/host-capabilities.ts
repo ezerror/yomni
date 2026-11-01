@@ -333,6 +333,9 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   Record<string, readonly string[]>
 > = {
   AgentPluginContext: ["pal.context"],
+  AgentPluginCapabilities: ["pal.context"],
+  DesktopPluginCapabilities: ["pal.context"],
+  WorkspacePluginCapabilities: ["pal.context"],
   PluginContext: ["pal.context"],
   PluginDelegationApi: ["pal.context.delegation"],
   ScheduledRunOptions: ["pal.context.scheduling.executor"],

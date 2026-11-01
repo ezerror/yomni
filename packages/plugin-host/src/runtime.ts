@@ -1,4 +1,5 @@
 import { isHostNamespace } from "./host-namespace";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
 import { ResourceLifetime } from "./resource-lifetime";
@@ -26,6 +27,10 @@ import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceContractIssue } from "./service-registry";
 import { validateContributionDeclarations } from "./contribution-declarations";
+import {
+  resolvePluginDependencyPlan,
+  type PluginDependencyPlan,
+} from "./dependency-plan";
 
 export interface PluginSource {
   readonly resourcePath?: string;
@@ -37,8 +42,10 @@ export interface PluginSource {
   load(): Promise<PluginModule>;
 }
 export interface PluginRuntimeEntry {
+  generation: number;
   activating?: boolean;
   permissionProviders?: Readonly<Record<string, string>>;
+  requiredProviders?: readonly string[];
   serviceBindings?: Readonly<
     Record<string, import("@anypal/contracts").ServiceBinding>
   >;
@@ -52,9 +59,11 @@ export interface PluginRuntimeEntry {
   calls: Set<{
     context?: unknown;
     controller: AbortController;
+    completion?: boolean;
   }>;
   state: "inactive" | "active" | "error";
   error?: string;
+  cleanupErrors?: readonly string[];
 }
 
 /** Host-owned contribution adapters. The substrate does not import their domain implementations. */
@@ -63,9 +72,7 @@ export interface PluginRuntimeExtension {
   add?(entry: PluginRuntimeEntry): void;
   remove?(id: string): void;
   available?(id: string): boolean;
-  context?(
-    entry: PluginRuntimeEntry,
-  ): Partial<import("@anypal/contracts").PluginContext>;
+  context?(entry: PluginRuntimeEntry): object;
   contextData?(context: ToolContext): Readonly<Record<string, unknown>>;
   executionSignal?(context: Partial<ToolContext>): AbortSignal;
   activate?(
@@ -82,11 +89,8 @@ const hostContextKeys = new Set([
   "resourcePath",
   "services",
   "serviceEvents",
-  "localData",
   "config",
   "storagePath",
-  "webPages",
-  "panels",
   "grantedPermissions",
   "signal",
   "invalidateUi",
@@ -116,15 +120,74 @@ const hostUiContextKeys = new Set([
   "signal",
 ]);
 
-/** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
+/** No Electron, disk discovery or product state. Owns its mutation ordering. */
 export class PluginRuntime {
+  private mutation = Promise.resolve();
+  private mutationActive = false;
+  private readonly mutationContext = new AsyncLocalStorage<{
+    active: boolean;
+  }>();
+  private readonly finalizing = new AsyncLocalStorage<{
+    owner: PluginRuntimeEntry;
+    generation: number;
+    lease: import("@anypal/contracts").PluginFinalizationLease;
+  }>();
+  private readonly draining = new Map<PluginRuntimeEntry, Promise<void>>();
+
+  private serviceAvailable(id: string, activating = false): boolean {
+    const authority = this.finalizing.getStore();
+    if (authority) {
+      try {
+        authority.lease.assertActive();
+      } catch {
+        return false;
+      }
+      if (
+        authority.owner.generation !== authority.generation ||
+        this.entries.get(authority.owner.source.manifest.id) !== authority.owner
+      )
+        return false;
+      const entry = this.entries.get(id);
+      if (
+        entry &&
+        this.draining.has(entry) &&
+        !entry.controller?.signal.aborted
+      )
+        return true;
+    }
+    return activating ? this.consumerAvailable(id) : this.available(id);
+  }
+
+  private mutate<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.mutationContext.getStore()?.active)
+      return Promise.reject(
+        new Error("Plugin lifecycle cannot await a nested mutation"),
+      );
+    const context = { active: true };
+    const result = this.mutation.then(() =>
+      this.mutationContext.run(context, async () => {
+        this.mutationActive = true;
+        try {
+          return await operation();
+        } finally {
+          context.active = false;
+          this.mutationActive = false;
+        }
+      }),
+    );
+    this.mutation = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
   private readonly pendingRemoval = new Map<
     string,
     readonly PluginRuntimeExtension[]
   >();
   private extensionContext(
     entry: PluginRuntimeEntry,
-  ): Partial<import("@anypal/contracts").PluginContext> {
+  ): Readonly<Record<string, unknown>> {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
       for (const [key, value] of Object.entries(
@@ -156,73 +219,47 @@ export class PluginRuntime {
   }
   private bindings: import("@anypal/contracts").ServiceBindings = {};
   private wanted: ReadonlySet<string> = new Set();
+  private startup: ReadonlySet<string> | undefined;
+  private plan: PluginDependencyPlan | undefined;
+  dependencyPlan(): PluginDependencyPlan {
+    return structuredClone(this.plan ?? this.resolvePlan(this.wanted));
+  }
+  private resolvePlan(wanted: ReadonlySet<string>) {
+    return resolvePluginDependencyPlan(
+      [...this.entries.values()].map((entry) => entry.source.manifest),
+      wanted,
+      this.bindings,
+    );
+  }
   private matchingProviders(
     id: string,
     requirement: PluginServiceRequirement,
     wanted: ReadonlySet<string>,
   ) {
-    return [...this.entries].filter(
-      ([provider, entry]) =>
-        // Optional self-consumers can connect after registration; required ones cycle.
-        (provider !== id || requirement.optional) &&
-        wanted.has(provider) &&
-        Object.values(entry.source.manifest.provides ?? {}).some(
-          (offer) => !serviceContractIssue(requirement, offer),
-        ),
+    return [...this.entries].flatMap(([provider, entry]) =>
+      // Optional self-consumers can connect after registration; required ones cycle.
+      (provider !== id || requirement.optional) && wanted.has(provider)
+        ? Object.values(entry.source.manifest.provides ?? {}).flatMap(
+            (offer) =>
+              !serviceContractIssue(requirement, offer)
+                ? [[provider, entry] as const]
+                : [],
+          )
+        : [],
     );
   }
   private resolvedBindings(
     id: string,
     wanted: ReadonlySet<string>,
   ): Record<string, import("@anypal/contracts").ServiceBinding> {
-    const bindings = { ...(this.bindings[id] ?? {}) };
-    const requirements = this.entries.get(id)?.source.manifest.consumes ?? {};
-    for (const [alias, requirement] of Object.entries(requirements)) {
-      if (bindings[alias] || !requirement.autoBind) continue;
-      const candidates = this.matchingProviders(id, requirement, wanted);
-      if (candidates.length !== 1) continue;
-      const [provider, entry] = candidates[0]!;
-      const service = Object.entries(entry.source.manifest.provides ?? {}).find(
-        ([, offer]) => !serviceContractIssue(requirement, offer),
-      )?.[0];
-      if (service) bindings[alias] = { provider, service };
-    }
-    return bindings;
+    const plan =
+      wanted === this.wanted && this.plan
+        ? this.plan
+        : this.resolvePlan(wanted);
+    return { ...(plan.bindings[id] ?? {}) };
   }
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
-    return [
-      ...new Set([
-        ...Object.values(entry.permissionProviders ?? {}).filter(
-          (owner) => owner !== entry.source.manifest.id,
-        ),
-        ...Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
-          ([alias, requirement]) => {
-            if (!requirement.contract || requirement.optional) return [];
-            const provider = entry.serviceBindings?.[alias]?.provider;
-            return provider ? [provider] : [];
-          },
-        ),
-      ]),
-    ];
-  }
-  private resolvePermissionProviders(
-    manifest: PluginManifest,
-  ): Record<string, string> {
-    const providers: Record<string, string> = {};
-    for (const permission of manifest.permissions) {
-      if (platformPermissions.has(permission)) continue;
-      const owners = [...this.entries.values()].filter((entry) =>
-        entry.source.manifest.declarations?.provides?.permissions?.some(
-          (definition) => definition.id === permission,
-        ),
-      );
-      if (owners.length !== 1)
-        throw new Error(
-          `Permission requires one declared provider: ${permission}`,
-        );
-      providers[permission] = owners[0]!.source.manifest.id;
-    }
-    return providers;
+    return [...(entry.requiredProviders ?? [])];
   }
   private grantedPermissions(id: string) {
     const entry = this.entries.get(id);
@@ -406,16 +443,6 @@ export class PluginRuntime {
     private readonly config?: (
       id: string,
     ) => import("@anypal/contracts").PluginConfigApi,
-    private readonly webPages?: (
-      id: string,
-    ) => import("@anypal/contracts").WebPagesApi,
-    private readonly localData?: (
-      id: string,
-      signal: AbortSignal,
-    ) => NonNullable<import("@anypal/contracts").PluginContext["localData"]>,
-    private readonly panels?: (
-      id: string,
-    ) => import("@anypal/contracts").PluginPanelsApi,
   ) {
     const owned = new Set(hostContributionKeys);
     for (const extension of extensions) {
@@ -454,24 +481,61 @@ export class PluginRuntime {
     );
     this.openers = new OpenerRegistry((id, project) => this.available(id));
     this.services = new ServiceRegistry(
-      (id, project) => this.available(id),
+      (id) => this.serviceAvailable(id),
       (id) => new Set(this.grantedPermissions(id)),
-      (provider, projectId, controller) => {
+      (provider, projectId, controller, completion) => {
         const entry = this.entries.get(provider);
         if (!entry) return () => {};
         const call = {
           context: projectId === undefined ? {} : { projectId },
           controller,
+          ...(completion ? { completion: true } : {}),
         };
         entry.calls.add(call);
         return () => entry.calls.delete(call);
       },
-      (id) => this.consumerAvailable(id),
-      (context) => this.executionSignal(context ?? {}),
+      (id) => this.serviceAvailable(id, true),
+      (context) =>
+        this.finalizing.getStore()?.lease.signal ??
+        this.executionSignal(context ?? {}),
+      (consumer, provider) => {
+        const owners = [this.entries.get(consumer), this.entries.get(provider)];
+        if (
+          !owners[0] ||
+          !owners[1] ||
+          !this.consumerAvailable(consumer) ||
+          !this.available(provider)
+        )
+          return undefined;
+        const retained = owners.map((entry) => ({
+          entry: entry!,
+          generation: entry!.generation,
+        }));
+        const signal = AbortSignal.any(
+          retained.map(({ entry }) => entry.lifetime!.revokedSignal),
+        );
+        return {
+          signal,
+          available: () =>
+            !signal.aborted &&
+            retained.every(
+              ({ entry, generation }) =>
+                this.entries.get(entry.source.manifest.id) === entry &&
+                entry.generation === generation &&
+                (this.available(entry.source.manifest.id) ||
+                  this.draining.has(entry)),
+            ),
+        };
+      },
+      () => this.finalizing.getStore()?.lease,
     );
   }
 
   add(source: PluginSource): void {
+    if (this.mutationActive)
+      throw new Error(
+        "Plugin catalog cannot change during a lifecycle mutation",
+      );
     if (isHostNamespace(source.manifest.id))
       throw new Error("Reserved host owner");
     const original = source;
@@ -486,12 +550,14 @@ export class PluginRuntime {
     if (this.entries.has(source.manifest.id))
       throw new Error("Duplicate plugin: " + source.manifest.id);
     const entry: PluginRuntimeEntry = {
+      generation: 0,
       source,
       disposers: [],
       calls: new Set(),
       state: "inactive",
     };
     this.entries.set(source.manifest.id, entry);
+    this.plan = undefined;
     const attempted: PluginRuntimeExtension[] = [];
     try {
       for (const extension of this.extensions) {
@@ -653,6 +719,7 @@ export class PluginRuntime {
     const entry = this.entries.get(id);
     if (
       !entry ||
+      entry.lifetime?.signal.aborted ||
       (entry.state !== "active" &&
         !(
           allowActivating &&
@@ -687,15 +754,46 @@ export class PluginRuntime {
     return entry.lifetime;
   }
 
-  async reconcile(
+  reconcile(
     wanted: ReadonlySet<string>,
     bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
+    startup?: ReadonlySet<string>,
+  ): Promise<void> {
+    const desired = new Set(wanted);
+    const connections = structuredClone(bindings);
+    const roots = startup === undefined ? undefined : new Set(startup);
+    return this.mutate(() => this.apply(desired, connections, roots));
+  }
+  /** Activate an already selected plugin and its required providers on first demand. */
+  demand(id: string): Promise<void> {
+    return this.mutate(async () => {
+      if (!this.wanted.has(id) || !this.enabled(id))
+        throw new Error("Plugin is not enabled: " + id);
+      const selected = new Set(
+        [...this.wanted].filter((owner) => this.enabled(owner)),
+      );
+      const plan = this.resolvePlan(selected);
+      this.plan = plan;
+      const issue = plan.issues.find((item) => item.pluginId === id);
+      if (issue) throw new Error(issue.message);
+      await this.start(id, selected, new Set());
+      if (!this.available(id)) throw new Error("Plugin unavailable: " + id);
+      this.ui.reconcile();
+    });
+  }
+  private async apply(
+    wanted: ReadonlySet<string>,
+    bindings: import("@anypal/contracts").ServiceBindings,
+    startup: ReadonlySet<string> | undefined,
   ): Promise<void> {
     const previousBindings = this.bindings;
     wanted = new Set([...wanted].filter((id) => this.enabled(id)));
     this.wanted = new Set(wanted);
+    wanted = this.wanted;
     this.bindings = structuredClone(bindings);
-    // Revoke schemas and abort cooperatively before invoking plugin teardown.
+    this.startup = startup;
+    this.plan = this.resolvePlan(wanted);
+    const stopping: PluginRuntimeEntry[] = [];
     for (const [id, entry] of this.entries) {
       const discovered = this.resolvedBindings(id, wanted);
       const autoBindingChanged = Object.entries(
@@ -732,6 +830,7 @@ export class PluginRuntime {
       entry.serviceBindings = refreshed;
       if (
         !wanted.has(id) ||
+        this.plan.blocked.has(id) ||
         autoBindingChanged ||
         this.serviceDependencies(entry).some(
           (provider) => !wanted.has(provider),
@@ -740,9 +839,20 @@ export class PluginRuntime {
           (dep) => !dep.optional && !wanted.has(dep.id),
         )
       )
-        await this.stop(entry);
+        stopping.push(entry);
     }
-    for (const id of [...wanted].sort()) {
+    await this.stopAll(stopping);
+    for (const id of this.plan.blocked) {
+      const entry = this.entries.get(id);
+      if (entry) {
+        entry.state = "error";
+        entry.error =
+          this.plan.issues.find((issue) => issue.pluginId === id)?.message ??
+          "Plugin dependency unavailable";
+      }
+    }
+    for (const id of this.plan.order) {
+      if (startup && !startup.has(id)) continue;
       try {
         await this.start(id, wanted, new Set());
       } catch {
@@ -759,7 +869,10 @@ export class PluginRuntime {
   protected withToolContext<T>(_context: ToolContext, operation: () => T): T {
     return operation();
   }
-  async remove(id: string): Promise<void> {
+  remove(id: string): Promise<void> {
+    return this.mutate(() => this.removeEntry(id));
+  }
+  private async removeEntry(id: string): Promise<void> {
     const entry = this.entries.get(id);
     if (entry) {
       await this.stop(entry);
@@ -781,14 +894,26 @@ export class PluginRuntime {
       }
       this.pendingRemoval.delete(id);
       this.entries.delete(id);
+      this.plan = undefined;
       for (const task of this.tasks.list())
         if (task.owner === id) this.tasks.dismiss(task.id);
     }
   }
-  async close(): Promise<void> {
-    for (const entry of [...this.entries.values()].reverse())
-      await this.stop(entry);
-    await this.tasks.drain();
+  private closePromise: Promise<void> | undefined;
+  close(): Promise<void> {
+    if (this.mutationContext.getStore()?.active)
+      return Promise.reject(
+        new Error("Plugin lifecycle cannot await a nested mutation"),
+      );
+    if (this.closePromise) return this.closePromise;
+    const pending = this.mutate(async () => {
+      await this.stopAll([...this.entries.values()]);
+      await this.tasks.drain();
+    });
+    this.closePromise = pending.finally(() => {
+      this.closePromise = undefined;
+    });
+    return this.closePromise;
   }
   async settingsCommand(
     id: string,
@@ -870,6 +995,13 @@ export class PluginRuntime {
   ): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry) throw new Error("Missing dependency: " + id);
+    if (!wanted.has(id) || !this.enabled(id))
+      throw new Error("Plugin is not enabled: " + id);
+    if (this.plan?.blocked.has(id))
+      throw new Error(
+        this.plan.issues.find((issue) => issue.pluginId === id)?.message ??
+          "Plugin dependency unavailable",
+      );
     if (visiting.has(id)) throw new Error("Circular dependency: " + id);
     if (entry.state === "active") {
       const desired = this.resolvedBindings(id, wanted);
@@ -893,9 +1025,15 @@ export class PluginRuntime {
     try {
       requirePluginDeclarations(entry.source.manifest);
       visiting.add(id);
-      entry.permissionProviders = this.resolvePermissionProviders(
-        entry.source.manifest,
-      );
+      const plan = this.plan ?? this.resolvePlan(wanted);
+      entry.permissionProviders = plan.permissionProviders[id] ?? {};
+      entry.requiredProviders = [
+        ...new Set(
+          plan.edges
+            .filter((edge) => edge.consumer === id)
+            .map((edge) => edge.provider),
+        ),
+      ];
       for (const provider of new Set(
         Object.values(entry.permissionProviders),
       )) {
@@ -913,8 +1051,21 @@ export class PluginRuntime {
             throw new Error("Permission provider unavailable: " + permission);
       }
       for (const dep of entry.source.manifest.dependencies ?? []) {
-        if (dep.optional && !wanted.has(dep.id)) continue;
         const target = this.entries.get(dep.id);
+        if (dep.optional) {
+          if (
+            this.startup === undefined &&
+            wanted.has(dep.id) &&
+            target?.source.manifest.version === dep.version
+          ) {
+            try {
+              await this.start(dep.id, wanted, new Set(visiting));
+            } catch {
+              /* optional */
+            }
+          }
+          continue;
+        }
         if (!wanted.has(dep.id) || !target)
           throw new Error("Enable dependency first: " + dep.id);
         if (dep.version !== target.source.manifest.version)
@@ -930,6 +1081,7 @@ export class PluginRuntime {
         entry.source.manifest.consumes ?? {},
       )) {
         const owner = entry.serviceBindings[name]?.provider;
+        if (requirement.optional && this.startup !== undefined) continue;
         if (
           requirement.contract &&
           !requirement.optional &&
@@ -950,23 +1102,45 @@ export class PluginRuntime {
           /* an unsatisfiable optional service stays silent */
         }
       }
-      // A required service is declared together with a non-optional dependency,
-      // so the provider is already active and this check is deterministic
-      // rather than a race. `optional: true` is what buys the silent path.
+      // The resolved plan starts required service providers before consumers;
+      // runtime admission additionally verifies the actual published implementation.
       for (const [name, requirement] of Object.entries(
         entry.source.manifest.consumes ?? {},
       )) {
         if (requirement.optional) continue;
         this.services.check(id, name, requirement, entry.serviceBindings[name]);
       }
+      const generation = ++entry.generation;
+      const controller = new AbortController();
+      entry.controller = controller;
+      const assertCurrent = () => {
+        controller.signal.throwIfAborted();
+        if (
+          !this.enabled(id) ||
+          this.serviceDependencies(entry).some(
+            (owner) => !this.available(owner),
+          )
+        )
+          throw new Error(
+            "Plugin dependency or authorization was withdrawn: " + id,
+          );
+        if (entry.generation !== generation || this.entries.get(id) !== entry)
+          throw new Error("Plugin activation was superseded");
+      };
+      assertCurrent();
       const module = await lifecycle(entry.source.load());
+      assertCurrent();
       if (typeof module.activate !== "function")
         throw new Error("Plugin must export activate()");
       entry.module = module;
-      const controller = new AbortController();
-      entry.controller = controller;
-      entry.lifetime = new ResourceLifetime(controller.signal);
+      entry.lifetime = new ResourceLifetime(controller.signal, {
+        runFinalizer: (lease, callback) =>
+          this.finalizing.run({ owner: entry, generation, lease }, callback),
+        awaitDisposal: () => this.draining.get(entry) ?? Promise.resolve(),
+      });
       entry.activating = true;
+      const storagePath = await lifecycle(this.storagePath(id));
+      assertCurrent();
       const contributions = await lifecycle(
         module.activate({
           pluginId: id,
@@ -1022,32 +1196,22 @@ export class PluginRuntime {
           ...this.serviceHandles(id, entry),
           serviceEvents: {
             hasSubscribers: (service, event, context) => {
-              if (controller.signal.aborted || !this.available(id))
+              if (controller.signal.aborted || !this.serviceAvailable(id))
                 return false;
               return this.services.hasSubscribers(id, service, event, context);
             },
           },
-          ...(this.localData &&
-          entry.source.manifest.permissions.some((permission) =>
-            ["pal.storage.read", "pal.storage.write"].includes(permission),
-          )
-            ? { localData: this.localData(id, controller.signal) }
-            : {}),
           ...(this.config ? { config: this.config(id) } : {}),
-          storagePath: await this.storagePath(id),
-          ...(this.webPages &&
-          entry.source.manifest.permissions.includes("pal.browser.control")
-            ? { webPages: this.webPages(id) }
-            : {}),
-          ...(this.panels ? { panels: this.panels(id) } : {}),
+          storagePath,
           grantedPermissions: new Set(entry.source.manifest.permissions),
-          signal: controller.signal,
+          signal: entry.lifetime.signal,
           invalidateUi: (sessionId) => {
             if (!controller.signal.aborted)
               this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
           },
         }),
       );
+      assertCurrent();
       const supported = new Set([
         ...hostContributionKeys,
         ...this.extensions.flatMap(
@@ -1328,6 +1492,7 @@ export class PluginRuntime {
       entry.state = "active";
       delete entry.activating;
       delete entry.error;
+      delete entry.cleanupErrors;
     } catch (cause) {
       await this.stop(entry);
       entry.state = "error";
@@ -1335,58 +1500,117 @@ export class PluginRuntime {
       throw cause;
     }
   }
-  private async stop(
+  private async stop(entry: PluginRuntimeEntry): Promise<void> {
+    await this.stopAll([entry]);
+  }
+  private async stopAll(roots: readonly PluginRuntimeEntry[]): Promise<void> {
+    const ordered: PluginRuntimeEntry[] = [];
+    const seen = new Set<PluginRuntimeEntry>();
+    const visit = (entry: PluginRuntimeEntry) => {
+      if (seen.has(entry)) return;
+      seen.add(entry);
+      const id = entry.source.manifest.id;
+      for (const dependent of this.entries.values())
+        if (
+          (dependent.state === "active" || dependent.activating) &&
+          (this.serviceDependencies(dependent).includes(id) ||
+            dependent.source.manifest.dependencies?.some(
+              (dep) => !dep.optional && dep.id === id,
+            ))
+        )
+          visit(dependent);
+      ordered.push(entry);
+    };
+    for (const root of roots) visit(root);
+    if (!ordered.length) return;
+    let release!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Publish one graph-wide barrier before any cancellation listener can dispose a projection.
+    for (const entry of ordered) this.draining.set(entry, barrier);
+    const reason = new Error("PLUGIN_DEACTIVATED");
+    const failures = new Map<PluginRuntimeEntry, unknown>();
+    try {
+      for (const entry of ordered) {
+        entry.state = "inactive";
+        delete entry.activating;
+      }
+      for (const entry of ordered) {
+        for (const call of entry.calls)
+          if (!call.completion) call.controller.abort(reason);
+        for (const task of this.tasks.list())
+          if (task.owner === entry.source.manifest.id)
+            this.tasks.invalidate(task.id);
+        entry.lifetime?.quiesce(reason);
+      }
+      const drained = await Promise.allSettled(
+        ordered.map((entry) => entry.lifetime?.drain()),
+      );
+      drained.forEach((result, index) => {
+        if (result.status === "rejected")
+          failures.set(ordered[index]!, result.reason);
+      });
+    } finally {
+      release();
+    }
+    for (const entry of ordered) {
+      try {
+        await this.disposeEntry(entry, failures.get(entry));
+      } finally {
+        this.draining.delete(entry);
+      }
+    }
+  }
+  private async disposeEntry(
     entry: PluginRuntimeEntry,
-    stopping = new Set<string>(),
+    drainError?: unknown,
   ): Promise<void> {
     const id = entry.source.manifest.id;
-    if (stopping.has(id)) return;
-    stopping.add(id);
-    // Required consumers must release handles before a provider instance goes away.
-    for (const dependent of this.entries.values())
-      if (
-        dependent.state === "active" &&
-        (this.serviceDependencies(dependent).includes(id) ||
-          dependent.source.manifest.dependencies?.some(
-            (dep) => !dep.optional && dep.id === id,
-          ))
-      )
-        await this.stop(dependent, stopping);
+    entry.generation++;
     delete entry.settings;
     delete entry.activating;
     entry.state = "inactive";
 
-    for (const task of this.tasks.list())
-      if (task.owner === id) this.tasks.invalidate(task.id);
-    entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
-    let cleanupError: unknown;
+    const failures: unknown[] = drainError === undefined ? [] : [drainError];
     try {
       if (entry.lifetime)
         await lifecycle(
           entry.lifetime.dispose(new Error("PLUGIN_DEACTIVATED")),
         );
     } catch (cause) {
-      cleanupError = cause;
+      failures.push(cause);
     }
     delete entry.lifetime;
     for (const dispose of entry.disposers.splice(0).reverse()) {
       try {
         dispose();
       } catch (cause) {
-        cleanupError ??= cause;
+        failures.push(cause);
       }
     }
     const module = entry.module;
     delete entry.module;
+    entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
     delete entry.controller;
     try {
       if (module?.deactivate) await lifecycle(module.deactivate());
     } catch (cause) {
-      cleanupError ??= cause;
+      failures.push(cause);
     }
-    if (cleanupError !== undefined) {
+    if (failures.length) {
       entry.state = "error";
-      entry.error = String(cleanupError);
+      const messages = failures.map(String);
+      entry.cleanupErrors = messages;
+      entry.error =
+        messages.length === 1
+          ? messages[0]!
+          : String(
+              new AggregateError(
+                failures,
+                "Plugin cleanup failed: " + messages.join("; "),
+              ),
+            );
     }
   }
 }

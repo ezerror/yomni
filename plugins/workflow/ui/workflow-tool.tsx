@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, Textarea, ToolExecution } from "@anypal/ui";
 import { MessageSquarePlus, X } from "@anypal/ui/icons";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
+import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
 import type { ConversationExecutorCatalog } from "@anypal/contracts";
 import type { FlowRecord } from "../src/store";
 import { normalizeGraph } from "../src/graph";

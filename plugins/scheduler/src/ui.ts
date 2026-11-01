@@ -1,7 +1,5 @@
-import type {
-  PluginUiContribution,
-  ScheduledRunTarget,
-} from "@anypal/plugin-sdk";
+import type { PluginUiContribution } from "@anypal/plugin-sdk";
+import type { ScheduledRunTarget } from "@anypal/plugin-sdk/agent";
 import type { PluginSchedulingApi } from "@anypal/contracts";
 import { type ScheduleStore, updateJob } from "./store";
 import { createSchedule, editSchedule, type ScheduleInput } from "./editor";

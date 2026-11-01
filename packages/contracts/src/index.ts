@@ -44,6 +44,8 @@ export * from "./agent-runtime";
 export * from "./model-errors";
 
 export * from "./agent-contributions";
+export * from "./desktop-context";
+export * from "./workspace-context";
 export * from "./prompt-document";
 
 export * from "./connections";

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ToolRegistry } from "@anypal/agent-host";
 import { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
 import { builtPlugin } from "./built-plugin";
+import type { AgentPluginContext } from "@anypal/contracts/agent";
 const storagePath = await mkdtemp(join(tmpdir(), "pal-terminal-test-"));
 afterAll(() => rm(storagePath, { recursive: true, force: true }));
 
@@ -15,7 +16,7 @@ it("runs a command through the terminal plugin built and loaded as a package", a
   // plugin's source tree.
   const terminal = await builtPlugin("terminal");
   const manifest = terminal.source.manifest;
-  const contributions = await terminal.module.activate({
+  const host: AgentPluginContext = {
     lifetime: new ResourceLifetime(),
     runBackground: (_context, task) => {
       void task(new AbortController().signal);
@@ -24,7 +25,8 @@ it("runs a command through the terminal plugin built and loaded as a package", a
     storagePath,
     grantedPermissions: new Set(manifest.permissions),
     signal: new AbortController().signal,
-  });
+  };
+  const contributions = await terminal.module.activate(host);
   const registry = new ToolRegistry();
   registry.register(manifest.id, contributions!.tools![0]!);
   const executor = new ToolExecutor(

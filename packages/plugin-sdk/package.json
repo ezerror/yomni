@@ -62,6 +62,46 @@
       "types": "./dist/types/public-interaction-view.d.ts",
       "import": "./dist/public-interaction-view.js",
       "require": "./dist/public-interaction-view.cjs"
+    },
+    "./agent": {
+      "types": "./dist/types/agent.d.ts",
+      "import": "./dist/agent.js",
+      "require": "./dist/agent.cjs"
+    },
+    "./desktop": {
+      "types": "./dist/types/desktop.d.ts",
+      "import": "./dist/desktop.js",
+      "require": "./dist/desktop.cjs"
+    },
+    "./workspace": {
+      "types": "./dist/types/workspace.d.ts",
+      "import": "./dist/workspace.js",
+      "require": "./dist/workspace.cjs"
+    },
+    "./content": {
+      "types": "./dist/types/content.d.ts",
+      "import": "./dist/content.js",
+      "require": "./dist/content.cjs"
+    },
+    "./conversation": {
+      "types": "./dist/types/conversation.d.ts",
+      "import": "./dist/conversation.js",
+      "require": "./dist/conversation.cjs"
+    },
+    "./management": {
+      "types": "./dist/types/management.d.ts",
+      "import": "./dist/management.js",
+      "require": "./dist/management.cjs"
+    },
+    "./notifications": {
+      "types": "./dist/types/notifications.d.ts",
+      "import": "./dist/notifications.js",
+      "require": "./dist/notifications.cjs"
+    },
+    "./connectors": {
+      "types": "./dist/types/connectors.d.ts",
+      "import": "./dist/connectors.js",
+      "require": "./dist/connectors.cjs"
     }
   },
   "dependencies": {

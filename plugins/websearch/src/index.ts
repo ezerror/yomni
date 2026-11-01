@@ -2,8 +2,8 @@ import {
   definePlugin,
   type PluginManifest,
   type PluginModule,
-  type ToolContribution,
 } from "@anypal/plugin-sdk";
+import { type ToolContribution } from "@anypal/plugin-sdk/agent";
 import { SearchDiagnostics } from "./diagnostics";
 import { scanBrowsers } from "@anypal/plugin-sdk/browser";
 import { BrowserDriver } from "@anypal/plugin-sdk/browser";

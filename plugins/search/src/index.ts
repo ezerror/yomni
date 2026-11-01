@@ -1,8 +1,5 @@
-import {
-  definePlugin,
-  declaredTools,
-  type PluginModule,
-} from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTools } from "@anypal/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";

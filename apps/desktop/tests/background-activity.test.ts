@@ -1,10 +1,12 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
 import { ToolRegistry } from "@anypal/agent-host";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import type { PluginContext } from "@anypal/contracts";
 it("reports live managed tasks, removes settled tasks, and cancels on disable", async () => {
-  let host!: PluginContext;
+  let host!: DomainPluginContext;
   const changed = vi.fn();
   const runtime = new PluginRuntime(
     new ToolRegistry(),
@@ -77,7 +79,7 @@ it("reports live managed tasks, removes settled tasks, and cancels on disable", 
 });
 
 it("reports unexpected background task failures without retaining completed tasks", async () => {
-  let host!: PluginContext;
+  let host!: DomainPluginContext;
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     const runtime = new PluginRuntime(

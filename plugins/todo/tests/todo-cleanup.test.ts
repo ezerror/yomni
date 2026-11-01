@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PluginContext, ToolContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { activate } from "../src";
 
 vi.mock("node:fs/promises", async (original) => {

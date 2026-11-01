@@ -1,6 +1,14 @@
-import type { PluginContext, PublicCapabilitiesApi } from "@anypal/contracts";
+import type {
+  PluginContext,
+  PublicCapabilitiesApi,
+} from "@anypal/contracts/plugin";
 import type { PluginRegistration } from "./registration";
-import { bindPalCallbacks, currentPalBinding } from "./pal-binding";
+import {
+  assertPalAccess,
+  bindPalCallbacks,
+  currentPalBinding,
+  palLifetime,
+} from "./pal-binding";
 
 type Pal = Omit<PluginContext, "command" | "public"> &
   PublicCapabilitiesApi &
@@ -20,12 +28,35 @@ const publicNames = new Set([
   "tasks",
   "notification",
 ]);
+const contextNames = new Set([
+  "lifetime",
+  "signal",
+  "pluginId",
+  "storagePath",
+  "resourcePath",
+  "grantedPermissions",
+  "services",
+  "serviceEvents",
+  "providers",
+  "command",
+  "config",
+  "invalidateUi",
+]);
+const registrationNames = new Set([
+  "permissions",
+  "command",
+  "providers",
+  "kinds",
+  "slots",
+  "ui",
+]);
 
 /** Module API uses the invocation's binding, never a mutable global current owner. */
 export const pal: Pal = new Proxy({} as Pal, {
   get(_target, key) {
     const binding = currentPalBinding(false);
     const runtime = binding.context as unknown as Record<PropertyKey, unknown>;
+    if (binding.finalizationLease) assertPalAccess(binding, key);
     if (
       [
         "signal",
@@ -36,14 +67,24 @@ export const pal: Pal = new Proxy({} as Pal, {
       ].includes(String(key))
     )
       return runtime[key];
-    binding.context.signal.throwIfAborted();
+    assertPalAccess(binding, key);
+    if (key === "lifetime")
+      return palLifetime(binding.context.lifetime, binding);
     const registration = binding.registration as unknown as
-      Record<PropertyKey, unknown> | undefined;
+      | Record<PropertyKey, unknown>
+      | undefined;
+    if (
+      !contextNames.has(String(key)) &&
+      !publicNames.has(String(key)) &&
+      !registrationNames.has(String(key))
+    )
+      return undefined;
     if (key === "command")
       return {
         register: (
           definition: Parameters<PluginRegistration["command"]["register"]>[0],
         ) => {
+          assertPalAccess(binding, key);
           if (!binding.registration)
             throw new Error("Commands register only during plugin setup");
           binding.registration.command.register(
@@ -51,7 +92,7 @@ export const pal: Pal = new Proxy({} as Pal, {
           );
         },
         execute: (id: string, input: unknown) => {
-          binding.context.signal.throwIfAborted();
+          assertPalAccess(binding, key);
           const client = binding.context.command?.();
           if (!client) throw new Error("Host commands unavailable");
           return client.execute(id, input);
@@ -61,7 +102,8 @@ export const pal: Pal = new Proxy({} as Pal, {
       ? () =>
           (
             binding.context.public?.() as unknown as
-              Record<PropertyKey, unknown> | undefined
+              | Record<PropertyKey, unknown>
+              | undefined
           )?.[key]
       : () => runtime[key];
     const item = source();
@@ -80,10 +122,11 @@ export const pal: Pal = new Proxy({} as Pal, {
         {},
         {
           get(_object, method) {
-            binding.context.signal.throwIfAborted();
+            assertPalAccess(binding, key);
             const api = source() as Record<PropertyKey, unknown> | undefined;
             const registrationApi = extra as
-              Record<PropertyKey, unknown> | undefined;
+              | Record<PropertyKey, unknown>
+              | undefined;
             const owner =
               registrationApi && method in registrationApi
                 ? registrationApi
@@ -91,7 +134,7 @@ export const pal: Pal = new Proxy({} as Pal, {
             const value = owner?.[method];
             return typeof value === "function"
               ? (...args: unknown[]) => {
-                  binding.context.signal.throwIfAborted();
+                  assertPalAccess(binding, key);
                   return Reflect.apply(
                     value,
                     owner,
@@ -105,7 +148,7 @@ export const pal: Pal = new Proxy({} as Pal, {
     }
     return typeof item === "function"
       ? (...args: unknown[]) => {
-          binding.context.signal.throwIfAborted();
+          assertPalAccess(binding, key);
           return Reflect.apply(
             item,
             binding.context,

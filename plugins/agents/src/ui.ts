@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import type {
   PluginContext,
   PluginCommandContribution,
@@ -8,6 +10,8 @@ import {
   isSelectionAvailable,
   MODEL_SELECTION_UNAVAILABLE_MESSAGE,
 } from "./model-selection.ts";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 export type SettingsOptions = Awaited<
   ReturnType<NonNullable<PluginDelegationApi["options"]>>
@@ -32,7 +36,7 @@ export type MutateInput = {
 
 /** Settings commands share the public registry and never fabricate a live tool call. */
 export function settingsCommands(
-  host: PluginContext,
+  host: DomainPluginContext,
   store: AgentStore,
   definitions: readonly Omit<PluginCommandContribution, "run">[],
 ): PluginCommandContribution[] {

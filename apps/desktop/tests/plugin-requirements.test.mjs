@@ -138,7 +138,7 @@ it("requires the interactive media overlay revision for plugins that use it", ()
     }),
   ).toContain("Unsupported host capability: pal.extension.window.overlay@2");
 });
-it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
+it("infers specific domain API members through explicit entry aliases without hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-requirements-"));
   try {
     await mkdir(join(root, "src"));
@@ -150,6 +150,10 @@ it("infers specific host API members through aliases without requiring hand-writ
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
+            "@anypal/contracts/*": [resolve("../../packages/contracts/src/*")],
+            "@anypal/plugin-sdk/*": [
+              resolve("../../packages/plugin-sdk/src/*"),
+            ],
             "@anypal/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
@@ -159,7 +163,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@anypal/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
+      `import type { AgentPluginContext } from "@anypal/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -171,6 +175,8 @@ it("infers specific host API members through aliases without requiring hand-writ
       extensions: ["pal.ui.panel"],
     });
     expect(result).toMatchObject({
+      "pal.context.models": 1,
+      "pal.context.localData": 1,
       "pal.context.models.embeddings": 1,
       "pal.context.models.text": 1,
       "pal.extension.ui.panel": 1,

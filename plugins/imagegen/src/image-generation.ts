@@ -1,6 +1,6 @@
 import { PNG } from "pngjs";
 import { Buffer } from "node:buffer";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 export function imageMimeType(
   bytes: Buffer,
 ): "image/png" | "image/jpeg" | "image/webp" {

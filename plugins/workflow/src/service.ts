@@ -1,3 +1,6 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { randomUUID } from "node:crypto";
 import type {
   ModelSelection,
@@ -17,6 +20,10 @@ import {
   type FlowRecord,
   type WorkflowDefinition,
 } from "./store";
+
+type DomainPluginContext = PluginContext &
+  AgentPluginCapabilities &
+  DesktopPluginCapabilities;
 
 type Pending = { context: ToolContext; finish(result: unknown): void };
 type Action = { action: string; value?: string };
@@ -48,7 +55,7 @@ export class WorkflowService {
   readonly runner: WorkflowRunner;
   private pending = new Map<string, Pending>();
   private workflowWrites: Promise<unknown> = Promise.resolve();
-  constructor(private readonly host: PluginContext) {
+  constructor(private readonly host: DomainPluginContext) {
     this.store = new WorkflowStore(host.storagePath);
     this.runner = new WorkflowRunner(host, this.store);
   }

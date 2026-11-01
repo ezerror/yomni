@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import manifest from "../pal-manifest.json";
 import { definePlugin } from "@anypal/plugin-sdk";
 import type {
@@ -21,6 +24,8 @@ import { cleanTranscript, polishLocally } from "./text-polish";
 import { createHash } from "node:crypto";
 import { decodeAudioAttachment } from "./audio-decoding";
 
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+
 interface AudioAttachmentResult {
   text: string;
   format: "audio";
@@ -29,7 +34,9 @@ interface AudioAttachmentResult {
   durationSeconds: number;
 }
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const backend = new SpeechBackend(join(host.storagePath, "sensevoice"));
   let installing = false,
     recognizing = false,
@@ -44,7 +51,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     "pal.storage.write",
   ] as const;
   const settings = async (projectId?: string) => {
-    const values = (await host.config?.read(projectId))?.values ?? {};
+    const values = (await host.config?.read())?.values ?? {};
     const model: SpeechModel =
       values.recognitionModel === "zipformer-small" ||
       values.recognitionModel === "zipformer-bilingual"
@@ -374,7 +381,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       host.invalidateUi?.();
     }
   };
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((pal) => {
     for (const definition of manifest.declarations.provides.commands)
       pal.command.register({
         ...(definition as PluginCommandDeclaration),

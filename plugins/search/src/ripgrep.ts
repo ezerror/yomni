@@ -4,12 +4,12 @@ import {
   workspaceUri,
 } from "@anypal/plugin-sdk/workspace-path";
 import { relative, isAbsolute } from "@anypal/plugin-sdk/workspace-path";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginCommandExecution } from "@anypal/plugin-sdk";
 import type {
-  ToolContext,
-  PluginCommandExecution,
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/desktop";
 import { readTarget } from "./adapters/target";
 
 export interface SearchInput {

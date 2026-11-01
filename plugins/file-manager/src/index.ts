@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import type { PluginModule } from "@anypal/contracts";
 import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
 import { copyEntry } from "./copy-entry";
@@ -38,12 +41,11 @@ import {
   relative,
   resolve,
 } from "@anypal/plugin-sdk/workspace-path";
-import {
-  definePlugin,
-  type PluginCommandExecution,
-  type ToolContext,
-} from "@anypal/plugin-sdk";
+import { definePlugin, type PluginCommandExecution } from "@anypal/plugin-sdk";
+import { type ToolContext } from "@anypal/plugin-sdk/agent";
 import createIgnore, { type Ignore } from "ignore";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 
 const MAX_TEXT_BYTES = MAX_EDIT_BYTES;
 const MAX_ENTRIES = 2000;
@@ -935,7 +937,7 @@ async function executeFileCommand(
   });
 }
 
-const plugin = definePlugin((pal) => {
+const plugin = definePlugin<DomainPluginContext>((pal) => {
   for (const provider of manifest.declarations.provides.providers)
     pal.providers.register(provider);
   for (const slot of manifest.declarations.provides.slots)
@@ -1079,6 +1081,8 @@ const plugin = definePlugin((pal) => {
     },
   });
 });
-export const activate: PluginModule["activate"] = async (context) => ({
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  context,
+) => ({
   ...(await plugin.activate(context)),
 });

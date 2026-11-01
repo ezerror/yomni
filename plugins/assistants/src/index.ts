@@ -1,3 +1,7 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { WorkspacePluginCapabilities } from "@anypal/plugin-sdk/workspace";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { join } from "node:path";
 import type { PluginModule } from "@anypal/contracts";
 import { AssistantService } from "./assistant-service";
@@ -6,8 +10,14 @@ import { completeMemoryModel } from "./memory-model";
 import { createAssistantPorts } from "./ports";
 import { assistantContributions } from "./provider";
 import { assistantUi } from "./ui";
+
+type DomainPluginContext = PluginContext &
+  WorkspacePluginCapabilities &
+  AgentPluginCapabilities;
 let active: AssistantService | undefined;
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   if (!host.userDataPath || !host.resourcePath)
     throw new Error(
       "Assistant storage is unavailable. Restart PAL and try again.",
@@ -70,7 +80,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     throw error;
   }
 };
-export const deactivate: NonNullable<PluginModule["deactivate"]> = async () => {
+export const deactivate: NonNullable<
+  PluginModule<DomainPluginContext>["deactivate"]
+> = async () => {
   const previous = active;
   active = undefined;
   await previous?.dispose();

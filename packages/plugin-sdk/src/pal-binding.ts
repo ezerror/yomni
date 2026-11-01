@@ -3,25 +3,127 @@ import type {
   PluginContext,
   PluginContributions,
   PluginModule,
-} from "@anypal/contracts";
+  PluginLifetime,
+  PluginFinalizationLease,
+  ServiceCallContext,
+} from "@anypal/contracts/plugin";
 import type { PluginRegistration } from "./registration";
 
 interface Binding {
   context: PluginContext;
   registration?: PluginRegistration;
+  readonly finalizationLease?: PluginFinalizationLease;
+  readonly invocationSignal?: AbortSignal;
 }
 const bindings = new AsyncLocalStorage<Binding>();
 // Production builds embed one SDK instance per freshly loaded plugin entry.
 // This immutable owner also covers native/third-party callbacks with no ALS scope.
 let moduleBinding: Binding | undefined;
 let sharedModule = false;
+const lifetimeFacades = new WeakMap<
+  Binding,
+  WeakMap<PluginLifetime, PluginLifetime>
+>();
+
+/** A finalizer's authority comes only from the registered lifetime callback. */
+export function assertPalBinding(binding: Binding): void {
+  if (binding.finalizationLease) binding.finalizationLease.assertActive();
+  else binding.context.signal.throwIfAborted();
+  binding.invocationSignal?.throwIfAborted();
+}
+
+export function assertPalAccess(binding: Binding, key: PropertyKey): void {
+  if (binding.finalizationLease) {
+    binding.finalizationLease.assertActive();
+    if (!["services", "serviceEvents", "lifetime"].includes(String(key)))
+      throw new Error(
+        "Only completion services are available during finalization",
+      );
+  } else assertPalBinding(binding);
+}
+
+/** Keep native signals intact while binding finalizers to their actual generation. */
+export function palLifetime(
+  lifetime: PluginLifetime,
+  binding: Binding,
+): PluginLifetime {
+  let cache = lifetimeFacades.get(binding);
+  if (!cache) lifetimeFacades.set(binding, (cache = new WeakMap()));
+  const previous = cache.get(lifetime);
+  if (previous) return previous;
+  const ordinary = () => {
+    if (binding.finalizationLease) {
+      binding.finalizationLease.assertActive();
+      throw new Error("Lifetime mutation is unavailable during finalization");
+    }
+  };
+  const facade: PluginLifetime = {
+    get signal() {
+      assertLease();
+      return lifetime.signal;
+    },
+    get revokedSignal() {
+      assertLease();
+      return lifetime.revokedSignal;
+    },
+    get phase() {
+      assertLease();
+      return lifetime.phase;
+    },
+    get generation() {
+      assertLease();
+      return lifetime.generation;
+    },
+    fork(signal) {
+      ordinary();
+      assertPalBinding(binding);
+      return palLifetime(lifetime.fork(signal), binding);
+    },
+    defer(dispose) {
+      ordinary();
+      assertPalBinding(binding);
+      return lifetime.defer(() => bindings.run(binding, dispose));
+    },
+    finalize(callback) {
+      ordinary();
+      assertPalBinding(binding);
+      return lifetime.finalize((lease) => {
+        lease.assertActive();
+        const { invocationSignal: _invocation, ...owner } = binding;
+        const finalizing: Binding = { ...owner, finalizationLease: lease };
+        return bindings.run(finalizing, () => callback(lease));
+      });
+    },
+    quiesce(reason) {
+      ordinary();
+      lifetime.quiesce(reason);
+    },
+    drain(options) {
+      ordinary();
+      return lifetime.drain(options);
+    },
+    revoke(reason) {
+      ordinary();
+      lifetime.revoke(reason);
+    },
+    dispose(reason) {
+      ordinary();
+      return lifetime.dispose(reason);
+    },
+  };
+  function assertLease() {
+    binding.finalizationLease?.assertActive();
+  }
+  cache.set(lifetime, facade);
+  return facade;
+}
 
 export function currentPalBinding(requireActive = true): Binding {
   const binding =
     bindings.getStore() ?? (!sharedModule ? moduleBinding : undefined);
   if (!binding)
     throw new Error("PAL is only available in a plugin lifecycle or callback");
-  if (requireActive) binding.context.signal.throwIfAborted();
+  if (requireActive) assertPalBinding(binding);
   return binding;
 }
 
@@ -33,7 +135,7 @@ export function bindPalCallbacks<T>(
 ): T {
   if (typeof value === "function") {
     const invoke = (receiver: unknown, args: unknown[]) => {
-      binding.context.signal.throwIfAborted();
+      assertPalBinding(binding);
       return bindings.run(binding, () => Reflect.apply(value, receiver, args));
     };
     // Keep async rejection semantics: callers may pass the returned promise to
@@ -77,6 +179,144 @@ export function withPalRegistration<T>(
   return bindings.run({ context, registration }, callback);
 }
 
+/** Only service dispatch receives the host's bounded completion authority. */
+function serviceBinding(
+  binding: Binding,
+  context: ServiceCallContext,
+): Binding {
+  const lease = context.finalization;
+  if (!lease) return { ...binding, invocationSignal: context.signal };
+  lease.assertActive();
+  const signal = AbortSignal.any([
+    lease.signal,
+    context.signal,
+    binding.context.lifetime.revokedSignal,
+  ]);
+  const finalizationLease: PluginFinalizationLease = {
+    generation: lease.generation,
+    signal,
+    deadline: lease.deadline,
+    assertActive() {
+      lease.assertActive();
+      signal.throwIfAborted();
+    },
+  };
+  return { ...binding, finalizationLease, invocationSignal: signal };
+}
+
+function bindServiceCall<Args extends [unknown, ServiceCallContext], Result>(
+  callback: (...args: Args) => Result,
+  binding: Binding,
+): (...args: Args) => Result {
+  const invoke = (receiver: unknown, args: Args) => {
+    const selected = serviceBinding(binding, args[1]);
+    assertPalBinding(selected);
+    return bindings.run(selected, () =>
+      Reflect.apply(callback, receiver, args),
+    );
+  };
+  return (
+    callback.constructor.name === "AsyncFunction"
+      ? async function (this: unknown, ...args: Args) {
+          return invoke(this, args);
+        }
+      : function (this: unknown, ...args: Args) {
+          return invoke(this, args);
+        }
+  ) as (...args: Args) => Result;
+}
+
+function bindServiceStream(
+  callback: (
+    input: unknown,
+    context: ServiceCallContext,
+  ) => AsyncIterable<unknown>,
+  binding: Binding,
+): typeof callback {
+  return function (this: unknown, input, context) {
+    const selected = serviceBinding(binding, context);
+    assertPalBinding(selected);
+    const source = bindings.run(selected, () =>
+      callback.call(this, input, context),
+    );
+    const iterator = bindings.run(selected, () =>
+      source[Symbol.asyncIterator](),
+    );
+    const bound: AsyncIterableIterator<unknown> = {
+      [Symbol.asyncIterator]() {
+        return bound;
+      },
+      async next(...args: [] | [unknown]) {
+        assertPalBinding(selected);
+        return bindings.run(selected, () => iterator.next(...args));
+      },
+      async return(value?: unknown) {
+        // Iterator cleanup must run after cancellation; SDK access inside it stays revoked.
+        return bindings.run(
+          selected,
+          () =>
+            iterator.return?.(value) ??
+            Promise.resolve({ done: true as const, value }),
+        );
+      },
+      async throw(error?: unknown) {
+        assertPalBinding(selected);
+        return bindings.run(
+          selected,
+          () => iterator.throw?.(error) ?? Promise.reject(error),
+        );
+      },
+    };
+    return bound;
+  };
+}
+
+function bindPluginContributions(
+  value: PluginContributions | void,
+  binding: Binding,
+): PluginContributions | void {
+  if (!value) return value;
+  const { services, ...ordinary } = value;
+  const bound = bindPalCallbacks(ordinary, binding);
+  if (!services) return bound;
+  return {
+    ...bound,
+    services: Object.fromEntries(
+      Object.entries(services).map(([id, service]) => [
+        id,
+        {
+          ...service,
+          methods: Object.fromEntries(
+            Object.entries(service.methods).map(([name, method]) => [
+              name,
+              {
+                ...method,
+                call: bindServiceCall(method.call, binding),
+                ...(method.stream
+                  ? { stream: bindServiceStream(method.stream, binding) }
+                  : {}),
+              },
+            ]),
+          ),
+          ...(service.events
+            ? {
+                events: Object.fromEntries(
+                  Object.entries(service.events).map(([name, event]) => [
+                    name,
+                    {
+                      ...event,
+                      subscribe: bindServiceCall(event.subscribe, binding),
+                    },
+                  ]),
+                ),
+              }
+            : {}),
+        },
+      ]),
+    ),
+  };
+}
+
 /** Build-generated entry uses this internally; plugin authors never bind an identity. */
 export function bindPluginModule(module: PluginModule): PluginModule {
   let active: Binding | undefined;
@@ -94,7 +334,7 @@ export function bindPluginModule(module: PluginModule): PluginModule {
       return bindings.run(
         binding,
         async () =>
-          bindPalCallbacks(
+          bindPluginContributions(
             await module.activate(context),
             binding,
           ) as PluginContributions | void,

@@ -1,12 +1,18 @@
-import type { PluginRuntimeExtension } from "@anypal/plugin-host";
+import type {
+  PluginRuntimeExtension,
+  PluginRuntimeEntry,
+} from "@anypal/plugin-host";
+import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
 import type { DesktopWindowService } from "../desktop-windows/desktop-window-service";
 
 export function desktopWindowsExtension(
   available: (owner: string) => boolean,
   getService: () => Pick<DesktopWindowService, "open"> | undefined,
-): PluginRuntimeExtension {
+): Omit<PluginRuntimeExtension, "context"> & {
+  context(entry: PluginRuntimeEntry): DesktopPluginCapabilities;
+} {
   return {
-    context(entry) {
+    context(entry): DesktopPluginCapabilities {
       if (!entry.source.manifest.permissions.includes("pal.desktop.windows"))
         return {};
       const owner = entry.source.manifest.id;

@@ -1,6 +1,7 @@
 import { ResourceLifetime } from "@anypal/plugin-host";
 import { expect, it } from "vitest";
 import type { PluginContext, PluginModule } from "@anypal/contracts";
+import type { DesktopPluginContext } from "@anypal/contracts/desktop-entry";
 import { pal } from "../../../packages/plugin-sdk/src/pal";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
@@ -159,7 +160,7 @@ it("preserves native resource identity and permits closing after plugin stop", a
   const controller = new AbortController();
   let listener: ((message: unknown) => void) | undefined;
   let resource: Awaited<
-    ReturnType<NonNullable<PluginContext["desktopWindows"]>["open"]>
+    ReturnType<NonNullable<DesktopPluginContext["desktopWindows"]>["open"]>
   >;
   const observed: string[] = [];
   let closed = false;
@@ -176,10 +177,12 @@ it("preserves native resource identity and permits closing after plugin stop", a
   const native = {
     ...context("example.window", controller.signal),
     desktopWindows: { open: async () => handle },
-  } as PluginContext;
+  } satisfies DesktopPluginContext;
   await bindPluginModule({
-    async activate() {
-      resource = await pal.desktopWindows!.open({
+    async activate(context: DesktopPluginContext) {
+      expect(Reflect.get(pal, "desktopWindows")).toBeUndefined();
+      expect(Reflect.get(pal, "context")).toBeUndefined();
+      resource = await context.desktopWindows!.open({
         id: "test",
         title: "test",
         html: "",

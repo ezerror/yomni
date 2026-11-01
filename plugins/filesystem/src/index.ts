@@ -1,11 +1,7 @@
 import type { PluginCommandDeclaration } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
-import {
-  declaredTool,
-  definePlugin,
-  type PluginModule,
-  type ToolContext,
-} from "@anypal/plugin-sdk";
+import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { readWorkspace } from "./read";
 import { WorkspaceWriter } from "./write";
 import { registerPresentation } from "./ui";
@@ -35,7 +31,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const writer = new WorkspaceWriter(
     undefined,
     async (context) => {
-      const values = (await host.config?.read(context.projectId))?.values;
+      const values = (await host.config?.read())?.values;
       return {
         autoFormat: values?.autoFormat === true,
         fuzzyMatching: values?.fuzzyMatching === true,

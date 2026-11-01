@@ -1,14 +1,13 @@
 import { join } from "node:path";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import {
-  definePlugin,
-  type PluginModule,
   type ToolContext,
   type PromptHookRequest,
   type SessionCreatedHookEvent,
   type RunFinishedHookEvent,
   type ToolHookRequest,
   type ToolHookResult,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/agent";
 import { HookStore, type HookEvent } from "./store";
 import { HookHistory, type HookRecord } from "./history";
 import { runHookCommand } from "./runner";

@@ -67,7 +67,7 @@ export const config: Record<string, PluginConfigField> = {
   },
 };
 export async function settings(host: PluginContext, projectId?: string) {
-  const values = (await host.config?.read(projectId))?.values ?? {};
+  const values = (await host.config?.read())?.values ?? {};
   if (values.proxyEnabled && !String(values.proxyUrl ?? "").trim())
     throw new Error("HTTP proxy URL is required when proxy is enabled");
   return {

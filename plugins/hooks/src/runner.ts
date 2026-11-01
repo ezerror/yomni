@@ -1,9 +1,9 @@
+import type { PluginContext } from "@anypal/plugin-sdk";
 import type {
-  PluginContext,
   ProcessReadResult,
   ProcessSnapshot,
-  ToolContext,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/desktop";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import type { HookRule } from "./store";
 import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 

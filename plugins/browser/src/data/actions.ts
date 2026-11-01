@@ -1,3 +1,5 @@
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -10,6 +12,8 @@ import {
 } from "./profiles";
 import { BrowserStore } from "./store";
 import { profileKey, decryptValue } from "./decrypt";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 /** CSV parser accepts quoted commas/newlines and escaped quotes from browser exports. */
 export function parsePasswordCsv(text: string) {
   const table: string[][] = [];
@@ -58,7 +62,7 @@ export function parsePasswordCsv(text: string) {
 export class BrowserDataActions {
   readonly store: BrowserStore;
   private sources = new Map<string, ImportSource>();
-  constructor(private host: PluginContext) {
+  constructor(private host: DomainPluginContext) {
     this.store = new BrowserStore(host);
   }
   async act(action: { id: string; value?: string }, signal = this.host.signal) {

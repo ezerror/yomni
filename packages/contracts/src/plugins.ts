@@ -1,8 +1,5 @@
 import type { PluginCallContext } from "./plugin-lifetime";
-import type {
-  AgentPluginContributions,
-  AgentPluginContext,
-} from "./agent-contributions";
+import type { AgentPluginContributions } from "./agent-contributions";
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
@@ -325,6 +322,8 @@ export type ServiceBindings = Readonly<
   Record<string, Readonly<Record<string, ServiceBinding>>>
 >;
 export interface PluginServiceEvent {
+  /** Existing subscribers may receive terminal projections while their generation drains. */
+  readonly completion?: boolean;
   readonly requiredPermissions?: readonly PluginPermission[];
   /** Reference channels may use 0 when a caller-owned signal bounds their lifetime. */
   readonly timeoutMs?: number;
@@ -351,6 +350,10 @@ export interface PluginService {
 
 /** What the host tells the provider about a call. Never exposes host objects. */
 export interface ServiceCallContext extends PluginCallContext {
+  /** Host-issued completion authority; callers cannot request or supply a lease through ServiceCallScope. */
+  readonly finalization?: import("./plugin-lifetime").PluginFinalizationLease;
+  /** Caller generation revocation, independent of RPC completion; absent for host-only callers. */
+  readonly ownerSignal?: AbortSignal;
   /** Calling plugin id, bound by the host and not forgeable by the caller. */
   readonly caller: string;
   readonly projectId?: string;
@@ -621,34 +624,18 @@ export interface PromptSectionContribution {
   provide(request: PromptSectionRequest): Promise<string | undefined>;
 }
 
-export interface PluginContext extends AgentPluginContext {
+export interface PluginContext {
   /** Activation-owned resources; child lifetimes belong to their actual operation or UI. */
   readonly lifetime: import("./plugin-lifetime").PluginLifetime;
-  /** Owner-bound scheduling; the host retains conversation, approval and run authority. */
-  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
-  /** Selected host profile root, including PAL_DATA_DIR and development overrides. */
-  readonly userDataPath?: string;
-  /** Host-issued external conversation directory; never selected through tool input. */
-  readonly artifactDirectories?: import("./artifact-directories").PluginArtifactDirectoriesApi;
-  /** Host-managed children; requires declared pal.runs.delegate and an active owning tool call. */
-  readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
-  /** Host-owned model catalog and revocable background transport. */
-  readonly models?: import("./plugin-models").PluginBackgroundModelsApi;
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
   command?(context?: ToolContext): {
     execute(id: string, input: unknown): Promise<unknown>;
   };
-  /** Native PTY transport for a process already created through process.start. */
-  processPort?(
-    context: ToolContext,
-    processId: string,
-  ): import("./terminal").PluginTerminalPort;
   /** Bind public capabilities to one operation; the host derives owner and lifetime. */
   public?(
     context?: ToolContext,
   ): import("./public-interactions").PublicCapabilitiesApi;
-  readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
   /**
    * Handles for the services this plugin declared in `manifest.consumes` and
    * that the host could satisfy. A declared service is absent when its provider
@@ -667,20 +654,10 @@ export interface PluginContext extends AgentPluginContext {
   /** Explicit UI request; owner-bound, no tools, bounded by observation lifecycle. */
   /** Host-resolved bundled backend resources; not a writable workspace directory. */
   readonly resourcePath?: string;
-  readonly localData?: import("./plugin-local-data").PluginLocalDataApi;
-  readonly webPages?: import("./web-pages").WebPagesApi;
-  readonly sandboxDocuments?: import("./sandbox-documents").PluginSandboxDocumentsApi;
-  /** Open a panel contributed by this plugin in the tool call's conversation. */
-  readonly panels?: import("./plugin-panels").PluginPanelsApi;
   /** Owner-bound read API. Read once at operation start to freeze its settings. */
   readonly config?: import("./plugin-config").PluginConfigApi;
   /** Notify declarative UI consumers; producers must coalesce high-frequency updates. */
   invalidateUi?(sessionId?: string): void;
-  /** Managed task survives a tool call; plugin deactivation or business resource release cancels it. */
-  runBackground?(
-    context: Omit<ToolContext, "signal"> & { readonly label?: string },
-    task: (signal: AbortSignal) => Promise<void>,
-  ): void;
   /** Aborted when the plugin is deactivated. In-process plugins must cooperate. */
   readonly signal: AbortSignal;
   readonly pluginId: string;
@@ -709,8 +686,8 @@ export interface BackgroundTaskFailure {
   readonly failedAt: number;
 }
 
-export interface PluginModule {
-  activate(context: PluginContext): Promise<PluginContributions | void>;
+export interface PluginModule<Context extends PluginContext = PluginContext> {
+  activate(context: Context): Promise<PluginContributions | void>;
   deactivate?(): Promise<void>;
 }
 

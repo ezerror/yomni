@@ -5,7 +5,8 @@ import type {
   PluginConfigApi,
   WebPagesApi,
   PluginPanelsApi,
-  PluginContext,
+  DesktopPluginCapabilities,
+  AgentPluginCapabilities,
   ToolContext,
   PluginUiChange,
 } from "@anypal/contracts";
@@ -28,7 +29,7 @@ export class AgentPluginRuntime extends PluginRuntime {
     localData?: (
       id: string,
       signal: AbortSignal,
-    ) => NonNullable<PluginContext["localData"]>,
+    ) => NonNullable<DesktopPluginCapabilities["localData"]>,
     panels?: (id: string) => PluginPanelsApi,
     extensions: readonly import("@anypal/plugin-host").PluginRuntimeExtension[] = [],
     executionEnabled: (id: string, projectId?: string) => boolean = enabled,
@@ -64,7 +65,25 @@ export class AgentPluginRuntime extends PluginRuntime {
       [
         agent,
         {
-          context: (entry) => {
+          context: (entry): DesktopPluginCapabilities => {
+            const id = entry.source.manifest.id;
+            const permissions = entry.source.manifest.permissions;
+            return {
+              ...(localData &&
+              permissions.some((permission) =>
+                ["pal.storage.read", "pal.storage.write"].includes(permission),
+              )
+                ? { localData: localData(id, entry.lifetime!.signal) }
+                : {}),
+              ...(webPages && permissions.includes("pal.browser.control")
+                ? { webPages: webPages(id) }
+                : {}),
+              ...(panels ? { panels: panels(id) } : {}),
+            };
+          },
+        },
+        {
+          context: (entry): AgentPluginCapabilities => {
             const id = entry.source.manifest.id;
             const controller = entry.controller!;
             return {
@@ -119,9 +138,6 @@ export class AgentPluginRuntime extends PluginRuntime {
       storagePath,
       changed,
       config,
-      webPages,
-      localData,
-      panels,
     );
     runtime = this;
     this.agent = agent;

@@ -1,9 +1,13 @@
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PluginContext } from "@anypal/plugin-sdk";
 import type { Bookmark } from "./profiles";
 import { faviconUrl } from "./favicon";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export interface Password {
   id: string;
   origin: string;
@@ -12,7 +16,7 @@ export interface Password {
 }
 export class BrowserStore {
   private queue = Promise.resolve();
-  constructor(private host: PluginContext) {}
+  constructor(private host: DomainPluginContext) {}
   async bookmarks(): Promise<(Bookmark & { id: string })[]> {
     try {
       return JSON.parse(
@@ -68,7 +72,13 @@ export class BrowserStore {
     }
   }
   async history(): Promise<
-    { id: string; url: string; title: string; visitedAt: number; favicon?: string }[]
+    {
+      id: string;
+      url: string;
+      title: string;
+      visitedAt: number;
+      favicon?: string;
+    }[]
   > {
     try {
       return JSON.parse(
@@ -96,7 +106,13 @@ export class BrowserStore {
         if (favicon) last.favicon = favicon;
         last.visitedAt = Date.now();
       } else
-        list.unshift({ id: randomUUID(), url, title, visitedAt: Date.now(), ...(favicon ? { favicon } : {}) });
+        list.unshift({
+          id: randomUUID(),
+          url,
+          title,
+          visitedAt: Date.now(),
+          ...(favicon ? { favicon } : {}),
+        });
       await this.write("history.json", JSON.stringify(list.slice(0, 5000)));
     });
   }

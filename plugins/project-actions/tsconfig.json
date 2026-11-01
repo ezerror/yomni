@@ -10,7 +10,12 @@
     "skipLibCheck": true,
     "types": ["node"],
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM"]
+    "lib": ["ES2022", "DOM"],
+    "baseUrl": ".",
+    "paths": {
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
+      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+    }
   },
   "include": ["src", "tests/*.test.ts"]
 }

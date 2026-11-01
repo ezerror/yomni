@@ -1,3 +1,7 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import type { PluginModule, ToolDefinition } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
 import { EngineRuntime } from "./engine.ts";
@@ -5,13 +9,19 @@ import { Memory } from "./memory.ts";
 import { Store } from "./store.ts";
 import type { MemoryConfig, MemoryRow, MemoryView } from "./types.ts";
 
+type DomainPluginContext = PluginContext &
+  AgentPluginCapabilities &
+  DesktopPluginCapabilities;
+
 let cleanup: (() => Promise<void>) | undefined;
 export const deactivate = async () => {
   await cleanup?.();
   cleanup = undefined;
 };
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const store = new Store(host.storagePath);
   await store.load();
   const changed = () => host.invalidateUi?.();
@@ -49,13 +59,19 @@ export const activate: PluginModule["activate"] = async (host) => {
       return;
     }
     connecting = true;
-    let lease: Awaited<ReturnType<NonNullable<typeof host.models>["lease"]>> | undefined;
+    let lease:
+      | Awaited<ReturnType<NonNullable<typeof host.models>["lease"]>>
+      | undefined;
     try {
       lease =
         store.config.mode === "local" && store.config.provider === "pal"
           ? await host.models?.lease(store.config.modelId)
           : undefined;
-      if (store.config.mode === "local" && store.config.provider === "pal" && !lease)
+      if (
+        store.config.mode === "local" &&
+        store.config.provider === "pal" &&
+        !lease
+      )
         throw new Error("Host model service unavailable");
       const key = lease
         ? undefined
@@ -265,7 +281,9 @@ export const activate: PluginModule["activate"] = async (host) => {
               throw new Error("Invalid mode");
             if (
               value.mode === "local" &&
-              (!(value.provider === "pal" ? value.modelId?.trim() : value.model?.trim()) ||
+              (!(value.provider === "pal"
+                ? value.modelId?.trim()
+                : value.model?.trim()) ||
                 !["pal", "openai", "ollama", "anthropic", "gemini"].includes(
                   value.provider,
                 ) ||

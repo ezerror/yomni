@@ -1,5 +1,5 @@
 import { profilePathsFromElectron } from "../infrastructure/profile-paths";
-import type { PluginContext } from "@anypal/contracts";
+import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 export function localData(
@@ -7,7 +7,7 @@ export function localData(
   allowed: () => boolean,
   browser: () => boolean,
   permission: (permission: string) => boolean,
-): NonNullable<PluginContext["localData"]> {
+): NonNullable<DesktopPluginCapabilities["localData"]> {
   const check = () => {
     if (!allowed()) throw new Error("Local data capability disabled");
   };

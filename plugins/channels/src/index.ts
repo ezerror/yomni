@@ -1,3 +1,7 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { join } from "node:path";
 import type { PluginModule } from "@anypal/plugin-sdk";
 import type {
@@ -16,6 +20,10 @@ import {
 import { channelsUi } from "./ui";
 import type { ChannelAttachment } from "./types";
 
+type DomainPluginContext = PluginContext &
+  DesktopPluginCapabilities &
+  AgentPluginCapabilities;
+
 function attachmentKind(mimeType?: string): ChannelAttachment["kind"] {
   const type = mimeType?.trim().toLowerCase();
   return type?.startsWith("image/")
@@ -32,7 +40,9 @@ export const deactivate = async (): Promise<void> => {
   await active?.shutdown();
   active = undefined;
 };
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   if (!host.localData)
     throw new Error("Encrypted local storage is unavailable");
   const requireService = (name: string): ServiceHandle => {

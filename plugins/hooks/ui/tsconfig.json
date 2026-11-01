@@ -5,9 +5,13 @@
     "customConditions": ["browser"],
     "paths": {
       "@anypal/contracts": ["../../../packages/contracts/src/index.ts"],
-      "@anypal/plugin-sdk": ["../../../packages/plugin-sdk/src/frontend-entry.ts"],
-      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"]
-    }
+      "@anypal/plugin-sdk": [
+        "../../../packages/plugin-sdk/src/frontend-entry.ts"
+      ],
+      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"],
+      "@anypal/contracts/*": ["../../../packages/contracts/src/*"]
+    },
+    "baseUrl": "."
   },
   "include": ["**/*.ts", "**/*.tsx"]
 }

@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import type {
   PluginContext,
   PluginSchedulingApi,
@@ -18,6 +20,8 @@ import {
   resolveWorkflowNodeSelection,
   type WorkflowModelOption,
 } from "./model-selection";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -60,7 +64,7 @@ export class WorkflowRunner {
   private active = new Map<string, Promise<WorkflowOutcome>>();
   private controllers = new Map<string, AbortController>();
   constructor(
-    private readonly host: PluginContext,
+    private readonly host: DomainPluginContext,
     private readonly store: WorkflowStore,
   ) {}
 

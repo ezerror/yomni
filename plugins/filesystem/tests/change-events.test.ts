@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { FileChangeEvents } from "../src/change-events";
 
 describe("file change publication", () => {

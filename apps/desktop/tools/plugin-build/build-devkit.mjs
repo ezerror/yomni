@@ -64,9 +64,30 @@ for (const name of names) {
   const dir = join(packages, name);
   const entries =
     name === "contracts"
-      ? { index: "src/index.ts" }
+      ? Object.fromEntries(
+          [
+            "index",
+            "plugin",
+            "agent",
+            "desktop-entry",
+            "workspace",
+            "content",
+            "conversation",
+            "management",
+            "notifications-entry",
+            "connectors-entry",
+          ].map((entry) => [entry, `src/${entry}.ts`]),
+        )
       : {
           index: "src/index.ts",
+          agent: "src/agent.ts",
+          desktop: "src/desktop.ts",
+          workspace: "src/workspace.ts",
+          content: "src/content.ts",
+          conversation: "src/conversation.ts",
+          management: "src/management.ts",
+          notifications: "src/notifications.ts",
+          connectors: "src/connectors.ts",
           frontend: "src/frontend-entry.ts",
           react: "src/react.tsx",
           slots: "src/slots.ts",

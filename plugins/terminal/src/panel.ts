@@ -1,18 +1,20 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import manifest from "../pal-manifest.json";
 import {
   operationErrorDetail,
   type PluginCommandDeclaration,
 } from "@anypal/contracts";
-import type {
-  PluginRegistration,
-  PluginUiRequest,
-  ToolContext,
-} from "@anypal/plugin-sdk";
+import type { PluginRegistration, PluginUiRequest } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import type { TerminalControl } from "./control";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 /** One registration source; stream output remains on the existing PTY port. */
 export function registerTerminalPanel(
-  pal: PluginRegistration,
+  pal: PluginRegistration<DomainPluginContext>,
   control: TerminalControl,
 ) {
   for (const definition of manifest.declarations.provides.commands.filter(
@@ -202,8 +204,7 @@ export function registerTerminalPanel(
       };
       try {
         const tabId = await ensureTab(request, context);
-        const config =
-          (await pal.context.config?.read(context.projectId))?.values ?? {};
+        const config = (await pal.context.config?.read())?.values ?? {};
         // Configuration may await I/O while this instance is closed or revoked.
         const terminal = control.read({ tabId }, context);
         return {

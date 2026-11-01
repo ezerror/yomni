@@ -5,7 +5,7 @@ import { nextOccurrence, type Recurrence } from "./recurrence";
 import type {
   ScheduledRunTarget,
   CompletedRunObservation,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/agent";
 import type { PluginSchedulingApi } from "@anypal/contracts";
 
 export interface ScheduledJob {

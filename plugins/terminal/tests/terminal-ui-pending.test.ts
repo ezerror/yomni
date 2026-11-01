@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import type { PluginUiRequest, ToolContext } from "@anypal/plugin-sdk";
+import type { PluginUiRequest } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { definePlugin } from "@anypal/plugin-sdk";
 import { registerTerminalPresentation } from "../src/presentation";
 import type { PluginContext } from "@anypal/plugin-sdk";

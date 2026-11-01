@@ -40,7 +40,7 @@ import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
 } from "@anypal/contracts";
-import type { RunChangedFile } from "@anypal/plugin-sdk";
+import type { RunChangedFile } from "@anypal/plugin-sdk/agent";
 import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
 import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
 import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
@@ -1006,7 +1006,9 @@ export default function App({
                             t={t}
                             copyCode={(source) =>
                               pal.command
-                                .execute("pal.clipboard.write", { text: source })
+                                .execute("pal.clipboard.write", {
+                                  text: source,
+                                })
                                 .then(() => {})
                             }
                           />

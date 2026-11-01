@@ -1256,7 +1256,9 @@ export class PluginService {
         {
           executionSignal: (context) =>
             options.workspaces?.signal(context) ?? new AbortController().signal,
-          context: (entry) => ({
+          context: (
+            entry,
+          ): import("@anypal/contracts/agent").AgentPluginCapabilities => ({
             resources: {
               signal: (context) =>
                 this.resourceSignal(entry.source.manifest.id, context),
@@ -1398,17 +1400,23 @@ export class PluginService {
               bindOperation: (id, signal) =>
                 this.processCommands?.bindOperation(id, signal),
             }),
-            processPort: ((activation) => (context, processId) => {
-              activation.throwIfAborted();
-              if (!this.processCommands)
-                throw new Error("Process host unavailable");
-              return this.processCommands.port(
-                entry.source.manifest.id,
-                processId,
-                context,
-              );
-            })(entry.controller!.signal),
-            public: (context) => {
+            processPort: (
+              (activation) =>
+              (
+                context: import("@anypal/contracts").ToolContext,
+                processId: string,
+              ) => {
+                activation.throwIfAborted();
+                if (!this.processCommands)
+                  throw new Error("Process host unavailable");
+                return this.processCommands.port(
+                  entry.source.manifest.id,
+                  processId,
+                  context,
+                );
+              }
+            )(entry.controller!.signal),
+            public: (context?: import("@anypal/contracts").ToolContext) => {
               context ??=
                 this.runtime.commands.currentContext() ??
                 this.toolRegistry.currentContext();

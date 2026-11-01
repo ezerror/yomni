@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ScheduledRunTarget } from "@anypal/plugin-sdk";
+import type { ScheduledRunTarget } from "@anypal/plugin-sdk/agent";
 import { ScheduleStore } from "./store";
 import {
   nextOccurrence,

@@ -8,13 +8,18 @@ import type {
   PluginSlotDefinition,
   PluginSlotContribution,
   PluginPermissionDefinition,
-} from "@anypal/contracts";
+} from "@anypal/contracts/plugin";
 import { withPalRegistration } from "./pal-binding";
 
 /** A callable command uses the same contract in registration and host dispatch. */
 export type RegisteredCommand = Pick<
   PluginCommandContribution,
-  "id" | "title" | "visibility" | "readOnly" | "accountMenu" | "resolveAccountMenu"
+  | "id"
+  | "title"
+  | "visibility"
+  | "readOnly"
+  | "accountMenu"
+  | "resolveAccountMenu"
 > &
   Required<
     Pick<
@@ -23,18 +28,20 @@ export type RegisteredCommand = Pick<
     >
   >;
 
-export interface PluginRegistration {
-  readonly context: PluginContext;
+export interface PluginRegistration<
+  Context extends PluginContext = PluginContext,
+> {
+  readonly context: Context;
   readonly permissions: {
     define(permission: PluginPermissionDefinition): void;
   };
   readonly command: { register(command: RegisteredCommand): void };
   readonly providers: {
     define(
-      capability: import("@anypal/contracts").PluginCapabilityDefinition,
+      capability: import("@anypal/contracts/plugin").PluginCapabilityDefinition,
     ): void;
     register(
-      provider: import("@anypal/contracts").PluginProviderContribution,
+      provider: import("@anypal/contracts/plugin").PluginProviderContribution,
     ): void;
   };
   readonly kinds: { define(kind: PluginKindDefinition): void };
@@ -52,17 +59,17 @@ export interface PluginRegistration {
 }
 
 /** Registration is activation-owned; the host publishes and validates the collected entries. */
-export function definePlugin(
+export function definePlugin<Context extends PluginContext = PluginContext>(
   setup: (
-    pal: PluginRegistration,
+    pal: PluginRegistration<Context>,
   ) => void | PluginContributions | Promise<void | PluginContributions>,
-): PluginModule {
+): PluginModule<Context> {
   return {
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
-      const capabilities: import("@anypal/contracts").PluginCapabilityDefinition[] =
+      const capabilities: import("@anypal/contracts/plugin").PluginCapabilityDefinition[] =
         [];
-      const providers: import("@anypal/contracts").PluginProviderContribution[] =
+      const providers: import("@anypal/contracts/plugin").PluginProviderContribution[] =
         [];
       const permissions: PluginPermissionDefinition[] = [];
       const ui: PluginUiContribution[] = [];
@@ -76,7 +83,7 @@ export function definePlugin(
           throw new Error("Registration is only allowed during activation");
       };
       try {
-        const registration: PluginRegistration = {
+        const registration: PluginRegistration<Context> = {
           context,
           permissions: {
             define(permission) {

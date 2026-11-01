@@ -1,15 +1,21 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { WorkspacePluginCapabilities } from "@anypal/plugin-sdk/workspace";
+
+import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
 import {
-  declaredTool,
   type PluginModule,
   type PluginCommandContribution,
-  type ToolContext,
 } from "@anypal/plugin-sdk";
 import { basename, join } from "node:path";
 import manifest from "../pal-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 
-export const activate: PluginModule["activate"] = async (host) => {
+type DomainPluginContext = PluginContext & WorkspacePluginCapabilities;
+
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   if (!host.userDataPath)
     throw new WorktreeError("用户资料目录不可用，请更新 PAL 后重新启用插件。");
   const manager = new WorktreeManager(
@@ -54,7 +60,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     return context.workspacePath;
   };
   const defaults = async (projectId?: string) =>
-    Number((await host.config?.read(projectId))?.values.workers ?? 1);
+    Number((await host.config?.read())?.values.workers ?? 1);
   const execute = async (
     action: string,
     raw: unknown,

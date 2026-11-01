@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { bookmarkView } from "./data/bookmark-view";
 import { faviconUrl } from "./data/favicon";
 import { normalizeBrowserUrl } from "@anypal/contracts";
@@ -6,10 +9,14 @@ import manifest from "../pal-manifest.json";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";
 import { startPageUrl } from "./start-page";
-export const activate: PluginModule["activate"] = async (host) => {
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const data = new BrowserDataActions(host);
   const tools = browserTools(host);
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((pal) => {
     for (const provider of manifest.declarations.provides.providers)
       pal.providers.register(provider);
     for (const declaration of manifest.declarations.provides.commands)
@@ -152,8 +159,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           (managed
             ? ""
             : startPageUrl(
-                (await host.config?.read(context.projectId))?.values
-                  .startPage ?? "",
+                (await host.config?.read())?.values.startPage ?? "",
               ));
         if (resource) {
           const parsed = new URL(resource);

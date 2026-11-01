@@ -1,6 +1,10 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { PluginModule, ToolContext } from "@anypal/plugin-sdk";
+import type { PluginModule } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import {
   ActionError,
   commit,
@@ -13,6 +17,8 @@ import {
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
 import manifest from "../pal-manifest.json";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 export interface ProjectState {
   workspace: string;
@@ -41,7 +47,9 @@ const labels: Record<string, string> = {
   "run-script": "运行脚本",
 };
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const store = new ScriptStore(join(host.storagePath, "scripts"));
   const states = new Map<string, ProjectState>();
   const get = (context: ToolContext) => {

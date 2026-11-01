@@ -1,4 +1,7 @@
-import type { PluginContext, ToolContext } from "@anypal/plugin-sdk";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { configuration } from "./config";
 import {
   connectDriver,
@@ -14,6 +17,8 @@ import {
   type Observation,
 } from "./policy";
 import { normalizeResult, resultData } from "./result";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 interface Session {
   connection: Connection;
@@ -39,7 +44,7 @@ export class ComputerService {
   };
   private history: { operation: string; status: string; at: number }[] = [];
   constructor(
-    private host: PluginContext,
+    private host: DomainPluginContext,
     private factory: ConnectionFactory = connectDriver,
   ) {
     this.timer = setInterval(() => {
@@ -95,9 +100,7 @@ export class ComputerService {
     await this.stop();
   }
   async status(context: ToolContext) {
-    const config = configuration(
-      (await this.host.config?.read(context.projectId))?.values,
-    );
+    const config = configuration((await this.host.config?.read())?.values);
     let path: string | undefined, error: string | undefined;
     try {
       path = await resolveDriver(this.host.storagePath, config.driverPath);
@@ -174,7 +177,7 @@ export class ComputerService {
         };
         try {
           const config = configuration(
-            (await this.host.config?.read(context.projectId))?.values,
+            (await this.host.config?.read())?.values,
           );
           const path = await resolveDriver(
             this.host.storagePath,

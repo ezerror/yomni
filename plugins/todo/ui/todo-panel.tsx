@@ -1,6 +1,6 @@
 import React from "react";
 import { TodoList } from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
+import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
 
 export default function TodoPanel({
   data,

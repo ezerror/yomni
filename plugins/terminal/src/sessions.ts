@@ -1,13 +1,14 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import manifest from "../pal-manifest.json";
-import { declaredTool } from "@anypal/plugin-sdk";
+import { declaredTool } from "@anypal/plugin-sdk/agent";
 import { randomUUID } from "node:crypto";
-import type {
-  PluginContext,
-  ToolContext,
-  ToolDefinition,
-} from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext, ToolDefinition } from "@anypal/plugin-sdk/agent";
 import { runCommand, type CommandResult } from "./process";
 import { TerminalLogs, type LogWriter } from "./logs";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 export const sessionDefinition = declaredTool(manifest, "terminal_session");
 interface Job {
@@ -37,7 +38,7 @@ interface Job {
 export class TerminalSessions {
   readonly logs: TerminalLogs;
   private jobs = new Map<string, Job>();
-  constructor(private host: PluginContext) {
+  constructor(private host: Omit<DomainPluginContext, "lifetime">) {
     this.logs = new TerminalLogs(host.storagePath);
     host.signal.addEventListener(
       "abort",

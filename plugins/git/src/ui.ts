@@ -1,10 +1,15 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { reviewTranslator, dictionaries } from "./i18n";
 import type { PluginRegistration } from "@anypal/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
 import type { WorkspaceChangeReview } from "./run-changes";
 import manifest from "../pal-manifest.json";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export function registerReviewPanel(
-  pal: PluginRegistration,
+  pal: PluginRegistration<DomainPluginContext>,
   commands: ReviewCommands,
   changes: WorkspaceChangeReview,
 ) {

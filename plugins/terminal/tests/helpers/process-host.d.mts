@@ -1,5 +1,5 @@
-import type { PluginContext } from "@anypal/plugin-sdk";
+import type { DesktopPluginContext } from "@anypal/plugin-sdk/desktop";
 export function processHost(
   scope: (projectId?: string) => AbortSignal,
   createPty?: (input: any) => any,
-): Pick<PluginContext, "command" | "processPort">;
+): Pick<DesktopPluginContext, "command" | "processPort">;

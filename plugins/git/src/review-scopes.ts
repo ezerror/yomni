@@ -1,4 +1,4 @@
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { git, repository } from "./git-backend";
 export type ReviewScope = {
   kind: "turn" | "uncommitted" | "unstaged" | "staged" | "commit" | "branch";

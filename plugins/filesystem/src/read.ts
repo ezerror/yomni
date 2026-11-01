@@ -1,7 +1,7 @@
 import { opendir, stat } from "./files";
 import { localPath } from "./write-path";
 import { readText } from "./read-text";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { extensionOf, mediaExtensions, readMedia } from "./media";
 import { readOptions } from "./read-options";
 import { hash } from "./file-snapshot";

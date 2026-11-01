@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { withCommands } from "./adapters/host";
@@ -6,10 +9,14 @@ import { WorkspaceChangeReview } from "./run-changes";
 import { registerReviewPanel } from "./ui";
 import { withCommands as executeWithCommands } from "./adapters/host";
 import { repository } from "./git-backend";
-export const activate: PluginModule["activate"] = async (host) => {
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const changes = new WorkspaceChangeReview(host.storagePath);
   const commands = new ReviewCommands(changes);
-  const plugin = definePlugin((pal) => {
+  const plugin = definePlugin<DomainPluginContext>((pal) => {
     for (const definition of manifest.declarations.provides.commands) {
       pal.command.register({
         ...definition,

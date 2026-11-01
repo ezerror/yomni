@@ -308,7 +308,7 @@ export class AgentContributions implements PluginRuntimeExtension {
 
   context(
     entry: PluginRuntimeEntry,
-  ): Partial<import("@anypal/contracts").PluginContext> {
+  ): import("@anypal/contracts/agent").AgentPluginCapabilities {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {

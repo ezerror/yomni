@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import type {
   PluginModule,
   ToolDefinition,
@@ -15,6 +18,8 @@ import { LibraryStore, type LibraryArea } from "./libraries.ts";
 import { SelectionStore } from "./selections.ts";
 import { initializeStorage } from "./storage.ts";
 import type { WorkbenchView } from "./view.ts";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 const object = (value?: string): Record<string, unknown> => {
   const result: unknown = JSON.parse(value ?? "{}");
@@ -50,7 +55,9 @@ type ViewState = {
   beginning?: boolean;
 };
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const root = await initializeStorage(host.storagePath);
   const store = new KnowledgeStore(root),
     originals = new OriginalStore(root, store),

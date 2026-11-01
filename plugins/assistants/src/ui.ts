@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import type {
   PluginContext,
   PluginCommandExecution,
@@ -8,6 +10,8 @@ import type {
 import type { AssistantService } from "./assistant-service";
 import { z } from "zod";
 import { AssistantUiOperations } from "./ui-operation-jobs";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 const request = z
   .object({ operation: z.string().min(1), input: z.unknown().optional() })
   .strict();
@@ -20,7 +24,7 @@ const backgroundMethods = new Set([
 ]);
 /** One declared, owner-bound UI command. Domain calls still use ordinary public services. */
 export function assistantUi(
-  host: PluginContext,
+  host: DomainPluginContext,
   service: () => AssistantService,
 ) {
   const operations = new AssistantUiOperations(host);

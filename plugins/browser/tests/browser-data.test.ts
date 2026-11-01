@@ -1,3 +1,5 @@
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,11 +7,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { decryptValue } from "../src/data/decrypt";
-import {
-  BrowserDataActions,
-  parsePasswordCsv,
-} from "../src/data/actions";
+import { BrowserDataActions, parsePasswordCsv } from "../src/data/actions";
 import type { PluginContext } from "@anypal/contracts";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const roots: string[] = [];
 it("decrypts supported Chromium ciphertext and reports App-Bound records", async () => {
   const key = randomBytes(32),
@@ -87,7 +88,7 @@ it.runIf(process.platform === "win32")(
     );
     const storage = join(root, "store");
     await mkdir(storage);
-    const host: PluginContext = {
+    const host: DomainPluginContext = {
       pluginId: "test",
       storagePath: storage,
       signal: new AbortController().signal,
@@ -139,8 +140,7 @@ it.runIf(process.platform === "win32")(
 
 it("reads Chromium microsecond timestamps without overflowing SQLite numbers", async () => {
   const { DatabaseSync } = await import("node:sqlite");
-  const { rows } =
-    await import("../src/data/profiles");
+  const { rows } = await import("../src/data/profiles");
   const root = await mkdtemp(join(tmpdir(), "df-timestamp-"));
   roots.push(root);
   const path = join(root, "Cookies");

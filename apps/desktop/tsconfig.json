@@ -25,7 +25,8 @@
       "@anypal/plugin-host/*": ["../../packages/plugin-host/src/*"],
       "@desktop/*": ["src/renderer/*"],
       "@anypal/agent-host": ["../../packages/agent-host/src/index.ts"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
     },
     "types": ["node"]
   },

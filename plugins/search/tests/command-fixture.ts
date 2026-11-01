@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { searchProject as search, type SearchInput } from "../src/ripgrep";
 import {
   researchProject as research,

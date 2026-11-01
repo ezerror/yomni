@@ -7,6 +7,51 @@
       "types": "./dist/types/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./plugin": {
+      "types": "./dist/types/plugin.d.ts",
+      "import": "./dist/plugin.js",
+      "require": "./dist/plugin.cjs"
+    },
+    "./agent": {
+      "types": "./dist/types/agent.d.ts",
+      "import": "./dist/agent.js",
+      "require": "./dist/agent.cjs"
+    },
+    "./desktop-entry": {
+      "types": "./dist/types/desktop-entry.d.ts",
+      "import": "./dist/desktop-entry.js",
+      "require": "./dist/desktop-entry.cjs"
+    },
+    "./workspace": {
+      "types": "./dist/types/workspace.d.ts",
+      "import": "./dist/workspace.js",
+      "require": "./dist/workspace.cjs"
+    },
+    "./content": {
+      "types": "./dist/types/content.d.ts",
+      "import": "./dist/content.js",
+      "require": "./dist/content.cjs"
+    },
+    "./conversation": {
+      "types": "./dist/types/conversation.d.ts",
+      "import": "./dist/conversation.js",
+      "require": "./dist/conversation.cjs"
+    },
+    "./management": {
+      "types": "./dist/types/management.d.ts",
+      "import": "./dist/management.js",
+      "require": "./dist/management.cjs"
+    },
+    "./notifications-entry": {
+      "types": "./dist/types/notifications-entry.d.ts",
+      "import": "./dist/notifications-entry.js",
+      "require": "./dist/notifications-entry.cjs"
+    },
+    "./connectors-entry": {
+      "types": "./dist/types/connectors-entry.d.ts",
+      "import": "./dist/connectors-entry.js",
+      "require": "./dist/connectors-entry.cjs"
     }
   },
   "files": [

@@ -1,159 +1,176 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import manifest from "../pal-manifest.json" with { type: "json" };
 import { definePlugin, pal } from "@anypal/plugin-sdk";
 import type { PluginCommandDeclaration } from "@anypal/contracts";
-import type {
-  PluginDesktopWindow,
-} from "@anypal/plugin-sdk";
+import type { PluginDesktopWindow } from "@anypal/plugin-sdk/desktop";
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";
 import path from "node:path";
 
-const plugin = definePlugin(async () => {
-  const store = new PetStore(pal.storagePath);
-  let petWindow: PluginDesktopWindow | undefined;
-  let failure = "";
-  const builtinReady = store.ensureBuiltin(path.resolve(__dirname, "../builtin/xiaoju.palpet"), "小橘", ["AnyPal · MiniMax H3 追视动作包"])
-    .catch(() => { failure = "内置宠物安装失败，请重新安装宠物插件。"; });
-  let pending = Promise.resolve();
-  const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
-    const result = pending.then(() => {
-      pal.signal.throwIfAborted();
-      return operation();
-    });
-    pending = result.then(
-      () => {},
-      () => {},
-    );
-    return result;
-  };
-  const snapshot = async () => {
-    await builtinReady;
-    return {
-      pets: await store.list(),
-      ...(await store.readSelection()),
-      error: failure || undefined,
-    };
-  };
-  const hide = async () => {
-    await petWindow?.close();
-    petWindow = undefined;
-    await store.setEnabled(false);
-  };
-  const show = async (id: string, requestSignal = pal.signal) => {
-    const signal = AbortSignal.any([pal.signal, requestSignal]);
-    signal.throwIfAborted();
-    if (!pal.desktopWindows)
-      throw new Error(
-        "当前宿主不支持桌面宠物，请更新 PAL 并授予桌面窗口权限。",
-      );
-    const pet = await store.get(id);
-    await petWindow?.close();
-    petWindow = undefined;
-    const opened = await pal.desktopWindows.open({
-      id: "pet",
-      title: pet.name,
-      width: 192,
-      height: 208,
-      html: desktopHtml(),
-    });
-    petWindow = opened;
-    let resolveReady!: () => void;
-    let rejectReady!: (error: Error) => void;
-    const ready = new Promise<void>((resolve, reject) => {
-      resolveReady = resolve;
-      rejectReady = reject;
-    });
-    // Attach a rejection handler before update can fail or cancellation can fire.
-    void ready.catch(() => {});
-    const timeout = setTimeout(
-      () => rejectReady(new Error("宠物图片加载超时。")),
-      10000,
-    );
-    const abort = () => rejectReady(new Error("宠物插件已停用。"));
-    signal.addEventListener("abort", abort, { once: true });
-    const release = opened.onMessage((message) => {
-      if (!message || typeof message !== "object" || !("type" in message))
-        return;
-      if (message.type === "ready") resolveReady();
-      if (message.type === "error")
-        rejectReady(new Error("宠物图片无法解码，请检查精灵图文件。"));
-      if (message.type === "hide") void enqueue(hide).catch(() => {});
-    });
-    try {
-      const dataUrl = (bytes: Buffer) =>
-        `data:image/webp;base64,${bytes.toString("base64")}`;
-      const animationSet =
-        pet.version === 3
-          ? Object.fromEntries(
-              Object.entries(pet.animations ?? {}).map(([state, bytes]) => [
-                state,
-                {
-                  animatedSrc: dataUrl(bytes),
-                  stillSrc: pet.stills?.[state as AnimationState]
-                    ? dataUrl(pet.stills[state as AnimationState]!)
-                    : undefined,
-                },
-              ]),
-            )
-          : undefined;
-      await opened.update({
-        name: pet.name,
-        version: pet.version,
-        ...(pet.version === 3
-          ? {
-              animationSet,
-              lookFrameSet: pet.lookFrames?.map(dataUrl),
-              lookStillFrameSet: pet.lookStills?.map(dataUrl),
-              tracking: pet.tracking,
-            }
-          : {
-              spritesheetDataUrl: `data:${pet.mimeType};base64,${pet.bytes.toString("base64")}`,
-            }),
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
+
+const plugin = definePlugin<DomainPluginContext>(
+  async ({ context: desktop }) => {
+    const store = new PetStore(pal.storagePath);
+    let petWindow: PluginDesktopWindow | undefined;
+    let failure = "";
+    const builtinReady = store
+      .ensureBuiltin(
+        path.resolve(__dirname, "../builtin/xiaoju.palpet"),
+        "小橘",
+        ["AnyPal · MiniMax H3 追视动作包"],
+      )
+      .catch(() => {
+        failure = "内置宠物安装失败，请重新安装宠物插件。";
       });
-      if (signal.aborted) abort();
-      await ready;
-      signal.throwIfAborted();
-      await store.select(id);
-      failure = "";
-    } catch (error) {
-      release();
-      await opened.close();
-      if (petWindow === opened) petWindow = undefined;
-      await store.setEnabled(false);
-      throw error;
-    } finally {
-      clearTimeout(timeout);
-      signal.removeEventListener("abort", abort);
-    }
-  };
-  const restoration = setTimeout(() => {
-    void enqueue(async () => {
+    let pending = Promise.resolve();
+    const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
+      const result = pending.then(() => {
+        pal.signal.throwIfAborted();
+        return operation();
+      });
+      pending = result.then(
+        () => {},
+        () => {},
+      );
+      return result;
+    };
+    const snapshot = async () => {
       await builtinReady;
-      const saved = await store.readSelection();
-      if (saved.enabled && saved.selectedId) await show(saved.selectedId);
-    }).catch((error) => {
-      if (!pal.signal.aborted)
-        failure = "宠物恢复未完成，请在设置中重新显示。";
-    });
-  }, 0);
-  pal.signal.addEventListener(
-    "abort",
-    () => {
-      clearTimeout(restoration);
-      void petWindow?.close().catch(() => {});
+      return {
+        pets: await store.list(),
+        ...(await store.readSelection()),
+        error: failure || undefined,
+      };
+    };
+    const hide = async () => {
+      await petWindow?.close();
       petWindow = undefined;
-    },
-    { once: true },
-  );
+      await store.setEnabled(false);
+    };
+    const show = async (id: string, requestSignal = pal.signal) => {
+      const signal = AbortSignal.any([pal.signal, requestSignal]);
+      signal.throwIfAborted();
+      if (!desktop.desktopWindows)
+        throw new Error(
+          "当前宿主不支持桌面宠物，请更新 PAL 并授予桌面窗口权限。",
+        );
+      const pet = await store.get(id);
+      await petWindow?.close();
+      petWindow = undefined;
+      const opened = await desktop.desktopWindows.open({
+        id: "pet",
+        title: pet.name,
+        width: 192,
+        height: 208,
+        html: desktopHtml(),
+      });
+      petWindow = opened;
+      let resolveReady!: () => void;
+      let rejectReady!: (error: Error) => void;
+      const ready = new Promise<void>((resolve, reject) => {
+        resolveReady = resolve;
+        rejectReady = reject;
+      });
+      // Attach a rejection handler before update can fail or cancellation can fire.
+      void ready.catch(() => {});
+      const timeout = setTimeout(
+        () => rejectReady(new Error("宠物图片加载超时。")),
+        10000,
+      );
+      const abort = () => rejectReady(new Error("宠物插件已停用。"));
+      signal.addEventListener("abort", abort, { once: true });
+      const release = opened.onMessage((message) => {
+        if (!message || typeof message !== "object" || !("type" in message))
+          return;
+        if (message.type === "ready") resolveReady();
+        if (message.type === "error")
+          rejectReady(new Error("宠物图片无法解码，请检查精灵图文件。"));
+        if (message.type === "hide") void enqueue(hide).catch(() => {});
+      });
+      try {
+        const dataUrl = (bytes: Buffer) =>
+          `data:image/webp;base64,${bytes.toString("base64")}`;
+        const animationSet =
+          pet.version === 3
+            ? Object.fromEntries(
+                Object.entries(pet.animations ?? {}).map(([state, bytes]) => [
+                  state,
+                  {
+                    animatedSrc: dataUrl(bytes),
+                    stillSrc: pet.stills?.[state as AnimationState]
+                      ? dataUrl(pet.stills[state as AnimationState]!)
+                      : undefined,
+                  },
+                ]),
+              )
+            : undefined;
+        await opened.update({
+          name: pet.name,
+          version: pet.version,
+          ...(pet.version === 3
+            ? {
+                animationSet,
+                lookFrameSet: pet.lookFrames?.map(dataUrl),
+                lookStillFrameSet: pet.lookStills?.map(dataUrl),
+                tracking: pet.tracking,
+              }
+            : {
+                spritesheetDataUrl: `data:${pet.mimeType};base64,${pet.bytes.toString("base64")}`,
+              }),
+        });
+        if (signal.aborted) abort();
+        await ready;
+        signal.throwIfAborted();
+        await store.select(id);
+        failure = "";
+      } catch (error) {
+        release();
+        await opened.close();
+        if (petWindow === opened) petWindow = undefined;
+        await store.setEnabled(false);
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", abort);
+      }
+    };
+    const restoration = setTimeout(() => {
+      void enqueue(async () => {
+        await builtinReady;
+        const saved = await store.readSelection();
+        if (saved.enabled && saved.selectedId) await show(saved.selectedId);
+      }).catch((error) => {
+        if (!pal.signal.aborted)
+          failure = "宠物恢复未完成，请在设置中重新显示。";
+      });
+    }, 0);
+    pal.signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(restoration);
+        void petWindow?.close().catch(() => {});
+        petWindow = undefined;
+      },
+      { once: true },
+    );
     for (const definition of manifest.declarations.provides.commands) {
       pal.command.register({
         ...(definition as PluginCommandDeclaration),
-        ...(definition.id === "pal.pets.show" ? {
-          resolveAccountMenu: () => petWindow
-            ? { title: "Hide pet", locales: { "zh-CN": { title: "隐藏宠物" } } }
-            : definition.accountMenu!,
-        } : {}),
+        ...(definition.id === "pal.pets.show"
+          ? {
+              resolveAccountMenu: () =>
+                petWindow
+                  ? {
+                      title: "Hide pet",
+                      locales: { "zh-CN": { title: "隐藏宠物" } },
+                    }
+                  : definition.accountMenu!,
+            }
+          : {}),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
         run: (raw, execution) =>
@@ -165,19 +182,30 @@ const plugin = definePlugin(async () => {
             ]);
             signal.throwIfAborted();
             const action = definition.id.slice("pal.pets.".length);
-            const input = raw as { id?: string; source?: string; offset?: number; animated?: boolean };
+            const input = raw as {
+              id?: string;
+              source?: string;
+              offset?: number;
+              animated?: boolean;
+            };
             try {
               if (action === "snapshot") return await snapshot();
               if (action === "preview") {
-                if (typeof input.id !== "string") throw new Error("宠物操作需要文字参数。");
-                return await store.preview(input.id, input.offset, input.animated);
+                if (typeof input.id !== "string")
+                  throw new Error("宠物操作需要文字参数。");
+                return await store.preview(
+                  input.id,
+                  input.offset,
+                  input.animated,
+                );
               }
               if (action === "show") {
                 const selected = await store.readSelection();
                 if (petWindow) await hide();
                 else {
                   const id = selected.selectedId ?? (await store.list())[0]?.id;
-                  if (!id) throw new Error("请先在桌面宠物设置中导入一个宠物。");
+                  if (!id)
+                    throw new Error("请先在桌面宠物设置中导入一个宠物。");
                   await show(id, signal);
                 }
               } else if (action === "import") {
@@ -211,11 +239,12 @@ const plugin = definePlugin(async () => {
           }),
       });
     }
-  return {
-    settings: {
-      timeoutMs: 120000,
-      commands: manifest.declarations.provides.commands.map((c) => c.id),
-    },
-  };
-});
+    return {
+      settings: {
+        timeoutMs: 120000,
+        commands: manifest.declarations.provides.commands.map((c) => c.id),
+      },
+    };
+  },
+);
 export const activate = plugin.activate;

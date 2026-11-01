@@ -4,7 +4,7 @@ import ignore from "ignore";
 
 import { detectEncoding, decodePrefix } from "./codec";
 import { readTarget } from "./files";
-import type { ComposerContribution } from "@anypal/plugin-sdk";
+import type { ComposerContribution } from "@anypal/plugin-sdk/conversation";
 
 type FileEntry = { id: string; title: string };
 const INDEX_TTL_MS = 15_000;

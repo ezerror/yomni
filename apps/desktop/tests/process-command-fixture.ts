@@ -1,7 +1,7 @@
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
-import type { PluginContext } from "@anypal/contracts";
+import type { DesktopPluginContext } from "@anypal/contracts/desktop-entry";
 
 /** Actual host resource service for built-plugin integration tests. */
 export function processCommandFixture(
@@ -26,7 +26,7 @@ export function processCommandFixture(
     start,
   );
   processes.register();
-  const api: Pick<PluginContext, "command" | "processPort"> = {
+  const api: Pick<DesktopPluginContext, "command" | "processPort"> = {
     command: (context) => {
       context ??= registry.currentContext();
       if (!context) throw new Error("No invoking operation");

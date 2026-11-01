@@ -1,3 +1,6 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import type {
   PluginModule,
   ToolContribution,
@@ -8,7 +11,11 @@ import { AgentStore } from "./store.ts";
 import { settingsCommands } from "./ui.ts";
 import { describeRoles } from "./role-catalog.ts";
 
-export const activate: PluginModule["activate"] = async (host) => {
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const store = new AgentStore(host.storagePath);
   await store.load();
   const commands: PluginCommandContribution[] = [
@@ -45,7 +52,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     ),
   ];
   const tools: ToolContribution[] = manifest.tools.map((definition) => ({
-    definition: { ...definition, contextCategory: "agents", requiredPermissions: ["pal.runs.delegate"] },
+    definition: {
+      ...definition,
+      contextCategory: "agents",
+      requiredPermissions: ["pal.runs.delegate"],
+    },
     async execute(input, context) {
       if (!host.delegation) throw new Error("请更新宿主以使用团队功能");
       const value = input as {

@@ -1,8 +1,10 @@
-import type {
-  PluginContext,
-  ToolContext,
-  ProcessSnapshot,
-} from "@anypal/plugin-sdk";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { ProcessSnapshot } from "@anypal/plugin-sdk/desktop";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 
 export interface HostPty {
   processId: string;
@@ -15,7 +17,7 @@ export interface HostPty {
 }
 /** Terminal business state observes the host resource; it never owns a raw PTY. */
 export async function createHostPty(
-  host: PluginContext,
+  host: DomainPluginContext,
   context: ToolContext,
   input: {
     executable: string;

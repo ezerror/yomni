@@ -1,9 +1,13 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { randomUUID } from "node:crypto";
 import type { PluginContext, ToolContext } from "@anypal/contracts";
 import type {
   AssistantUiOperationReceipt,
   AssistantUiOperationResult,
 } from "../shared/ui-operations";
+
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 const MAX_OPERATIONS = 64;
 const RESULT_LIFETIME_MS = 10 * 60 * 1000;
@@ -18,7 +22,7 @@ interface Operation {
 export class AssistantUiOperations {
   private readonly operations = new Map<string, Operation>();
 
-  constructor(private readonly host: PluginContext) {
+  constructor(private readonly host: DomainPluginContext) {
     host.signal.addEventListener("abort", () => this.operations.clear(), {
       once: true,
     });

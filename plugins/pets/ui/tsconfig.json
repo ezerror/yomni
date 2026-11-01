@@ -1,12 +1,12 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "customConditions": [
-      "browser"
-    ]
+    "customConditions": ["browser"],
+    "baseUrl": ".",
+    "paths": {
+      "@anypal/contracts/*": ["../../../packages/contracts/src/*"],
+      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"]
+    }
   },
-  "include": [
-    "./**/*.ts",
-    "./**/*.tsx"
-  ]
+  "include": ["./**/*.ts", "./**/*.tsx"]
 }

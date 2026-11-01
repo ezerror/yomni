@@ -1,5 +1,5 @@
 import manifest from "../pal-manifest.json";
-import { declaredTools } from "@anypal/plugin-sdk";
+import { declaredTools } from "@anypal/plugin-sdk/agent";
 
 /**
  * Tool metadata declared in `pal-manifest.json`, in declaration order.

@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { describe, expect, it, vi } from "vitest";
 import { PromptDocumentRegistry } from "../../../packages/agent-host/src/prompt-document-registry";
 import { AgentPluginRuntime } from "@anypal/agent-host";
@@ -99,7 +101,7 @@ describe("prompt document", () => {
 
   it("requires explicit permissions and revokes inspection on disable", async () => {
     let enabled = true;
-    let api: PluginContext["promptDocuments"];
+    let api: DomainPluginContext["promptDocuments"];
     const runtime = new AgentPluginRuntime(
       new ToolRegistry(),
       () => enabled,
@@ -118,7 +120,7 @@ describe("prompt document", () => {
           permissions,
         },
         load: async () => ({
-          activate: async (host) => {
+          activate: async (host: DomainPluginContext) => {
             if (id === "allowed") api = host.promptDocuments;
             if (id === "denied") expect(host.promptDocuments).toBeUndefined();
             return editor ? { promptEditor: { edits: async () => [] } } : {};

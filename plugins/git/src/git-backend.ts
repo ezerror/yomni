@@ -1,10 +1,14 @@
-import { isAbsolute, relative, resolve } from "@anypal/plugin-sdk/workspace-path";
+import {
+  isAbsolute,
+  relative,
+  resolve,
+} from "@anypal/plugin-sdk/workspace-path";
 import { realpath, execute } from "./adapters/host";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import type {
-  ToolContext,
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/desktop";
 
 async function runGit(
   cwd: string,
@@ -79,9 +83,9 @@ async function runGit(
       return Buffer.concat(chunks);
     }
   } finally {
-    await execute("pal.process.release", { processId: resource.processId }).catch(
-      () => {},
-    );
+    await execute("pal.process.release", {
+      processId: resource.processId,
+    }).catch(() => {});
   }
 }
 export async function git(

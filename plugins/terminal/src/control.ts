@@ -1,22 +1,29 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { access } from "@anypal/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import { basename } from "@anypal/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { createHostPty, type HostPty } from "./host-pty";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import type {
-  PluginContext,
-  ToolContext,
   PluginTerminalPort,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/desktop";
 import { terminalConfiguration, workingDirectory } from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
 
 const MAX_BUFFER = 1_000_000;
 const PANEL_ID = "pal.terminal.panel";
 import { resolveTerminalKeys } from "./terminal-keys";
+
+type DomainPluginContext = PluginContext &
+  AgentPluginCapabilities &
+  DesktopPluginCapabilities;
 
 interface ControlledTerminal {
   id: string;
@@ -63,7 +70,7 @@ function stripAnsi(value: string): string {
 export class TerminalControl {
   private sessions = new Map<string, ControlledTerminal>();
   private focused = new Map<string, string>();
-  constructor(private host: PluginContext) {
+  constructor(private host: DomainPluginContext) {
     host.signal.addEventListener("abort", () => this.dispose(), { once: true });
   }
   private scope(context: ToolContext) {
@@ -107,7 +114,7 @@ export class TerminalControl {
     if (isRemotePath(context.workspacePath))
       return { shell: "/bin/sh", config: terminalConfiguration(undefined) };
     const config = terminalConfiguration(
-      (await this.host.config?.read(context.projectId))?.values,
+      (await this.host.config?.read())?.values,
     );
     let shell = input.shellPath?.trim() || config.integratedShell;
     if (!shell || shell === "auto")

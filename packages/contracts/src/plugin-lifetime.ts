@@ -1,8 +1,36 @@
+export type ResourcePhase =
+  | "active"
+  | "quiescing"
+  | "draining"
+  | "disposing"
+  | "disposed";
+
+export interface ResourceDrainOptions {
+  readonly timeoutMs?: number;
+}
+
+/** A bounded, generation-specific authority granted only to registered finalizers. */
+export interface PluginFinalizationLease {
+  readonly generation: symbol;
+  readonly signal: AbortSignal;
+  readonly deadline: number;
+  assertActive(): void;
+}
+
 /** A plugin, operation or UI instance owns its resources, without domain identities. */
 export interface PluginLifetime {
   readonly signal: AbortSignal;
+  readonly revokedSignal: AbortSignal;
+  readonly phase: ResourcePhase;
+  readonly generation: symbol;
   fork(signal?: AbortSignal): PluginLifetime;
   defer(dispose: () => void | Promise<void>): () => void;
+  finalize(
+    callback: (lease: PluginFinalizationLease) => void | Promise<void>,
+  ): () => void;
+  quiesce(reason?: unknown): void;
+  drain(options?: ResourceDrainOptions): Promise<void>;
+  revoke(reason?: unknown): void;
   dispose(reason?: unknown): Promise<void>;
 }
 

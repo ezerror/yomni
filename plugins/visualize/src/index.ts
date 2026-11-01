@@ -1,14 +1,14 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { WorkspacePluginCapabilities } from "@anypal/plugin-sdk/workspace";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import {
-  definePlugin,
-  declaredTool,
-  type PluginModule,
-  type ToolContext,
-} from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { VisualizationStore } from "./store";
 import { visualizationSourceDirectory } from "./directories";
@@ -18,6 +18,10 @@ import {
   inspectVisualizationPreview,
   interactWithVisualization,
 } from "./preview";
+
+type DomainPluginContext = PluginContext &
+  WorkspacePluginCapabilities &
+  DesktopPluginCapabilities;
 
 const pathSchema = z.string().min(1).max(2000);
 const reference = z
@@ -37,7 +41,9 @@ function scope(context: ToolContext) {
     ...(context.workspacePath ? { workspacePath: context.workspacePath } : {}),
   };
 }
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const boundScope = async (context: ToolContext) => {
     if (!host.artifactDirectories)
       throw new Error("Artifact directory host unavailable");
@@ -65,7 +71,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       return result.sessionIds;
     },
   );
-  const ui = await definePlugin((pal) => {
+  const ui = await definePlugin<DomainPluginContext>((pal) => {
     for (const command of manifest.declarations.provides.commands)
       pal.command.register({
         ...command,

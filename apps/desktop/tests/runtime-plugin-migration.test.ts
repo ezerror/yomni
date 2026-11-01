@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
+import type { ToolContext } from "@anypal/contracts/agent";
 
 it("activates migrated pets and voice with real declarations and command dispatch", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-runtime-plugins-"));
@@ -11,12 +12,12 @@ it("activates migrated pets and voice with real declarations and command dispatc
     [
       {
         context: (entry) => ({
-          command: (context) => {
+          command: (context?: ToolContext) => {
             context ??= runtime.commands.currentContext();
             if (!context) throw new Error("No invoking operation");
             const current = context;
             return {
-              execute: (id, input) =>
+              execute: (id: string, input: unknown) =>
                 runtime.commands.executeBound(
                   entry.source.manifest.id,
                   id,

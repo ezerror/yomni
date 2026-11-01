@@ -1,3 +1,5 @@
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
@@ -73,7 +75,7 @@ it("managed backend commands survive closing the source tool channel, then revok
     () => true,
     async () => "unused",
   );
-  let host!: PluginContext;
+  let host!: DomainPluginContext;
   runtime.add({
     manifest: {
       declarations: {
@@ -163,7 +165,7 @@ it("starts a child background command without inheriting an unrelated caller bud
     () => true,
     async () => "unused",
   );
-  let host!: PluginContext;
+  let host!: DomainPluginContext;
   runtime.add({
     manifest: {
       declarations: {

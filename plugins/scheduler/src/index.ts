@@ -1,5 +1,9 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { join } from "node:path";
-import { declaredTools, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTools } from "@anypal/plugin-sdk/agent";
+import { type PluginModule } from "@anypal/plugin-sdk";
 import {
   ScheduleStore,
   dispatchDue,
@@ -13,6 +17,8 @@ import { createSchedule } from "./editor";
 import type { Recurrence } from "./recurrence";
 import manifest from "../pal-manifest.json";
 
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+
 let inFlight: Promise<void> = Promise.resolve();
 let timer: ReturnType<typeof setInterval> | undefined;
 export const deactivate = async () => {
@@ -20,7 +26,9 @@ export const deactivate = async () => {
   await inFlight;
 };
 
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const scheduling = host.scheduling;
   if (!scheduling) throw new Error("Scheduling host capability unavailable");
   const store = new ScheduleStore(join(host.storagePath, "schedules.json"));

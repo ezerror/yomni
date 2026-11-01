@@ -11,8 +11,10 @@
     "paths": {
       "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
       "@anypal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
-    }
+      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
+    },
+    "baseUrl": "."
   },
   "include": ["src/**/*.ts"]
 }

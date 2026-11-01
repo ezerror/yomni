@@ -1,5 +1,5 @@
 import { open } from "./files";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { readOptions } from "./read-options";
 import { decodeText, type TextEncoding } from "./codec";
 

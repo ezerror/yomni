@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ToolContext } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { replaceText } from "./edit-text";
 import { copyText, type CopyInput } from "./copy-text";
 import { FILE_LIMIT, hash, snapshot } from "./file-snapshot";

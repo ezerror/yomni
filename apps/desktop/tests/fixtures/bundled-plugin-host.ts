@@ -72,7 +72,7 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
         context: (entry) => ({
           userDataPath: root,
           command: (context: ToolContext) => ({
-            execute: (id, input) =>
+            execute: (id: string, input: unknown) =>
               runtime.commands.executeBound(
                 entry.source.manifest.id,
                 id,

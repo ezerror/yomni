@@ -1,20 +1,24 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+
 import { join } from "node:path";
-import {
-  definePlugin,
-  promptBlockKey,
-  type PluginModule,
-} from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { promptBlockKey } from "@anypal/plugin-sdk/agent";
 import { PromptStore, validateEdits } from "./store";
 import manifest from "../pal-manifest.json";
 
-export const activate: PluginModule["activate"] = async (host) => {
+type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   if (!host.promptDocuments)
     throw new Error("Prompt document host is unavailable");
   const store = new PromptStore(join(host.storagePath, "prompt-edits.json"));
   const execute = async (
     operation: "read" | "save",
     input: Record<string, unknown>,
-    context: import("@anypal/plugin-sdk").ToolContext,
+    context: import("@anypal/plugin-sdk/agent").ToolContext,
   ) => {
     if (input.scope !== "global" && input.scope !== "project")
       throw new Error("Invalid prompt scope");
@@ -75,7 +79,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     context.signal.throwIfAborted();
     return { ...state, blocks, projectId: context.projectId ?? null };
   };
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((pal) => {
     for (const declaration of manifest.declarations.provides.commands)
       pal.command.register({
         ...declaration,

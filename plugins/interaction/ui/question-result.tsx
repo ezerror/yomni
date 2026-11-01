@@ -6,7 +6,7 @@ import {
   type AskUserQuestion,
   type AskUserAnswer,
 } from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk";
+import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
 import type { Question, Answer } from "../src/questions";
 
 export default function QuestionResult({

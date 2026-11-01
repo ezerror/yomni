@@ -9,7 +9,12 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": ["node", "react"]
+    "types": ["node", "react"],
+    "baseUrl": ".",
+    "paths": {
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
+      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+    }
   },
   "include": ["src", "ui"]
 }

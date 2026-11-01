@@ -1,4 +1,5 @@
-import type { PluginService, ToolContext } from "@anypal/plugin-sdk";
+import type { PluginService } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import type { FileChange } from "./write-transaction";
 
 export interface AppliedFileChange {
@@ -25,7 +26,9 @@ export interface PreviewFileChange {
   readonly removed?: number;
 }
 export type FileChangeEvent =
-  AppliedFileChange | FileChangeBarrier | PreviewFileChange;
+  | AppliedFileChange
+  | FileChangeBarrier
+  | PreviewFileChange;
 
 type Listener = {
   projectId?: string;

@@ -19,9 +19,9 @@ import type {
   RunChangedFile,
   RunChangesContext,
   RunChangesSummary,
-  ServiceHandle,
   ToolContext,
-} from "@anypal/plugin-sdk";
+} from "@anypal/plugin-sdk/agent";
+import type { ServiceHandle } from "@anypal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import { workspaceChangePath } from "./workspace-change-path";
 import {

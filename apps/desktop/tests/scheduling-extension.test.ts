@@ -16,6 +16,7 @@ function harness(permissions = ["pal.runs.schedule"]) {
   const controller = new AbortController(),
     scope = new AbortController();
   const entry: PluginRuntimeEntry = {
+    generation: 0,
     source: {
       manifest: {
         id: "example.schedule",

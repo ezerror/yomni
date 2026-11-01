@@ -1,11 +1,10 @@
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type {
-  PluginContext,
-  ToolContribution,
-  WebPageCommand,
-  WebPageInfo,
-} from "@anypal/plugin-sdk";
+import type { PluginContext } from "@anypal/plugin-sdk";
+import type { ToolContribution } from "@anypal/plugin-sdk/agent";
+import type { WebPageCommand, WebPageInfo } from "@anypal/plugin-sdk/desktop";
 import { definitions } from "./definitions";
 import { startPageUrl } from "./start-page";
 import {
@@ -14,6 +13,8 @@ import {
   targetScript,
   type Target,
 } from "./page-scripts";
+
+type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 interface Input extends Target {
   domain?: string;
   name?: string;
@@ -36,7 +37,7 @@ interface Input extends Target {
   timeMs?: number;
   timeoutMs?: number;
 }
-export function browserTools(host: PluginContext): ToolContribution[] {
+export function browserTools(host: DomainPluginContext): ToolContribution[] {
   return definitions.map((definition) => ({
     definition,
     async execute(raw, context) {
@@ -52,10 +53,7 @@ export function browserTools(host: PluginContext): ToolContribution[] {
       if (name === "create") {
         const url =
           input.url ??
-          startPageUrl(
-            (await host.config?.read(context.projectId))?.values.startPage ??
-              "",
-          );
+          startPageUrl((await host.config?.read())?.values.startPage ?? "");
         const created = (await execute({
           type: "create",
           panel: "pal.browser.preview",

@@ -1,12 +1,14 @@
+import type { PluginContext } from "@anypal/contracts/plugin";
+import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+
 import { withWorkspaceEffects } from "./workspace-effects";
 import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import manifest from "../pal-manifest.json";
-import { definePlugin, declaredTool, declaredTools } from "@anypal/plugin-sdk";
-import type {
-  PluginModule,
-  ToolContext,
-  ToolContribution,
-} from "@anypal/plugin-sdk";
+import { definePlugin } from "@anypal/plugin-sdk";
+import { declaredTool, declaredTools } from "@anypal/plugin-sdk/agent";
+import type { PluginModule } from "@anypal/plugin-sdk";
+import type { ToolContext, ToolContribution } from "@anypal/plugin-sdk/agent";
 import { randomUUID } from "node:crypto";
 import {
   findAgentShell,
@@ -18,6 +20,10 @@ import { TerminalSessions, sessionDefinition } from "./sessions";
 import { InteractiveCommands } from "./interactive";
 import { TerminalControl } from "./control";
 import { registerTerminalPanel } from "./panel";
+
+type DomainPluginContext = PluginContext &
+  AgentPluginCapabilities &
+  DesktopPluginCapabilities;
 
 const definition = declaredTool(manifest, "terminal_execute");
 interface Plan {
@@ -32,7 +38,9 @@ interface Plan {
   project: string | undefined;
   root: string;
 }
-export const activate: PluginModule["activate"] = async (host) => {
+export const activate: PluginModule<DomainPluginContext>["activate"] = async (
+  host,
+) => {
   const sessions = new TerminalSessions(host);
   const interactive = new InteractiveCommands(host);
   const control = new TerminalControl(host);
@@ -41,7 +49,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       .filter((item) => item.id.startsWith("terminal_"))
       .map((item) => [item.id, item]),
   );
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((pal) => {
     registerTerminalPanel(pal, control);
     registerTerminalPresentation(pal, sessions, interactive);
   }).activate(host);
@@ -58,7 +66,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       interactive?: boolean;
     };
     const configuration = terminalConfiguration(
-      (await host.config?.read(context.projectId))?.values,
+      (await host.config?.read())?.values,
     );
     const shell = isRemotePath(context.workspacePath)
       ? "/bin/sh"
@@ -181,42 +189,44 @@ export const activate: PluginModule["activate"] = async (host) => {
         "terminal_close",
         "terminal_focus",
         "terminal_list",
-      ].map((id): ToolContribution => ({
-        definition: controlDefinitions.get(id)!,
-        isAvailable: (context) => !!context.workspacePath && !!host.panels,
-        async execute(input, context) {
-          switch (id) {
-            case "terminal_open":
-              return control.open(input as never, context);
-            case "terminal_send":
-              return control.send(input as never, context);
-            case "terminal_read": {
-              const value = input as {
-                tabId?: string;
-                waitMs?: number;
-                cursor?: number;
-              };
-              if (value.waitMs)
-                await new Promise((resolve) =>
-                  setTimeout(resolve, Math.min(60000, value.waitMs!)),
-                );
-              return control.read(value, context);
+      ].map(
+        (id): ToolContribution => ({
+          definition: controlDefinitions.get(id)!,
+          isAvailable: (context) => !!context.workspacePath && !!host.panels,
+          async execute(input, context) {
+            switch (id) {
+              case "terminal_open":
+                return control.open(input as never, context);
+              case "terminal_send":
+                return control.send(input as never, context);
+              case "terminal_read": {
+                const value = input as {
+                  tabId?: string;
+                  waitMs?: number;
+                  cursor?: number;
+                };
+                if (value.waitMs)
+                  await new Promise((resolve) =>
+                    setTimeout(resolve, Math.min(60000, value.waitMs!)),
+                  );
+                return control.read(value, context);
+              }
+              case "terminal_resize":
+                return control.resize(input as never, context);
+              case "terminal_wait":
+                return control.wait(input as never, context);
+              case "terminal_close":
+                return control.close(input as never, context);
+              case "terminal_focus":
+                return control.focus(input as never, context);
+              case "terminal_list":
+                return control.list(context);
+              default:
+                throw new Error("Unknown terminal control tool");
             }
-            case "terminal_resize":
-              return control.resize(input as never, context);
-            case "terminal_wait":
-              return control.wait(input as never, context);
-            case "terminal_close":
-              return control.close(input as never, context);
-            case "terminal_focus":
-              return control.focus(input as never, context);
-            case "terminal_list":
-              return control.list(context);
-            default:
-              throw new Error("Unknown terminal control tool");
-          }
-        },
-      })),
+          },
+        }),
+      ),
     ],
   });
 };

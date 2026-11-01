@@ -1,5 +1,9 @@
 import type { PluginSchedulingApi } from "@anypal/contracts";
-import type { PluginRuntimeExtension } from "@anypal/plugin-host";
+import type { AgentPluginCapabilities } from "@anypal/contracts/agent";
+import type {
+  PluginRuntimeExtension,
+  PluginRuntimeEntry,
+} from "@anypal/plugin-host";
 import type { ScheduledRunHostApi } from "../services/scheduled-run-host";
 
 /** Host authority only. The consumer owns its schedule rules, clock and storage. */
@@ -7,9 +11,11 @@ export function schedulingExtension(
   available: (owner: string, projectId: string) => boolean,
   resourceSignal: (owner: string, projectId: string) => AbortSignal,
   getHost: () => ScheduledRunHostApi | undefined,
-): PluginRuntimeExtension {
+): Omit<PluginRuntimeExtension, "context"> & {
+  context(entry: PluginRuntimeEntry): AgentPluginCapabilities;
+} {
   return {
-    context(entry) {
+    context(entry): AgentPluginCapabilities {
       if (!entry.source.manifest.permissions.includes("pal.runs.schedule"))
         return {};
       const owner = entry.source.manifest.id;
