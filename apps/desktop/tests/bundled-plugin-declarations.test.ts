@@ -102,6 +102,9 @@ it("ships only PAL declarations and activates every declared default", async () 
     const shipped = lock.plugins.filter((plugin) => wanted.has(plugin.id));
     const loads = new Map<string, ReturnType<typeof vi.fn>>();
     for (const plugin of shipped) {
+      // The fixture loads actual domain owners too; retain that single source
+      // when it is also selected by the locked product composition.
+      if (providerIds.includes(plugin.id)) continue;
       const source = await localPluginSource(join(unpacked, plugin.directory));
       expect(source.manifest.declarations).toBeDefined();
       const load = vi.fn(source.load);
@@ -121,13 +124,16 @@ it("ships only PAL declarations and activates every declared default", async () 
           id: plugin.manifest.id,
           state: plugin.state,
           error: plugin.error,
-        })),
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id)),
     ).toEqual(
-      shipped.map((plugin) => ({
-        id: plugin.id,
-        state: "active",
-        error: undefined,
-      })),
+      shipped
+        .map((plugin) => ({
+          id: plugin.id,
+          state: "active",
+          error: undefined,
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id)),
     );
     for (const id of providerIds)
       expect(

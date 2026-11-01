@@ -13,6 +13,7 @@ export interface PluginHostEntryProps {
     | "onThemeChanged"
     | "slots"
     | "command"
+    | "services"
     | "toast"
     | "dialog"
   >;
@@ -28,6 +29,7 @@ export type PluginHostWorkbenchApi = Pick<
   | "snapshot"
   | "action"
   | "onChanged"
+  | "services"
   | "onThemeChanged"
   | "openSettings"
   | "openConversation"

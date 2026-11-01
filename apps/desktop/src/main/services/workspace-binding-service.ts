@@ -5,8 +5,9 @@ import type {
   WorkspaceBindingSnapshot,
   WorkspaceUse,
 } from "@anypal/contracts";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import type { ConversationService } from "./conversation-service";
+import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
 import { HostError } from "../infrastructure/host-error";
 
 const samePath = (left: string, right: string) =>
@@ -27,6 +28,7 @@ export class WorkspaceBindingService {
   constructor(
     private readonly projects: ProjectService,
     private readonly conversations: ConversationService,
+    private readonly resources: Pick<WorkspaceResourceClient, "resolve">,
   ) {}
 
   setTerminalGuard(guard: (sessionId: string) => boolean): void {
@@ -80,10 +82,11 @@ export class WorkspaceBindingService {
 
   async resolveBinding(
     _projectId: string,
-    _resourceId: string,
-    savedPath: string,
+    resourceId: string,
+    _savedPath: string,
   ): Promise<string> {
-    return this.available(savedPath);
+    const resource = await this.resources.resolve(resourceId);
+    return this.available(resource.path);
   }
 
   private async use(projectId: string, path: string): Promise<WorkspaceUse> {
@@ -103,7 +106,7 @@ export class WorkspaceBindingService {
     paths: readonly string[],
     sessionId?: string,
   ): Promise<WorkspaceBindingSnapshot> {
-    this.projects.get(projectId);
+    if (projectId !== "independent") this.projects.get(projectId);
     const session = sessionId
       ? await this.conversations.get(sessionId as SessionId)
       : undefined;
@@ -128,7 +131,7 @@ export class WorkspaceBindingService {
     resource?: { resourceId: string; path: string },
   ): Promise<void> {
     return this.serialize(async () => {
-      this.projects.get(projectId);
+      if (projectId !== "independent") this.projects.get(projectId);
       if (this.activeTerminal(sessionId))
         throw new HostError(
           "CONFLICT",
@@ -139,7 +142,11 @@ export class WorkspaceBindingService {
       const binding = resource
         ? {
             resourceId: resource.resourceId,
-            path: await this.available(resource.path),
+            path: await this.resolveBinding(
+              projectId,
+              resource.resourceId,
+              resource.path,
+            ),
           }
         : undefined;
       await this.conversations.setWorkspaceBinding(
@@ -156,10 +163,14 @@ export class WorkspaceBindingService {
     resource: { resourceId: string; path: string },
   ): Promise<{ sessionId: string }> {
     return this.serialize(async () => {
-      this.projects.get(projectId);
+      if (projectId !== "independent") this.projects.get(projectId);
       const binding = {
         resourceId: resource.resourceId,
-        path: await this.available(resource.path),
+        path: await this.resolveBinding(
+          projectId,
+          resource.resourceId,
+          resource.path,
+        ),
       };
       const conversation = await this.conversations.create(projectId);
       await this.conversations.setWorkspaceBinding(
@@ -178,7 +189,7 @@ export class WorkspaceBindingService {
     owner: string,
   ): Promise<void> {
     return this.serialize(async () => {
-      this.projects.get(projectId);
+      if (projectId !== "independent") this.projects.get(projectId);
       const key = this.pathKey(path);
       if (this.removing.has(key))
         throw new HostError(

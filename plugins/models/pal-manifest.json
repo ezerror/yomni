@@ -1,0 +1,628 @@
+{
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.read"
+          },
+          "effect": "read",
+          "description": "Read model configuration",
+          "title": "Read model configuration",
+          "id": "pal.models.read",
+          "locales": {
+            "zh": {
+              "title": "读取模型配置",
+              "description": "读取模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.write"
+          },
+          "effect": "write",
+          "description": "Manage model configuration",
+          "title": "Manage model configuration",
+          "id": "pal.models.write",
+          "locales": {
+            "zh": {
+              "title": "管理模型配置",
+              "description": "管理模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.use"
+          },
+          "effect": "execute",
+          "description": "Resolve model selections",
+          "title": "Resolve model selections",
+          "id": "pal.models.use",
+          "locales": {
+            "zh": {
+              "title": "解析模型选择",
+              "description": "解析模型选择"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.providers.publish"
+          },
+          "effect": "write",
+          "description": "Publish model providers",
+          "title": "Publish model providers",
+          "id": "pal.models.providers.publish",
+          "locales": {
+            "zh": {
+              "title": "发布模型提供方",
+              "description": "发布模型提供方"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.credentials.read"
+          },
+          "effect": "read",
+          "description": "Read model credentials",
+          "title": "Read model credentials",
+          "id": "pal.models.credentials.read",
+          "locales": {
+            "zh": {
+              "title": "读取模型凭据",
+              "description": "读取模型凭据"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "unpublish",
+            "contract": "pal.models.providers",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Withdraw provider metadata",
+          "title": "Withdraw provider metadata",
+          "id": "pal.models.api.providers.unpublish",
+          "locales": {
+            "zh": {
+              "title": "撤回模型提供方信息",
+              "description": "撤回模型提供方信息"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "publish",
+            "contract": "pal.models.providers",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Publish provider metadata",
+          "title": "Publish provider metadata",
+          "id": "pal.models.api.providers.publish",
+          "locales": {
+            "zh": {
+              "title": "发布模型提供方信息",
+              "description": "发布模型提供方信息"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "list",
+            "contract": "pal.models.catalog",
+            "kind": "service-method"
+          },
+          "effect": "read",
+          "description": "Read model catalog facts",
+          "title": "Read model catalog facts",
+          "id": "pal.models.api.catalog.list",
+          "locales": {
+            "zh": {
+              "title": "读取模型目录信息",
+              "description": "读取模型目录信息"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "changed",
+            "contract": "pal.models.catalog",
+            "kind": "service-event"
+          },
+          "effect": "observe",
+          "description": "Observe model catalog changes",
+          "title": "Observe model catalog changes",
+          "id": "pal.models.api.catalog.changed",
+          "locales": {
+            "zh": {
+              "title": "订阅模型目录变化",
+              "description": "订阅模型目录变化"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "refreshCatalog",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Refresh the model catalog",
+          "title": "Refresh the model catalog",
+          "id": "pal.models.api.operations.refreshcatalog",
+          "locales": {
+            "zh": {
+              "title": "刷新模型目录",
+              "description": "刷新模型目录"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "changed",
+            "contract": "pal.models.profiles",
+            "kind": "service-event"
+          },
+          "effect": "observe",
+          "description": "Observe model configuration",
+          "title": "Observe model configuration",
+          "id": "pal.models.api.profiles.changed",
+          "locales": {
+            "zh": {
+              "title": "订阅模型配置",
+              "description": "订阅模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "setEnabled",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Enable or disable a model profile",
+          "title": "Enable or disable a model profile",
+          "id": "pal.models.api.operations.setenabled",
+          "locales": {
+            "zh": {
+              "title": "启用或停用模型配置",
+              "description": "启用或停用模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "delete",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Remove a model profile",
+          "title": "Remove a model profile",
+          "id": "pal.models.api.operations.delete",
+          "locales": {
+            "zh": {
+              "title": "移除模型配置",
+              "description": "移除模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "list",
+            "contract": "pal.models.profiles",
+            "kind": "service-method"
+          },
+          "effect": "read",
+          "description": "List model profiles",
+          "title": "List model profiles",
+          "id": "pal.models.api.profiles.list",
+          "locales": {
+            "zh": {
+              "title": "列出模型配置",
+              "description": "列出模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "duplicate",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Duplicate a model profile",
+          "title": "Duplicate a model profile",
+          "id": "pal.models.api.operations.duplicate",
+          "locales": {
+            "zh": {
+              "title": "复制模型配置",
+              "description": "复制模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "save",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Save a model profile",
+          "title": "Save a model profile",
+          "id": "pal.models.api.operations.save",
+          "locales": {
+            "zh": {
+              "title": "保存模型配置",
+              "description": "保存模型配置"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "setDefault",
+            "contract": "pal.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Set the default model selection",
+          "title": "Set the default model selection",
+          "id": "pal.models.api.operations.setdefault",
+          "locales": {
+            "zh": {
+              "title": "设置默认模型选择",
+              "description": "设置默认模型选择"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "getDefault",
+            "contract": "pal.models.profiles",
+            "kind": "service-method"
+          },
+          "effect": "read",
+          "description": "Read default model selection",
+          "title": "Read default model selection",
+          "id": "pal.models.api.profiles.getdefault",
+          "locales": {
+            "zh": {
+              "title": "读取默认模型选择",
+              "description": "读取默认模型选择"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "resolve",
+            "contract": "pal.models.selection",
+            "kind": "service-method"
+          },
+          "effect": "execute",
+          "description": "Resolve a model selection",
+          "title": "Resolve a model selection",
+          "id": "pal.models.api.selection.resolve",
+          "locales": {
+            "zh": {
+              "title": "解析模型选择",
+              "description": "解析模型选择"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "operation": "resolve",
+            "contract": "pal.models.credentials",
+            "kind": "service-method"
+          },
+          "effect": "read",
+          "description": "Read an API credential",
+          "title": "Read an API credential",
+          "id": "pal.models.api.credentials.resolve",
+          "locales": {
+            "zh": {
+              "title": "读取 API 凭据",
+              "description": "读取 API 凭据"
+            }
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "scope": "global",
+          "description": "Read model profile and catalog metadata",
+          "id": "pal.models.read",
+          "title": "Read model configuration"
+        },
+        {
+          "scope": "global",
+          "description": "Save, enable, duplicate or remove model profiles and preferences",
+          "id": "pal.models.write",
+          "title": "Manage model configuration"
+        },
+        {
+          "scope": "global",
+          "description": "Resolve an enabled model selection to its provider declaration",
+          "id": "pal.models.use",
+          "title": "Resolve model selections"
+        },
+        {
+          "scope": "global",
+          "description": "Publish model metadata owned by the calling plugin activation",
+          "id": "pal.models.providers.publish",
+          "title": "Publish model providers"
+        },
+        {
+          "scope": "global",
+          "description": "Read decrypted API credentials for enabled model profiles",
+          "id": "pal.models.credentials.read",
+          "title": "Read model credentials"
+        }
+      ]
+    }
+  },
+  "provides": {
+    "pal.models.credentials": {
+      "contract": "pal.models.credentials",
+      "apiVersion": 1
+    },
+    "pal.models.providers": {
+      "contract": "pal.models.providers",
+      "apiVersion": 1
+    },
+    "pal.models.selection": {
+      "contract": "pal.models.selection",
+      "apiVersion": 1
+    },
+    "pal.models.catalog": {
+      "contract": "pal.models.catalog",
+      "apiVersion": 1
+    },
+    "pal.models.profiles": {
+      "contract": "pal.models.profiles",
+      "apiVersion": 1
+    },
+    "pal.models.operations": {
+      "apiVersion": 1,
+      "contract": "pal.models.operations"
+    }
+  },
+  "category": "system",
+  "consumes": {
+    "secureStorage": {
+      "contract": "pal.platform.secure-storage",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic",
+      "apiVersion": 1
+    }
+  },
+  "title": "Models",
+  "locales": {
+    "zh": {
+      "name": "模型",
+      "description": "模型目录、配置、选择和提供方元数据"
+    }
+  },
+  "permissions": [
+    "pal.models.read",
+    "pal.models.write",
+    "pal.models.use",
+    "pal.models.providers.publish",
+    "pal.models.credentials.read",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.network.fetch"
+  ]
+}

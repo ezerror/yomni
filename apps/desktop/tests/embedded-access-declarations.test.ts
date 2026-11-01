@@ -1,7 +1,7 @@
 import { workspaceShellSource } from "../src/main/plugins/embedded/workspace-modes";
 import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@anypal/plugin-host";
-import { projectsSource } from "../src/main/plugins/embedded/projects";
+import { electronPlatformSource } from "../src/main/platform/electron-platform-source";
 import { workspaceBindingsSource } from "../src/main/plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "../src/main/plugins/embedded/conversations";
 import { conversationRunsSource } from "../src/main/plugins/embedded/conversation-runs";
@@ -18,7 +18,20 @@ const interaction = readPluginManifest(
 
 // Construct declarations without activating providers or opening user data.
 const sources = [
-  projectsSource({} as never, {} as never),
+  {
+    manifest: readPluginManifest(
+      fileURLToPath(new URL("../../../plugins/workspaces", import.meta.url)),
+    ),
+  },
+  {
+    manifest: readPluginManifest(
+      fileURLToPath(new URL("../../../plugins/projects", import.meta.url)),
+    ),
+  },
+  electronPlatformSource({
+    shell: { openPath: async () => "" },
+    openers: { list: async () => [], open: async () => false },
+  }),
   workspaceBindingsSource({} as never),
   conversationProviderSource({ conversations: {} } as never).source,
   conversationRunsSource({} as never),

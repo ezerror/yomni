@@ -10,7 +10,7 @@ import type {
 import { ConversationService } from "../src/main/services/conversation-service";
 import { WorkspaceBindingService } from "../src/main/services/workspace-binding-service";
 import { conversationWorkspace } from "../src/main/services/conversation-workspace";
-import type { ProjectService } from "../src/main/projects/project-service";
+import type { ProjectAccess as ProjectService } from "../src/main/projects/project-client";
 
 const temporary: string[] = [];
 afterEach(async () => {
@@ -44,7 +44,14 @@ it("captures any provider's ordinary directory in child runs and keeps it when t
     }),
     workspacePath: () => root,
   } as unknown as ProjectService;
-  const bindings = new WorkspaceBindingService(projects, conversations);
+  const bindings = new WorkspaceBindingService(projects, conversations, {
+    resolve: async (id) => ({
+      id,
+      path: id === "unrelated.resource-a" ? first : second,
+      managed: false,
+      createdAt: "",
+    }),
+  });
   conversations.setWorkspaceResourceResolver((projectId, id, path) =>
     bindings.resolveBinding(projectId, id, path),
   );
@@ -134,7 +141,14 @@ it("binds a provider-owned directory and protects occupied conversations without
     }),
     workspacePath: () => root,
   } as unknown as ProjectService;
-  const bindings = new WorkspaceBindingService(projects, conversations);
+  const bindings = new WorkspaceBindingService(projects, conversations, {
+    resolve: async (id) => ({
+      id,
+      path: checkout,
+      managed: false,
+      createdAt: "",
+    }),
+  });
   conversations.setWorkspaceResourceResolver((projectId, id, path) =>
     bindings.resolveBinding(projectId, id, path),
   );

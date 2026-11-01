@@ -22,6 +22,8 @@ profiles:
       web_search: { loadingMode: resident }
       web_fetch: { loadingMode: resident }
     plugins:
+      pal.workspace-resources: { enabled: true }
+      pal.app-projects: { enabled: true }
       pal.agents: { enabled: true }
       pal.app-assistants: { enabled: true }
       pal.default-agent: { enabled: true }

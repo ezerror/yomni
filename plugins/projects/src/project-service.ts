@@ -1,28 +1,26 @@
 import { randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
+import { basename } from "@anypal/plugin-sdk/workspace-path";
+import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { WorkspaceResource } from "@anypal/contracts/workspace-resources";
 import type {
   Project,
   ProjectSnapshot,
   ProjectCatalogEvent,
 } from "@anypal/contracts";
-import { HostError } from "../infrastructure/host-error";
+import { ProjectError } from "./project-error";
 
 export interface ProjectRepository {
-  load(initial: ProjectCatalogState): Promise<ProjectCatalogState>;
+  load(): Promise<ProjectCatalogState | undefined>;
   save(snapshot: ProjectCatalogState): Promise<void>;
 }
 
 /** Private persisted metadata; never exposed in the renderer's project snapshot. */
 export interface ProjectCatalogState extends ProjectSnapshot {
+  readonly items: readonly ProjectRecord[];
   readonly pendingPluginCleanupIds?: readonly string[];
 }
-
-export interface WorkspaceDirectoryPort {
-  ensure(path: string): Promise<string>;
-  resolve(path: string): Promise<string>;
-  create(parent: string, name: string): Promise<string>;
-  basename(path: string): string;
-  samePath(left: string, right: string): boolean;
+export interface ProjectRecord extends Project {
+  readonly resourceId: string;
 }
 
 /** Owns the project catalog only. Removing a record never removes user files. */
@@ -38,49 +36,21 @@ export class ProjectService {
   versionedSnapshot(): ProjectCatalogEvent {
     return { revision: this.revision, snapshot: this.snapshot() };
   }
-  /** Virtual navigation scope, not a shared execution workspace. */
-  private get independent(): Project {
-    return {
-      id: "independent",
-      name: "独立对话",
-      source: "builtin",
-      path: join(
-        dirname(
-          this.state.items.find((item) => item.id === "default")?.path ??
-            this.defaultPath,
-        ),
-        "conversations",
-      ),
-    };
-  }
-  workspacePath(id: string, sessionId?: string): string | undefined {
-    if (id !== "independent") return this.get(id).path;
-    if (!sessionId) return undefined;
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        sessionId,
-      )
-    )
-      throw new Error("Invalid independent conversation ID");
-    return join(this.independent.path, sessionId);
-  }
-  async ensureWorkspace(id: string, sessionId: string): Promise<string> {
-    const path = this.workspacePath(id, sessionId)!;
-    // Imported projects already have a canonical path. Remote availability is
-    // checked by file/process operations, never by conversation creation or send.
-    return id === "independent" ? this.directories.ensure(path) : path;
-  }
   private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
   private initializing: Promise<void> | undefined;
   private initialized = false;
+  private closed = false;
   constructor(
     private readonly repository: ProjectRepository,
-    private readonly defaultPath: string,
-    private readonly directories: WorkspaceDirectoryPort,
+    private readonly workspaces: Pick<
+      WorkspaceResourceClient,
+      "allocate" | "register" | "create" | "resolve"
+    >,
   ) {}
 
   async initialize(): Promise<void> {
+    if (this.closed) throw new Error("Project catalog is closed");
     if (this.initialized) return;
     this.initializing ??= this.initializeCatalog()
       .then(() => {
@@ -93,29 +63,27 @@ export class ProjectService {
   }
 
   private async initializeCatalog(): Promise<void> {
-    const workspacePath = await this.directories.ensure(this.defaultPath);
+    const loaded = await this.repository.load();
+    if (loaded) {
+      // Catalog reads and activation never probe or reallocate saved resources.
+      this.state = loaded;
+      return;
+    }
+    const resource = await this.workspaces.allocate({ label: "Default" });
     const initial: ProjectCatalogState = {
       activeId: "default",
       items: [
         {
           id: "default",
           name: "Default",
-          path: workspacePath,
+          path: resource.path,
+          resourceId: resource.id,
           source: "builtin",
         },
       ],
     };
-    const loaded = await this.repository.load(initial);
-    this.state = {
-      ...loaded,
-      pendingPluginCleanupIds: Array.isArray(loaded.pendingPluginCleanupIds)
-        ? loaded.pendingPluginCleanupIds.filter(
-            (id): id is string =>
-              typeof id === "string" && id.length > 0 && id.length <= 80,
-          )
-        : [],
-    };
-    await this.repository.save(this.state);
+    await this.repository.save(initial);
+    this.state = initial;
   }
 
   snapshot(): ProjectSnapshot {
@@ -124,14 +92,29 @@ export class ProjectService {
       items: this.state.items,
     });
   }
+  /** A graph drain barrier must not close a writer used by other finalizers. */
+  async flush(): Promise<void> {
+    await this.initializing;
+    await this.queue;
+  }
+  /** New requests stop before the already accepted persistence queue is drained. */
+  async close(): Promise<void> {
+    this.closed = true;
+    await this.flush();
+    this.listeners.clear();
+  }
   pendingPluginCleanupIds(): readonly string[] {
     return [...(this.state.pendingPluginCleanupIds ?? [])];
   }
-  get(id: string): Project {
-    if (id === "independent") return this.independent;
+  get(id: string): ProjectRecord {
     const project = this.state.items.find((item) => item.id === id);
     if (!project)
-      throw new HostError("NOT_FOUND", "project-catalog", "项目不存在", false);
+      throw new ProjectError(
+        "NOT_FOUND",
+        "project-catalog",
+        "项目不存在",
+        false,
+      );
     return { ...project };
   }
 
@@ -140,22 +123,35 @@ export class ProjectService {
     displayName?: string,
     signal?: AbortSignal,
   ): Promise<void> {
-    signal?.throwIfAborted();
-    const resolved = await this.directories.resolve(path);
-    await this.update((state) => {
-      const existing = state.items.find((item) =>
-        this.directories.samePath(item.path, resolved),
+    this.assertOpen(signal);
+    const resource = await this.workspaces.register({ path }, { signal });
+    await this.importResource(resource, displayName, signal);
+  }
+
+  private importResource(
+    resource: WorkspaceResource,
+    displayName?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.update((state) => {
+      const existing = state.items.find(
+        (item) => item.resourceId === resource.id,
       );
       if (existing) return { ...state, activeId: existing.id };
-      const project: Project = {
+      const project: ProjectRecord = {
         id: randomUUID(),
         name: displayName
           ? this.name(displayName)
-          : this.directories.basename(resolved) || resolved,
-        path: resolved,
-        source: resolved.startsWith("ssh://") ? "ssh" : "local",
+          : basename(resource.path) || resource.path,
+        path: resource.path,
+        resourceId: resource.id,
+        source: resource.path.startsWith("ssh://") ? "ssh" : "local",
       };
-      return { activeId: project.id, items: [...state.items, project] };
+      return {
+        ...state,
+        activeId: project.id,
+        items: [...state.items, project],
+      };
     }, signal);
   }
 
@@ -164,31 +160,26 @@ export class ProjectService {
     name: string,
     signal?: AbortSignal,
   ): Promise<void> {
-    signal?.throwIfAborted();
+    this.assertOpen(signal);
     const segment = this.name(name);
-    if (
-      /[<>:"/\\|?*\u0000-\u001f]/.test(segment) ||
-      /[. ]$/.test(segment) ||
-      segment === "." ||
-      segment === ".." ||
-      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(segment)
-    )
-      throw new Error("无效的文件夹名称");
-    const path = await this.directories.create(parent, segment);
-    await this.importDirectory(path, undefined, signal);
+    const resource = await this.workspaces.create(
+      { parent, name: segment },
+      { signal },
+    );
+    await this.importResource(resource, undefined, signal);
   }
 
   async assertLocalDirectory(id: string): Promise<void> {
     const project = this.get(id);
     if (project.source === "ssh") return;
     try {
-      await this.directories.resolve(project.path);
+      await this.workspaces.resolve(project.resourceId);
     } catch (cause) {
       if (
         (cause as NodeJS.ErrnoException)?.code === "ENOENT" ||
         (cause as NodeJS.ErrnoException)?.code === "ENOTDIR"
       )
-        throw new HostError(
+        throw new ProjectError(
           "NOT_FOUND",
           "project-directory",
           "项目文件夹不存在，可能已移动、改名或删除",
@@ -204,32 +195,31 @@ export class ProjectService {
     path: string,
     signal?: AbortSignal,
   ): Promise<void> {
-    signal?.throwIfAborted();
+    this.assertOpen(signal);
     const project = this.get(id);
     if (project.source !== "local")
-      throw new HostError(
+      throw new ProjectError(
         "INVALID_STATE",
         "project-directory",
         "只能重新选择本地项目的文件夹",
         false,
       );
-    const resolved = await this.directories.resolve(path);
-    if (resolved.startsWith("ssh://"))
-      throw new HostError(
+    if (path.startsWith("ssh://"))
+      throw new ProjectError(
         "INVALID_STATE",
         "project-directory",
         "请选择本地文件夹",
         false,
       );
+    const resource = await this.workspaces.register({ path }, { signal });
     await this.update((state) => {
       this.get(id);
       if (
         state.items.some(
-          (item) =>
-            item.id !== id && this.directories.samePath(item.path, resolved),
+          (item) => item.id !== id && item.resourceId === resource.id,
         )
       )
-        throw new HostError(
+        throw new ProjectError(
           "CONFLICT",
           "project-directory",
           "此文件夹已经属于另一个项目，请选择其他文件夹",
@@ -238,7 +228,9 @@ export class ProjectService {
       return {
         ...state,
         items: state.items.map((item) =>
-          item.id === id ? { ...item, path: resolved } : item,
+          item.id === id
+            ? { ...item, path: resource.path, resourceId: resource.id }
+            : item,
         ),
       };
     }, signal);
@@ -251,8 +243,6 @@ export class ProjectService {
     }, signal);
   }
   rename(id: string, name: string, signal?: AbortSignal): Promise<void> {
-    if (id === "independent")
-      throw new Error("Independent conversation scope cannot be renamed");
     const title = this.name(name);
     return this.update((state) => {
       this.get(id);
@@ -281,7 +271,7 @@ export class ProjectService {
   private removeProject(id: string, queueCleanup: boolean): Promise<void> {
     return this.update((state) => {
       if (this.get(id).source === "builtin")
-        throw new HostError(
+        throw new ProjectError(
           "INVALID_STATE",
           "project-catalog",
           "默认项目不能移除",
@@ -304,7 +294,7 @@ export class ProjectService {
   private name(value: string): string {
     const name = value.trim();
     if (!name || name.length > 80)
-      throw new HostError(
+      throw new ProjectError(
         "INVALID_STATE",
         "project-catalog",
         "项目名称应为 1–80 个字符",
@@ -312,10 +302,16 @@ export class ProjectService {
       );
     return name;
   }
+  private assertOpen(signal?: AbortSignal): void {
+    if (this.closed) throw new Error("Project catalog is closed");
+    signal?.throwIfAborted();
+  }
   private update(
     change: (state: ProjectCatalogState) => ProjectCatalogState,
     signal?: AbortSignal,
   ): Promise<void> {
+    if (this.closed)
+      return Promise.reject(new Error("Project catalog is closed"));
     const result = this.queue.then(async () => {
       signal?.throwIfAborted();
       const previous = this.snapshot();

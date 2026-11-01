@@ -25,6 +25,7 @@ export type {
   PluginConfigField,
   PluginConfigSnapshot,
   PluginConfigValues,
+  PluginActivationMode,
   PluginFrontendApi,
   MetadataLocales,
   PluginUiContribution,

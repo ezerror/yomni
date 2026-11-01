@@ -18,11 +18,19 @@ const runtime = { async *run() {} } satisfies AgentRuntime;
 
 describe("RunAgentResolver", () => {
   it.each(["default", "goal"] as const)(
-    "passes the selected executor through in %s mode",
+    "preserves selected tool execution and discovery in %s mode",
     async (mode) => {
       const selected = {
-        definitions: () => [],
-        execute: vi.fn(),
+        definitions: () => [
+          {
+            id: "read_fixture",
+            title: "Read",
+            description: "Read fixture",
+            inputSchema: { type: "object" },
+            requiredPermissions: [],
+          },
+        ],
+        execute: vi.fn(async () => "fixture result"),
         title: (name: string) => name,
         completedCall: () => undefined,
       };
@@ -54,7 +62,38 @@ describe("RunAgentResolver", () => {
         },
       );
       const dependencies = createAgent.mock.calls[0]![0];
-      expect(dependencies.executor).toBe(selected);
+      const context = {
+        projectId: input.projectId,
+        sessionId: input.sessionId,
+        runId,
+        signal: new AbortController().signal,
+      };
+      expect(
+        dependencies.executor!.definitions(context).map((tool) => tool.id),
+      ).toEqual(["pal_tool_search", "pal_tool_call"]);
+      const found = JSON.parse(
+        await dependencies.executor!.execute(
+          {
+            id: "search",
+            name: "pal_tool_search",
+            input: { query: "read_fixture" },
+          },
+          context,
+        ),
+      );
+      expect(found.tools.map((tool: { name: string }) => tool.name)).toEqual([
+        "read_fixture",
+      ]);
+      const call = { id: "read", name: "read_fixture", input: {} };
+      expect(await dependencies.executor!.execute(call, context)).toBe(
+        "fixture result",
+      );
+      expect(selected.execute).toHaveBeenCalledWith(
+        call,
+        context,
+        undefined,
+        undefined,
+      );
       expect(dependencies.limits).toBe(limits);
       const sections = await dependencies.collectPromptSections!({} as never);
       expect(sections.some((section) => section.id === "execution-mode")).toBe(

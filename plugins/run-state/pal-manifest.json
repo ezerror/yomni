@@ -1,0 +1,588 @@
+{
+  "title": "Run state",
+  "category": "system",
+  "permissions": [
+    "pal.run-state.read",
+    "pal.run-state.write"
+  ],
+  "contributions": [
+    "permissions",
+    "services"
+  ],
+  "provides": {
+    "pal.run-state.query": {
+      "contract": "pal.runs.state.query",
+      "apiVersion": 1
+    },
+    "pal.run-state.write": {
+      "contract": "pal.runs.state.write",
+      "apiVersion": 1
+    },
+    "pal.run-state.journal-query": {
+      "contract": "pal.runs.journal.query",
+      "apiVersion": 1
+    },
+    "pal.run-state.journal-write": {
+      "contract": "pal.runs.journal.write",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.run-state.read",
+          "title": "Read run state",
+          "description": "Read execution state, pending result commits and native journal events",
+          "scope": "global"
+        },
+        {
+          "id": "pal.run-state.write",
+          "title": "Manage run state",
+          "description": "Commit execution state, claim queued input and manage the execution journal",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.run-state.read",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Read run state",
+          "description": "Read execution state, pending result commits and native journal events",
+          "locales": {
+            "zh": {
+              "title": "读取运行状态",
+              "description": "读取执行状态、待确认结果提交与原生日志"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.run-state.read"
+          }
+        },
+        {
+          "id": "pal.run-state.write",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Manage run state",
+          "description": "Commit execution state, claim queued input and manage the execution journal",
+          "locales": {
+            "zh": {
+              "title": "管理运行状态",
+              "description": "提交执行状态、领取队列输入及管理执行日志"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.run-state.write"
+          }
+        },
+        {
+          "id": "pal.run-state.query.get",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Read execution state",
+          "description": "Read execution state",
+          "locales": {
+            "zh": {
+              "title": "读取执行状态",
+              "description": "读取执行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.query",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "pal.run-state.query.list",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "List execution states",
+          "description": "List execution states",
+          "locales": {
+            "zh": {
+              "title": "列出执行状态",
+              "description": "列出执行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.run-state.query.pending",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Read prepared commits",
+          "description": "Read prepared commits",
+          "locales": {
+            "zh": {
+              "title": "读取待确认提交",
+              "description": "读取待确认提交"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.query",
+            "operation": "pending"
+          }
+        },
+        {
+          "id": "pal.run-state.write.commit",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Commit execution state",
+          "description": "Commit execution state",
+          "locales": {
+            "zh": {
+              "title": "提交执行状态",
+              "description": "提交执行状态"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "commit"
+          }
+        },
+        {
+          "id": "pal.run-state.write.prepare",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Prepare a terminal content commit",
+          "description": "Prepare a terminal content commit",
+          "locales": {
+            "zh": {
+              "title": "准备终态内容提交",
+              "description": "准备终态内容提交"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.run-state.write.acknowledge",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Acknowledge a record commit",
+          "description": "Acknowledge a record commit",
+          "locales": {
+            "zh": {
+              "title": "确认记录提交",
+              "description": "确认记录提交"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "acknowledge"
+          }
+        },
+        {
+          "id": "pal.run-state.write.update-draft",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Save output draft",
+          "description": "Save output draft",
+          "locales": {
+            "zh": {
+              "title": "保存输出草稿",
+              "description": "保存输出草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "updateDraft"
+          }
+        },
+        {
+          "id": "pal.run-state.write.claim",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Claim queued input",
+          "description": "Claim queued input",
+          "locales": {
+            "zh": {
+              "title": "领取队列输入",
+              "description": "领取队列输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "claim"
+          }
+        },
+        {
+          "id": "pal.run-state.write.release",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Release queued input",
+          "description": "Release queued input",
+          "locales": {
+            "zh": {
+              "title": "释放队列输入",
+              "description": "释放队列输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "release"
+          }
+        },
+        {
+          "id": "pal.run-state.write.erase",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Erase execution history",
+          "description": "Erase execution history",
+          "locales": {
+            "zh": {
+              "title": "清除执行历史",
+              "description": "清除执行历史"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "erase"
+          }
+        },
+        {
+          "id": "pal.run-state.journal-query.list",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Read native execution journal",
+          "description": "Read native execution journal",
+          "locales": {
+            "zh": {
+              "title": "读取原生执行日志",
+              "description": "读取原生执行日志"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.journal.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.run-state.journal-write.append",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Append native execution journal",
+          "description": "Append native execution journal",
+          "locales": {
+            "zh": {
+              "title": "追加原生执行日志",
+              "description": "追加原生执行日志"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.journal.write",
+            "operation": "append"
+          }
+        },
+        {
+          "id": "pal.run-state.query.changed",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Observe execution commits",
+          "description": "Observe state commits through finalization",
+          "locales": {
+            "zh": {
+              "title": "订阅执行提交",
+              "description": "在收尾期间持续观察执行状态提交"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.runs.state.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.run-state.queue-view",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Inspect queued input",
+          "description": "Inspect queued input",
+          "locales": {
+            "zh": {
+              "title": "读取输入队列",
+              "description": "读取输入队列"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.query",
+            "operation": "queueView"
+          }
+        },
+        {
+          "id": "pal.run-state.enqueue",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Queue input",
+          "description": "Queue input",
+          "locales": {
+            "zh": {
+              "title": "排队输入",
+              "description": "排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "enqueue"
+          }
+        },
+        {
+          "id": "pal.run-state.read-queue",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Read and claim queued input",
+          "description": "Read and claim queued input",
+          "locales": {
+            "zh": {
+              "title": "领取或关闭输入队列",
+              "description": "领取或关闭输入队列"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "readQueue"
+          }
+        },
+        {
+          "id": "pal.run-state.change-queue",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Edit queued input",
+          "description": "Edit queued input",
+          "locales": {
+            "zh": {
+              "title": "编辑排队输入",
+              "description": "编辑排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "changeQueue"
+          }
+        },
+        {
+          "id": "pal.run-state.clear-queue",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
+          "title": "Clear queued input",
+          "description": "Clear queued input",
+          "locales": {
+            "zh": {
+              "title": "清除输入队列",
+              "description": "清除输入队列"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.state.write",
+            "operation": "clearQueue"
+          }
+        }
+      ]
+    }
+  }
+}

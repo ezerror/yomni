@@ -1,11 +1,12 @@
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 
 export interface ProjectPluginCleanup {
   forgetProject(projectId: string): Promise<void>;
 }
 
-/** Coordinates durable catalog removal and generic plugin lifecycle cleanup. */
+/** Coordinates durable catalog removal and cleanup of plugin-owned project data. */
 export class ProjectRemovalService {
+  private readonly replaying = new Map<string, Promise<void>>();
   constructor(
     private readonly projects: ProjectService,
     private readonly plugins: ProjectPluginCleanup,
@@ -24,13 +25,23 @@ export class ProjectRemovalService {
       await this.replayOne(id);
   }
 
-  private async replayOne(id: string): Promise<void> {
-    try {
-      await this.plugins.forgetProject(id);
-      await this.projects.markPluginCleanupDone(id);
-    } catch (error) {
-      // The project record is already gone. Keep the durable pending ID for retry.
-      console.warn(`[Project cleanup pending: ${id}]`, error);
-    }
+  private replayOne(id: string): Promise<void> {
+    const current = this.replaying.get(id);
+    if (current) return current;
+    const operation = Promise.resolve()
+      .then(async () => {
+        try {
+          await this.plugins.forgetProject(id);
+          await this.projects.markPluginCleanupDone(id);
+        } catch (error) {
+          // The project record is already gone. Keep the durable pending ID for retry.
+          console.warn(`[Project cleanup pending: ${id}]`, error);
+        }
+      })
+      .finally(() => {
+        this.replaying.delete(id);
+      });
+    this.replaying.set(id, operation);
+    return operation;
   }
 }

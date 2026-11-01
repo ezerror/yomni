@@ -33,8 +33,7 @@ function fixture() {
   const service = new ToolSlotService(
     plugins as never,
     {
-      get: () => ({ id: "a" }),
-      workspacePath: () => "/a",
+      get: () => ({ id: "a", path: "/a" }),
     } as never,
     conversations as never,
     approvals as never,

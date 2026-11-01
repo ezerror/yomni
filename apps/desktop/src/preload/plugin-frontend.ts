@@ -7,6 +7,7 @@ import {
 import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
 import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
 import { createSlotsApi } from "@anypal/plugin-sdk/slots";
+import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
 import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@anypal/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
@@ -27,15 +28,12 @@ ipcRenderer.on("pal.frontend.workspace-changed", (_event, binding) => {
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
-  services: {
-    call: (alias, method, input) =>
-      ipcRenderer.invoke("pal.service.call", {
-        alias,
-        method,
-        input,
-        epoch: bindingEpoch,
-      }),
-  },
+  services: createFrontendServiceTransport((operation, input) =>
+    ipcRenderer.invoke(`pal.service.${operation}`, {
+      ...(input as object),
+      epoch: bindingEpoch,
+    }),
+  ),
   ...createPublicCapabilities(
     (operation, input) =>
       ipcRenderer.invoke("pal.command.execute", {

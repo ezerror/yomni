@@ -265,6 +265,10 @@ export interface DesktopApi {
       token: string,
       operation:
         | "pal.command.execute"
+        | "services.call"
+        | "services.open"
+        | "services.next"
+        | "services.close"
         | "slots"
         | "suspend"
         | "resume"

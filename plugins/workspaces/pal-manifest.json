@@ -1,0 +1,416 @@
+{
+  "title": "Workspace resources",
+  "category": "system",
+  "permissions": [
+    "pal.workspace-resources.manage",
+    "pal.workspace-resources.use",
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.storage.read",
+    "pal.storage.write"
+  ],
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.workspace-resources.manage",
+          "title": "Manage workspace resources",
+          "description": "Register, allocate, inspect and remove directory resource records",
+          "scope": "global"
+        },
+        {
+          "id": "pal.workspace-resources.use",
+          "title": "Use workspace resources",
+          "description": "Hold an activation-owned lease on a directory resource",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.workspace-resources.manage",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Manage workspace resources",
+          "description": "Register, allocate, inspect and remove directory resource records",
+          "locales": {
+            "zh": {
+              "title": "管理工作区资源",
+              "description": "登记、分配、检查和移除目录资源记录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.workspace-resources.manage"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.use",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Use workspace resources",
+          "description": "Hold an activation-owned lease on a directory resource",
+          "locales": {
+            "zh": {
+              "title": "使用工作区资源",
+              "description": "持有绑定调用方激活实例的目录使用租期"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.workspace-resources.use"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.list",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "List directory resources",
+          "description": "Read registered directory resource records",
+          "locales": {
+            "zh": {
+              "title": "列出目录资源",
+              "description": "读取已登记的目录资源记录"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.snapshot",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Read resource usage",
+          "description": "Read directory resources and their active lease counts",
+          "locales": {
+            "zh": {
+              "title": "读取资源占用",
+              "description": "读取目录资源及其有效使用租期数量"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.register",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Register a directory",
+          "description": "Register an existing directory as an opaque resource",
+          "locales": {
+            "zh": {
+              "title": "登记目录",
+              "description": "将已有目录登记为不透明资源"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "register"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.allocate",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Allocate a directory",
+          "description": "Create a unique directory and persist its resource record",
+          "locales": {
+            "zh": {
+              "title": "分配目录",
+              "description": "创建独立目录并保存其资源记录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "allocate"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.resolve",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Resolve a directory resource",
+          "description": "Check that a registered directory remains available",
+          "locales": {
+            "zh": {
+              "title": "解析目录资源",
+              "description": "确认已登记目录仍然可用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.busy",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Read resource occupancy",
+          "description": "Read the number of active independent leases on a directory",
+          "locales": {
+            "zh": {
+              "title": "读取资源占用数",
+              "description": "读取目录上有效的独立使用租期数量"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "busy"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.remove",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Remove a resource record",
+          "description": "Remove an unused directory registration while retaining its files",
+          "locales": {
+            "zh": {
+              "title": "移除资源记录",
+              "description": "移除未被使用的目录登记并保留其中的文件"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.changed",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Observe directory resources",
+          "description": "Observe committed resource changes and live lease changes",
+          "locales": {
+            "zh": {
+              "title": "订阅目录资源",
+              "description": "接收已提交的资源变化及实时租期变化"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.workspaces.resources",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.leases.acquire",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Lease a directory resource",
+          "description": "Acquire a lease bound to the calling plugin activation",
+          "locales": {
+            "zh": {
+              "title": "租用目录资源",
+              "description": "获取绑定调用插件激活实例的使用租期"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.leases",
+            "operation": "acquire"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.resources.create",
+          "title": "Create a directory resource",
+          "description": "Create a new directory in a caller-selected parent and register its resource",
+          "group": {
+            "id": "pal.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "创建目录资源",
+              "description": "在调用方选定的位置创建新目录并登记资源"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.resources",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "pal.workspace-resources.removals.reserve-removal",
+          "group": {
+            "id": "pal.workspace-resources",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "title": "Reserve workspace directory removal",
+          "description": "Block new directory leases while its owner removes or archives the directory; cancel keeps the resource registration",
+          "locales": {
+            "zh": {
+              "title": "预留工作区目录移除",
+              "description": "目录拥有者移除或归档时阻止新增使用租期；取消后保留资源登记"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.workspaces.removals",
+            "operation": "reserveRemoval"
+          }
+        }
+      ]
+    }
+  },
+  "provides": {
+    "pal.workspace-resources.resources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1
+    },
+    "pal.workspace-resources.leases": {
+      "contract": "pal.workspaces.leases",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.workspace-resources.removals": {
+      "contract": "pal.workspaces.removals",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "config": {
+    "root": {
+      "type": "string",
+      "title": "Allocation directory",
+      "default": "",
+      "maxLength": 4000,
+      "locales": {
+        "zh": {
+          "title": "目录分配位置"
+        }
+      }
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "工作区资源",
+      "description": "目录资源与绑定激活实例的独立使用租期"
+    }
+  }
+}

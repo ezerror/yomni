@@ -1,19 +1,29 @@
 import type { ConversationWorkspace, SessionId } from "@anypal/contracts";
 import type { ConversationService } from "./conversation-service";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import { HostError } from "../infrastructure/host-error";
+
+/** Validates application navigation without creating a virtual project record. */
+export function conversationScope(
+  projects: Pick<ProjectService, "get">,
+  id: string,
+): string {
+  return id === "independent" ? id : projects.get(id).id;
+}
 
 /** Read the same host-bound directory sources used by run startup, without creating directories. */
 export async function conversationWorkspace(
-  projects: Pick<ProjectService, "get" | "workspacePath">,
+  projects: Pick<ProjectService, "get">,
   conversations: Pick<ConversationService, "get" | "workspaceSession"> &
     Partial<Pick<ConversationService, "resolveWorkspaceResource">>,
   projectId: string,
   sessionId?: string,
 ): Promise<ConversationWorkspace> {
-  projects.get(projectId);
+  // Independent is an application navigation scope, never a project record.
+  const project =
+    projectId === "independent" ? undefined : projects.get(projectId);
   if (!sessionId) {
-    const path = projects.workspacePath(projectId);
+    const path = project?.path;
     return {
       projectId,
       source: projectId === "independent" ? "session" : "project",
@@ -38,10 +48,6 @@ export async function conversationWorkspace(
       throw new Error("Parent workspace is unavailable");
     binding = parent.workspaceBinding;
   }
-  const workspaceSession =
-    !task && !binding && projectId === "independent"
-      ? await conversations.workspaceSession(sessionId, projectId)
-      : sessionId;
   if (!task && binding && !conversations.resolveWorkspaceResource)
     throw new Error("Workspace resource resolver unavailable");
   const boundPath =
@@ -54,9 +60,7 @@ export async function conversationWorkspace(
       : undefined;
   const path = task?.released
     ? undefined
-    : (task?.path ??
-      boundPath ??
-      projects.workspacePath(projectId, workspaceSession));
+    : (task?.path ?? boundPath ?? project?.path);
   const current = await conversations.get(sessionId as SessionId);
   if (!current || current.projectId !== projectId)
     throw new HostError(

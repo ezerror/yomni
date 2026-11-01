@@ -30,10 +30,20 @@ export interface PreparedRunStart {
   readonly profile: ResolvedProfile;
   readonly controller: AbortController;
   readonly workspacePath?: string;
+  readonly releaseWorkspace: () => void;
 }
 
 /** Confirms an authoritative run start before exposing it as active in memory. */
 export class RunStartService {
+  private acquireWorkspace?: (
+    input: StartRunInput,
+    signal: AbortSignal,
+  ) => Promise<import("@anypal/contracts").WorkspaceLease>;
+  setWorkspaceLease(
+    acquire: NonNullable<RunStartService["acquireWorkspace"]>,
+  ): void {
+    this.acquireWorkspace = acquire;
+  }
   constructor(
     private readonly conversations: Pick<
       ConversationService,
@@ -260,6 +270,34 @@ export class RunStartService {
     }
     signal?.throwIfAborted();
     checkAuthorization();
+    const workspaceLease = await this.acquireWorkspace?.(
+      input,
+      signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+    );
+    const workspaceRevoked = () =>
+      controller.abort(workspaceLease?.signal.reason);
+    const releaseWorkspace = () => {
+      workspaceLease?.signal.removeEventListener("abort", workspaceRevoked);
+      workspaceLease?.release();
+    };
+    if (workspaceLease) {
+      workspaceLease.signal.addEventListener("abort", workspaceRevoked, {
+        once: true,
+      });
+      if (workspaceLease.signal.aborted) workspaceRevoked();
+    }
+    try {
+      signal?.throwIfAborted();
+      controller.signal.throwIfAborted();
+      workspaceLease?.assertActive();
+      if (workspaceLease && workspacePath !== workspaceLease.path)
+        throw new Error(
+          "Workspace changed before run startup; retry with the current workspace",
+        );
+    } catch (error) {
+      releaseWorkspace();
+      throw error;
+    }
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
     const message: ChatMessage = queued
       ? {
@@ -304,6 +342,7 @@ export class RunStartService {
       );
       stage("prepare.conversation.begin");
     } catch (error) {
+      releaseWorkspace();
       // Retain the exact start identity until storage can verify the write.
       await this.checkpoints
         .reconcileStart(input.sessionId, input.projectId)
@@ -358,9 +397,11 @@ export class RunStartService {
         ),
         profile,
         controller,
+        releaseWorkspace,
         ...(workspacePath ? { workspacePath } : {}),
       };
     } catch (error) {
+      releaseWorkspace();
       if (activated) this.registry.deactivate(runId);
       // beginRun is durable but execution never started. Keep the exact run
       // identity pending if storage cannot confirm its reconciliation.

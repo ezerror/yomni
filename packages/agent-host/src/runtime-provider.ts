@@ -10,6 +10,7 @@ import type { ServiceRegistry } from "@anypal/plugin-host";
 export function serviceAgentFactory(
   services: ServiceRegistry,
   binding: (projectId?: string) => ServiceBinding | undefined,
+  demand?: (owner: string) => Promise<void>,
 ): AgentRuntimeFactory {
   return (dependencies) => ({
     async *run(request) {
@@ -18,6 +19,9 @@ export function serviceAgentFactory(
         throw new Error(
           "AGENT_UNAVAILABLE: configure host.agent service binding",
         );
+      request.signal.throwIfAborted();
+      await demand?.(selected.provider);
+      request.signal.throwIfAborted();
       const handle = services.hostHandle(
         selected,
         AGENT_RUNTIME_CONTRACT,

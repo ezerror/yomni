@@ -61,12 +61,14 @@ async function json(root: string, path: string): Promise<unknown> {
 /** Inspect staged npm contents without resolving imports or executing plugin code. */
 export async function inspectPluginPackage(
   directory: string,
+  options: { validateResources?: boolean } = {},
 ): Promise<ValidatedPluginPackage> {
   const root = await realpath(directory);
   const packageInput = await json(root, "./package.json");
   const pkg = parsePluginNpmPackage(packageInput);
   const declarationInput = await json(root, pkg.pal.manifest);
   const inspected = parsePluginPackage(packageInput, declarationInput);
+  if (options.validateResources === false) return inspected;
   if (pkg.pal.runtime === "node") await resource(root, inspected.manifest.main);
   for (const frontend of Object.values(inspected.manifest.frontends ?? {}))
     await resource(root, "./" + frontend.root + "/" + frontend.entry);

@@ -118,6 +118,14 @@ export class RunService {
   ): void {
     this.workspacePreparation = value;
   }
+  setWorkspaceLease(
+    acquire: (
+      input: StartRunInput,
+      signal: AbortSignal,
+    ) => Promise<import("@anypal/contracts").WorkspaceLease>,
+  ): void {
+    this.starter.setWorkspaceLease(acquire);
+  }
   isSessionBusy(sessionId: string): boolean {
     return (
       [...this.pendingPreparations.values()].some(
@@ -1108,6 +1116,7 @@ export class RunService {
       workspacePath,
       delegateDurationMs,
       independentSource,
+      releaseWorkspace,
     } = await this.starter.prepare(
       input,
       queued,
@@ -1176,12 +1185,14 @@ export class RunService {
           }
         })
         .finally(() => {
+          releaseWorkspace();
           if (deadline) clearTimeout(deadline);
           signal?.removeEventListener("abort", abort);
         });
       this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {
+      releaseWorkspace();
       if (deadline) clearTimeout(deadline);
       signal?.removeEventListener("abort", abort);
       this.registry.deactivate(runId);

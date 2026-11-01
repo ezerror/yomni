@@ -5,7 +5,7 @@ import {
   basename,
   remotePath,
 } from "@anypal/plugin-sdk/workspace-path";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import type { SshService } from "./ssh-service";
 
 export const sshProfileSchema = z

@@ -7,33 +7,35 @@ import { WorkbenchExecutionSettings } from "../src/renderer/src/features/chat/Wo
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "zh" } }),
 }));
-vi.mock("@anypal/ui", async () => {
+vi.mock("@anypal/ui/chat", async () => {
   const { createElement } = await import("react");
   return {
     ChatToolbarButton: (props: {
       children: React.ReactNode;
       disabled?: boolean;
     }) => createElement("button", { disabled: props.disabled }, props.children),
+  };
+});
+vi.mock("@anypal/ui/dialog", async () => {
+  const { createElement } = await import("react");
+  return {
     Dialog: (props: { children: React.ReactNode }) =>
       createElement("main", null, props.children),
     DialogSection: (props: { children: React.ReactNode; title: string }) =>
       createElement("section", { "aria-label": props.title }, props.children),
   };
 });
-vi.mock(
-  "../src/renderer/src/features/chat/ModelMenu",
-  async () => {
-    const { createElement } = await import("react");
-    return {
-      ModelMenu: (props: { selection: ModelSelection; disabled: boolean }) =>
-        createElement(
-          "button",
-          { disabled: props.disabled, "data-model": props.selection.model },
-          props.selection.model,
-        ),
-    };
-  },
-);
+vi.mock("../src/renderer/src/features/chat/ModelMenu", async () => {
+  const { createElement } = await import("react");
+  return {
+    ModelMenu: (props: { selection: ModelSelection; disabled: boolean }) =>
+      createElement(
+        "button",
+        { disabled: props.disabled, "data-model": props.selection.model },
+        props.selection.model,
+      ),
+  };
+});
 
 const selection: ModelSelection = {
   profileId: "profile",

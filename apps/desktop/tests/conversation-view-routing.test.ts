@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PluginService } from "../src/main/plugins/plugin-service";
-import type { ProjectService } from "../src/main/projects/project-service";
+import type { ProjectAccess as ProjectService } from "../src/main/projects/project-client";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import type { ApprovalService } from "../src/main/tools/approval-service";
 import type { ToolExecutor } from "@anypal/agent-host";

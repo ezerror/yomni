@@ -1,0 +1,43 @@
+{
+  "name": "@anypal/plugin-projects",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Project catalog ownership and directory registration",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "node ../../tools/workspace.mjs dev --plugin projects",
+    "sync:bundled": "npm --prefix ../.. run sync:plugins -- projects"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  },
+  "pal": {
+    "id": "pal.app-projects",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/projects"
+  }
+}

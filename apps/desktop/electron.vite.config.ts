@@ -4,10 +4,21 @@ import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import { mainWorkers } from "./build/main-workers";
 
-const hostAliases = ["contracts", "agent-host", "plugin-host"].map((name) => ({
-  find: `@anypal/${name}`,
-  replacement: resolve(`../../packages/${name}/src/index.ts`),
-}));
+const hostAliases = [
+  "contracts",
+  "agent-host",
+  "plugin-host",
+  "plugin-sdk",
+].flatMap((name) => [
+  {
+    find: new RegExp(`^@anypal/${name}$`),
+    replacement: resolve(`../../packages/${name}/src/index.ts`),
+  },
+  {
+    find: new RegExp(`^@anypal/${name}/(.+)$`),
+    replacement: resolve(`../../packages/${name}/src/$1`),
+  },
+]);
 export default defineConfig({
   main: {
     resolve: { alias: hostAliases },

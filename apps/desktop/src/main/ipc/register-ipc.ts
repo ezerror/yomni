@@ -14,7 +14,7 @@ import {
 import { z } from "zod";
 import { conversationWorkspace } from "../services/conversation-workspace";
 import type { AppShellCall } from "../plugins/embedded/app-shell";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import type { RunId, SessionId, StartRunInput } from "@anypal/contracts";
 import type { ConversationService } from "../services/conversation-service";
 import type { ModelProfileService } from "../services/model-profile-service";
@@ -59,7 +59,10 @@ export function registerIpc(
   registerTaskbarBadge();
   const linkPreviews = new LinkPreviewService();
   ipcMain.handle("app:link-preview", (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
       throw new Error("Host window required");
     return linkPreviews.get(z.string().min(1).max(4000).parse(input));
   });
@@ -82,7 +85,9 @@ export function registerIpc(
         "无效的项目标识",
         false,
       );
-    return projects.get(parsed.data).id;
+    return parsed.data === "independent"
+      ? parsed.data
+      : projects.get(parsed.data).id;
   };
   // IPC authenticates the window; validation and domain rules live in the provider.
   const conversationCall = (

@@ -43,7 +43,11 @@ import {
 } from "@anypal/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import { PanelBinding } from "./panel-binding";
-import { cancellable } from "@anypal/plugin-host";
+import { cancellable, FrontendServiceBroker } from "@anypal/plugin-host";
+import type {
+  FrontendServiceCallRequest,
+  FrontendServiceOpenRequest,
+} from "@anypal/contracts/frontend-services";
 import { localizeMetadata } from "@anypal/contracts";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
@@ -98,6 +102,11 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  private servicesBroker: FrontendServiceBroker | undefined;
+  private get frontendServices(): FrontendServiceBroker {
+    return (this.servicesBroker ??= new FrontendServiceBroker());
+  }
+  private readonly serviceNavigation = new WeakSet<WebContents>();
   registerHostCommands(
     owner: string,
     commands: readonly import("@anypal/contracts").PluginCommandContribution[],
@@ -1855,6 +1864,7 @@ export class SurfaceService {
     validate();
     if ("kind" in entry.request)
       throw new Error("Native conversation workbench binding required");
+    this.frontendServices.revoke(entry);
     entry.request = { ...entry.request, sessionId };
     delete entry.conversation;
     this.frontendChanged(entry);
@@ -2211,9 +2221,34 @@ export class SurfaceService {
   }
   async serviceCall(
     sender: WebContents,
-    value: { alias: string; method: string; input?: unknown },
+    value: FrontendServiceCallRequest,
     epoch: number,
   ): Promise<unknown> {
+    const { entry, source } = this.frontendServiceSource(sender, epoch);
+    const release = await this.beginRequest(entry);
+    try {
+      return await this.frontendServices.call(source, value);
+    } finally {
+      release();
+    }
+  }
+  serviceOpen(
+    sender: WebContents,
+    value: FrontendServiceOpenRequest,
+    epoch: number,
+  ) {
+    const { source } = this.frontendServiceSource(sender, epoch);
+    return this.frontendServices.open(source, value);
+  }
+  serviceNext(sender: WebContents, id: string, epoch: number) {
+    const { source } = this.frontendServiceSource(sender, epoch);
+    return this.frontendServices.next(source, id);
+  }
+  serviceClose(sender: WebContents, id: string, epoch: number): void {
+    const { source } = this.frontendServiceSource(sender, epoch);
+    this.frontendServices.close(source, id);
+  }
+  private frontendServiceSource(sender: WebContents, epoch: number) {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
@@ -2221,35 +2256,37 @@ export class SurfaceService {
       throw new Error("Plugin surface unavailable");
     if (epoch !== (entry.panelBinding?.epoch ?? 0))
       throw new Error("Plugin surface binding expired");
-    const encoded = JSON.stringify(value.input ?? null);
-    if (encoded.length > 4000) throw new Error("Service input too large");
-    const projectId = entry.projectId || undefined;
-    const handle = this.plugins.serviceHandle(
-      entry.owner,
-      value.alias,
-      projectId,
-    );
-    const release = await this.beginRequest(entry);
-    try {
-      const signal =
-        entry.panelBinding?.capture(epoch).signal ??
-        (entry.publicController ??= new AbortController()).signal;
-      const result = await handle.call(value.method, value.input, {
-        ...(projectId ? { projectId } : {}),
-        ...(!("kind" in entry.request) && entry.request.sessionId
-          ? { sessionId: entry.request.sessionId }
-          : {}),
-        signal,
-      });
-      signal.throwIfAborted();
-      if (this.entries.get(entry.id) !== entry)
-        throw new Error("Plugin surface closed");
-      if (JSON.stringify(result ?? null).length > 100000)
-        throw new Error("Service result too large");
-      return result;
-    } finally {
-      release();
+    if (!this.serviceNavigation.has(sender)) {
+      this.serviceNavigation.add(sender);
+      sender.on?.(
+        "did-start-navigation",
+        (_event, _url, _inPlace, mainFrame) => {
+          if (mainFrame) this.frontendServices.revoke(entry);
+        },
+      );
     }
+    const projectId = entry.projectId || undefined;
+    const signal =
+      entry.panelBinding?.capture(epoch).signal ??
+      (entry.publicController ??= new AbortController()).signal;
+    return {
+      entry,
+      source: {
+        key: entry,
+        signal: AbortSignal.any([
+          signal,
+          this.plugins.resourceSignal(entry.owner),
+        ]),
+        scope: {
+          ...(projectId ? { projectId } : {}),
+          ...(!("kind" in entry.request) && entry.request.sessionId
+            ? { sessionId: entry.request.sessionId }
+            : {}),
+        },
+        handle: (alias: string) =>
+          this.plugins.cloneServiceHandle(entry.owner, alias, projectId),
+      },
+    };
   }
   async commandAvailable(
     sender: WebContents,
@@ -2939,6 +2976,7 @@ export class SurfaceService {
     }
   }
   private dispose(entry: Surface): void {
+    this.frontendServices.revoke(entry);
     entry.publicController?.abort(new Error("Frontend closed"));
     if (entry.panelBinding?.active) {
       for (const other of this.entries.values()) {

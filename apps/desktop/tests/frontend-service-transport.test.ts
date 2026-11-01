@@ -1,0 +1,342 @@
+import { afterEach, expect, it, vi } from "vitest";
+import type { PluginManifest, ServiceCallContext } from "@anypal/contracts";
+import { FrontendServiceBroker, PluginRuntime } from "@anypal/plugin-host";
+import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
+import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
+
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of cleanup.splice(0)) await close();
+});
+async function fixture() {
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async () => "unused",
+  );
+  cleanup.push(() => runtime.close());
+  const subscribers = new Set<(value: unknown) => void>();
+  const contexts: ServiceCallContext[] = [];
+  let pulls = 0,
+    returns = 0;
+  let unblock: (() => void) | undefined;
+  const provider: PluginManifest = {
+    id: "example.transport-provider",
+    name: "Provider",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "provider.js",
+    permissions: [],
+    declarations: {},
+    provides: {
+      "example.transport-provider.data": {
+        contract: "example.transport.data",
+        apiVersion: 1,
+      },
+      "example.transport-provider.reference": {
+        contract: "example.transport.reference",
+        apiVersion: 1,
+        transport: "reference",
+      },
+    },
+  };
+  runtime.add({
+    manifest: provider,
+    load: async () => ({
+      activate: async () => ({
+        services: {
+          "example.transport-provider.data": {
+            contract: "example.transport.data",
+            apiVersion: 1,
+            methods: {
+              echo: {
+                call: async (input, context) => {
+                  contexts.push(context);
+                  return input;
+                },
+              },
+              snapshot: {
+                call: async () => {
+                  for (const emit of subscribers) emit({ revision: 1 });
+                  return { revision: 1 };
+                },
+              },
+              fail: {
+                call: async () => {
+                  throw new Error("provider failed");
+                },
+              },
+              sequence: {
+                call: async () => undefined,
+                stream: (_input, context): AsyncIterableIterator<unknown> => {
+                  contexts.push(context);
+                  return {
+                    [Symbol.asyncIterator]() {
+                      return this;
+                    },
+                    next: async () => ({ done: false, value: ++pulls }),
+                    return: async () => {
+                      ++returns;
+                      return { done: true, value: undefined };
+                    },
+                  };
+                },
+              },
+              waiting: {
+                call: async () => undefined,
+                stream: (): AsyncIterableIterator<unknown> => ({
+                  [Symbol.asyncIterator]() {
+                    return this;
+                  },
+                  next: async () => {
+                    await new Promise<void>((resolve) => {
+                      unblock = resolve;
+                    });
+                    return { done: false, value: "late" };
+                  },
+                  return: async () => {
+                    ++returns;
+                    return { done: true, value: undefined };
+                  },
+                }),
+              },
+              nonclone: {
+                call: async () => undefined,
+                stream: async function* () {
+                  yield () => {};
+                },
+              },
+            },
+            events: {
+              changed: {
+                subscribe: (emit) => {
+                  subscribers.add(emit);
+                  return () => subscribers.delete(emit);
+                },
+              },
+            },
+          },
+          "example.transport-provider.reference": {
+            contract: "example.transport.reference",
+            apiVersion: 1,
+            transport: "reference",
+            methods: {
+              capability: { call: async () => ({ secret: Symbol() }) },
+            },
+          },
+        },
+      }),
+    }),
+  });
+  const consumer: PluginManifest = {
+    id: "example.transport-page",
+    name: "Page",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "page.js",
+    permissions: [],
+    declarations: {},
+    consumes: {
+      data: {
+        contract: "example.transport.data",
+        apiVersion: 1,
+        autoBind: true,
+      },
+      reference: {
+        contract: "example.transport.reference",
+        apiVersion: 1,
+        transport: "reference",
+        autoBind: true,
+      },
+    },
+  };
+  runtime.add({
+    manifest: consumer,
+    load: async () => ({ async activate() {} }),
+  });
+  const wanted = new Set([provider.id, consumer.id]);
+  await runtime.reconcile(wanted);
+  expect(
+    runtime.available(consumer.id),
+    JSON.stringify(
+      runtime.list().map((entry) => ({
+        id: entry.manifest.id,
+        state: entry.state,
+        error: entry.error,
+      })),
+    ),
+  ).toBe(true);
+  const broker = new FrontendServiceBroker();
+  const controller = new AbortController();
+  const key = {};
+  const source = {
+    key,
+    signal: controller.signal,
+    scope: { projectId: "bound-project", sessionId: "bound-session" },
+    handle: (alias: string) => {
+      const required = consumer.consumes?.[alias];
+      if (!required || required.transport === "reference")
+        throw new Error("Frontend data service required");
+      return runtime.serviceHandle(consumer.id, alias, "bound-project");
+    },
+  };
+  const transport: FrontendServiceTransport = {
+    call: async <T>(
+      alias: string,
+      method: string,
+      input: unknown,
+      options?: { timeoutMs?: number },
+    ) => (await broker.call(source, { alias, method, input, ...options })) as T,
+    open: async (request) => broker.open(source, request),
+    next: (id) => broker.next(source, id),
+    close: async (id) => broker.close(source, id),
+  };
+  return {
+    runtime,
+    provider,
+    consumer,
+    wanted,
+    broker,
+    source,
+    transport,
+    controller,
+    subscribers,
+    contexts,
+    pulls: () => pulls,
+    returns: () => returns,
+    unblock: () => unblock?.(),
+  };
+}
+
+it("opens subscriptions before snapshots and clones complete data beyond the former frontend limits", async () => {
+  const host = await fixture();
+  const handle = createFrontendServiceHandle(host.transport, "data");
+  const events = handle.subscribe("changed");
+  expect(await handle.call("snapshot", {})).toEqual({ revision: 1 });
+  expect(await events.next()).toEqual({ done: false, value: { revision: 1 } });
+  const data = { body: "conversation body ".repeat(30_000) };
+  const result = await handle.call("echo", data);
+  expect(result).toEqual(data);
+  expect(result).not.toBe(data);
+  expect(host.contexts.at(-1)).toMatchObject({
+    caller: host.consumer.id,
+    projectId: "bound-project",
+    sessionId: "bound-session",
+  });
+  await events.return?.();
+  expect(host.subscribers.size).toBe(0);
+});
+
+it("does not prefetch streams or advance a retry checkpoint until the next pull", async () => {
+  const host = await fixture();
+  const opened = host.broker.open(host.source, {
+    kind: "stream",
+    alias: "data",
+    method: "sequence",
+  });
+  expect(host.pulls()).toBe(0);
+  expect(host.contexts).toHaveLength(0);
+  expect(await host.broker.next(host.source, opened.id)).toEqual({
+    done: false,
+    value: 1,
+  });
+  await Promise.resolve();
+  expect(host.pulls()).toBe(1);
+  await host.transport.close(opened.id);
+  expect(host.returns()).toBe(1);
+  expect(host.pulls()).toBe(1);
+  await expect(host.transport.next(opened.id)).rejects.toThrow("unavailable");
+});
+
+it("rejects concurrent next and foreign-page channels without closing the accepted pull", async () => {
+  const host = await fixture();
+  const opened = await host.transport.open({
+    kind: "stream",
+    alias: "data",
+    method: "waiting",
+  });
+  const first = host.transport.next(opened.id);
+  await expect(host.transport.next(opened.id)).rejects.toMatchObject({
+    code: "CONCURRENT_PULL",
+  });
+  await expect(
+    host.broker.next({ ...host.source, key: {} }, opened.id),
+  ).rejects.toThrow("unavailable");
+  expect(() =>
+    host.broker.close({ ...host.source, key: {} }, opened.id),
+  ).toThrow("unavailable");
+  host.unblock();
+  expect(await first).toEqual({ done: false, value: "late" });
+  await host.transport.close(opened.id);
+  expect(host.returns()).toBe(1);
+});
+
+it("return and source revocation cancel pending uncooperative pulls without delivering late values", async () => {
+  const host = await fixture();
+  const handle = createFrontendServiceHandle(host.transport, "data");
+  const stream = handle.stream("waiting", {});
+  const first = stream.next();
+  const rejected = expect(first).rejects.toThrow();
+  await vi.waitFor(() => expect(host.returns()).toBe(0));
+  // Ensure its asynchronous open has reached the first pull.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  host.broker.revoke(host.source.key);
+  await rejected;
+  expect(host.returns()).toBe(1);
+  host.unblock();
+  await stream.return?.();
+  const next = handle.subscribe("changed");
+  await vi.waitFor(() => expect(host.subscribers.size).toBe(1));
+  host.controller.abort(new Error("page closed"));
+  expect(host.subscribers.size).toBe(0);
+  await expect(next.next()).rejects.toThrow();
+});
+
+it("pins provider generations and closes channels after serialization failures", async () => {
+  const host = await fixture();
+  const stream = await host.transport.open({
+    kind: "stream",
+    alias: "data",
+    method: "sequence",
+  });
+  expect(await host.transport.next(stream.id)).toMatchObject({ value: 1 });
+  await host.runtime.reconcile(new Set());
+  await expect(host.transport.next(stream.id)).rejects.toThrow();
+  await host.runtime.reconcile(host.wanted);
+  await expect(host.transport.next(stream.id)).rejects.toThrow("unavailable");
+  const invalid = await host.transport.open({
+    kind: "stream",
+    alias: "data",
+    method: "nonclone",
+  });
+  await expect(host.transport.next(invalid.id)).rejects.toMatchObject({
+    code: "SERIALIZATION",
+  });
+  await expect(host.transport.next(invalid.id)).rejects.toThrow("unavailable");
+  await expect(
+    host.transport.call("reference", "capability", {}),
+  ).rejects.toThrow("data service");
+  await expect(host.transport.call("undeclared", "echo", {})).rejects.toThrow(
+    "data service",
+  );
+});
+
+it("SDK aborts a call and cleans up subscription registration completed after return", async () => {
+  const host = await fixture();
+  const handle = createFrontendServiceHandle(host.transport, "data");
+  const controller = new AbortController();
+  const stream = handle.stream("waiting", {}, { signal: controller.signal });
+  const next = stream.next();
+  const rejected = expect(next).rejects.toThrow("cancelled locally");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  controller.abort(new Error("cancelled locally"));
+  await rejected;
+  expect(host.returns()).toBe(1);
+  host.unblock();
+  const events = handle.subscribe("changed");
+  await events.return?.();
+  expect(host.subscribers.size).toBe(0);
+  await expect(
+    handle.call("echo", {}, { projectId: "forged" }),
+  ).rejects.toThrow("bound by the host");
+});

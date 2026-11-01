@@ -17,6 +17,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.conversations.runs": 1,
   "pal.conversations.interactions": 1,
   "pal.services.dynamicBindings": 1,
+  "pal.permissions.providers": 1,
   "pal.conversations.executors.settings": 1,
   "pal.conversations.executors.identity": 1,
   "pal.conversations.executors.policy-mode": 1,
@@ -168,7 +169,10 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.extension.tool.result": 1,
   "pal.extension.tool.approval": 1,
   "pal.extension.ui.settings": 1,
-  "pal.context.lifetime": 1,
+  "pal.context.lifetime": 2,
+  "pal.services.context.ownerSignal": 1,
+  "pal.services.context.finalization": 1,
+  "pal.services.events.completion": 1,
   "pal.context.resources": 1,
   "pal.context.services": 1,
   "pal.context.serviceEvents": 1,
@@ -274,9 +278,14 @@ export function requiredHostCapabilities(
     )
   )
     result["pal.plugin.files.commands"] = 1;
-  for (const name of manifest.permissions ?? [])
-    if (!ownPermissions.has(name))
-      result[`pal.permission.${name.slice(4)}`] = 1;
+  for (const name of manifest.permissions ?? []) {
+    if (ownPermissions.has(name)) continue;
+    const capability = `pal.permission.${name.slice(4)}`;
+    // Plugin-defined authority is supplied by the resolved provider graph,
+    // rather than requiring every host build to know every plugin namespace.
+    if (Object.hasOwn(HOST_CAPABILITIES, capability)) result[capability] = 1;
+    else result["pal.permissions.providers"] = 1;
+  }
   for (const [name, version] of Object.entries(manifest.requiresHost ?? {}))
     result[name] = Math.max(result[name] ?? 0, version);
   return result;

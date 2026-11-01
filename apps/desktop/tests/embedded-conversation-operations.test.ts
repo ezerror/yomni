@@ -6,7 +6,7 @@ import {
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -26,8 +26,11 @@ import {
   appShellSource,
   APP_SHELL_OWNER,
 } from "../src/main/plugins/embedded/app-shell";
-import { projectsSource } from "../src/main/plugins/embedded/projects";
-import { ProjectService } from "../src/main/projects/project-service";
+import { isolatedProjectOwner } from "./fixtures/project-owner";
+import {
+  PROJECT_CATALOG_CONTRACT,
+  PROJECT_OPERATIONS_CONTRACT,
+} from "@anypal/contracts";
 import { ConversationService } from "../src/main/services/conversation-service";
 
 it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
@@ -62,28 +65,16 @@ it("routes the shell and external conversation observers through declared projec
       dispose();
     };
   });
-  const ensure = vi.fn(async (path: string) => path);
-  const saveProject = vi.fn(async () => {});
-  const projects = new ProjectService(
-    { load: async (initial) => initial, save: saveProject },
-    "/workspace",
-    {
-      ensure,
-      resolve: async (path) => path,
-      create: async (parent, name) => `${parent}/${name}`,
-      basename: (path) => path.split("/").at(-1)!,
-      samePath: (a, b) => a === b,
-    },
-  );
-  await projects.initialize();
-  await projects.importDirectory("/removable");
+  const initialProjects = await isolatedProjectOwner(directory);
+  const projects = initialProjects.projects;
+  const projectProvider = initialProjects.source;
+  const expectedWorkspace = projects.get("default").path;
+  const removableDirectory = join(directory, "removable");
+  await mkdir(removableDirectory);
+  await projects.importDirectory(removableDirectory);
   const removableId = projects.snapshot().activeId;
-  const projectProvider = projectsSource(projects, {
-    listOpeners: () => [],
-    openProjectWith: async () => true,
-    revealPath: async () => "",
-    remove: (id) => projects.remove(id),
-  });
+  await initialProjects.runtime.close();
+  await projects.close();
   const conversationProvider = conversationProviderSource({
     conversations,
     attachments: {
@@ -104,13 +95,13 @@ it("routes the shell and external conversation observers through declared projec
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
     () => true,
-    async () => directory,
+    async (id) => join(directory, id),
   );
   runtime.add(
     executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
   );
   runtime.add(workspaceShellSource);
-  runtime.add(projectProvider);
+  for (const source of initialProjects.sources) runtime.add(source);
   runtime.add(conversationProvider.source);
   runtime.add(
     appShellSource((alias, value) => notifications.push({ alias, value })),
@@ -144,7 +135,7 @@ it("routes the shell and external conversation observers through declared projec
   });
   const wanted = new Set([
     EXECUTOR_OWNER,
-    projectProvider.manifest.id,
+    ...initialProjects.sources.map((source) => source.manifest.id),
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
     workspaceShellSource.manifest.id,
@@ -210,7 +201,7 @@ it("routes the shell and external conversation observers through declared projec
       projectId: "default",
       sessionId,
       source: "project",
-      path: "/workspace",
+      path: expectedWorkspace,
     });
     const stream = read.subscribe("changed", {
       projectId: "default",
@@ -251,7 +242,16 @@ it("routes the shell and external conversation observers through declared projec
       { projectId: "independent" },
       { projectId: "independent" },
     )) as Conversation;
-    expect(ensure).toHaveBeenCalledWith(expect.stringContaining(created.id));
+    const projectCatalog = runtime.services.hostHandle(
+      { provider: "pal.app-projects", service: "pal.app-projects.catalog" },
+      PROJECT_CATALOG_CONTRACT,
+    );
+    await expect(
+      projectCatalog.call("get", { id: "independent" }),
+    ).rejects.toThrow();
+    expect(created.workspaceBinding?.resourceId).toBeTruthy();
+    const independentPath = created.workspaceBinding!.path;
+    expect((await stat(independentPath)).isDirectory()).toBe(true);
     const pending = stream.next().then(
       () => "resolved",
       () => "revoked",
@@ -267,7 +267,10 @@ it("routes the shell and external conversation observers through declared projec
       "projectOperations",
       removableId,
     );
-    saveProject.mockRejectedValueOnce(new Error("catalog full"));
+    vi.spyOn(
+      runtime.services.resolve("pal.app-projects.operations")!.methods.remove!,
+      "call",
+    ).mockRejectedValueOnce(new Error("catalog full"));
     await expect(
       editProjects.call(
         "remove",
@@ -298,32 +301,21 @@ it("routes the shell and external conversation observers through declared projec
 });
 
 it("retains a project removal delivered while the initial catalog snapshot is in flight", async () => {
-  const projects = new ProjectService(
-    { load: async (initial) => initial, save: async () => {} },
-    "/workspace",
-    {
-      ensure: async (path) => path,
-      resolve: async (path) => path,
-      create: async (parent, name) => `${parent}/${name}`,
-      basename: (path) => path.split("/").at(-1)!,
-      samePath: (a, b) => a === b,
-    },
-  );
-  await projects.initialize();
-  await projects.importDirectory("/race");
-  const removedId = projects.snapshot().activeId;
+  const directory = await mkdtemp(join(tmpdir(), "pal-project-race-"));
+  const initialProjects = await isolatedProjectOwner(directory);
+  const raceDirectory = join(directory, "race");
+  await mkdir(raceDirectory);
+  await initialProjects.projects.importDirectory(raceDirectory);
+  const removedId = initialProjects.projects.snapshot().activeId;
+  const source = initialProjects.source;
+  await initialProjects.runtime.close();
+  await initialProjects.projects.close();
   const conversations = new ConversationService({
     list: async () => [],
     get: async () => null,
     save: async () => {},
   });
   const draft = await conversations.create(removedId);
-  const source = projectsSource(projects, {
-    listOpeners: () => [],
-    openProjectWith: async () => true,
-    revealPath: async () => "",
-    remove: (id) => projects.remove(id),
-  });
   let release!: () => void;
   const blocked = new Promise<void>((resolve) => {
     release = resolve;
@@ -389,16 +381,29 @@ it("retains a project removal delivered while the initial catalog snapshot is in
   const runtime = new PluginRuntime(
     [],
     () => true,
-    async () => "unused",
+    async (id) => join(directory, id),
   );
   runtime.add(provider);
+  for (const source of initialProjects.sources)
+    if (source.manifest.id !== provider.manifest.id) runtime.add(source);
   runtime.add(combined.source);
   try {
     const activating = runtime.reconcile(
-      new Set([source.manifest.id, combined.source.manifest.id]),
+      new Set([
+        ...initialProjects.sources.map((entry) => entry.manifest.id),
+        combined.source.manifest.id,
+      ]),
     );
     await snapshotStarted;
-    await projects.remove(removedId);
+    await runtime.services
+      .hostHandle(
+        {
+          provider: "pal.app-projects",
+          service: "pal.app-projects.operations",
+        },
+        PROJECT_OPERATIONS_CONTRACT,
+      )
+      .call("remove", { id: removedId });
     release();
     await activating;
     expect(
@@ -411,5 +416,6 @@ it("retains a project removal delivered while the initial catalog snapshot is in
   } finally {
     release();
     await runtime.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });

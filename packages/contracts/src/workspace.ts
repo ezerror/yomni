@@ -4,6 +4,7 @@ export type {
   ProjectDatabaseResult,
 } from "./plugin-database";
 export type { ProjectOpenerContribution } from "./plugins";
+export * from "./workspace-resources";
 export type {
   WorkspacePluginCapabilities,
   WorkspacePluginContext,

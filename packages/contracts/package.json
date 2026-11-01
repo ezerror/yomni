@@ -23,6 +23,11 @@
       "import": "./dist/desktop-entry.js",
       "require": "./dist/desktop-entry.cjs"
     },
+    "./workspace-resources": {
+      "types": "./dist/types/workspace-resources.d.ts",
+      "import": "./dist/workspace-resources.js",
+      "require": "./dist/workspace-resources.cjs"
+    },
     "./workspace": {
       "types": "./dist/types/workspace.d.ts",
       "import": "./dist/workspace.js",
@@ -38,6 +43,31 @@
       "import": "./dist/conversation.js",
       "require": "./dist/conversation.cjs"
     },
+    "./conversation-records": {
+      "types": "./dist/types/conversation-records.d.ts",
+      "import": "./dist/conversation-records.js",
+      "require": "./dist/conversation-records.cjs"
+    },
+    "./run-state": {
+      "types": "./dist/types/run-state.d.ts",
+      "import": "./dist/run-state.js",
+      "require": "./dist/run-state.cjs"
+    },
+    "./model-profiles": {
+      "types": "./dist/types/model-profiles.d.ts",
+      "import": "./dist/model-profiles.js",
+      "require": "./dist/model-profiles.cjs"
+    },
+    "./secure-storage": {
+      "types": "./dist/types/secure-storage.d.ts",
+      "import": "./dist/secure-storage.js",
+      "require": "./dist/secure-storage.cjs"
+    },
+    "./model-inference": {
+      "types": "./dist/types/model-inference.d.ts",
+      "import": "./dist/model-inference.js",
+      "require": "./dist/model-inference.cjs"
+    },
     "./management": {
       "types": "./dist/types/management.d.ts",
       "import": "./dist/management.js",
@@ -52,6 +82,11 @@
       "types": "./dist/types/connectors-entry.d.ts",
       "import": "./dist/connectors-entry.js",
       "require": "./dist/connectors-entry.cjs"
+    },
+    "./frontend-services": {
+      "types": "./dist/types/frontend-services.d.ts",
+      "import": "./dist/frontend-services.js",
+      "require": "./dist/frontend-services.cjs"
     }
   },
   "files": [

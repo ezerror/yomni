@@ -43,6 +43,7 @@ async function harness(stall = false) {
     request: ModelRequest;
     sections: readonly PromptSection[];
     tools: readonly string[];
+    catalog: readonly string[];
   }[] = [];
   const registry = new ToolRegistry();
   for (const id of ["read_fixture", "write_fixture"])
@@ -132,6 +133,10 @@ async function harness(stall = false) {
             dependencies.executor
               ?.definitions({ ...request })
               .map((tool) => tool.id) ?? [],
+          catalog:
+            dependencies.executor
+              ?.catalog?.({ ...request })
+              .map((tool) => tool.id) ?? [],
         });
         if (stall)
           await new Promise<void>((_resolve, reject) => {
@@ -218,7 +223,8 @@ it("runs two unrelated executor sources with the same local ID through the ordin
         selection: { model: "worker-model" },
       },
     });
-    expect(h.calls.at(-1)?.tools).toEqual(["read_fixture"]);
+    expect(h.calls.at(-1)?.tools).toEqual(["pal_tool_search", "pal_tool_call"]);
+    expect(h.calls.at(-1)?.catalog).toEqual(["read_fixture"]);
     expect(
       h.calls
         .at(-1)
@@ -245,7 +251,8 @@ it("runs two unrelated executor sources with the same local ID through the ordin
     );
     const next = await h.settle(target);
     expect(next?.executionBinding).toEqual(first?.executionBinding);
-    expect(h.calls.at(-1)?.tools).toEqual(["read_fixture"]);
+    expect(h.calls.at(-1)?.tools).toEqual(["pal_tool_search", "pal_tool_call"]);
+    expect(h.calls.at(-1)?.catalog).toEqual(["read_fixture"]);
     expect(
       h.resolve.mock.calls.filter(
         ([reference]) => reference.source === executor.source,

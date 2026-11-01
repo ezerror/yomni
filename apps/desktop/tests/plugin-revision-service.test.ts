@@ -217,7 +217,7 @@ describe("production revision API", () => {
     expect(plugins.list("").plugins[0]?.effectiveEnabled).toBe(true);
   });
 
-  it("detects edits made between installation and enable, and again on restart", async () => {
+  it("rejects edited pinned bytes before enabling and rechecks after metadata-only restart", async () => {
     const record = await revisions.prepare({ sources });
     await revisions.install(record.id);
     const prefs = JSON.parse(await readFile(join(root, "prefs.json"), "utf8"));
@@ -225,13 +225,14 @@ describe("production revision API", () => {
       join(prefs.installed[0].directory, "dist/index.cjs"),
       'throw new Error("UNVERIFIED_CODE_RAN")',
     );
-    await plugins.setEnabled(id, true);
-    expect(plugins.list("").plugins[0]?.error).toContain(
+    await expect(plugins.setEnabled(id, true)).rejects.toThrow(
       "Installed revision content changed",
     );
-    expect(plugins.list("").plugins[0]?.error).not.toContain(
-      "UNVERIFIED_CODE_RAN",
-    );
+    expect(plugins.list("").plugins[0]).toMatchObject({
+      enabled: false,
+      granted: false,
+      state: "inactive",
+    });
     expect(registry.entries()).toHaveLength(0);
     await plugins.close();
     plugins = new PluginService(
@@ -240,9 +241,15 @@ describe("production revision API", () => {
       new ToolRegistry(),
     );
     await plugins.initialize();
-    expect(plugins.list("").errors[0]?.message).toContain(
+    expect(plugins.list("").plugins[0]).toMatchObject({
+      enabled: false,
+      granted: false,
+      state: "inactive",
+    });
+    await expect(plugins.setEnabled(id, true)).rejects.toThrow(
       "Installed revision content changed",
     );
+    expect(plugins.list("").plugins[0]?.granted).toBe(false);
   });
 
   it("does not replace an installed version when a new candidate is built or imported", async () => {

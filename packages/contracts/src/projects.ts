@@ -2,6 +2,8 @@ export interface Project {
   readonly id: string;
   readonly name: string;
   readonly path: string;
+  /** Directory identity owned by the workspace-resource provider. */
+  readonly resourceId: import("./workspace-resources").WorkspaceResourceId;
   readonly source: "builtin" | "local" | "ssh";
 }
 export interface ProjectSnapshot {

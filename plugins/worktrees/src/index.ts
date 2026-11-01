@@ -10,6 +10,8 @@ import { basename, join } from "node:path";
 import manifest from "../pal-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
+import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { RegisteredWorktrees } from "./registered-worktrees";
 
 type DomainPluginContext = PluginContext & WorkspacePluginCapabilities;
 
@@ -23,6 +25,18 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     join(host.userDataPath, "workspaces", "worktrees"),
   );
   const composerSettings = new ComposerSettingsStore(host.storagePath);
+  const resourceHandle = host.services?.workspaceResources;
+  const removalHandle = host.services?.workspaceRemovals;
+  if (!resourceHandle || !removalHandle)
+    throw new WorktreeError(
+      "Enable the workspace resource provider before using worktrees.",
+    );
+  const resources = new WorkspaceResourceClient(
+    resourceHandle,
+    undefined,
+    removalHandle,
+  );
+  const registered = new RegisteredWorktrees(manager, resources);
   const environmentScreen = new Map<string, "main" | "branches">();
   const bindings = host.services?.workspaceBindings;
   if (!bindings)
@@ -68,9 +82,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
   ) => {
     const root = workspace(context);
     const input = (raw ?? {}) as Record<string, unknown>;
-    if (action === "list") return manager.list(root, context.signal);
+    if (action === "list") return registered.list(root, context.signal);
     if (action === "create") {
-      const created = await manager.create(
+      const created = await registered.create(
         root,
         {
           ...input,
@@ -87,11 +101,11 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     if (action === "checkout") {
       if (typeof input.ref !== "string" || typeof input.detached !== "boolean")
         throw new WorktreeError("请填写分支或提交，并选择检出方式。");
-      const entry = (await manager.list(root, context.signal)).entries.find(
+      const entry = (await registered.list(root, context.signal)).entries.find(
         (item) => item.id === input.id,
       );
       const use = entry && (await snapshot([entry.path], context)).usage[0];
-      if (use?.busy)
+      if (use?.busy || (entry && (await resources.busy(entry.resourceId)).busy))
         throw new WorktreeError(
           "仍有对话在此工作树运行，请等待任务结束后再切换分支。",
         );
@@ -104,21 +118,28 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
       );
     }
     if (action === "remove") {
-      const entry = (await manager.list(root, context.signal)).entries.find(
+      const entry = (await registered.list(root, context.signal)).entries.find(
         (item) => item.id === input.id,
       );
       if (!entry) throw new WorktreeError("工作树不存在，请刷新列表。");
       const target = { projectId: context.projectId, path: entry.path };
-      await resourceCall("prepareRemoval", target, context);
+      const reservation = await resources.reserveRemoval(entry.resourceId, {
+        signal: context.signal,
+      });
       try {
+        await resourceCall("prepareRemoval", target, context);
+        reservation.assertActive();
         const result = await manager.remove(root, input.id, context.signal);
         await resourceCall("finishRemoval", target, context);
+        await reservation.finish();
         return result;
       } catch (error) {
         await resourceCall("cancelRemoval", target, context).catch(
           () => undefined,
         );
         throw error;
+      } finally {
+        reservation.cancel();
       }
     }
     throw new WorktreeError("未知工作树操作。");
@@ -142,9 +163,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
       throw new WorktreeError("请打开一个项目会话。");
     const root = workspace(context);
     if (id.endsWith(".load")) {
-      let listed: Awaited<ReturnType<WorktreeManager["list"]>>;
+      let listed: Awaited<ReturnType<RegisteredWorktrees["list"]>>;
       try {
-        listed = await manager.list(root, context.signal);
+        listed = await registered.list(root, context.signal);
       } catch (error) {
         if (/not a git repository/i.test(String(error)))
           return {
@@ -192,7 +213,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
         ...(input.ref ? { ref: input.ref } : {}),
       });
     } else {
-      const selected = (await manager.list(root, context.signal)).entries.find(
+      const selected = (
+        await registered.list(root, context.signal)
+      ).entries.find(
         (item) =>
           item.id === input.id && ["ready", "external"].includes(item.state),
       );
@@ -202,7 +225,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
         {
           projectId: context.projectId,
           sessionId: context.sessionId,
-          resource: { resourceId: selected.id, path: selected.path },
+          resource: { resourceId: selected.resourceId, path: selected.path },
         },
         context,
       );
@@ -241,7 +264,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
             const settings = await composerSettings.read(context.projectId);
             if (!settings.enabled)
               throw new WorktreeError("新建工作树已关闭，请重新发送。");
-            const created = await manager.create(
+            const created = await registered.create(
               workspace(context),
               {
                 name: "对话工作树",
@@ -253,7 +276,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
               report,
             );
             host.invalidateUi?.();
-            return { resourceId: created.id, path: created.path };
+            return { resourceId: created.resourceId, path: created.path };
           },
         },
       },

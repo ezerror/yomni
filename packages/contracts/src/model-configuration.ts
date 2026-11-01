@@ -1,4 +1,4 @@
-import type { ModelProtocol, ReasoningEffort } from "./models";
+import type { ModelProtocol, ReasoningEffort } from "./model-profiles";
 
 /** Catalog facts are separate from account availability and user overrides. */
 export interface CatalogModel {
@@ -12,8 +12,8 @@ export interface CatalogModel {
   readonly input: readonly string[];
   readonly output: readonly string[];
   readonly reasoning?: boolean;
-  readonly reasoningEfforts?: readonly import("./models").ReasoningEffort[];
-  readonly defaultReasoningEffort?: import("./models").ReasoningEffort;
+  readonly reasoningEfforts?: readonly ReasoningEffort[];
+  readonly defaultReasoningEffort?: ReasoningEffort;
   readonly supportsReasoningToggle?: boolean;
   readonly tools?: boolean;
 }

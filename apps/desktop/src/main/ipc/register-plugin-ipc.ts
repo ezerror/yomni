@@ -1,8 +1,9 @@
 import type { SkillInstaller } from "../extensions/skill-installer";
 import { dialog, ipcMain } from "electron";
 import { z } from "zod";
+import { conversationScope } from "../services/conversation-workspace";
 import type { PluginService } from "../plugins/plugin-service";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import { EnableTickets } from "../plugins/enable-tickets";
 import { HostError } from "../infrastructure/host-error";
 import { hostIpcResult } from "./host-ipc-result";
@@ -327,7 +328,7 @@ export function registerPluginIpc(
     }),
   );
   const project = (input: unknown) =>
-    projects.get(z.string().min(1).max(80).parse(input)).id;
+    conversationScope(projects, z.string().min(1).max(80).parse(input));
   const fileScopeSchema = z
     .object({ owner: idSchema, projectId: z.string().min(1).max(80) })
     .strict();
@@ -384,7 +385,7 @@ export function registerPluginIpc(
       .parse(input);
     return plugins.themeBackground(
       request.id,
-      projects.get(request.projectId).id,
+      conversationScope(projects, request.projectId),
     );
   });
   ipcMain.handle("plugins:host-injection", (_event, input: unknown) => {
@@ -394,7 +395,7 @@ export function registerPluginIpc(
       .parse(input);
     return plugins.hostInjection(
       request.id,
-      projects.get(request.projectId).id,
+      conversationScope(projects, request.projectId),
     );
   });
   ipcMain.handle("plugins:translations", (_event, input: unknown) =>

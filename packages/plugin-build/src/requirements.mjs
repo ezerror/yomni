@@ -25,6 +25,21 @@ export function inferHostRequirements(directory, manifest) {
   ).options;
   const program = ts.createProgram(files, options);
   const checker = program.getTypeChecker();
+  const requireLifecycleMember = (owner, name) => {
+    if (
+      owner === "PluginLifetime" ||
+      owner === "PluginFinalizationLease" ||
+      (owner === "PluginContext" && name === "lifetime")
+    )
+      requirements["pal.context.lifetime"] = 2;
+    if (
+      owner === "ServiceCallContext" &&
+      ["ownerSignal", "finalization"].includes(name)
+    )
+      requirements[`pal.services.context.${name}`] = 1;
+    if (owner === "PluginServiceEvent" && name === "completion")
+      requirements["pal.services.events.completion"] = 1;
+  };
   for (const file of program.getSourceFiles()) {
     if (!files.includes(file.fileName)) continue;
     function visit(node) {
@@ -53,6 +68,7 @@ export function inferHostRequirements(directory, manifest) {
               ts.isInterfaceDeclaration(parent.parent.parent)
             )
               owner = `${parent.parent.parent.name.text}.${parent.parent.name.getText()}`;
+            requireLifecycleMember(owner, name);
             if (
               owner === "PluginBackgroundModelsApi" &&
               ["listEmbeddings", "embed"].includes(name)
@@ -98,6 +114,29 @@ export function inferHostRequirements(directory, manifest) {
                 throw new Error(`Missing capability registration for ${key}`);
               requirements[key] = HOST_CAPABILITIES[key];
             }
+          }
+        }
+      }
+      // Completion is normally declared as an event object field, rather than read.
+      if (
+        ts.isPropertyAssignment(node) &&
+        (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))
+      ) {
+        const type = checker.getContextualType(node.parent);
+        const name = node.name.text;
+        for (const declaration of type?.getProperty(name)?.declarations ?? []) {
+          if (ts.isInterfaceDeclaration(declaration.parent))
+            requireLifecycleMember(declaration.parent.name.text, name);
+        }
+      }
+      if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        const key = node.propertyName ?? node.name;
+        if (ts.isIdentifier(key) || ts.isStringLiteral(key)) {
+          const type = checker.getTypeAtLocation(node.parent);
+          for (const declaration of type.getProperty(key.text)?.declarations ??
+            []) {
+            if (ts.isInterfaceDeclaration(declaration.parent))
+              requireLifecycleMember(declaration.parent.name.text, key.text);
           }
         }
       }

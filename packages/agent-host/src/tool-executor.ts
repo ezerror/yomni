@@ -283,7 +283,7 @@ export class ToolExecutor implements AgentToolExecutor {
   ): Promise<string> {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
-    const hooks = this.registry.hooks.list(call.name, context);
+    let hooks = this.registry.hooks.list(call.name, context);
     let images: import("@anypal/contracts").ToolImage[] | undefined;
     let toolProvenance: import("@anypal/contracts").ChatMessage["toolProvenance"];
     const finish = async (content: string) => {
@@ -329,7 +329,8 @@ export class ToolExecutor implements AgentToolExecutor {
               "The user explicitly declined this tool in this run. Do not retry, rephrase the request, or use another tool to bypass that refusal. Continue without this action or explain the limitation.",
           }),
         );
-      const tool = this.registry.get(call.name)?.contribution;
+      const selected = this.registry.get(call.name);
+      let tool = selected?.contribution;
       if (!tool) {
         const registered = this.registry
           .entries()
@@ -368,6 +369,30 @@ export class ToolExecutor implements AgentToolExecutor {
         throw new Error(
           "Interaction tools cannot declare operation permissions",
         );
+      if (selected?.activate) {
+        const implementation = await abortable(
+          this.registry.resolve(call.name, context),
+          context.signal,
+        );
+        context.signal.throwIfAborted();
+        if (!implementation)
+          throw new Error("TOOL_CHANGED: retry with current tools");
+        tool = implementation.contribution;
+        if (tool.isAvailable && !tool.isAvailable(context))
+          throw new Error(
+            `TOOL_UNAVAILABLE: ${call.name} is not active in this project or its dependency is unavailable`,
+          );
+        if (
+          !tool.definition.requiredPermissions.every((permission) =>
+            this.grants.has(permission),
+          )
+        )
+          throw new Error(
+            `TOOL_UNAVAILABLE: ${call.name} requires a capability not granted by the host`,
+          );
+      }
+      // Demand may have installed guards contributed by this plugin or its providers.
+      hooks = this.registry.hooks.list(call.name, context);
       if (tool.prepare) {
         const signal = AbortSignal.any([
           context.signal,

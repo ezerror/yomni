@@ -10,7 +10,13 @@ import {
   HostPanelTerminals,
 } from "../plugin-surfaces/host-panel-terminal";
 import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
-import { slotRequestSchema } from "@anypal/plugin-host";
+import {
+  slotRequestSchema,
+  FrontendServiceBroker,
+  frontendServiceCallSchema,
+  frontendServiceOpenSchema,
+  frontendServiceChannelSchema,
+} from "@anypal/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain, dialog } from "electron";
 import { writeFile } from "node:fs/promises";
@@ -24,9 +30,12 @@ import type {
 import type { PluginService } from "../plugins/plugin-service";
 import { WORKSPACE_SHELL_OWNER } from "../plugins/embedded/workspace-modes";
 import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import type { ProjectService } from "../projects/project-service";
+import type { ProjectAccess as ProjectService } from "../projects/project-client";
 import type { ConversationService } from "../services/conversation-service";
-import { conversationWorkspace } from "../services/conversation-workspace";
+import {
+  conversationScope,
+  conversationWorkspace,
+} from "../services/conversation-workspace";
 import type { ApprovalService } from "../tools/approval-service";
 import type { ToolExecutor } from "@anypal/agent-host";
 import type { WebPreviewService } from "../web-preview/web-preview-service";
@@ -97,9 +106,9 @@ export function registerPluginUiIpc(
       request.resource
     )
       throw new Error("Role tasks require a fresh project workbench request");
-    const project = projects.get(request.projectId);
+    const scopeId = conversationScope(projects, request.projectId);
     const descriptor = plugins
-      .uiList(project.id)
+      .uiList(scopeId)
       .find((item) => item.id === request.id);
     if (
       descriptor?.slot !== "pal.ui.workbench" ||
@@ -111,12 +120,12 @@ export function registerPluginUiIpc(
     return {
       request: {
         id: request.id,
-        projectId: project.id,
+        projectId: scopeId,
         sessionId: "",
         locale: request.locale,
       },
       context: {
-        projectId: project.id,
+        projectId: scopeId,
         sessionId: "",
         runId: "user-interface",
       },
@@ -209,7 +218,7 @@ export function registerPluginUiIpc(
     )
       throw new Error("Host renderer required");
     return plugins.composerList(
-      projects.get(z.string().min(1).max(200).parse(input)).id,
+      conversationScope(projects, z.string().min(1).max(200).parse(input)),
     );
   });
   ipcMain.handle("composer:call", async (event, input: unknown) => {
@@ -271,7 +280,7 @@ export function registerPluginUiIpc(
     const destroyed = () => controller.abort(new Error("Host renderer closed"));
     event.sender.once("destroyed", destroyed);
     try {
-      const project = projects.get(value.projectId);
+      const scopeId = conversationScope(projects, value.projectId);
       if (value.sessionId) {
         const conversation = await conversations.get(
           value.sessionId as SessionId,
@@ -279,7 +288,7 @@ export function registerPluginUiIpc(
         if (
           !conversation ||
           conversation.deletedAt ||
-          conversation.projectId !== project.id
+          conversation.projectId !== scopeId
         )
           throw new Error("Conversation unavailable in this project");
         if (conversation.scheduledSource?.workspace?.released)
@@ -291,7 +300,7 @@ export function registerPluginUiIpc(
         await conversationWorkspace(
           projects,
           conversations,
-          project.id,
+          scopeId,
           value.sessionId,
         )
       ).path;
@@ -300,7 +309,7 @@ export function registerPluginUiIpc(
         value.operation,
         value.request as import("@anypal/contracts").ComposerRequest,
         {
-          projectId: project.id,
+          projectId: scopeId,
           ...(workspacePath ? { workspacePath } : {}),
           sessionId: value.sessionId ?? "",
           runId: "composer",
@@ -326,7 +335,7 @@ export function registerPluginUiIpc(
             throw new Error("Open a conversation before running this command");
           await conversations.appendUiMessage(
             value.sessionId as SessionId,
-            project.id,
+            scopeId,
             {
               id: randomUUID(),
               role: "assistant",
@@ -341,11 +350,11 @@ export function registerPluginUiIpc(
           result.sessionId as SessionId,
         );
         const owner = plugins
-          .composerList(project.id)
+          .composerList(scopeId)
           .find((item) => item.id === value.id)?.owner;
         if (
           !conversation ||
-          conversation.projectId !== project.id ||
+          conversation.projectId !== scopeId ||
           conversation.scheduledSource?.owner !== owner ||
           conversation.run?.runId !== result.runId
         )
@@ -368,7 +377,7 @@ export function registerPluginUiIpc(
             })
             .strict()
             .parse(input);
-    const projectId = projects.get(value.projectId).id;
+    const projectId = conversationScope(projects, value.projectId);
     if (value.sessionId) {
       const conversation = await conversations.get(
         value.sessionId as SessionId,
@@ -418,7 +427,7 @@ export function registerPluginUiIpc(
       })
       .strict()
       .parse(input);
-    const project = projects.get(value.projectId);
+    const scopeId = conversationScope(projects, value.projectId);
     if (value.sessionId) {
       const conversation = await conversations.get(
         value.sessionId as SessionId,
@@ -426,11 +435,11 @@ export function registerPluginUiIpc(
       if (
         !conversation ||
         conversation.deletedAt ||
-        conversation.projectId !== project.id
+        conversation.projectId !== scopeId
       )
         throw new Error("Conversation unavailable in this project");
     }
-    await plugins.commandExecute(value.id, project.id, value.sessionId);
+    await plugins.commandExecute(value.id, scopeId, value.sessionId);
   });
   registerNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
   registerProviderIpc(plugins, uiScope, (event) => hostOnly(event));
@@ -470,10 +479,8 @@ export function registerPluginUiIpc(
       })
       .strict()
       .parse(input);
-    const project = projects.get(projectId);
-    const descriptor = plugins
-      .uiList(project.id)
-      .find((item) => item.id === id);
+    const scopeId = conversationScope(projects, projectId);
+    const descriptor = plugins.uiList(scopeId).find((item) => item.id === id);
     if (
       !descriptor ||
       ![
@@ -489,7 +496,7 @@ export function registerPluginUiIpc(
       throw new Error("Host renderer unavailable");
     return plugins.hostRenderer(
       descriptor.owner,
-      project.id,
+      scopeId,
       descriptor.hostRenderer,
     );
   });
@@ -501,9 +508,9 @@ export function registerPluginUiIpc(
     assertUiRequestTransport(input);
     const request = requestSchema.parse(input);
     if (request.projectId !== undefined) {
-      const project = projects.get(request.projectId);
+      const scopeId = conversationScope(projects, request.projectId);
       const contribution = plugins
-        .uiList(project.id)
+        .uiList(scopeId)
         .find((item) => item.id === request.id);
       const configuration = contribution?.slot === "pal.composer.environment";
       const projectPanel =
@@ -552,17 +559,17 @@ export function registerPluginUiIpc(
         if (
           !conversation ||
           conversation.deletedAt ||
-          conversation.projectId !== project.id
+          conversation.projectId !== scopeId
         )
           throw new Error("Conversation unavailable in this project");
       }
       const workspacePath = projectPanel
-        ? await plugins.configurationDirectory(project.id, request.sessionId)
+        ? await plugins.configurationDirectory(scopeId, request.sessionId)
         : (
             await conversationWorkspace(
               projects,
               conversations,
-              project.id,
+              scopeId,
               request.sessionId || undefined,
             )
           ).path;
@@ -570,7 +577,7 @@ export function registerPluginUiIpc(
         request: request as import("@anypal/contracts").PluginUiRequest,
         context: {
           sessionId: request.sessionId,
-          projectId: project.id,
+          projectId: scopeId,
           ...(workspacePath ? { workspacePath } : {}),
           runId: "user-interface",
           signal: AbortSignal.any([
@@ -585,9 +592,9 @@ export function registerPluginUiIpc(
     );
     if (!conversation || conversation.deletedAt)
       throw new Error("Conversation unavailable");
-    const project = projects.get(conversation.projectId);
+    const scopeId = conversationScope(projects, conversation.projectId);
     const contribution = plugins
-      .uiList(project.id)
+      .uiList(scopeId)
       .find((item) => item.id === request.id);
     if (
       contribution?.slot === "pal.ui.workbench" &&
@@ -607,7 +614,7 @@ export function registerPluginUiIpc(
         conversation.delegationSource ||
         source?.owner !== contribution.owner ||
         source.workbenchId !== contribution.id ||
-        source.projectId !== project.id ||
+        source.projectId !== scopeId ||
         request.tool ||
         request.toolCallId ||
         request.approvalId
@@ -626,14 +633,14 @@ export function registerPluginUiIpc(
       request: request as import("@anypal/contracts").PluginUiRequest,
       context: {
         sessionId: conversation.id,
-        projectId: project.id,
+        projectId: scopeId,
         ...(!conversation.scheduledSource?.workspace?.released
           ? {
               workspacePath: (
                 await conversationWorkspace(
                   projects,
                   conversations,
-                  project.id,
+                  scopeId,
                   conversation.id,
                 )
               ).path,
@@ -666,9 +673,11 @@ export function registerPluginUiIpc(
     }
   >();
   const hostPanelTerminals = new HostPanelTerminals();
+  const frontendServices = new FrontendServiceBroker();
   const closeHostPanel = (token: string) => {
     const panel = hostPanels.get(token);
     if (!panel) return;
+    frontendServices.revoke(panel);
     hostPanels.delete(token);
     documents?.release(token);
     try {
@@ -852,7 +861,7 @@ export function registerPluginUiIpc(
           conversation.projectId !== projectId))
     )
       throw new Error("Conversation unavailable");
-    projects.get(projectId);
+    conversationScope(projects, projectId);
     const descriptor = plugins
       .uiList(projectId, request.sessionId)
       .find((item) => item.id === request.id);
@@ -1002,6 +1011,10 @@ export function registerPluginUiIpc(
           "pal.command.execute",
           "pal.command.isAvailable",
           "providers",
+          "services.call",
+          "services.open",
+          "services.next",
+          "services.close",
           "slots",
           "suspend",
           "resume",
@@ -1057,6 +1070,7 @@ export function registerPluginUiIpc(
       return;
     }
     if (operation === "resume") {
+      if (panel.active) return;
       panel.controller = new AbortController();
       panel.active = true;
       webPages?.().containers.suspend(token, true);
@@ -1072,6 +1086,42 @@ export function registerPluginUiIpc(
     if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
     if (panel.request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
+    if (operation.startsWith("services.")) {
+      const source = {
+        key: panel,
+        signal: AbortSignal.any([
+          panel.controller.signal,
+          plugins.resourceSignal(panel.owner),
+        ]),
+        scope: {
+          ...(panel.projectId ? { projectId: panel.projectId } : {}),
+          ...(panel.request.sessionId
+            ? { sessionId: panel.request.sessionId }
+            : {}),
+        },
+        handle: (alias: string) =>
+          plugins.cloneServiceHandle(
+            panel.owner,
+            alias,
+            panel.projectId || undefined,
+          ),
+      };
+      if (operation === "services.call")
+        return frontendServices.call(
+          source,
+          frontendServiceCallSchema.parse(input),
+        );
+      if (operation === "services.open")
+        return frontendServices.open(
+          source,
+          frontendServiceOpenSchema.parse(input),
+        );
+      const { id } = frontendServiceChannelSchema.parse(input);
+      if (operation === "services.next")
+        return frontendServices.next(source, id);
+      frontendServices.close(source, id);
+      return;
+    }
     const signal = AbortSignal.any([
       panel.controller.signal,
       AbortSignal.timeout(

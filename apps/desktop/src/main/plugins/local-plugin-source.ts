@@ -10,17 +10,25 @@ import { installationBoundary } from "./packages/installation-boundary";
 import { readRevisionFiles, revisionDigest } from "./plugin-revisions";
 import { developmentPackageDigest } from "./packages/development-package";
 
+export interface LocalPluginSourceOptions {
+  readonly revision?: string | undefined;
+  readonly development?: string | undefined;
+  /** Installed catalogs may defer resource/integrity checks until code or assets are requested. */
+  readonly discovery?: "metadata" | "verified";
+}
+
 /** Manifest discovery never evaluates plugin code. Local code loads only after explicit enable. */
 export async function localPluginSource(
   directory: string,
-  verification: {
-    revision?: string | undefined;
-    development?: string | undefined;
-  } = {},
+  verification: LocalPluginSourceOptions = {},
 ): Promise<PluginSource> {
   const root = await realpath(directory);
-  const installation = await installationBoundary(root);
+  let boundary:
+    | Promise<Awaited<ReturnType<typeof installationBoundary>>>
+    | undefined;
   const verify = async () => {
+    // Metadata discovery reads no receipt or dependency/revision inventory.
+    const installation = await (boundary ??= installationBoundary(root));
     if (installation) await installation.check();
     if (
       verification.development &&
@@ -33,18 +41,20 @@ export async function localPluginSource(
       throw new Error("Installed revision content changed");
     return files;
   };
-  await verify();
+  const metadataOnly = verification.discovery === "metadata";
+  if (!metadataOnly) await verify();
   const inspected = await profileStartup("plugin.declaration", () =>
-    inspectPluginPackage(root),
+    inspectPluginPackage(root, { validateResources: !metadataOnly }),
   );
   const { manifest } = inspected;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
     name,
     path,
   ) => {
-    if (!installation) await verify();
-    const result = await frontendAssets(root, manifest)(name, path);
-    return result;
+    // A managed installation discovered as metadata has not yet been verified.
+    // Recheck every demand so a prior asset read cannot hide subsequent tampering.
+    await validate();
+    return frontendAssets(root, manifest)(name, path);
   };
   const unchanged = async () => {
     if (
@@ -52,6 +62,10 @@ export async function localPluginSource(
       JSON.stringify(inspected)
     )
       throw new Error("Plugin declaration changed; import the package again");
+  };
+  const validate = async () => {
+    await unchanged();
+    await verify();
   };
   const issues = hostCompatibilityIssues(manifest);
   if (issues.length) throw new Error(issues.join("; "));
@@ -64,26 +78,36 @@ export async function localPluginSource(
       manifest,
       resourcePath: root,
       readFrontend,
+      verify: validate,
       load: async () => {
-        await unchanged();
-        await verify();
+        await validate();
         return lightweightModule(manifest);
       },
     };
-  const main = await realpath(join(root, manifest.main));
-  const inside = relative(root, main);
-  if (inside.startsWith("..") || isAbsolute(inside))
-    throw new Error("Plugin entry must stay inside its directory");
+  let main: string | undefined;
+  const entryPath = async () => {
+    const current = await realpath(join(root, manifest.main));
+    const inside = relative(root, current);
+    if (inside.startsWith("..") || isAbsolute(inside))
+      throw new Error("Plugin entry must stay inside its directory");
+    if (main && current !== main) throw new Error("Plugin entry path changed");
+    return (main ??= current);
+  };
+  if (!metadataOnly) await entryPath();
+  const prepare = async () => {
+    await validate();
+    return entryPath();
+  };
   return {
     manifest,
     resourcePath: root,
     readFrontend,
+    verify: async () => {
+      await prepare();
+    },
     async load() {
-      await unchanged();
-      if ((await realpath(join(root, manifest.main))) !== main)
-        throw new Error("Plugin entry path changed");
       const started = performance.now();
-      await profileStartup("plugin.load.verify", verify, {
+      const main = await profileStartup("plugin.load.verify", prepare, {
         pluginId: manifest.id,
       });
       const verified = performance.now();

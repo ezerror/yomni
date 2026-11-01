@@ -32,7 +32,7 @@ it("binds native preparation commands to the host frame, project and declared UI
         windowSignal: () => account.signal,
       },
     } as never,
-    { get: () => ({ id: "p" }), workspacePath: () => "workspace" } as never,
+    { get: () => ({ id: "p", path: "workspace" }) } as never,
     {} as never,
     {} as never,
     {} as never,

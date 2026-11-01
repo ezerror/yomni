@@ -45,7 +45,10 @@ import { AttachmentTextClient } from "./extensions/attachment-text-client";
 import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
 import { SkillInstaller } from "./extensions/skill-installer";
 import { loadBundledSkills } from "./plugins/bundled-skill-catalog";
-import { conversationWorkspace } from "./services/conversation-workspace";
+import {
+  conversationScope,
+  conversationWorkspace,
+} from "./services/conversation-workspace";
 import { HostError } from "./infrastructure/host-error";
 import { ExtensionTools } from "./extensions/extension-tools";
 import { ApprovalGrants } from "./tools/approval-grants";
@@ -79,8 +82,6 @@ import { appIcon } from "./window/app-icon";
 import { is } from "@electron-toolkit/utils";
 import { registerIpc, registerThemeIpc } from "./ipc/register-ipc";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
-import { JsonProjectRepository } from "./infrastructure/json-project-repository";
-import { NodeWorkspaceDirectory } from "./infrastructure/node-workspace-directory";
 import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-store";
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
@@ -90,9 +91,12 @@ import { WorkspaceBindingService } from "./services/workspace-binding-service";
 import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
 import { conversationRunsSource } from "./plugins/embedded/conversation-runs";
-import { projectsSource } from "./plugins/embedded/projects";
 import { workspaceShellSource } from "./plugins/embedded/workspace-modes";
-import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
+import {
+  appShellSource,
+  appShellClient,
+  APP_SHELL_OWNER,
+} from "./plugins/embedded/app-shell";
 import { toolPresentationSource } from "./plugins/embedded/tool-presentation";
 import { executorSource, EXECUTOR_OWNER } from "./plugins/embedded/executors";
 import { ExecutorCatalogService } from "./services/executor-catalog-service";
@@ -121,7 +125,10 @@ import { ApprovalModeStore } from "./tools/approval-mode";
 import { registerToolIpc } from "./ipc/register-tool-ipc";
 import { ToolSettingsService } from "./tools/tool-settings-service";
 import { HOST_TOOL_PERMISSIONS } from "./tools/host-tool-permissions";
-import { ProjectService } from "./projects/project-service";
+import { ProjectClient } from "./projects/project-client";
+import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { electronPlatformSource } from "./platform/electron-platform-source";
+import { executionResourcesSource, EXECUTION_RESOURCES_OWNER } from "./plugins/embedded/execution-resources";
 import { ProjectRemovalService } from "./services/project-removal-service";
 import { registerProjectIpc } from "./ipc/register-project-ipc";
 import { DesktopWindowService } from "./desktop-windows/desktop-window-service";
@@ -166,7 +173,9 @@ async function trustedShippedPlugins(root: string, configFile: string) {
   for (const entry of entries) {
     if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     const directory = join(root, entry.name);
-    const { manifest } = await inspectPluginPackage(directory);
+    const { manifest } = await inspectPluginPackage(directory, {
+      validateResources: false,
+    });
     if (selected.has(manifest.id)) paths[manifest.id] = directory;
   }
   return paths;
@@ -414,12 +423,10 @@ app.whenReady().then(async () => {
       }
     }),
   );
-  const projects = new ProjectService(
-    new JsonProjectRepository(join(paths.projects, "projects.json")),
-    paths.defaultWorkspace,
-    new NodeWorkspaceDirectory(),
-  );
-  notifications.projectLabel = (id) => projects.get(id).name;
+  const projects = new ProjectClient();
+  let projectStopping = false;
+  notifications.projectLabel = (id) =>
+    id === "independent" ? "" : projects.get(id).name;
   const eventStore = new JsonlSessionEventStore(paths.events);
   const historyIndex = new HistoryIndexClient(
     join(__dirname, "history-index.worker.cjs"),
@@ -449,6 +456,7 @@ app.whenReady().then(async () => {
   const workspaceBindings = new WorkspaceBindingService(
     projects,
     conversations,
+    { resolve: (id, scope) => workspaceResources().resolve(id, scope) },
   );
   conversations.setWorkspaceResourceResolver((projectId, resourceId, path) =>
     workspaceBindings.resolveBinding(projectId, resourceId, path),
@@ -558,12 +566,30 @@ app.whenReady().then(async () => {
       models,
       artifactDirectories,
       embeddedSources: [
+        executionResourcesSource,
+        electronPlatformSource({
+          shell,
+          secureStorage: {
+            available: () => safeStorage.isEncryptionAvailable(),
+            encrypt: (value) =>
+              safeStorage.encryptString(value).toString("base64"),
+            decrypt: (ciphertext) =>
+              safeStorage.decryptString(Buffer.from(ciphertext, "base64")),
+          },
+          openers: {
+            list: (projectId) => plugins.listOpeners(projectId),
+            open: (id, directory, projectId) =>
+              plugins.openProjectWith(id, directory, projectId),
+          },
+        }),
         conversationRunsSource({
           conversations,
           attachments,
           runs: () => runs,
           approvals: () => approvals,
-          project: (id) => projects.get(id),
+          project: (id) => {
+            if (id !== "independent") projects.get(id);
+          },
           models: async () =>
             (await models.list())
               .filter(
@@ -592,13 +618,6 @@ app.whenReady().then(async () => {
         conversationData.source,
         workspaceBindingsSource(workspaceBindings),
         toolPresentationSource,
-        projectsSource(projects, {
-          listOpeners: (id) => plugins.listOpeners(id),
-          openProjectWith: (opener, path, id) =>
-            plugins.openProjectWith(opener, path, id),
-          revealPath: (path) => shell.openPath(path),
-          remove: (id) => projectRemoval.remove(id),
-        }),
         workspaceShellSource,
         appShellSource((alias, value) => {
           for (const window of BrowserWindow.getAllWindows()) {
@@ -626,6 +645,7 @@ app.whenReady().then(async () => {
       ),
       skillDirectories: [join(homedir(), ".agents", "skills"), paths.skills],
       skillWorkspaces: async () => {
+        if (!projects.isConnected()) return [];
         const workspaces = await Promise.all(
           (await conversations.list("independent")).map((item) =>
             conversationWorkspace(
@@ -656,14 +676,16 @@ app.whenReady().then(async () => {
         );
       },
       configurationWorkspace: async (projectId, sessionId) =>
-        (
-          await conversationWorkspace(
-            projects,
-            conversations,
-            projectId,
-            sessionId,
-          )
-        ).path,
+        !projects.isConnected()
+          ? undefined
+          : (
+              await conversationWorkspace(
+                projects,
+                conversations,
+                projectId,
+                sessionId,
+              )
+            ).path,
       configurationScopeCommitted: async (projectId, sessionId) => {
         if (projectId === "independent" && sessionId)
           await conversations.update(
@@ -693,7 +715,7 @@ app.whenReady().then(async () => {
         : {}),
       workspaces: new ExecutionResources(
         () =>
-          [...projects.snapshot().items, projects.get("independent")].map(
+          (projects.isConnected() ? projects.snapshot().items : []).map(
             (item) => ({ id: item.id, path: item.path }),
           ),
         async (projectId, sessionId) =>
@@ -740,6 +762,56 @@ app.whenReady().then(async () => {
       ),
   });
   await plugins.initialize(() => market.applyPending());
+  let projectConnection = 0;
+  let projectConnecting: Promise<void> | undefined;
+  let projectReconnectRequested = false;
+  let projectUnavailableLogged = false;
+  const connectProjects = (): Promise<void> => {
+    if (projectStopping || projects.isConnected()) return Promise.resolve();
+    if (projectConnecting) {
+      projectReconnectRequested = true;
+      return projectConnecting;
+    }
+    const connection = ++projectConnection;
+    projectConnecting = (async () => {
+      try {
+        await projects.connect(
+          plugins.serviceHandle(APP_SHELL_OWNER, "projects"),
+          plugins.serviceHandle(APP_SHELL_OWNER, "projectOperations"),
+        );
+        projectUnavailableLogged = false;
+      } catch (error) {
+        if (connection !== projectConnection) return;
+        await projects.disconnect();
+        if (!projectUnavailableLogged)
+          console.warn("Project catalog unavailable", error);
+        projectUnavailableLogged = true;
+      } finally {
+        projectConnecting = undefined;
+        if (projectReconnectRequested) {
+          projectReconnectRequested = false;
+          if (!projectStopping && !projects.isConnected())
+            void connectProjects();
+        }
+      }
+    })();
+    return projectConnecting;
+  };
+  await connectProjects();
+  const workspaceResources = () =>
+    new WorkspaceResourceClient(
+      plugins.serviceHandle(EXECUTION_RESOURCES_OWNER, "resources"),
+      plugins.serviceHandle(EXECUTION_RESOURCES_OWNER, "leases"),
+    );
+  await plugins.refresh();
+  plugins.onUiChanged((event) => {
+    if (
+      !event.owner ||
+      event.owner === "pal.app-projects" ||
+      event.owner === APP_SHELL_OWNER
+    )
+      void connectProjects();
+  });
   startupMark("plugins-initialized");
   plugins.onUiChanged(() => {
     const obsolete = notifications
@@ -989,7 +1061,7 @@ app.whenReady().then(async () => {
     conversations,
     requestUi,
     (id) => {
-      projects.get(id);
+      conversationScope(projects, id);
     },
     attachments,
     new ComposerStartJournal(join(paths.state, "composer-start-journal.json")),
@@ -1002,7 +1074,7 @@ app.whenReady().then(async () => {
     notifications,
     async (window, notice) => {
       let target = notice.target!;
-      if (notice.projectId) projects.get(notice.projectId);
+      if (notice.projectId) conversationScope(projects, notice.projectId);
       if (target.type !== "settings") {
         const conversation = await conversations.get(
           target.sessionId as import("@anypal/contracts").SessionId,
@@ -1088,13 +1160,9 @@ app.whenReady().then(async () => {
       throw new Error(
         "Task workspace was released; this conversation cannot run again",
       );
-    return (
-      workspace.path ??
-      projects.ensureWorkspace(
-        projectId,
-        await conversations.workspaceSession(sessionId, projectId),
-      )
-    );
+    if (!workspace.path)
+      throw new Error("Select a workspace resource for this conversation");
+    return workspace.path;
   };
   conversations.onCreated((conversation) => {
     void runtimeWorkspace(conversation.projectId, conversation.id)
@@ -1133,6 +1201,7 @@ app.whenReady().then(async () => {
     event.preventDefault();
     if (closing) return;
     closing = true;
+    projectStopping = true;
     runs.cancelAll();
     desktopWindows?.dispose();
     surfaces.disposeAll();
@@ -1142,7 +1211,7 @@ app.whenReady().then(async () => {
       previewRunner.close(),
       runs.closeObservationReplay(),
       mcp.close(),
-      plugins.close(),
+      projects.close().then(() => plugins.close()),
       historyIndex.close(),
       attachmentText.close(),
     ]).finally(() => {
@@ -1213,6 +1282,21 @@ app.whenReady().then(async () => {
       runFinished: (event) => plugins.runFinished(event),
     },
   );
+  runs.setWorkspaceLease(async (input, signal) => {
+    const workspace = await conversationWorkspace(
+      projects,
+      conversations,
+      input.projectId,
+      input.sessionId,
+    );
+    if (!workspace.path)
+      throw new Error("Select an available workspace before running");
+    const resources = workspaceResources();
+    const resource = workspace.resourceId
+      ? await resources.resolve(workspace.resourceId, { signal })
+      : await resources.register({ path: workspace.path }, { signal });
+    return resources.acquire(resource.id, { signal });
+  });
   runs.setWorkspacePreparation({
     plan: (context) => plugins.workspacePreparationPlan(context),
     prepare: (id, context, report) =>
@@ -1237,7 +1321,8 @@ app.whenReady().then(async () => {
   );
   plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
     paths.taskWorktrees,
-    (projectId) => projects.workspacePath(projectId),
+    (projectId) =>
+      projectId === "independent" ? undefined : projects.get(projectId).path,
   );
   const scheduledWorkspaces = new ScheduledWorkspaceService(
     conversations,
@@ -1246,7 +1331,7 @@ app.whenReady().then(async () => {
   );
   plugins.scheduling = {
     options: async (projectId) => {
-      projects.get(projectId);
+      if (projectId !== "independent") projects.get(projectId);
       return {
         isolatedWorkspaces: await scheduledWorkspaces.available(projectId),
         projects: projects
@@ -1271,7 +1356,7 @@ app.whenReady().then(async () => {
       };
     },
     target: async (projectId, sessionId, selection, authorizationProjectId) => {
-      projects.get(projectId);
+      if (projectId !== "independent") projects.get(projectId);
       if (authorizationProjectId !== undefined)
         projects.get(authorizationProjectId);
       const parsed = (await import("./ipc/schemas")).startRunSchema.parse({
@@ -1375,7 +1460,10 @@ app.whenReady().then(async () => {
         : undefined;
       if (
         workspace &&
-        workspace.path === projects.workspacePath(target.projectId)
+        workspace.path ===
+          (target.projectId === "independent"
+            ? undefined
+            : projects.get(target.projectId).path)
       )
         throw new Error("Task worktree cannot be the shared project directory");
       const markSource = async (id: import("@anypal/contracts").SessionId) => {
@@ -1419,8 +1507,14 @@ app.whenReady().then(async () => {
         return validated;
       }
       const conversation = await conversations.create(target.projectId);
-      if (!workspace)
-        await projects.ensureWorkspace(target.projectId, conversation.id);
+      if (!workspace && target.projectId === "independent") {
+        const resource = await workspaceResources().allocate();
+        await conversations.setWorkspaceBinding(
+          conversation.id,
+          conversation.projectId,
+          { resourceId: resource.id, path: resource.path },
+        );
+      }
       await conversations.update(conversation.id, {
         title: title.trim().slice(0, 120) || "定时任务",
       });
@@ -1554,6 +1648,9 @@ app.whenReady().then(async () => {
       console.warn("[Observation replay initialization]", error);
     });
   const projectRemoval = new ProjectRemovalService(projects, plugins);
+  projects.onChanged(() => {
+    void projectRemoval.replayPending();
+  });
   await projectRemoval.replayPending();
   registerProjectIpc(appShellClient(plugins));
   const updates = new AppUpdateService({

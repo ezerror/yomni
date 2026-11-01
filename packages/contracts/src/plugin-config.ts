@@ -12,6 +12,8 @@ export interface PluginConfigField {
   options?: readonly string[];
 }
 export type PluginConfigValues = Record<string, string | boolean | number>;
+/** Selection and activation are independent: enabled providers may wait for demand. */
+export type PluginActivationMode = "startup" | "on-demand";
 export interface PluginConfigSnapshot {
   revision: number;
   values: PluginConfigValues;

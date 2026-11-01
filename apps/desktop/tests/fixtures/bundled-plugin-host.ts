@@ -3,13 +3,15 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { AgentPluginRuntime, type ToolRegistry } from "@anypal/agent-host";
 import type { Conversation, SessionId, ToolContext } from "@anypal/contracts";
-import { JsonProjectRepository } from "../../src/main/infrastructure/json-project-repository";
-import { NodeWorkspaceDirectory } from "../../src/main/infrastructure/node-workspace-directory";
-import { ProjectService } from "../../src/main/projects/project-service";
+import { ProjectClient } from "../../src/main/projects/project-client";
+import { projectOwnerSources } from "./project-owner";
+import {
+  WorkspaceResourceClient,
+  WORKSPACE_RESOURCES_CONTRACT,
+} from "@anypal/plugin-sdk/workspace-resources";
 import { ConversationService } from "../../src/main/services/conversation-service";
 import { WorkspaceBindingService } from "../../src/main/services/workspace-binding-service";
 import { ExecutorCatalogService } from "../../src/main/services/executor-catalog-service";
-import { projectsSource } from "../../src/main/plugins/embedded/projects";
 import { conversationProviderSource } from "../../src/main/plugins/embedded/conversations";
 import { workspaceBindingsSource } from "../../src/main/plugins/embedded/workspace-bindings";
 import { executorSource } from "../../src/main/plugins/embedded/executors";
@@ -20,12 +22,7 @@ import { conversationRunsSource } from "../../src/main/plugins/embedded/conversa
 
 /** Real domain providers around an isolated runtime; no model or OS UI is invoked. */
 export async function bundledPluginHost(root: string, tools: ToolRegistry) {
-  const projects = new ProjectService(
-    new JsonProjectRepository(join(root, "projects.json")),
-    join(root, "workspace"),
-    new NodeWorkspaceDirectory(),
-  );
-  await projects.initialize();
+  const projects = new ProjectClient();
   const stored = new Map<SessionId, Conversation>();
   const conversations = new ConversationService({
     list: async () => [...stored.values()],
@@ -34,7 +31,18 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
       stored.set(value.id, structuredClone(value));
     },
   });
-  const bindings = new WorkspaceBindingService(projects, conversations);
+  const bindings = new WorkspaceBindingService(projects, conversations, {
+    resolve: (resource, scope) =>
+      new WorkspaceResourceClient(
+        runtime.services.hostHandle(
+          {
+            provider: "pal.workspace-resources",
+            service: "pal.workspace-resources.resources",
+          },
+          WORKSPACE_RESOURCES_CONTRACT,
+        ),
+      ).resolve(resource, scope),
+  });
   conversations.setWorkspaceResourceResolver((...args) =>
     bindings.resolveBinding(...args),
   );
@@ -122,12 +130,41 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
       models: async () => [],
       receiptPath: join(root, "run-receipts.json"),
     }),
-    projectsSource(projects, {
-      listOpeners: () => [],
-      openProjectWith: unavailable,
-      revealPath: unavailable,
-      remove: (id) => projects.remove(id),
-    }),
+    ...(await projectOwnerSources()),
+    {
+      manifest: {
+        id: "example.project-projection",
+        name: "Project projection",
+        apiVersion: 1 as const,
+        version: "1.0.0",
+        main: "fixture.js",
+        permissions: ["pal.app-projects.read", "pal.app-projects.write"],
+        declarations: {},
+        consumes: {
+          catalog: {
+            contract: "pal.projects.catalog",
+            apiVersion: 1,
+            autoBind: true,
+          },
+          operations: {
+            contract: "pal.projects.operations",
+            apiVersion: 1,
+            autoBind: true,
+          },
+        },
+      },
+      load: async () => ({
+        activate: async (
+          context: import("@anypal/contracts").PluginContext,
+        ) => {
+          await projects.connect(
+            context.services!.catalog!,
+            context.services!.operations!,
+          );
+          context.lifetime.defer(() => projects.close());
+        },
+      }),
+    },
     conversationProviderSource({
       conversations,
       attachments: { clone: unavailable, remove: async () => {} },

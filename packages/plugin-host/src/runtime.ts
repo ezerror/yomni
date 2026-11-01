@@ -33,6 +33,8 @@ import {
 } from "./dependency-plan";
 
 export interface PluginSource {
+  /** Validate an installed revision without importing or activating it. */
+  verify?(): Promise<void>;
   readonly resourcePath?: string;
   readFrontend?(
     name: string,
@@ -543,6 +545,7 @@ export class PluginRuntime {
       ...source,
       manifest: structuredClone(source.manifest),
       load: () => original.load(),
+      ...(original.verify ? { verify: original.verify.bind(original) } : {}),
       ...(original.readFrontend
         ? { readFrontend: original.readFrontend.bind(original) }
         : {}),
@@ -702,6 +705,31 @@ export class PluginRuntime {
   }
   available(id: string): boolean {
     return this.isAvailable(id, new Set(), false);
+  }
+  /** Metadata admission only: listing a selected capability never executes plugin code. */
+  canDemand(id: string): boolean {
+    const plan = (this.plan ??= this.resolvePlan(this.wanted));
+    const visit = (owner: string, seen: Set<string>): boolean => {
+      const entry = this.entries.get(owner);
+      if (
+        !entry ||
+        !this.wanted.has(owner) ||
+        !this.enabled(owner) ||
+        entry.state === "error" ||
+        this.draining.has(entry) ||
+        plan.blocked.has(owner) ||
+        seen.has(owner) ||
+        this.extensions.some(
+          (extension) => extension.available?.(owner) === false,
+        )
+      )
+        return false;
+      seen.add(owner);
+      return plan.edges
+        .filter((edge) => edge.consumer === owner)
+        .every((edge) => visit(edge.provider, new Set(seen)));
+    };
+    return visit(id, new Set());
   }
   private consumerAvailable(id: string): boolean {
     return this.isAvailable(id, new Set(), true);
@@ -907,6 +935,8 @@ export class PluginRuntime {
       );
     if (this.closePromise) return this.closePromise;
     const pending = this.mutate(async () => {
+      this.wanted = new Set();
+      this.plan = this.resolvePlan(this.wanted);
       await this.stopAll([...this.entries.values()]);
       await this.tasks.drain();
     });
@@ -1054,7 +1084,7 @@ export class PluginRuntime {
         const target = this.entries.get(dep.id);
         if (dep.optional) {
           if (
-            this.startup === undefined &&
+            (this.startup === undefined || this.startup.has(dep.id)) &&
             wanted.has(dep.id) &&
             target?.source.manifest.version === dep.version
           ) {
@@ -1081,7 +1111,7 @@ export class PluginRuntime {
         entry.source.manifest.consumes ?? {},
       )) {
         const owner = entry.serviceBindings[name]?.provider;
-        if (requirement.optional && this.startup !== undefined) continue;
+        if (requirement.optional && this.startup !== undefined && (!owner || !this.startup.has(owner))) continue;
         if (
           requirement.contract &&
           !requirement.optional &&

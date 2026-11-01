@@ -4,7 +4,15 @@ import {
   join,
   isRemotePath,
 } from "@anypal/plugin-sdk/workspace-path";
-import type { WorkspaceDirectoryPort } from "../projects/project-service";
+
+/** Transitional filesystem mechanism used by the SSH adapter, without catalog ownership. */
+export interface WorkspaceDirectoryPort {
+  ensure(path: string): Promise<string>;
+  resolve(path: string): Promise<string>;
+  create(parent: string, name: string): Promise<string>;
+  basename(path: string): string;
+  samePath(left: string, right: string): boolean;
+}
 
 /** Host filesystem boundary for project-directory operations. */
 export class NodeWorkspaceDirectory implements WorkspaceDirectoryPort {

@@ -1,7 +1,10 @@
-import { readdir, readFile, lstat } from "node:fs/promises";
+import { readdir, open, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { PluginSource } from "@anypal/plugin-host";
-import { localPluginSource } from "./local-plugin-source";
+import {
+  localPluginSource,
+  type LocalPluginSourceOptions,
+} from "./local-plugin-source";
 
 export interface PluginDirectoryScan {
   sources: PluginSource[];
@@ -16,6 +19,7 @@ export interface PluginDirectoryScan {
  */
 export async function scanPluginDirectories(
   roots: readonly string[],
+  options: Pick<LocalPluginSourceOptions, "discovery"> = {},
 ): Promise<PluginDirectoryScan> {
   const sources: PluginSource[] = [];
   const errors: { id: string; message: string }[] = [];
@@ -40,7 +44,29 @@ export async function scanPluginDirectories(
         const info = await lstat(file);
         if (!info.isFile() || info.isSymbolicLink() || info.size > 256 * 1024)
           throw new Error("Invalid plugin package metadata");
-        const metadata = JSON.parse(await readFile(file, "utf8"));
+        const handle = await open(file, "r");
+        let metadata: { pal?: unknown };
+        try {
+          // Bound the PAL-claim prefilter even if a file grows after lstat.
+          // Formal package/declaration parsing remains in inspectPluginPackage.
+          const buffer = Buffer.alloc(256 * 1024 + 1);
+          let offset = 0;
+          while (offset < buffer.length) {
+            const read = await handle.read(
+              buffer,
+              offset,
+              buffer.length - offset,
+              offset,
+            );
+            if (!read.bytesRead) break;
+            offset += read.bytesRead;
+          }
+          if (offset > 256 * 1024)
+            throw new Error("Invalid plugin package metadata");
+          metadata = JSON.parse(buffer.subarray(0, offset).toString("utf8"));
+        } finally {
+          await handle.close();
+        }
         if (!metadata.pal) continue;
       } catch (cause) {
         if ((cause as NodeJS.ErrnoException).code !== "ENOENT")
@@ -48,7 +74,7 @@ export async function scanPluginDirectories(
         continue;
       }
       try {
-        const source = await localPluginSource(directory);
+        const source = await localPluginSource(directory, options);
         if (seen.has(source.manifest.id))
           throw new Error("Duplicate plugin id: " + source.manifest.id);
         seen.add(source.manifest.id);

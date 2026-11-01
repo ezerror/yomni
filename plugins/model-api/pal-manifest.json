@@ -1,0 +1,96 @@
+{
+  "title": "Model API",
+  "category": "system",
+  "permissions": [
+    "pal.model-api.use",
+    "pal.models.use",
+    "pal.models.providers.publish",
+    "pal.models.credentials.read",
+    "pal.network.fetch"
+  ],
+  "provides": {
+    "pal.model-api.inference": {
+      "contract": "pal.models.inference",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "registry": {
+      "contract": "pal.models.providers",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "selection": {
+      "contract": "pal.models.selection",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "credentials": {
+      "contract": "pal.models.credentials",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.model-api.use",
+          "title": "Use API models",
+          "description": "Generate model responses using explicitly bound API profiles",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.model-api.use",
+          "title": "Use API models",
+          "description": "Generate model responses using explicitly bound API profiles",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": { "zh": { "title": "模型" } }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用 API 模型",
+              "description": "使用明确绑定的 API 配置生成模型回复"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": { "kind": "permission", "id": "pal.model-api.use" }
+        },
+        {
+          "id": "pal.model-api.generate",
+          "title": "Generate model responses",
+          "description": "Stream or collect model responses with cancellation and token usage",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": { "zh": { "title": "模型" } }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成模型回复",
+              "description": "流式接收或汇总模型回复，支持取消及用量信息"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.inference",
+            "operation": "generate"
+          }
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "模型 API",
+      "description": "API 密钥模型推理与独立协议适配"
+    }
+  }
+}

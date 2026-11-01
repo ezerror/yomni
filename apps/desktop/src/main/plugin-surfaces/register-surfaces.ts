@@ -1,4 +1,9 @@
-import { slotRequestSchema } from "@anypal/plugin-host";
+import {
+  slotRequestSchema,
+  frontendServiceCallSchema,
+  frontendServiceOpenSchema,
+  frontendServiceChannelSchema,
+} from "@anypal/plugin-host";
 import {
   FRONTEND_COMMAND_DEFINITIONS,
   isFrontendCommand,
@@ -106,17 +111,30 @@ export function registerSurfaces(service: SurfaceService): void {
   handle("pal.service.call", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    const value = z
-      .object({
-        alias: z.string().min(1).max(120),
-        method: z.string().min(1).max(120),
-        input: z.unknown(),
-        epoch: z.number().int().nonnegative(),
-      })
-      .strict()
+    const value = frontendServiceCallSchema
+      .extend({ epoch: z.number().int().nonnegative() })
       .parse(raw);
     return service.serviceCall(event.sender, value, value.epoch);
   });
+  handle("pal.service.open", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const value = frontendServiceOpenSchema
+      .extend({ epoch: z.number().int().nonnegative() })
+      .parse(raw);
+    return service.serviceOpen(event.sender, value, value.epoch);
+  });
+  for (const operation of ["next", "close"] as const)
+    handle(`pal.service.${operation}`, (event, raw: unknown) => {
+      if (event.senderFrame !== event.sender.mainFrame)
+        throw new Error("Top frame required");
+      const value = frontendServiceChannelSchema
+        .extend({ epoch: z.number().int().nonnegative() })
+        .parse(raw);
+      return operation === "next"
+        ? service.serviceNext(event.sender, value.id, value.epoch)
+        : service.serviceClose(event.sender, value.id, value.epoch);
+    });
   handle("pal.command.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

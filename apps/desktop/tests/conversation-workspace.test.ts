@@ -17,22 +17,14 @@ function setup() {
       name: id,
       source: "builtin" as const,
       path: "project-path",
+      resourceId: "project-resource",
     })),
-    workspacePath: vi.fn((id: string, session?: string) =>
-      id === "independent"
-        ? session
-          ? `session/${session}`
-          : undefined
-        : "project-path",
-    ),
   };
   const conversations = {
-    get: vi.fn(
-      async (_id: string): Promise<MockConversation | null> => ({
-        id: "session",
-        projectId: "project",
-      }),
-    ),
+    get: vi.fn(async (_id: string): Promise<MockConversation | null> => ({
+      id: "session",
+      projectId: "project",
+    })),
     workspaceSession: vi.fn(async () => "parent"),
     resolveWorkspaceResource: vi.fn(
       async (_project: string, _resource: string, path: string) => path,
@@ -70,8 +62,8 @@ test("workspace projection distinguishes project, inherited independent and task
     projectId: "independent",
     sessionId: "session",
     source: "session",
-    path: "session/parent",
   });
+  expect(f.projects.get).not.toHaveBeenCalledWith("independent");
   f.conversations.get.mockResolvedValue({
     id: "session",
     projectId: "independent",

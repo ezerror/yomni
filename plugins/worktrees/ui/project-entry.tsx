@@ -9,6 +9,7 @@ interface State {
   settings: { enabled: boolean; ref: string };
   entries: {
     id: string;
+    resourceId: string;
     name: string;
     branch?: string;
     state: string;
@@ -120,7 +121,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
             .map((item, index) => ({
               label: item.branch ? `${item.name} · ${item.branch}` : item.name,
               icon: GitFork,
-              checked: item.id === data.current,
+              checked: item.resourceId === data.current,
               separatorBefore: index === 0,
               disabled: busy,
               onSelect: () => void select(item.id),

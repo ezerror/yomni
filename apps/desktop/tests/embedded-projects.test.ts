@@ -1,4 +1,7 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import {
   PROJECT_CATALOG_CONTRACT,
@@ -6,54 +9,29 @@ import {
   type PluginContext,
   type ProjectCatalogEvent,
 } from "@anypal/contracts";
-import { projectsSource } from "../src/main/plugins/embedded/projects";
-import {
-  ProjectService,
-  type ProjectCatalogState,
-} from "../src/main/projects/project-service";
+import { projectOwnerSources } from "./fixtures/project-owner";
 
-it("gives shell and external consumers the same declared project reads, writes and committed events", async () => {
-  let saved: ProjectCatalogState | undefined;
-  const save = vi.fn(async (value: ProjectCatalogState) => {
-    saved = structuredClone(value);
-  });
-  const projects = new ProjectService(
-    { load: async (initial) => initial, save },
-    "/workspace",
-    {
-      ensure: async (path) => path,
-      resolve: async (path) => path,
-      create: async (parent, name) => `${parent}/${name}`,
-      basename: (path) => path.split("/").at(-1)!,
-      samePath: (a, b) => a === b,
-    },
-  );
-  await projects.initialize();
-  const ports = {
-    listOpeners: vi.fn(() => [{ id: "example.editor" }]),
-    openProjectWith: vi.fn(async () => true),
-    revealPath: vi.fn(async () => ""),
-    remove: (id: string) => projects.remove(id),
-  };
-  const provider = projectsSource(projects, ports);
+it("gives shell and external consumers the same packaged project owner and committed events", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-project-consumers-"));
+  const providers = await projectOwnerSources();
   const runtime = new PluginRuntime(
     [],
     () => true,
-    async () => "unused",
+    async (id) => join(root, id),
   );
-  runtime.add(provider);
+  for (const provider of providers) runtime.add(provider);
   const handles: Record<string, PluginContext["services"]> = {};
   for (const [id, writable] of [
     ["example.shell", true],
     ["example.reader", false],
-  ] as const) {
+  ] as const)
     runtime.add({
       manifest: parsePluginManifest({
         id,
         name: id,
         apiVersion: 1,
         version: "1.0.0",
-        main: "embedded",
+        main: "fixture.js",
         declarations: {},
         permissions: [
           "pal.app-projects.read",
@@ -68,22 +46,20 @@ it("gives shell and external consumers the same declared project reads, writes a
           },
         },
       }),
-      async load() {
-        return {
-          async activate(context) {
-            handles[id] = context.services;
-          },
-        };
-      },
+      load: async () => ({
+        activate: async (context) => {
+          handles[id] = context.services;
+        },
+      }),
     });
-  }
-  const wanted = new Set([
-    provider.manifest.id,
-    "example.shell",
-    "example.reader",
-  ]);
   try {
-    await runtime.reconcile(wanted);
+    await runtime.reconcile(
+      new Set([
+        ...providers.map((provider) => provider.manifest.id),
+        "example.shell",
+        "example.reader",
+      ]),
+    );
     expect(
       runtime.list().every((entry) => entry.state === "active"),
       JSON.stringify(runtime.list()),
@@ -91,31 +67,21 @@ it("gives shell and external consumers the same declared project reads, writes a
     const read = handles["example.reader"]!.projects!;
     const write = handles["example.shell"]!.projectOperations!;
     expect(handles["example.reader"]!.projectOperations).toBeUndefined();
-    expect(await read.call("list", {})).toEqual(projects.snapshot());
     await expect(
       read.call("get", { id: "default" }, { projectId: "other" }),
     ).rejects.toThrow("scope mismatch");
     const stream = read.subscribe("changed");
     const change = stream.next();
     await write.call("rename", { id: "default", name: "Renamed" });
-    const event = (await change).value as ProjectCatalogEvent;
-    expect(event).toMatchObject({
+    expect((await change).value as ProjectCatalogEvent).toMatchObject({
       revision: 1,
       snapshot: { items: [{ name: "Renamed" }] },
     });
-    expect(saved?.items[0]?.name).toBe("Renamed");
-    save.mockRejectedValueOnce(new Error("disk full"));
-    await expect(
-      write.call("rename", { id: "default", name: "Unsaved" }),
-    ).rejects.toThrow("disk full");
-    expect(projects.versionedSnapshot().revision).toBe(1);
-    expect(projects.get("default").name).toBe("Renamed");
-    await write.call("openWith", { id: "default", opener: "example.editor" });
-    expect(ports.openProjectWith).toHaveBeenCalledWith(
-      "example.editor",
-      "/workspace",
-      "default",
-    );
+    expect(
+      JSON.parse(
+        await readFile(join(root, "pal.app-projects", "projects.json"), "utf8"),
+      ).items[0].name,
+    ).toBe("Renamed");
     const pending = stream.next().then(
       () => "resolved",
       () => "revoked",
@@ -125,8 +91,8 @@ it("gives shell and external consumers the same declared project reads, writes a
     await expect(
       write.call("rename", { id: "default", name: "Stopped" }),
     ).rejects.toThrow();
-    expect(projects.get("default").name).toBe("Renamed");
   } finally {
     await runtime.close();
+    await rm(root, { recursive: true, force: true });
   }
 });

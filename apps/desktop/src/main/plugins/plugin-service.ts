@@ -54,6 +54,7 @@ import {
 import {
   cancellable,
   requestedPlugins,
+  startupPlugins,
   resolveComposition,
   dumpComposition,
   type CompositionLayer,
@@ -218,14 +219,12 @@ export class PluginService {
   // Startup replays prepared packages before the first runtime activation.
   private activationReady = false;
   scheduling:
-    | import("../services/scheduled-run-host").ScheduledRunHostApi
-    | undefined;
+    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
   scheduledWorkspaceAllocator:
     | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
     | undefined;
   delegation:
-    | import("../services/delegation-service").DelegationService
-    | undefined;
+    import("../services/delegation-service").DelegationService | undefined;
   attachmentBytes:
     | ((
         id: string,
@@ -405,6 +404,18 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  /** Frontend transports carry data only; backend reference capabilities stay in their realm. */
+  cloneServiceHandle(owner: string, alias: string, projectId?: string) {
+    const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
+    if (!requirement || requirement.transport === "reference")
+      throw new Error("Frontend service must be a declared data service");
+    return this.runtime.serviceHandle(owner, alias, projectId);
+  }
+  async demand(owner: string): Promise<void> {
+    const active = this.runtime.available(owner);
+    await this.runtime.demand(owner);
+    if (!active) this.notify({ owner });
+  }
   /** Execution lifetime for a declared service caller, independent of an RPC lease. */
   resourceSignal(
     owner: string,
@@ -489,7 +500,7 @@ export class PluginService {
     if (
       !(settings
         ? source?.manifest.settings?.frontend === name
-        : this.runtime.available(owner)) ||
+        : this.runtime.available(owner) || this.runtime.canDemand(owner)) ||
       !definition ||
       !source?.readFrontend
     )
@@ -505,8 +516,7 @@ export class PluginService {
         input: unknown,
         signal: AbortSignal,
       ) => {
-        if (!this.runtime.available(owner))
-          throw new Error("Plugin route unavailable");
+        await this.demand(owner);
         const route = source.manifest.httpRoutes?.find(
           (item) =>
             item.frontend === name &&
@@ -521,7 +531,8 @@ export class PluginService {
             signal,
           });
       },
-      read: (path: string) => {
+      read: async (path: string) => {
+        if (!settings) await this.demand(owner);
         if (
           !(settings
             ? this.sources.get(owner)?.manifest.settings?.frontend === name
@@ -602,7 +613,9 @@ export class PluginService {
   }
   private settingsListInContext(projectId: string | null) {
     return [...this.sources.values()].flatMap((source) =>
-      source.manifest.settings && this.runtime.available(source.manifest.id)
+      source.manifest.settings &&
+      (this.runtime.available(source.manifest.id) ||
+        this.runtime.canDemand(source.manifest.id))
         ? [
             {
               ...source.manifest.settings,
@@ -614,13 +627,16 @@ export class PluginService {
         : [],
     );
   }
-  settingsCommand(
+  async settingsCommand(
     id: string,
     projectId: string | null,
     command: string,
     input: unknown,
     source: { signal: AbortSignal; locale: string },
   ) {
+    source.signal.throwIfAborted();
+    await this.demand(id);
+    source.signal.throwIfAborted();
     return this.runtime.settingsCommand(id, projectId, command, input, source);
   }
   settingsSnapshot(
@@ -1706,7 +1722,9 @@ export class PluginService {
       this.register(source, "bundled");
     }
     const scanned = await profileStartup("plugins.discovery", () =>
-      scanPluginDirectories(this.options.pluginDirectories ?? []),
+      scanPluginDirectories(this.options.pluginDirectories ?? [], {
+        discovery: "metadata",
+      }),
     );
     for (const error of scanned.errors)
       this.discoveryErrors.set(error.id, error.message);
@@ -1735,6 +1753,7 @@ export class PluginService {
             )
           : localPluginSource(record.directory, {
               revision: record.revision?.digest,
+              discovery: "metadata",
             }));
         if (source.manifest.id !== record.id)
           throw new Error("Plugin ID changed; re-import required");
@@ -2325,6 +2344,7 @@ export class PluginService {
     serviceAgentFactory(
       this.runtime.services,
       (projectId) => this.resolved(projectId)?.serviceBindings?.host?.agent,
+      (owner) => this.demand(owner),
     )({
       ...dependencies,
       transformPromptDocument: (blocks, request) =>
@@ -3204,6 +3224,7 @@ export class PluginService {
       const required =
         enabled === true ? this.requiredDependencies(source) : [];
       if (enabled === true) {
+        for (const target of [...required, source]) await target.verify?.();
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);
         await this.settleConfigCleanup(id);
@@ -3456,6 +3477,9 @@ export class PluginService {
       for (const dispose of this.hostCommandDisposers.splice(0)) dispose();
       this.fileCommands?.dispose();
       await this.runtime.close();
+      // Discovery declarations outlive activation, so release their registry
+      // reservations when this manager relinquishes the catalog.
+      for (const id of this.sources.keys()) await this.runtime.remove(id);
       await this.options.workspaces?.close();
     });
   }
@@ -3616,6 +3640,7 @@ export class PluginService {
     await this.runtime.reconcile(
       wanted,
       this.resolved()?.serviceBindings ?? {},
+      application ? startupPlugins(application) : new Set(),
     );
     await this.configurationReady?.();
     await this.cleanupProcessor?.();

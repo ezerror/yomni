@@ -13,6 +13,7 @@ import scrollbarCss from "@anypal/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
 import { createSlotsApi } from "@anypal/plugin-sdk/slots";
+import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -35,6 +36,7 @@ type PanelProps = {
   api: Pick<
     PluginFrontendApi,
     | "command"
+    | "services"
     | "providers"
     | "slots"
     | "toast"
@@ -241,6 +243,15 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            services: createFrontendServiceTransport((operation, input) => {
+              if (entry.closed || !entry.active)
+                return Promise.reject(new Error("Host panel inactive"));
+              return window.pal.plugins.hostPanelCall(
+                opened.token,
+                `services.${operation}`,
+                input,
+              );
+            }),
             ready: async () => {},
             action: async (id, value) => ({
               locale: request.locale,

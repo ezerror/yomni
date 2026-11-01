@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { PluginConfigField, PluginConfigValues } from "@anypal/contracts";
+import type {
+  PluginActivationMode,
+  PluginConfigField,
+  PluginConfigValues,
+} from "@anypal/contracts/plugin";
 import { validateConfig } from "./config";
 
 /**
@@ -25,6 +29,7 @@ export type ValueSource = Exclude<CompositionLevel, "project">;
 const entrySchema = z
   .object({
     enabled: z.boolean().nullable().optional(),
+    activation: z.enum(["startup", "on-demand"]).nullable().optional(),
     config: z
       .record(
         z.union([
@@ -150,6 +155,8 @@ export interface ResolvedPlugin {
   /** Desired enablement from the composition, before grant and validity. */
   readonly enabled: boolean;
   readonly enabledSource: ValueSource;
+  readonly activation: PluginActivationMode;
+  readonly activationSource: ValueSource;
   readonly config: ResolvedPluginConfig;
   /** Non-empty means this entry must not activate. */
   readonly issues: readonly string[];
@@ -200,6 +207,7 @@ export function resolveComposition(input: {
 }): ResolvedComposition {
   const warnings: ResolvedComposition["warnings"][number][] = [];
   const enabledStacks = new Map<string, Stack<boolean>[]>();
+  const activationStacks = new Map<string, Stack<PluginActivationMode>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
   const named = new Set<string>();
   const known = new Set(input.known);
@@ -252,6 +260,12 @@ export function resolveComposition(input: {
           });
         }
       }
+      if (entry?.activation !== undefined) {
+        const stack = activationStacks.get(id) ?? [];
+        activationStacks.set(id, stack);
+        if (entry.activation === null) revoke(stack, layer.level);
+        else stack.push({ level: layer.level, value: entry.activation });
+      }
       // Config the layer owns outright, then config another store owns for this
       // scope: the store is the editor, so its value wins.
       const contributions = {
@@ -276,6 +290,7 @@ export function resolveComposition(input: {
   for (const id of ids) {
     const enabledStack = enabledStacks.get(id) ?? [];
     const top = enabledStack[enabledStack.length - 1];
+    const activation = activationStacks.get(id)?.at(-1);
     const fields = input.fields?.[id] ?? {};
     const raw: Record<string, unknown> = {};
     const sources: Record<string, ValueSource> = {};
@@ -311,6 +326,8 @@ export function resolveComposition(input: {
     plugins[id] = {
       enabled: known.has(id) && (top?.value ?? false),
       enabledSource: top?.level ?? "default",
+      activation: activation?.value ?? "startup",
+      activationSource: activation?.level ?? "default",
       config: { values, inherited, overrides, sources },
       issues,
     };
@@ -346,6 +363,17 @@ export function requestedPlugins(
   );
 }
 
+/** Enabled startup roots; the runtime activates their required dependency closure. */
+export function startupPlugins(
+  resolved: ResolvedComposition,
+): ReadonlySet<string> {
+  return new Set(
+    [...requestedPlugins(resolved)].filter(
+      (id) => resolved.plugins[id]!.activation === "startup",
+    ),
+  );
+}
+
 /** Deterministic YAML-friendly view of a resolved composition, for `dump`. */
 export function dumpComposition(resolved: ResolvedComposition): unknown {
   return {
@@ -360,6 +388,8 @@ export function dumpComposition(resolved: ResolvedComposition): unknown {
         {
           enabled: plugin.enabled,
           enabledSource: plugin.enabledSource,
+          activation: plugin.activation,
+          activationSource: plugin.activationSource,
           config: plugin.config.values,
           configSources: plugin.config.sources,
           ...(plugin.issues.length ? { issues: [...plugin.issues] } : {}),

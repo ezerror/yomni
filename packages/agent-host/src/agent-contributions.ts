@@ -79,6 +79,10 @@ export class AgentContributions implements PluginRuntimeExtension {
     private readonly operationSignal: (
       context: Partial<ToolContext>,
     ) => AbortSignal = () => AbortSignal.any([]),
+    private readonly activation?: {
+      canDemand(id: string): boolean;
+      demand(id: string): Promise<void>;
+    },
   ) {
     this.runChanges = new RunChangesRegistry(
       isAvailable,
@@ -123,11 +127,74 @@ export class AgentContributions implements PluginRuntimeExtension {
       stopping: signal.aborted,
     }));
   }
+  private readonly toolDeclarationDisposers = new Map<string, (() => void)[]>();
   add(entry: PluginRuntimeEntry): void {
-    this.entries.set(entry.source.manifest.id, entry);
+    const { manifest } = entry.source;
+    const disposers: (() => void)[] = [];
+    this.entries.set(manifest.id, entry);
+    try {
+      if ((manifest.tools?.length ?? 0) > 100)
+        throw new Error("Too many plugin tools");
+      for (const definition of manifest.tools ?? []) {
+        if (
+          !definition.requiredPermissions.every((permission) =>
+            manifest.permissions.includes(permission),
+          )
+        )
+          throw new Error("Undeclared tool permission");
+        disposers.push(
+          this.tools.declare(manifest.id, definition, manifest.version, {
+            available: (context) => this.catalogAvailable(manifest.id, context),
+            activate: (context) => this.activateDeclaredTool(entry, context),
+          }),
+        );
+      }
+      this.toolDeclarationDisposers.set(manifest.id, disposers);
+    } catch (error) {
+      for (const dispose of disposers.reverse()) dispose();
+      this.entries.delete(manifest.id);
+      throw error;
+    }
   }
   remove(id: string): void {
+    for (const dispose of this.toolDeclarationDisposers.get(id) ?? [])
+      dispose();
+    this.toolDeclarationDisposers.delete(id);
     this.entries.delete(id);
+  }
+  private catalogAvailable(id: string, context?: ToolContext): boolean {
+    return (
+      this.entries.has(id) &&
+      !this.cleanupPending.has(id) &&
+      this.enabled(id, context?.projectId) &&
+      (this.activation
+        ? this.activation.canDemand(id)
+        : this.isAvailable(id, context?.projectId))
+    );
+  }
+  private async activateDeclaredTool(
+    entry: PluginRuntimeEntry,
+    context: ToolContext,
+  ): Promise<void> {
+    const id = entry.source.manifest.id;
+    context.signal.throwIfAborted();
+    if (
+      this.entries.get(id) !== entry ||
+      !this.catalogAvailable(id, context) ||
+      !this.activation
+    )
+      throw new Error("PLUGIN_DISABLED");
+    const generation =
+      entry.generation + (entry.activating || entry.state === "active" ? 0 : 1);
+    await this.activation.demand(id);
+    context.signal.throwIfAborted();
+    if (
+      this.entries.get(id) !== entry ||
+      entry.generation !== generation ||
+      !this.isAvailable(id, context.projectId) ||
+      entry.controller?.signal.aborted
+    )
+      throw new Error("TOOL_CHANGED: retry with current tools");
   }
   available(id: string): boolean {
     return !this.cleanupPending.has(id);

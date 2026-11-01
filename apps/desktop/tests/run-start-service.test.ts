@@ -85,6 +85,62 @@ function harness(
 }
 
 describe("RunStartService", () => {
+  it("rejects an unavailable workspace before persisting a run", async () => {
+    const { service, conversations, checkpoints } = harness();
+    service.setWorkspaceLease(async () => {
+      throw new Error("Resource removal in progress");
+    });
+    await expect(service.prepare(input)).rejects.toThrow("removal in progress");
+    expect(conversations.beginRun).not.toHaveBeenCalled();
+    expect(checkpoints.markStart).not.toHaveBeenCalled();
+  });
+
+  it("releases the workspace when revocation races with the durable start", async () => {
+    const { service, conversations, registry, live } = harness();
+    const controller = new AbortController();
+    const release = vi.fn();
+    service.setWorkspaceLease(async () => ({
+      resource: "resource",
+      path: "D:/workspace",
+      owner: "workflow",
+      generation: Symbol(),
+      signal: controller.signal,
+      assertActive: () => controller.signal.throwIfAborted(),
+      release,
+    }));
+    conversations.beginRun.mockImplementationOnce(
+      async (_session, _project, message, run) => {
+        controller.abort(new Error("Workspace provider stopped"));
+        return { messages: [message], run };
+      },
+    );
+    await expect(service.prepare(input)).rejects.toThrow("provider stopped");
+    expect(release).toHaveBeenCalledOnce();
+    expect(registry.hasActiveSession(sessionId)).toBe(false);
+    expect(live.begin).not.toHaveBeenCalled();
+  });
+
+  it("keeps the lease through execution and detaches its revocation when released", async () => {
+    const { service } = harness();
+    const controller = new AbortController();
+    const release = vi.fn();
+    service.setWorkspaceLease(async () => ({
+      resource: "resource",
+      path: "D:/workspace",
+      owner: "workflow",
+      generation: Symbol(),
+      signal: controller.signal,
+      assertActive: () => controller.signal.throwIfAborted(),
+      release,
+    }));
+    const prepared = await service.prepare(input);
+    expect(release).not.toHaveBeenCalled();
+    prepared.releaseWorkspace();
+    expect(release).toHaveBeenCalledOnce();
+    controller.abort(new Error("Later provider shutdown"));
+    expect(prepared.controller.signal.aborted).toBe(false);
+  });
+
   it("binds the selected executor after staging the first workspace setup message", async () => {
     const runId = "workspace-setup" as RunId;
     const message: ChatMessage = {

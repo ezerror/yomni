@@ -3,7 +3,6 @@
   "author": "PAL",
   "category": "development",
   "icon": "git-branch",
-
   "workspaceTargets": ["local"],
   "locales": {
     "zh-CN": {
@@ -18,12 +17,24 @@
     "pal.storage.read",
     "pal.storage.write",
     "pal.app-workspaces.read",
-    "pal.app-workspaces.write"
+    "pal.app-workspaces.write",
+    "pal.workspace-resources.manage"
   ],
   "consumes": {
     "workspaceBindings": {
       "contract": "pal.conversations.workspaces",
       "apiVersion": 1,
+      "autoBind": true
+    },
+    "workspaceResources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workspaceRemovals": {
+      "contract": "pal.workspaces.removals",
+      "apiVersion": 1,
+      "transport": "reference",
       "autoBind": true
     }
   },

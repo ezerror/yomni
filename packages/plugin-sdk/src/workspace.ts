@@ -5,6 +5,8 @@ export type {
 } from "@anypal/contracts/workspace";
 export type { ProjectOpenerContribution } from "@anypal/contracts/workspace";
 export { readTarget } from "./paths";
+export { WorkspaceResourceClient } from "./workspace-resources";
+export * from "@anypal/contracts/workspace-resources";
 export type {
   WorkspacePluginCapabilities,
   WorkspacePluginContext,

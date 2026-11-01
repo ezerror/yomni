@@ -60,6 +60,10 @@ export class AgentPluginRuntime extends PluginRuntime {
       }),
       (owner, projectId) => runtime.lifetime(owner).signal,
       (context) => runtime.executionSignal(context),
+      {
+        canDemand: (id) => runtime.canDemand(id),
+        demand: (id) => runtime.demand(id),
+      },
     );
     super(
       [

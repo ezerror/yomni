@@ -26,8 +26,6 @@ import {
 import { RunService } from "./fixtures/default-agent";
 import { AttachmentService } from "../src/main/extensions/attachment-service";
 import { openAiMessages } from "./fixtures/model-wire";
-import { ProjectService } from "../src/main/projects/project-service";
-import { NodeWorkspaceDirectory } from "../src/main/infrastructure/node-workspace-directory";
 import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
 import { readFile as readWorkspaceFile } from "../../../packages/plugin-sdk/src/workspace-fs";
 
@@ -157,6 +155,62 @@ const input = {
 };
 
 describe("RunService", () => {
+  it.each(["completed", "cancelled"] as const)(
+    "releases the workspace only after a %s execution settles",
+    async (outcome) => {
+      let running: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        running = resolve;
+      });
+      let finish: (() => void) | undefined;
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const { service, events } = harness(
+        {
+          async *stream(request) {
+            running!();
+            if (outcome === "cancelled") {
+              await new Promise<void>((resolve) => {
+                request.signal.addEventListener("abort", () => resolve(), {
+                  once: true,
+                });
+                if (request.signal.aborted) resolve();
+              });
+              request.signal.throwIfAborted();
+            } else {
+              await pending;
+              yield { type: "text-delta", text: "Done" };
+              yield { type: "completed" };
+            }
+          },
+        },
+        () => "D:/workspace",
+      );
+      const controller = new AbortController();
+      const release = vi.fn();
+      service.setWorkspaceLease(async () => ({
+        resource: "workspace",
+        path: "D:/workspace",
+        owner: "workflow",
+        generation: Symbol(),
+        signal: controller.signal,
+        assertActive: () => controller.signal.throwIfAborted(),
+        release,
+      }));
+      await service.start(input);
+      await started;
+      expect(release).not.toHaveBeenCalled();
+      if (outcome === "cancelled")
+        controller.abort(new Error("Resource provider stopped"));
+      else finish!();
+      await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+      expect(events.some((event) => event.type === `run.${outcome}`)).toBe(
+        true,
+      );
+    },
+  );
+
   it("returns a remote tool failure to the actual Agent loop and completes its reply", async () => {
     const remote = "ssh://offline/opt/component";
     const file = vi.fn(async () => {
@@ -249,22 +303,11 @@ describe("RunService", () => {
       },
     });
     try {
-      const projects = new ProjectService(
-        {
-          load: async (initial) => ({
-            ...initial,
-            items: initial.items.map((project) => ({
-              ...project,
-              source: "ssh" as const,
-              path: remote,
-            })),
-          }),
-          save: async () => {},
-        },
-        root,
-        new NodeWorkspaceDirectory(),
-      );
-      await projects.initialize();
+      // The run consumer receives a previously resolved workspace capability;
+      // project-owner restart/offline behavior is tested in that plugin's suite.
+      const projects = {
+        ensureWorkspace: async (_id: string, _session: string) => remote,
+      };
       const observed: (string | undefined)[] = [];
       const { service, events, messages } = harness(
         {

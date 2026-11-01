@@ -3,7 +3,7 @@ import {
   CONVERSATION_CATALOG_CONTRACT,
   CONVERSATION_OPERATIONS_CONTRACT,
   PROJECT_CATALOG_CONTRACT,
-  PROJECT_OPERATIONS_CONTRACT,
+  WORKSPACE_RESOURCES_CONTRACT,
   type ConversationWorkspace,
   type Project,
   type PluginContext,
@@ -15,6 +15,7 @@ import {
   type SessionId,
 } from "@anypal/contracts";
 import type { PluginSource } from "@anypal/plugin-host";
+import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
 import type { ConversationService } from "../../services/conversation-service";
 import type { AttachmentService } from "../../extensions/attachment-service";
 import type { HistoryIndexClient } from "../../infrastructure/history-index-client";
@@ -155,13 +156,16 @@ export function conversationOperationsSource(ports: {
   const buildServices = (activation: PluginContext) => {
     // Pin project service handles to this activation; old calls cannot use a reloaded provider.
     const projects = activation.services!.projects!;
-    const projectOperations = activation.services!.projectOperations!;
+    const workspaces = new WorkspaceResourceClient(
+      activation.services!.workspaceResources!,
+    );
     const scopedProject = async (
       value: string,
       context: ServiceCallContext,
     ) => {
       if (context.projectId && context.projectId !== value)
         throw new Error("Project scope mismatch");
+      if (value === "independent") return value;
       const found = (await projects.call(
         "get",
         { id: value },
@@ -241,11 +245,16 @@ export function conversationOperationsSource(ports: {
           .parse(raw);
         await scopedProject(value.projectId, context);
         const scope = { projectId: value.projectId, signal: context.signal };
-        const projectPath = (await projects.call(
-          "workspacePath",
-          { id: value.projectId },
-          scope,
-        )) as string | undefined;
+        const projectPath =
+          value.projectId === "independent"
+            ? undefined
+            : (
+                (await projects.call(
+                  "get",
+                  { id: value.projectId },
+                  scope,
+                )) as Project
+              ).path;
         if (!value.sessionId)
           return {
             projectId: value.projectId,
@@ -260,19 +269,21 @@ export function conversationOperationsSource(ports: {
           value.sessionId,
           value.projectId,
         );
-        const workspaceSession = await conversations.workspaceSession(
-          value.sessionId,
-          value.projectId,
-        );
+        let binding = found.workspaceBinding;
+        if (!task && !binding && found.delegationSource) {
+          const parent = await conversations.get(
+            found.delegationSource.parentSessionId,
+          );
+          if (!parent || parent.projectId !== value.projectId)
+            throw new Error("Parent workspace is unavailable");
+          binding = parent.workspaceBinding;
+        }
         const path = task?.released
           ? undefined
           : (task?.path ??
-            found.workspaceBinding?.path ??
-            ((await projects.call(
-              "workspacePath",
-              { id: value.projectId, sessionId: workspaceSession },
-              scope,
-            )) as string | undefined));
+            (binding
+              ? (await workspaces.resolve(binding.resourceId, scope)).path
+              : projectPath));
         await session(
           { id: value.sessionId, projectId: value.projectId },
           context,
@@ -282,14 +293,12 @@ export function conversationOperationsSource(ports: {
           sessionId: value.sessionId,
           source: task
             ? "task"
-            : found.workspaceBinding
+            : binding
               ? "resource"
               : projectPath
                 ? "project"
                 : "session",
-          ...(found.workspaceBinding && !task
-            ? { resourceId: found.workspaceBinding.resourceId }
-            : {}),
+          ...(binding && !task ? { resourceId: binding.resourceId } : {}),
           ...(path ? { path } : {}),
         };
       }),
@@ -314,11 +323,17 @@ export function conversationOperationsSource(ports: {
           value.projectId,
           value.hidden ? { hidden: true } : undefined,
         );
-        await projectOperations.call(
-          "ensureWorkspace",
-          { id: created.projectId, sessionId: created.id },
-          { projectId: created.projectId, signal: context.signal },
-        );
+        if (value.projectId === "independent") {
+          const resource = await workspaces.allocate(
+            {},
+            { signal: context.signal },
+          );
+          return conversations.setWorkspaceBinding(
+            created.id,
+            created.projectId,
+            { resourceId: resource.id, path: resource.path },
+          );
+        }
         return created;
       }),
       update: write(async (raw, context) => {
@@ -517,12 +532,12 @@ export function conversationOperationsSource(ports: {
         CONVERSATION_READ,
         CONVERSATION_WRITE,
         "pal.app-projects.read",
-        "pal.app-projects.write",
+        "pal.workspace-resources.manage",
       ],
       contributions: ["permissions"],
       consumes: {
         projects: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
-        projectOperations: { ...PROJECT_OPERATIONS_CONTRACT, autoBind: true },
+        workspaceResources: { ...WORKSPACE_RESOURCES_CONTRACT, autoBind: true },
       },
       declarations: {
         provides: { permissions, access },
@@ -531,10 +546,6 @@ export function conversationOperationsSource(ports: {
             {
               id: "pal.app-projects.catalog.get",
               reason: "Check the project that owns a conversation",
-            },
-            {
-              id: "pal.app-projects.catalog.workspace-path",
-              reason: "Resolve a conversation's working directory",
             },
             {
               id: "pal.app-projects.catalog.snapshot",
@@ -546,8 +557,9 @@ export function conversationOperationsSource(ports: {
               reason: "Discard drafts after their project is removed",
             },
             {
-              id: "pal.app-projects.operations.ensure-workspace",
-              reason: "Prepare a working directory for a new conversation",
+              id: "pal.workspace-resources.resources.allocate",
+              reason:
+                "Allocate a directory resource for an independent conversation",
             },
           ],
         },

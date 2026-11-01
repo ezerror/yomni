@@ -33,6 +33,7 @@ export type {
   PluginConfigField,
   PluginConfigSnapshot,
   PluginConfigValues,
+  PluginActivationMode,
 } from "./plugin-config";
 export type { MetadataLocales } from "./localization";
 export type {

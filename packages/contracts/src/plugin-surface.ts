@@ -125,13 +125,7 @@ export interface PluginSurfaceTheme {
 import type { PublicCapabilitiesApi } from "./public-interactions";
 export interface PluginFrontendApi extends PublicCapabilitiesApi {
   /** Call a service alias declared in this plugin's manifest through the current surface scope. */
-  services: {
-    call<T = unknown>(
-      alias: string,
-      method: string,
-      input: unknown,
-    ): Promise<T>;
-  };
+  services: import("./frontend-services").FrontendServiceTransport;
   providers: import("./plugin-providers").PluginProvidersApi;
   slots: import("./plugin-slots").PluginSlotsApi;
   command: {

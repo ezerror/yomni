@@ -34,6 +34,7 @@ export * from "./session";
 export * from "./attachment-content";
 export * from "./run-changes";
 export * from "./projects";
+export * from "./workspace-resources";
 export * from "./workspace-bindings";
 export * from "./workspace-mode";
 
@@ -99,3 +100,5 @@ export type {
 } from "./sandbox-documents";
 
 export * from "./storage";
+export * from "./model-inference";
+export * from "./frontend-services";

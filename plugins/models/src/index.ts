@@ -1,0 +1,234 @@
+import { join } from "node:path";
+import { z } from "zod";
+import type {
+  PluginModule,
+  PluginPermissionDefinition,
+  PluginServiceMethod,
+  ServiceHandle,
+} from "@anypal/contracts/plugin";
+import {
+  MODEL_PROFILES_CONTRACT,
+  MODEL_OPERATIONS_CONTRACT,
+  MODEL_CATALOG_CONTRACT,
+  MODEL_SELECTION_CONTRACT,
+  MODEL_PROVIDERS_CONTRACT,
+  MODEL_CREDENTIALS_CONTRACT,
+  type ModelProviderPublication,
+  type ModelSelection,
+  type SaveModelProfileInput,
+} from "@anypal/contracts/model-profiles";
+import manifest from "../pal-manifest.json";
+import { ModelProfileRepository, type SecretCodec } from "./profile-repository";
+import { ModelCatalog } from "./catalog";
+import { ModelsOwner } from "./owner";
+import * as schema from "./schemas";
+
+const READ = "pal.models.read";
+const WRITE = "pal.models.write";
+const USE = "pal.models.use";
+const PUBLISH = "pal.models.providers.publish";
+const CREDENTIALS = "pal.models.credentials.read";
+function secrets(service: () => ServiceHandle | undefined): SecretCodec {
+  const call = async (method: string, input: unknown): Promise<unknown> => {
+    const handle = service();
+    if (!handle)
+      throw new Error(
+        "OS secure storage is unavailable; enable a secure-storage provider",
+      );
+    return handle.call(method, input);
+  };
+  return {
+    async encrypt(value) {
+      const status = z
+        .object({ available: z.boolean() })
+        .strict()
+        .parse(await call("status", {}));
+      if (!status.available)
+        throw new Error(
+          "OS secure storage is unavailable; configure the system credential store",
+        );
+      return z
+        .object({ ciphertext: z.string().min(1) })
+        .strict()
+        .parse(await call("encrypt", { value })).ciphertext;
+    },
+    async decrypt(ciphertext) {
+      return z
+        .object({ value: z.string() })
+        .strict()
+        .parse(await call("decrypt", { ciphertext })).value;
+    },
+  };
+}
+
+/** This activation constructs, persists and closes its own model data. */
+export const activate: PluginModule["activate"] = async (host) => {
+  const owner = new ModelsOwner(
+    new ModelProfileRepository(
+      join(host.storagePath, "profiles.json"),
+      secrets(() => host.services?.secureStorage),
+    ),
+    new ModelCatalog(join(host.storagePath, "catalog.json"), host.signal),
+    join(host.storagePath, "selection.json"),
+  );
+  const calls = new Set<Promise<unknown>>();
+  let closed = false;
+  const flush = async () => {
+    await Promise.allSettled([...calls]);
+    await owner.flush();
+  };
+  host.lifetime.finalize(flush);
+  host.lifetime.defer(async () => {
+    closed = true;
+    await flush();
+    await owner.close();
+  });
+  const method = (
+    permission: string,
+    call: PluginServiceMethod["call"],
+  ): PluginServiceMethod => ({
+    requiredPermissions: [permission],
+    async call(input, context) {
+      context.signal.throwIfAborted();
+      if (closed) throw new Error("Model owner is closed");
+      const pending = Promise.resolve().then(() => call(input, context));
+      calls.add(pending);
+      try {
+        return await pending;
+      } finally {
+        calls.delete(pending);
+      }
+    },
+  });
+  const changed = {
+    requiredPermissions: [READ],
+    subscribe: (emit: (value: unknown) => void) => owner.onChanged(emit),
+  };
+  // Read the owner store now, so corrupt profile data fails activation visibly.
+  await owner.profiles.list();
+  host.signal.throwIfAborted();
+  return {
+    permissions: manifest.declarations.provides
+      .permissions as PluginPermissionDefinition[],
+    services: {
+      "pal.models.profiles": {
+        ...MODEL_PROFILES_CONTRACT,
+        methods: {
+          list: method(READ, async (input) => {
+            schema.empty.parse(input);
+            return owner.list();
+          }),
+          getDefault: method(READ, async (input) => {
+            schema.empty.parse(input);
+            return owner.getDefault();
+          }),
+        },
+        events: { changed },
+      },
+      "pal.models.operations": {
+        ...MODEL_OPERATIONS_CONTRACT,
+        methods: {
+          save: method(WRITE, async (input) =>
+            owner.save(
+              schema.saveProfile.parse(input) as SaveModelProfileInput,
+            ),
+          ),
+          setEnabled: method(WRITE, async (input) => {
+            const value = z
+              .object({ id: schema.id, enabled: z.boolean() })
+              .strict()
+              .parse(input);
+            const result = await owner.profiles.setEnabled(
+              value.id,
+              value.enabled,
+            );
+            owner.changed();
+            return result;
+          }),
+          delete: method(WRITE, async (input) => {
+            await owner.profiles.delete(schema.target.parse(input).id);
+            owner.changed();
+          }),
+          duplicate: method(WRITE, async (input) => {
+            const value = z
+              .object({
+                id: schema.id,
+                name: z.string().trim().min(1).max(200),
+              })
+              .strict()
+              .parse(input);
+            const result = await owner.profiles.duplicate(value.id, value.name);
+            owner.changed();
+            return result;
+          }),
+          refreshCatalog: {
+            ...method(WRITE, async (input) => {
+              schema.empty.parse(input);
+              const result = await owner.catalog.refresh();
+              owner.changed();
+              return result;
+            }),
+            timeoutMs: 25_000,
+          },
+          setDefault: method(WRITE, async (input) => {
+            const value = z
+              .object({ selection: schema.selection.nullable() })
+              .strict()
+              .parse(input);
+            await owner.setDefault(value.selection as ModelSelection | null);
+          }),
+        },
+      },
+      "pal.models.catalog": {
+        ...MODEL_CATALOG_CONTRACT,
+        methods: {
+          list: method(READ, async (input) => {
+            schema.empty.parse(input);
+            return owner.catalog.list();
+          }),
+        },
+        events: { changed },
+      },
+      "pal.models.selection": {
+        ...MODEL_SELECTION_CONTRACT,
+        methods: {
+          resolve: method(USE, async (input) =>
+            owner.resolve(schema.selection.parse(input) as ModelSelection),
+          ),
+        },
+      },
+      "pal.models.providers": {
+        ...MODEL_PROVIDERS_CONTRACT,
+        methods: {
+          publish: method(PUBLISH, async (input, context) =>
+            owner.providers.publish(
+              schema.publication.parse(input) as ModelProviderPublication,
+              context,
+              new Set(
+                (await owner.profiles.list()).map((profile) => profile.id),
+              ),
+            ),
+          ),
+          unpublish: method(PUBLISH, async (input, context) =>
+            owner.providers.remove(
+              schema.target.parse(input).id,
+              context.caller,
+            ),
+          ),
+        },
+      },
+      "pal.models.credentials": {
+        ...MODEL_CREDENTIALS_CONTRACT,
+        methods: {
+          resolve: method(CREDENTIALS, async (input) => {
+            const { apiKey, ...profile } = await owner.profiles.resolve(
+              schema.target.parse(input).id,
+            );
+            if (!profile.enabled) throw new Error("Model profile is disabled");
+            return { profile, apiKey };
+          }),
+        },
+      },
+    },
+  };
+};

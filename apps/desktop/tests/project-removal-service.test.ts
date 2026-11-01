@@ -1,34 +1,43 @@
-import { expect, it, vi } from "vitest";
-import type { ProjectSnapshot } from "@anypal/contracts";
-import { ProjectService } from "../src/main/projects/project-service";
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { isolatedProjectOwner } from "./fixtures/project-owner";
+import {
+  PROJECT_CATALOG_CONTRACT,
+  PROJECT_OPERATIONS_CONTRACT,
+} from "@anypal/contracts";
 import { ProjectRemovalService } from "../src/main/services/project-removal-service";
 
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of cleanup.splice(0)) await close();
+});
 async function fixture() {
-  let saved: ProjectSnapshot | undefined;
+  const root = await mkdtemp(join(tmpdir(), "pal-project-removal-"));
   let failSave = false;
-  const projects = new ProjectService(
-    {
-      load: async (initial) => saved ?? initial,
-      save: async (snapshot) => {
-        if (failSave) throw new Error("catalog unavailable");
-        saved = structuredClone(snapshot);
-      },
+  const owner = await isolatedProjectOwner(root, (handle) => ({
+    ...handle,
+    call: async (...args) => {
+      if (failSave) throw new Error("catalog unavailable");
+      return handle.call(...args);
     },
-    "D:/default",
-    {
-      ensure: async (path) => path,
-      resolve: async (path) => path,
-      create: async (parent, name) => `${parent}/${name}`,
-      basename: (path) => path.split("/").at(-1) ?? path,
-      samePath: (left, right) => left === right,
-    },
-  );
-  await projects.initialize();
-  await projects.importDirectory("D:/work");
+  }));
+  const { projects } = owner;
+  cleanup.push(async () => {
+    await projects.close();
+    await owner.runtime.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const imported = join(root, "work");
+  await mkdir(imported);
+  await projects.importDirectory(imported);
   const id = projects.snapshot().activeId;
   const plugins = { forgetProject: vi.fn(async (_projectId: string) => {}) };
   return {
     projects,
+    runtime: owner.runtime,
+    file: join(owner.storage, "projects.json"),
     id,
     plugins,
     removal: new ProjectRemovalService(projects, plugins),
@@ -37,6 +46,60 @@ async function fixture() {
     },
   };
 }
+
+it("acknowledges durable cleanup when a UI-equivalent service call bypasses the host client writer", async () => {
+  const { projects, runtime, file, id, plugins, removal } = await fixture();
+  const observed: string[][] = [];
+  const failures: unknown[] = [];
+  const unsubscribe = projects.onChanged(() => {
+    observed.push([...projects.pendingPluginCleanupIds()]);
+    void removal.replayPending().catch((cause) => failures.push(cause));
+  });
+  try {
+    const operations = runtime.services.hostHandle(
+      { provider: "pal.app-projects", service: "pal.app-projects.operations" },
+      PROJECT_OPERATIONS_CONTRACT,
+    );
+    await operations.call("remove", { id });
+    await vi.waitFor(() => expect(observed).toContainEqual([id]));
+    await vi.waitFor(() =>
+      expect(plugins.forgetProject).toHaveBeenCalledWith(id),
+    );
+    await vi.waitFor(async () =>
+      expect(
+        JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds,
+      ).toEqual([]),
+    );
+    expect(projects.pendingPluginCleanupIds()).toEqual([]);
+    expect(failures).toEqual([]);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it("reconnects the read projection with durable cleanup intact and acknowledges it through the new connection", async () => {
+  const { projects, runtime, file, id, plugins, removal } = await fixture();
+  const catalog = runtime.services.hostHandle(
+    { provider: "pal.app-projects", service: "pal.app-projects.catalog" },
+    PROJECT_CATALOG_CONTRACT,
+  );
+  const operations = runtime.services.hostHandle(
+    { provider: "pal.app-projects", service: "pal.app-projects.operations" },
+    PROJECT_OPERATIONS_CONTRACT,
+  );
+  await operations.call("remove", { id });
+  await projects.disconnect();
+  expect(projects.isConnected()).toBe(false);
+  await projects.connect(catalog, operations);
+  expect(projects.isConnected()).toBe(true);
+  expect(projects.pendingPluginCleanupIds()).toEqual([id]);
+  await removal.replayPending();
+  expect(plugins.forgetProject).toHaveBeenCalledWith(id);
+  expect(
+    JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds,
+  ).toEqual([]);
+  expect(projects.pendingPluginCleanupIds()).toEqual([]);
+});
 
 it("does not run lifecycle cleanup if project removal cannot be persisted", async () => {
   const { projects, id, plugins, removal, failCatalogSave } = await fixture();

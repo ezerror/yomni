@@ -73,6 +73,11 @@
       "import": "./dist/desktop.js",
       "require": "./dist/desktop.cjs"
     },
+    "./workspace-resources": {
+      "types": "./dist/types/workspace-resources.d.ts",
+      "import": "./dist/workspace-resources.js",
+      "require": "./dist/workspace-resources.cjs"
+    },
     "./workspace": {
       "types": "./dist/types/workspace.d.ts",
       "import": "./dist/workspace.js",
@@ -88,6 +93,16 @@
       "import": "./dist/conversation.js",
       "require": "./dist/conversation.cjs"
     },
+    "./conversation-records": {
+      "types": "./dist/types/conversation-records.d.ts",
+      "import": "./dist/conversation-records.js",
+      "require": "./dist/conversation-records.cjs"
+    },
+    "./run-state": {
+      "types": "./dist/types/run-state.d.ts",
+      "import": "./dist/run-state.js",
+      "require": "./dist/run-state.cjs"
+    },
     "./management": {
       "types": "./dist/types/management.d.ts",
       "import": "./dist/management.js",
@@ -102,6 +117,11 @@
       "types": "./dist/types/connectors.d.ts",
       "import": "./dist/connectors.js",
       "require": "./dist/connectors.cjs"
+    },
+    "./frontend-services": {
+      "types": "./dist/types/frontend-services.d.ts",
+      "import": "./dist/frontend-services.js",
+      "require": "./dist/frontend-services.cjs"
     }
   },
   "dependencies": {
