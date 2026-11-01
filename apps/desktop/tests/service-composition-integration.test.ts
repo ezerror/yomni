@@ -94,7 +94,7 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
     ).toBe(true);
     expect(registry.entries()).toHaveLength(0);
     for (const id of ["example.upper", "example.bracket", "example.consumer"])
-      await host.setEnabled(id, null, true);
+      await host.setEnabled(id, true);
     expect(
       host.list("").plugins.every((plugin) => plugin.state === "active"),
     ).toBe(true);
@@ -119,7 +119,7 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
         .find((tool) => tool.contribution.definition.id === "binding_echo")!
         .contribution.execute("hello", context),
     ).toBe("[hello]");
-    await host.setEnabled("example.bracket", null, false);
+    await host.setEnabled("example.bracket", false);
     expect(
       registry
         .entries()

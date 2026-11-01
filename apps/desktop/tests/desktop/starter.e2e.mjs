@@ -45,12 +45,10 @@ try {
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "example.verified",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "example.verified",
-      null,
       true,
       ticket.value.token,
     );

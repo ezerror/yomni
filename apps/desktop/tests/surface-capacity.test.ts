@@ -40,6 +40,7 @@ function fixture() {
         setVisible: vi.fn(),
         webContents: {
           isDestroyed: () => false,
+          close: vi.fn(),
           send: vi.fn(),
           executeJavaScript: vi.fn().mockResolvedValue(undefined),
         },
@@ -215,7 +216,7 @@ it("counts in-flight inline mounts and releases reservations after failure", asy
   ).resolves.toBe("recovered");
 });
 
-it("caches settings surfaces by plugin identity without a count limit", async () => {
+it("reuses a live settings surface and creates a fresh view after closing it", async () => {
   const { parent, service } = fixture();
   const first = await service.mount(parent, {
     kind: "settings",
@@ -223,16 +224,26 @@ it("caches settings surfaces by plugin identity without a count limit", async ()
     projectId: "p",
     locale: "en",
   });
+  expect(
+    await service.mount(parent, {
+      kind: "settings",
+      id: "settings",
+      projectId: "p",
+      locale: "en",
+    }),
+  ).toBe(first);
+  const closed = service.entries.get(first).view.webContents;
   service.close(parent, first);
+  expect(closed.close).toHaveBeenCalledOnce();
   const reopened = await service.mount(parent, {
     kind: "settings",
     id: "settings",
     projectId: "p",
     locale: "zh-CN",
   });
-  expect(reopened).toBe(first);
-  expect(service.create).toHaveBeenCalledTimes(1);
-  expect(service.entries.get(first).request.locale).toBe("zh-CN");
+  expect(reopened).not.toBe(first);
+  expect(service.create).toHaveBeenCalledTimes(2);
+  expect(service.entries.get(reopened).request.locale).toBe("zh-CN");
   for (let i = 0; i < 12; i++)
     await expect(
       service.mount(parent, {

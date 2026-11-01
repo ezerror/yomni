@@ -12,12 +12,10 @@ export async function enableDefaultAgent(application, page) {
     await page.evaluate(async () => {
       const ticket = await window.pal.plugins.prepareEnable(
         "pal.default-agent",
-        null,
         true,
       );
       await window.pal.plugins.setEnabled(
         "pal.default-agent",
-        null,
         true,
         ticket.value.token,
       );

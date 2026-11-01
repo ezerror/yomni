@@ -1,9 +1,9 @@
 import { createPortal } from "react-dom";
 import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useState } from "react";
-import { ChevronDown, Globe2, Search } from "@anypal/ui/icons";
+import { ChevronDown, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select } from "@anypal/ui/primitives";
+import { Button, Input } from "@anypal/ui/primitives";
 import { CollectionToolbar } from "@anypal/ui/collection";
 import { Menu } from "@anypal/ui/menu";
 import { ManagementHeader } from "@anypal/ui/management-workspace";
@@ -123,18 +123,11 @@ function InstalledPluginsPage({
   onInstallPromptDone(): void;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
-  const [scope, setScope] = useState<"global" | "project">(
-    projectId === "independent" && !sessionId ? "global" : "project",
-  );
   const { snapshot, busy, errorCause, clearError, perform } = usePluginSettings(
     projectId,
     sessionId,
-    scope,
   );
-  const configurationScope = {
-    projectId: scope === "global" ? null : projectId,
-    ...(sessionId ? { sessionId } : {}),
-  };
+  const configurationScope = { projectId: null };
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [uninstallId, setUninstallId] = useState<string>();
@@ -144,69 +137,29 @@ function InstalledPluginsPage({
   const [reimportId, setReimportId] = useState<string>();
   const [reimportError, setReimportError] = useState("");
   const [importedIds, setImportedIds] = useState<string[]>([]);
-  const [globalChange, setGlobalChange] = useState<{
-    id: string;
-    enabled: boolean;
-  } | null>(null);
   const [trust, setTrust] = useState<{
     token: string;
     manifest: PluginManifest;
-    projectId: string | null;
-    enabled: boolean | null;
+    enabled: boolean;
   } | null>(null);
-  const change = (
-    item: (typeof snapshot.plugins)[number],
-    target: string | null,
-    next: boolean | null,
-  ) =>
+  const change = (item: (typeof snapshot.plugins)[number], next: boolean) =>
     void perform(async () => {
-      if (
-        (next ?? item.globalEnabled) &&
-        item.manifest.kind !== "skill" &&
-        !item.granted
-      ) {
+      if (next && item.manifest.kind !== "skill" && !item.granted) {
         const confirmation = await pluginApi.prepareEnable(
           item.manifest.id,
-          target,
           next,
-          sessionId,
         );
-        setTrust({ ...confirmation, projectId: target, enabled: next });
-      } else
-        await pluginApi.setEnabled(
-          item.manifest.id,
-          target,
-          next,
-          undefined,
-          sessionId,
-        );
+        setTrust({ ...confirmation, enabled: next });
+      } else await pluginApi.setEnabled(item.manifest.id, next, undefined);
     });
   const [selected, setSelected] = useState<{
     kind: "plugin";
     id: string;
   } | null>(initialId ? { kind: "plugin", id: initialId } : null);
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
-    (scope === "global" || item.manifest.activationScope === "global"
-      ? item.globalEnabled
-      : item.manifest.kind === "skill"
-        ? item.effectiveEnabled
-        : (item.projectOverride ?? item.globalEnabled)) && item.granted;
-  const toggle = (item: (typeof snapshot.plugins)[number]) => {
-    if (scope === "project" && item.manifest.activationScope === "global") {
-      setGlobalChange({ id: item.manifest.id, enabled: !enabled(item) });
-      return;
-    }
-    change(
-      item,
-      scope === "global" || item.manifest.activationScope === "global"
-        ? null
-        : projectId,
-      !enabled(item),
-    );
-  };
-  const globalChangeItem = snapshot.plugins.find(
-    (item) => item.manifest.id === globalChange?.id,
-  );
+    item.enabled && item.granted;
+  const toggle = (item: (typeof snapshot.plugins)[number]) =>
+    change(item, !enabled(item));
   const installPromptItem = snapshot.plugins.find((item) =>
     [...installedIds, ...importedIds].includes(item.manifest.id),
   );
@@ -340,8 +293,8 @@ function InstalledPluginsPage({
           }
           description={
             i18n.language.startsWith("zh")
-              ? `是否立即开启“${installPromptItem.manifest.name}”？${scope === "global" || installPromptItem.manifest.activationScope === "global" ? "将在所有工作区开启。" : sessionId && projectId === "independent" ? "将在当前对话开启。" : "将在当前项目开启。"}`
-              : `Enable “${installPromptItem.manifest.name}” now? ${scope === "global" || installPromptItem.manifest.activationScope === "global" ? "This applies to all workspaces." : sessionId && projectId === "independent" ? "This applies to the current conversation." : "This applies to the current project."}`
+              ? `是否立即开启“${installPromptItem.manifest.name}”？`
+              : `Enable “${installPromptItem.manifest.name}” now?`
           }
           footer={
             <>
@@ -357,14 +310,7 @@ function InstalledPluginsPage({
                 disabled={busy}
                 onClick={() => {
                   dismissInstallPrompt();
-                  change(
-                    installPromptItem,
-                    scope === "global" ||
-                      installPromptItem.manifest.activationScope === "global"
-                      ? null
-                      : projectId,
-                    true,
-                  );
+                  change(installPromptItem, true);
                 }}
               >
                 {i18n.language.startsWith("zh") ? "立即开启" : "Enable now"}
@@ -372,48 +318,6 @@ function InstalledPluginsPage({
             </>
           }
           children={null}
-        />
-      )}
-      {globalChange && globalChangeItem && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setGlobalChange(null);
-          }}
-          icon={<Globe2 size={20} />}
-          title={t(
-            globalChange.enabled
-              ? "plugins.enableGlobalConfirm"
-              : "plugins.disableGlobalConfirm",
-            { name: globalChangeItem.manifest.name },
-          )}
-          description={t("plugins.globalChangeDescription")}
-          children={null}
-          footer={
-            <>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => setGlobalChange(null)}
-              >
-                {t("plugins.globalChangeCancel")}
-              </Button>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  const pending = globalChange;
-                  setGlobalChange(null);
-                  change(globalChangeItem, null, pending.enabled);
-                }}
-              >
-                {t(
-                  globalChange.enabled
-                    ? "plugins.enableGlobalAction"
-                    : "plugins.disableGlobalAction",
-                )}
-              </Button>
-            </>
-          }
         />
       )}
       {snapshot.plugins
@@ -591,7 +495,6 @@ function InstalledPluginsPage({
       {trust && (
         <PluginTrustDialog
           manifest={trust.manifest}
-          project={trust.projectId !== null}
           busy={busy}
           onCancel={() => setTrust(null)}
           onConfirm={() =>
@@ -600,47 +503,13 @@ function InstalledPluginsPage({
               setTrust(null);
               await pluginApi.setEnabled(
                 pending.manifest.id,
-                pending.projectId,
                 pending.enabled,
                 pending.token,
-                sessionId,
               );
             })
           }
         />
       )}
-      <div className="extension-scope">
-        <span>
-          {i18n.language.startsWith("zh") ? "管理范围" : "Manage scope"}
-        </span>
-        <Select
-          label={t("extensions.scope")}
-          value={scope}
-          width="compact"
-          options={[
-            ...(projectId === "independent" && !sessionId
-              ? []
-              : [
-                  {
-                    value: "project",
-                    label:
-                      projectId === "independent"
-                        ? t("plugins.conversation", {
-                            defaultValue: "Current conversation",
-                          })
-                        : t("plugins.project"),
-                  },
-                ]),
-            {
-              value: "global",
-              label: i18n.language.startsWith("zh")
-                ? "所有工作区"
-                : "All workspaces",
-            },
-          ]}
-          onValueChange={(value) => setScope(value as typeof scope)}
-        />
-      </div>
       {detail ? (
         <PluginDetail
           projectId={projectId}
@@ -648,11 +517,9 @@ function InstalledPluginsPage({
           sessionId={sessionId}
           item={detail}
           enabled={enabled(detail)}
-          scope={scope}
           busy={busy}
           onBack={() => setSelected(null)}
           onToggle={() => toggle(detail)}
-          onInherit={() => change(detail, projectId, null)}
           onRemove={() => remove(detail.manifest.id)}
           onRestorePackage={(digest) => {
             void perform(() =>

@@ -206,23 +206,20 @@ export function registerPluginIpc(
     if (scope.projectId !== null) project(scope.projectId);
     return plugins.settingsList(scope.projectId, scope.sessionId);
   });
-  const configScope = z
+  const configRequest = z
     .object({
       id: idSchema,
-      projectId: z.string().min(1).max(80).nullable(),
-      sessionId: z.string().uuid().optional(),
     })
     .strict();
   ipcMain.handle("plugins:config", (_event, input: unknown) =>
     hostIpcResult(() => {
-      const value = configScope.parse(input);
-      if (value.projectId !== null) project(value.projectId);
-      return plugins.config.fresh(value.id, value.projectId, value.sessionId);
+      const value = configRequest.parse(input);
+      return plugins.config.fresh(value.id);
     }),
   );
   ipcMain.handle("plugins:save-config", (_event, input: unknown) => {
     return hostIpcResult(async () => {
-      const value = configScope
+      const value = configRequest
         .extend({
           revision: z.number().int().nonnegative(),
           overrides: z
@@ -232,27 +229,20 @@ export function registerPluginIpc(
             .refine((v) => Object.keys(v).length <= 40),
         })
         .parse(input);
-      if (value.projectId !== null) project(value.projectId);
       await plugins.updateConfig(value);
     });
   });
   const changeSchema = z
     .object({
       id: idSchema,
-      projectId: z.string().nullable(),
-      enabled: z.boolean().nullable(),
-      sessionId: z.string().uuid().optional(),
+      enabled: z.boolean(),
       token: z.string().uuid().optional(),
     })
     .strict();
   const resolveChange = (input: unknown) => {
     const value = changeSchema.parse(input);
-    if (value.projectId !== null) project(value.projectId);
     const item = plugins
-      .list(
-        value.projectId ?? "",
-        value.projectId === null ? undefined : value.sessionId,
-      )
+      .list(null)
       .plugins.find((entry) => entry.manifest.id === value.id);
     if (!item)
       throw new HostError(
@@ -261,28 +251,13 @@ export function registerPluginIpc(
         "Plugin not found",
         false,
       );
-    if (value.projectId !== null && item.manifest.activationScope === "global")
-      throw new HostError(
-        "INVALID_STATE",
-        "plugin-scope",
-        "This plugin can only be enabled or disabled globally",
-        false,
-      );
     return { value, item };
   };
   const binding = (
     sender: number,
     value: z.infer<typeof changeSchema>,
     manifest: unknown,
-  ) =>
-    JSON.stringify([
-      sender,
-      value.id,
-      value.projectId,
-      value.sessionId,
-      value.enabled,
-      manifest,
-    ]);
+  ) => JSON.stringify([sender, value.id, value.enabled, manifest]);
   ipcMain.handle("plugins:prepare-enable", (event, input: unknown) =>
     hostIpcResult(() => {
       const { value, item } = resolveChange(input);
@@ -423,7 +398,7 @@ export function registerPluginIpc(
     );
   });
   ipcMain.handle("plugins:translations", (_event, input: unknown) =>
-    plugins.translations(project(input)),
+    plugins.translations(),
   );
   ipcMain.handle("plugins:import", () =>
     hostIpcResult(async () => {
@@ -437,11 +412,7 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:set-enabled", (event, input: unknown) =>
     hostIpcResult(async () => {
       const { value, item } = resolveChange(input);
-      if (
-        (value.enabled ?? item.globalEnabled) &&
-        item.manifest.kind !== "skill" &&
-        !item.granted
-      )
+      if (value.enabled && item.manifest.kind !== "skill" && !item.granted)
         tickets.consume(
           value.token,
           binding(event.sender.id, value, [
@@ -449,14 +420,7 @@ export function registerPluginIpc(
             item.package?.digest,
           ]),
         );
-      await plugins.setEnabled(
-        value.id,
-        value.projectId,
-        value.enabled,
-        undefined,
-        undefined,
-        value.sessionId,
-      );
+      await plugins.setEnabled(value.id, value.enabled, undefined, undefined);
     }),
   );
   ipcMain.handle("plugins:remove", (_event, input: unknown) =>

@@ -42,7 +42,7 @@ async function fixture() {
             activation: host.signal,
             registry: runtime.commands,
             current: () => tools.currentContext(),
-            scope: (projectId) => runtime.scopeSignal(manifest.id, projectId),
+            scope: (projectId) => runtime.lifetime(manifest.id).signal,
             account: () => account.signal,
             bindOperation() {},
           }),

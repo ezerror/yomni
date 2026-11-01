@@ -74,9 +74,9 @@ export class CommandDispatcher {
     private readonly grantedPermissions?: (
       owner: string,
     ) => readonly PluginPermission[],
-    private readonly scopeSignal?: (
+    private readonly resourceSignal?: (
       owner: string,
-      projectId: string,
+      context: import("@anypal/contracts").ToolContext,
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
@@ -179,10 +179,10 @@ export class CommandDispatcher {
     const signal = AbortSignal.any([
       context.signal,
       entry.signal,
-      ...(this.scopeSignal
+      ...(this.resourceSignal
         ? [
-            ...(call.hostCaller ? [] : [this.scopeSignal(caller, projectId)]),
-            ...(entry.host ? [] : [this.scopeSignal(entry.owner, projectId)]),
+            ...(call.hostCaller ? [] : [this.resourceSignal(caller, context)]),
+            ...(entry.host ? [] : [this.resourceSignal(entry.owner, context)]),
           ]
         : []),
     ]);

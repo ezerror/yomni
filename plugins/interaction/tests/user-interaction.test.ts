@@ -69,7 +69,7 @@ function createRuntime(
       version: "1.0.0",
       main: "embedded",
       permissions: [],
-      activationScope: "global",
+
       declarations: { provides: { slots } },
     },
     async load() {

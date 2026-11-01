@@ -1,6 +1,7 @@
 import { isHostNamespace } from "./host-namespace";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
+import { ResourceLifetime } from "./resource-lifetime";
 import type {
   PluginManifest,
   PluginModule,
@@ -46,10 +47,10 @@ export interface PluginRuntimeEntry {
   source: PluginSource;
   module?: PluginModule;
   controller?: AbortController;
+  lifetime?: ResourceLifetime;
   disposers: (() => void)[];
   calls: Set<{
-    context: Pick<ToolContext, "projectId"> &
-      Partial<Pick<ToolContext, "sessionId" | "runId">>;
+    context?: unknown;
     controller: AbortController;
   }>;
   state: "inactive" | "active" | "error";
@@ -65,7 +66,8 @@ export interface PluginRuntimeExtension {
   context?(
     entry: PluginRuntimeEntry,
   ): Partial<import("@anypal/contracts").PluginContext>;
-  contextData?(projectId?: string): Readonly<Record<string, unknown>>;
+  contextData?(context: ToolContext): Readonly<Record<string, unknown>>;
+  executionSignal?(context: Partial<ToolContext>): AbortSignal;
   activate?(
     entry: PluginRuntimeEntry,
     contributions: import("@anypal/contracts").PluginContributions | void,
@@ -76,7 +78,7 @@ export interface PluginRuntimeExtension {
 
 const hostContextKeys = new Set([
   "pluginId",
-  "scopeSignal",
+  "lifetime",
   "resourcePath",
   "services",
   "serviceEvents",
@@ -88,7 +90,6 @@ const hostContextKeys = new Set([
   "grantedPermissions",
   "signal",
   "invalidateUi",
-  "runBackground",
 ]);
 const hostContributionKeys = new Set([
   "permissions",
@@ -140,7 +141,7 @@ export class PluginRuntime {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
       for (const [key, value] of Object.entries(
-        extension.contextData?.(context.projectId) ?? {},
+        extension.contextData?.(context) ?? {},
       )) {
         if (
           hostUiContextKeys.has(key) ||
@@ -153,10 +154,6 @@ export class PluginRuntime {
     }
     return merged;
   }
-  private readonly scopeControllers = new Map<
-    string,
-    Map<string | undefined, AbortController>
-  >();
   private bindings: import("@anypal/contracts").ServiceBindings = {};
   private wanted: ReadonlySet<string> = new Set();
   private matchingProviders(
@@ -238,41 +235,23 @@ export class PluginRuntime {
     );
   }
   readonly tasks = new TaskService((task) =>
-    this.changed(
-      task
-        ? {
-            owner: task.owner,
-            ...(task.binding.sessionId
-              ? { sessionId: task.binding.sessionId }
-              : {}),
-          }
-        : {},
-    ),
+    this.changed(task ? { owner: task.owner } : {}),
   );
+  executionSignal(context: Partial<ToolContext>): AbortSignal {
+    const signals = this.extensions.flatMap((extension) => {
+      const signal = extension.executionSignal?.(context);
+      return signal ? [signal] : [];
+    });
+    return AbortSignal.any(signals);
+  }
   startTask(options: Parameters<TaskService["start"]>[0]): string {
     const entry = this.entries.get(options.owner);
-    const context = {
-      ...(options.binding.projectId
-        ? { projectId: options.binding.projectId }
-        : {}),
-      ...(options.binding.workspacePath
-        ? { workspacePath: options.binding.workspacePath }
-        : {}),
-      sessionId: options.binding.sessionId ?? "",
-      runId: "background",
-      signal: options.signal,
-    };
-    if (
-      !entry?.controller ||
-      !this.withToolContext(context, () =>
-        this.available(options.owner, context.projectId),
-      )
-    )
+    if (!entry?.controller || !this.available(options.owner))
       throw new Error("PLUGIN_DISABLED");
     if (entry.calls.size >= 32)
       throw new Error("Background task limit reached");
     const cancellation = new AbortController();
-    const call = { context, controller: cancellation };
+    const call = { controller: cancellation };
     entry.calls.add(call);
     try {
       return this.tasks.start({
@@ -292,48 +271,21 @@ export class PluginRuntime {
       throw error;
     }
   }
-  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
-    return this.tasks
-      .list()
-      .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
-      .map((t) => ({
-        id: t.id,
-        owner: t.owner,
-        sessionId: t.binding.sessionId ?? "",
-        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
-        label: t.title,
-        startedAt: t.startedAt ?? Date.now(),
-        stopping: t.status === "cancelling",
-      }))
-      .concat(this.extensions.flatMap((e) => e.backgroundTasks?.() ?? []));
-  }
-  backgroundFailures(): readonly import("@anypal/contracts").BackgroundTaskFailure[] {
-    return this.tasks
-      .list()
-      .filter((t) => t.status === "failed")
-      .map((t) => ({
-        id: t.id,
-        owner: t.owner,
-        sessionId: t.binding.sessionId ?? "",
-        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
-        label: t.title,
-        failedAt: t.endedAt!,
-      }));
-  }
-  dismissBackgroundFailure(id: string): void {
-    this.tasks.dismiss(id);
-  }
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
   readonly permissions = new PermissionRegistry();
   readonly ui: UiRegistry;
   readonly composer = new ComposerRegistry((id, projectId) =>
-    this.available(id, projectId),
+    this.available(id),
   );
   readonly commands = new CommandRegistry(
-    (id, projectId) => this.available(id, projectId),
+    (id) => this.available(id),
     (id) => this.grantedPermissions(id),
-    (id, projectId) => this.scopeSignal(id, projectId || undefined),
+    (id, context) =>
+      AbortSignal.any([
+        this.lifetime(id).signal,
+        this.executionSignal(context),
+      ]),
     (owner, id) => {
       const manifest = this.entries.get(owner)?.source.manifest;
       return (
@@ -345,7 +297,7 @@ export class PluginRuntime {
   );
   readonly providers = new ProviderRegistry(
     this.commands,
-    (owner, project) => this.available(owner, project),
+    (owner) => this.available(owner),
     (owner, capability, version) =>
       !!this.entries
         .get(owner)
@@ -353,13 +305,15 @@ export class PluginRuntime {
           (ref) => ref.id === capability && ref.version === version,
         ),
   );
-  readonly slots = new SlotRegistry((owner, projectId) =>
-    this.available(owner, projectId),
-  );
+  readonly slots = new SlotRegistry((owner) => this.available(owner));
   readonly slotInstances = new SlotInstanceService(
     this.slots,
     this.commands,
-    (owner, projectId) => this.scopeSignal(owner, projectId || undefined),
+    (owner, context) =>
+      AbortSignal.any([
+        this.lifetime(owner).signal,
+        this.executionSignal(context),
+      ]),
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -427,7 +381,7 @@ export class PluginRuntime {
       !entry ||
       entry.state !== "active" ||
       !requirement ||
-      !this.available(id, projectId)
+      !this.available(id)
     )
       throw new Error("Service consumer unavailable");
     const binding = entry.serviceBindings?.[alias];
@@ -443,8 +397,8 @@ export class PluginRuntime {
     return handle;
   }
   constructor(
-    private readonly extensions: readonly PluginRuntimeExtension[],
-    private readonly enabled: (id: string, projectId?: string) => boolean,
+    protected readonly extensions: readonly PluginRuntimeExtension[],
+    private readonly enabled: (id: string) => boolean,
     private readonly storagePath: (id: string) => Promise<string>,
     private readonly changed: (
       event: import("@anypal/contracts").PluginUiChange,
@@ -472,7 +426,7 @@ export class PluginRuntime {
       }
     }
     this.ui = new UiRegistry(
-      (id, project) => this.available(id, project),
+      (id, project) => this.available(id),
       (owner, id, input, context, request, authority) =>
         this.commands.executeBound(
           owner,
@@ -498,11 +452,9 @@ export class PluginRuntime {
         }
       },
     );
-    this.openers = new OpenerRegistry((id, project) =>
-      this.available(id, project),
-    );
+    this.openers = new OpenerRegistry((id, project) => this.available(id));
     this.services = new ServiceRegistry(
-      (id, project) => this.available(id, project),
+      (id, project) => this.available(id),
       (id) => new Set(this.grantedPermissions(id)),
       (provider, projectId, controller) => {
         const entry = this.entries.get(provider);
@@ -514,7 +466,8 @@ export class PluginRuntime {
         entry.calls.add(call);
         return () => entry.calls.delete(call);
       },
-      (id, projectId) => this.consumerAvailable(id, projectId),
+      (id) => this.consumerAvailable(id),
+      (context) => this.executionSignal(context ?? {}),
     );
   }
 
@@ -581,12 +534,7 @@ export class PluginRuntime {
     if (!entry) return [];
     const desired = this.resolvedBindings(id, this.wanted);
     const enabled = (value: PluginRuntimeEntry) =>
-      this.enabled(
-        value.source.manifest.id,
-        value.source.manifest.activationScope === "global"
-          ? undefined
-          : projectId,
-      );
+      this.enabled(value.source.manifest.id);
     const failures: Record<string, PluginServiceConnectionState> = {
       CONTRACT_MISMATCH: "contract-mismatch",
       VERSION_MISMATCH: "version-mismatch",
@@ -649,7 +597,7 @@ export class PluginRuntime {
             if (!granted(binding.provider)) return "provider-unapproved";
             if (!enabled(provider)) return "provider-disabled";
             if (provider.state === "error") return "provider-error";
-            if (!this.available(binding.provider, projectId))
+            if (!this.available(binding.provider))
               return "provider-unavailable";
             try {
               this.services.check(id, alias, requirement, binding);
@@ -661,7 +609,7 @@ export class PluginRuntime {
             }
             if (!granted(id) || !enabled(entry) || entry.state !== "active")
               return "consumer-inactive";
-            if (!this.available(id, projectId)) return "consumer-unavailable";
+            if (!this.available(id)) return "consumer-unavailable";
             if (
               requirement.bindingMode !== "dynamic" &&
               (!entry.serviceProviders?.has(alias) ||
@@ -686,19 +634,14 @@ export class PluginRuntime {
       ),
     );
   }
-  available(
-    id: string,
-    projectId?: string,
-    visited = new Set<string>(),
-  ): boolean {
-    return this.isAvailable(id, projectId, visited, false);
+  available(id: string): boolean {
+    return this.isAvailable(id, new Set(), false);
   }
-  private consumerAvailable(id: string, projectId?: string): boolean {
-    return this.isAvailable(id, projectId, new Set(), true);
+  private consumerAvailable(id: string): boolean {
+    return this.isAvailable(id, new Set(), true);
   }
   private isAvailable(
     id: string,
-    projectId: string | undefined,
     visited: Set<string>,
     allowActivating: boolean,
   ): boolean {
@@ -716,12 +659,7 @@ export class PluginRuntime {
           entry.activating &&
           !entry.controller?.signal.aborted
         )) ||
-      !this.enabled(
-        id,
-        entry.source.manifest.activationScope === "global"
-          ? undefined
-          : projectId,
-      )
+      !this.enabled(id)
     )
       return false;
     visited.add(id);
@@ -734,33 +672,19 @@ export class PluginRuntime {
             entry.permissionProviders?.[permission] === id),
       ) &&
       this.serviceDependencies(entry).every((provider) =>
-        this.available(provider, projectId, new Set(visited)),
+        this.isAvailable(provider, new Set(visited), false),
       ) &&
       (entry.source.manifest.dependencies ?? []).every(
         (dep) =>
-          dep.optional || this.available(dep.id, projectId, new Set(visited)),
+          dep.optional || this.isAvailable(dep.id, new Set(visited), false),
       )
     );
   }
-  scopeSignal(id: string, projectId?: string): AbortSignal {
-    // Initialization may allocate project-bound resources before activate() returns.
-    // Use the same admission rules as service consumers; teardown still revokes
-    // these scopes if activation fails or the plugin/project becomes unavailable.
-    if (!this.consumerAvailable(id, projectId))
+  lifetime(id: string): ResourceLifetime {
+    const entry = this.entries.get(id);
+    if (!entry?.lifetime || !this.consumerAvailable(id))
       throw new Error("PLUGIN_DISABLED");
-    let scopes = this.scopeControllers.get(id);
-    if (!scopes) {
-      scopes = new Map();
-      this.scopeControllers.set(id, scopes);
-    }
-    let scope = scopes.get(projectId);
-    if (!scope) {
-      if (scopes.size >= 128)
-        throw new Error("Plugin scope resource limit reached");
-      scope = new AbortController();
-      scopes.set(projectId, scope);
-    }
-    return scope.signal;
+    return entry.lifetime;
   }
 
   async reconcile(
@@ -768,6 +692,7 @@ export class PluginRuntime {
     bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
   ): Promise<void> {
     const previousBindings = this.bindings;
+    wanted = new Set([...wanted].filter((id) => this.enabled(id)));
     this.wanted = new Set(wanted);
     this.bindings = structuredClone(bindings);
     // Revoke schemas and abort cooperatively before invoking plugin teardown.
@@ -825,53 +750,9 @@ export class PluginRuntime {
       }
     }
     for (const [id, entry] of this.entries) {
-      for (const [projectId, controller] of this.scopeControllers.get(id) ??
-        []) {
-        if (
-          !this.withToolContext(
-            {
-              ...(projectId ? { projectId } : {}),
-              sessionId: "",
-              runId: "reconcile",
-              signal: controller.signal,
-            },
-            () => this.available(id, projectId),
-          )
-        ) {
-          controller.abort(new Error("PLUGIN_SCOPE_DISABLED"));
-          this.scopeControllers.get(id)?.delete(projectId);
-        }
-      }
-      for (const call of entry.calls)
-        if (
-          !this.withToolContext(
-            {
-              ...call.context,
-              sessionId: call.context.sessionId ?? "",
-              runId: call.context.runId ?? "reconcile",
-              signal: call.controller.signal,
-            },
-            () => this.available(id, call.context.projectId),
-          )
-        )
+      if (!this.available(id))
+        for (const call of entry.calls)
           call.controller.abort(new Error("PLUGIN_DISABLED"));
-    }
-    for (const task of this.tasks.list()) {
-      if (task.status !== "succeeded") continue;
-      const context = {
-        ...(task.binding.projectId
-          ? { projectId: task.binding.projectId }
-          : {}),
-        sessionId: task.binding.sessionId ?? "",
-        runId: "reconcile",
-        signal: new AbortController().signal,
-      };
-      if (
-        !this.withToolContext(context, () =>
-          this.available(task.owner, context.projectId),
-        )
-      )
-        this.tasks.invalidate(task.id);
     }
     this.ui.reconcile();
   }
@@ -919,7 +800,7 @@ export class PluginRuntime {
     const entry = this.entries.get(id);
     if (
       !entry?.settings ||
-      !this.available(id, projectId ?? undefined) ||
+      !this.available(id) ||
       !entry.settings.commands.includes(command)
     )
       throw new Error(
@@ -936,7 +817,7 @@ export class PluginRuntime {
         controller.signal,
         ...(source ? [source.signal] : []),
         entry.controller!.signal,
-        this.scopeSignal(id, projectId ?? undefined),
+        this.lifetime(id).signal,
         AbortSignal.timeout(
           Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
         ),
@@ -970,10 +851,7 @@ export class PluginRuntime {
           {
             acceptResult: (result) => {
               context.signal.throwIfAborted();
-              if (
-                this.entries.get(id) !== entry ||
-                !this.available(id, projectId ?? undefined)
-              )
+              if (this.entries.get(id) !== entry || !this.available(id))
                 throw new Error("Settings command unavailable");
               if (JSON.stringify(result ?? null).length > 100000)
                 throw new Error("Settings response too large");
@@ -1087,6 +965,7 @@ export class PluginRuntime {
       entry.module = module;
       const controller = new AbortController();
       entry.controller = controller;
+      entry.lifetime = new ResourceLifetime(controller.signal);
       entry.activating = true;
       const contributions = await lifecycle(
         module.activate({
@@ -1131,14 +1010,11 @@ export class PluginRuntime {
                 request,
                 [{ id: capability, version }],
                 undefined,
-                AbortSignal.any([
-                  controller.signal,
-                  this.scopeSignal(id, bound.projectId ?? ""),
-                ]),
+                AbortSignal.any([controller.signal, this.lifetime(id).signal]),
               )) as T;
             },
           },
-          scopeSignal: (projectId) => this.scopeSignal(id, projectId),
+          lifetime: entry.lifetime,
           ...this.extensionContext(entry),
           ...(entry.source.resourcePath
             ? { resourcePath: entry.source.resourcePath }
@@ -1146,10 +1022,7 @@ export class PluginRuntime {
           ...this.serviceHandles(id, entry),
           serviceEvents: {
             hasSubscribers: (service, event, context) => {
-              if (
-                controller.signal.aborted ||
-                !this.available(id, context.projectId)
-              )
+              if (controller.signal.aborted || !this.available(id))
                 return false;
               return this.services.hasSubscribers(id, service, event, context);
             },
@@ -1172,44 +1045,6 @@ export class PluginRuntime {
           invalidateUi: (sessionId) => {
             if (!controller.signal.aborted)
               this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
-          },
-          runBackground: (context, task) => {
-            const current = this.commands.currentContext();
-            const parent =
-              current &&
-              current.projectId === context.projectId &&
-              current.sessionId === context.sessionId &&
-              current.runId === context.runId &&
-              current.workspacePath === context.workspacePath &&
-              current.toolCallId === context.toolCallId
-                ? current
-                : null;
-            const callers = parent
-              ? (this.commands.authority(parent)?.callers ?? [])
-              : [];
-            const inherited = [...new Set(callers)].map((owner) =>
-              this.scopeSignal(owner, context.projectId),
-            );
-            this.startTask({
-              owner: id,
-              title: context.label || entry.source.manifest.name,
-              binding: {
-                projectId: context.projectId,
-                sessionId: context.sessionId,
-                workspacePath: context.workspacePath,
-              },
-              scope: context.sessionId ? "session" : "project",
-              signal: AbortSignal.any([controller.signal, ...inherited]),
-              run: async ({ signal }) => {
-                await this.withToolContext({ ...context, signal }, () =>
-                  this.commands.withBackgroundContext(
-                    { ...context, signal },
-                    () => task(signal),
-                    parent,
-                  ),
-                );
-              },
-            });
           },
         }),
       );
@@ -1520,11 +1355,20 @@ export class PluginRuntime {
     delete entry.settings;
     delete entry.activating;
     entry.state = "inactive";
-    for (const scope of this.scopeControllers.get(id)?.values() ?? [])
-      scope.abort(new Error("PLUGIN_DEACTIVATED"));
-    this.scopeControllers.delete(id);
+
+    for (const task of this.tasks.list())
+      if (task.owner === id) this.tasks.invalidate(task.id);
     entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
     let cleanupError: unknown;
+    try {
+      if (entry.lifetime)
+        await lifecycle(
+          entry.lifetime.dispose(new Error("PLUGIN_DEACTIVATED")),
+        );
+    } catch (cause) {
+      cleanupError = cause;
+    }
+    delete entry.lifetime;
     for (const dispose of entry.disposers.splice(0).reverse()) {
       try {
         dispose();

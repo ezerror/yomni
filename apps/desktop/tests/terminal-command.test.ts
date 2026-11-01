@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { processCommandFixture } from "./process-command-fixture";
 import { it, expect, vi } from "vitest";
 vi.mock("node-pty", () => ({ spawn: vi.fn() }));
@@ -31,6 +32,7 @@ it("dispatches registered public terminal commands across plugins with scoped ow
     const processHost = processCommandFixture(lifetime.signal);
     const plugin = await builtPlugin("terminal");
     const contributions = await plugin.module.activate({
+      lifetime: new ResourceLifetime(),
       ...processHost.api,
       pluginId: "pal.terminal",
       storagePath: "storage",
@@ -83,8 +85,9 @@ it("dispatches registered public terminal commands across plugins with scoped ow
 });
 
 it("panel commands transport schema-sized escaped input directly and reject oversized data", async () => {
-  const { UiRegistry } =
-    await import("../../../packages/plugin-host/src/ui-registry");
+  const { UiRegistry } = await import(
+    "../../../packages/plugin-host/src/ui-registry"
+  );
   const lifetime = new AbortController();
   const write = vi.fn();
   const uninstall = installRemoteWorkspaceTransport({
@@ -112,6 +115,7 @@ it("panel commands transport schema-sized escaped input directly and reject over
     const processHost = processCommandFixture(lifetime.signal);
     const plugin = await builtPlugin("terminal");
     const contributions = await plugin.module.activate({
+      lifetime: new ResourceLifetime(),
       ...processHost.api,
       pluginId: "pal.terminal",
       resourcePath: plugin.resourcePath,

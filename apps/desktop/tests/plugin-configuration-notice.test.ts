@@ -9,7 +9,7 @@ vi.mock("react-i18next", () => ({
       options.defaultValue,
   }),
 }));
-vi.mock("@anypal/ui", async () => {
+vi.mock("@anypal/ui/dialog", async () => {
   const { createElement } = await import("react");
   return {
     DialogNotice: ({ children }: { children: React.ReactNode }) =>

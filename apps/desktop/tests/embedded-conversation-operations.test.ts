@@ -1,3 +1,4 @@
+import { workspaceShellSource } from "../src/main/plugins/embedded/workspace-modes";
 import {
   executorSource,
   EXECUTOR_OWNER,
@@ -108,6 +109,7 @@ it("routes the shell and external conversation observers through declared projec
   runtime.add(
     executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
   );
+  runtime.add(workspaceShellSource);
   runtime.add(projectProvider);
   runtime.add(conversationProvider.source);
   runtime.add(
@@ -145,6 +147,7 @@ it("routes the shell and external conversation observers through declared projec
     projectProvider.manifest.id,
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
+    workspaceShellSource.manifest.id,
     "example.observer",
   ]);
   try {

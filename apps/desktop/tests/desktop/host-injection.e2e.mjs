@@ -30,13 +30,11 @@ try {
     const project = await window.pal.projects.list();
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.glass-theme",
-      project.activeId,
       true,
     );
     if (!ticket.ok) throw new Error("Failed to prepare host injection grant");
     const enabled = await window.pal.plugins.setEnabled(
       "pal.glass-theme",
-      project.activeId,
       true,
       ticket.value.token,
     );
@@ -118,15 +116,10 @@ try {
     )
     .toBe("#101a2a");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     if (!ticket.ok) throw new Error("Failed to prepare preview plugin");
     const enabled = await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );
@@ -153,7 +146,6 @@ try {
     const project = await window.pal.projects.list();
     const result = await window.pal.plugins.setEnabled(
       "pal.glass-theme",
-      project.activeId,
       false,
     );
     if (!result.ok) throw new Error("Failed to disable host injection");

@@ -622,7 +622,7 @@ it("admits the packaged module through the ordinary Agent runtime and removes it
         name: provider.owner,
         version: "1.0.0",
         main: "embedded",
-        activationScope: "global",
+
         permissions: permissions.map((item) => item.id),
         contributions: ["permissions", "services"],
         declarations: {

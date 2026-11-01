@@ -26,7 +26,7 @@ const resolve = (layers: CompositionLayer[], known = ["test.alpha"]) =>
   resolveComposition({ profile: "default", layers, known, fields });
 
 describe("composition resolution", () => {
-  it.each(["default", "global", "project", "overlay"] as const)(
+  it.each(["default", "global", "overlay"] as const)(
     "silently preserves uninstalled plugin settings from %s",
     (level) => {
       const result = resolve(
@@ -86,7 +86,6 @@ describe("composition resolution", () => {
         known: ["test.alpha"],
         fields,
         granted: new Set(["test.alpha"]),
-        activationScopes: { "test.alpha": "global" },
         layers: [
           layer("global", doc({ "test.alpha": { enabled: true } })),
           layer(
@@ -99,7 +98,7 @@ describe("composition resolution", () => {
         enabled: true,
         enabledSource: "global",
       });
-      expect(result.plugins["test.alpha"]!.config.values.label).toBe("project");
+      expect(result.plugins["test.alpha"]!.config.values.label).toBe("none");
       expect(result.warnings).toHaveLength(1);
     },
   );
@@ -109,7 +108,6 @@ describe("composition resolution", () => {
       profile: "default",
       known: ["test.alpha"],
       granted: new Set(["test.alpha"]),
-      activationScopes: { "test.alpha": "global" },
       layers: [layer("project", doc({ "test.alpha": { enabled: true } }))],
     });
     expect(result.plugins["test.alpha"]!.enabled).toBe(false);
@@ -132,14 +130,14 @@ describe("composition resolution", () => {
         "global",
         doc({ "test.alpha": { config: { maxSnippets: 9, label: "global" } } }),
       ),
-      layer("project", doc({ "test.alpha": { config: { maxSnippets: 3 } } })),
+      layer("overlay", doc({ "test.alpha": { config: { maxSnippets: 3 } } })),
     ]);
     expect(resolved.plugins["test.alpha"]!.config.values).toEqual({
       maxSnippets: 3,
       label: "global",
     });
     expect(resolved.plugins["test.alpha"]!.config.sources).toMatchObject({
-      maxSnippets: "project",
+      maxSnippets: "overlay",
       label: "global",
     });
   });
@@ -223,39 +221,30 @@ describe("composition resolution", () => {
     expect(resolved.warnings.some((w) => w.level === "project")).toBe(true);
   });
 
-  it("allows the project layer to re-enable a plugin the user confirmed", () => {
-    const resolved = resolveComposition({
+  it("keeps plugin activation and config application-owned despite project overrides and grants", () => {
+    const result = resolveComposition({
       profile: "default",
-      layers: [layer("project", doc({ "test.alpha": { enabled: true } }))],
       known: ["test.alpha"],
       granted: new Set(["test.alpha"]),
       fields,
+      layers: [
+        layer(
+          "global",
+          doc({ "test.alpha": { enabled: true, config: { maxSnippets: 9 } } }),
+        ),
+        layer(
+          "project",
+          doc({ "test.alpha": { enabled: false, config: { maxSnippets: 2 } } }),
+        ),
+      ],
     });
-    expect(resolved.plugins["test.alpha"]).toMatchObject({
+    expect(result.plugins["test.alpha"]).toMatchObject({
       enabled: true,
-      enabledSource: "project",
+      enabledSource: "global",
+      config: { values: { maxSnippets: 9 } },
     });
-    expect(resolved.warnings).toHaveLength(0);
+    expect(result.warnings).toHaveLength(1);
   });
-
-  it("allows the project layer to disable and to configure", () => {
-    const resolved = resolve([
-      layer(
-        "global",
-        doc({ "test.alpha": { enabled: true, config: { maxSnippets: 9 } } }),
-      ),
-      layer(
-        "project",
-        doc({ "test.alpha": { enabled: false, config: { maxSnippets: 2 } } }),
-      ),
-    ]);
-    expect(resolved.plugins["test.alpha"]).toMatchObject({
-      enabled: false,
-      enabledSource: "project",
-    });
-    expect(resolved.plugins["test.alpha"]!.config.values.maxSnippets).toBe(2);
-  });
-
   it("reports which layers loaded, including a failed one", () => {
     const resolved = resolve([
       layer("default", doc({ "test.alpha": { enabled: true } })),
@@ -311,7 +300,7 @@ describe("composition resolution", () => {
         }),
       ),
       {
-        level: "project",
+        level: "overlay",
         path: "/store",
         document: doc({ "test.alpha": { enabled: false } }),
         config: { "test.alpha": { maxSnippets: 2 } },
@@ -322,7 +311,7 @@ describe("composition resolution", () => {
       label: "from-file",
     });
     expect(resolved.plugins["test.alpha"]!.config.sources).toMatchObject({
-      maxSnippets: "project",
+      maxSnippets: "overlay",
       label: "global",
     });
   });
@@ -351,7 +340,7 @@ describe("composition resolution", () => {
   });
 });
 
-it.each(["default", "global", "project", "overlay"] as const)(
+it.each(["default", "global", "overlay"] as const)(
   "retains dormant missing plugin settings in %s and validates them on reinstall",
   (level) => {
     const layers = [

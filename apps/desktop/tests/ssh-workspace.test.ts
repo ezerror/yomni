@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { writeFileSync } from "node:fs";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -7,10 +8,7 @@ import { spawn as localSpawn } from "node:child_process";
 import { promisify } from "node:util";
 import { Server } from "ssh2";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  SshService,
-  shellQuote,
-} from "../src/main/ssh/ssh-service";
+import { SshService, shellQuote } from "../src/main/ssh/ssh-service";
 import {
   workspaceUri,
   remotePath,
@@ -144,9 +142,7 @@ async function linuxFixture() {
     "/mnt/" + path[0]!.toLowerCase() + path.slice(2).replaceAll("\\", "/");
   const linuxPassword = randomUUID();
   const scriptPath = localJoin(root, "server.cjs");
-  const modulePath = linuxPath(
-    createRequire(import.meta.url).resolve("ssh2"),
-  );
+  const modulePath = linuxPath(createRequire(import.meta.url).resolve("ssh2"));
   writeFileSync(
     scriptPath,
     `
@@ -452,6 +448,7 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
       const controller = new AbortController();
       cleanups.push(() => controller.abort());
       const host = {
+        lifetime: new ResourceLifetime(),
         pluginId: "ssh-test",
         storagePath: localJoin(
           tmpdir(),

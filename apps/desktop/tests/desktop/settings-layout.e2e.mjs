@@ -25,11 +25,10 @@ try {
   const ids = ["pal.browser", "pal.imagegen", "pal.usage", "pal.websearch"];
   const settings = await page.evaluate(async (ids) => {
     for (const id of ids) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const enabled = await window.pal.plugins.setEnabled(
         id,
-        null,
         true,
         ticket.value.token,
       );
@@ -74,7 +73,7 @@ try {
       )
       .toBe(true);
     const config = await page.evaluate(
-      (id) => window.pal.plugins.config(id, null),
+      (id) => window.pal.plugins.config(id),
       id,
     );
     expect(config).toMatchObject({ ok: true });
@@ -82,7 +81,7 @@ try {
       ({ id, config }) =>
         window.pal.plugins.saveConfig({
           id,
-          projectId: null,
+
           revision: config.revision,
           overrides: config.overrides,
         }),

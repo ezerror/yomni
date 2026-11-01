@@ -76,27 +76,19 @@ describe("plugin manifest", () => {
       }).settings?.renderMode,
     ).toBe("host-injection");
   });
-  it("validates activation scope separately from configuration scope", () => {
+  it("does not retain removed lifecycle scope flags", () => {
     const manifest = {
       apiVersion: 1,
-      id: "example.scopes",
-      name: "Scopes",
-      version: "1.0.0",
+      id: "example.scope",
+      name: "Scope",
+      version: "1",
       main: "index.cjs",
       permissions: [],
     };
-    for (const activationScope of ["global", "scoped"])
+    for (const key of ["activationScope", "configScope"])
       expect(
-        parsePluginManifest({
-          ...manifest,
-          activationScope,
-          configScope: "scoped",
-        }).activationScope,
-      ).toBe(activationScope);
-    expect(parsePluginManifest(manifest).activationScope).toBeUndefined();
-    expect(() =>
-      parsePluginManifest({ ...manifest, activationScope: "project" }),
-    ).toThrow();
+        parsePluginManifest({ ...manifest, [key]: "global" }),
+      ).not.toHaveProperty(key);
   });
   it("accepts an explicit API version and permission list", () => {
     expect(

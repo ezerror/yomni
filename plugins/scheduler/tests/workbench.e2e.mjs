@@ -43,7 +43,7 @@ const plugin = await module.activate({
     "pal.storage.write",
   ]),
   invalidateUi: changed,
-  scopeSignal: () => controller.signal,
+  resources: { signal: () => controller.signal },
   scheduling: {
     options: async () => ({
       projects: [{ id: "default", name: "PAL" }],

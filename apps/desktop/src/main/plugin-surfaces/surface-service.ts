@@ -1387,12 +1387,7 @@ export class SurfaceService {
     let createdEntry: Surface | undefined;
     try {
       // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
-      if (settings)
-        await this.plugins.config.fresh(
-          request.id,
-          request.projectId,
-          request.sessionId,
-        );
+      if (settings) await this.plugins.config.fresh(request.id);
       else await this.requestUi(request);
       if (
         !settings &&
@@ -1872,12 +1867,6 @@ export class SurfaceService {
     }
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;
-    if (entry.slot === "pal.ui.settings") {
-      entry.view.setVisible(false);
-      if (entry.pendingBounds)
-        entry.pendingBounds = { ...entry.pendingBounds, visible: false };
-      return;
-    }
     if (entry.slot === "pal.ui.panel" && entry.panelGroup) {
       for (const item of [...this.entries.values()])
         if (item.parent === parent && item.panelGroup === entry.panelGroup)
@@ -2882,7 +2871,6 @@ export class SurfaceService {
     sender: WebContents,
     operation: "read" | "save" | "pickFile",
     value?: {
-      scope?: "global" | "project" | undefined;
       revision?: number;
       overrides?: import("@anypal/contracts").PluginConfigValues;
     },
@@ -2892,23 +2880,14 @@ export class SurfaceService {
     );
     if (!entry || !("kind" in entry.request))
       throw new Error("Settings surface required");
-    const scope = value?.scope === "global" ? null : entry.request.projectId;
-    if (scope !== null) this.validateProject(scope);
     const release = await this.beginRequest(entry);
     try {
       if (operation === "read")
-        return await this.plugins.config.fresh(
-          entry.owner,
-          scope,
-          entry.request.sessionId,
-        );
+        return await this.plugins.config.fresh(entry.owner);
       if (operation === "save")
         return await this.plugins.updateConfig({
           id: entry.owner,
-          projectId: scope,
-          ...(entry.request.sessionId
-            ? { sessionId: entry.request.sessionId }
-            : {}),
+
           revision: value!.revision!,
           overrides: value!.overrides!,
         });

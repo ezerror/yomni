@@ -136,7 +136,7 @@ it("ships only PAL declarations and activates every declared default", async () 
       ).toBe("active");
     for (const id of excluded) {
       expect(loads.has(id)).toBe(false);
-      expect(runtime.available(id, "p")).toBe(false);
+      expect(runtime.available(id)).toBe(false);
       expect(tools.entries().some((entry) => entry.ownerPluginId === id)).toBe(
         false,
       );

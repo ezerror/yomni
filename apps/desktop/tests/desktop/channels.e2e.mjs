@@ -570,13 +570,11 @@ try {
   const enabled = await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.default-agent",
-      null,
       true,
     );
     return ticket.ok
       ? window.pal.plugins.setEnabled(
           "pal.default-agent",
-          null,
           true,
           ticket.value.token,
         )

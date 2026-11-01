@@ -20,7 +20,7 @@ await writePluginPackage(directory, {
   id,
   name: "Settings command acceptance",
   main: "index.cjs",
-  activationScope: "global",
+
   contributions: ["commands"],
   declarations: {
     provides: { commands: [command] },
@@ -76,14 +76,9 @@ try {
   ).toMatchObject({ ok: true });
   expect(
     await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }, id),
   ).toMatchObject({ ok: true });
   const surface = await page.evaluate(async (id) => {
@@ -145,10 +140,7 @@ try {
       `(async()=>{const s=await palPlugin.settings.read();await palPlugin.settings.save(s.revision,{greeting:"saved"});return (await palPlugin.settings.read()).values.greeting})()`,
     ),
   ).toBe("saved");
-  await page.evaluate(
-    (surface) => window.pal.surfaces.close(surface),
-    surface,
-  );
+  await page.evaluate((surface) => window.pal.surfaces.close(surface), surface);
   console.log(
     "Settings desktop acceptance passed: command, rejection, config read/save, no old action bridge.",
   );

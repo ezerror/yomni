@@ -125,11 +125,11 @@ export class TerminalControl {
   ) {
     context.signal.throwIfAborted();
     this.host.signal.throwIfAborted();
-    const scopeSignal =
-      this.host.scopeSignal?.(context.projectId) ?? this.host.signal;
+    const resourceSignal =
+      this.host.resources?.signal(context) ?? this.host.signal;
     const check = () => {
       context.signal.throwIfAborted();
-      scopeSignal.throwIfAborted();
+      resourceSignal.throwIfAborted();
       this.host.signal.throwIfAborted();
     };
     if (!context.workspacePath)
@@ -207,8 +207,8 @@ export class TerminalControl {
       listeners: new Set(),
     };
     const stop = () => this.kill(item);
-    scopeSignal.addEventListener("abort", stop, { once: true });
-    item.cleanup = () => scopeSignal.removeEventListener("abort", stop);
+    resourceSignal.addEventListener("abort", stop, { once: true });
+    item.cleanup = () => resourceSignal.removeEventListener("abort", stop);
     this.sessions.set(item.id, item);
     this.focused.set(this.scope(context), item.id);
     const outputSubscription = processHandle.onData((data) => {

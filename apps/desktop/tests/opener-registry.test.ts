@@ -179,10 +179,10 @@ describe("opener contribution validation", () => {
     expect(await value.openers.list()).toEqual([]);
   });
 
-  it("resolves opener availability against the queried project", async () => {
+  it("shares opener availability across projects", async () => {
     const value = new PluginRuntime(
       new ToolRegistry(),
-      (_id, project) => project === "project-a",
+      () => true,
       async () => "storage",
     );
     value.add(
@@ -196,7 +196,6 @@ describe("opener contribution validation", () => {
     );
     await value.reconcile(new Set(["example.openers"]));
     expect(await value.openers.list("project-a")).toHaveLength(1);
-    // The runtime must pass the project through instead of probing globally.
-    expect(await value.openers.list("project-b")).toEqual([]);
+    expect(await value.openers.list("project-b")).toHaveLength(1);
   });
 });

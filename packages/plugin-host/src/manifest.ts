@@ -173,8 +173,6 @@ const manifestSchema = z.object({
       /^(?:[a-z][a-z-]{0,40}|data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+)$/,
     )
     .optional(),
-  configScope: z.enum(["global", "scoped"]).optional(),
-  activationScope: z.enum(["global", "scoped"]).optional(),
   banner: z
     .string()
     .max(196608)

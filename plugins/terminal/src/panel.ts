@@ -89,8 +89,7 @@ export function registerTerminalPanel(
     }
   >();
   const stateFor = (context: ToolContext) => {
-    const signal =
-      pal.context.scopeSignal?.(context.projectId) ?? pal.context.signal;
+    const signal = pal.context.resources?.signal(context) ?? pal.context.signal;
     signal.throwIfAborted();
     pal.context.signal.throwIfAborted();
     let state = scopes.get(signal);

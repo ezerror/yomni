@@ -52,7 +52,7 @@ try {
       id: "example.development",
       name: "Development panel",
       version: "1.0.0",
-      activationScope: "global",
+
       main: "index.cjs",
       permissions: [],
       declarations: {
@@ -86,9 +86,7 @@ try {
   }
   expect((await deploy("first")).status).toBe(200);
   const snapshot = await page.evaluate(async () =>
-    window.pal.plugins.list(
-      (await window.pal.projects.list()).activeId ?? "",
-    ),
+    window.pal.plugins.list((await window.pal.projects.list()).activeId ?? ""),
   );
   expect(
     snapshot.plugins.find((p) => p.manifest.id === "example.development")
@@ -121,9 +119,7 @@ try {
     ).status,
   ).toBe(200);
   const after = await page.evaluate(async () =>
-    window.pal.plugins.list(
-      (await window.pal.projects.list()).activeId ?? "",
-    ),
+    window.pal.plugins.list((await window.pal.projects.list()).activeId ?? ""),
   );
   expect(
     after.plugins.some((p) => p.manifest.id === "example.development"),

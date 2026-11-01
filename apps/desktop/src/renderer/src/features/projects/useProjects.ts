@@ -22,12 +22,19 @@ export function useProjects() {
       void window.pal.projects
         .list()
         .then(setSnapshot)
-        .catch((cause) => reportOperationError(cause));
+        .catch((cause) => {
+          setSnapshot(null);
+          setError(cause instanceof Error ? cause.message : String(cause));
+        });
     };
     window.addEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, refresh);
     const unsubscribe = window.pal.projects.onChanged(refresh);
+    const pluginsChanged = window.pal.plugins.onUiChanged((event) => {
+      if (!event.sessionId) refresh();
+    });
     return () => {
       unsubscribe();
+      pluginsChanged();
       window.removeEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, refresh);
     };
   }, []);

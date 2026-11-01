@@ -48,10 +48,11 @@ export const activate: PluginModule["activate"] = async (host) => {
   const scope = (projectId: string, sessionId?: string) => ({
     projectId,
     sessionId,
-    signal: host.scopeSignal?.(projectId) ?? host.signal,
+    signal: host.resources?.signal({ projectId }) ?? host.signal,
   });
   const ports: ChannelRuntimePorts = {
-    projectSignal: (projectId) => host.scopeSignal?.(projectId) ?? host.signal,
+    projectSignal: (projectId) =>
+      host.resources?.signal({ projectId }) ?? host.signal,
     async projects() {
       return (
         (await projects.call(

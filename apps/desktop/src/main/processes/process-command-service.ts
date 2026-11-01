@@ -171,9 +171,15 @@ export class ProcessCommandService {
     const lifetime = AbortSignal.any([
       ...(input.lifetime === "request" ? [context.signal] : []),
       this.accountSignal(),
-      ...[...new Set(callers)].map((id) =>
-        this.runtime.scopeSignal(id, context.projectId),
+      this.runtime.executionSignal(
+        input.scope === "project"
+          ? {
+              projectId: context.projectId,
+              workspacePath: context.workspacePath,
+            }
+          : context,
       ),
+      ...[...new Set(callers)].map((id) => this.runtime.lifetime(id).signal),
     ]);
     context.signal.throwIfAborted();
     lifetime.throwIfAborted();

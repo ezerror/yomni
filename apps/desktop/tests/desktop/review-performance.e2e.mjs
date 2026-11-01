@@ -149,17 +149,8 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.git",
-      null,
-      true,
-    );
-    await window.pal.plugins.setEnabled(
-      "pal.git",
-      null,
-      true,
-      ticket.value.token,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.git", true);
+    await window.pal.plugins.setEnabled("pal.git", true, ticket.value.token);
   });
   await page
     .locator(".project-row")

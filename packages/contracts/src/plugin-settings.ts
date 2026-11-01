@@ -33,11 +33,7 @@ export interface PluginSettingsContribution {
   commands: readonly string[];
 }
 export interface PluginSettingsApi {
-  read(scope?: "global" | "project"): Promise<PluginConfigSnapshot>;
-  save(
-    revision: number,
-    overrides: PluginConfigValues,
-    scope?: "global" | "project",
-  ): Promise<void>;
+  read(): Promise<PluginConfigSnapshot>;
+  save(revision: number, overrides: PluginConfigValues): Promise<void>;
   pickFile(): Promise<string | null>;
 }

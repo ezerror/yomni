@@ -20,7 +20,7 @@ export class AgentPluginRuntime extends PluginRuntime {
   readonly agent: AgentContributions;
   constructor(
     private readonly tools: ToolRegistry,
-    enabled: (id: string, projectId?: string) => boolean,
+    enabled: (id: string) => boolean,
     storagePath: (id: string) => Promise<string>,
     changed: (event: PluginUiChange) => void = () => {},
     config?: (id: string) => PluginConfigApi,
@@ -31,12 +31,13 @@ export class AgentPluginRuntime extends PluginRuntime {
     ) => NonNullable<PluginContext["localData"]>,
     panels?: (id: string) => PluginPanelsApi,
     extensions: readonly import("@anypal/plugin-host").PluginRuntimeExtension[] = [],
+    executionEnabled: (id: string, projectId?: string) => boolean = enabled,
   ) {
     let runtime: PluginRuntime;
     const agent = new AgentContributions(
       tools,
-      (id, project) => runtime.available(id, project),
-      enabled,
+      (id, project) => runtime.available(id) && executionEnabled(id, project),
+      executionEnabled,
       changed,
       (owner, context) => ({
         execute: (id, input) =>
@@ -56,10 +57,64 @@ export class AgentPluginRuntime extends PluginRuntime {
             ),
           ),
       }),
-      (owner, projectId) => runtime.scopeSignal(owner, projectId),
+      (owner, projectId) => runtime.lifetime(owner).signal,
+      (context) => runtime.executionSignal(context),
     );
     super(
-      [agent, ...extensions],
+      [
+        agent,
+        {
+          context: (entry) => {
+            const id = entry.source.manifest.id;
+            const controller = entry.controller!;
+            return {
+              runBackground: (context, task) => {
+                const current = runtime.commands.currentContext();
+                const parent =
+                  current &&
+                  current.projectId === context.projectId &&
+                  current.sessionId === context.sessionId &&
+                  current.runId === context.runId &&
+                  current.workspacePath === context.workspacePath &&
+                  current.toolCallId === context.toolCallId
+                    ? current
+                    : null;
+                const callers = parent
+                  ? (runtime.commands.authority(parent)?.callers ?? [])
+                  : [];
+                const inherited = [...new Set(callers)].map(
+                  (owner) => runtime.lifetime(owner).signal,
+                );
+                runtime.startTask({
+                  owner: id,
+                  title: context.label || entry.source.manifest.name,
+                  binding: {
+                    projectId: context.projectId,
+                    sessionId: context.sessionId,
+                    workspacePath: context.workspacePath,
+                  },
+                  scope: context.sessionId ? "session" : "project",
+                  signal: AbortSignal.any([
+                    controller.signal,
+                    runtime.executionSignal(context),
+                    ...inherited,
+                  ]),
+                  run: async ({ signal }) => {
+                    await tools.withContext({ ...context, signal }, () =>
+                      runtime.commands.withBackgroundContext(
+                        { ...context, signal },
+                        () => task(signal),
+                        parent,
+                      ),
+                    );
+                  },
+                });
+              },
+            };
+          },
+        },
+        ...extensions,
+      ],
       enabled,
       storagePath,
       changed,
@@ -70,6 +125,37 @@ export class AgentPluginRuntime extends PluginRuntime {
     );
     runtime = this;
     this.agent = agent;
+  }
+  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
+    return this.tasks
+      .list()
+      .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
+      .map((t) => ({
+        id: t.id,
+        owner: t.owner,
+        sessionId: t.binding.sessionId ?? "",
+        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+        label: t.title,
+        startedAt: t.startedAt ?? Date.now(),
+        stopping: t.status === "cancelling",
+      }))
+      .concat(this.extensions.flatMap((e) => e.backgroundTasks?.() ?? []));
+  }
+  backgroundFailures(): readonly import("@anypal/contracts").BackgroundTaskFailure[] {
+    return this.tasks
+      .list()
+      .filter((t) => t.status === "failed")
+      .map((t) => ({
+        id: t.id,
+        owner: t.owner,
+        sessionId: t.binding.sessionId ?? "",
+        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+        label: t.title,
+        failedAt: t.endedAt!,
+      }));
+  }
+  dismissBackgroundFailure(id: string): void {
+    this.tasks.dismiss(id);
   }
   get skills() {
     return this.agent.skills;

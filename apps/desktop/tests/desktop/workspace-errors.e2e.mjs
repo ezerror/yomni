@@ -61,11 +61,10 @@ try {
   });
   await page.evaluate(async () => {
     for (const id of ["pal.file-manager", "pal.terminal"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const result = await window.pal.plugins.setEnabled(
         id,
-        null,
         true,
         ticket.value.token,
       );

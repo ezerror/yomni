@@ -3,10 +3,8 @@
   "author": "PAL",
   "category": "development",
   "icon": "git-branch",
-  "activationScope": "scoped",
-  "workspaceTargets": [
-    "local"
-  ],
+
+  "workspaceTargets": ["local"],
   "locales": {
     "zh-CN": {
       "name": "项目操作",
@@ -20,9 +18,7 @@
     "pal.storage.read",
     "pal.storage.write"
   ],
-  "extensions": [
-    "pal.conversation.header"
-  ],
+  "extensions": ["pal.conversation.header"],
   "tools": [],
   "hostRenderers": {
     "entry": {

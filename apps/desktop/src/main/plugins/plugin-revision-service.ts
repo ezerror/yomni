@@ -106,7 +106,6 @@ export class PluginRevisionService {
         context.signal.throwIfAborted();
         await this.plugins.setEnabled(
           record.pluginId,
-          context.projectId ?? null,
           enable,
           record.id,
           context.signal,

@@ -44,12 +44,10 @@ try {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.filesystem",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.filesystem",
-      null,
       true,
       ticket.value.token,
     );

@@ -103,8 +103,8 @@ it("retains disabled plugin cleanup, delivers the host-bound choice, and retries
   expect(cleanup).not.toHaveBeenCalled();
   enabled = true;
   runtime.setCleanupPending(["test.cleanup"]);
-  expect(runtime.available("test.cleanup", "p")).toBe(false);
-  expect(runtime.available("test.cleanup", "another-project")).toBe(false);
+  expect(runtime.available("test.cleanup")).toBe(false);
+  expect(runtime.available("test.cleanup")).toBe(false);
   cleanup.mockRejectedValueOnce(new Error("storage unavailable"));
   await expect(
     runtime.cleanupSession("test.cleanup", event, signal),
@@ -113,9 +113,9 @@ it("retains disabled plugin cleanup, delivers the host-bound choice, and retries
     true,
   );
   // Only the host's durable acknowledgement releases capabilities.
-  expect(runtime.available("test.cleanup", "p")).toBe(false);
+  expect(runtime.available("test.cleanup")).toBe(false);
   runtime.setCleanupPending([]);
-  expect(runtime.available("test.cleanup", "p")).toBe(true);
+  expect(runtime.available("test.cleanup")).toBe(true);
   expect(cleanup).toHaveBeenLastCalledWith(event, expect.any(AbortSignal));
   await runtime.close();
 });

@@ -33,7 +33,6 @@ async function archive(version) {
       title: "Live update fixture",
       permissions: [],
       declarations: {},
-      activationScope: "global",
     }),
   );
   await writeFile(
@@ -85,7 +84,7 @@ try {
     assert.equal(result.confirmed.ok, true, JSON.stringify(result.confirmed));
     if (index === 0) {
       const enabled = await page.evaluate(
-        (pluginId) => window.pal.plugins.setEnabled(pluginId, null, true),
+        (pluginId) => window.pal.plugins.setEnabled(pluginId, true),
         id,
       );
       assert.equal(enabled.ok, true, JSON.stringify(enabled));

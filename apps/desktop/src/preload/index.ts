@@ -464,12 +464,7 @@ const api: DesktopApi = {
         "plugins:settings",
         sessionId ? { projectId, sessionId } : projectId,
       ),
-    config: (id, projectId, sessionId) =>
-      ipcRenderer.invoke("plugins:config", {
-        id,
-        projectId,
-        ...(sessionId ? { sessionId } : {}),
-      }),
+    config: (id) => ipcRenderer.invoke("plugins:config", { id }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
     uiList: (projectId, sessionId) =>
       ipcRenderer.invoke(
@@ -584,20 +579,13 @@ const api: DesktopApi = {
     hostInjection: (id, projectId) =>
       ipcRenderer.invoke("plugins:host-injection", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
-    prepareEnable: (id, projectId, enabled, sessionId) =>
-      ipcRenderer.invoke("plugins:prepare-enable", {
-        id,
-        projectId,
-        enabled,
-        ...(sessionId ? { sessionId } : {}),
-      }),
-    setEnabled: (id, projectId, enabled, token, sessionId) =>
+    prepareEnable: (id, enabled) =>
+      ipcRenderer.invoke("plugins:prepare-enable", { id, enabled }),
+    setEnabled: (id, enabled, token) =>
       ipcRenderer.invoke("plugins:set-enabled", {
         id,
-        projectId,
         enabled,
         ...(token ? { token } : {}),
-        ...(sessionId ? { sessionId } : {}),
       }),
     remove: (id) => ipcRenderer.invoke("plugins:remove", id),
     reimportChangedId: (id) =>

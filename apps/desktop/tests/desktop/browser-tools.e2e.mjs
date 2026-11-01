@@ -80,13 +80,8 @@ try {
       apiKey: "fixture",
     });
     for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
     return (await window.pal.projects.list()).items[0].path;
   }, `http://127.0.0.1:${model.address().port}/v1`);

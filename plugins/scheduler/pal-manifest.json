@@ -1,5 +1,4 @@
 {
-  "activationScope": "global",
   "extensions": ["pal.ui.workbench"],
   "author": "PAL",
   "category": "productivity",

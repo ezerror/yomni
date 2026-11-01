@@ -1,3 +1,9 @@
+import {
+  workspaceShellSource,
+  WORKSPACE_SHELL_OWNER,
+  workspaceModeKinds,
+  workspaceModeSlots,
+} from "../src/main/plugins/embedded/workspace-modes";
 import { describe, expect, it } from "vitest";
 import type { PluginSlotSnapshot, ToolContext } from "@anypal/contracts";
 import {
@@ -10,8 +16,6 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import {
   appShellSource,
   APP_SHELL_OWNER,
-  workspaceModeKinds,
-  workspaceModeSlots,
 } from "../src/main/plugins/embedded/app-shell";
 
 describe("workspace modes", () => {
@@ -21,7 +25,7 @@ describe("workspace modes", () => {
     const commands = new CommandRegistry(available);
     const instances = new SlotInstanceService(registry, commands);
     registry.register(
-      APP_SHELL_OWNER,
+      WORKSPACE_SHELL_OWNER,
       workspaceModeKinds,
       workspaceModeSlots,
       [],
@@ -66,7 +70,7 @@ describe("workspace modes", () => {
     }
     const source = {
       key: "main-window",
-      owner: APP_SHELL_OWNER,
+      owner: WORKSPACE_SHELL_OWNER,
       context: {
         sessionId: "",
         runId: "",
@@ -130,15 +134,21 @@ describe("workspace modes", () => {
       requiredHostCapabilities(source.manifest)["pal.ui.workspace-mode"],
     ).toBe(1);
     const registry = new SlotRegistry(() => true);
-    const declarations = source.manifest.declarations!;
+    const declarations = workspaceShellSource.manifest.declarations!;
     registry.register(
-      APP_SHELL_OWNER,
+      WORKSPACE_SHELL_OWNER,
       declarations.provides!.kinds!,
       declarations.provides!.slots!,
-      declarations.consumes!.slots!,
+      [],
+    );
+    registry.register(
+      APP_SHELL_OWNER,
+      [],
+      [],
+      source.manifest.declarations!.consumes!.slots!,
     );
     const value = registry.resolve(
-      APP_SHELL_OWNER,
+      WORKSPACE_SHELL_OWNER,
       WORKSPACE_MODE_SLOT,
       { locale: "en" },
       "",

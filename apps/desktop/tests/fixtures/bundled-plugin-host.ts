@@ -1,3 +1,4 @@
+import { workspaceShellSource } from "../../src/main/plugins/embedded/workspace-modes";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { AgentPluginRuntime, type ToolRegistry } from "@anypal/agent-host";
@@ -15,6 +16,7 @@ import { executorSource } from "../../src/main/plugins/embedded/executors";
 import { appShellSource } from "../../src/main/plugins/embedded/app-shell";
 import { localData } from "../../src/main/plugins/local-data";
 import { schedulingExtension } from "../../src/main/plugins/scheduling-extension";
+import { conversationRunsSource } from "../../src/main/plugins/embedded/conversation-runs";
 
 /** Real domain providers around an isolated runtime; no model or OS UI is invoked. */
 export async function bundledPluginHost(root: string, tools: ToolRegistry) {
@@ -102,6 +104,24 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
     invoke: unavailable,
   });
   const providers = [
+    conversationRunsSource({
+      conversations,
+      attachments: {
+        uploadMany: unavailable,
+        get: unavailable,
+        remove: async () => {},
+      },
+      runs: () => ({
+        start: unavailable,
+        list: async () => [],
+        cancel: () => false,
+        isSessionBusy: () => false,
+      }),
+      approvals: () => ({ list: () => [], resolve: unavailable }),
+      project: (id) => projects.get(id),
+      models: async () => [],
+      receiptPath: join(root, "run-receipts.json"),
+    }),
     projectsSource(projects, {
       listOpeners: () => [],
       openProjectWith: unavailable,
@@ -119,6 +139,7 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
     }).source,
     workspaceBindingsSource(bindings),
     executorSource(() => catalog),
+    workspaceShellSource,
     appShellSource(() => {}),
   ];
   for (const source of providers) runtime.add(source);

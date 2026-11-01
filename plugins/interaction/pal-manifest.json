@@ -1,6 +1,6 @@
 {
   "title": "User Interaction",
-  "activationScope": "global",
+
   "permissions": ["pal.runs.interact", "pal.notifications.show"],
   "provides": {
     "pal.interaction.questions": {

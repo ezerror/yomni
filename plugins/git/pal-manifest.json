@@ -1,15 +1,9 @@
 {
   "title": "Change Review",
-  "workspaceTargets": [
-    "local",
-    "ssh"
-  ],
-  "activationScope": "scoped",
+  "workspaceTargets": ["local", "ssh"],
+
   "permissions": ["pal.runs.observe"],
-  "extensions": [
-    "pal.ui.panel",
-    "pal.conversation.before-composer"
-  ],
+  "extensions": ["pal.ui.panel", "pal.conversation.before-composer"],
   "author": "PAL",
   "category": "development",
   "icon": "git-branch",
@@ -24,10 +18,7 @@
       "description": "查看每轮文件变更，支持 Git 差异对比。"
     }
   },
-  "contributions": [
-    "sessionDeleted",
-    "runChanges"
-  ],
+  "contributions": ["sessionDeleted", "runChanges"],
   "consumes": {
     "fileChanges": {
       "contract": "pal.filesystem.changes",
@@ -236,10 +227,7 @@
           "title": "读取变更审查",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -262,9 +250,7 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "kind"
-                ]
+                "required": ["kind"]
               },
               "path": {
                 "type": "string",
@@ -283,10 +269,7 @@
           "title": "生成当前文件补丁",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -309,9 +292,7 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "kind"
-                ]
+                "required": ["kind"]
               },
               "path": {
                 "type": "string",
@@ -322,9 +303,7 @@
                 "maxLength": 200
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -333,9 +312,7 @@
           "title": "预览轮次文件差异",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.fs.read"
-          ],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -350,10 +327,7 @@
                 "maxLength": 2000
               }
             },
-            "required": [
-              "runId",
-              "path"
-            ],
+            "required": ["runId", "path"],
             "additionalProperties": false
           }
         },
@@ -362,9 +336,7 @@
           "title": "打开轮次变更审查",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read"
-          ],
+          "requiredPermissions": ["pal.fs.read"],
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -379,9 +351,7 @@
                 "maxLength": 2000
               }
             },
-            "required": [
-              "runId"
-            ],
+            "required": ["runId"],
             "additionalProperties": false
           }
         },
@@ -390,10 +360,7 @@
           "title": "读取项目变更",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {},
@@ -405,10 +372,7 @@
           "title": "打开项目变更",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.fs.read",
-            "pal.process.spawn"
-          ],
+          "requiredPermissions": ["pal.fs.read", "pal.process.spawn"],
           "inputSchema": {
             "type": "object",
             "properties": {},
@@ -495,10 +459,7 @@
             },
             "props": {}
           },
-          "commands": [
-            "pal.git.project.load",
-            "pal.git.project.open"
-          ]
+          "commands": ["pal.git.project.load", "pal.git.project.open"]
         }
       ]
     }

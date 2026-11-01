@@ -403,8 +403,7 @@ it("routes external inputs and late question providers through the real plugin s
     () => true,
     async () => f.path,
   );
-  f.ports.ownerSignal = (owner, projectId) =>
-    runtime.scopeSignal(owner, projectId);
+  f.ports.ownerSignal = (owner, projectId) => runtime.lifetime(owner).signal;
   const source = conversationRunsSource(f.ports);
   runtime.add(source);
   const responded = vi.fn(async () => {});

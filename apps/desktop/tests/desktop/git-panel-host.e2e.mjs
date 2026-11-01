@@ -105,7 +105,7 @@ for (const name of ["first", "second"]) {
     tools: name === "first" ? [fileTool] : [],
     extensions: ["pal.ui.panel"],
     contributions: ["commands", "providers", "capabilities"],
-    activationScope: "scoped",
+
     declarations: {
       provides: {
         commands: [command],
@@ -243,27 +243,13 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.git",
-      null,
-      true,
-    );
-    await window.pal.plugins.setEnabled(
-      "pal.git",
-      null,
-      true,
-      ticket.value.token,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.git", true);
+    await window.pal.plugins.setEnabled("pal.git", true, ticket.value.token);
   });
   await page.evaluate(async () => {
     for (const id of ["test.first", "test.second"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page
@@ -508,14 +494,12 @@ try {
     )
     .toBe("test.first.viewer");
   await page.screenshot({ path: join(artifacts, "default-providers.png") });
-  await page.evaluate(() =>
-    window.pal.plugins.setEnabled("test.first", null, false),
-  );
+  await page.evaluate(() => window.pal.plugins.setEnabled("test.first", false));
   await expect(defaults).toContainText(
     /默认提供者不可用|Default provider unavailable/,
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("test.second", null, false),
+    window.pal.plugins.setEnabled("test.second", false),
   );
   await expect(
     page.getByText(/Open files: (没有可用提供者|No provider available)/, {

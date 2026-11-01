@@ -58,9 +58,9 @@ export const activate: PluginModule["activate"] = async (host) => {
             return scheduling.start(
               target,
               job.prompt,
-              host.scopeSignal?.(
-                target.authorizationProjectId ?? target.projectId,
-              ) ?? host.signal,
+              host.resources?.signal({
+                projectId: target.authorizationProjectId ?? target.projectId,
+              }) ?? host.signal,
             );
           },
           host.signal,

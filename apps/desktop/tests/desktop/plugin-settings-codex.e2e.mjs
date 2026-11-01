@@ -51,14 +51,9 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
     for (const id of ["pal.browser", "pal.terminal", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(`Cannot enable ${id}`);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -80,7 +75,7 @@ try {
   };
   const config = (id) =>
     page.evaluate(
-      async (id) => (await window.pal.plugins.config(id, null)).value.values,
+      async (id) => (await window.pal.plugins.config(id)).value.values,
       id,
     );
   const selectOption = async (label, option) => {

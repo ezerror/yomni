@@ -1,6 +1,6 @@
 {
   "title": "Notifications",
-  "activationScope": "global",
+
   "extensions": [],
   "author": "PAL",
   "category": "productivity",
@@ -24,14 +24,9 @@
             "maxLength": 4000
           }
         },
-        "required": [
-          "title",
-          "body"
-        ]
+        "required": ["title", "body"]
       },
-      "requiredPermissions": [
-        "pal.notifications.show"
-      ]
+      "requiredPermissions": ["pal.notifications.show"]
     }
   ],
   "locales": {
@@ -84,9 +79,7 @@
           "title": "发布通知",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.notifications.show"
-          ],
+          "requiredPermissions": ["pal.notifications.show"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -101,10 +94,7 @@
                 "maxLength": 4000
               }
             },
-            "required": [
-              "title",
-              "body"
-            ]
+            "required": ["title", "body"]
           }
         }
       ]

@@ -67,8 +67,9 @@ try {
     )
     .toBe(true);
   const metrics = await page.evaluate(async () => {
-    const { readPluginCatalog, createPluginCatalogReader } =
-      await import("/src/app/plugin-catalog.ts");
+    const { readPluginCatalog, createPluginCatalogReader } = await import(
+      "/src/app/plugin-catalog.ts"
+    );
     let calls = 0;
     const reader = createPluginCatalogReader((...args) => {
       calls++;
@@ -103,15 +104,10 @@ try {
     `Warm UI catalog P95 exceeds 10ms: ${metrics.warmP95Ms}`,
   );
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     if (!ticket.ok) throw new Error(JSON.stringify(ticket));
     await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );
@@ -125,19 +121,14 @@ try {
     });
   await expect.poll(enabled).toBe(true);
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.terminal", null, false),
+    window.pal.plugins.setEnabled("pal.terminal", false),
   );
   await expect.poll(enabled).toBe(false);
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     if (!ticket.ok) throw new Error(JSON.stringify(ticket));
     await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );

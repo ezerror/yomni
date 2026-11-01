@@ -142,11 +142,10 @@ try {
       },
     });
     for (const id of ["pal.workflow", "pal.default-agent", "pal.agents"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const enabled = await window.pal.plugins.setEnabled(
         id,
-        null,
         true,
         ticket.value.token,
       );

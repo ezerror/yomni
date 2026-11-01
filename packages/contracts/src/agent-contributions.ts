@@ -37,5 +37,9 @@ export interface AgentPluginContributions {
   readonly tools?: readonly ToolContribution[];
 }
 export interface AgentPluginContext {
+  /** Business resource ownership, independent of the plugin activation and RPC lease. */
+  readonly resources?: {
+    signal(context: Partial<ToolContext>): AbortSignal;
+  };
   readonly promptDocuments?: import("./prompt-document").PluginPromptDocumentsApi;
 }

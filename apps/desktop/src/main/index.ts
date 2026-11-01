@@ -1,3 +1,4 @@
+import { ExecutionResources } from "./services/execution-resources";
 import { StorageUsageService } from "./services/storage-usage-service";
 import { LocalEmbeddingService } from "./services/local-embedding-service";
 import { ipcMain } from "electron";
@@ -90,6 +91,7 @@ import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
 import { conversationProviderSource } from "./plugins/embedded/conversations";
 import { conversationRunsSource } from "./plugins/embedded/conversation-runs";
 import { projectsSource } from "./plugins/embedded/projects";
+import { workspaceShellSource } from "./plugins/embedded/workspace-modes";
 import { appShellSource, appShellClient } from "./plugins/embedded/app-shell";
 import { toolPresentationSource } from "./plugins/embedded/tool-presentation";
 import { executorSource, EXECUTOR_OWNER } from "./plugins/embedded/executors";
@@ -417,7 +419,6 @@ app.whenReady().then(async () => {
     paths.defaultWorkspace,
     new NodeWorkspaceDirectory(),
   );
-  await projects.initialize();
   notifications.projectLabel = (id) => projects.get(id).name;
   const eventStore = new JsonlSessionEventStore(paths.events);
   const historyIndex = new HistoryIndexClient(
@@ -585,7 +586,7 @@ app.whenReady().then(async () => {
           receiptPath: join(paths.state, "external-run-receipts.json"),
           ready: () => externalRunsReady,
           ownerSignal: (owner, projectId) =>
-            plugins.scopeSignal(owner, projectId),
+            plugins.resourceSignal(owner, { projectId }),
         }),
         executorSource(() => executorCatalog),
         conversationData.source,
@@ -598,6 +599,7 @@ app.whenReady().then(async () => {
           revealPath: (path) => shell.openPath(path),
           remove: (id) => projectRemoval.remove(id),
         }),
+        workspaceShellSource,
         appShellSource((alias, value) => {
           for (const window of BrowserWindow.getAllWindows()) {
             if (!window.isDestroyed())
@@ -689,10 +691,21 @@ app.whenReady().then(async () => {
       ...(process.env.PAL_CONFIG
         ? { overlayComposition: resolve(process.env.PAL_CONFIG) }
         : {}),
-      projects: () =>
-        [...projects.snapshot().items, projects.get("independent")].map(
-          (item) => ({ id: item.id, path: item.path }),
-        ),
+      workspaces: new ExecutionResources(
+        () =>
+          [...projects.snapshot().items, projects.get("independent")].map(
+            (item) => ({ id: item.id, path: item.path }),
+          ),
+        async (projectId, sessionId) =>
+          (
+            await conversationWorkspace(
+              projects,
+              conversations,
+              projectId,
+              sessionId,
+            )
+          ).path,
+      ),
     },
   );
   const toolSettings = new ToolSettingsService(registry, plugins.config);

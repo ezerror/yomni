@@ -3,7 +3,7 @@
   "author": "PAL",
   "category": "communication",
   "icon": "messages-square",
-  "activationScope": "global",
+
   "workspaceTargets": ["local"],
   "extensions": ["pal.ui.workbench"],
   "permissions": [

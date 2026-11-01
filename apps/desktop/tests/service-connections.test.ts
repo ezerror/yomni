@@ -28,7 +28,7 @@ function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
   const disabled = new Set<string>();
   const runtime = new PluginRuntime(
     new ToolRegistry(),
-    (id, project) => !disabled.has(`${id}:${project ?? ""}`),
+    (id) => !disabled.has(id),
     async () => "unused",
   );
   const invoke = vi.fn(async (id: string) => id);
@@ -186,12 +186,12 @@ describe("runtime service connection diagnostics", () => {
     });
     await f.runtime.close();
   });
-  it("does not substitute another provider when the selected provider is disabled in a project", async () => {
+  it("does not substitute another provider when the selected provider is disabled application-wide", async () => {
     const f = fixture();
     f.addProvider("example.a");
     f.addProvider("example.b");
     await f.reconcile();
-    f.disabled.add("example.a:p");
+    f.disabled.add("example.a");
     expect(f.snapshot("p")).toMatchObject({
       state: "provider-disabled",
       binding: { provider: "example.a" },
@@ -199,7 +199,7 @@ describe("runtime service connection diagnostics", () => {
     await expect(
       f.handle!.call("list", null, { projectId: "p" }),
     ).rejects.toThrow();
-    expect(f.snapshot("other").state).toBe("connected");
+    expect(f.snapshot("other").state).toBe("provider-disabled");
     expect(f.snapshot(undefined, (id) => id !== "example.a").state).toBe(
       "provider-unapproved",
     );

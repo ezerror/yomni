@@ -7,13 +7,11 @@ import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
 
 export function PluginTrustDialog({
   manifest,
-  project,
   busy,
   onCancel,
   onConfirm,
 }: {
   manifest: PluginManifest;
-  project: boolean;
   busy: boolean;
   onCancel(): void;
   onConfirm(): void;
@@ -30,7 +28,7 @@ export function PluginTrustDialog({
       className="plugin-trust-ui-dialog"
       icon={<ShieldCheck size={21} />}
       title={t("trust.title", { name: item.name })}
-      description={`${item.author ?? item.id} · ${item.version} · ${t(project ? "trust.project" : "trust.global")}`}
+      description={`${item.author ?? item.id} · ${item.version} · ${t("trust.global")}`}
       footer={
         <>
           <Button variant="quiet" disabled={busy} onClick={onCancel}>

@@ -120,6 +120,36 @@ it("caches distinct project pages and reuses the original page when returning", 
   expect(service.entries.size).toBe(0);
 });
 
+it("closes a settings view and cancels its requests without closing another view", async () => {
+  const { service, parent } = fixture();
+  const request = {
+    id: "example.panel",
+    projectId: "a",
+    sessionId: "",
+    locale: "en",
+  };
+  const first = await service.mount(parent, request);
+  const second = await service.mount(parent, { ...request, projectId: "b" });
+  const entry = service.entries.get(first);
+  entry.slot = "pal.ui.settings";
+  entry.request = {
+    kind: "settings",
+    id: "example",
+    projectId: null,
+    locale: "en",
+  };
+  entry.publicController = new AbortController();
+  service.close(parent, first);
+  expect(entry.publicController.signal.aborted).toBe(true);
+  expect(entry.view.webContents.close).toHaveBeenCalledOnce();
+  expect(service.entries.has(first)).toBe(false);
+  expect(service.entries.has(second)).toBe(true);
+  expect(
+    service.entries.get(second).view.webContents.close,
+  ).not.toHaveBeenCalled();
+  service.close(parent, second);
+});
+
 it("cancels admitted command workspace resolution while its old lookup is pending", async () => {
   const { service, parent } = fixture();
   const id = await service.mount(parent, {

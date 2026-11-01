@@ -189,12 +189,10 @@ try {
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.file-manager",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.file-manager",
-      null,
       true,
       ticket.value.token,
     );
@@ -230,7 +228,9 @@ try {
   const video = panel.locator(".file-pane:not([inert]) video");
   const videoElement = await video.elementHandle();
   await expect(video).not.toHaveAttribute("controls", "");
-  await expect(panel.getByRole("group", { name: "视频播放控制" })).toBeVisible();
+  await expect(
+    panel.getByRole("group", { name: "视频播放控制" }),
+  ).toBeVisible();
   await expect
     .poll(() => video.evaluate((element) => element.readyState))
     .toBeGreaterThanOrEqual(1);

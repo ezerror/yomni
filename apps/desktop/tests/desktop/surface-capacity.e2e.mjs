@@ -50,7 +50,7 @@ try {
     const config = await api.config("pal.browser", null);
     await api.saveConfig({
       id: "pal.browser",
-      projectId: null,
+
       revision: config.revision,
       overrides: { ...config.overrides, startPage: url },
     });

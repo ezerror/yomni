@@ -13,23 +13,20 @@ export interface PluginConfigField {
 }
 export type PluginConfigValues = Record<string, string | boolean | number>;
 export interface PluginConfigSnapshot {
-  scopeFile?: string;
   revision: number;
   values: PluginConfigValues;
   overrides: PluginConfigValues;
   inherited: PluginConfigValues;
-  sources: Record<string, "default" | "global" | "project" | "overlay">;
+  sources: Record<string, "default" | "global" | "overlay">;
 }
 export interface PluginConfigUpdate {
   id: string;
-  projectId: string | null;
-  sessionId?: string | undefined;
   revision: number;
-  /** Complete explicit overrides for this scope. Omitted keys inherit. */
+  /** Complete explicit application overrides. Omitted keys inherit. */
   overrides: PluginConfigValues;
 }
 export interface PluginConfigApi {
-  read(projectId?: string, sessionId?: string): Promise<PluginConfigSnapshot>;
+  read(): Promise<PluginConfigSnapshot>;
 }
 
 export interface ConfigurationScope {

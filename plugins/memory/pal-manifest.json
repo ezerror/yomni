@@ -1,6 +1,6 @@
 {
   "title": "Memory",
-  "activationScope": "global",
+
   "author": "PAL",
   "category": "productivity",
   "requiresHost": { "pal.context.models": 1 },

@@ -5,7 +5,7 @@ import type { ScheduledRunHostApi } from "../services/scheduled-run-host";
 /** Host authority only. The consumer owns its schedule rules, clock and storage. */
 export function schedulingExtension(
   available: (owner: string, projectId: string) => boolean,
-  scopeSignal: (owner: string, projectId: string) => AbortSignal,
+  resourceSignal: (owner: string, projectId: string) => AbortSignal,
   getHost: () => ScheduledRunHostApi | undefined,
 ): PluginRuntimeExtension {
   return {
@@ -67,7 +67,7 @@ export function schedulingExtension(
             AbortSignal.any([
               signal,
               activation,
-              scopeSignal(owner, projectId),
+              resourceSignal(owner, projectId),
             ]),
             options,
           );

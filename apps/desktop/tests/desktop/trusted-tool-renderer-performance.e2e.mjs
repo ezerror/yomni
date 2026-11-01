@@ -116,9 +116,8 @@ try {
       ["fetch", "ui", "module"].map((phase) => [
         phase,
         Math.round(
-          performance
-            .getEntriesByName(`pal:trusted-renderer:${phase}`)
-            .at(-1)?.duration ?? 0,
+          performance.getEntriesByName(`pal:trusted-renderer:${phase}`).at(-1)
+            ?.duration ?? 0,
         ),
       ]),
     ),
@@ -137,7 +136,7 @@ try {
   const pluginHeapAfter = await heap();
   const project = await page.evaluate(() => window.pal.projects.list());
   await page.evaluate(
-    (id) => window.pal.plugins.setEnabled("pal.todo", id, false),
+    (id) => window.pal.plugins.setEnabled("pal.todo", false),
     project.activeId,
   );
   await expect(page.locator(".tool-node")).toHaveCount(300);

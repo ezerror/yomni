@@ -115,7 +115,7 @@ it("managed backend commands survive closing the source tool channel, then revok
     activation: host.signal,
     registry: runtime.commands,
     current: () => tools.currentContext(),
-    scope: () => runtime.scopeSignal("example.task", "p"),
+    scope: () => runtime.lifetime("example.task").signal,
     account: () => account.signal,
     bindOperation() {},
   });
@@ -207,36 +207,44 @@ it("starts a child background command without inheriting an unrelated caller bud
     activation: host.signal,
     registry: runtime.commands,
     current: () => tools.currentContext(),
-    scope: () => runtime.scopeSignal("example.task", "p"),
+    scope: () => runtime.lifetime("example.task").signal,
     account: () => lifetime.signal,
     bindOperation() {},
   });
   runtime.commands.register(
     "pal.process",
-    [{
-      id: "pal.process.read",
-      title: "read",
-      visibility: "public",
-      inputSchema: { type: "object" },
-      requiredPermissions: ["pal.process.spawn"],
-      run: () => "child result",
-    }],
+    [
+      {
+        id: "pal.process.read",
+        title: "read",
+        visibility: "public",
+        inputSchema: { type: "object" },
+        requiredPermissions: ["pal.process.spawn"],
+        run: () => "child result",
+      },
+    ],
     lifetime.signal,
     true,
   );
   runtime.commands.register(
     "example.task",
-    [{
-      id: "example.task.parent",
-      title: "parent",
-      inputSchema: { type: "object" },
-      requiredPermissions: [],
-      run: () => tools.withContext(child, () => {
-        host.runBackground!(child, async (signal) => {
-          result = await bind({ ...child, signal }).execute("pal.process.read", {});
-        });
-      }),
-    }],
+    [
+      {
+        id: "example.task.parent",
+        title: "parent",
+        inputSchema: { type: "object" },
+        requiredPermissions: [],
+        run: () =>
+          tools.withContext(child, () => {
+            host.runBackground!(child, async (signal) => {
+              result = await bind({ ...child, signal }).execute(
+                "pal.process.read",
+                {},
+              );
+            });
+          }),
+      },
+    ],
     lifetime.signal,
   );
   try {

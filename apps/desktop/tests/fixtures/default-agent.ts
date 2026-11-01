@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { pluginPath } from "../../tools/workspace-paths.mjs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -17,6 +18,7 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
     delete require.cache[entry];
     const module = require(entry) as PluginModule;
     const contributions = await module.activate({
+      lifetime: new ResourceLifetime(),
       pluginId: "pal.default-agent",
       storagePath: "",
       grantedPermissions: new Set(),

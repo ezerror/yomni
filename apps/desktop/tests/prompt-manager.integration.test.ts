@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import { afterEach, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -75,13 +76,15 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
         "pal.prompt-manager": pluginPath("prompt-manager"),
       },
       defaultComposition: defaults,
-      projects: () => [{ id: "one", path: workspace }],
+      workspaces: new ExecutionResources(() => [
+        { id: "one", path: workspace },
+      ]),
     },
   );
   try {
     await service.initialize();
     // Explicit fixture consent; composition alone must never grant activation.
-    await service.setEnabled("example.project-policy", "one", true);
+    await service.setEnabled("example.project-policy", true);
     expect(
       service
         .settingsList("one")
@@ -167,7 +170,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     }
     expect(await run("one")).toContain("用户编辑的基础提示词");
     expect(await run("one")).toContain("用户编辑的项目提示词");
-    await service.setEnabled("pal.prompt-manager", null, false);
+    await service.setEnabled("pal.prompt-manager", false);
     const restored = await run("one");
     expect(restored).toContain("你是 PAL");
     expect(restored).toContain("项目原文");

@@ -1,7 +1,6 @@
 {
   "title": "Desktop Pets",
-  "activationScope": "global",
-  "configScope": "global",
+
   "author": "PAL",
   "category": "personalization",
   "icon": "paw-print",
@@ -12,9 +11,7 @@
     "pal.network.fetch",
     "pal.runs.observe"
   ],
-  "extensions": [
-    "pal.ui.settings"
-  ],
+  "extensions": ["pal.ui.settings"],
   "settings": {
     "title": "Desktop pets",
     "frontend": "pets",
@@ -258,9 +255,7 @@
           "title": "读取宠物列表",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.storage.read"
-          ],
+          "requiredPermissions": ["pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -278,7 +273,11 @@
             "additionalProperties": false,
             "properties": {
               "id": { "type": "string", "minLength": 1, "maxLength": 100 },
-              "offset": { "type": "integer", "minimum": 0, "maximum": 20971520 },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20971520
+              },
               "animated": { "type": "boolean" }
             },
             "required": ["id"]
@@ -289,10 +288,7 @@
           "title": "导入宠物",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.storage.read",
-            "pal.storage.write"
-          ],
+          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -303,9 +299,7 @@
                 "maxLength": 4096
               }
             },
-            "required": [
-              "source"
-            ]
+            "required": ["source"]
           }
         },
         {
@@ -328,9 +322,7 @@
                 "maxLength": 100
               }
             },
-            "required": [
-              "id"
-            ]
+            "required": ["id"]
           }
         },
         {
@@ -369,9 +361,7 @@
                 "maxLength": 100
               }
             },
-            "required": [
-              "id"
-            ]
+            "required": ["id"]
           }
         }
       ]

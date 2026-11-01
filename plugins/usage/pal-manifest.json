@@ -1,12 +1,10 @@
 {
   "title": "Usage",
-  "activationScope": "global",
+
   "author": "PAL",
   "category": "productivity",
   "icon": "chart-no-axes-column-increasing",
-  "extensions": [
-    "pal.ui.settings"
-  ],
+  "extensions": ["pal.ui.settings"],
   "settings": {
     "title": "Usage statistics",
     "frontend": "usage",
@@ -29,9 +27,7 @@
       "description": "在本地统计服务端返回的 Token 用量和活跃趋势。"
     }
   },
-  "contributions": [
-    "runCompleted"
-  ],
+  "contributions": ["runCompleted"],
   "requiresHost": {
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
@@ -75,9 +71,7 @@
           "title": "读取用量统计",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.storage.read"
-          ],
+          "requiredPermissions": ["pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -99,8 +93,5 @@
       ]
     }
   },
-  "permissions": [
-    "pal.storage.write",
-    "pal.runs.observe"
-  ]
+  "permissions": ["pal.storage.write", "pal.runs.observe"]
 }

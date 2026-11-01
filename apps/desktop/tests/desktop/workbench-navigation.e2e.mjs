@@ -67,13 +67,11 @@ try {
     localStorage.setItem("pal.sidebar.project-sort", "manual");
     const ticket = await window.pal.plugins.prepareEnable(
       "test.workbench",
-      null,
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const result = await window.pal.plugins.setEnabled(
       "test.workbench",
-      null,
       true,
       ticket.value.token,
     );

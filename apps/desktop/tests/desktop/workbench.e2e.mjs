@@ -84,13 +84,11 @@ try {
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "test.workbench",
-      null,
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const result = await window.pal.plugins.setEnabled(
       "test.workbench",
-      null,
       true,
       ticket.value.token,
     );
@@ -180,7 +178,7 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "custom.png") });
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("test.workbench", null, false),
+    window.pal.plugins.setEnabled("test.workbench", false),
   );
   await expect(page.locator(".workspace")).toBeVisible();
   await expect(composer).toHaveValue("保留输入草稿");

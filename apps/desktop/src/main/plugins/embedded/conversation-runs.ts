@@ -598,7 +598,7 @@ export function conversationRunsSource(
       name: "Conversation Runs",
       version: "1.0.0",
       main: "embedded",
-      activationScope: "global",
+
       category: "system",
       description:
         "Submit external conversation inputs and relay owner-bound run interactions",

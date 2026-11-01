@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
         "pal.fs.write",
       ]);
       const contributions = await workspace.module.activate({
+        lifetime: new ResourceLifetime(),
         pluginId: workspace.source.manifest.id,
         storagePath: root,
         grantedPermissions: grants,
@@ -101,6 +103,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
         "pal.fs.write",
       ]);
       const contributions = await plugin.module.activate({
+        lifetime: new ResourceLifetime(),
         pluginId: plugin.source.manifest.id,
         storagePath: root,
         grantedPermissions: grants,

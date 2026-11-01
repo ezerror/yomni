@@ -77,7 +77,7 @@ it.each(keys)(
       expect(runtime.list()[0]).toMatchObject({ state: "error" });
       expect(runtime.list()[0]?.error).toContain("Undeclared");
       expect(activate).not.toHaveBeenCalled();
-      expect(runtime.available(manifest.id, "p")).toBe(false);
+      expect(runtime.available(manifest.id)).toBe(false);
     } finally {
       await runtime.close();
     }

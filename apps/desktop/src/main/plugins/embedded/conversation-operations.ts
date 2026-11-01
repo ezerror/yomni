@@ -512,7 +512,7 @@ export function conversationOperationsSource(ports: {
       version: "1.0.0",
       main: "embedded",
       category: "system",
-      activationScope: "global",
+
       permissions: [
         CONVERSATION_READ,
         CONVERSATION_WRITE,

@@ -58,14 +58,9 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
     for (const id of ["pal.imagegen", "pal.prompt-manager"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();

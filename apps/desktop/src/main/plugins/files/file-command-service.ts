@@ -192,8 +192,9 @@ export class FileCommandService {
         else {
           const lifetime = AbortSignal.any([
             this.grants.signal,
-            ...[...new Set(execution.callers ?? [])].map((owner) =>
-              this.runtime!.scopeSignal(owner, execution.context.projectId),
+            this.runtime!.executionSignal(execution.context),
+            ...[...new Set(execution.callers ?? [])].map(
+              (owner) => this.runtime!.lifetime(owner).signal,
             ),
           ]);
           const key = JSON.stringify([
@@ -272,9 +273,12 @@ export class FileCommandService {
         // to the callers' plugin/project scopes, and to the grant revision.
         const resourceSignal = AbortSignal.any([
           this.grants.signal,
-          ...(this.runtime?.scopeSignal
-            ? [...new Set(execution.callers ?? [])].map((owner) =>
-                this.runtime!.scopeSignal(owner, execution.context.projectId),
+          ...(this.runtime
+            ? [this.runtime.executionSignal(execution.context)]
+            : []),
+          ...(this.runtime?.lifetime
+            ? [...new Set(execution.callers ?? [])].map(
+                (owner) => this.runtime!.lifetime(owner).signal,
               )
             : [execution.context.signal]),
         ]);

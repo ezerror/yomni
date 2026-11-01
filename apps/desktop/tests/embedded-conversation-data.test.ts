@@ -90,7 +90,7 @@ describe("embedded conversation service provider", () => {
         new Set([provider.source.manifest.id, consumerManifest.id]),
       );
       expect(
-        runtime.available(consumerManifest.id, "one"),
+        runtime.available(consumerManifest.id),
         JSON.stringify(runtime.list()),
       ).toBe(true);
       const history = handles?.history as ServiceHandle;

@@ -87,7 +87,7 @@ export async function codingWorkspace(
             registry: runtime.commands,
             current: () => registry.currentContext(),
             scope: (project) =>
-              runtime.scopeSignal(entry.source.manifest.id, project),
+              runtime.lifetime(entry.source.manifest.id).signal,
             account: () => lifetime.signal,
             bindOperation: (id, signal) => processes.bindOperation(id, signal),
           }),

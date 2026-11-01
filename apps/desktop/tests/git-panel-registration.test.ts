@@ -71,7 +71,7 @@ it("activates the shipped review panel with every callable command permission an
   });
   try {
     await runtime.reconcile(new Set([manifest.id]));
-    expect(runtime.available(manifest.id, "p")).toBe(true);
+    expect(runtime.available(manifest.id)).toBe(true);
     const panel = runtime.ui
       .list("p")
       .find((item) => item.id === "pal.git.panel");
@@ -157,7 +157,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
   });
   try {
     await runtime.reconcile(new Set([manifest.id]));
-    expect(runtime.available(manifest.id, "p")).toBe(true);
+    expect(runtime.available(manifest.id)).toBe(true);
     const context = {
       projectId: "p",
       sessionId: "s",

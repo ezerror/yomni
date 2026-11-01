@@ -132,11 +132,10 @@ try {
       "pal.git",
     ]) {
       const target = id === "pal.worktrees" ? null : projectId;
-      const ticket = await window.pal.plugins.prepareEnable(id, target, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const enabled = await window.pal.plugins.setEnabled(
         id,
-        target,
         true,
         ticket.value.token,
       );
@@ -310,20 +309,12 @@ async function verify(page, projectId, git, sessionId) {
     .toBe("builtin project actions acceptance");
   await expect(commitDialog).toHaveCount(0);
   await page.evaluate(async (projectId) => {
-    const result = await window.pal.plugins.setEnabled(
-      "pal.git",
-      projectId,
-      false,
-    );
+    const result = await window.pal.plugins.setEnabled("pal.git", false);
     if (!result.ok) throw Error(JSON.stringify(result));
   }, projectId);
   await expect(changes).toHaveCount(0);
   await page.evaluate(async () => {
-    const result = await window.pal.plugins.setEnabled(
-      "pal.worktrees",
-      null,
-      false,
-    );
+    const result = await window.pal.plugins.setEnabled("pal.worktrees", false);
     if (!result.ok) throw Error(JSON.stringify(result));
   });
   await expect(workspaces).toHaveCount(0);

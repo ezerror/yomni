@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { expect, it } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ it("loads the built computer plugin and dispatches tools through the actual host
   const module = await source.load();
   try {
     const contributions = await activateCommandPlugin(module, {
+      lifetime: new ResourceLifetime(),
       pluginId: source.manifest.id,
       storagePath,
       signal: lifetime.signal,
@@ -95,6 +97,7 @@ it("loads the immutable offline computer-use package with its own dependency gra
     const lifetime = new AbortController();
     try {
       const contributions = await activateCommandPlugin(module, {
+        lifetime: new ResourceLifetime(),
         pluginId: source.manifest.id,
         storagePath: join(root, "storage"),
         signal: lifetime.signal,

@@ -83,6 +83,18 @@ select {
 button {
   color: inherit;
 }
+.application-plugin-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background: var(--app-bg);
+}
+.application-plugin-workspace > .plugin-settings-view {
+  flex: 1;
+  min-height: 0;
+}
 .shell {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);

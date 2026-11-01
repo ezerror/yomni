@@ -18,7 +18,7 @@ export class RunChangesRegistry {
       owner: string,
       context: RunChangesContext,
     ) => NonNullable<RunChangesContext["command"]>,
-    private readonly scopeSignal?: (
+    private readonly resourceSignal?: (
       owner: string,
       projectId: string,
     ) => AbortSignal,
@@ -50,8 +50,8 @@ export class RunChangesRegistry {
         if (!this.available(owner, context.projectId)) return;
         const lifetime = AbortSignal.any([
           provider.signal,
-          ...(this.scopeSignal
-            ? [this.scopeSignal(owner, context.projectId)]
+          ...(this.resourceSignal
+            ? [this.resourceSignal(owner, context.projectId)]
             : []),
         ]);
         const signal = AbortSignal.any([

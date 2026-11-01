@@ -146,8 +146,7 @@ try {
   await expect(panel).not.toContainText("周末出游");
   const projects = await page.evaluate(() => window.pal.projects.list());
   await page.evaluate(
-    (project) =>
-      window.pal.plugins.setEnabled("pal.todo", project, false),
+    (project) => window.pal.plugins.setEnabled("pal.todo", false),
     projects.activeId,
   );
   await expect(page.locator(".plugin-header-button")).toHaveCount(0);

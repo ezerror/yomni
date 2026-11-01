@@ -61,14 +61,9 @@ try {
   await page.reload();
   await expect(trigger).toContainText("model-b");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.browser",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
     await window.pal.plugins.setEnabled(
       "pal.browser",
-      null,
       true,
       ticket.value.token,
     );

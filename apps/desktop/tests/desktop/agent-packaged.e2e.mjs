@@ -128,12 +128,10 @@ try {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
       "example.pass-through-agent",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "example.pass-through-agent",
-      null,
       true,
       ticket.value.token,
     );
@@ -187,9 +185,7 @@ try {
 } catch (error) {
   await writeFile(join(evidence, "failure.txt"), String(error.stack ?? error));
   if (app)
-    await (
-      await app.firstWindow()
-    )
+    await (await app.firstWindow())
       .screenshot({ path: join(evidence, "failure.png") })
       .catch(() => {});
   throw error;

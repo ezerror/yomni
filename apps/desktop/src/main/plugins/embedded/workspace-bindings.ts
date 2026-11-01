@@ -178,7 +178,7 @@ export function workspaceBindingsSource(
       apiVersion: 1,
       version: "1.0.0",
       main: "embedded",
-      activationScope: "global",
+
       category: "system",
       permissions: [READ, WRITE],
       contributions: ["permissions"],

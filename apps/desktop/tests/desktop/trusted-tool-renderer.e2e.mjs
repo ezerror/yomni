@@ -97,7 +97,7 @@ try {
   assert.equal(nativeViewsAfter, nativeViewsBefore);
   const project = await page.evaluate(() => window.pal.projects.list());
   await page.evaluate(
-    (id) => window.pal.plugins.setEnabled("pal.todo", id, false),
+    (id) => window.pal.plugins.setEnabled("pal.todo", false),
     project.activeId,
   );
   await expect(page.locator(".mu-tool-execution")).toHaveCount(0);

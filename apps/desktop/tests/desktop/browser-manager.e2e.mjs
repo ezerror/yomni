@@ -26,17 +26,8 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    const t = await window.pal.plugins.prepareEnable(
-      "pal.browser",
-      null,
-      true,
-    );
-    await window.pal.plugins.setEnabled(
-      "pal.browser",
-      null,
-      true,
-      t.value.token,
-    );
+    const t = await window.pal.plugins.prepareEnable("pal.browser", true);
+    await window.pal.plugins.setEnabled("pal.browser", true, t.value.token);
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
   await page
@@ -47,7 +38,8 @@ try {
     app.evaluate(async ({ BrowserWindow }, code) => {
       const v = BrowserWindow.getAllWindows()[0].contentView.children.find(
         (v) =>
-          v.webContents?.getURL().startsWith("pal-plugin-ui:") && v.getVisible(),
+          v.webContents?.getURL().startsWith("pal-plugin-ui:") &&
+          v.getVisible(),
       );
       return v ? v.webContents.executeJavaScript(code) : null;
     }, code);
@@ -62,7 +54,8 @@ try {
     const png = await app.evaluate(async ({ BrowserWindow }) => {
       const v = BrowserWindow.getAllWindows()[0].contentView.children.find(
         (v) =>
-          v.webContents?.getURL().startsWith("pal-plugin-ui:") && v.getVisible(),
+          v.webContents?.getURL().startsWith("pal-plugin-ui:") &&
+          v.getVisible(),
       );
       await v.webContents.executeJavaScript(
         "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))",

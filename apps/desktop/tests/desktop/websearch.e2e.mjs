@@ -69,10 +69,10 @@ try {
     async () => (await window.pal.projects.list()).activeId,
   );
   await page.evaluate(async (failure) => {
-    const config = await window.pal.plugins.config("pal.websearch", null);
+    const config = await window.pal.plugins.config("pal.websearch");
     await window.pal.plugins.saveConfig({
       id: "pal.websearch",
-      projectId: null,
+
       revision: config.value.revision,
       overrides: failure
         ? { browserPath: "D:/missing-fixture-browser/chrome.exe" }
@@ -89,13 +89,8 @@ try {
       apiKey: "test-only",
     });
     for (const id of ["pal.websearch", "pal.browser"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
@@ -199,7 +194,7 @@ try {
     mainErrors,
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.websearch", null, false),
+    window.pal.plugins.setEnabled("pal.websearch", false),
   );
   assert.deepEqual(errors, []);
   console.log(

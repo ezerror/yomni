@@ -63,13 +63,8 @@ try {
   const page = await app.firstWindow();
   await page.evaluate(async () => {
     for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -195,7 +190,7 @@ try {
   await screenshot("browser-settings.png");
   const project = await page.evaluate(async () => {
     const p = (await window.pal.projects.list()).activeId;
-    await window.pal.plugins.setEnabled("pal.browser", p, false);
+    await window.pal.plugins.setEnabled("pal.browser", false);
     return p;
   });
   await expect(
@@ -204,14 +199,9 @@ try {
       .getByRole("button", { name: "浏览器设置", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(async (p) => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.browser",
-      p,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
     await window.pal.plugins.setEnabled(
       "pal.browser",
-      p,
       true,
       ticket.value.token,
     );

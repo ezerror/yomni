@@ -69,9 +69,9 @@ export class CommandRegistry {
   constructor(
     private readonly available: (owner: string, projectId: string) => boolean,
     grantedPermissions?: (owner: string) => readonly PluginPermission[],
-    private readonly scopeSignal?: (
+    private readonly resourceSignal?: (
       owner: string,
-      projectId: string,
+      context: import("@anypal/contracts").ToolContext,
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
@@ -80,7 +80,7 @@ export class CommandRegistry {
       (id) => this.entries.get(id),
       available,
       grantedPermissions,
-      scopeSignal,
+      resourceSignal,
       mayCall,
       (owner, command, provider, context) =>
         this.providerPolicy(owner, command, provider, context),
@@ -465,8 +465,8 @@ export class CommandRegistry {
     });
     return AbortSignal.any([
       entry.signal,
-      ...(!entry.host && this.scopeSignal
-        ? [this.scopeSignal(entry.owner, context.projectId ?? "")]
+      ...(!entry.host && this.resourceSignal
+        ? [this.resourceSignal(entry.owner, context)]
         : []),
     ]);
   }

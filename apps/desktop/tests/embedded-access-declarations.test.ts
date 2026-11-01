@@ -1,3 +1,4 @@
+import { workspaceShellSource } from "../src/main/plugins/embedded/workspace-modes";
 import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import { projectsSource } from "../src/main/plugins/embedded/projects";
@@ -22,6 +23,7 @@ const sources = [
   conversationProviderSource({ conversations: {} } as never).source,
   conversationRunsSource({} as never),
   executorSource(() => ({}) as never),
+  workspaceShellSource,
   appShellSource(() => {}),
 ];
 

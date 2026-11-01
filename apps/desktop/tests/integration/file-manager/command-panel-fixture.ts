@@ -29,7 +29,8 @@ export async function panel(workspacePath: string) {
   files.register({
     commands: registry,
     permissions: new PermissionRegistry(),
-    scopeSignal: () => lifetime.signal,
+    lifetime: () => ({ signal: lifetime.signal }),
+    executionSignal: () => lifetime.signal,
   } as any);
   const { source } = await builtPlugin("file-manager");
   const module = await source.load();

@@ -1,14 +1,12 @@
 {
   "title": "TODO",
-  "activationScope": "scoped",
+
   "permissions": ["pal.runs.observe"],
   "contributions": ["sessionDeleted"],
   "author": "PAL",
   "category": "tasks",
   "icon": "tasks",
-  "extensions": [
-    "pal.conversation.before-composer"
-  ],
+  "extensions": ["pal.conversation.before-composer"],
   "hostRenderers": {
     "todo-result": {
       "entry": "todo-result.js",
@@ -39,12 +37,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "get",
-              "add",
-              "update",
-              "delete"
-            ]
+            "enum": ["get", "add", "update", "delete"]
           },
           "content": {
             "oneOf": [
@@ -66,12 +59,7 @@
             ]
           },
           "status": {
-            "enum": [
-              "pending",
-              "inProgress",
-              "completed",
-              "cancelled"
-            ]
+            "enum": ["pending", "inProgress", "completed", "cancelled"]
           },
           "todoId": {
             "oneOf": [
@@ -91,9 +79,7 @@
             ]
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "presentation": {
@@ -107,15 +93,10 @@
             "path": "todos"
           }
         ],
-        "targets": [
-          "action"
-        ],
+        "targets": ["action"],
         "tone": "teal"
       },
-      "requiredPermissions": [
-        "pal.storage.read",
-        "pal.storage.write"
-      ],
+      "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
       "title": "管理任务清单"
     }
   ],
@@ -171,20 +152,12 @@
           "title": "管理任务清单",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.storage.read",
-            "pal.storage.write"
-          ],
+          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "action": {
-                "enum": [
-                  "get",
-                  "add",
-                  "update",
-                  "delete"
-                ]
+                "enum": ["get", "add", "update", "delete"]
               },
               "content": {
                 "oneOf": [
@@ -206,12 +179,7 @@
                 ]
               },
               "status": {
-                "enum": [
-                  "pending",
-                  "inProgress",
-                  "completed",
-                  "cancelled"
-                ]
+                "enum": ["pending", "inProgress", "completed", "cancelled"]
               },
               "todoId": {
                 "oneOf": [
@@ -231,9 +199,7 @@
                 ]
               }
             },
-            "required": [
-              "action"
-            ],
+            "required": ["action"],
             "type": "object"
           }
         }
@@ -255,9 +221,7 @@
             "version": 1
           },
           "content": {
-            "toolNames": [
-              "todo_manage"
-            ],
+            "toolNames": ["todo_manage"],
             "component": {
               "module": "todo-presentation",
               "export": "default"
@@ -282,9 +246,7 @@
       "mode": "static",
       "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
       "when": {
-        "anyToolAvailable": [
-          "todo_manage"
-        ]
+        "anyToolAvailable": ["todo_manage"]
       }
     }
   ]

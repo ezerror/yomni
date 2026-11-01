@@ -88,9 +88,9 @@ try {
   }, workspace);
   for (const id of ["pal.default-agent", "pal.filesystem", "pal.agents"]) {
     const result = await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       return ticket.ok
-        ? window.pal.plugins.setEnabled(id, null, true, ticket.value.token)
+        ? window.pal.plugins.setEnabled(id, true, ticket.value.token)
         : ticket;
     }, id);
     assert.equal(result.ok, true, `${id} could not be enabled`);

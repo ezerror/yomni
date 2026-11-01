@@ -378,13 +378,8 @@ try {
       "example.slot-demo",
       "example.fs-preview",
     ]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page
@@ -605,18 +600,16 @@ try {
     path: "artifacts/desktop/file-manager-host/host.png",
   });
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.file-manager", null, false),
+    window.pal.plugins.setEnabled("pal.file-manager", false),
   );
   await expect(page.locator("[data-host-plugin-panel]")).toHaveCount(0);
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.file-manager",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.file-manager",
-      null,
       true,
       ticket.value.token,
     );
@@ -647,7 +640,7 @@ try {
     page.getByRole("button", { name: "检查完成：A", exact: true }),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("example.review-fixture", null, false),
+    window.pal.plugins.setEnabled("example.review-fixture", false),
   );
   await expect(
     page.getByRole("button", { name: "检查完成：A", exact: true }),
@@ -655,12 +648,10 @@ try {
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "example.review-fixture",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "example.review-fixture",
-      null,
       true,
       ticket.value.token,
     );
@@ -767,11 +758,7 @@ try {
     ),
   ).toContain("PermissionDenied");
   await page.evaluate(() =>
-    window.pal.plugins.fileAccess.choose(
-      "example.fs-preview",
-      "default",
-      true,
-    ),
+    window.pal.plugins.fileAccess.choose("example.fs-preview", "default", true),
   );
   await fsGuest(
     `window.writeFs({operation:"create",path:${JSON.stringify(join(data, "second", "granted.txt"))}})`,

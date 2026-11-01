@@ -84,12 +84,10 @@ try {
   await page.evaluate(async () => {
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.file-manager",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.file-manager",
-      null,
       true,
       ticket.value.token,
     );

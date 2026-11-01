@@ -60,12 +60,10 @@ async function enableDefaultAgent(app, page) {
     await page.evaluate(async () => {
       const ticket = await window.pal.plugins.prepareEnable(
         "pal.default-agent",
-        null,
         true,
       );
       await window.pal.plugins.setEnabled(
         "pal.default-agent",
-        null,
         true,
         ticket.value.token,
       );
@@ -562,7 +560,7 @@ try {
   ).toBeEditable();
   record("Project mode round trip retains assistant chats");
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.app-assistants", null, false),
+    window.pal.plugins.setEnabled("pal.app-assistants", false),
   );
   await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
   await expect(

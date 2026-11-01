@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("node-pty", () => ({ spawn: vi.fn() }));
 import { mkdtemp, rm } from "node:fs/promises";
@@ -64,6 +65,7 @@ async function fixture(nodeShell = false) {
   };
   const plugin = await builtPlugin("hooks");
   const contributions = await plugin.module.activate({
+    lifetime: new ResourceLifetime(),
     ...api,
     command: () => ({ execute }),
     pluginId: "pal.hooks",

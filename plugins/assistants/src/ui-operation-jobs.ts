@@ -42,8 +42,8 @@ export class AssistantUiOperations {
       throw new Error(
         "Memory operations are unavailable. Restart PAL and try again.",
       );
-    const scopeSignal = this.host.scopeSignal?.(context.projectId);
-    scopeSignal?.throwIfAborted();
+    const resourceSignal = this.host.resources?.signal(context);
+    resourceSignal?.throwIfAborted();
     this.prune();
     if (this.operations.size >= MAX_OPERATIONS) {
       for (const [id, operation] of this.operations) {
@@ -70,7 +70,7 @@ export class AssistantUiOperations {
           const signal = AbortSignal.any([
             this.host.signal,
             backgroundSignal,
-            ...(scopeSignal ? [scopeSignal] : []),
+            ...(resourceSignal ? [resourceSignal] : []),
           ]);
           try {
             signal.throwIfAborted();

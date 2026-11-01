@@ -65,12 +65,10 @@ try {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.default-agent",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.default-agent",
-      null,
       true,
       ticket.value.token,
     );
@@ -299,9 +297,8 @@ try {
   expect(
     await page.evaluate(
       (id) =>
-        JSON.parse(
-          localStorage.getItem(`pal.composer.draft.v1:default:${id}`),
-        ).input,
+        JSON.parse(localStorage.getItem(`pal.composer.draft.v1:default:${id}`))
+          .input,
       saved.id,
     ),
   ).toBe(answer + "\n\nExisting editable draft");
@@ -348,8 +345,7 @@ try {
   await expect(page.getByText(/来源对话或消息已不可用/)).toBeVisible();
   expect(
     await page.evaluate(
-      (id) =>
-        window.pal.conversations.get(id).then((result) => result.value),
+      (id) => window.pal.conversations.get(id).then((result) => result.value),
       branch.id,
     ),
   ).not.toBeNull();
@@ -409,8 +405,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         branch.id,
       )
     ).messages,
@@ -445,8 +440,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         editedBranch.id,
       )
     ).messages,
@@ -478,8 +472,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,
@@ -492,8 +485,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,
@@ -501,8 +493,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         editedBranch.id,
       )
     ).messages,
@@ -521,9 +512,7 @@ try {
         (
           await page.evaluate(
             (id) =>
-              window.pal.conversations
-                .get(id)
-                .then((result) => result.value),
+              window.pal.conversations.get(id).then((result) => result.value),
             regenerated.id,
           )
         ).run?.status,
@@ -540,8 +529,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,

@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { expect, it } from "vitest";
 import type { PluginContext, PluginModule } from "@anypal/contracts";
 import { pal } from "../../../packages/plugin-sdk/src/pal";
@@ -9,6 +10,7 @@ import { resolve } from "node:path";
 
 function context(id: string, signal: AbortSignal): PluginContext {
   return {
+    lifetime: new ResourceLifetime(),
     pluginId: id,
     signal,
     storagePath: "unused",

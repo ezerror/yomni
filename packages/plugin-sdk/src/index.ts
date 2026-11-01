@@ -202,3 +202,9 @@ export type {
   TaskSnapshot,
   TaskHandle,
 } from "@anypal/contracts";
+
+export type {
+  PluginLifetime,
+  PluginCallContext,
+  PluginCallRequest,
+} from "@anypal/contracts";

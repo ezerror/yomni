@@ -106,12 +106,10 @@ try {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.empty-files",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "pal.empty-files",
-      null,
       true,
       ticket.value.token,
     );

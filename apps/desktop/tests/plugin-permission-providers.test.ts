@@ -103,7 +103,7 @@ describe("plugin-defined permission providers", () => {
     try {
       await runtime.reconcile(wanted);
       expect(
-        runtime.available("example.consumer", "project"),
+        runtime.available("example.consumer"),
         JSON.stringify(runtime.list()),
       ).toBe(true);
       expect(duringActivation).toBe(7);
@@ -121,7 +121,7 @@ describe("plugin-defined permission providers", () => {
       expect(await pending).toBe("revoked");
       expect(subscriptions).toBe(0);
       expect(runtime.permissions.get(permission)).toBeUndefined();
-      expect(runtime.available("example.consumer", "project")).toBe(false);
+      expect(runtime.available("example.consumer")).toBe(false);
       await expect(
         previous.call("read", {}, { projectId: "project" }),
       ).rejects.toThrow();

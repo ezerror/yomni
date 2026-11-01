@@ -18,7 +18,7 @@ export const toolPresentationSource: PluginSource = {
     version: "1.0.0",
     main: "embedded",
     category: "system",
-    activationScope: "global",
+
     permissions: [],
     contributions: ["slots"],
     declarations: { provides: { slots } },

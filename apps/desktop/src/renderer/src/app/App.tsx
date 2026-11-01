@@ -438,12 +438,21 @@ export function App(): React.JSX.Element {
   );
   if (!projects.snapshot)
     return (
-      <main className="shell">
+      <main className="application-plugin-workspace">
         {projects.error ? (
-          <OperationErrorCard
-            cause={projects.error}
-            onRetry={() => void projects.perform(async () => {})}
-          />
+          <>
+            <DialogNotice tone="warning">
+              {i18n.language.startsWith("zh")
+                ? "项目服务暂不可用。你仍可在这里管理插件。"
+                : "Projects are unavailable. You can still manage plugins here."}
+              <Button onClick={() => void projects.perform(async () => {})}>
+                {i18n.language.startsWith("zh") ? "重试" : "Retry"}
+              </Button>
+            </DialogNotice>
+            <Suspense fallback={<p role="status">PAL…</p>}>
+              <PluginSettingsPage projectId="" />
+            </Suspense>
+          </>
         ) : (
           <p role="status">PAL…</p>
         )}

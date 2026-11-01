@@ -101,6 +101,9 @@ export class ServiceRegistry {
       controller: AbortController,
     ) => () => void = () => () => {},
     private readonly consumerAvailable = available,
+    private readonly operationSignal?: (
+      scope: ServiceCallScope | undefined,
+    ) => AbortSignal,
   ) {}
 
   register(
@@ -385,6 +388,7 @@ export class ServiceRegistry {
       entry.signal,
       ...(consumerSignal ? [consumerSignal] : []),
       ...(scope?.signal ? [scope.signal] : []),
+      ...(this.operationSignal ? [this.operationSignal(scope)] : []),
     ]);
     signal.throwIfAborted();
     for (const owner of owners)

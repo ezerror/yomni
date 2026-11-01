@@ -36,18 +36,9 @@ try {
   const enabledResult = await page.evaluate(async () => {
     const imported = await window.pal.plugins.importDirectory();
     if (!imported.ok) return imported;
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.pets",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.pets", true);
     if (!ticket.ok) return ticket;
-    return window.pal.plugins.setEnabled(
-      "pal.pets",
-      null,
-      true,
-      ticket.value.token,
-    );
+    return window.pal.plugins.setEnabled("pal.pets", true, ticket.value.token);
   });
   expect(enabledResult.ok).toBe(true);
   const screenshots = resolve("../../output/account-menu");
@@ -188,9 +179,7 @@ try {
   }, png);
   await page.getByRole("button", { name: "编辑头像", exact: true }).click();
   await expect(menu.locator("img")).toBeVisible();
-  const avatar = await page.evaluate(() =>
-    window.pal.userAccounts.session(),
-  );
+  const avatar = await page.evaluate(() => window.pal.userAccounts.session());
   expect(avatar.user.avatar).toMatch(/^data:image\/png;base64,/);
   await app.close();
   app = await launch();
@@ -242,7 +231,7 @@ try {
   await expect(currentMenu.locator(".user-avatar svg")).toBeVisible();
   const project = await page.evaluate(() => window.pal.projects.list());
   await page.evaluate(
-    (projectId) => window.pal.plugins.setEnabled("pal.pets", null, false),
+    (projectId) => window.pal.plugins.setEnabled("pal.pets", false),
     project.activeId,
   );
   await currentMenu.click();

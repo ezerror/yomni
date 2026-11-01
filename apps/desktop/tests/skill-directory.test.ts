@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   mkdir,
@@ -40,7 +41,9 @@ it("keeps local skills and prompt preparation usable without probing offline SSH
   });
   cleanups.push(async () => uninstall());
   const remote = "ssh://offline/opt/component";
-  h.options.projects = () => [{ id: "one", path: remote }];
+  h.options.workspaces = new ExecutionResources(() => [
+    { id: "one", path: remote },
+  ]);
   const sections = await h.service.collectPromptSections({
     ...context,
     workspacePath: remote,
@@ -89,7 +92,9 @@ it("does not list offline SSH discovery roots as broken extensions and retries a
   });
   cleanups.push(async () => uninstall());
   const remote = "ssh://offline/opt/component";
-  h.options.projects = () => [{ id: "one", path: remote }];
+  h.options.workspaces = new ExecutionResources(() => [
+    { id: "one", path: remote },
+  ]);
   expect((await h.service.listFresh("one")).errors).toEqual([]);
   expect(reads.filter((operation) => operation !== "readFile")).toEqual([
     "realpath",
@@ -171,7 +176,7 @@ it("discovers nested skill files and supplies metadata fallbacks from directory 
   expect(result).toContain("Use the nested action instructions.");
 });
 
-it("keeps skill switches in composition layers, ignores file enable, and preserves project inheritance on restart", async () => {
+it("keeps skill module switches application-owned, ignores file enable, and preserves usage settings on restart", async () => {
   const h = await setup();
   const path = join(h.global, "review", "SKILL.md");
   await skill(join(h.global, "review"), "Review");
@@ -183,13 +188,13 @@ it("keeps skill switches in composition layers, ignores file enable, and preserv
   const original = await readFile(path, "utf8");
   expect(h.catalog()).toHaveLength(1); // Snow's enable field is not a PAL preference.
   const discovered = (await h.service.listFresh("one")).plugins[0]!;
-  await h.service.setEnabled("review", null, false);
+  await h.service.setEnabled("review", false);
   expect(h.catalog()).toEqual([]);
   expect(await readFile(join(h.root, "config.yml"), "utf8")).toContain(
-    "review:",
+    discovered.manifest.id + ":",
   );
   expect(await readFile(path, "utf8")).toBe(original);
-  await h.service.setEnabled("review", "one", true);
+  await h.service.setEnabled("review", true);
   const result = await h.executor.execute(
     { id: "review", name: "skill_execute", input: { skill: "review" } },
     context,
@@ -197,13 +202,15 @@ it("keeps skill switches in composition layers, ignores file enable, and preserv
   expect(result).toMatch(/^<command-message>/);
   expect(result).toContain("<tool-restrictions>");
   expect(result).toContain("- filesystem_read\n- terminal_execute");
-  expect(h.executor.definitions({ ...context, projectId: "two" })).toEqual([]);
-  await h.service.setEnabled("review", "one", null);
-  expect(h.catalog()).toEqual([]); // Clearing the project override follows global false.
-  await h.service.setEnabled("review", "one", false);
-  await h.service.setEnabled("review", null, true);
+  expect(h.executor.definitions({ ...context, projectId: "two" })).toHaveLength(
+    1,
+  );
+  await h.service.setEnabled("review", false);
+  expect(h.catalog()).toEqual([]); // Application disablement removes this module everywhere.
+  await h.service.setEnabled("review", false);
+  await h.service.setEnabled("review", true);
   expect(await readFile(path, "utf8")).toBe(original);
-  expect(h.catalog()).toEqual([]); // Explicit project override still wins.
+  expect(h.catalog()).toHaveLength(1); // Application enablement applies to both projects.
   expect(h.executor.definitions({ ...context, projectId: "two" })).toHaveLength(
     1,
   );
@@ -219,11 +226,11 @@ it("keeps skill switches in composition layers, ignores file enable, and preserv
   cleanups.push(() => restarted.close());
   await restarted.initialize();
   const executor = new ToolExecutor(tools, async () => true);
-  expect(executor.definitions(context)).toEqual([]);
+  expect(executor.definitions(context)).toHaveLength(1);
   expect(executor.definitions({ ...context, projectId: "two" })).toHaveLength(
     1,
   );
-  await restarted.setEnabled("review", "one", null);
+  await restarted.setEnabled("review", true);
   expect(executor.definitions(context)).toHaveLength(1);
   expect(await readFile(path, "utf8")).toBe(original);
 });
@@ -278,7 +285,7 @@ it("refreshes explicitly imported skills without discovery roots, including inva
     undefined,
     "team/review",
   );
-  await service.setEnabled("team/review", null, true);
+  await service.setEnabled("team/review", true);
   const execute = () =>
     tools
       .get("skill_execute")!
@@ -308,7 +315,10 @@ it("lets a managed directory ID override a discovered copy without activating it
   const directory = join(h.root, "managed", "review");
   await skill(directory, "Managed", "Managed body");
   await h.service.importDirectory(join(directory, "SKILL.md"), "skill");
-  await h.service.setEnabled("review", null, true);
+  await h.service.setEnabled(
+    (await h.service.listFresh("one")).plugins[0]!.manifest.id,
+    true,
+  );
   expect((await h.service.listFresh("one")).plugins).toHaveLength(1);
   expect(
     skillEnvelope(
@@ -318,9 +328,47 @@ it("lets a managed directory ID override a discovered copy without activating it
       ),
     ).instructions,
   ).toBe("Managed body");
-  await h.service.setEnabled("review", null, false);
+  await h.service.config.setEnabled("skills", "review", false, null);
+  await h.service.prepareConfiguration(context);
   expect(h.executor.definitions(context)).toEqual([]);
 });
+it("selects an imported workspace skill by its business ownership without making module enablement project-owned", async () => {
+  const h = await setup();
+  await skill(join(h.global, "review"), "Shared", "Shared body");
+  await skill(
+    join(h.workspace, ".agents", "skills", "review"),
+    "Discovered",
+    "Discovered body",
+  );
+  const directory = join(h.root, "managed", "review");
+  await skill(directory, "Managed", "Managed body");
+  await h.service.importDirectory(
+    join(directory, "SKILL.md"),
+    "skill",
+    undefined,
+    undefined,
+    undefined,
+    { projectId: "one" },
+  );
+  const selected = (await h.service.listFresh("one")).plugins[0]!;
+  expect(selected.manifest.skills?.[0]?.name).toBe("Managed");
+  await h.service.setEnabled(selected.manifest.id, true);
+  const execute = async (projectId: string) =>
+    skillEnvelope(
+      await h.executor.execute(
+        { id: projectId, name: "skill_execute", input: { skill: "review" } },
+        { ...context, projectId },
+      ),
+    ).instructions;
+  expect(await execute("one")).toBe("Managed body");
+  expect(await execute("two")).toBe("Shared body");
+  expect(
+    h.service
+      .list(null)
+      .plugins.find((item) => item.manifest.id === selected.manifest.id)?.state,
+  ).toBe("active");
+});
+
 async function skill(
   directory: string,
   name: string,
@@ -340,10 +388,10 @@ async function setup() {
   const tools = new ToolRegistry();
   const options = {
     skillDirectories: [global],
-    projects: () => [
+    workspaces: new ExecutionResources(() => [
       { id: "one", path: workspace },
       { id: "two", path: join(root, "two") },
-    ],
+    ]),
   };
   const service = new PluginService(
     join(root, "prefs.json"),
@@ -449,7 +497,7 @@ it("preserves user disablement across scans and restart and scopes project insta
   await h.refresh();
   const id = h.catalog()[0]!.id;
   expect(h.executor.definitions({ ...context, projectId: "two" })).toEqual([]);
-  await h.service.setEnabled(id, "one", false);
+  await h.service.setEnabled(id, false);
   await h.refresh();
   expect(h.catalog()).toEqual([]);
   await h.service.close();
@@ -466,7 +514,7 @@ it("preserves user disablement across scans and restart and scopes project insta
   expect(
     new ToolExecutor(tools, async () => true).definitions(context),
   ).toEqual([]);
-  await restarted.setEnabled(id, "one", true);
+  await restarted.setEnabled(id, true);
   expect(
     new ToolExecutor(tools, async () => true).definitions(context),
   ).toHaveLength(1);
@@ -498,7 +546,7 @@ it("uses the project copy of a global skill by name without advertising duplicat
       ),
     ).instructions,
   ).toBe("Global instructions");
-  await h.service.setEnabled(h.catalog()[0]!.id, "one", false);
+  await h.service.config.setEnabled("skills", h.catalog()[0]!.id, false, "one");
   await h.refresh();
   expect(h.catalog()).toEqual([]);
 });
@@ -540,7 +588,7 @@ it("uses the later configured global root for duplicate names and preserves its 
     ),
   );
   expect(result.instructions).toBe("PAL instructions");
-  await h.service.setEnabled(h.catalog()[0]!.id, null, false);
+  await h.service.config.setEnabled("skills", h.catalog()[0]!.id, false, "one");
   await h.refresh();
   expect(h.catalog()).toEqual([]);
 });
@@ -572,7 +620,9 @@ it("refreshes settings from session-owned directories before any model request a
     [],
     {
       skillDirectories: [h.global],
-      projects: () => [{ id: "independent", path: parent }],
+      workspaces: new ExecutionResources(() => [
+        { id: "independent", path: parent },
+      ]),
       skillWorkspaces: async () => workspaces,
     },
   );
@@ -581,9 +631,12 @@ it("refreshes settings from session-owned directories before any model request a
   await skill(join(owned, ".agents", "skills", "interview"), "interview");
   const snapshot = await service.listFresh("independent", "owner");
   expect(snapshot.plugins).toHaveLength(1);
+  expect(service.list(null).plugins.map((item) => item.manifest.id)).toContain(
+    snapshot.plugins[0]!.manifest.id,
+  );
+  expect(service.list("").plugins).toEqual([]);
   expect(snapshot.plugins[0]).toMatchObject({
     effectiveEnabled: true,
-    globalEnabled: false,
   });
   const executor = new ToolExecutor(tools, async () => true);
   const ownContext = {
@@ -632,10 +685,7 @@ it("lists only the user copy of a bundled skill and keeps the disabled copy visi
       ...h.options,
       defaultComposition: defaults,
       bundledSkills: [
-        await localSkillSource(
-          join(bundled, "SKILL.md"),
-          "pal.catalog-helper",
-        ),
+        await localSkillSource(join(bundled, "SKILL.md"), "pal.catalog-helper"),
       ],
     },
   );
@@ -644,7 +694,7 @@ it("lists only the user copy of a bundled skill and keeps the disabled copy visi
   const snapshot = await service.listFresh("one");
   expect(snapshot.plugins).toHaveLength(1);
   expect(snapshot.plugins[0]!.origin).toBe("installed");
-  await service.setEnabled(snapshot.plugins[0]!.manifest.id, null, false);
+  await service.setEnabled(snapshot.plugins[0]!.manifest.id, false);
   const disabled = await service.listFresh("one");
   expect(disabled.plugins).toHaveLength(1);
   expect(disabled.plugins[0]!.effectiveEnabled).toBe(false);

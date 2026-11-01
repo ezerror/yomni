@@ -30,7 +30,8 @@ async function fixture(
   const runtime = {
     commands,
     permissions: new PermissionRegistry(),
-    scopeSignal: () => scope.signal,
+    lifetime: () => ({ signal: scope.signal }),
+    executionSignal: () => scope.signal,
   };
   const service = new ProcessCommandService(
     runtime as never,

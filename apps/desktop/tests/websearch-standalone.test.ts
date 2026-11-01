@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";
@@ -29,6 +30,7 @@ it("loads independently without Puppeteer installed and renders historical searc
   const module = await source.load();
   try {
     const contribution = await module.activate({
+      lifetime: new ResourceLifetime(),
       pluginId: manifest.id,
       storagePath: root,
       grantedPermissions: new Set(manifest.permissions),

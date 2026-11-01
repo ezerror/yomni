@@ -5,11 +5,7 @@ import { localizeMetadata } from "@anypal/contracts";
 import type { DesktopApi, TranslationContribution } from "@anypal/contracts";
 import { i18n } from "../../../i18n";
 
-export function usePluginSettings(
-  projectId: string,
-  sessionId?: string,
-  scope: "global" | "project" = "project",
-) {
+export function usePluginSettings(projectId: string, sessionId?: string) {
   const { i18n: language } = useTranslation();
   const [snapshot, setSnapshot] = useState<
     Awaited<ReturnType<DesktopApi["plugins"]["list"]>>
@@ -25,18 +21,14 @@ export function usePluginSettings(
     async (rescan = false) => {
       const version = ++revision.current;
       const [value, resources] = await Promise.all([
-        readPluginCatalog(
-          scope === "global" ? null : projectId,
-          scope === "global" ? undefined : sessionId,
-          { refresh: rescan },
-        ),
+        readPluginCatalog(null, undefined, { refresh: rescan }),
         window.pal.plugins.translations(projectId),
       ]);
       if (version !== revision.current) return;
       setSnapshot(value);
       setTranslations(resources);
     },
-    [projectId, sessionId, scope],
+    [projectId],
   );
   useEffect(() => {
     // Entering plugin settings is an explicit catalog inspection. Ordinary UI

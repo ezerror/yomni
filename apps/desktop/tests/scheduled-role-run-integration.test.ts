@@ -89,7 +89,7 @@ async function harness(
               registry: runtime.commands,
               current: () => registry.currentContext(),
               scope: (project) =>
-                runtime.scopeSignal(native.source.manifest.id, project),
+                runtime.lifetime(native.source.manifest.id).signal,
               account: () => lifetime.signal,
               bindOperation() {},
             }),
@@ -791,10 +791,10 @@ test("parentless role launches enforce a persisted model/prompt/tools snapshot a
     const reopened = new ConversationService(
       new JsonConversationRepository(h.directory),
     );
-    const { SessionSchedulingService } =
-      await import("../src/main/services/session-scheduling-service");
-    const { RunRegistry } =
-      await import("../src/main/services/run-registry");
+    const { SessionSchedulingService } = await import(
+      "../src/main/services/session-scheduling-service"
+    );
+    const { RunRegistry } = await import("../src/main/services/run-registry");
     const recovered = new SessionSchedulingService(reopened, new RunRegistry());
     expect(await recovered.result(h.target, started.runId, owner)).toEqual({
       outcome: "completed",

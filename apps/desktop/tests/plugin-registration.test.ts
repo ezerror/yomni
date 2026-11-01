@@ -113,7 +113,7 @@ describe("registration SDK and bound command host routing", () => {
     });
     try {
       await runtime.reconcile(new Set([manifest.id]));
-      expect(runtime.available(manifest.id, "a")).toBe(true);
+      expect(runtime.available(manifest.id)).toBe(true);
       const context = {
         projectId: "a",
         sessionId: "s",
@@ -160,7 +160,7 @@ describe("registration SDK and bound command host routing", () => {
     runtime.add(source());
     try {
       await runtime.reconcile(new Set([manifest.id]));
-      expect(runtime.available(manifest.id, "a")).toBe(true);
+      expect(runtime.available(manifest.id)).toBe(true);
       expect(runtime.commands.list("a")).toEqual([]);
       const registered = runtime.commands.bound(
         manifest.id,
@@ -318,12 +318,12 @@ describe("registration SDK and bound command host routing", () => {
   });
 
   it.each(["a", "b"])(
-    "permanently revokes in-flight composition when %s is disabled only in the current project",
+    "permanently revokes in-flight composition when %s is disabled application-wide",
     async (owner) => {
       const enabled = new Set(["a", "b"]);
       const runtime = new PluginRuntime(
         [],
-        (id, project) => project !== "p" || enabled.has(id),
+        (id) => enabled.has(id),
         async () => "storage",
       );
       const finishes: Array<(value: string) => void> = [];
@@ -352,7 +352,6 @@ describe("registration SDK and bound command host routing", () => {
                   id === "a" ? [{ id: "b.read", reason: "Read provider" }] : [],
               },
             },
-            activationScope: "scoped",
             frontends: {},
             extensions: [],
           },
@@ -393,16 +392,16 @@ describe("registration SDK and bound command host routing", () => {
       try {
         await runtime.reconcile(new Set(["a", "b"]));
         const old = run();
-        const rejected = expect(old).rejects.toThrow("PLUGIN_SCOPE_DISABLED");
+        const rejected = expect(old).rejects.toThrow("PLUGIN_DEACTIVATED");
         enabled.delete(owner);
         await runtime.reconcile(new Set(["a", "b"]));
         await rejected;
         expect(signals[0]?.aborted).toBe(true);
-        expect(runtime.available(owner, "elsewhere")).toBe(true);
+        expect(runtime.available(owner)).toBe(false);
         enabled.add(owner);
         await runtime.reconcile(new Set(["a", "b"]));
         finishes[0]!("old result");
-        await expect(old).rejects.toThrow("PLUGIN_SCOPE_DISABLED");
+        await expect(old).rejects.toThrow("PLUGIN_DEACTIVATED");
         const fresh = run();
         expect(signals[1]?.aborted).toBe(false);
         finishes[1]!("fresh result");
@@ -436,7 +435,7 @@ describe("registration SDK and bound command host routing", () => {
     });
     try {
       await runtime.reconcile(new Set([manifest.id]));
-      expect(runtime.available(manifest.id, "a")).toBe(false);
+      expect(runtime.available(manifest.id)).toBe(false);
     } finally {
       await runtime.close();
     }

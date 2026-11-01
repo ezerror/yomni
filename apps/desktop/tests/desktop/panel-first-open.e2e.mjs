@@ -61,13 +61,8 @@ try {
   });
   await page.evaluate(async () => {
     for (const id of ["pal.browser", "pal.notifications", "pal.terminal"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -123,10 +118,7 @@ try {
     );
     await mkdir(process.env.PAL_PANEL_CAPTURE_DIR, { recursive: true });
     await writeFile(
-      join(
-        process.env.PAL_PANEL_CAPTURE_DIR,
-        "new-conversation-browser.png",
-      ),
+      join(process.env.PAL_PANEL_CAPTURE_DIR, "new-conversation-browser.png"),
       Buffer.from(bytes, "base64"),
     );
   }

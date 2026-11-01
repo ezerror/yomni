@@ -73,12 +73,10 @@ try {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
       "example.hello",
-      null,
       true,
     );
     await window.pal.plugins.setEnabled(
       "example.hello",
-      null,
       true,
       ticket.value.token,
     );
@@ -343,7 +341,7 @@ try {
     "工具真实结果",
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("example.hello", null, false),
+    window.pal.plugins.setEnabled("example.hello", false),
   );
   await expect.poll(async () => (await guestIds()).length).toBe(0);
   await expect(

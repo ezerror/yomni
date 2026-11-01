@@ -10,7 +10,7 @@
     }
   },
   "extensions": ["pal.ui.settings"],
-  "configScope": "global",
+
   "config": {
     "model": {
       "type": "string",

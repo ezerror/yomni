@@ -226,12 +226,12 @@ describe("contract bindings", () => {
     expect(runtime.services.resolve("bad.text")).toBeUndefined();
     await runtime.close();
   });
-  it("injects project-only services but checks both owners in the caller's project", async () => {
+  it("shares service activation while retaining caller metadata", async () => {
     let handle: ServiceHandle | undefined;
     const enabled = new Set(["one"]);
     const runtime = new PluginRuntime(
       new ToolRegistry(),
-      (_id, project) => !!project && enabled.has(project),
+      () => enabled.size > 0,
       async () => "unused",
     );
     runtime.add(provider("example.upper", (text) => text.toUpperCase()));
@@ -252,10 +252,10 @@ describe("contract bindings", () => {
     expect(await handle!.call("transform", "a", { projectId: "one" })).toBe(
       "A",
     );
-    await expect(
-      handle!.call("transform", "a", { projectId: "two" }),
-    ).rejects.toThrow();
-    await expect(handle!.call("transform", "a")).rejects.toThrow();
+    expect(await handle!.call("transform", "a", { projectId: "two" })).toBe(
+      "A",
+    );
+    expect(await handle!.call("transform", "a")).toBe("A");
     enabled.clear();
     await expect(
       handle!.call("transform", "a", { projectId: "one" }),

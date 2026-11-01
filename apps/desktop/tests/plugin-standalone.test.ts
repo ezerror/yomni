@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath, pluginSourcePath } from "../tools/workspace-paths.mjs";
@@ -72,6 +73,7 @@ it("builds filesystem as an independent CJS plugin and loads it through the loca
     expect(source.resourcePath).toBe(await realpath(root));
     const module = await source.load();
     const contribution = await activateCommandPlugin(module, {
+      lifetime: new ResourceLifetime(),
       pluginId: manifest.id,
       storagePath: root,
       grantedPermissions: new Set(manifest.permissions),

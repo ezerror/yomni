@@ -89,7 +89,6 @@ await writeFile(
   join(target, "package.json"),
   JSON.stringify(pkg, null, 2) + "\n",
 );
-manifest.activationScope = "scoped";
 await writeFile(
   join(target, "pal-manifest.json"),
   JSON.stringify(manifest, null, 2) + "\n",

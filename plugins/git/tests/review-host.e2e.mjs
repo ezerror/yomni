@@ -33,12 +33,20 @@ const bundled = await prepareBundledPlugins(
 );
 await mkdir(join(data, "plugins"));
 for (const name of ["file-manager", "terminal"])
-  await symlink(await realpath(join(bundled, name)), join(data, "plugins", name), process.platform === "win32" ? "junction" : "dir");
+  await symlink(
+    await realpath(join(bundled, name)),
+    join(data, "plugins", name),
+    process.platform === "win32" ? "junction" : "dir",
+  );
 {
   const source = resolve(
     process.env.PAL_TEST_REVIEW_DIRECTORY ?? "../../plugins/git",
   );
-  await symlink(source, join(data, "plugins/git"), process.platform === "win32" ? "junction" : "dir");
+  await symlink(
+    source,
+    join(data, "plugins/git"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
 }
 await writeFile(
   join(data, "projects.json"),
@@ -219,13 +227,8 @@ try {
   });
   await page.evaluate(async () => {
     for (const id of ["pal.git", "pal.terminal", "pal.file-manager"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page

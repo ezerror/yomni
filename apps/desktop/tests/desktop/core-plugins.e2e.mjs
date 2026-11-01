@@ -92,18 +92,11 @@ try {
   await page.evaluate(async () => {
     for (const name of ["git", "database", "notifications", "lsp"]) {
       const id = `pal.${name}`;
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
-  const plugins = await page.evaluate(() =>
-    window.pal.plugins.list("default"),
-  );
+  const plugins = await page.evaluate(() => window.pal.plugins.list("default"));
   for (const name of ["git", "database", "notifications", "lsp"])
     expect(
       plugins.plugins.find((plugin) => plugin.manifest.id === `pal.${name}`)

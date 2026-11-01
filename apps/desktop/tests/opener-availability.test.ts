@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -46,11 +47,12 @@ async function setup() {
     new ToolRegistry(),
     [builtin],
     {
-      projects: () =>
+      workspaces: new ExecutionResources(() =>
         ["project-a", "project-b"].map((id) => ({
           id,
           path: join(root, id),
         })),
+      ),
     },
   );
   await service.initialize();
@@ -60,22 +62,24 @@ async function setup() {
 describe("opener availability scope", () => {
   it("lists openers when the plugin is enabled for the queried project", async () => {
     const { service } = await setup();
-    await service.setEnabled("test.opener", "project-a", true);
+    await service.setEnabled("test.opener", true);
     expect(service.list("project-a").plugins[0]?.effectiveEnabled).toBe(true);
     expect(await service.listOpeners("project-a")).toEqual([
       { id: "test.opener.editor", label: "Editor" },
     ]);
   });
 
-  it("hides openers in a project where the plugin is not enabled", async () => {
+  it("shares enabled openers across projects", async () => {
     const { service } = await setup();
-    await service.setEnabled("test.opener", "project-a", true);
-    expect(await service.listOpeners("project-b")).toEqual([]);
+    await service.setEnabled("test.opener", true);
+    expect(await service.listOpeners("project-b")).toEqual([
+      { id: "test.opener.editor", label: "Editor" },
+    ]);
   });
 
   it("lists openers when the plugin is enabled globally", async () => {
     const { service } = await setup();
-    await service.setEnabled("test.opener", null, true);
+    await service.setEnabled("test.opener", true);
     expect(await service.listOpeners("project-a")).toEqual([
       { id: "test.opener.editor", label: "Editor" },
     ]);

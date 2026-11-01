@@ -209,9 +209,9 @@ async function screenshot(name) {
 async function setPlugin(id, enabled) {
   const result = await page.evaluate(
     async ({ id, enabled }) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, enabled);
+      const ticket = await window.pal.plugins.prepareEnable(id, enabled);
       return ticket.ok
-        ? window.pal.plugins.setEnabled(id, null, enabled, ticket.value.token)
+        ? window.pal.plugins.setEnabled(id, enabled, ticket.value.token)
         : ticket;
     },
     { id, enabled },

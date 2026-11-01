@@ -69,7 +69,7 @@ async function setup(initial = [npmFixture()]) {
 it("installs an active plugin's changed host renderer declaration stopped until a fresh enable review", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   expect(f.plugins.list("").plugins[0]?.state).toBe("active");
   const next = await offlineFixture(
     {
@@ -321,7 +321,7 @@ it("installs reviewed npm bytes inertly through real pnpm, then explicitly enabl
     state: "inactive",
     package: { source: "npm" },
   });
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   expect(f.plugins.list("").plugins[0]?.state).toBe("active");
   await expect(f.market.confirmInstall(plan.token)).rejects.toThrow("expired");
 }, 60_000);
@@ -360,7 +360,7 @@ it("keeps the selected installation after a failed update and rolls back a stopp
 it("replaces an active plugin immediately and restores its enabled state", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   const previous = f.plugins.packageCandidates()[0]!;
   const next = npmFixture("example.market", { version: "2.0.0" });
   f.registry.published.set(next.pkg.name, next);
@@ -377,7 +377,7 @@ it("replaces an active plugin immediately and restores its enabled state", async
 it("restores the running version if an active update fails after teardown", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   const next = npmFixture("example.market", { version: "2.0.0" });
   f.registry.published.set(next.pkg.name, next);
   const original = GrantLedger.prototype.grant;
@@ -402,7 +402,7 @@ it("restarts active dependency consumers after a grouped update", async () => {
   });
   const f = await setup([firstRoot, firstDependency]);
   await f.market.confirmInstall((await f.select("example.root")).token);
-  await f.plugins.setEnabled("example.root", null, true);
+  await f.plugins.setEnabled("example.root", true);
   const nextDependency = npmFixture("example.dep", { version: "2.0.0" });
   const nextRoot = npmFixture("example.root", {
     version: "2.0.0",
@@ -426,7 +426,7 @@ it("restarts active dependency consumers after a grouped update", async () => {
 it("applies prepared automatic updates immediately while offline", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   await f.market.configure({
     registry: "https://registry.example/",
     packages: [npmFixture().pkg.name],
@@ -508,7 +508,7 @@ it("rolls back an earlier batch member and its grant when persistence fails", as
 it("rejects changed queued declarations while retaining the running version", async () => {
   const f = await setup();
   await f.market.confirmInstall((await f.select()).token);
-  await f.plugins.setEnabled("example.market", null, true);
+  await f.plugins.setEnabled("example.market", true);
   const next = npmFixture("example.market", { version: "2.0.0" });
   f.registry.published.set(next.pkg.name, next);
   await f.market.configure({

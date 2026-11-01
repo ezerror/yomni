@@ -34,9 +34,9 @@ export class SlotInstanceService {
   constructor(
     private readonly registry: SlotRegistry,
     private readonly commands: CommandRegistry,
-    private readonly scopeSignal?: (
+    private readonly resourceSignal?: (
       owner: string,
-      projectId: string,
+      context: import("@anypal/contracts").ToolContext,
     ) => AbortSignal,
   ) {}
   private get(source: Source, id: string): Instance {
@@ -117,8 +117,8 @@ export class SlotInstanceService {
           ...source.context,
           signal: AbortSignal.any([
             source.context.signal,
-            ...(this.scopeSignal
-              ? [this.scopeSignal(source.owner, source.context.projectId ?? "")]
+            ...(this.resourceSignal
+              ? [this.resourceSignal(source.owner, source.context)]
               : []),
           ]),
         },

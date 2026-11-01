@@ -26,7 +26,6 @@ export function npmFixture(
     main: "dist/index.cjs",
     permissions: [],
     declarations: {},
-    activationScope: "global",
     ...patch,
   });
   const pkg = JSON.parse(files["package.json"]!);

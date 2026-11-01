@@ -56,7 +56,8 @@ async function fixture(
   service.register({
     commands,
     permissions: new PermissionRegistry(),
-    scopeSignal: () => scope.signal,
+    lifetime: () => ({ signal: scope.signal }),
+    executionSignal: () => scope.signal,
   } as unknown as PluginRuntime);
   const call = (owner: string, id: string, input: unknown, workspace = a) =>
     commands.executeBound(

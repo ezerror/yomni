@@ -46,8 +46,8 @@ export function useSettings({ autoSave = false }: { autoSave?: boolean } = {}) {
       const previous = current.current!;
       if (JSON.stringify(next) === JSON.stringify(previous.values)) return;
       try {
-        await pal.settings.save(previous.revision, next, "global");
-        const saved = await pal.settings.read("global");
+        await pal.settings.save(previous.revision, next);
+        const saved = await pal.settings.read();
         current.current = saved;
         if (mounted.current) {
           setConfig(saved);

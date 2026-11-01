@@ -22,7 +22,7 @@ import type {
   SessionId,
 } from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
-import { APP_SHELL_OWNER } from "../plugins/embedded/app-shell";
+import { WORKSPACE_SHELL_OWNER } from "../plugins/embedded/workspace-modes";
 import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
@@ -751,7 +751,7 @@ export function registerPluginUiIpc(
     const call = (request: PluginSlotRequest, readOnly = false) =>
       plugins.slotCall(
         `workspace:${event.sender.id}`,
-        APP_SHELL_OWNER,
+        WORKSPACE_SHELL_OWNER,
         request,
         { sessionId: "", runId: "", signal: lifetime },
         { id: WORKSPACE_MODE_SLOT, sessionId: "", locale: value.locale },

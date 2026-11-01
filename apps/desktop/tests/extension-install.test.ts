@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   writeFile,
@@ -44,7 +45,7 @@ async function setup() {
     join(root, "storage"),
     registry,
     [],
-    { projects: () => projectScopes(root) },
+    { workspaces: new ExecutionResources(() => projectScopes(root)) },
   );
   services.push(plugins);
   await plugins.initialize();
@@ -149,7 +150,7 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
     join(h.root, "storage"),
     new ToolRegistry(),
     [],
-    { projects: () => projectScopes(h.root) },
+    { workspaces: new ExecutionResources(() => projectScopes(h.root)) },
   );
   services.push(restarted);
   await restarted.initialize();

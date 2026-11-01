@@ -239,11 +239,9 @@ export class ExtensionTools {
         throw new Error("Project scope requires a project");
       await this.plugins.setEnabled(
         item.manifest.id,
-        input.scope === "global" ? null : context.projectId!,
         input.enabled ?? true,
         undefined,
         undefined,
-        context.sessionId,
       );
       return this.plugins
         .list(context.projectId ?? "")

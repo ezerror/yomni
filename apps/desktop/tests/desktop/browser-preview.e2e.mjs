@@ -43,14 +43,9 @@ try {
       models: ["test"],
       apiKey: "test-only",
     });
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.browser",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
     await window.pal.plugins.setEnabled(
       "pal.browser",
-      null,
       true,
       ticket.value.token,
     );
@@ -76,7 +71,9 @@ try {
     )
     .toBe(1);
   let contents = await all();
-  const guest = contents.find((item) => item.url.startsWith("pal-plugin-ui://"));
+  const guest = contents.find((item) =>
+    item.url.startsWith("pal-plugin-ui://"),
+  );
   const remote = contents.find((item) => item.url.endsWith("/first"));
   assert.ok(guest && remote);
   await expect
@@ -146,7 +143,7 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("主体仍然可以输入");
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.browser", null, false),
+    window.pal.plugins.setEnabled("pal.browser", false),
   );
   await expect
     .poll(async () =>

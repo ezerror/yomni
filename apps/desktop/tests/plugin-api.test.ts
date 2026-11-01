@@ -50,7 +50,7 @@ it("restores a typed plugin authorization error in the renderer realm", async ()
     },
   });
   const error = await pluginApi
-    .setEnabled("example.plugin", null, true)
+    .setEnabled("example.plugin", true)
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
@@ -79,7 +79,7 @@ it("restores a typed plugin configuration conflict in the renderer realm", async
   const error = await pluginApi
     .saveConfig({
       id: "example.plugin",
-      projectId: null,
+
       revision: 0,
       overrides: {},
     })
@@ -134,7 +134,7 @@ it("restores a missing plugin confirmation error in the renderer realm", async (
     },
   });
   const error = await pluginApi
-    .prepareEnable("example.missing", null, true)
+    .prepareEnable("example.missing", true)
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
@@ -161,7 +161,7 @@ it("restores a missing plugin configuration error in the renderer realm", async 
     },
   });
   const error = await pluginApi
-    .config("example.missing", null)
+    .config("example.missing")
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { PluginRuntime } from "@anypal/plugin-host";
+import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
 import type {
   PluginContext,
   ServiceCallContext,
@@ -7,8 +8,33 @@ import type {
 } from "@anypal/contracts";
 import { conversationDataSource } from "../src/main/plugins/embedded/conversation-data";
 import { toolPresentationSource } from "../src/main/plugins/embedded/tool-presentation";
+import {
+  workspaceShellSource,
+  WORKSPACE_SHELL_OWNER,
+} from "../src/main/plugins/embedded/workspace-modes";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import { validateDeclarations } from "../../../packages/plugin-host/src/declarations";
+
+it("starts workspace composition with no business provider registered", async () => {
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async () => "unused",
+  );
+  runtime.add(workspaceShellSource);
+  try {
+    await runtime.reconcile(new Set([WORKSPACE_SHELL_OWNER]));
+    expect(
+      runtime.available(WORKSPACE_SHELL_OWNER),
+      JSON.stringify(runtime.list()),
+    ).toBe(true);
+    expect(runtime.slots.owner(WORKSPACE_MODE_SLOT)).toBe(
+      WORKSPACE_SHELL_OWNER,
+    );
+  } finally {
+    await runtime.close();
+  }
+});
 
 it("releases conversation observers and discards queued events from a stopped activation", async () => {
   let listeners = 0;
@@ -82,10 +108,7 @@ it("registers and removes tool presentation slots through ordinary provider acti
   try {
     expect(runtime.slots.owner(slot)).toBeUndefined();
     await runtime.reconcile(new Set([id]));
-    expect(
-      runtime.available(id, "project"),
-      JSON.stringify(runtime.list()),
-    ).toBe(true);
+    expect(runtime.available(id), JSON.stringify(runtime.list())).toBe(true);
     expect(runtime.slots.owner(slot)).toBe(id);
     expect(
       runtime.slots.resolve(id, slot, { tool: {}, locale: "en" }, "project")

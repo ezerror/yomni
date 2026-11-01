@@ -37,7 +37,7 @@ it("rejects an arbitrary legacy plugin before loading code or starting dependenc
         state: "error",
         error: expect.stringContaining("Plugin declarations required"),
       });
-      expect(runtime.available(manifest.id, "project")).toBe(false);
+      expect(runtime.available(manifest.id)).toBe(false);
       expect(runtime.ui.list("project")).toEqual([]);
       expect(runtime.commands.list("project")).toEqual([]);
     }

@@ -3,10 +3,8 @@
   "author": "PAL",
   "category": "development",
   "icon": "git-branch",
-  "activationScope": "global",
-  "workspaceTargets": [
-    "local"
-  ],
+
+  "workspaceTargets": ["local"],
   "locales": {
     "zh-CN": {
       "name": "工作树",
@@ -29,25 +27,15 @@
       "autoBind": true
     }
   },
-  "extensions": [
-    "pal.composer.environment"
-  ],
-  "contributions": [
-    "composer"
-  ],
+  "extensions": ["pal.composer.environment"],
+  "contributions": ["composer"],
   "config": {
     "workers": {
       "type": "enum",
       "title": "默认检出进程数",
       "description": "1 为串行，0 由 Git 使用可用 CPU。并行效果取决于磁盘和文件数量。",
       "default": "1",
-      "options": [
-        "1",
-        "2",
-        "4",
-        "8",
-        "0"
-      ]
+      "options": ["1", "2", "4", "8", "0"]
     }
   },
   "tools": [
@@ -91,11 +79,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "full",
-              "deferred",
-              "sparse"
-            ]
+            "enum": ["full", "deferred", "sparse"]
           },
           "directories": {
             "type": "array",
@@ -108,20 +92,10 @@
           },
           "workers": {
             "type": "integer",
-            "enum": [
-              0,
-              1,
-              2,
-              4,
-              8
-            ]
+            "enum": [0, 1, 2, 4, 8]
           }
         },
-        "required": [
-          "name",
-          "ref",
-          "mode"
-        ],
+        "required": ["name", "ref", "mode"],
         "additionalProperties": false
       },
       "requiredPermissions": [
@@ -144,9 +118,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "additionalProperties": false
       },
       "requiredPermissions": [
@@ -177,11 +149,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "id",
-          "ref",
-          "detached"
-        ],
+        "required": ["id", "ref", "detached"],
         "additionalProperties": false
       },
       "requiredPermissions": [
@@ -204,9 +172,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "additionalProperties": false
       },
       "requiredPermissions": [
@@ -270,11 +236,7 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "full",
-                  "deferred",
-                  "sparse"
-                ]
+                "enum": ["full", "deferred", "sparse"]
               },
               "directories": {
                 "type": "array",
@@ -287,20 +249,10 @@
               },
               "workers": {
                 "type": "integer",
-                "enum": [
-                  0,
-                  1,
-                  2,
-                  4,
-                  8
-                ]
+                "enum": [0, 1, 2, 4, 8]
               }
             },
-            "required": [
-              "name",
-              "ref",
-              "mode"
-            ],
+            "required": ["name", "ref", "mode"],
             "additionalProperties": false
           }
         },
@@ -324,9 +276,7 @@
                 "minLength": 1
               }
             },
-            "required": [
-              "id"
-            ],
+            "required": ["id"],
             "additionalProperties": false
           }
         },
@@ -358,11 +308,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "id",
-              "ref",
-              "detached"
-            ],
+            "required": ["id", "ref", "detached"],
             "additionalProperties": false
           }
         },
@@ -386,9 +332,7 @@
                 "minLength": 1
               }
             },
-            "required": [
-              "id"
-            ],
+            "required": ["id"],
             "additionalProperties": false
           }
         },

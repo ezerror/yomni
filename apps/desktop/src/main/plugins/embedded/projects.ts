@@ -241,7 +241,7 @@ export function projectsSource(
       apiVersion: 1,
       version: "1.0.0",
       main: "embedded",
-      activationScope: "global",
+
       category: "system",
       permissions: [READ, WRITE],
       contributions: ["permissions"],
@@ -254,6 +254,7 @@ export function projectsSource(
     async load() {
       return {
         async activate() {
+          await projects.initialize();
           return {
             permissions,
             services: {

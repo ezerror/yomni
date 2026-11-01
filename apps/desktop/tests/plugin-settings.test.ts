@@ -18,7 +18,7 @@ it("accepts the built-in project ID for settings and leaves existence validation
 it("settings commands accept structured data directly and expire with their source", async () => {
   const runtime = new PluginRuntime(
     new ToolRegistry(),
-    (_id, project) => project !== "other",
+    () => true,
     async () => "storage",
   );
   const command = {
@@ -87,9 +87,14 @@ it("settings commands accept structured data directly and expire with their sour
         {},
       ),
     ).rejects.toThrow("unavailable");
-    await expect(
-      runtime.settingsCommand("example.settings", "other", command.id, {}),
-    ).rejects.toThrow("unavailable");
+    expect(
+      await runtime.settingsCommand(
+        "example.settings",
+        "other",
+        command.id,
+        {},
+      ),
+    ).toMatchObject({ project: "other" });
     const pending = runtime.settingsCommand(
       "example.settings",
       "one",

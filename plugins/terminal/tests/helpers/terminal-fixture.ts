@@ -8,7 +8,7 @@ import type {
   ToolContribution,
 } from "@anypal/plugin-sdk";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
-const manifest=readPluginManifest(new URL("../..",import.meta.url));
+const manifest = readPluginManifest(new URL("../..", import.meta.url));
 
 /** Only supplies the SDK lifecycle contract; no dependency on host internals. */
 export async function terminalFixture() {
@@ -24,7 +24,7 @@ export async function terminalFixture() {
     storagePath: root,
     grantedPermissions: new Set(manifest.permissions),
     signal: lifetime.signal,
-    scopeSignal: () => scope.signal,
+    resources: { signal: () => scope.signal },
     runBackground: (_context, run) => {
       const signal = AbortSignal.any([lifetime.signal, scope.signal]);
       const task = Promise.resolve().then(() => run(signal));

@@ -1,6 +1,6 @@
 {
   "title": "Default Agent",
-  "activationScope": "global",
+
   "locales": {
     "zh-CN": {
       "name": "Agent 运行时",
@@ -15,10 +15,7 @@
       "transport": "reference"
     }
   },
-  "contributions": [
-    "promptPolicy",
-    "services"
-  ],
+  "contributions": ["promptPolicy", "services"],
   "requiresHost": {
     "pal.plugin.promptSections": 1,
     "pal.plugin.declarations": 1

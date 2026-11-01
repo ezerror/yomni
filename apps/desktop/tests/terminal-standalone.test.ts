@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { afterAll, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,6 +16,7 @@ it("runs a command through the terminal plugin built and loaded as a package", a
   const terminal = await builtPlugin("terminal");
   const manifest = terminal.source.manifest;
   const contributions = await terminal.module.activate({
+    lifetime: new ResourceLifetime(),
     runBackground: (_context, task) => {
       void task(new AbortController().signal);
     },

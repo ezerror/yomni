@@ -78,10 +78,9 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.conversations.update(
-        "33333333-3333-4333-8333-333333333333",
-        { title: "missing" },
-      ),
+      window.pal.conversations.update("33333333-3333-4333-8333-333333333333", {
+        title: "missing",
+      }),
     ),
   ).toMatchObject({
     ok: false,
@@ -89,10 +88,9 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.conversations.update(
-        "33333333-3333-4333-8333-333333333333",
-        { title: " " },
-      ),
+      window.pal.conversations.update("33333333-3333-4333-8333-333333333333", {
+        title: " ",
+      }),
     ),
   ).toMatchObject({
     ok: false,
@@ -196,9 +194,7 @@ try {
     error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
   });
   expect(
-    await page.evaluate(() =>
-      window.pal.plugins.importSkill("x".repeat(4001)),
-    ),
+    await page.evaluate(() => window.pal.plugins.importSkill("x".repeat(4001))),
   ).toMatchObject({
     ok: false,
     error: { code: "INVALID_STATE", source: "skill-import", retryable: false },
@@ -235,7 +231,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.setEnabled("example.missing", null, true),
+      window.pal.plugins.setEnabled("example.missing", true),
     ),
   ).toEqual({
     ok: false,
@@ -285,7 +281,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.setEnabled("example.typed", null, true),
+      window.pal.plugins.setEnabled("example.typed", true),
     ),
   ).toEqual({
     ok: false,
@@ -299,14 +295,14 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.prepareEnable("example.missing", null, true),
+      window.pal.plugins.prepareEnable("example.missing", true),
     ),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "plugin-catalog", retryable: false },
   });
   const ticket = await page.evaluate(() =>
-    window.pal.plugins.prepareEnable("example.typed", null, true),
+    window.pal.plugins.prepareEnable("example.typed", true),
   );
   expect(ticket).toMatchObject({
     ok: true,
@@ -314,8 +310,7 @@ try {
   });
   expect(
     await page.evaluate(
-      (token) =>
-        window.pal.plugins.setEnabled("example.typed", null, true, token),
+      (token) => window.pal.plugins.setEnabled("example.typed", true, token),
       ticket.value.token,
     ),
   ).toEqual({
@@ -331,16 +326,14 @@ try {
     ),
   ).toBe(true);
   const config = await page.evaluate(() =>
-    window.pal.plugins.config("example.typed", null),
+    window.pal.plugins.config("example.typed"),
   );
   expect(config).toMatchObject({
     ok: true,
     value: { revision: expect.any(Number) },
   });
   expect(
-    await page.evaluate(() =>
-      window.pal.plugins.config("example.missing", null),
-    ),
+    await page.evaluate(() => window.pal.plugins.config("example.missing")),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "plugin-config", retryable: false },
@@ -350,7 +343,7 @@ try {
       (revision) =>
         window.pal.plugins.saveConfig({
           id: "example.typed",
-          projectId: null,
+
           revision,
           overrides: { label: "updated" },
         }),
@@ -362,7 +355,7 @@ try {
       (revision) =>
         window.pal.plugins.saveConfig({
           id: "example.typed",
-          projectId: null,
+
           revision,
           overrides: { label: "stale" },
         }),
@@ -450,22 +443,19 @@ try {
       retryable: false,
     },
   });
-  expect(
-    (await page.evaluate(() => window.pal.projects.list())).activeId,
-  ).toBe(project.id);
-  await page.evaluate(
-    (id) => window.pal.conversations.delete(id),
-    session.id,
+  expect((await page.evaluate(() => window.pal.projects.list())).activeId).toBe(
+    project.id,
   );
+  await page.evaluate((id) => window.pal.conversations.delete(id), session.id);
   expect(
     await page.evaluate((id) => window.pal.projects.remove(id), project.id),
   ).toEqual({
     ok: true,
     value: undefined,
   });
-  expect(
-    (await page.evaluate(() => window.pal.projects.list())).activeId,
-  ).toBe("default");
+  expect((await page.evaluate(() => window.pal.projects.list())).activeId).toBe(
+    "default",
+  );
   console.log("PASS: typed host errors survive Electron IPC and contextBridge");
 } finally {
   await app?.close();

@@ -154,7 +154,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     const config = await settings(context.projectId);
     const lifetime = AbortSignal.any([
       host.signal,
-      host.scopeSignal?.(context.projectId) ?? host.signal,
+      host.resources?.signal(context) ?? host.signal,
     ]);
     const signal = AbortSignal.any([context.signal, lifetime]);
     if (request.audioTask === "polish") {
@@ -220,7 +220,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     const signal = AbortSignal.any([
       context.signal,
       host.signal,
-      host.scopeSignal?.(context.projectId) ?? host.signal,
+      host.resources?.signal(context) ?? host.signal,
       AbortSignal.timeout(180_000),
     ]);
     try {

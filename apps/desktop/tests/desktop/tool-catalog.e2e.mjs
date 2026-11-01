@@ -223,9 +223,9 @@ try {
         "pal.todo",
         "pal.websearch",
       ]) {
-        const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+        const ticket = await window.pal.plugins.prepareEnable(id, true);
         if (!ticket.ok) throw new Error(ticket.error.message);
-        await window.pal.plugins.setEnabled(id, null, true, ticket.value.token);
+        await window.pal.plugins.setEnabled(id, true, ticket.value.token);
       }
     });
   } finally {

@@ -16,10 +16,8 @@ interface Props {
   installed: readonly PluginStatus[];
   enabled: boolean;
   busy: boolean;
-  scope: "global" | "project";
   onBack(): void;
   onToggle(): void;
-  onInherit(): void;
   onRemove(): void;
   onReplaceRevision(id: string): void;
   onRestorePackage(digest: string): void;
@@ -31,10 +29,8 @@ export function PluginDetail({
   installed,
   enabled,
   busy,
-  scope,
   onBack,
   onToggle,
-  onInherit,
   onRemove,
   onReplaceRevision,
   onRestorePackage,
@@ -68,29 +64,6 @@ export function PluginDetail({
           </>
         }
       />
-      <div className="extension-scope-note">
-        <span>
-          {t(
-            item.manifest.activationScope === "global"
-              ? "plugins.globalManaged"
-              : scope === "global"
-                ? "plugins.global"
-                : projectId === "independent"
-                  ? "plugins.conversation"
-                  : "plugins.project",
-          )}{" "}
-          · {t(`plugins.${item.state}`)}
-        </span>
-        {scope === "project" && item.manifest.activationScope !== "global" && (
-          <Button
-            variant="quiet"
-            disabled={busy || item.projectOverride === null}
-            onClick={onInherit}
-          >
-            {t("plugins.inherit")}
-          </Button>
-        )}
-      </div>
       {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
       {item.package && (
         <PluginPackageHistory
@@ -107,13 +80,7 @@ export function PluginDetail({
         />
       )}
       {item.manifest.config && !item.manifest.settings && (
-        <PluginConfigForm
-          key={projectId}
-          manifest={item.manifest}
-          projectId={projectId}
-          sessionId={sessionId}
-          selectedScope={scope}
-        />
+        <PluginConfigForm manifest={item.manifest} />
       )}
       <PluginInformation
         manifest={item.manifest}
@@ -121,7 +88,8 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
-      {scope === "project" &&
+      {projectId &&
+        projectId !== "independent" &&
         item.manifest.permissions.includes("pal.fs.read") && (
           <PluginFileAccess
             key={`${item.manifest.id}:${projectId}`}

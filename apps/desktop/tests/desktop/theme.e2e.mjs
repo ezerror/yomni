@@ -23,15 +23,10 @@ try {
     password: "Theme-test-123!",
   });
   const enabled = await page.evaluate(async () => {
-    const plan = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const plan = await window.pal.plugins.prepareEnable("pal.terminal", true);
     if (!plan.ok) return plan;
     return window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       plan.value.token,
     );

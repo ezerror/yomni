@@ -1,6 +1,6 @@
 {
   "title": "System prompts",
-  "activationScope": "global",
+
   "category": "knowledge",
   "icon": "file",
   "locales": {
@@ -9,10 +9,7 @@
       "description": "像编辑文档一样调整系统提示词，点击正文查看插件来源。"
     }
   },
-  "permissions": [
-    "pal.prompts.read",
-    "pal.storage.read"
-  ],
+  "permissions": ["pal.prompts.read", "pal.storage.read"],
   "frontends": {
     "settings": {
       "root": "dist/ui",
@@ -30,12 +27,8 @@
       }
     }
   },
-  "extensions": [
-    "pal.ui.settings"
-  ],
-  "contributions": [
-    "promptEditor"
-  ],
+  "extensions": ["pal.ui.settings"],
+  "contributions": ["promptEditor"],
   "requiresHost": {
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
@@ -107,24 +100,16 @@
           "title": "读取系统提示词",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": [
-            "pal.prompts.read",
-            "pal.storage.read"
-          ],
+          "requiredPermissions": ["pal.prompts.read", "pal.storage.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
               "scope": {
-                "enum": [
-                  "global",
-                  "project"
-                ]
+                "enum": ["global", "project"]
               }
             },
-            "required": [
-              "scope"
-            ]
+            "required": ["scope"]
           }
         },
         {
@@ -143,10 +128,7 @@
             "additionalProperties": false,
             "properties": {
               "scope": {
-                "enum": [
-                  "global",
-                  "project"
-                ]
+                "enum": ["global", "project"]
               },
               "revision": {
                 "type": "integer",
@@ -160,11 +142,7 @@
                 }
               }
             },
-            "required": [
-              "scope",
-              "revision",
-              "edits"
-            ]
+            "required": ["scope", "revision", "edits"]
           }
         }
       ]

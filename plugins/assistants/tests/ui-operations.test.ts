@@ -5,13 +5,14 @@ import type {
   ServiceCallContext,
   ToolContext,
 } from "@anypal/contracts";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import { assistantUi } from "../src/ui";
 import type { AssistantService } from "../src/assistant-service";
 import type { AssistantUiOperationReceipt } from "../shared/ui-operations";
 import type { Conversation } from "../shared/types";
 
-const runtimes: PluginRuntime[] = [];
+const runtimes: AgentPluginRuntime[] = [];
 const owner = "example.memory";
 const command = {
   id: `${owner}.ui`,
@@ -73,8 +74,8 @@ async function fixture(
   },
 ) {
   const executions: ToolContext[] = [];
-  const runtime = new PluginRuntime(
-    [],
+  const runtime = new AgentPluginRuntime(
+    new ToolRegistry(),
     () => true,
     async () => "storage",
   );

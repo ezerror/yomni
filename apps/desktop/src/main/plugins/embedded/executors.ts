@@ -79,7 +79,7 @@ export function executorSource(
       version: "1.0.0",
       main: "embedded",
       category: "system",
-      activationScope: "global",
+
       permissions: [EXECUTOR_READ],
       contributions: [
         "permissions",

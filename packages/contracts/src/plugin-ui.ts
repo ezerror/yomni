@@ -1,3 +1,4 @@
+import type { PluginCallRequest } from "./plugin-lifetime";
 import type { PluginPermission, ToolContext } from "./plugins";
 
 /** Plugin-owned header entry. The host supplies a location, authority and lifetime,
@@ -389,7 +390,7 @@ export interface PluginUiDescriptor {
   toolNames?: readonly string[];
   icon?: "checklist" | "box";
 }
-export interface PluginUiRequest {
+export interface PluginUiRequest extends PluginCallRequest {
   /** Stable for one mounted view; omitted for one-shot UI requests. */
   mountId?: string;
   /** Host-selected presentation; does not grant additional authority. */

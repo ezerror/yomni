@@ -104,14 +104,9 @@ try {
   ).toMatchObject({ ok: true });
   expect(
     await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }, id),
   ).toMatchObject({ ok: true });
   await page.bringToFront();

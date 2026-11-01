@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   writeFile,
@@ -50,7 +51,9 @@ it("activates the shipped visualization plugin and revokes its tools, skill and 
         (context) =>
           conversations.get(context.sessionId as typeof conversation.id),
       ),
-      projects: () => [{ id: "one", path: join(root, "one") }],
+      workspaces: new ExecutionResources(() => [
+        { id: "one", path: join(root, "one") },
+      ]),
     },
   );
   try {
@@ -143,7 +146,7 @@ it("activates the shipped visualization plugin and revokes its tools, skill and 
         content: await readFile(join(skillRoot!, path), "utf8"),
       });
     // Default enablement must still respect an explicit project disable.
-    await service.setEnabled("pal.visualize", "one", false);
+    await service.setEnabled("pal.visualize", false);
     expect(
       service
         .list("one")
@@ -186,13 +189,17 @@ it("imports a standalone skill, exposes one scoped loader and reads its current 
       join(root, "storage"),
       registry,
       [],
-      { projects: () => [{ id: "one", path: join(root, "one") }] },
+      {
+        workspaces: new ExecutionResources(() => [
+          { id: "one", path: join(root, "one") },
+        ]),
+      },
     );
     await service.initialize();
     await service.importDirectory(path, "skill");
     const id = service.list("one").plugins[0]!.manifest.id;
     expect(registry.entries()).toHaveLength(0);
-    await service.setEnabled(id, "one", true);
+    await service.setEnabled(id, true);
     const executor = new ToolExecutor(registry, async () => true);
     const context = {
       projectId: "one",
@@ -203,7 +210,9 @@ it("imports a standalone skill, exposes one scoped loader and reads its current 
     expect(executor.definitions(context).map((tool) => tool.id)).toEqual([
       "skill_execute",
     ]);
-    expect(executor.definitions({ ...context, projectId: "two" })).toEqual([]);
+    expect(executor.definitions({ ...context, projectId: "two" })).toHaveLength(
+      1,
+    );
     await writeFile(path, header + "Updated instructions");
     const result = await executor.execute(
       {
@@ -214,7 +223,7 @@ it("imports a standalone skill, exposes one scoped loader and reads its current 
       context,
     );
     expect(result).toContain("Updated instructions");
-    await service.setEnabled(id, "one", false);
+    await service.setEnabled(id, false);
     expect(registry.entries()).toHaveLength(0);
     await service.close();
   } finally {
@@ -244,7 +253,9 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
       {
         defaultComposition: composition,
         bundledSkills: [await localSkillSource(skillFile, "pal.find-skills")],
-        projects: () => [{ id: "one", path: join(root, "one") }],
+        workspaces: new ExecutionResources(() => [
+          { id: "one", path: join(root, "one") },
+        ]),
       },
     );
     await service.initialize();

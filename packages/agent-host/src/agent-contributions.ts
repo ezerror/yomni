@@ -76,6 +76,9 @@ export class AgentContributions implements PluginRuntimeExtension {
       context: import("@anypal/contracts").RunChangesContext,
     ) => NonNullable<import("@anypal/contracts").RunChangesContext["command"]>,
     runChangeScopeSignal?: (owner: string, projectId: string) => AbortSignal,
+    private readonly operationSignal: (
+      context: Partial<ToolContext>,
+    ) => AbortSignal = () => AbortSignal.any([]),
   ) {
     this.runChanges = new RunChangesRegistry(
       isAvailable,
@@ -129,8 +132,8 @@ export class AgentContributions implements PluginRuntimeExtension {
   available(id: string): boolean {
     return !this.cleanupPending.has(id);
   }
-  contextData(projectId?: string) {
-    return { toolVersions: this.toolVersions(projectId) };
+  contextData(context: ToolContext) {
+    return { toolVersions: this.toolVersions(context.projectId) };
   }
   metadata(entry: PluginRuntimeEntry) {
     const id = entry.source.manifest.id;
@@ -325,6 +328,7 @@ export class AgentContributions implements PluginRuntimeExtension {
                   throw new Error("Prompt inspection host unavailable");
                 const signal = AbortSignal.any([
                   request.signal,
+                  this.operationSignal(request),
                   controller.signal,
                   AbortSignal.timeout(5000),
                 ]);
@@ -627,6 +631,7 @@ export class AgentContributions implements PluginRuntimeExtension {
                 entry.calls.add(call);
                 const signal = AbortSignal.any([
                   context.signal,
+                  this.operationSignal(context),
                   controller.signal,
                   cancellation.signal,
                 ]);
@@ -658,6 +663,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           entry.calls.add(call);
           const signal = AbortSignal.any([
             context.signal,
+            this.operationSignal(context),
             controller.signal,
             cancellation.signal,
           ]);
@@ -706,6 +712,7 @@ export class AgentContributions implements PluginRuntimeExtension {
               entry.calls.add(call);
               const signal = AbortSignal.any([
                 request.signal,
+                this.operationSignal(request),
                 controller.signal,
                 cancellation.signal,
               ]);

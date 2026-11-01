@@ -91,21 +91,21 @@ it("uses machine enablement for global plugins and revokes them globally", async
   let enabled = true;
   const runtime = new HostPluginRuntime(
     [],
-    (_id, projectId) => enabled && !projectId,
+    () => enabled,
     async () => "storage",
   );
   const plugin = source("example.global", { activate: async () => ({}) });
   runtime.add({
     ...plugin,
-    manifest: { ...plugin.manifest, activationScope: "global" },
+    manifest: plugin.manifest,
   });
   try {
     await runtime.reconcile(new Set(["example.global"]));
-    expect(runtime.available("example.global", "one")).toBe(true);
-    expect(runtime.available("example.global", "two")).toBe(true);
+    expect(runtime.available("example.global")).toBe(true);
+    expect(runtime.available("example.global")).toBe(true);
     enabled = false;
     await runtime.reconcile(new Set());
-    expect(runtime.available("example.global", "one")).toBe(false);
+    expect(runtime.available("example.global")).toBe(false);
   } finally {
     await runtime.close();
   }
@@ -319,40 +319,37 @@ it("does not let UI context adapters replace host fields or one another", async 
   ).rejects.toThrow("Plugin UI context capability collision: toolVersions");
   await overlapping.close();
 });
-it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
+it("owns resources independently of business scopes and renews activation on re-enable", async () => {
   let enabled = true;
-  let scopeSignal: NonNullable<
-    import("@anypal/contracts").PluginContext["scopeSignal"]
-  >;
+  let lifetime!: import("@anypal/contracts").PluginLifetime;
   const runtime = new PluginRuntime(
     new ToolRegistry(),
-    (_id, project) => project !== "p" || enabled,
+    () => enabled,
     async () => "storage",
   );
   runtime.add(
-    source("example.scoped", {
+    source("example.resources", {
       activate: async (host) => {
-        scopeSignal = host.scopeSignal!;
+        lifetime = host.lifetime;
       },
     }),
   );
-  await runtime.reconcile(new Set(["example.scoped"]));
-  const first = scopeSignal!("p"),
-    other = scopeSignal!("other");
-  expect(first.aborted).toBe(false);
+  await runtime.reconcile(new Set(["example.resources"]));
+  const first = lifetime.fork(),
+    other = lifetime.fork();
+  await first.dispose();
+  expect(first.signal.aborted).toBe(true);
+  expect(other.signal.aborted).toBe(false);
+  expect(runtime.available("example.resources")).toBe(true);
   enabled = false;
-  await runtime.reconcile(new Set(["example.scoped"]));
-  expect(first.aborted).toBe(true);
-  expect(other.aborted).toBe(false);
-  expect(() => scopeSignal!("p")).toThrow("DISABLED");
+  await runtime.reconcile(new Set(["example.resources"]));
+  expect(other.signal.aborted).toBe(true);
   enabled = true;
-  await runtime.reconcile(new Set(["example.scoped"]));
-  const next = scopeSignal!("p");
-  expect(next).not.toBe(first);
-  expect(next.aborted).toBe(false);
+  await runtime.reconcile(new Set(["example.resources"]));
+  const next = lifetime.fork();
+  expect(next.signal.aborted).toBe(false);
   await runtime.close();
-  expect(next.aborted).toBe(true);
-  expect(other.aborted).toBe(true);
+  expect(next.signal.aborted).toBe(true);
 });
 /** Same as `source`, with manifest overrides for the service channel tests. */
 const plugin = (
@@ -434,7 +431,7 @@ describe("PluginRuntime", () => {
     ).toContain("Undeclared contribution: tools");
     expect(registry.entries()).toHaveLength(0);
   });
-  it("loads lazily, applies project scope, and disposes tools and translations", async () => {
+  it("loads lazily, shares one activation across projects, and disposes tools and translations", async () => {
     const registry = new ToolRegistry();
     const dispose = vi.fn(async () => {});
     const load = vi.fn(async () => ({
@@ -448,7 +445,7 @@ describe("PluginRuntime", () => {
     }));
     const runtime = new PluginRuntime(
       registry,
-      (_id, project) => project === "one",
+      () => true,
       async () => "storage",
     );
     runtime.add({
@@ -462,7 +459,7 @@ describe("PluginRuntime", () => {
     const executor = new ToolExecutor(registry, async () => true);
     expect(executor.definitions(context)).toHaveLength(1);
     expect(executor.definitions({ ...context, projectId: "two" })).toHaveLength(
-      0,
+      1,
     );
     expect(runtime.translations.list()).toHaveLength(1);
     await runtime.reconcile(new Set());
@@ -534,7 +531,7 @@ describe("PluginRuntime", () => {
     await runtime.reconcile(new Set(["example.a", "example.b"]));
     expect(runtime.list().every((item) => item.state === "error")).toBe(true);
   });
-  it("revokes a project while approval is pending and cancels in-flight work", async () => {
+  it("revokes a plugin while approval is pending and cancels in-flight work", async () => {
     let enabled = true;
     const registry = new ToolRegistry();
     const runtime = new PluginRuntime(
@@ -562,8 +559,9 @@ describe("PluginRuntime", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     enabled = false;
     await runtime.reconcile(new Set(["example.echo"]));
-    expect(await running).toContain("PLUGIN_DISABLED");
+    expect(await running).toContain("PLUGIN_DEACTIVATED");
     enabled = true;
+    await runtime.reconcile(new Set(["example.echo"]));
     const pending = new ToolExecutor(registry, async () => {
       enabled = false;
       return true;

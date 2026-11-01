@@ -63,11 +63,21 @@ export async function startDesktop({
     } else {
       response.setHeader("content-type", "application/json");
       try {
-        const vectors = embeddingHandler ? await embeddingHandler(value.input) : value.input.map(() => [1, 0]);
-        response.end(JSON.stringify({ data: vectors.map((embedding, index) => ({ index, embedding })) }));
+        const vectors = embeddingHandler
+          ? await embeddingHandler(value.input)
+          : value.input.map(() => [1, 0]);
+        response.end(
+          JSON.stringify({
+            data: vectors.map((embedding, index) => ({ index, embedding })),
+          }),
+        );
       } catch {
         response.statusCode = 503;
-        response.end(JSON.stringify({ error: { message: "Fixture embedding service unavailable" } }));
+        response.end(
+          JSON.stringify({
+            error: { message: "Fixture embedding service unavailable" },
+          }),
+        );
       }
     }
   });
@@ -103,16 +113,14 @@ export async function startDesktop({
   const setEnabled = async (enabled) => {
     const result = await page.evaluate(async (enabled) => {
       if (!enabled)
-        return window.pal.plugins.setEnabled("pal.knowledge", null, false);
+        return window.pal.plugins.setEnabled("pal.knowledge", false);
       const ticket = await window.pal.plugins.prepareEnable(
         "pal.knowledge",
-        null,
         true,
       );
       return ticket.ok
         ? window.pal.plugins.setEnabled(
             "pal.knowledge",
-            null,
             true,
             ticket.value.token,
           )
@@ -229,14 +237,9 @@ export async function startDesktop({
       "pal.default-agent",
     ]) {
       const result = await page.evaluate(async (id) => {
-        const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+        const ticket = await window.pal.plugins.prepareEnable(id, true);
         if (!ticket.ok) return ticket;
-        return window.pal.plugins.setEnabled(
-          id,
-          null,
-          true,
-          ticket.value.token,
-        );
+        return window.pal.plugins.setEnabled(id, true, ticket.value.token);
       }, id);
       assert(result.ok, JSON.stringify(result));
     }

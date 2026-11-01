@@ -69,9 +69,9 @@ exports.activate = async (context) => {
     await page.evaluate(() => window.pal.plugins.importDirectory()),
   ).toMatchObject({ ok: true });
   const enabled = await page.evaluate(async (id) => {
-    const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+    const ticket = await window.pal.plugins.prepareEnable(id, true);
     if (!ticket.ok) return ticket;
-    return window.pal.plugins.setEnabled(id, null, true, ticket.value.token);
+    return window.pal.plugins.setEnabled(id, true, ticket.value.token);
   }, pluginId);
   expect(enabled).toMatchObject({ ok: true });
   await expect
@@ -119,7 +119,7 @@ exports.activate = async (context) => {
   ).toHaveCount(0);
   expect(
     await page.evaluate(
-      (id) => window.pal.plugins.setEnabled(id, null, false),
+      (id) => window.pal.plugins.setEnabled(id, false),
       pluginId,
     ),
   ).toMatchObject({ ok: true });

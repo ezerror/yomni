@@ -141,7 +141,7 @@ it("registers command tasks in existing scope bookkeeping and rejects old result
   const owner = "test.worker";
   const runtime = new PluginRuntime(
     [],
-    (_id, projectId) => !projectId || enabled,
+    () => enabled,
     async () => "storage",
   );
   runtime.add({
@@ -178,7 +178,7 @@ it("registers command tasks in existing scope bookkeeping and rejects old result
   const current = runtime.startTask({ ...options(), run: async () => "new" });
   expect(await runtime.tasks.result(current)).toBe("new");
   finish("late-old");
-  await expect(runtime.tasks.result(old)).rejects.toThrow("TASK_CANCELLED");
+  await expect(runtime.tasks.result(old)).rejects.toThrow("RESULT_EXPIRED");
   await runtime.close();
 });
 

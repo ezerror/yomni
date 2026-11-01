@@ -107,14 +107,9 @@ try {
     .first()
     .click();
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );
@@ -270,18 +265,13 @@ try {
   const oldToken = token,
     oldB = (await call("read", { tabId: b })).pid;
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.terminal", "second", false),
+    window.pal.plugins.setEnabled("pal.terminal", false),
   );
   await expect.poll(() => alive(oldB)).toBe(false);
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      "second",
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     await window.pal.plugins.setEnabled(
       "pal.terminal",
-      "second",
       true,
       ticket.value.token,
     );
@@ -353,8 +343,8 @@ try {
   const finalPid = (await call("read", { tabId: finalTab })).pid;
 
   await page.evaluate(async () => {
-    await window.pal.plugins.setEnabled("pal.terminal", "second", null);
-    await window.pal.plugins.setEnabled("pal.terminal", null, false);
+    await window.pal.plugins.setEnabled("pal.terminal", null);
+    await window.pal.plugins.setEnabled("pal.terminal", false);
   });
   await expect.poll(() => alive(finalPid)).toBe(false);
   console.log(

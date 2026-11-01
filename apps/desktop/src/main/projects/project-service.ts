@@ -72,6 +72,8 @@ export class ProjectService {
   }
   private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
+  private initializing: Promise<void> | undefined;
+  private initialized = false;
   constructor(
     private readonly repository: ProjectRepository,
     private readonly defaultPath: string,
@@ -79,6 +81,18 @@ export class ProjectService {
   ) {}
 
   async initialize(): Promise<void> {
+    if (this.initialized) return;
+    this.initializing ??= this.initializeCatalog()
+      .then(() => {
+        this.initialized = true;
+      })
+      .finally(() => {
+        this.initializing = undefined;
+      });
+    return this.initializing;
+  }
+
+  private async initializeCatalog(): Promise<void> {
     const workspacePath = await this.directories.ensure(this.defaultPath);
     const initial: ProjectCatalogState = {
       activeId: "default",

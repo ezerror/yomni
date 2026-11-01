@@ -132,7 +132,7 @@ async function fixture(attachment: {
     storagePath: directory,
     localData: secrets,
     signal: controller.signal,
-    scopeSignal: () => controller.signal,
+    resources: { signal: () => controller.signal },
     services: {
       projects: {
         call: async () => ({ items: [{ id: "project", name: "Project" }] }),

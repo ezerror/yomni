@@ -68,15 +68,10 @@ try {
   await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
   await expect(page.locator(".notification-entry:visible")).toBeInViewport();
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "test.notices",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("test.notices", true);
     if (!ticket.ok) throw Error(ticket.error.message);
     const result = await window.pal.plugins.setEnabled(
       "test.notices",
-      null,
       true,
       ticket.value.token,
     );
@@ -471,9 +466,7 @@ try {
   );
   await screenshot("status-stamp-light.png");
   await page.evaluate(() => {
-    const preferences = JSON.parse(
-      localStorage.getItem("pal.theme") || "{}",
-    );
+    const preferences = JSON.parse(localStorage.getItem("pal.theme") || "{}");
     localStorage.setItem(
       "pal.theme",
       JSON.stringify({ ...preferences, mode: "dark" }),

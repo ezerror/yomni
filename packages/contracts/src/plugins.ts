@@ -1,3 +1,4 @@
+import type { PluginCallContext } from "./plugin-lifetime";
 import type {
   AgentPluginContributions,
   AgentPluginContext,
@@ -89,10 +90,6 @@ export interface PluginManifest {
   readonly icon?: string;
   /** Optional promotional image; embedded PNG/JPEG/WebP, never a remote URL. */
   readonly banner?: string;
-  /** Global configuration ignores project overrides. Default: scoped. */
-  readonly configScope?: "global" | "scoped";
-  /** Global activation ignores project enablement overrides. Default: scoped. */
-  readonly activationScope?: "global" | "scoped";
   readonly settings?: import("./plugin-settings").PluginSettingsDefinition;
   readonly config?: Readonly<
     Record<string, import("./plugin-config").PluginConfigField>
@@ -246,7 +243,7 @@ export interface ToolInputPreview {
   readonly data?: Readonly<Record<string, unknown>>;
 }
 
-export interface ToolContext {
+export interface ToolContext extends PluginCallContext {
   /** Optional execution progress; never changes tool results or permissions. */
   readonly reportProgress?: (message: string) => Promise<void>;
   /** Currently available host tool versions, keyed by tool ID. */
@@ -353,7 +350,7 @@ export interface PluginService {
 }
 
 /** What the host tells the provider about a call. Never exposes host objects. */
-export interface ServiceCallContext {
+export interface ServiceCallContext extends PluginCallContext {
   /** Calling plugin id, bound by the host and not forgeable by the caller. */
   readonly caller: string;
   readonly projectId?: string;
@@ -625,6 +622,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Activation-owned resources; child lifetimes belong to their actual operation or UI. */
+  readonly lifetime: import("./plugin-lifetime").PluginLifetime;
   /** Owner-bound scheduling; the host retains conversation, approval and run authority. */
   readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   /** Selected host profile root, including PAL_DATA_DIR and development overrides. */
@@ -650,8 +649,6 @@ export interface PluginContext extends AgentPluginContext {
     context?: ToolContext,
   ): import("./public-interactions").PublicCapabilitiesApi;
   readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
-  /** Long-lived resources in a project must use this revocable signal. Call after activation. */
-  scopeSignal?(projectId?: string): AbortSignal;
   /**
    * Handles for the services this plugin declared in `manifest.consumes` and
    * that the host could satisfy. A declared service is absent when its provider
@@ -679,7 +676,7 @@ export interface PluginContext extends AgentPluginContext {
   readonly config?: import("./plugin-config").PluginConfigApi;
   /** Notify declarative UI consumers; producers must coalesce high-frequency updates. */
   invalidateUi?(sessionId?: string): void;
-  /** Managed task survives a tool call, but is cancelled on plugin/scope disable. */
+  /** Managed task survives a tool call; plugin deactivation or business resource release cancels it. */
   runBackground?(
     context: Omit<ToolContext, "signal"> & { readonly label?: string },
     task: (signal: AbortSignal) => Promise<void>,
@@ -740,16 +737,12 @@ export interface PluginStatus {
   /** What the composition asks for machine-wide, before the grant is checked. */
   readonly enabled: boolean;
   /** Which layer decided `enabled`. */
-  readonly enabledSource: "default" | "global" | "project" | "overlay";
+  readonly enabledSource: "default" | "global" | "overlay";
   /** Whether the user confirmed this exact manifest. */
   readonly dependents?: readonly { id: string; name: string }[];
   readonly granted: boolean;
-  /** Wanted in this scope but not yet confirmed, so it must not activate. */
+  /** Selected in application settings but not yet confirmed, so it must not activate. */
   readonly pendingGrant: boolean;
-  /** The machine-wide default, ignoring any project override. */
-  readonly globalEnabled: boolean;
-  /** This project's own decision, or null when it defers to a lower layer. */
-  readonly projectOverride: boolean | null;
   readonly effectiveEnabled: boolean;
   /** Non-empty means the entry cannot activate. */
   readonly issues: readonly string[];

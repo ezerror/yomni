@@ -47,20 +47,20 @@ it("global-only plugins share writes across projects and ignore legacy project o
   await store.initialize();
   await store.update({
     id: manifest.id,
-    projectId: "one",
+
     revision: 0,
     overrides: { greeting: "legacy" },
   });
-  definition = { ...manifest, configScope: "global" };
-  expect(store.read(manifest.id, "one").values.greeting).toBe("hello");
+  definition = { ...manifest };
+  expect(store.read(manifest.id).values.greeting).toBe("legacy");
   await store.update({
     id: manifest.id,
-    projectId: "one",
-    revision: store.read(manifest.id, "one").revision,
+
+    revision: store.read(manifest.id).revision,
     overrides: { greeting: "shared" },
   });
-  expect(store.read(manifest.id, "two").values.greeting).toBe("shared");
-  expect(store.read(manifest.id, null).values.greeting).toBe("shared");
+  expect(store.read(manifest.id).values.greeting).toBe("shared");
+  expect(store.read(manifest.id).values.greeting).toBe("shared");
 });
 it("persists explicit overrides, detects concurrent/global conflicts, and clears inheritance without copying globals", async () => {
   const file = join(await temporary("pal-config-"), "settings.json");
@@ -68,21 +68,21 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
   await store.initialize();
   await store.update({
     id: manifest.id,
-    projectId: null,
+
     revision: 0,
     overrides: { greeting: "global" },
   });
-  expect(store.read(manifest.id, "p")).toMatchObject({
+  expect(store.read(manifest.id)).toMatchObject({
     values: { greeting: "global" },
-    overrides: {},
+    overrides: { greeting: "global" },
     sources: { greeting: "global" },
   });
-  const inheritedRevision = store.read(manifest.id, "p").revision;
+  const inheritedRevision = store.read(manifest.id).revision;
   const updates = await Promise.allSettled(
     ["first", "second"].map((greeting) =>
       store.update({
         id: manifest.id,
-        projectId: "p",
+
         revision: inheritedRevision,
         overrides: { greeting },
       }),
@@ -92,7 +92,7 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
   await expect(
     store.update({
       id: manifest.id,
-      projectId: null,
+
       revision: 0,
       overrides: {},
     }),
@@ -103,16 +103,16 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
   });
   await store.update({
     id: manifest.id,
-    projectId: "p",
-    revision: store.read(manifest.id, "p").revision,
+
+    revision: store.read(manifest.id).revision,
     overrides: {},
   });
   const restored = new PluginConfigStore(file, () => manifest);
   await restored.initialize();
-  await restored.fresh(manifest.id, "p");
-  expect(restored.read(manifest.id, "p")).toMatchObject({
-    revision: store.read(manifest.id, "p").revision,
-    values: { greeting: "global", timeout: 30 },
+  await restored.fresh(manifest.id);
+  expect(restored.read(manifest.id)).toMatchObject({
+    revision: store.read(manifest.id).revision,
+    values: { greeting: "hello", timeout: 30 },
     overrides: {},
   });
   for (const overrides of [
@@ -123,19 +123,19 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
     await expect(
       store.update({
         id: manifest.id,
-        projectId: null,
-        revision: restored.read(manifest.id, "p").revision,
+
+        revision: restored.read(manifest.id).revision,
         overrides,
       }),
     ).rejects.toThrow();
   }
-  expect(store.read(manifest.id, "p").revision).toBe(
-    restored.read(manifest.id, "p").revision,
+  expect(store.read(manifest.id).revision).toBe(
+    restored.read(manifest.id).revision,
   );
   await store.forget({ projectId: "p" });
-  expect(store.read(manifest.id, "p").overrides).toEqual({});
+  expect(store.read(manifest.id).overrides).toEqual({});
   await store.forget({ pluginId: manifest.id });
-  expect(store.read(manifest.id, null)).toMatchObject({
+  expect(store.read(manifest.id)).toMatchObject({
     values: { greeting: "hello" },
   });
 });

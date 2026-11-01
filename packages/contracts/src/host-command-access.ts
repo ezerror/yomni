@@ -1,6 +1,7 @@
 import type {
   PluginAccessDefinition,
   PluginAccessLabel,
+  PluginCommandDeclaration,
 } from "./plugin-declarations";
 import {
   FILE_COMMAND_DEFINITIONS,
@@ -12,7 +13,7 @@ import { PROCESS_COMMAND_DEFINITIONS } from "./process-commands";
 import { RESOURCE_COMMAND_DEFINITIONS } from "./resource-commands";
 import { CONNECTION_TASK_COMMAND_DEFINITIONS } from "./connection-task-commands";
 
-export const BUILTIN_ACCESS_COMMANDS = [
+export const BUILTIN_ACCESS_COMMANDS: readonly PluginCommandDeclaration[] = [
   ...FILE_COMMAND_DEFINITIONS,
   ...CLIPBOARD_COMMAND_DEFINITIONS,
   ...PUBLIC_COMMAND_DEFINITIONS,

@@ -9,8 +9,8 @@ import { validateConfig } from "./config";
  *
  * Layers are merged lowest precedence first. A later layer overrides an earlier
  * one. `null` revokes that layer's own setting, falling back to the layer below
- * (and finally to the field default), which is what lets a project file relax a
- * global choice without restating it.
+ * (and finally to the field default). Project layers carry business settings;
+ * they do not select plugin modules or their application configuration.
  */
 export const COMPOSITION_LEVELS = [
   "default",
@@ -20,7 +20,7 @@ export const COMPOSITION_LEVELS = [
 ] as const;
 export type CompositionLevel = (typeof COMPOSITION_LEVELS)[number];
 /** Provenance of a resolved value. Reuses the vocabulary config already used. */
-export type ValueSource = CompositionLevel;
+export type ValueSource = Exclude<CompositionLevel, "project">;
 
 const entrySchema = z
   .object({
@@ -172,7 +172,7 @@ export interface ResolvedComposition {
 }
 
 interface Stack<T> {
-  level: CompositionLevel;
+  level: ValueSource;
   value: T;
 }
 
@@ -181,22 +181,10 @@ interface Stack<T> {
  * layer abstains", so a layer that never contributed anything changes nothing —
  * it must not strip a value another layer legitimately set.
  */
-function revoke<T>(stack: Stack<T>[], level: CompositionLevel): void {
+function revoke<T>(stack: Stack<T>[], level: ValueSource): void {
   const index = stack.map((item) => item.level).lastIndexOf(level);
   if (index >= 0) stack.splice(index, 1);
 }
-
-/**
- * A project file travels with a repository, so enabling from it is allowed only
- * for a plugin the user has already confirmed. What must never happen is a
- * cloned repository turning on a plugin whose permissions nobody agreed to;
- * re-enabling something already granted adds no capability.
- */
-const LEVELS_THAT_MAY_ENABLE: readonly CompositionLevel[] = [
-  "default",
-  "global",
-  "overlay",
-];
 
 export function resolveComposition(input: {
   profile: string;
@@ -209,9 +197,7 @@ export function resolveComposition(input: {
   fields?: Readonly<
     Record<string, Readonly<Record<string, PluginConfigField>>>
   >;
-  activationScopes?: Readonly<Record<string, "global" | "scoped" | undefined>>;
 }): ResolvedComposition {
-  const granted = input.granted ?? new Set<string>();
   const warnings: ResolvedComposition["warnings"][number][] = [];
   const enabledStacks = new Map<string, Stack<boolean>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
@@ -236,6 +222,18 @@ export function resolveComposition(input: {
         serviceBindings[consumer] = { ...serviceBindings[consumer], ...values };
       }
     const declared = layer.document?.profiles?.[input.profile]?.plugins ?? {};
+    if (layer.level === "project") {
+      if (
+        Object.keys(declared).length ||
+        Object.keys(layer.config ?? {}).length
+      )
+        warnings.push({
+          level: layer.level,
+          message:
+            "Plugin activation and configuration are application-owned; workspace plugin settings are ignored",
+        });
+      continue;
+    }
     const ids = new Set([
       ...Object.keys(declared),
       ...Object.keys(layer.config ?? {}),
@@ -245,29 +243,8 @@ export function resolveComposition(input: {
 
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
-        if (
-          layer.level === "project" &&
-          input.activationScopes?.[id] === "global"
-        ) {
-          warnings.push({
-            level: layer.level,
-            message: `"${id}" is globally managed; project enablement is ignored`,
-          });
-        } else if (entry.enabled === null) {
+        if (entry.enabled === null) {
           revoke(enabledStacks.get(id) ?? [], layer.level);
-        } else if (
-          known.has(id) &&
-          entry.enabled === true &&
-          input.known.includes(id) &&
-          !LEVELS_THAT_MAY_ENABLE.includes(layer.level) &&
-          !granted.has(id)
-        ) {
-          warnings.push({
-            level: layer.level,
-            message:
-              `"${id}" cannot be enabled from the ${layer.level} layer before ` +
-              "the user confirms its permissions",
-          });
         } else {
           (enabledStacks.get(id) ?? enabledStacks.set(id, []).get(id)!).push({
             level: layer.level,

@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { setupAdministrator, accountPage } from "./account-pages.mjs";
 
 // Use the shipped plugin by default; explicit overrides support external compatibility checks.
-const plugin = process.env.PAL_EXECUTOR_PLUGIN || resolve("artifacts/product-plugins/agents");
+const plugin =
+  process.env.PAL_EXECUTOR_PLUGIN ||
+  resolve("artifacts/product-plugins/agents");
 const data = await mkdtemp(join(tmpdir(), "pal-executors-"));
 const artifacts = resolve("artifacts/desktop", `executors-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
@@ -203,9 +205,9 @@ try {
     "pal.agents",
   ]) {
     const result = await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(id, null, true, ticket.value.token);
+      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }, id);
     assert.equal(
       result.ok,
@@ -261,7 +263,9 @@ try {
   await page.screenshot({
     path: join(artifacts, "conversation-refresh-error.png"),
   });
-  await application.evaluate(({ ipcMain }) => ipcMain.emit("pal-test:recover-conversation-list"));
+  await application.evaluate(({ ipcMain }) =>
+    ipcMain.emit("pal-test:recover-conversation-list"),
+  );
   await page.getByRole("button", { name: "重新加载会话", exact: true }).click();
   await expect(page.locator(".app-error")).toHaveCount(0);
 

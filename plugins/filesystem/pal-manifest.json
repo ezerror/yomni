@@ -1,7 +1,7 @@
 {
   "title": "Filesystem",
   "workspaceTargets": ["local", "ssh"],
-  "activationScope": "scoped",
+
   "provides": {
     "pal.filesystem.changes": {
       "contract": "pal.filesystem.changes",
@@ -325,7 +325,7 @@
       "name": "文件系统"
     }
   },
-  "configScope": "scoped",
+
   "config": {
     "fuzzyMatching": {
       "default": false,

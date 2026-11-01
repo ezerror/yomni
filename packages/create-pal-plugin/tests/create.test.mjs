@@ -32,7 +32,7 @@ test("creates an independent package and never overwrites an existing target", a
       await readFile(join(target, "ui/main.js"), "utf8"),
       /import \{ pal \} from "@anypal\/plugin-sdk"/,
     );
-    assert.equal(manifest.activationScope, "scoped");
+    assert.equal(Object.hasOwn(manifest, "activationScope"), false);
     assert.equal(pkg.scripts.pack, "pal-plugin pack .");
     assert.equal(pkg.scripts.dev, "node tools/pal-dev.mjs");
     assert.match(

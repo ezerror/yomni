@@ -178,8 +178,6 @@ export interface DesktopApi {
     ): Promise<readonly import("./plugin-settings").PluginSettingsDescriptor[]>;
     config(
       id: string,
-      projectId: string | null,
-      sessionId?: string,
     ): Promise<HostResult<import("./plugin-config").PluginConfigSnapshot>>;
     saveConfig(
       input: import("./plugin-config").PluginConfigUpdate,
@@ -351,9 +349,7 @@ export interface DesktopApi {
     importDirectory(): Promise<HostResult<void>>;
     prepareEnable(
       id: string,
-      projectId: string | null,
-      enabled: boolean | null,
-      sessionId?: string,
+      enabled: boolean,
     ): Promise<
       HostResult<{
         token: string;
@@ -362,10 +358,8 @@ export interface DesktopApi {
     >;
     setEnabled(
       id: string,
-      projectId: string | null,
-      enabled: boolean | null,
+      enabled: boolean,
       token?: string,
-      sessionId?: string,
     ): Promise<HostResult<void>>;
     remove(id: string): Promise<HostResult<void>>;
     reimportChangedId(id: string): Promise<HostResult<string>>;

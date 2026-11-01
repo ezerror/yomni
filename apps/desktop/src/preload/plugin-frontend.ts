@@ -191,12 +191,11 @@ const api: PluginFrontendApi = {
     }),
   ready: () => invokeFrontend("pal.frontend.ready"),
   settings: {
-    read: (scope) => invokeFrontend("pal.frontend.settings", "read", { scope }),
-    save: (revision, overrides, scope) =>
+    read: () => invokeFrontend("pal.frontend.settings", "read", {}),
+    save: (revision, overrides) =>
       invokeFrontend("pal.frontend.settings", "save", {
         revision,
         overrides,
-        scope,
       }),
     pickFile: () => invokeFrontend("pal.frontend.settings", "pickFile"),
   },

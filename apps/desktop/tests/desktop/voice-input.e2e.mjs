@@ -51,11 +51,11 @@ try {
   await page.evaluate(async () => {
     const imported = await window.pal.plugins.importDirectory();
     if (!imported.ok) throw Error(JSON.stringify(imported));
-    const config = await window.pal.plugins.config("pal.voice-input", null);
+    const config = await window.pal.plugins.config("pal.voice-input");
     if (!config.ok) throw Error(JSON.stringify(config));
     const saved = await window.pal.plugins.saveConfig({
       id: "pal.voice-input",
-      projectId: null,
+
       revision: config.value.revision,
       overrides: {
         recognitionModel: "sensevoice",
@@ -68,13 +68,11 @@ try {
     if (!saved.ok) throw Error(JSON.stringify(saved));
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.voice-input",
-      null,
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const enabled = await window.pal.plugins.setEnabled(
       "pal.voice-input",
-      null,
       true,
       ticket.value.token,
     );

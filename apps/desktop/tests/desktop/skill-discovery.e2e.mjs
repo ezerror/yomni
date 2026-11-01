@@ -215,13 +215,11 @@ try {
     if (!imported.ok) throw new Error(imported.error.message);
     const ticket = await window.pal.plugins.prepareEnable(
       "test.configuration",
-      null,
       true,
     );
     if (!ticket.ok) throw new Error(ticket.error.message);
     const enabled = await window.pal.plugins.setEnabled(
       "test.configuration",
-      null,
       true,
       ticket.value.token,
     );

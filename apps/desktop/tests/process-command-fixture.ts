@@ -17,7 +17,8 @@ export function processCommandFixture(
   const runtime = {
     commands: registry,
     permissions: new PermissionRegistry(),
-    scopeSignal: () => signal,
+    lifetime: () => ({ signal: signal }),
+    executionSignal: () => signal,
   };
   const processes = new ProcessCommandService(
     runtime as never,

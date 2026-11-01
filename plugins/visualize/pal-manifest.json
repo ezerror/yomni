@@ -1,7 +1,7 @@
 {
   "title": "Visualize",
   "workspaceTargets": ["local", "ssh"],
-  "activationScope": "scoped",
+
   "extensions": ["pal.ui.panel"],
   "author": "PAL",
   "category": "productivity",

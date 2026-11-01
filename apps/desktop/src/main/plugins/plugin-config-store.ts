@@ -26,7 +26,6 @@ interface Options {
   defaultPath?: string;
   overlayPath?: string;
   scopeRequested?: (projectId: string, sessionId?: string) => void;
-  projects?: () => readonly { id: string; path: string }[];
   scopeCommitted?: (
     projectId: string | null,
     sessionId?: string,
@@ -168,20 +167,14 @@ export class PluginConfigStore {
     }
     return result;
   }
-  async fresh(id: string, projectId: string | null, sessionId?: string) {
-    if (this.manifest(id).configScope === "global") projectId = null;
-    await this.refresh(projectId, sessionId);
-    return this.read(id, projectId, sessionId);
+  async fresh(id: string) {
+    await this.refresh(null);
+    return this.read(id);
   }
-  read(
-    id: string,
-    projectId: string | null,
-    sessionId?: string,
-  ): PluginConfigSnapshot {
+  read(id: string): PluginConfigSnapshot {
     const manifest = this.manifest(id);
-    if (manifest.configScope === "global") projectId = null;
     const fields = manifest.config ?? {};
-    const layers = this.layers(projectId, sessionId);
+    const layers = this.layers(null);
     const inherited = Object.fromEntries(
       Object.entries(fields).map(([key, field]) => [key, field.default]),
     );
@@ -193,7 +186,7 @@ export class PluginConfigStore {
     for (const layer of layers) {
       if (layer.error)
         throw new Error(`Invalid configuration: ${layer.path}: ${layer.error}`);
-      if (projectId === null && layer.level === "project") continue;
+      if (layer.level === "project") continue;
       const raw =
         layer.document?.profiles?.[this.profile]?.plugins?.[id]?.config ?? {};
       const explicit = validateConfig(
@@ -202,10 +195,7 @@ export class PluginConfigStore {
           Object.entries(raw).filter(([, value]) => value !== null),
         ),
       );
-      if (
-        (projectId === null && layer.level === "global") ||
-        (projectId !== null && layer.level === "project")
-      ) {
+      if (layer.level === "global") {
         Object.assign(inherited, values);
         overrides = explicit;
       }
@@ -232,33 +222,24 @@ export class PluginConfigStore {
       inherited,
       overrides,
       sources,
-      scopeFile:
-        projectId === null
-          ? this.file
-          : (this.paths.get(configurationScopeKey(projectId, sessionId)) ??
-            this.file),
     });
   }
   update(input: PluginConfigUpdate): Promise<void> {
     const operation = this.queue.then(async () => {
-      const projectId =
-        this.manifest(input.id).configScope === "global"
-          ? null
-          : input.projectId;
-      const path = await this.target(projectId, input.sessionId);
+      const projectId = null;
+      const path = await this.target(projectId, undefined);
       const overrides = validateConfig(
         this.manifest(input.id).config ?? {},
         input.overrides,
       );
       await editCompositionLayer(path, async (document) => {
-        await this.refresh(projectId, input.sessionId);
-        const cachedTarget = this.layers(projectId, input.sessionId).find(
+        await this.refresh(projectId, undefined);
+        const cachedTarget = this.layers(projectId, undefined).find(
           (layer) => layer.path === path,
         )?.document;
         if (
           !isDeepStrictEqual(cachedTarget ?? { version: 1 }, document.toJS()) ||
-          this.read(input.id, projectId, input.sessionId).revision !==
-            input.revision
+          this.read(input.id).revision !== input.revision
         )
           throw new HostError(
             "CONFLICT",
@@ -274,8 +255,8 @@ export class PluginConfigStore {
             (entry as { delete(key: string): boolean }).delete("config");
         }
       });
-      await this.refresh(projectId, input.sessionId);
-      await this.options.scopeCommitted?.(projectId, input.sessionId);
+      await this.refresh(projectId, undefined);
+      await this.options.scopeCommitted?.(projectId, undefined);
     });
     this.queue = operation.catch(() => {});
     return operation;

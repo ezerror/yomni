@@ -74,7 +74,7 @@ async function fixture(work, create) {
     resourcePath: "resources",
     storagePath: "storage",
     signal: lifetime.signal,
-    scopeSignal: (id) => scope(id).signal,
+    resources: { signal: (context) => scope(context.projectId).signal },
     config: { read: async () => ({ values: {} }) },
     panels: { open: async () => {}, close: async () => {} },
     invalidateUi() {},

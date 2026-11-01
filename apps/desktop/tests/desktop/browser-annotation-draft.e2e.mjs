@@ -133,14 +133,9 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("Existing draft.");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.browser",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
     await window.pal.plugins.setEnabled(
       "pal.browser",
-      null,
       true,
       ticket.value.token,
     );

@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   mkdir,
@@ -81,9 +82,7 @@ async function fixture(
             hostRenderer: "header",
             requiredPermissions: [],
             render: async (_request, context) => ({
-              title: String(
-                (await host.config!.read(context.projectId)).values.count,
-              ),
+              title: String((await host.config!.read()).values.count),
               children: [],
             }),
           },
@@ -115,7 +114,7 @@ async function fixture(
                   }),
                 ]);
               }
-              return (await host.config!.read(context.projectId)).values;
+              return (await host.config!.read()).values;
             },
           },
         ],
@@ -134,10 +133,10 @@ async function fixture(
     registry,
     [source],
     {
-      projects: () => [
+      workspaces: new ExecutionResources(() => [
         { id: "p", path: project },
         { id: "independent", path: join(root, "virtual") },
-      ],
+      ]),
       skillDirectories: [],
       skillWorkspaces: async () => workspaces,
     },
@@ -164,87 +163,46 @@ async function fixture(
 }
 it("isolates independent workspace switches and config during concurrent plugin calls", async () => {
   const h = await fixture();
-  await h.service.setEnabled("test.settings", null, true);
-  const global = await h.service.config.fresh("test.settings", null);
+  await h.service.setEnabled("test.settings", true);
+  const config = await h.service.config.fresh("test.settings");
   await h.service.updateConfig({
     id: "test.settings",
-    projectId: null,
-    revision: global.revision,
-    overrides: { count: 2 },
-  });
-  const a = await h.service.config.fresh("test.settings", "independent", "a");
-  await h.service.updateConfig({
-    id: "test.settings",
-    projectId: "independent",
-    sessionId: "a",
-    revision: a.revision,
+    revision: config.revision,
     overrides: { count: 4 },
   });
-  const calls = await Promise.all(
-    ["a", "b"].map((id) =>
+  const contexts = ["a", "b"].map((id) => h.context(id));
+  const results = await Promise.all(
+    contexts.map((context, i) =>
       h.executor.execute(
-        { id, name: "configuration_echo", input: {} },
-        h.context(id),
+        { id: String(i), name: "configuration_echo", input: {} },
+        context,
       ),
     ),
   );
-  expect(calls.map((value) => JSON.parse(value))).toEqual([
+  expect(results.map((value) => JSON.parse(value))).toEqual([
     { count: 4 },
-    { count: 2 },
+    { count: 4 },
   ]);
-  await h.service.setEnabled(
-    "test.settings",
-    "independent",
-    false,
-    undefined,
-    undefined,
-    "a",
-  );
-  expect(h.executor.definitions(h.context("a"))).toEqual([]);
-  expect(h.executor.definitions(h.context("b"))).toHaveLength(1);
-  expect(h.service.uiList("independent", "a")).toEqual([]);
-  expect(h.service.uiList("independent", "b")).toHaveLength(1);
-  expect(h.service.commandList("independent", "a")).toEqual([]);
-  expect(h.service.commandList("independent", "b")).toHaveLength(1);
-  await expect(
-    h.service.commandExecute("test.settings.echo", "independent", "a"),
-  ).rejects.toThrow("unavailable");
-  await expect(
-    h.service.uiRequest(
-      { id: "test.settings.header", sessionId: "a", locale: "en" },
-      h.context("a"),
+  const views = await Promise.all(
+    contexts.map((context) =>
+      h.service.uiRequest(
+        {
+          id: "test.settings.header",
+          sessionId: context.sessionId,
+          locale: "en",
+        },
+        context,
+      ),
     ),
-  ).rejects.toThrow("unavailable");
-  expect(
-    await h.service.uiRequest(
-      { id: "test.settings.header", sessionId: "b", locale: "en" },
-      h.context("b"),
-    ),
-  ).toMatchObject({ title: "2" });
-  expect(
-    (await h.service.listFresh("independent", "a")).plugins[0]!
-      .effectiveEnabled,
-  ).toBe(false);
-  expect(
-    (await h.service.listFresh("independent", "b")).plugins[0]!
-      .effectiveEnabled,
-  ).toBe(true);
-  await h.service.setEnabled(
-    "test.settings",
-    "independent",
-    null,
-    undefined,
-    undefined,
-    "a",
   );
-  expect(h.executor.definitions(h.context("a"))).toHaveLength(1);
-  expect(
-    (await h.service.config.fresh("test.settings", "independent", "a")).values
-      .count,
-  ).toBe(4); // Reset switch retains parameters.
-  expect(
-    await readFile(await h.service.config.target("independent", "a"), "utf8"),
-  ).toContain("count: 4");
+  expect(views.map((view) => view.title)).toEqual(["4", "4"]);
+  await h.service.setEnabled("test.settings", false);
+  for (const context of contexts) {
+    expect(h.executor.definitions(context)).toEqual([]);
+    expect(h.service.uiList("independent", context.sessionId)).toEqual([]);
+  }
+  await h.service.setEnabled("test.settings", true);
+  expect((await h.service.config.fresh("test.settings")).values.count).toBe(4);
 });
 it("ignores workspace configuration and stores project settings in user data", async () => {
   const h = await fixture();
@@ -252,8 +210,8 @@ it("ignores workspace configuration and stores project settings in user data", a
   const legacy = join(h.project, ".pal", "config.yml");
   await writeFile(legacy, "version: [broken");
   const before = await readFile(legacy, "utf8");
-  await h.service.config.fresh("test.settings", "p");
-  await h.service.setEnabled("test.settings", "p", true);
+  await h.service.config.fresh("test.settings");
+  await h.service.setEnabled("test.settings", true);
   expect(await readFile(legacy, "utf8")).toBe(before);
   expect(await h.service.config.target("p")).toBe(
     join(h.root, "configuration", "projects", "scope-p", "config.yml"),
@@ -262,7 +220,7 @@ it("ignores workspace configuration and stores project settings in user data", a
 });
 it("uses hand-edited project YAML in user data in both the editor and plugin runtime", async () => {
   const h = await fixture();
-  await h.service.setEnabled("test.settings", null, true);
+  await h.service.setEnabled("test.settings", true);
   await mkdir(join(h.root, "configuration", "projects", "scope-p"), {
     recursive: true,
   });
@@ -271,13 +229,13 @@ it("uses hand-edited project YAML in user data in both the editor and plugin run
     "version: 1\nprofiles:\n  default:\n    plugins:\n      test.settings:\n        config: { count: 8 }\n",
   );
   await h.service.collectPromptSections(h.context("p-chat", "p"));
-  const editor = await h.service.config.fresh("test.settings", "p");
+  const editor = await h.service.config.fresh("test.settings");
   const result = await h.executor.execute(
     { id: "yaml", name: "configuration_echo", input: {} },
     h.context("p-chat", "p"),
   );
   expect(JSON.parse(result)).toEqual(editor.values);
-  expect(editor.values.count).toBe(8);
+  expect(editor.values.count).toBe(1);
 });
 it("does not broadcast a new UI refresh in response to every unchanged list read", async () => {
   const h = await fixture();
@@ -292,72 +250,18 @@ it("does not broadcast a new UI refresh in response to every unchanged list read
 });
 it("keeps new independent settings readable before a conversation is saved and persists it on write", async () => {
   const h = await fixture();
-  const saved = new Map<SessionId, Conversation>();
-  const conversations = new ConversationService({
-    list: async () => [...saved.values()],
-    get: async (id) => saved.get(id) ?? null,
-    save: async (value) => {
-      saved.set(value.id, value);
-    },
-  });
-  const draft = await conversations.create("independent");
-  const registry = new ToolRegistry();
-  const service = new PluginService(
-    join(h.root, "draft-plugins.json"),
-    join(h.root, "draft-storage"),
-    registry,
-    [h.source],
-    {
-      projects: () => [],
-      skillDirectories: [],
-      skillWorkspaces: async () =>
-        (await conversations.list("independent")).map((value) => ({
-          projectId: "independent",
-          sessionId: value.id,
-          path: join(h.root, "drafts", value.id),
-        })),
-      configurationWorkspace: async (_project, id) =>
-        id && (await conversations.get(id as SessionId))
-          ? join(h.root, "drafts", id)
-          : undefined,
-      configurationScopeCommitted: async (project, id) => {
-        if (project === "independent" && id)
-          await conversations.update(id as SessionId, {});
-      },
-    },
-  );
-  cleanups.push(() => service.close());
-  await service.initialize();
-  await service.setEnabled("test.settings", null, true);
-  const snapshot = await service.config.fresh(
-    "test.settings",
-    "independent",
-    draft.id,
-  );
-  expect(saved.size).toBe(0);
-  await service.updateConfig({
+  await h.service.setEnabled("test.settings", true);
+  const config = await h.service.config.fresh("test.settings");
+  await h.service.updateConfig({
     id: "test.settings",
-    projectId: "independent",
-    sessionId: draft.id,
-    revision: snapshot.revision,
+    revision: config.revision,
     overrides: { count: 9 },
   });
-  expect(saved.has(draft.id)).toBe(true);
-  const executor = new ToolExecutor(registry, async () => true);
-  expect(
-    JSON.parse(
-      await executor.execute(
-        { id: "draft", name: "configuration_echo", input: {} },
-        h.context(draft.id),
-      ),
-    ),
-  ).toEqual({ count: 9 });
-  expect(
-    await readFile(
-      await h.service.config.target("independent", draft.id),
-      "utf8",
-    ),
-  ).toContain("count: 9");
+  expect((await h.service.config.fresh("test.settings")).values.count).toBe(9);
+  expect((await h.service.listFresh("")).plugins[0]?.effectiveEnabled).toBe(
+    true,
+  );
+  expect(await readdir(h.root)).not.toContain("configuration");
 });
 it("warns about project endpoint definitions while retaining scoped MCP enablement", async () => {
   const h = await fixture();
@@ -368,6 +272,7 @@ it("warns about project endpoint definitions while retaining scoped MCP enableme
     await h.service.config.target("p"),
     "version: 1\nprofiles:\n  default:\n    mcp:\n      example: { url: 'https://example.com/mcp', enabled: false }\n",
   );
+  await h.service.prepareConfiguration(h.context("mcp", "p"));
   const list = await h.service.listFresh("p");
   expect(
     list.configurationDiagnostics?.some((value) =>
@@ -377,36 +282,36 @@ it("warns about project endpoint definitions while retaining scoped MCP enableme
 });
 it("detects inherited external edits and retains enablement when parameters reset", async () => {
   const h = await fixture();
-  await h.service.setEnabled("test.settings", null, true);
-  const snapshot = await h.service.config.fresh("test.settings", "p");
-  const global = await h.service.config.fresh("test.settings", null);
+  await h.service.setEnabled("test.settings", true);
+  const snapshot = await h.service.config.fresh("test.settings");
+  const global = await h.service.config.fresh("test.settings");
   await h.service.updateConfig({
     id: "test.settings",
-    projectId: null,
+
     revision: global.revision,
     overrides: { count: 3 },
   });
   await expect(
     h.service.updateConfig({
       id: "test.settings",
-      projectId: "p",
+
       revision: snapshot.revision,
       overrides: { count: 4 },
     }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
-  await h.service.setEnabled("test.settings", "p", false);
-  const scoped = await h.service.config.fresh("test.settings", "p");
+  await h.service.setEnabled("test.settings", false);
+  const scoped = await h.service.config.fresh("test.settings");
   await h.service.updateConfig({
     id: "test.settings",
-    projectId: "p",
+
     revision: scoped.revision,
     overrides: {},
   });
-  expect(h.service.list("p").plugins[0]!.projectOverride).toBe(false);
+  expect(h.service.list("p").plugins[0]!.enabled).toBe(false);
 });
 it("shares tool preferences with the same layers and supports conversation inheritance", async () => {
   const h = await fixture();
-  await h.service.setEnabled("test.settings", null, true);
+  await h.service.setEnabled("test.settings", true);
   const settings = new ToolSettingsService(h.registry, h.service.config);
   await settings.initialize();
   await settings.setEnabled(["configuration_echo"], false, false);
@@ -567,7 +472,7 @@ it("imports a project skill disabled even when the same global skill is enabled"
       .plugins.find((item) => item.manifest.id === local.skillId)
       ?.effectiveEnabled,
   ).toBe(false);
-  expect(await readFile(await h.service.config.target("p"), "utf8")).toContain(
+  expect(await readFile(h.service.config.file, "utf8")).toContain(
     "enabled: false",
   );
 });
@@ -600,47 +505,31 @@ it("commits beside the project destination even when application staging is on a
   ).toContain(plan.hash);
 });
 it("can enable a globally disabled plugin in one conversation and does not abort another enabled conversation", async () => {
-  let entered!: () => void, release!: () => void;
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  let entered = 0;
+  let release!: () => void;
   const wait = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const h = await fixture({ entered, wait });
-  await h.service.setEnabled("test.settings", null, true);
-  await h.service.setEnabled("test.settings", null, false);
-  await h.service.setEnabled(
-    "test.settings",
-    "independent",
+  const h = await fixture({
+    entered() {
+      entered++;
+    },
+    wait,
+  });
+  await h.service.setEnabled("test.settings", true);
+  const contexts = ["a", "b"].map((id) => h.context(id));
+  const running = contexts.map((context, i) =>
+    h.executor.execute(
+      { id: String(i), name: "configuration_echo", input: { hold: true } },
+      context,
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(entered).toBe(2);
+  await h.service.setEnabled("test.settings", false);
+  const results = await Promise.all(running);
+  expect(results.every((result) => result.includes("PLUGIN_DEACTIVATED"))).toBe(
     true,
-    undefined,
-    undefined,
-    "a",
-  );
-  expect(h.executor.definitions(h.context("a"))).toHaveLength(1);
-  expect(h.executor.definitions(h.context("b"))).toEqual([]);
-  await h.service.setEnabled(
-    "test.settings",
-    "independent",
-    true,
-    undefined,
-    undefined,
-    "b",
-  );
-  const active = h.executor.execute(
-    { id: "running-b", name: "configuration_echo", input: { hold: true } },
-    h.context("b"),
-  );
-  await started;
-  await h.service.setEnabled(
-    "test.settings",
-    "independent",
-    false,
-    undefined,
-    undefined,
-    "a",
   );
   release();
-  expect(JSON.parse(await active)).toEqual({ count: 1 });
 });

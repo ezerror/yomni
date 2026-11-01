@@ -544,7 +544,6 @@ export function registerSurfaces(service: SurfaceService): void {
         op === "save"
           ? z
               .object({
-                scope: z.enum(["global", "project"]).optional(),
                 revision: z.number().int().nonnegative(),
                 overrides: z
                   .record(
@@ -560,7 +559,7 @@ export function registerSurfaces(service: SurfaceService): void {
               .parse(input)
           : op === "read"
             ? z
-                .object({ scope: z.enum(["global", "project"]).optional() })
+                .object({})
                 .strict()
                 .parse(input ?? {})
             : undefined;

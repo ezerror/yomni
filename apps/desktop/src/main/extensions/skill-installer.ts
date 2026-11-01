@@ -317,20 +317,16 @@ export class SkillInstaller {
           if (activation === "enable")
             await this.plugins.setEnabled(
               source.manifest.id,
-              projectId,
               true,
               undefined,
               undefined,
-              sessionId,
             );
           else if (!registered)
             await this.plugins.setEnabled(
               source.manifest.id,
-              projectId,
               false,
               undefined,
               undefined,
-              sessionId,
             );
           await rm(plan.directory, { recursive: true, force: true });
           this.plans.delete(id);
@@ -387,20 +383,16 @@ export class SkillInstaller {
           if (activation === "enable")
             await this.plugins.setEnabled(
               registeredId,
-              projectId,
               true,
               undefined,
               undefined,
-              sessionId,
             );
           else
             await this.plugins.setEnabled(
               registeredId,
-              projectId,
               false,
               undefined,
               undefined,
-              sessionId,
             );
           const status = this.plugins
             .list(projectId ?? "", sessionId)

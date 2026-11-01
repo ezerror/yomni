@@ -1,6 +1,6 @@
 {
   "category": "productivity",
-  "activationScope": "global",
+
   "permissions": [
     "pal.app-assistants.read",
     "pal.app-assistants.write",

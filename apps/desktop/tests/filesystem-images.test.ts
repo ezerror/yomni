@@ -1,3 +1,4 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -40,6 +41,7 @@ it("passes a real filesystem image through the installed plugin, executor and pr
     const plugin = await builtPlugin("filesystem");
     const grants = new Set<"pal.fs.read">(["pal.fs.read"]);
     const contributions = await plugin.module.activate({
+      lifetime: new ResourceLifetime(),
       pluginId: "pal.filesystem",
       storagePath: root,
       resourcePath: plugin.resourcePath,

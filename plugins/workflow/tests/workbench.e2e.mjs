@@ -107,7 +107,7 @@ const plugin = await pluginModule.activate({
     "pal.process.spawn",
   ]),
   invalidateUi: changed,
-  scopeSignal: () => controller.signal,
+  resources: { signal: () => controller.signal },
   services: { executors: { call: async () => catalog() } },
   runBackground: (_context, run) => {
     const job = Promise.resolve().then(() => run(controller.signal));

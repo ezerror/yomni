@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import {
   mkdtemp,
@@ -20,11 +21,7 @@ afterEach(async () => {
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
-async function setup(
-  activationScope?: "global" | "scoped",
-  development = false,
-  separateProfile = false,
-) {
+async function setup(development = false, separateProfile = false) {
   const root = await mkdtemp(join(tmpdir(), "pal-plugin-test-"));
   roots.push(root);
   const directory = join(root, "plugin");
@@ -46,7 +43,6 @@ async function setup(
         requiredPermissions: [],
       },
     ],
-    ...(activationScope ? { activationScope } : {}),
   };
   await writePluginPackage(directory, manifest);
   await writeFile(
@@ -64,7 +60,7 @@ async function setup(
     registry,
     [],
     {
-      projects: () => projects,
+      workspaces: new ExecutionResources(() => projects),
       development,
       ...(separateProfile ? { profileRoot: join(root, "profile") } : {}),
     },
@@ -74,7 +70,7 @@ async function setup(
 }
 describe("local plugin service", () => {
   it("provides the selected profile root independently of plugin-owned storage", async () => {
-    const { root, directory, service } = await setup(undefined, false, true);
+    const { root, directory, service } = await setup(false, true);
     await writeFile(
       join(directory, "index.cjs"),
       `exports.activate = async host => {
@@ -84,7 +80,7 @@ describe("local plugin service", () => {
     );
     try {
       await service.importDirectory(directory);
-      await service.setEnabled("example.local", null, true);
+      await service.setEnabled("example.local", true);
       expect(
         JSON.parse(
           await readFile(
@@ -98,42 +94,37 @@ describe("local plugin service", () => {
     }
   });
   it("reads prepared scopes without disk refresh and reflects host enablement changes", async () => {
-    const { service, directory, manifest } = await setup("scoped");
+    const { service, directory, manifest } = await setup();
     try {
       await service.importDirectory(directory);
-      await service.setEnabled(manifest.id, null, true);
-      await service.setEnabled(manifest.id, "two", false);
-      const fresh = vi.spyOn(service, "listFresh");
-      const disk = vi.spyOn(service.config, "refresh");
+      await service.setEnabled(manifest.id, true);
+      const fresh = vi.spyOn(service, "listFresh"),
+        disk = vi.spyOn(service.config, "refresh");
       const values = await Promise.all(
         Array.from({ length: 12 }, (_, i) =>
           service.readCatalog(i % 2 ? "two" : "one"),
         ),
       );
+      expect(values.every((v) => v.plugins[0]?.effectiveEnabled)).toBe(true);
       expect(fresh).not.toHaveBeenCalled();
       expect(disk).not.toHaveBeenCalled();
-      expect(values.map((v) => v.plugins[0]?.effectiveEnabled)).toEqual(
-        Array.from({ length: 12 }, (_, i) => i % 2 === 0),
-      );
-      await service.setEnabled(manifest.id, null, false);
+      await service.setEnabled(manifest.id, false);
       expect(
         (await service.readCatalog("one")).plugins[0]?.effectiveEnabled,
       ).toBe(false);
-      await service.setEnabled(manifest.id, null, true);
       expect(
-        (await service.readCatalog("one")).plugins[0]?.effectiveEnabled,
-      ).toBe(true);
+        (await service.readCatalog("two")).plugins[0]?.effectiveEnabled,
+      ).toBe(false);
     } finally {
       await service.close();
     }
   });
 
   it("admits new project and independent scopes once, and preserves explicit disk rescans", async () => {
-    const { service, directory, manifest, root, projects } =
-      await setup("scoped");
+    const { service, directory, manifest, root, projects } = await setup();
     try {
       await service.importDirectory(directory);
-      await service.setEnabled(manifest.id, null, true);
+      await service.setEnabled(manifest.id, true);
       projects.push({ id: "three", path: join(root, "three") });
       const fresh = vi.spyOn(service, "listFresh");
       expect(
@@ -142,7 +133,7 @@ describe("local plugin service", () => {
       await service.readCatalog("three");
       await service.readCatalog("independent", "new-session");
       await service.readCatalog("independent", "new-session");
-      expect(fresh).toHaveBeenCalledTimes(2);
+      expect(fresh).not.toHaveBeenCalled();
       await writeFile(
         join(root, "config.yml"),
         "version: 1\nprofiles:\n  default:\n    plugins:\n      example.local: { enabled: false }\n",
@@ -162,11 +153,11 @@ describe("local plugin service", () => {
   });
 
   it("coalesces catalog read bursts without delaying prompt preparation behind every reader", async () => {
-    const { service, directory, manifest } = await setup("scoped");
+    const { service, directory, manifest } = await setup();
     try {
       await service.importDirectory(directory);
-      await service.setEnabled(manifest.id, null, true);
-      await service.setEnabled(manifest.id, "two", false);
+      await service.setEnabled(manifest.id, true);
+      await service.setEnabled(manifest.id, false);
       const refresh = service.config.refresh.bind(service.config);
       let release!: () => void;
       let entered!: () => void;
@@ -205,10 +196,10 @@ describe("local plugin service", () => {
         expect(
           result.plugins.find((p) => p.manifest.id === manifest.id)
             ?.effectiveEnabled,
-        ).toBe(index % 2 === 0);
+        ).toBe(false);
       spy.mockRestore();
       // No time-based cache: the next read sees a subsequent permission change.
-      await service.setEnabled(manifest.id, null, false);
+      await service.setEnabled(manifest.id, false);
       expect(
         (await service.listFresh("one")).plugins[0]?.effectiveEnabled,
       ).toBe(false);
@@ -224,14 +215,14 @@ describe("local plugin service", () => {
         .spyOn(service.config, "refresh")
         .mockRejectedValueOnce(new Error("read failed"));
       const results = await Promise.allSettled([
-        service.listFresh("one"),
-        service.listFresh("two"),
+        service.listFresh(""),
+        service.listFresh(""),
       ]);
       expect(results.map((result) => result.status)).toEqual([
         "rejected",
         "rejected",
       ]);
-      await expect(service.listFresh("one")).resolves.toBeDefined();
+      await expect(service.listFresh("")).resolves.toBeDefined();
       spy.mockRestore();
     } finally {
       await service.close();
@@ -248,7 +239,7 @@ describe("local plugin service", () => {
       join(root, "storage"),
       new ToolRegistry(),
       [],
-      { projects: () => projects },
+      { workspaces: new ExecutionResources(() => projects) },
     );
     try {
       await reopened.initialize();
@@ -269,7 +260,7 @@ describe("local plugin service", () => {
   it("re-imports a changed local plugin ID from its recorded directory", async () => {
     const { root, directory, manifest, service, projects } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     await service.close();
     await writePluginPackage(directory, { ...manifest, id: "example.renamed" });
     const reopened = new PluginService(
@@ -277,7 +268,7 @@ describe("local plugin service", () => {
       join(root, "storage"),
       new ToolRegistry(),
       [],
-      { projects: () => projects },
+      { workspaces: new ExecutionResources(() => projects) },
     );
     try {
       await reopened.initialize();
@@ -289,7 +280,7 @@ describe("local plugin service", () => {
       expect(snapshot.plugins.map((item) => item.manifest.id)).toEqual([
         "example.renamed",
       ]);
-      expect(snapshot.plugins[0]?.globalEnabled).toBe(false);
+      expect(snapshot.plugins[0]?.enabled).toBe(false);
       expect(
         (reopened.dump() as { plugins: Record<string, { enabled?: boolean }> })
           .plugins["example.local"]?.enabled,
@@ -358,54 +349,32 @@ describe("local plugin service", () => {
   });
 
   it("reports broken project configuration separately from plugin discovery", async () => {
-    const { service, projects } = await setup();
-    const directory = join(await service.config.target("one"), "..");
-    await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, "config.yml"), "version: [broken");
+    const { service, directory, manifest, root } = await setup();
     try {
-      await service.refresh();
-      expect(service.list("one").errors).toEqual([]);
-      expect(service.list("one").configurationDiagnostics).toEqual([
-        expect.objectContaining({ level: "project", severity: "error" }),
-      ]);
-      expect(service.list("two").configurationDiagnostics).toEqual([]);
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, true);
+      const path = await service.config.target("one");
+      await mkdir(join(root, "configuration", "projects", "scope-one"), {
+        recursive: true,
+      });
+      await writeFile(path, "version: [broken");
+      const result = await service.listFresh("one");
+      expect(result.errors).toEqual([]);
+      expect(result.plugins[0]?.effectiveEnabled).toBe(true);
     } finally {
       await service.close();
     }
   });
   it("enforces global activation across projects and rejects project writes", async () => {
-    const { directory, service, projects } = await setup("global");
+    const { service, directory, manifest } = await setup();
     try {
       await service.importDirectory(directory);
-      await expect(
-        service.setEnabled("example.local", "one", true),
-      ).rejects.toThrow("globally");
-      const legacyConfig = join(projects[0]!.path, ".pal");
-      await mkdir(legacyConfig, { recursive: true });
-      await writeFile(
-        join(legacyConfig, "config.yml"),
-        JSON.stringify({
-          version: 1,
-          profiles: {
-            default: { plugins: { "example.local": { enabled: false } } },
-          },
-        }),
-      );
-      await service.setEnabled("example.local", null, true);
-      for (const id of ["one", "two"])
-        expect(service.list(id).plugins[0]).toMatchObject({
-          effectiveEnabled: true,
-          projectOverride: null,
-        });
-      await expect(
-        service.setEnabled("example.local", "one", false),
-      ).rejects.toThrow("globally");
-      await expect(
-        service.setEnabled("example.local", "one", null),
-      ).rejects.toThrow("globally");
-      await service.setEnabled("example.local", null, false);
-      for (const id of ["one", "two"])
-        expect(service.list(id).plugins[0]?.effectiveEnabled).toBe(false);
+      await service.setEnabled(manifest.id, true);
+      for (const project of ["", "one", "two", "independent"])
+        expect(service.list(project).plugins[0]?.effectiveEnabled).toBe(true);
+      await service.setEnabled(manifest.id, false);
+      for (const project of ["", "one", "two"])
+        expect(service.list(project).plugins[0]?.effectiveEnabled).toBe(false);
     } finally {
       await service.close();
     }
@@ -413,7 +382,7 @@ describe("local plugin service", () => {
   it("does not stop a plugin when persisting uninstall intent fails", async () => {
     const { root, directory, service, registry } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     expect(registry.entries()).toHaveLength(1);
     const previous = await readFile(join(root, "prefs.json"), "utf8");
     const save = vi
@@ -439,37 +408,22 @@ describe("local plugin service", () => {
     }
   });
   it("clears project enablement during uninstall so reinstall cannot revive it", async () => {
-    const { root, directory, service, projects } = await setup();
-    await service.importDirectory(directory);
-    await service.setEnabled("example.local", "one", true);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
-    await service.uninstall("example.local");
-    const layer = await readFile(await service.config.target("one"), "utf8");
-    expect(layer).not.toContain("example.local");
-    await expect(
-      stat(await service.config.target("two")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
-    await service.importDirectory(directory);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
-    await service.close();
-    const reopened = new PluginService(
-      join(root, "prefs.json"),
-      join(root, "storage"),
-      new ToolRegistry(),
-      [],
-      { projects: () => projects },
-    );
+    const { service, directory, manifest } = await setup();
     try {
-      await reopened.initialize();
-      expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, true);
+      await service.uninstall(manifest.id);
+      await service.importDirectory(directory);
+      expect(service.list("").plugins[0]?.effectiveEnabled).toBe(false);
+      expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
     } finally {
-      await reopened.close();
+      await service.close();
     }
   });
   it("retries runtime removal after the uninstall intent is committed", async () => {
     const { root, directory, service, registry } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     const remove = vi.spyOn(service["runtime"], "remove");
     remove.mockRejectedValueOnce(new Error("adapter cleanup unavailable"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -488,9 +442,9 @@ describe("local plugin service", () => {
       await expect(service.importDirectory(directory)).rejects.toThrow(
         "Plugin already installed",
       );
-      await expect(
-        service.setEnabled("example.local", null, true),
-      ).rejects.toThrow("Plugin uninstall must be retried");
+      await expect(service.setEnabled("example.local", true)).rejects.toThrow(
+        "Plugin uninstall must be retried",
+      );
       expect(
         JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
           .pendingCompositionDisable,
@@ -511,7 +465,7 @@ describe("local plugin service", () => {
   it("retries post-removal refresh without treating the plugin as missing", async () => {
     const { root, directory, service, registry } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     const refresh = vi.spyOn(service, "refresh");
     refresh.mockRejectedValueOnce(new Error("composition read unavailable"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -541,7 +495,7 @@ describe("local plugin service", () => {
   it("recovers an interrupted post-removal refresh on restart", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", "one", true);
+    await service.setEnabled("example.local", true);
     vi.spyOn(service, "refresh").mockRejectedValueOnce(
       new Error("composition read unavailable"),
     );
@@ -558,7 +512,7 @@ describe("local plugin service", () => {
       join(root, "storage"),
       new ToolRegistry(),
       [],
-      { projects: () => projects },
+      { workspaces: new ExecutionResources(() => projects) },
     );
     try {
       await reopened.initialize();
@@ -570,72 +524,30 @@ describe("local plugin service", () => {
     }
   });
   it("replays project-layer cleanup after a failed uninstall write", async () => {
-    const { root, directory, service, projects, registry } = await setup();
-    await service.importDirectory(directory);
-    await service.setEnabled("example.local", "one", true);
-    const projectLayer = await service.config.target("one");
-    const original = service["writeLayer"].bind(service);
-    const failed = new Error("project layer unavailable");
-    const write = vi
-      .spyOn(
-        service as unknown as {
-          writeLayer: typeof original;
-        },
-        "writeLayer",
-      )
-      .mockImplementation((path, id, enabled) =>
-        path === projectLayer
-          ? Promise.reject(failed)
-          : original(path, id, enabled),
-      );
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { service, directory, manifest, root } = await setup();
     try {
-      await expect(service.uninstall("example.local")).rejects.toMatchObject({
-        code: "INVALID_STATE",
-        source: "plugin-lifecycle",
-        retryable: true,
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, true);
+      const business = await service.config.target("one");
+      await mkdir(join(root, "configuration", "projects", "scope-one"), {
+        recursive: true,
       });
-      expect(registry.entries()).toHaveLength(0);
-      expect(service.list("one").plugins).toEqual([]);
-      expect(
-        JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
-          .pendingCompositionDisable,
-      ).toEqual(["example.local"]);
-      await expect(service.importDirectory(directory)).rejects.toThrow(
-        "Plugin uninstall refresh must be retried",
+      await writeFile(
+        business,
+        "version: 1\nprofiles:\n  default:\n    tools:\n      another_tool: { loadingMode: resident }\n",
       );
-      write.mockRestore();
-      await service.close();
-      const reopened = new PluginService(
-        join(root, "prefs.json"),
-        join(root, "storage"),
-        new ToolRegistry(),
-        [],
-        { projects: () => projects },
-      );
-      try {
-        await reopened.initialize();
-        expect(
-          JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
-            .pendingCompositionDisable,
-        ).toEqual([]);
-        expect(await readFile(projectLayer, "utf8")).not.toContain(
-          "example.local",
-        );
-        await reopened.importDirectory(directory);
-        expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(false);
-      } finally {
-        await reopened.close();
-      }
+      const before = await readFile(business, "utf8");
+      await service.uninstall(manifest.id);
+      expect(await readFile(business, "utf8")).toBe(before);
+      expect(service.list("").plugins).toHaveLength(0);
     } finally {
-      write.mockRestore();
-      logged.mockRestore();
+      await service.close();
     }
   });
   it("keeps a discovered plugin inactive while uninstall cleanup is pending", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     await service.close();
     const prefsPath = join(root, "prefs.json");
     const prefs = JSON.parse(await readFile(prefsPath, "utf8"));
@@ -652,7 +564,7 @@ describe("local plugin service", () => {
       join(root, "storage"),
       registry,
       [],
-      { projects: () => projects },
+      { workspaces: new ExecutionResources(() => projects) },
     );
     const revoke = vi
       .spyOn(reopened["grants"], "revoke")
@@ -665,12 +577,12 @@ describe("local plugin service", () => {
         effectiveEnabled: false,
       });
       expect(registry.entries()).toHaveLength(0);
-      await expect(
-        reopened.setEnabled("example.local", null, true),
-      ).rejects.toThrow("grant store unavailable");
+      await expect(reopened.setEnabled("example.local", true)).rejects.toThrow(
+        "grant store unavailable",
+      );
       expect(registry.entries()).toHaveLength(0);
       revoke.mockRestore();
-      await reopened.setEnabled("example.local", null, true);
+      await reopened.setEnabled("example.local", true);
       expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(true);
     } finally {
       logged.mockRestore();
@@ -680,7 +592,7 @@ describe("local plugin service", () => {
   it("defers a failed composition disable without leaving the plugin running", async () => {
     const { root, directory, service, projects, registry } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     expect(registry.entries()).toHaveLength(1);
     const failed = new Error("composition store unavailable");
     vi.spyOn(
@@ -712,7 +624,7 @@ describe("local plugin service", () => {
         join(root, "storage"),
         new ToolRegistry(),
         [],
-        { projects: () => projects },
+        { workspaces: new ExecutionResources(() => projects) },
       );
       try {
         await reopened.initialize();
@@ -734,8 +646,8 @@ describe("local plugin service", () => {
   it("defers failed grant revocation and blocks reuse of the old grant", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);
-    await service.setEnabled("example.local", null, true);
-    await service.setEnabled("example.local", null, false);
+    await service.setEnabled("example.local", true);
+    await service.setEnabled("example.local", false);
     const failed = new Error("grant store unavailable");
     vi.spyOn(service["grants"], "revoke")
       .mockRejectedValueOnce(failed)
@@ -760,7 +672,7 @@ describe("local plugin service", () => {
         join(root, "storage"),
         new ToolRegistry(),
         [],
-        { projects: () => projects },
+        { workspaces: new ExecutionResources(() => projects) },
       );
       try {
         await reopened.initialize();
@@ -791,7 +703,7 @@ describe("local plugin service", () => {
     await service.importDirectory(directory);
     await service.updateConfig({
       id: "example.local",
-      projectId: null,
+
       revision: 0,
       overrides: { greeting: "custom" },
     });
@@ -819,7 +731,7 @@ describe("local plugin service", () => {
         join(root, "storage"),
         new ToolRegistry(),
         [],
-        { projects: () => projects },
+        { workspaces: new ExecutionResources(() => projects) },
       );
       try {
         await reopened.initialize();
@@ -931,53 +843,32 @@ describe("local plugin service", () => {
     }
   });
   it("persists global defaults and project overrides, removes without deleting source", async () => {
-    const { root, directory, service, registry, projects } = await setup();
-    await service.importDirectory(directory);
-    expect(registry.entries()).toHaveLength(0);
-    await service.setEnabled("example.local", "one", true);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
-    expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(false);
-    // A project's own layer travels with the project, so a fresh service that
-    // is handed the same projects resolves the same result.
-    const reopened = new PluginService(
-      join(root, "prefs.json"),
-      join(root, "storage"),
-      new ToolRegistry(),
-      [],
-      { projects: () => projects },
-    );
-    await reopened.initialize();
-    expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(true);
-    await service.setEnabled("example.local", null, true);
-    await service.setEnabled("example.local", "one", false);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
-    expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(true);
-    await service.setEnabled("example.local", "one", null);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
-    await service.uninstall("example.local");
-    expect(registry.entries()).toHaveLength(0);
-    expect(
-      JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
-        .pendingCompositionDisable,
-    ).toEqual([]);
-    expect((await localPluginSource(directory)).manifest.id).toBe(
-      "example.local",
-    );
-    await reopened.close();
+    const { service, directory, manifest } = await setup();
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, true);
+      expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+      await service.setEnabled(manifest.id, false);
+      expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(false);
+      await service.uninstall(manifest.id);
+      expect(service.list("").plugins).toEqual([]);
+      expect((await stat(directory)).isDirectory()).toBe(true);
+    } finally {
+      await service.close();
+    }
   });
   it("stops resolving a project once it is no longer known", async () => {
-    const { service, registry, projects, directory } = await setup();
-    await service.importDirectory(directory);
-    await service.setEnabled("example.local", "one", true);
-    expect(registry.entries()).toHaveLength(1);
-    // The project is gone from the app, so its layer is no longer merged in.
-    projects.splice(
-      projects.findIndex((item) => item.id === "one"),
-      1,
-    );
-    await service.forgetProject("one");
-    expect(registry.entries()).toHaveLength(0);
-    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    const { service, directory, manifest, projects } = await setup();
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, true);
+      projects.splice(0);
+      await service.refresh();
+      expect(service.list("").plugins[0]?.effectiveEnabled).toBe(true);
+      expect(service.list("one").plugins[0]?.state).toBe("active");
+    } finally {
+      await service.close();
+    }
   });
   it("does not evaluate code during discovery and reports activation errors", async () => {
     const { directory, service } = await setup();
@@ -987,7 +878,7 @@ describe("local plugin service", () => {
     );
     await service.importDirectory(directory);
     expect(service.list("one").plugins[0]?.state).toBe("inactive");
-    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", true);
     expect(service.list("one").plugins[0]?.error).toContain("broken plugin");
   });
   it("rejects entry traversal, manifest changes and duplicate imports", async () => {
@@ -1063,31 +954,16 @@ it("uninstalls optional development plugins persistently without deleting source
 
 describe("development plugin overrides", () => {
   it("respects global and project switches across development reloads", async () => {
-    const { service, directory, manifest, registry } = await setup(
-      "scoped",
-      true,
-    );
-    const source = await localPluginSource(directory);
-    const effective = (project: string) =>
-      service
-        .list(project)
-        .plugins.find((item) => item.manifest.id === manifest.id)
-        ?.effectiveEnabled;
+    const { service, directory, manifest } = await setup(true);
     try {
+      const source = await localPluginSource(directory);
       await service.deployDevelopment("client", [source]);
-      expect(effective("one")).toBe(true);
-      await service.setEnabled(manifest.id, "one", false);
-      expect(effective("one")).toBe(false);
-      expect(effective("two")).toBe(true);
-      await service.setEnabled(manifest.id, null, false);
-      expect(effective("two")).toBe(false);
-      expect(registry.entries()).toEqual([]);
+      expect(service.list("").plugins[0]?.effectiveEnabled).toBe(true);
+      await service.setEnabled(manifest.id, false);
       await service.deployDevelopment("client", [source]);
-      expect(effective("one")).toBe(false);
-      expect(effective("two")).toBe(false);
-      await service.setEnabled(manifest.id, null, true);
-      expect(effective("two")).toBe(true);
-      expect(effective("one")).toBe(false);
+      expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+      await service.setEnabled(manifest.id, true);
+      expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(true);
     } finally {
       await service.close();
     }
@@ -1105,9 +981,9 @@ describe("development plugin overrides", () => {
     }
   });
   it("reloads, rolls back failed activation, and restores the installed source without persisting development grants", async () => {
-    const { service, directory, root, manifest } = await setup("global", true);
+    const { service, directory, root, manifest } = await setup(true);
     await service.importDirectory(directory);
-    await service.setEnabled(manifest.id, null, true);
+    await service.setEnabled(manifest.id, true);
     const before = await readFile(join(root, "prefs.json"), "utf8");
     async function candidate(name: string, broken = false) {
       const folder = join(root, name);

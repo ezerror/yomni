@@ -1,3 +1,4 @@
+import { ExecutionResources } from "../src/main/services/execution-resources";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
@@ -167,12 +168,14 @@ describe("SSH lifecycle adapted from Snow", () => {
       new ToolRegistry(),
       [source],
       {
-        projects: () => [{ id: "p", path: workspacePath }],
+        workspaces: new ExecutionResources(() => [
+          { id: "p", path: workspacePath },
+        ]),
       },
     );
     cleanups.push(() => plugins.close());
     await plugins.initialize();
-    await plugins.setEnabled(source.manifest.id, null, true);
+    await plugins.setEnabled(source.manifest.id, true);
     const context = {
       projectId: "p",
       sessionId: "s",

@@ -3,7 +3,7 @@
   "author": "PAL",
   "category": "productivity",
   "icon": "workflow",
-  "activationScope": "global",
+
   "locales": {
     "zh-CN": {
       "name": "工作流",

@@ -57,7 +57,13 @@ await writeFile(join(project, "seed.txt"), "seed\n");
 await exec("git", ["-C", project, "add", "."]);
 await exec("git", ["-C", project, "commit", "-m", "seed"]);
 await exec("git", ["-C", project, "branch", "feature/slash"]);
-await exec("git", ["-C", project, "update-ref", "refs/remotes/origin/main", "HEAD"]);
+await exec("git", [
+  "-C",
+  project,
+  "update-ref",
+  "refs/remotes/origin/main",
+  "HEAD",
+]);
 const bundled = bundledPluginPath("");
 for (const item of await readdir(bundled, { withFileTypes: true })) {
   if (item.isDirectory() || item.isSymbolicLink())
@@ -67,7 +73,8 @@ for (const item of await readdir(bundled, { withFileTypes: true })) {
       "junction",
     );
 }
-if (source) await symlink(resolve(source), join(plugins, "worktrees"), "junction");
+if (source)
+  await symlink(resolve(source), join(plugins, "worktrees"), "junction");
 
 let app;
 try {
@@ -100,12 +107,20 @@ try {
   await enableDefaultAgent(app, page);
   if (archive) {
     await app.evaluate(({ dialog }, path) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [path],
+      });
     }, resolve(archive));
     const installation = await page.evaluate(async () => {
       const planned = await window.pal.plugins.market.importPackage();
       if (!planned.ok || !planned.value) return { planned };
-      return { planned, confirmed: await window.pal.plugins.market.confirmInstall(planned.value.token) };
+      return {
+        planned,
+        confirmed: await window.pal.plugins.market.confirmInstall(
+          planned.value.token,
+        ),
+      };
     });
     assert.equal(installation.planned.ok, true, JSON.stringify(installation));
     assert.equal(installation.confirmed.ok, true, JSON.stringify(installation));
@@ -132,13 +147,11 @@ try {
     const projectId = (await window.pal.projects.list()).activeId;
     const ticket = await window.pal.plugins.prepareEnable(
       "pal.worktrees",
-      null,
       true,
     );
     const enabled = ticket.ok
       ? await window.pal.plugins.setEnabled(
           "pal.worktrees",
-          null,
           true,
           ticket.value.token,
         )
@@ -186,17 +199,42 @@ try {
     .locator(".composer-environment")
     .getByText("分支", { exact: true })
     .click();
-  const branchPicker = page.locator(".composer-environment .plugin-choice-list");
+  const branchPicker = page.locator(
+    ".composer-environment .plugin-choice-list",
+  );
   await branchPicker.getByPlaceholder("搜索分支...").fill("origin");
-  assert.equal(await branchPicker.getByRole("button", { name: "main", exact: true }).count(), 0);
-  assert.equal(await branchPicker.getByRole("button", { name: "origin/main" }).count(), 1);
+  assert.equal(
+    await branchPicker
+      .getByRole("button", { name: "main", exact: true })
+      .count(),
+    0,
+  );
+  assert.equal(
+    await branchPicker.getByRole("button", { name: "origin/main" }).count(),
+    1,
+  );
   await branchPicker.getByPlaceholder("搜索分支...").fill("");
   assert.equal(await branchPicker.getByText("本地分支").count(), 1);
-  assert.equal(await branchPicker.locator(".plugin-choice-group").filter({ hasText: "本地分支" }).getByRole("button", { name: "feature/slash" }).count(), 1);
-  await page.screenshot({ path: resolve("artifacts/worktrees-branch-picker.png") });
-  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"));
-  await page.screenshot({ path: resolve("artifacts/worktrees-branch-picker-dark.png") });
-  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"));
+  assert.equal(
+    await branchPicker
+      .locator(".plugin-choice-group")
+      .filter({ hasText: "本地分支" })
+      .getByRole("button", { name: "feature/slash" })
+      .count(),
+    1,
+  );
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-branch-picker.png"),
+  });
+  await page.evaluate(() =>
+    document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"),
+  );
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-branch-picker-dark.png"),
+  });
+  await page.evaluate(() =>
+    document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"),
+  );
   await branchPicker.getByRole("button", { name: "main", exact: true }).click();
   await page.locator(".composer-environment").getByRole("switch").click();
   await page.waitForFunction(
@@ -205,12 +243,24 @@ try {
         .querySelector('.composer-environment [role="switch"]')
         ?.getAttribute("aria-checked") === "true",
   );
-  await page.waitForFunction(() => !document.querySelector('.composer-environment [role="switch"]')?.hasAttribute("disabled"));
-  const switchStyle = await page.locator(".composer-environment .mu-switch").evaluate((element) => {
-    const style = getComputedStyle(element);
-    const thumb = element.querySelector(".mu-switch-thumb");
-    return { width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height, radius: style.borderRadius, thumbRadius: thumb ? getComputedStyle(thumb).borderRadius : "" };
-  });
+  await page.waitForFunction(
+    () =>
+      !document
+        .querySelector('.composer-environment [role="switch"]')
+        ?.hasAttribute("disabled"),
+  );
+  const switchStyle = await page
+    .locator(".composer-environment .mu-switch")
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const thumb = element.querySelector(".mu-switch-thumb");
+      return {
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+        radius: style.borderRadius,
+        thumbRadius: thumb ? getComputedStyle(thumb).borderRadius : "",
+      };
+    });
   assert.equal(switchStyle.width, 36);
   assert.equal(switchStyle.height, 20);
   assert.equal(switchStyle.radius, "999px");
@@ -218,9 +268,15 @@ try {
   await page.screenshot({
     path: resolve("artifacts/worktrees-environment.png"),
   });
-  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"));
-  await page.screenshot({ path: resolve("artifacts/worktrees-environment-dark.png") });
-  await page.evaluate(() => document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"));
+  await page.evaluate(() =>
+    document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"),
+  );
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-environment-dark.png"),
+  });
+  await page.evaluate(() =>
+    document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"),
+  );
   await page
     .locator(".composer-project-bar")
     .getByRole("button", { name: "配置本地环境" })
@@ -445,52 +501,120 @@ try {
   await mkdir(unborn);
   await exec("git", ["-C", unborn, "init", "-b", "master"]);
   await app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
   }, unborn);
   const emptyProject = await page.evaluate(async (baseUrl) => {
     await window.pal.projects.importDirectory();
     const projectId = (await window.pal.projects.list()).activeId;
-    const request = { id: "pal.worktrees.environment", projectId, sessionId: "", locale: "zh-CN" };
+    const request = {
+      id: "pal.worktrees.environment",
+      projectId,
+      sessionId: "",
+      locale: "zh-CN",
+    };
     const initial = await window.pal.plugins.uiRequest(request);
-    const branches = await window.pal.plugins.uiRequest({ ...request, action: { id: "branches" } });
+    const branches = await window.pal.plugins.uiRequest({
+      ...request,
+      action: { id: "branches" },
+    });
     await window.pal.plugins.uiRequest({ ...request, action: { id: "back" } });
-    await window.pal.plugins.uiRequest({ ...request, action: { id: "toggle", value: "true" } });
+    await window.pal.plugins.uiRequest({
+      ...request,
+      action: { id: "toggle", value: "true" },
+    });
     const profile = await window.pal.models.saveProfile({
-      name: "Unborn worktree test", protocol: "openai-chat", baseUrl,
-      defaultModel: "test", models: ["test"], apiKey: "fixture",
+      name: "Unborn worktree test",
+      protocol: "openai-chat",
+      baseUrl,
+      defaultModel: "test",
+      models: ["test"],
+      apiKey: "fixture",
     });
     const session = (await window.pal.conversations.create(projectId)).value;
     const started = await window.pal.runs.start({
-      projectId, sessionId: session.id, content: "Create the first file",
-      executionMode: "default", attachmentIds: [],
-      selection: { profileId: profile.id, model: "test", reasoningEffort: "none" },
+      projectId,
+      sessionId: session.id,
+      content: "Create the first file",
+      executionMode: "default",
+      attachmentIds: [],
+      selection: {
+        profileId: profile.id,
+        model: "test",
+        reasoningEffort: "none",
+      },
     });
     return { projectId, sessionId: session.id, initial, branches, started };
   }, `http://127.0.0.1:${server.address().port}/v1`);
   assert.equal(emptyProject.initial.children[0]?.icon, "worktree");
-  assert.equal(emptyProject.branches.children[0]?.groups[1]?.options[0]?.label, "master");
-  assert.equal(emptyProject.started.ok, true, JSON.stringify(emptyProject.started));
+  assert.equal(
+    emptyProject.branches.children[0]?.groups[1]?.options[0]?.label,
+    "master",
+  );
+  assert.equal(
+    emptyProject.started.ok,
+    true,
+    JSON.stringify(emptyProject.started),
+  );
   let emptyConversation;
   for (let attempt = 0; attempt < 60; attempt++) {
-    emptyConversation = (await page.evaluate((id) => window.pal.conversations.get(id), emptyProject.sessionId)).value;
-    if (emptyConversation?.messages[0]?.setupActivity?.status === "done" && emptyConversation?.run?.status === "completed") break;
+    emptyConversation = (
+      await page.evaluate(
+        (id) => window.pal.conversations.get(id),
+        emptyProject.sessionId,
+      )
+    ).value;
+    if (
+      emptyConversation?.messages[0]?.setupActivity?.status === "done" &&
+      emptyConversation?.run?.status === "completed"
+    )
+      break;
     await new Promise((done) => setTimeout(done, 500));
   }
-  assert.equal(emptyConversation?.messages[0]?.setupActivity?.status, "done", JSON.stringify(emptyConversation));
-  assert.equal(emptyConversation?.run?.status, "completed", JSON.stringify(emptyConversation));
-  const emptyWorkspace = (await page.evaluate(
-    ({ projectId, sessionId }) => window.pal.conversations.workspace(projectId, sessionId),
-    { projectId: emptyProject.projectId, sessionId: emptyProject.sessionId },
-  )).value;
+  assert.equal(
+    emptyConversation?.messages[0]?.setupActivity?.status,
+    "done",
+    JSON.stringify(emptyConversation),
+  );
+  assert.equal(
+    emptyConversation?.run?.status,
+    "completed",
+    JSON.stringify(emptyConversation),
+  );
+  const emptyWorkspace = (
+    await page.evaluate(
+      ({ projectId, sessionId }) =>
+        window.pal.conversations.workspace(projectId, sessionId),
+      { projectId: emptyProject.projectId, sessionId: emptyProject.sessionId },
+    )
+  ).value;
   assert.equal(emptyWorkspace?.source, "resource");
-  assert.match((await exec("git", ["-C", emptyWorkspace.path, "branch", "--show-current"])).stdout.trim(), /^pal\//);
-  await assert.rejects(exec("git", ["-C", unborn, "rev-parse", "--verify", "HEAD"]));
+  assert.match(
+    (
+      await exec("git", ["-C", emptyWorkspace.path, "branch", "--show-current"])
+    ).stdout.trim(),
+    /^pal\//,
+  );
+  await assert.rejects(
+    exec("git", ["-C", unborn, "rev-parse", "--verify", "HEAD"]),
+  );
   await page.reload();
   await page.waitForFunction(() => !!window.pal);
-  await page.locator(".conversation-row").filter({ hasText: "Create the first file" }).first().click();
+  await page
+    .locator(".conversation-row")
+    .filter({ hasText: "Create the first file" })
+    .first()
+    .click();
   await page.locator(".setup-activity").waitFor();
-  assert.match(await page.locator(".setup-activity").innerText(), /已创建工作树/);
-  await page.screenshot({ path: resolve("artifacts/worktrees-unborn-activity.png") });
+  assert.match(
+    await page.locator(".setup-activity").innerText(),
+    /已创建工作树/,
+  );
+  await page.screenshot({
+    path: resolve("artifacts/worktrees-unborn-activity.png"),
+  });
 } finally {
   if (app) await app.close();
   await new Promise((done) => server.close(done));

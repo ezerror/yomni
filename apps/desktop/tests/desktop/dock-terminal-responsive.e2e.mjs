@@ -27,15 +27,10 @@ try {
     });
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const result = await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );

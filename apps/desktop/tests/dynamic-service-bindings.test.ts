@@ -135,10 +135,10 @@ it("admits dynamic aliases only when optional automatic discovery is explicit", 
   ).not.toThrow();
 });
 
-it("allocates project lifetimes during activation and revokes them when initialization fails or the plugin is disabled", async () => {
+it("allocates plugin lifetimes during activation and revokes them when initialization fails or the plugin is disabled", async () => {
   const runtime = new PluginRuntime(
     [],
-    (_id, projectId) => projectId !== "disabled",
+    () => true,
     async () => "unused",
   );
   const scopes: AbortSignal[] = [];
@@ -164,12 +164,9 @@ it("allocates project lifetimes during activation and revokes them when initiali
       activate: async (context) => {
         // Project listeners/transport restoration need their cancellation scope
         // while activate is awaiting initialization, including self-owned permissions.
-        const scope = context.scopeSignal!("project");
+        const scope = context.lifetime.signal;
         scopes.push(scope);
         expect(scope.aborted).toBe(false);
-        expect(() => context.scopeSignal!("disabled")).toThrow(
-          "PLUGIN_DISABLED",
-        );
         if (fail) throw new Error("Initialization failed");
         return { permissions: [permission] };
       },
@@ -181,7 +178,7 @@ it("allocates project lifetimes during activation and revokes them when initiali
     expect(runtime.list()[0]?.state).toBe("error");
     expect(runtime.list()[0]?.error).toContain("Initialization failed");
     expect(scopes[0]?.aborted).toBe(true);
-    expect(() => runtime.scopeSignal("example.initializer", "project")).toThrow(
+    expect(() => runtime.lifetime("example.initializer").signal).toThrow(
       "PLUGIN_DISABLED",
     );
     fail = false;
@@ -191,13 +188,11 @@ it("allocates project lifetimes during activation and revokes them when initiali
     );
     expect(scopes).toHaveLength(2);
     expect(scopes[1]?.aborted).toBe(false);
-    expect(runtime.scopeSignal("example.initializer", "project")).toBe(
-      scopes[1],
-    );
+    expect(runtime.lifetime("example.initializer").signal).toBe(scopes[1]);
     expect(scopes[0]?.aborted).toBe(true);
     await runtime.reconcile(new Set());
     expect(scopes[1]?.aborted).toBe(true);
-    expect(() => runtime.scopeSignal("example.initializer", "project")).toThrow(
+    expect(() => runtime.lifetime("example.initializer").signal).toThrow(
       "PLUGIN_DISABLED",
     );
   } finally {

@@ -109,7 +109,7 @@ export function conversationDataSource(conversations: ConversationService): {
     version: "1.0.0",
     main: "embedded",
     permissions: ["pal.history.read", "pal.runs.observe"],
-    activationScope: "global",
+
     category: "system",
     description: "Project-scoped conversation snapshots and run events",
     declarations: {

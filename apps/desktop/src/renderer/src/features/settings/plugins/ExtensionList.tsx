@@ -73,11 +73,6 @@ export function ExtensionList({
                     ? "已停用"
                     : "Disabled"
           }
-          badge={
-            item.manifest.activationScope === "global"
-              ? t("plugins.globalManaged")
-              : undefined
-          }
           description={item.manifest.description ?? ""}
           enabled={enabled(item)}
           onEnabledChange={() => onTogglePlugin(item)}

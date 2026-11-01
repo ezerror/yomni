@@ -15,10 +15,10 @@ import { ipcMain } from "electron";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import {
-  APP_SHELL_OWNER,
+  WORKSPACE_SHELL_OWNER,
   workspaceModeKinds,
   workspaceModeSlots,
-} from "../src/main/plugins/embedded/app-shell";
+} from "../src/main/plugins/embedded/workspace-modes";
 
 beforeEach(() => vi.mocked(ipcMain.handle).mockClear());
 
@@ -28,11 +28,16 @@ async function fixture(
   const owner = "example.research";
   const lifetime = new AbortController();
   const available = (id: string) =>
-    id === APP_SHELL_OWNER || !lifetime.signal.aborted;
+    id === WORKSPACE_SHELL_OWNER || !lifetime.signal.aborted;
   const slots = new SlotRegistry(available);
   const commands = new CommandRegistry(available);
   const instances = new SlotInstanceService(slots, commands);
-  slots.register(APP_SHELL_OWNER, workspaceModeKinds, workspaceModeSlots, []);
+  slots.register(
+    WORKSPACE_SHELL_OWNER,
+    workspaceModeKinds,
+    workspaceModeSlots,
+    [],
+  );
   const resolve = vi.fn(async (_input, execution) => {
     expect(execution.context.projectId).toBeUndefined();
     expect(execution.context.sessionId).toBe("");

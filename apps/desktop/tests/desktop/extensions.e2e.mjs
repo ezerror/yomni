@@ -26,11 +26,7 @@ try {
   assert.equal(
     await page.evaluate(async () => {
       const project = (await window.pal.projects.list()).activeId;
-      const result = await window.pal.plugins.setEnabled(
-        "pal.terminal",
-        project,
-        true,
-      );
+      const result = await window.pal.plugins.setEnabled("pal.terminal", true);
       return result.ok === false && result.error.code === "INVALID_STATE";
     }),
     true,

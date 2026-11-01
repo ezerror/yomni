@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
+import { ResourceLifetime } from "@anypal/plugin-host";
 import type {
   PluginContext,
   PluginModule,
@@ -18,7 +19,8 @@ afterEach(async () => {
 /** Installed plugin integration fixture: actual command registry and host file policy. */
 export async function activateCommandPlugin(
   module: PluginModule,
-  context: PluginContext,
+  context: Omit<PluginContext, "lifetime"> &
+    Partial<Pick<PluginContext, "lifetime">>,
 ) {
   const root = await mkdtemp(join(tmpdir(), "command-plugin-"));
   const owner = context.pluginId;
@@ -34,7 +36,8 @@ export async function activateCommandPlugin(
   const runtime = {
     commands,
     permissions: new PermissionRegistry(),
-    scopeSignal: () => context.signal,
+    lifetime: () => ({ signal: context.signal }),
+    executionSignal: () => context.signal,
   };
   files.register(runtime as never);
   const account = new AbortController();
@@ -50,6 +53,7 @@ export async function activateCommandPlugin(
   });
   const contributions = await module.activate({
     ...context,
+    lifetime: context.lifetime ?? new ResourceLifetime(context.signal),
     command:
       context.command ??
       ((bound: ToolContext) => ({

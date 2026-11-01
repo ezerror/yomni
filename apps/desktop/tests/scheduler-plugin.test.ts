@@ -104,8 +104,8 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
     undefined,
     [
       schedulingExtension(
-        (owner, project) => runtime.available(owner, project),
-        (owner, project) => runtime.scopeSignal(owner, project),
+        (owner, project) => runtime.available(owner),
+        (owner, project) => runtime.lifetime(owner).signal,
         () => host,
       ),
     ],
@@ -158,6 +158,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
       target,
       "Summarize progress",
       expect.any(AbortSignal),
+      undefined,
     );
     await runtime.reconcile(new Set());
     expect(start.mock.calls[0]![3].aborted).toBe(true);

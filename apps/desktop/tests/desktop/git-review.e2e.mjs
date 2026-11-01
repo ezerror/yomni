@@ -83,15 +83,10 @@ try {
   for (const id of ["pal.default-agent", "pal.git", "pal.file-manager"]) {
     await page.evaluate(
       async ({ id, projectId }) => {
-        const ticket = await window.pal.plugins.prepareEnable(
-          id,
-          projectId,
-          true,
-        );
+        const ticket = await window.pal.plugins.prepareEnable(id, true);
         if (!ticket.ok) throw Error(JSON.stringify(ticket));
         const result = await window.pal.plugins.setEnabled(
           id,
-          projectId,
           true,
           ticket.value.token,
         );

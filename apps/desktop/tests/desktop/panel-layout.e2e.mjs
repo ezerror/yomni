@@ -27,13 +27,8 @@ try {
   const page = await app.firstWindow();
   await page.evaluate(async () => {
     for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, null, true);
-      await window.pal.plugins.setEnabled(
-        id,
-        null,
-        true,
-        ticket.value.token,
-      );
+      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -140,9 +135,9 @@ try {
       });
       return Boolean(
         guide?.loaded &&
-        guide.visible &&
-        guide.width === 16 &&
-        Math.abs(guide.x + guide.width / 2 - dockBefore.x) < 2,
+          guide.visible &&
+          guide.width === 16 &&
+          Math.abs(guide.x + guide.width / 2 - dockBefore.x) < 2,
       );
     })
     .toBe(true);

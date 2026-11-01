@@ -107,14 +107,9 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await enableDefaultAgent(app, page);
   await page.evaluate(async (baseUrl) => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.terminal",
-      null,
-      true,
-    );
+    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
     await window.pal.plugins.setEnabled(
       "pal.terminal",
-      null,
       true,
       ticket.value.token,
     );

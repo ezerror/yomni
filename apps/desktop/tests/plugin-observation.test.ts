@@ -55,8 +55,15 @@ async function setup(
 ) {
   const runtime = new PluginRuntime(
     new ToolRegistry(),
-    (_owner, project) => !project || project === "a",
+    () => true,
     async () => "unused",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    [],
+    (_owner, project) => !project || project === "a",
   );
   runtime.add({
     manifest: {

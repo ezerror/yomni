@@ -89,8 +89,8 @@ describe("production revision API", () => {
   it("restores the previous grant when a stopped revision switch fails", async () => {
     const first = await revisions.prepare({ sources });
     await revisions.install(first.id);
-    await plugins.setEnabled(id, null, true);
-    await plugins.setEnabled(id, null, false);
+    await plugins.setEnabled(id, true);
+    await plugins.setEnabled(id, false);
     const next = await revisions.prepare({
       sources: {
         ...sources,
@@ -138,11 +138,11 @@ describe("production revision API", () => {
     await revisions.install(first.id);
     await plugins.config.update({
       id,
-      projectId: null,
-      revision: (await plugins.config.fresh(id, null)).revision,
+
+      revision: (await plugins.config.fresh(id)).revision,
       overrides: { greeting: "custom" },
     });
-    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, true);
     await mkdir(join(root, "storage", id), { recursive: true });
     await writeFile(join(root, "storage", id, "data.txt"), "keep me");
     const next = await revisions.prepare({
@@ -159,23 +159,23 @@ describe("production revision API", () => {
       parent: first.id,
     });
     await expect(revisions.replace(next.id)).rejects.toThrow("Disable");
-    await plugins.setEnabled(id, null, false);
+    await plugins.setEnabled(id, false);
     await revisions.replace(next.id);
     expect(plugins.list("").plugins[0]?.revisionId).toBe(next.id);
     expect(plugins.list("").plugins[0]?.granted).toBe(false);
-    expect(plugins.config.read(id, null).values.greeting).toBe("custom");
-    await plugins.setEnabled(id, null, true);
+    expect(plugins.config.read(id).values.greeting).toBe("custom");
+    await plugins.setEnabled(id, true);
     expect(plugins.list("").plugins[0]?.error).toContain(
       "candidate activation failure",
     );
     await revisions.replace(first.id);
-    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, true);
     expect(plugins.list("").plugins[0]?.effectiveEnabled).toBe(true);
     expect(plugins.list("").plugins[0]?.revisionId).toBe(first.id);
     expect(await readFile(join(root, "storage", id, "data.txt"), "utf8")).toBe(
       "keep me",
     );
-    expect(plugins.config.read(id, null).values.greeting).toBe("custom");
+    expect(plugins.config.read(id).values.greeting).toBe("custom");
   }, 20_000);
 
   it("rejects configuration migrations before changing the current revision", async () => {
@@ -199,7 +199,7 @@ describe("production revision API", () => {
     await revisions.install(record.id);
     expect(plugins.list("").plugins[0]?.effectiveEnabled).toBe(false);
     expect(registry.entries()).toHaveLength(0);
-    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, true);
     expect(plugins.list("").plugins[0]?.effectiveEnabled).toBe(true);
     expect(registry.entries()).toHaveLength(1);
     const prefs = JSON.parse(await readFile(join(root, "prefs.json"), "utf8"));
@@ -225,7 +225,7 @@ describe("production revision API", () => {
       join(prefs.installed[0].directory, "dist/index.cjs"),
       'throw new Error("UNVERIFIED_CODE_RAN")',
     );
-    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, true);
     expect(plugins.list("").plugins[0]?.error).toContain(
       "Installed revision content changed",
     );
@@ -248,7 +248,7 @@ describe("production revision API", () => {
   it("does not replace an installed version when a new candidate is built or imported", async () => {
     const first = await revisions.prepare({ sources });
     await revisions.install(first.id);
-    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, true);
     const next = await revisions.prepare({
       sources: {
         ...sources,
