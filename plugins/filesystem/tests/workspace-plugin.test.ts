@@ -10,27 +10,49 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
   await mkdir(root);
   try {
     await writeFile(join(root, "sample.txt"), "one\ntwo\nthree");
-    const contributions = await activate({
+    const fixture = await activate({
       pluginId: "pal.filesystem",
       storagePath: root,
       readDirectories: [parent],
       grantedPermissions: new Set(["pal.fs.read"]),
       signal: new AbortController().signal,
     });
-    const tool = contributions!.tools![0]!;
-    expect(contributions!.tools!.map((item) => item.definition.id)).toEqual([
-      "filesystem_read",
-      "filesystem_create",
-      "filesystem_replace_edit",
-      "filesystem_copy",
-    ]);
     const context = {
       sessionId: "s",
       runId: "r",
       workspacePath: root,
       signal: new AbortController().signal,
     };
-    expect(await tool.execute({ path: "." }, context)).toMatchObject({
+    const executor = await fixture.client.openExecutor(context);
+    let call = 0;
+    const read = async (input: unknown) => {
+      const result = JSON.parse(
+        await executor.execute(
+          { id: `read-${++call}`, name: "filesystem_read", input },
+          context,
+          1_000_000,
+        ),
+      );
+      if (result.error) throw new Error(result.message ?? result.error);
+      return result;
+    };
+    const definition = executor
+      .catalog()
+      .find((tool) => tool.id === "filesystem_read")!;
+    expect(
+      executor
+        .catalog()
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(
+      [
+        "filesystem_read",
+        "filesystem_create",
+        "filesystem_replace_edit",
+        "filesystem_copy",
+      ].sort(),
+    );
+    expect(await read({ path: "." })).toMatchObject({
       type: "directory",
       empty: false,
       entries: [{ name: "sample.txt", type: "file" }],
@@ -41,16 +63,17 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
         writeFile(join(root, `entry-${index}`), ""),
       ),
     );
-    const first = (await contributions!.tools![0]!.execute(
-      { path: "." },
-      context,
-    )) as { entries: { name: string }[]; hasMore: boolean; nextOffset: number };
+    const first = (await read({ path: "." })) as {
+      entries: { name: string }[];
+      hasMore: boolean;
+      nextOffset: number;
+    };
     expect(first.entries).toHaveLength(200);
     expect(first.hasMore).toBe(true);
-    const next = (await contributions!.tools![0]!.execute(
-      { path: ".", offset: first.nextOffset },
-      context,
-    )) as { entries: { name: string }[]; hasMore: boolean };
+    const next = (await read({ path: ".", offset: first.nextOffset })) as {
+      entries: { name: string }[];
+      hasMore: boolean;
+    };
     expect(next.entries).toHaveLength(2);
     expect(next.hasMore).toBe(false);
     expect(
@@ -58,35 +81,28 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
         .size,
     ).toBe(202);
     expect(
-      await tool.execute(
-        { path: "sample.txt", startLine: 2, maxLines: 1 },
-        context,
-      ),
+      await read({ path: "sample.txt", startLine: 2, maxLines: 1 }),
     ).toMatchObject({ content: "2: two", totalLines: 3 });
-    expect(await tool.execute({ path: ".." }, context)).toMatchObject({
+    expect(await read({ path: ".." })).toMatchObject({
       type: "directory",
     });
-    expect(
-      await tool.execute({ path: join(root, "sample.txt") }, context),
-    ).toMatchObject({ content: "1: one\n2: two\n3: three" });
-    expect(tool.definition.inputSchema).not.toHaveProperty("properties.cursor");
+    expect(await read({ path: join(root, "sample.txt") })).toMatchObject({
+      content: "1: one\n2: two\n3: three",
+    });
+    expect(definition.inputSchema).not.toHaveProperty("properties.cursor");
     await writeFile(join(root, "sample.txt"), "long line ".repeat(3000));
-    expect(await tool.execute({ path: "sample.txt" }, context)).toMatchObject({
+    expect(await read({ path: "sample.txt" })).toMatchObject({
       content: "1: " + "long line ".repeat(3000),
       hasMore: false,
     });
     await writeFile(join(root, "sample.txt"), "row\n".repeat(350));
-    expect(
-      await tool.execute({ path: "sample.txt", maxLines: 300 }, context),
-    ).toMatchObject({
+    expect(await read({ path: "sample.txt", maxLines: 300 })).toMatchObject({
       totalLines: 350,
       endLine: 300,
       nextLine: 301,
     });
     await writeFile(join(root, "binary"), Buffer.from([0, 1]));
-    await expect(tool.execute({ path: "binary" }, context)).rejects.toThrow(
-      "Binary",
-    );
+    await expect(read({ path: "binary" })).rejects.toThrow("Binary");
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
@@ -95,21 +111,25 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
 it("reports an empty directory without guessing files", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-empty-test-"));
   try {
-    const contributions = await activate({
+    const fixture = await activate({
       pluginId: "test",
       storagePath: root,
       grantedPermissions: new Set(["pal.fs.read"]),
       signal: new AbortController().signal,
     });
+    const context = {
+      workspacePath: root,
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    const executor = await fixture.client.openExecutor(context);
     expect(
-      await contributions!.tools![0]!.execute(
-        { path: "." },
-        {
-          workspacePath: root,
-          sessionId: "s",
-          runId: "r",
-          signal: new AbortController().signal,
-        },
+      JSON.parse(
+        await executor.execute(
+          { id: "empty", name: "filesystem_read", input: { path: "." } },
+          context,
+        ),
       ),
     ).toEqual({
       type: "directory",

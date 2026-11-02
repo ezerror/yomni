@@ -4,6 +4,7 @@ import { processHost } from "./process-host.mjs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import type { PluginContext } from "@anypal/plugin-sdk";
 import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
@@ -20,10 +21,11 @@ export async function terminalFixture() {
     await mkdtemp(join(tmpdir(), "pal-terminal-test-")),
   );
   const lifetime = new AbortController();
+  const resources = new ResourceLifetime(lifetime.signal);
   let scope = new AbortController();
   const tasks = new Set<Promise<void>>();
   const host: DomainPluginContext = {
-    lifetime: new ResourceLifetime(lifetime.signal),
+    lifetime: resources,
     ...processHost(() => AbortSignal.any([lifetime.signal, scope.signal])),
     pluginId: manifest.id,
     storagePath: root,
@@ -64,10 +66,12 @@ export async function terminalFixture() {
     signal: new AbortController().signal,
   };
   const drain = () => Promise.all([...tasks]);
+  let provider: ReturnType<typeof toolProviderFixture> | undefined;
   return {
     root,
     host,
-    activate: () => toolProviderFixture(activate, host, manifest),
+    activate: () =>
+      (provider ??= toolProviderFixture(activate, host, manifest)),
     context,
     drain,
     revokeScope() {
@@ -78,6 +82,7 @@ export async function terminalFixture() {
       lifetime.abort();
       scope.abort();
       await Promise.allSettled([...tasks]);
+      await resources.dispose();
       await rm(root, {
         recursive: true,
         force: true,
@@ -92,5 +97,12 @@ export function nodeCommand(script: string) {
   const argument = `eval(Buffer.from('${Buffer.from(script).toString("base64")}','base64').toString())`;
   const quote = (value: string) =>
     `'${value.replaceAll("'", process.platform === "win32" ? "''" : `'"'"'`)}'`;
-  return `${process.platform === "win32" ? "& " : ""}${quote(process.execPath)} -e ${quote(argument)}`;
+  // Electron hosts the test runner; commands need the standalone Node executable.
+  const executable = process.versions.electron
+    ? execFileSync("node", ["-p", "process.execPath"], {
+        encoding: "utf8",
+        windowsHide: true,
+      }).trim()
+    : process.execPath;
+  return `${process.platform === "win32" ? "& " : ""}${quote(executable)} -e ${quote(argument)}`;
 }

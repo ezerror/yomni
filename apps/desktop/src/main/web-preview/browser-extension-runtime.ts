@@ -71,6 +71,7 @@ export class BrowserExtensionRuntime {
         }
       },
       removeWindow: (window) => {
+        if (window.isDestroyed()) return;
         // Extensions may close their own windows, never the application shell.
         const owned = [...this.windows].find((entry) => entry === window);
         if (!owned) throw new Error("Window is not extension-owned");

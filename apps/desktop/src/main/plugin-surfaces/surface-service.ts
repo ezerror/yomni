@@ -49,7 +49,7 @@ import type {
 import { localizeMetadata } from "@anypal/contracts";
 import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
 
-// Ordinary page snapshots/actions can be expensive and must have bounded queues.
+// Ordinary page snapshots/actions preserve request order until closed.
 // Terminal output uses a stream; terminal input uses registered commands.
 
 export interface Surface {
@@ -2765,6 +2765,9 @@ export class SurfaceService {
   disposeAll(): void {
     clearInterval(this.watchdog);
     if (this.notifyTimer) clearTimeout(this.notifyTimer);
+    const nativePanels = [...this.nativePanels.values()];
+    this.nativePanels.clear();
+    for (const panel of nativePanels) panel.close();
     for (const entry of [...this.entries.values()]) this.dispose(entry);
     this.resizeGuide.dispose();
   }

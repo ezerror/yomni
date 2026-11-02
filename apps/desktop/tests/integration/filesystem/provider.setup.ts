@@ -2,18 +2,25 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
-import type { PluginContext, PluginModule, ToolContext } from "@anypal/contracts";
-import { CommandRegistry } from "../../../../../packages/plugin-host/src/command-registry";
-import { PermissionRegistry } from "../../../../../packages/plugin-host/src/permission-registry";
+import type { PluginContext, PluginModule } from "@anypal/contracts";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
+import {
+  agentToolsRuntime,
+  packagedOwnerSource,
+} from "../../../../../tools/test-fixtures/agent-tools-runtime";
+import { pluginPath } from "../../../tools/workspace-paths.mjs";
 import { FileCommandService } from "../../../src/main/plugins/files/file-command-service";
 import { FileTransactions } from "../../../src/main/plugins/files/file-transactions";
 import { readFileChunk } from "../../../src/main/plugins/files/file-preview-service";
 import * as fs from "@anypal/plugin-sdk/workspace-fs";
 
-// Test assembly only. No plugin source import and no runtime/product registration.
+// Test assembly: native file commands and the public tools owner share a real
+// runtime. Provider callbacks receive its ordinary context and activation tree.
 const services: FileCommandService[] = [];
 const directories: string[] = [];
+const activations: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  for (const close of activations.splice(0).reverse()) await close();
   for (const s of services.splice(0)) s.dispose();
   for (const path of directories.splice(0))
     await rm(path, { recursive: true, force: true });
@@ -27,10 +34,6 @@ async function activateForTest(
   },
 ) {
   const owner = "pal.filesystem";
-  const registry = new CommandRegistry(
-    () => true,
-    () => ["pal.fs.read", "pal.fs.write"],
-  );
   const storage = await mkdtemp(join(tmpdir(), "filesystem-command-fixture-"));
   directories.push(storage);
   const service = new FileCommandService(
@@ -41,30 +44,16 @@ async function activateForTest(
   await service.initialize();
   for (const path of options.readDirectories ?? [])
     await service.add(owner, "", path, false);
-  service.register({
-    commands: registry,
-    permissions: new PermissionRegistry(),
-    scopeSignal: () => options.signal,
-  } as any);
-  const commandClient = (context: ToolContext) => ({
-    execute: (id: string, input: unknown) =>
-      registry.executeBound(
-        owner,
-        id,
-        input,
-        context,
-        { id: owner, locale: "en", sessionId: context.sessionId },
-        [id],
-      ),
+  const manifest = readPluginManifest(
+    new URL("../../../../../plugins/filesystem/", import.meta.url),
+  );
+  const fixture = await agentToolsRuntime({
+    sources: [{ manifest, load: async () => ({ activate }) }],
+    toolsSource: packagedOwnerSource(pluginPath("agent-tools")),
+    configure: (runtime) => service.register(runtime),
   });
-  const contributions = await activate({
-    pluginId: owner,
-    ...options,
-    grantedPermissions: new Set(["pal.fs.read", "pal.fs.write"]),
-    command: commandClient,
-  } as PluginContext);
-  registry.register(owner, contributions!.commands ?? [], options.signal);
-  return contributions;
+  activations.push(() => fixture.close());
+  return fixture;
 }
 
 const transactions = new FileTransactions();

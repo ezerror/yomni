@@ -4,7 +4,11 @@ import { resolve, join } from "node:path";
 import { spawn } from "node:child_process";
 import electron from "electron";
 
-const output = resolve("artifacts/desktop/browser-extension-compat-runtime");
+const lifecycleOnly = process.argv.includes("--window-lifecycle-only");
+const output = resolve(
+  "artifacts/desktop/browser-extension-compat-runtime" +
+    (lifecycleOnly ? "-window-lifecycle" : ""),
+);
 await mkdir(output, { recursive: true });
 const entry = join(output, "probe.cjs");
 await build({
@@ -20,7 +24,8 @@ import { BrowserExtensions } from ${JSON.stringify(resolve("src/main/web-preview
 import { BrowserExtensionRuntime } from ${JSON.stringify(resolve("src/main/web-preview/browser-extension-runtime.ts"))};
 (async () => {
 const output = ${JSON.stringify(output)};
-const result = { checks: [], errors: [], warnings: [], popupText: "" };
+const result = { checks: [], errors: [], warnings: [], popupText: "", unhandledRejections: [] };
+process.on("unhandledRejection", reason => result.unhandledRejections.push(String(reason?.stack || reason)));
 const root = await mkdtemp(join(tmpdir(), "pal-compat-"));
 result.profileRoot = root;
 app.setPath("userData", join(root, "profile"));
@@ -59,6 +64,28 @@ try {
   tabs.set(page.webContents.id,page); active=page;
   runtime.extensions.addTab(page.webContents,page);
   await page.loadURL(url);
+  const store = runtime.extensions.ctx.store;
+  await assert.rejects(store.removeWindow(page), /Window is not extension-owned/);
+  assert(!page.isDestroyed(), "A live application window must remain open");
+  result.checks.push("live application window removal denied");
+  const closedHost = new BrowserWindow({show:false,webPreferences:{session:ses,sandbox:true,contextIsolation:true}});
+  runtime.extensions.addTab(closedHost.webContents, closedHost);
+  closedHost.destroy();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(result.unhandledRejections, [], "Native host window closure must not reject");
+  assert(!store.windows.has(closedHost), "Closed host window must leave the extension registry");
+  assert(!page.isDestroyed(), "A different host window must remain open");
+  result.checks.push("closed application window notification completes");
+  const owned = await store.createWindow({}, {url:"about:blank",focused:false});
+  owned.hide();
+  const ownedClosed = new Promise(resolve => owned.once("closed", resolve));
+  await store.removeWindow(owned);
+  await ownedClosed;
+  await new Promise(resolve => setImmediate(resolve));
+  assert(owned.isDestroyed(), "An extension-owned window must close normally");
+  assert.deepEqual(result.unhandledRejections, [], "Owned window closure must not reject");
+  result.checks.push("extension-owned window closes normally");
+  if (!${JSON.stringify(lifecycleOnly)}) {
   const manager = new BrowserExtensions(join(root,"extensions"));
   const id="bgnkhhnnamicmpeenaelnjfhikgbkllg";
   await manager.install(ses,{source:"store",id},{approve:async()=>true});
@@ -97,12 +124,15 @@ try {
   popup.destroy();
   await manager.remove(ses,id);
   result.checks.push("uninstall");
+  }
   result.ok=true;
 } catch(error) { result.failure=String(error.stack||error); result.ok=false; }
 finally {
   for (const extension of ses.extensions.getAllExtensions()) ses.extensions.removeExtension(extension.id);
   runtime.closeWindows();
   for(const win of BrowserWindow.getAllWindows()) if(!win.isDestroyed()) win.destroy();
+  await new Promise(resolve => setImmediate(resolve));
+  if (result.unhandledRejections.length) { result.ok=false; result.failure ??= "Window close notification rejected"; }
   server.close();
   await writeFile(join(output,"result.json"),JSON.stringify(result,null,2));
 

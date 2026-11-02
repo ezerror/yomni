@@ -1,4 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
@@ -33,6 +35,8 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 async function fixture() {
+  const storagePath = await mkdtemp(join(tmpdir(), "pal-imagegen-test-"));
+  closing.push(() => rm(storagePath, { recursive: true, force: true }));
   let revision = 0,
     values: Record<string, string> = { provider: "openai" };
   const storage = {
@@ -48,7 +52,7 @@ async function fixture() {
   const runtime = new PluginRuntime(
     [{ context: () => ({ localData: storage }) }],
     () => true,
-    async () => "storage",
+    async () => storagePath,
     undefined,
     () => ({
       read: async () => ({

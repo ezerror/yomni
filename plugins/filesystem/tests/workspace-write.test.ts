@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import {
   mkdtemp,
   readFile,
@@ -12,12 +12,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WorkspaceWriter } from "../src/write";
 import { activateForTest as activate } from "./command-fixture";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-
-const manifest = readPluginManifest(new URL("..", import.meta.url));
-
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { ToolExecutor } from "@anypal/tool-runtime";
 
 async function fixture(
   run: (
@@ -178,31 +172,25 @@ it("rejects invalid filesystem targets, binary and oversized data; cancellation 
 
 it("real kernel approval denial cannot apply a write", () =>
   fixture(async (root, _writer, context) => {
-    const registry = new ToolRegistry();
-    const contribution = await activate({
+    const fixture = await activate({
       storagePath: root,
       signal: context.signal,
     });
-    for (const tool of contribution!.tools!)
-      registry.register(manifest.id, tool);
-    const executor = new ToolExecutor(
-      registry,
-      async () => false,
-      new Set(manifest.permissions),
-    );
+    await fixture.client.setApprovalMode("ask");
+    const executor = await fixture.client.openExecutor(context);
     const input = { path: "denied.txt", content: "hello" };
-    expect(
-      JSON.parse(
-        await executor.execute(
-          {
-            id: "apply",
-            name: "filesystem_create",
-            input,
-          },
-          context,
-        ),
-      ),
-    ).toMatchObject({
+    const execution = executor.execute(
+      { id: "apply", name: "filesystem_create", input },
+      context,
+    );
+    let approvalId = "";
+    await vi.waitFor(async () => {
+      const snapshot = await fixture.client.approvals();
+      expect(snapshot.pending).toHaveLength(1);
+      approvalId = snapshot.pending[0]!.id;
+    });
+    await fixture.client.resolveApproval(approvalId, false);
+    expect(JSON.parse(await execution)).toMatchObject({
       error: "PERMISSION_DENIED",
       reason: "user_rejected",
       retryable: false,

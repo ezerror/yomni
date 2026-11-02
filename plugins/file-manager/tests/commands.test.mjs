@@ -8,6 +8,7 @@ import * as nodeFs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { pluginContext } from "./plugin-context.mjs";
 
 const require = createRequire(import.meta.url);
 const activate = (...args) => {
@@ -110,11 +111,11 @@ async function fixture(operation) {
   await mkdir(b);
   const lifetime = new AbortController();
   const opened = [];
-  const contributions = await activate({
+  const host = pluginContext({
     panels: { open: async (...args) => opened.push(args) },
-    pluginId: "pal.file-manager",
     signal: lifetime.signal,
   });
+  const contributions = await activate(host);
   const commands = new Map(
     contributions.commands.map((command) => [command.id, command]),
   );
@@ -278,6 +279,7 @@ async function fixture(operation) {
       releases: () => releases,
     });
   } finally {
+    await host.lifetime.dispose();
     await rm(directory, { recursive: true, force: true });
   }
 }

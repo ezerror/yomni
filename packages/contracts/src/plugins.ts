@@ -378,7 +378,7 @@ export interface ServiceCallContext extends PluginCallContext {
   readonly projectId?: string;
   /** Absent for machine-scope and activation-time calls, which have no session. */
   readonly sessionId?: string;
-  /** Call-chain depth, maintained by the host; bounded to stop mutual recursion. */
+  /** Call-chain depth, maintained by the host for invocation context. */
   readonly depth: number;
   readonly signal: AbortSignal;
 }
@@ -408,7 +408,7 @@ export interface ServiceHandle {
     input: unknown,
     scope?: ServiceCallScope,
   ): AsyncIterableIterator<unknown>;
-  /** At most 64 queued events; overflow cancels instead of silently dropping data. */
+  /** Ordered events retained until consumed or the subscription is cancelled. */
   subscribe(
     event: string,
     scope?: ServiceCallScope,

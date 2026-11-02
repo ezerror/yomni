@@ -3,7 +3,6 @@ import { processHost } from "./helpers/process-host.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 const require = createRequire(import.meta.url);
 const activate = (...args) => {
   const entry = require.resolve("../dist/index.cjs");
@@ -43,7 +42,9 @@ class FakePty {
 async function fixture(work, create) {
   const lifetime = new AbortController(),
     scopes = new Map(),
-    ptys = [];
+    generations = new Map(),
+    ptys = [],
+    disposers = [];
   const scope = (id) => {
     if (!scopes.has(id)) scopes.set(id, new AbortController());
     return scopes.get(id);
@@ -53,18 +54,6 @@ async function fixture(work, create) {
     ptys.push(p);
     return create ? create(p) : p;
   };
-  const uninstall = installRemoteWorkspaceTransport({
-    file: async (name, args) =>
-      name === "realpath" ? args[0] : { isDirectory: () => true },
-    spawn() {
-      throw new Error("unused");
-    },
-    pty: async () => {
-      const p = new FakePty();
-      ptys.push(p);
-      return create ? create(p) : p;
-    },
-  });
   const host = {
     ...processHost(
       (id) => AbortSignal.any([lifetime.signal, scope(id).signal]),
@@ -74,25 +63,67 @@ async function fixture(work, create) {
     resourcePath: "resources",
     storagePath: "storage",
     signal: lifetime.signal,
+    grantedPermissions: new Set(["pal.process.spawn", "pal.terminal.control"]),
+    withCallPolicy: (_policy, operation) => operation(),
+    lifetime: {
+      signal: lifetime.signal,
+      revokedSignal: lifetime.signal,
+      defer(dispose) {
+        disposers.push(dispose);
+        return () => disposers.splice(disposers.indexOf(dispose), 1);
+      },
+      finalize() {
+        return () => {};
+      },
+    },
+    catalog: { list: () => [], changes: async function* () {} },
+    services: {
+      remoteWorkspaceProcess: {
+        call: async (method, { root, input }) => {
+          assert.equal(method, "directory");
+          return input === "." || !input ? root : `${root}/${input}`;
+        },
+      },
+    },
     resources: { signal: (context) => scope(context.projectId).signal },
     config: { read: async () => ({ values: {} }) },
     panels: { open: async () => {}, close: async () => {} },
     invalidateUi() {},
   };
-  const contributions = await activate(host);
   const context = (id = "a", signal = new AbortController().signal) => ({
     projectId: id,
-    sessionId: "session-" + id,
+    sessionId: "session-" + id + (generations.get(id) ?? ""),
     workspacePath: "ssh://test/" + id,
     runId: "test",
     signal,
   });
-  const run = (name, input = {}, ctx = context()) =>
-    contributions.commands
-      .find((c) => c.id === "pal.terminal." + name)
-      .run(input, { context: ctx });
-  const panel = contributions.ui.find((c) => c.id === "pal.terminal.panel");
   try {
+    const contributions = await activate(host);
+    const run = (name, input = {}, ctx = context()) =>
+      contributions.commands
+        .find((c) => c.id === "pal.terminal." + name)
+        .run(input, { context: ctx });
+    const panel = contributions.ui.find((c) => c.id === "pal.terminal.panel");
+    const cleanup = async (id = "a") => {
+      const ctx = context(id);
+      const service = Object.values(contributions.services).find(
+        (item) => item.contract === "pal.agent-support.cleanup-provider",
+      );
+      await service.methods.deliver.call(
+        {
+          sessionId: ctx.sessionId,
+          projectId: ctx.projectId,
+          forgetDerivedData: false,
+        },
+        {
+          ...ctx,
+          caller: "test.agent",
+          callerAuthority: { available: () => true },
+        },
+      );
+      scope(id).abort();
+      generations.set(id, (generations.get(id) || 0) + 1);
+    };
     await work({
       run,
       context,
@@ -103,10 +134,11 @@ async function fixture(work, create) {
       scopes,
       lifetime,
       host,
+      cleanup,
     });
   } finally {
     lifetime.abort();
-    uninstall();
+    for (const dispose of disposers.reverse()) await dispose();
   }
 }
 test("PAL command declarations match registration; panel is conversation-bound without act", () =>
@@ -189,12 +221,12 @@ test("navigation keeps the process; new project and changed directory cannot con
     const b = await f.run("open", {}, f.context("b"));
     assert.notEqual(b.tabId, opened.tabId);
   }));
-test("scope disable kills only that project's PTY; re-enable cannot reuse it or old output", () =>
+test("session cleanup kills only its PTY; a new session cannot reuse it or old output", () =>
   fixture(async (f) => {
     const a = await f.run("open"),
       b = await f.run("open", {}, f.context("b"));
     const output = [...f.ptys[0].outputs][0];
-    f.scope("a").abort();
+    await f.cleanup("a");
     assert.equal(f.ptys[0].killed, 1);
     assert.equal(f.ptys[1].killed, 0);
     assert.throws(() => f.run("read", { tabId: a.tabId }), /unavailable/);
@@ -230,7 +262,7 @@ test("concurrent panel renders share one PTY and actual port close is idempotent
     port.close();
     assert.equal(f.ptys[0].killed, 1);
   }));
-test("a PTY completing startup after scope revocation is killed and never registered", async () => {
+test("a PTY completing startup after session cleanup is killed and never registered", async () => {
   let release, entered;
   const waiting = new Promise((r) => {
     entered = r;
@@ -239,7 +271,7 @@ test("a PTY completing startup after scope revocation is killed and never regist
     async (f) => {
       const opening = f.run("open");
       await waiting;
-      f.scope("a").abort();
+      await f.cleanup("a");
       release();
       await assert.rejects(opening);
       assert.equal(f.ptys[0].killed, 1);
@@ -263,7 +295,7 @@ const deferred = () => {
 };
 const requestFor = (f) => ({
   id: f.panel.id,
-  sessionId: "session-a",
+  sessionId: f.context().sessionId,
   locale: "en",
   resource: "manual-review",
 });
@@ -300,7 +332,7 @@ test("wait rejects when its terminal closes, without returning old output", () =
     assert.equal(f.ptys[0].killed, 1);
   }));
 
-test("re-enable starts a fresh panel before revoked startup returns; late old PTY is killed", async () => {
+test("a new session starts a fresh panel after cleanup; late old PTY is killed", async () => {
   const entered = deferred(),
     release = deferred();
   let starts = 0;
@@ -309,9 +341,10 @@ test("re-enable starts a fresh panel before revoked startup returns; late old PT
       const request = requestFor(f);
       const oldRender = f.panel.render(request, f.context());
       await entered.promise;
-      f.scope("a").abort();
+      await f.cleanup("a");
       f.scopes.set("a", new AbortController());
-      const next = await f.panel.render(request, f.context());
+      const nextRequest = { ...request, sessionId: f.context().sessionId };
+      const next = await f.panel.render(nextRequest, f.context());
       assert.equal(f.ptys.length, 2);
       assert.ok(next.data.tabId);
       f.ptys[1].emit("NEW OUTPUT");
@@ -326,7 +359,7 @@ test("re-enable starts a fresh panel before revoked startup returns; late old PT
         "NEW OUTPUT",
       );
       assert.equal(
-        (await f.panel.render(request, f.context())).data.tabId,
+        (await f.panel.render(nextRequest, f.context())).data.tabId,
         next.data.tabId,
       );
     },
@@ -340,13 +373,13 @@ test("re-enable starts a fresh panel before revoked startup returns; late old PT
   );
 });
 
-test("scope revocation rejects a pending wait even after re-enable", () =>
+test("session cleanup rejects a pending wait while a new session starts", () =>
   fixture(async (f) => {
     const old = await f.run("open");
     f.ptys[0].emit("OLD OUTPUT");
     const waiting = f.run("wait", { tabId: old.tabId, idleMs: 100 });
-    const rejected = assert.rejects(waiting, /unavailable/);
-    f.scope("a").abort();
+    const rejected = assert.rejects(waiting, /unavailable|aborted/);
+    await f.cleanup("a");
     f.scopes.set("a", new AbortController());
     const next = await f.run("open");
     await rejected;
@@ -354,24 +387,26 @@ test("scope revocation rejects a pending wait even after re-enable", () =>
     assert.equal(f.ptys[0].killed, 1);
   }));
 
-test("render cannot return an old terminal after configuration I/O spans disable/re-enable", () =>
+test("render cannot start a terminal after directory I/O spans session cleanup", () =>
   fixture(async (f) => {
     const entered = deferred(),
       release = deferred();
-    f.host.config.read = async () => {
+    const service = f.host.services.remoteWorkspaceProcess;
+    const directory = service.call;
+    service.call = async (...args) => {
       entered.resolve();
       await release.promise;
-      return { values: {} };
+      return directory(...args);
     };
     const rendering = f.panel.render(requestFor(f), f.context());
     await entered.promise;
-    f.scope("a").abort();
+    await f.cleanup("a");
     f.scopes.set("a", new AbortController());
     release.resolve();
     const old = await rendering;
     assert.ok(old.data.startupError);
     assert.equal(old.data.tabId, undefined);
-    assert.equal(f.ptys[0].killed, 1);
+    assert.equal(f.ptys.length, 0);
   }));
 
 test("tool slots replace legacy approval/result UI and use private presentation commands", () =>

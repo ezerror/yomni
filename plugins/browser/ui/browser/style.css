@@ -9,6 +9,7 @@
   box-sizing: border-box;
 }
 .browser-panel {
+  container: browser-panel / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -206,13 +207,21 @@
   outline: none;
   box-shadow: none;
 }
-@media (max-width: 480px) {
+@container browser-panel (max-width: 520px) {
   .browser-toolbar {
+    flex-wrap: wrap;
     gap: 4px;
     padding-inline: 6px;
+    height: auto;
+    flex-basis: auto;
   }
-  .browser-address > svg {
-    display: none;
+  .browser-address {
+    order: -1;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .browser-actions {
+    margin-inline-start: auto;
   }
 }
 .browser-bookmarks {

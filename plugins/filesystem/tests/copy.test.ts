@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { mkdtemp, writeFile, readFile, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,8 +11,6 @@ import { localPath } from "../src/write-path";
 import { homedir } from "node:os";
 import { WriteQueue } from "../src/write-queue";
 import { activateForTest as activate } from "./command-fixture";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { ToolExecutor } from "@anypal/tool-runtime";
 
 async function fixture(
   run: (root: string, writer: WorkspaceWriter, context: any) => Promise<void>,
@@ -273,37 +271,16 @@ it.each(["allow", "deny", "conflict", "cancel"])(
           "pal.fs.write",
         ]);
       context.signal = controller.signal;
-      const contribution = await activate({
+      const fixture = await activate({
         pluginId: "pal.filesystem",
         storagePath: root,
         signal: context.signal,
         grantedPermissions: grants,
       });
-      const registry = new ToolRegistry();
-      for (const tool of contribution!.tools!)
-        registry.register("pal.filesystem", tool);
-      let approvals = 0;
-      const executor = new ToolExecutor(
-        registry,
-        async (call) => {
-          approvals++;
-          expect(call.approvalPreview).toMatchObject({
-            changes: [
-              { path: "target", after: "x\na\n" },
-              { path: "source", after: "b\n" },
-            ],
-          });
-          expect(await readFile(join(root, "source"), "utf8")).toBe("a\nb\n");
-          expect(await readFile(join(root, "target"), "utf8")).toBe("x\n");
-          if (decision === "conflict")
-            await writeFile(join(root, "source"), "external\n");
-          if (decision === "cancel") controller.abort();
-          return decision !== "deny";
-        },
-        grants,
-      );
-      const result = JSON.parse(
-        await executor.execute(
+      await fixture.client.setApprovalMode("ask");
+      const executor = await fixture.client.openExecutor(context);
+      const execution = executor
+        .execute(
           {
             id: "cut",
             name: "filesystem_copy",
@@ -315,15 +292,39 @@ it.each(["allow", "deny", "conflict", "cancel"])(
             },
           },
           context,
-        ),
-      );
-      expect(approvals).toBe(1);
+        )
+        .then(JSON.parse);
+      const cancelled =
+        decision === "cancel" ? expect(execution).rejects.toThrow() : undefined;
+      let approval!: Awaited<
+        ReturnType<typeof fixture.client.approvals>
+      >["pending"][number];
+      await vi.waitFor(async () => {
+        const snapshot = await fixture.client.approvals();
+        expect(snapshot.pending).toHaveLength(1);
+        approval = snapshot.pending[0]!;
+      });
+      expect(approval.call.approvalPreview).toMatchObject({
+        changes: [
+          { path: "target", after: "x\na\n" },
+          { path: "source", after: "b\n" },
+        ],
+      });
+      expect(await readFile(join(root, "source"), "utf8")).toBe("a\nb\n");
+      expect(await readFile(join(root, "target"), "utf8")).toBe("x\n");
+      if (decision === "conflict")
+        await writeFile(join(root, "source"), "external\n");
+      if (decision === "cancel") controller.abort();
+      else
+        await fixture.client.resolveApproval(approval.id, decision !== "deny");
+      const result = decision === "cancel" ? await cancelled : await execution;
+      expect((await fixture.client.approvals()).pending).toEqual([]);
       if (decision === "allow") {
         expect(result.status).toBe("applied");
         expect(await readFile(join(root, "source"), "utf8")).toBe("b\n");
         expect(await readFile(join(root, "target"), "utf8")).toBe("x\na\n");
       } else {
-        expect(result.error).toBeTruthy();
+        if (decision !== "cancel") expect(result.error).toBeTruthy();
         expect(await readFile(join(root, "source"), "utf8")).toBe(
           decision === "conflict" ? "external\n" : "a\nb\n",
         );

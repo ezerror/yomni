@@ -7,6 +7,7 @@ vi.mock("electron", () => ({
   session: {},
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
+import { PageContainers } from "../src/main/web-preview/page-containers";
 
 function fixture() {
   const parent = {
@@ -56,6 +57,66 @@ function fixture() {
   });
   return { parent, service };
 }
+
+it("releases every native page container before its parent closes and only once", () => {
+  const { service } = fixture();
+  service.attachments = new Set();
+  service.resizeGuide = { dispose: vi.fn() };
+  const parent = Object.assign(new EventEmitter(), {
+    id: 1,
+    isDestroyed: () => false,
+    webContents: { send: vi.fn(), getZoomFactor: () => 1 },
+  });
+  const containers = new PageContainers(service);
+  const closed = vi.fn();
+  containers.onClose = closed;
+  const firstRelease = vi.fn();
+  const remountRelease = vi.fn();
+  const secondRelease = vi.fn();
+  const binding = {
+    parent: parent as unknown as Electron.BrowserWindow,
+    owner: "example.browser",
+    projectId: "",
+    request: {
+      id: "example.panel",
+      sessionId: "",
+      locale: "en",
+      resource: "first",
+    },
+    assert: vi.fn(),
+    release: firstRelease,
+  };
+  containers.bind("first", binding);
+  containers.bind("remount", { ...binding, release: remountRelease });
+  containers.bind("second", {
+    ...binding,
+    request: { ...binding.request, resource: "second" },
+    release: secondRelease,
+  });
+  const pages = [containers.get("first"), containers.get("second")];
+  const closeCallbacks = [...service.nativePanels.values()].map((panel) => {
+    panel.close = vi.fn(panel.close);
+    return panel.close;
+  });
+  expect(closeCallbacks).toHaveLength(2);
+
+  service.disposeAll();
+
+  expect(service.nativePanels.size).toBe(0);
+  for (const close of closeCallbacks) expect(close).toHaveBeenCalledOnce();
+  expect(closed.mock.calls.map(([page]) => page)).toEqual(pages);
+  for (const release of [firstRelease, remountRelease, secondRelease])
+    expect(release).toHaveBeenCalledOnce();
+  for (const token of ["first", "remount", "second"])
+    expect(() => containers.get(token)).toThrow("Browser panel unavailable");
+
+  service.disposeAll();
+  parent.emit("closed");
+  for (const close of closeCallbacks) expect(close).toHaveBeenCalledOnce();
+  expect(closed).toHaveBeenCalledTimes(2);
+  for (const release of [firstRelease, remountRelease, secondRelease])
+    expect(release).toHaveBeenCalledOnce();
+});
 
 it("waits for the real page scope response beyond three seconds and still honours cancellation", async () => {
   vi.useFakeTimers();

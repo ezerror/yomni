@@ -130,14 +130,17 @@ async function fixture(
     { state: "active" },
   ]);
   const lifetime = new AbortController();
-  const mount = async (scope: Partial<ToolContext> = {}) => {
+  const mount = async (
+    scope: Partial<ToolContext> = {},
+    signal = lifetime.signal,
+  ) => {
     const source = {
       key: `window:${scope.projectId ?? ""}:${scope.sessionId ?? ""}`,
       owner,
       context: {
         sessionId: "",
         runId: "",
-        signal: lifetime.signal,
+        signal,
         ...scope,
       },
       request: { id: slot.id, sessionId: "", locale: "en" },
@@ -175,7 +178,7 @@ async function fixture(
 }
 
 it.each(["memoryManage", "memorySave", "memoryRemove"])(
-  "%s returns a receipt through the real slot while work outlives its five-second deadline",
+  "%s returns a receipt through the real slot while work outlives cancellation of the original request",
   async (operation) => {
     let activeSignal: AbortSignal | undefined;
     const call = vi.fn(async (input, context: ServiceCallContext) => {
@@ -184,7 +187,9 @@ it.each(["memoryManage", "memorySave", "memoryRemove"])(
       return later(context.signal, { saved: input });
     });
     const f = await fixture({ [operation]: { call } });
-    const receipt = (await f.invoke(operation, {
+    const request = new AbortController();
+    const bound = await f.mount({}, request.signal);
+    const receipt = (await bound.invoke(operation, {
       id: "selected-memory",
     })) as AssistantUiOperationReceipt;
     const requestSignal = f.executions[0]!.signal;
@@ -194,6 +199,8 @@ it.each(["memoryManage", "memorySave", "memoryRemove"])(
     });
     expect(await f.result(receipt)).toEqual({ status: "pending" });
     await vi.advanceTimersByTimeAsync(5_001);
+    expect(requestSignal.aborted).toBe(false);
+    request.abort(new Error("Original UI request closed"));
     expect(requestSignal.aborted).toBe(true);
     expect(activeSignal?.aborted).toBe(false);
     expect(await f.result(receipt)).toEqual({ status: "pending" });
@@ -206,7 +213,7 @@ it.each(["memoryManage", "memorySave", "memoryRemove"])(
   },
 );
 
-it("keeps memory reads on the original bounded slot path", async () => {
+it("keeps memory reads on the direct slot path without an implicit deadline and preserves caller cancellation", async () => {
   const f = await fixture({
     memoryInspect: {
       call: (_input, context) => later(context.signal, "late read"),
@@ -215,9 +222,18 @@ it("keeps memory reads on the original bounded slot path", async () => {
   });
   expect(await f.invoke("memoryList")).toEqual(["memory"]);
   expect(f.runtime.tasks.list()).toEqual([]);
-  const pending = expect(f.invoke("memoryInspect")).rejects.toThrow();
-  await vi.advanceTimersByTimeAsync(5_001);
+  const pending = expect(f.invoke("memoryInspect")).resolves.toBe("late read");
+  await vi.advanceTimersByTimeAsync(6_002);
   await pending;
+  expect(f.runtime.tasks.list()).toEqual([]);
+  const request = new AbortController();
+  const bound = await f.mount({}, request.signal);
+  const cancelled = expect(bound.invoke("memoryInspect")).rejects.toThrow(
+    "Read cancelled by caller",
+  );
+  await vi.advanceTimersByTimeAsync(1);
+  request.abort(new Error("Read cancelled by caller"));
+  await cancelled;
   expect(f.runtime.tasks.list()).toEqual([]);
 });
 

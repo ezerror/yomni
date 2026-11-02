@@ -4,10 +4,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPlugin } from "@anypal/plugin-build";
 import { ToolRegistry } from "@anypal/tool-runtime";
 import { AgentPluginRuntime } from "@anypal/agent-host";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 import { conversationRecordsClient } from "@anypal/plugin-sdk/conversation-records";
+import {
+  AgentSupportClient,
+  AGENT_SUPPORT_CLEANUPS_CONTRACT,
+} from "@anypal/plugin-sdk/agent-support";
 import {
   HistorySearchClient,
   HISTORY_SEARCH_CONTRACT,
@@ -22,13 +26,18 @@ const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
-let built: Promise<Awaited<ReturnType<typeof buildPlugin>>[]> | undefined;
 async function fixture(root?: string) {
-  const sources = await (built ??= Promise.all(
-    ["conversations", "history-search"].map((name) =>
-      buildPlugin(fileURLToPath(new URL(`../../${name}/`, import.meta.url))),
-    ),
-  ));
+  const sources = ["conversations", "history-search", "agent-support"].map(
+    (name) => {
+      const directory = process.env.PAL_PLUGINS_DIR
+        ? resolve(process.env.PAL_PLUGINS_DIR, name)
+        : fileURLToPath(new URL(`../../${name}/`, import.meta.url));
+      return {
+        manifest: readPluginManifest(directory),
+        output: join(directory, "dist", "index.cjs"),
+      };
+    },
+  );
   root ??= await mkdtemp(join(tmpdir(), "pal-history-owner-"));
   const directory = root;
   const runtime = new AgentPluginRuntime(
@@ -59,12 +68,14 @@ async function fixture(root?: string) {
         "pal.conversations.read",
         "pal.conversations.write",
         "pal.history.read",
+        "pal.agent-support.manage",
       ],
       declarations: {},
       consumes: {
         records: { ...CONVERSATION_RECORDS_QUERY, autoBind: true },
         write: { ...CONVERSATION_RECORDS_WRITE, autoBind: true },
         search: { ...HISTORY_SEARCH_CONTRACT, autoBind: true },
+        cleanups: { ...AGENT_SUPPORT_CLEANUPS_CONTRACT, autoBind: true },
       },
     },
     load: async () => ({ activate: async () => ({}) }),
@@ -88,6 +99,7 @@ async function fixture(root?: string) {
       write: handles("write"),
     }),
     search: new HistorySearchClient(handles("search")),
+    support: new AgentSupportClient({ cleanups: handles("cleanups") }),
   };
 }
 const message = (id: string, content: string) => ({
@@ -145,21 +157,22 @@ it("erases the actual derived bytes through normal cleanup and does not restore 
   ).toHaveLength(1);
   await f.records.remove({ id: record.id, expectedRevision: saved.revision });
   expect(
-    await f.runtime.cleanupSession(
-      "pal.history-search",
-      {
+    await f.support
+      .withScope({ sessionId: record.id, signal: new AbortController().signal })
+      .deliverCleanup("pal.history-search", {
         sessionId: record.id,
-        projectId: "independent",
         forgetDerivedData: true,
-      },
-      new AbortController().signal,
-    ),
+      }),
   ).toBe(true);
+  // Read before searching: search synchronizes records and could hide a missed cleanup.
   expect(
     (
       await readFile(join(f.root, "pal.history-search", "search.sqlite"))
     ).includes(Buffer.from("unique_private_search_body_81723")),
   ).toBe(false);
+  expect((await f.search.search(undefined, "UNIQUE_PRIVATE"))?.hits).toEqual(
+    [],
+  );
   await f.runtime.close();
   const next = await fixture(f.root);
   expect((await next.search.search(undefined, "UNIQUE_PRIVATE"))?.hits).toEqual(
@@ -170,13 +183,18 @@ it("erases the actual derived bytes through normal cleanup and does not restore 
 it("revokes old search handles on stop and rebuilds current record truth on reactivation", async () => {
   const f = await fixture();
   await f.runtime.reconcile(
-    new Set(["pal.conversations", "example.history-reader"]),
+    new Set([
+      "pal.conversations",
+      "pal.agent-support",
+      "example.history-reader",
+    ]),
   );
   await expect(f.search.search(undefined, "needle")).rejects.toThrow();
   await f.runtime.reconcile(
     new Set([
       "pal.conversations",
       "pal.history-search",
+      "pal.agent-support",
       "example.history-reader",
     ]),
   );

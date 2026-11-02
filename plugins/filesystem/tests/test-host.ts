@@ -1,4 +1,5 @@
 import type { PluginContext, PluginModule } from "@anypal/contracts";
+import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
 
 interface FileCommandTestHost {
   commands: { execute(id: string, input: unknown): Promise<unknown> };
@@ -9,7 +10,7 @@ interface FileCommandTestHost {
       signal: AbortSignal;
       readDirectories?: string[];
     },
-  ): ReturnType<PluginModule["activate"]>;
+  ): Promise<{ client: AgentToolsClient; close(): Promise<void> }>;
 }
 
 /** Supplied only by the desktop integration harness, using the public command contract. */
