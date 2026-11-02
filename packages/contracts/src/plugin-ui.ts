@@ -382,6 +382,8 @@ export interface PluginUiDescriptor {
   persistentSession?: boolean;
   /** Explicit native grants; the guest never receives Electron objects. */
   nativeCapabilities?: readonly ("web-preview" | "terminal")[];
+  /** Declared backend commands that own business actions requested by native documents. */
+  nativeHandlers?: { readonly browserExtensions?: string };
   toolNames?: readonly string[];
   icon?: "checklist" | "box";
 }

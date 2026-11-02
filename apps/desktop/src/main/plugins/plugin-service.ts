@@ -205,6 +205,7 @@ export class PluginService {
         owner: string,
         command: import("@anypal/contracts").WebPageCommand,
         context: import("@anypal/contracts").ToolContext,
+        ownerSignal: AbortSignal,
       ) => Promise<unknown>)
     | undefined;
   sandboxDocuments:
@@ -1010,9 +1011,10 @@ export class PluginService {
           : {}),
       },
     );
-    const webPages: (id: string) => import("@anypal/contracts").WebPagesApi = (
-      id,
-    ) => ({
+    const webPages: (
+      id: string,
+      ownerSignal: AbortSignal,
+    ) => import("@anypal/contracts").WebPagesApi = (id, ownerSignal) => ({
       execute: async (command, context) => {
         if (
           !this.runtime.available(id) ||
@@ -1022,14 +1024,17 @@ export class PluginService {
         )
           throw new Error("Browser capability unavailable");
         if (
-          command.type === "cdp" &&
-          command.method === "DOM.setFileInputFiles" &&
+          (command.type === "extensions-load" ||
+            (command.type === "cdp" &&
+              command.method === "DOM.setFileInputFiles")) &&
           !this.sources.get(id)?.manifest.permissions.includes("pal.fs.read")
         )
           throw new Error("Workspace read permission required");
-        context.signal.throwIfAborted();
+        ownerSignal.throwIfAborted();
+        const signal = AbortSignal.any([context.signal, ownerSignal]);
+        signal.throwIfAborted();
         if (!this.webPages) throw new Error("Browser host unavailable");
-        return this.webPages(id, command, context);
+        return this.webPages(id, command, { ...context, signal }, ownerSignal);
       },
     });
     const createLocalData = (id: string, signal: AbortSignal) => {
@@ -1078,7 +1083,7 @@ export class PluginService {
                 ? { localData: createLocalData(id, entry.lifetime!.signal) }
                 : {}),
               ...(permissions.includes("pal.browser.control")
-                ? { webPages: webPages(id) }
+                ? { webPages: webPages(id, entry.lifetime!.signal) }
                 : {}),
               panels: panels(id),
             };
@@ -1164,7 +1169,10 @@ export class PluginService {
                   runId: "",
                   signal: entry.controller!.signal,
                 };
-              const window = BrowserWindow.getFocusedWindow() ?? undefined;
+              const window =
+                this.publicCommandSources.getStore()?.window ??
+                BrowserWindow.getFocusedWindow() ??
+                undefined;
               const source = this.publicSource(
                 entry.source.manifest.id,
                 context,

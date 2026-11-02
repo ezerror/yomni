@@ -64,6 +64,10 @@ interface CapturedAuthorization {
   available(completion?: boolean): boolean;
   refresh(): void;
 }
+interface BoundServiceProvider {
+  readonly entry: PluginRuntimeEntry;
+  readonly signal: AbortSignal | undefined;
+}
 export interface PluginRuntimeEntry {
   generation: number;
   activating?: boolean;
@@ -74,7 +78,7 @@ export interface PluginRuntimeEntry {
   serviceBindings?: Readonly<
     Record<string, import("@anypal/contracts").ServiceBinding>
   >;
-  serviceProviders?: ReadonlyMap<string, AbortSignal | undefined>;
+  serviceProviders?: ReadonlyMap<string, BoundServiceProvider>;
   selectedServices?: Map<string, Set<SelectedService>>;
   settings?: import("@anypal/contracts").PluginSettingsContribution;
   source: PluginSource;
@@ -972,12 +976,27 @@ export class PluginRuntime {
       const handle = this.resolvedServiceHandle(id, entry, alias);
       if (handle) handles[alias] = handle;
     }
-    entry.serviceProviders = new Map(
-      Object.keys(handles).map((alias) => [
-        alias,
-        this.entries.get(entry.serviceBindings?.[alias]?.provider ?? "")
-          ?.controller?.signal,
-      ]),
+    entry.serviceProviders = new Map<string, BoundServiceProvider>(
+      Object.keys(entry.source.manifest.consumes ?? {}).flatMap((alias) => {
+        const provider = this.entries.get(
+          entry.serviceBindings?.[alias]?.provider ?? "",
+        );
+        // Keep the selected source identity even if an optional provider failed
+        // to start, so restoring it replaces the consumer's absent static handle.
+        return provider
+          ? [
+              [
+                alias,
+                {
+                  entry: provider,
+                  signal: handles[alias]
+                    ? provider.controller?.signal
+                    : undefined,
+                },
+              ],
+            ]
+          : [];
+      }),
     );
     const activation = entry.controller?.signal;
     for (const [alias, requirement] of Object.entries(
@@ -995,11 +1014,12 @@ export class PluginRuntime {
             activation.aborted ||
             entry.controller?.signal !== activation ||
             (requirement.bindingMode !== "dynamic" &&
-              (!pinned ||
-                pinned !==
+              (!pinned?.signal ||
+                pinned.entry !==
                   this.entries.get(
                     entry.serviceBindings?.[alias]?.provider ?? "",
-                  )?.controller?.signal))
+                  ) ||
+                pinned.signal !== pinned.entry.controller?.signal))
           )
             return requirement.bindingMode === "dynamic" ? undefined : original;
           return (
@@ -1501,8 +1521,9 @@ export class PluginRuntime {
                   return "selection-expired";
                 if (
                   requirement.bindingMode !== "dynamic" &&
-                  (!entry.serviceProviders?.has(alias) ||
-                    entry.serviceProviders.get(alias) !==
+                  (entry.serviceProviders?.get(alias)?.entry !== provider ||
+                    !entry.serviceProviders.get(alias)?.signal ||
+                    entry.serviceProviders.get(alias)?.signal !==
                       provider.controller?.signal)
                 )
                   return "restart-required";
@@ -1667,6 +1688,15 @@ export class PluginRuntime {
             discovered[alias]?.service !==
               entry.serviceBindings?.[alias]?.service),
       );
+      const staticProviderReplaced =
+        entry.state === "active" &&
+        [...(entry.serviceProviders ?? [])].some(
+          ([alias, pinned]) =>
+            entry.source.manifest.consumes?.[alias]?.bindingMode !==
+              "dynamic" &&
+            pinned.entry !==
+              this.entries.get(entry.serviceBindings?.[alias]?.provider ?? ""),
+        );
       // Optional automatic discovery is admission metadata, not a dependency.
       // A caller may reacquire its alias after a provider appears/disappears;
       // previously obtained handles still retain their provider-instance lease.
@@ -1690,6 +1720,7 @@ export class PluginRuntime {
         !wanted.has(id) ||
         this.plan.blocked.has(id) ||
         autoBindingChanged ||
+        staticProviderReplaced ||
         this.serviceDependencies(entry).some(
           (provider) => !wanted.has(provider),
         ) ||
@@ -2412,6 +2443,14 @@ export class PluginRuntime {
         if (
           (dependent.state === "active" || dependent.activating) &&
           (this.serviceDependencies(dependent).includes(id) ||
+            [...(dependent.serviceProviders ?? [])].some(
+              ([alias, pinned]) =>
+                dependent.source.manifest.consumes?.[alias]?.bindingMode !==
+                  "dynamic" &&
+                pinned.entry === entry &&
+                !!pinned.signal &&
+                pinned.signal === entry.controller?.signal,
+            ) ||
             dependent.source.manifest.dependencies?.some(
               (dep) => !dep.optional && dep.id === id,
             ))

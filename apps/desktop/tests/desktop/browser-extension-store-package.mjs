@@ -20,7 +20,7 @@ import {join} from 'node:path';
 import {writeFile,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {BrowserExtensions} from './src/main/web-preview/browser-extensions';
+import {BrowserExtensions} from '../../plugins/browser/tests/native-extension-owner-fixture';
 const root=${JSON.stringify(root)},output=${JSON.stringify(output)};
 app.setPath('userData',join(root,'data'));
 app.whenReady().then(async()=>{

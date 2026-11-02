@@ -41,34 +41,62 @@ import {
 } from "@anypal/contracts/local-embeddings";
 
 export const DESKTOP_DATA_OWNER = "pal.desktop-data-client";
+export const DESKTOP_WORKSPACE_OWNER = "pal.desktop-workspace-client";
+export const DESKTOP_CONTENT_OWNER = "pal.desktop-content-client";
 
 /** Declared native presentation clients; persistence and application rules belong to their providers. */
 export const desktopDataSource: PluginSource = {
   manifest: {
     id: DESKTOP_DATA_OWNER,
-    name: "Desktop domain clients",
+    name: "Desktop conversation clients",
     apiVersion: 1,
     version: "1.0.0",
     main: "embedded",
     permissions: [
-      "pal.app-workspaces.read",
-      "pal.app-workspaces.write",
       "pal.conversation-workflow.read",
       "pal.conversation-workflow.write",
       "pal.run-state.read",
       "pal.run-state.write",
-      "pal.fs.read",
-      "pal.fs.write",
     ],
     declarations: {},
     consumes: {
-      workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
       workflowQuery: { ...CONVERSATION_WORKFLOW_QUERY, autoBind: true },
       workflowWrite: { ...CONVERSATION_WORKFLOW_WRITE, autoBind: true },
       workflowRuns: { ...CONVERSATION_WORKFLOW_RUNS, autoBind: true },
       workflowQueue: { ...CONVERSATION_WORKFLOW_QUEUE, autoBind: true },
       journalQuery: { ...RUN_JOURNAL_QUERY, autoBind: true },
       journalWrite: { ...RUN_JOURNAL_WRITE, autoBind: true },
+    },
+  },
+  load: async () => ({ activate: async () => ({}) }),
+};
+
+/** A missing attachment provider must not revoke workspace or conversation clients. */
+export const desktopWorkspaceSource: PluginSource = {
+  manifest: {
+    id: DESKTOP_WORKSPACE_OWNER,
+    name: "Desktop workspace client",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "embedded",
+    permissions: ["pal.app-workspaces.read", "pal.app-workspaces.write"],
+    declarations: {},
+    consumes: {
+      workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
+    },
+  },
+  load: async () => ({ activate: async () => ({}) }),
+};
+export const desktopContentSource: PluginSource = {
+  manifest: {
+    id: DESKTOP_CONTENT_OWNER,
+    name: "Desktop attachment client",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "embedded",
+    permissions: ["pal.fs.read", "pal.fs.write"],
+    declarations: {},
+    consumes: {
       attachmentContent: { ...ATTACHMENT_CONTENT_CONTRACT, autoBind: true },
       attachmentCatalog: { ...ATTACHMENT_CATALOG_CONTRACT, autoBind: true },
       attachmentUploads: { ...ATTACHMENT_UPLOADS_CONTRACT, autoBind: true },
@@ -85,6 +113,11 @@ export const desktopDataSource: PluginSource = {
   },
   load: async () => ({ activate: async () => ({}) }),
 };
+export const desktopDataSources = [
+  desktopDataSource,
+  desktopWorkspaceSource,
+  desktopContentSource,
+];
 
 export const DESKTOP_MODELS_OWNER = "pal.desktop-models-client";
 export const desktopModelsSource: PluginSource = {

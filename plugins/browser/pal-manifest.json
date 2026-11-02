@@ -1031,7 +1031,8 @@
     "pal.context.withCallPolicy": 1,
     "pal.context.lifetime": 2,
     "pal.context.selectService": 1,
-    "pal.context.catalog": 1
+    "pal.context.catalog": 1,
+    "pal.context.webPages.extensions": 1
   },
   "declarations": {
     "provides": {
@@ -1940,6 +1941,33 @@
             "kind": "service-method",
             "contract": "pal.browser.annotations",
             "operation": "remove"
+          }
+        },
+        {
+          "id": "pal.browser.extensions",
+          "title": "Manage browser extensions",
+          "description": "Install, restore, enable, pin and remove extensions owned by the browser plugin.",
+          "locales": {
+            "zh-CN": {
+              "title": "管理浏览器扩展",
+              "description": "安装、恢复、启停、固定和移除由浏览器插件管理的扩展。"
+            }
+          },
+          "effect": "write",
+          "effects": ["write", "external"],
+          "scope": "global",
+          "group": {
+            "id": "pal.browser",
+            "title": "Browser",
+            "locales": {
+              "zh-CN": {
+                "title": "浏览器"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "pal.browser.extensions"
           }
         }
       ],
@@ -2962,6 +2990,23 @@
             "required": ["url"],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.browser.extensions",
+          "title": "Manage browser extensions",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "pal.network.fetch",
+            "pal.browser.control",
+            "pal.fs.read",
+            "pal.storage.read",
+            "pal.storage.write",
+            "pal.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object"
+          }
         }
       ],
       "ui": [
@@ -3026,6 +3071,14 @@
         {
           "id": "pal.frontend.settings",
           "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "pal.picker.directory",
+          "reason": "Choose an unpacked browser extension"
+        },
+        {
+          "id": "pal.picker.files",
+          "reason": "Choose a CRX extension package"
         }
       ]
     }
@@ -3101,6 +3154,14 @@
     },
     "composerAttachments": {
       "contract": "pal.composer.attachments",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "networkTransport": {
+      "contract": "pal.network.transport",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,

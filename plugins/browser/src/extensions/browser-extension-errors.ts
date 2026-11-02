@@ -1,4 +1,4 @@
-/** Only these host-owned messages may be returned to the remote store page. */
+/** Only these plugin-owned messages may be returned to the remote store page. */
 export class BrowserExtensionInstallError extends Error {
   constructor(
     readonly stage: "download" | "unpack" | "load" | "save",

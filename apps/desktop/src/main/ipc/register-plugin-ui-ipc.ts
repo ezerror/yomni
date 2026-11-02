@@ -467,6 +467,8 @@ export function registerPluginUiIpc(
           projectId,
           request: bound,
           persistentSession: descriptor.persistentSession,
+          nativeHandlers: descriptor.nativeHandlers,
+          signal: lifetime.signal,
           assert: () => {
             const current = plugins
               .uiList(projectId, bound.sessionId)

@@ -773,12 +773,14 @@ describe("PluginRuntime", () => {
     // ordering rule: the provider is started first on the strength of
     // `consumes` alone.
     expect(handles!.recall).toBeDefined();
+    const previous = handles!.recall!;
     await runtime.reconcile(new Set(["example.consumer"]));
     expect(
       runtime.list().find((item) => item.manifest.id === "example.consumer")
         ?.state,
     ).toBe("active");
-    await expect(handles!.recall!.call("run", {})).rejects.toThrow(
+    expect(handles?.recall).toBeUndefined();
+    await expect(previous.call("run", {})).rejects.toThrow(
       "Service unavailable",
     );
     await runtime.close();

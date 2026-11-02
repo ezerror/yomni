@@ -30,7 +30,8 @@ await writeFile(
 const entry = join(root, "runtime.cjs");
 const source = `
 import { app, session, BrowserWindow } from "electron";
-import { BrowserExtensions } from ${JSON.stringify(resolve("src/main/web-preview/browser-extensions.ts"))};
+import { BrowserExtensions } from ${JSON.stringify(resolve("../../plugins/browser/tests/native-extension-owner-fixture.ts"))};
+import { extensionPage } from ${JSON.stringify(resolve("src/main/web-preview/browser-extensions.ts"))};
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { writeFile, readFile } from "node:fs/promises";
@@ -62,7 +63,7 @@ app.whenReady().then(async () => {
    const id=list[0].id; await writeFile(join(root,"extension-id"),id);
    result.checks.push("directory install");
    await visit("active"); result.checks.push("MV3 content script executes");
-   const popup=manager.page(ses,id); assert.ok(popup);
+   const popup=extensionPage(ses,id); assert.ok(popup);
    await win.loadURL(popup);
    assert.equal(await win.webContents.executeJavaScript("document.querySelector('#fixture').textContent"),"Extension popup ready");
    result.checks.push("extension popup resource loads");

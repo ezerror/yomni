@@ -184,6 +184,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.localData.deleteSecret": 1,
   "pal.connections.tasks": 1,
   "pal.context.webPages": 1,
+  "pal.context.webPages.extensions": 1,
   "pal.context.sandboxDocuments": 1,
   "pal.plugin.hostPanel.documents": 1,
   "pal.plugin.hostPanel.contentDirective": 1,

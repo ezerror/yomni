@@ -20,7 +20,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
-import { BrowserExtensions } from ${JSON.stringify(resolve("src/main/web-preview/browser-extensions.ts"))};
+import { BrowserExtensions } from ${JSON.stringify(resolve("../../plugins/browser/tests/native-extension-owner-fixture.ts"))};
+import { extensionPage } from ${JSON.stringify(resolve("src/main/web-preview/browser-extensions.ts"))};
 import { BrowserExtensionRuntime } from ${JSON.stringify(resolve("src/main/web-preview/browser-extension-runtime.ts"))};
 (async () => {
 const output = ${JSON.stringify(output)};
@@ -95,7 +96,7 @@ try {
   runtime.extensions.selectTab(page.webContents); active=page;
   const popup = new BrowserWindow({show:false,width:380,height:600,webPreferences:{session:ses,sandbox:true,contextIsolation:true}});
   popup.webContents.on("console-message", detail => { if(detail.level === "error") result.errors.push(detail.message); });
-  await popup.loadURL(manager.page(ses,id));
+  await popup.loadURL(extensionPage(ses,id));
   for(let i=0;i<30;i++) {
     result.popupText=await popup.webContents.executeJavaScript("document.body.innerText");
     if(result.popupText.includes("127.0.0.1")) break;
@@ -150,11 +151,7 @@ finally {
   bundle: true,
   platform: "node",
   format: "cjs",
-  external: [
-    "electron",
-    "electron-chrome-extensions",
-    "electron-chrome-web-store",
-  ],
+  external: ["electron", "electron-chrome-extensions"],
 });
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;

@@ -64,8 +64,10 @@ import { desktopConversationClient } from "./services/conversation-service";
 import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
 import { currentServiceHandle } from "./plugins/current-service-handle";
 import {
-  desktopDataSource,
+  desktopDataSources,
   DESKTOP_DATA_OWNER,
+  DESKTOP_WORKSPACE_OWNER,
+  DESKTOP_CONTENT_OWNER,
   desktopModelsSource,
   DESKTOP_MODELS_OWNER,
 } from "./plugins/embedded/desktop-data";
@@ -268,7 +270,10 @@ app.whenReady().then(async () => {
     currentServiceHandle(() =>
       plugins.serviceHandle(DESKTOP_DATA_OWNER, alias),
     );
-  const getAttachmentHandle = domainHandle;
+  const getAttachmentHandle = (alias: string) =>
+    currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_CONTENT_OWNER, alias),
+    );
   const attachments = new AttachmentClient({
     content: getAttachmentHandle("attachmentContent"),
     catalog: getAttachmentHandle("attachmentCatalog"),
@@ -290,7 +295,9 @@ app.whenReady().then(async () => {
     },
   );
   const workspaceBindings = new ConversationWorkspaceClient(
-    domainHandle("workspaceBindings"),
+    currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_WORKSPACE_OWNER, "workspaceBindings"),
+    ),
   );
   let nativeWorkspaceBindings =
     (): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] => [];
@@ -312,7 +319,7 @@ app.whenReady().then(async () => {
       profileRoot: paths.root,
       directoryGrants,
       embeddedSources: [
-        desktopDataSource,
+        ...desktopDataSources,
         desktopToolsSource,
         desktopComposerSource,
         networkSource(nativeNetwork),
@@ -663,8 +670,8 @@ app.whenReady().then(async () => {
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
   webPages = registerWebPreview(surfaces);
-  plugins.webPages = (owner, command, context) =>
-    webPages.execute(owner, command, context);
+  plugins.webPages = (owner, command, context, ownerSignal) =>
+    webPages.execute(owner, command, context, ownerSignal);
   plugins.panels = (owner, id, resource, context, close) =>
     close
       ? surfaces.closePluginPanel(owner, context, id, resource)

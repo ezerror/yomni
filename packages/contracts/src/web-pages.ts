@@ -1,4 +1,16 @@
 import type { ToolContext } from "./plugins";
+export interface NativeBrowserExtension {
+  id: string;
+  name: string;
+  version: string;
+  manifest: Record<string, unknown>;
+}
+/** Native session operations; installation state and package ownership stay with the consumer. */
+export interface BrowserExtensionNativePort {
+  loaded(): Promise<NativeBrowserExtension[]>;
+  load(directory: string): Promise<NativeBrowserExtension>;
+  unload(id: string): Promise<void>;
+}
 export interface WebPageInfo {
   instanceId: string;
   title: string;
@@ -7,6 +19,22 @@ export interface WebPageInfo {
   loading: boolean;
 }
 export type WebPageCommand =
+  | { type: "extensions-loaded"; instanceId?: string }
+  | { type: "extensions-load"; directory: string; instanceId?: string }
+  | { type: "extensions-unload"; id: string; instanceId?: string }
+  | {
+      type: "extensions-store-prompt";
+      instanceId: string;
+      documentId: string;
+      prompt?: unknown;
+    }
+  | {
+      type: "extensions-store-event";
+      instanceId: string;
+      documentId: string;
+      name: string;
+      value: unknown;
+    }
   | { type: "list" }
   | {
       type: "annotation-capture";

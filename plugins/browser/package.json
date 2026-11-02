@@ -44,5 +44,9 @@
     "type": "git",
     "url": "git+https://github.com/ezerror/pal.git",
     "directory": "plugins/browser"
+  },
+  "dependencies": {
+    "yauzl": "^3.2.0",
+    "zod": "^3.24.1"
   }
 }

@@ -451,6 +451,9 @@ export class UiRegistry {
     const contribution = {
       ...input,
       requiredPermissions: Object.freeze([...input.requiredPermissions]),
+      ...(input.nativeHandlers
+        ? { nativeHandlers: Object.freeze({ ...input.nativeHandlers }) }
+        : {}),
       ...(input.commands
         ? { commands: Object.freeze([...input.commands]) }
         : {}),
@@ -928,6 +931,20 @@ export class UiRegistry {
         ))
     )
       throw new Error("Invalid native UI capability");
+    if (contribution.nativeHandlers) {
+      const handlers = z
+        .object({ browserExtensions: z.string().min(1).optional() })
+        .strict()
+        .parse(contribution.nativeHandlers);
+      if (
+        !contribution.nativeCapabilities?.includes("web-preview") ||
+        Object.values(handlers).some(
+          (command) =>
+            command !== undefined && !contribution.commands?.includes(command),
+        )
+      )
+        throw new Error("Native handlers must use declared page commands");
+    }
     if (
       contribution.persistentSession &&
       (!contribution.requiredPermissions.includes("pal.browser.control") ||
@@ -994,6 +1011,7 @@ export class UiRegistry {
             sandboxDocuments,
             restoreVersion,
             nativeCapabilities,
+            nativeHandlers,
             audioInput,
             launcher,
             persistentSession,
@@ -1047,6 +1065,7 @@ export class UiRegistry {
           ...(sandboxDocuments ? { sandboxDocuments } : {}),
           ...(restoreVersion ? { restoreVersion } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
+          ...(nativeHandlers ? { nativeHandlers: { ...nativeHandlers } } : {}),
           ...(audioInput ? { audioInput } : {}),
           ...(accepts ? { accepts } : {}),
           ...(toolNames ? { toolNames } : {}),

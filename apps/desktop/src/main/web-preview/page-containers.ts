@@ -19,6 +19,8 @@ export interface PageContainer {
   parent: BrowserWindow;
   request: PluginUiRequest;
   persistentSession?: boolean | undefined;
+  nativeHandlers?: { readonly browserExtensions?: string } | undefined;
+  signal?: AbortSignal | undefined;
   view: { getVisible(): boolean };
   /** Panel activation is independent of hiding its guest viewport for a management view. */
   isActive?(): boolean;
@@ -43,6 +45,8 @@ export interface HostPageBinding {
   projectId: string;
   request: PluginUiRequest;
   persistentSession?: boolean | undefined;
+  nativeHandlers?: { readonly browserExtensions?: string } | undefined;
+  signal?: AbortSignal | undefined;
   assert(): void;
   release(): void;
 }
@@ -72,6 +76,7 @@ export class PageContainers {
     const cached = this.legacyEntries.get(entry);
     if (cached) return cached;
     if ("kind" in entry.request) throw new Error("Page panel required");
+    const surfaces = this.surfaces;
     const owner: PageContainer = {
       id: entry.id,
       owner: entry.owner,
@@ -81,6 +86,12 @@ export class PageContainers {
         return entry.request as PluginUiRequest;
       },
       persistentSession: entry.persistentSession,
+      get nativeHandlers() {
+        return surfaces.pageNativeScope(entry).descriptor?.nativeHandlers;
+      },
+      get signal() {
+        return surfaces.pageNativeScope(entry).signal;
+      },
       view: entry.view,
       bounds: () => entry.view.getBounds(),
       scale: () => 1,
@@ -126,6 +137,8 @@ export class PageContainers {
     owner.token = token;
     owner.active = true;
     owner.assert = binding.assert;
+    owner.nativeHandlers = binding.nativeHandlers;
+    owner.signal = binding.signal;
     this.tokens.set(token, { owner, active: true, binding });
   }
   get(token: string): PageContainer {
@@ -234,6 +247,8 @@ export class PageContainers {
     if (active) {
       owner.token = token;
       owner.assert = reference.binding.assert;
+      owner.nativeHandlers = reference.binding.nativeHandlers;
+      owner.signal = reference.binding.signal;
     } else if (owner.token !== token) return;
     owner.active = active;
     if (!active) owner.visible = false;
@@ -266,6 +281,8 @@ export class PageContainers {
       reference.owner.token = next[0];
       reference.owner.active = next[1].active;
       reference.owner.assert = next[1].binding.assert;
+      reference.owner.nativeHandlers = next[1].binding.nativeHandlers;
+      reference.owner.signal = next[1].binding.signal;
       this.onLayout(reference.owner);
     }
   }

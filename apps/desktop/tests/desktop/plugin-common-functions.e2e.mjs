@@ -260,6 +260,24 @@ try {
   };
   await capture("02-file-saved");
 
+  const setContentEnabled = async (enabled) => {
+    const id = "pal.content";
+    const preparation = await call("pluginManagement", "prepareEnable", {
+      id,
+      enabled,
+    });
+    await call("pluginManagement", "setEnabled", {
+      id,
+      enabled,
+      ...(preparation?.token ? { token: preparation.token } : {}),
+    });
+    const catalog = await call("pluginCatalog", "list");
+    assert.equal(
+      catalog.plugins.find((plugin) => plugin.manifest.id === id)?.enabled,
+      enabled,
+    );
+  };
+  await setContentEnabled(false);
   await openPanel("pal.terminal.panel");
   const terminal = page.locator(".xterm").filter({ visible: true });
   await expect(terminal).toBeVisible({ timeout: 30000 });
@@ -352,6 +370,12 @@ try {
     requests,
   });
   await capture("04-browser-local");
+  results.contentIndependence = {
+    disabledDuringTerminalAndBrowser: true,
+    terminalExecuted: true,
+    browserNavigated: true,
+  };
+  await setContentEnabled(true);
 
   await page.getByRole("button", { name: /^(Account menu|账户菜单)$/ }).click();
   await page.getByRole("menuitem", { name: /^(Settings|设置)/ }).click();

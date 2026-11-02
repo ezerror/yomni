@@ -1,10 +1,8 @@
-import { profilePathsFromElectron } from "../infrastructure/profile-paths";
-import { randomUUID, createHash } from "node:crypto";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 import {
   clipboard,
-  app,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -34,7 +32,7 @@ import { contained, webUrl } from "./policy";
 import { guestPageHost } from "./guest-page-host";
 import { GuestPageView, type PageView } from "./guest-page-view";
 import { PageAnnotations } from "./page-annotations";
-import { BrowserExtensions } from "./browser-extensions";
+import { extensionPage, isLoadedExtensionUrl } from "./browser-extensions";
 import { BrowserExtensionRuntime } from "./browser-extension-runtime";
 import { PageChromeStore } from "./page-chrome-store";
 
@@ -55,7 +53,7 @@ interface Preview {
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
   private readonly annotations = new PageAnnotations();
-  private readonly extensionManagers = new Map<string, BrowserExtensions>();
+
   private readonly chromeStores = new WeakMap<WebContents, PageChromeStore>();
   private readonly extensionStates = new WeakMap<
     Electron.Session,
@@ -104,18 +102,33 @@ export class WebPreviewService {
       this.notify(page);
     }
   }
-  private extensions(owner: PageContainer): BrowserExtensions {
-    let manager = this.extensionManagers.get(owner.owner);
-    if (!manager) {
-      manager = new BrowserExtensions(
-        join(
-          profilePathsFromElectron(app.getPath("userData")).browserExtensions,
-          createHash("sha256").update(owner.owner).digest("hex"),
-        ),
-      );
-      this.extensionManagers.set(owner.owner, manager);
+  private async refreshExtensions(entry: Preview): Promise<void> {
+    const wc =
+      entry.view instanceof GuestPageView
+        ? entry.view.contents
+        : entry.view.webContents;
+    if (
+      !wc ||
+      !entry.owner.persistentSession ||
+      !entry.owner.nativeHandlers?.browserExtensions
+    )
+      return;
+    let ready = this.extensionReady.get(wc.session);
+    if (!ready) {
+      ready = this.surfaces
+        .executePageNativeCommand(entry.owner, "browserExtensions", {
+          type: "extensions-state",
+        })
+        .then((items) => {
+          this.updateExtensionState(
+            wc.session,
+            items as import("@anypal/contracts").WebPreviewExtension[],
+          );
+        })
+        .catch(() => {});
+      this.extensionReady.set(wc.session, ready);
     }
-    return manager;
+    await ready;
   }
   private readonly extensionRuntimes = new WeakMap<
     Electron.Session,
@@ -145,10 +158,7 @@ export class WebPreviewService {
       return current;
     };
     const allowed = (value: string) => {
-      if (
-        value === "about:blank" ||
-        this.extensions(initialOwner).isLoadedUrl(isolated, value)
-      )
+      if (value === "about:blank" || isLoadedExtensionUrl(isolated, value))
         return value;
       return webUrl(value);
     };
@@ -356,13 +366,85 @@ export class WebPreviewService {
     owner: string,
     command: import("@anypal/contracts").WebPageCommand,
     context: import("@anypal/contracts").ToolContext,
+    ownerSignal: AbortSignal = context.signal,
   ) {
+    if (command.type.startsWith("extensions-")) {
+      const isolated = session.fromPartition(`persist:plugin-web-${owner}`, {
+        cache: false,
+      });
+      if (!this.extensionOwners.has(ownerSignal)) {
+        this.extensionOwners.add(ownerSignal);
+        ownerSignal.addEventListener(
+          "abort",
+          () => {
+            for (const extension of isolated.extensions.getAllExtensions())
+              isolated.extensions.removeExtension(extension.id);
+            for (const window of this.extensionWindows.get(isolated) ?? [])
+              if (!window.isDestroyed()) window.destroy();
+            this.extensionRuntimes.get(isolated)?.closeWindows();
+            this.extensionReady.delete(isolated);
+          },
+          { once: true },
+        );
+      }
+      ownerSignal.throwIfAborted();
+      context.signal.throwIfAborted();
+      const info = (extension: Electron.Extension) => ({
+        id: extension.id,
+        name: extension.name,
+        version: extension.version,
+        manifest: extension.manifest,
+      });
+      if (command.type === "extensions-loaded")
+        return isolated.extensions.getAllExtensions().map(info);
+      if (command.type === "extensions-load") {
+        const loaded = await isolated.extensions.loadExtension(
+          command.directory,
+        );
+        if (ownerSignal.aborted) {
+          isolated.extensions.removeExtension(loaded.id);
+          ownerSignal.throwIfAborted();
+        }
+        return info(loaded);
+      }
+      if (command.type === "extensions-unload") {
+        for (const window of this.extensionWindows.get(isolated) ?? [])
+          if (
+            !window.isDestroyed() &&
+            new URL(window.webContents.getURL()).hostname === command.id
+          )
+            window.close();
+        isolated.extensions.removeExtension(command.id);
+        return;
+      }
+      if (
+        command.type === "extensions-store-prompt" ||
+        command.type === "extensions-store-event"
+      ) {
+        const page = this.entries.get(command.instanceId);
+        if (!page || page.owner.owner !== owner)
+          throw new Error("Browser page unavailable");
+        const wc = await this.contents(page);
+        const store = this.chromeStores.get(wc);
+        if (!store || store.documentId !== command.documentId)
+          throw new Error("Store document changed");
+        if (command.type === "extensions-store-prompt")
+          store.project(command.documentId, command.prompt);
+        else {
+          store.emit(command.name, command.value);
+          this.extensionReady.delete(isolated);
+          void this.refreshExtensions(page);
+        }
+        return;
+      }
+    }
     return this.automation.execute(
       owner,
       command,
       await this.surfaces.pageContext(context),
     );
   }
+  private extensionOwners = new WeakSet<AbortSignal>();
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();
   constructor(private surfaces: SurfaceService) {
@@ -527,17 +609,6 @@ export class WebPreviewService {
       },
     );
     if (owner.persistentSession) this.ensureExtensionRuntime(isolated, owner);
-    if (owner.persistentSession && !this.extensionReady.has(isolated)) {
-      const ready = this.extensions(owner)
-        .list(isolated)
-        .then((items) => {
-          this.extensionStates.set(isolated, items);
-        })
-        .catch(() => {
-          this.extensionStates.set(isolated, []);
-        });
-      this.extensionReady.set(isolated, ready);
-    }
     if (!this.protectedSessions.has(isolated)) {
       this.protectedSessions.add(isolated);
       isolated.setPermissionRequestHandler((wc, permission, callback) =>
@@ -552,7 +623,7 @@ export class WebPreviewService {
         const protocol = new URL(details.url).protocol;
         callback({
           cancel:
-            !this.extensions(owner).isLoadedUrl(isolated, details.url) &&
+            !isLoadedExtensionUrl(isolated, details.url) &&
             !["http:", "https:", "ws:", "wss:", "data:", "blob:"].includes(
               protocol,
             ),
@@ -611,51 +682,32 @@ export class WebPreviewService {
     const runtime = this.extensionRuntimes.get(wc.session);
     runtime?.extensions.addTab(wc, entry.owner.parent);
     if (this.active(entry.owner) === entry) runtime?.extensions.selectTab(wc);
-    if (entry.owner.persistentSession && view instanceof GuestPageView) {
-      const manager = this.extensions(entry.owner);
-      const refresh = async () => {
-        this.updateExtensionState(
-          wc.session,
-          await manager.list(wc.session),
-          wc,
-        );
-      };
+    if (
+      entry.owner.persistentSession &&
+      entry.owner.nativeHandlers?.browserExtensions &&
+      view instanceof GuestPageView
+    ) {
       this.chromeStores.set(
         wc,
-        new PageChromeStore(wc, {
-          assert: (active) => {
-            entry.owner.assert();
-            if (!this.live(entry)) throw new Error("Browser page unavailable");
-            if (active) this.assertActive(entry);
+        new PageChromeStore(
+          wc,
+          {
+            assert: (active) => {
+              entry.owner.assert();
+              if (!this.live(entry))
+                throw new Error("Browser page unavailable");
+              if (active) this.assertActive(entry);
+            },
+            dispatch: (input, signal) =>
+              this.surfaces.executePageNativeCommand(
+                { ...entry.owner, signal },
+                "browserExtensions",
+                input,
+              ),
+            changed: () => this.notify(entry),
           },
-          list: () => manager.list(wc.session),
-          install: async (id, signal, approve) => {
-            await manager.install(
-              wc.session,
-              { source: "store", id },
-              { signal, approve },
-            );
-            await refresh();
-          },
-          remove: async (id) => {
-            for (const window of this.extensionWindows.get(wc.session) ?? []) {
-              if (
-                !window.isDestroyed() &&
-                window.webContents
-                  .getURL()
-                  .startsWith(`chrome-extension://${id}/`)
-              )
-                window.close();
-            }
-            await manager.remove(wc.session, id);
-            await refresh();
-          },
-          enable: async (id) => {
-            await manager.setEnabled(wc.session, id, true);
-            await refresh();
-          },
-          changed: () => this.notify(entry),
-        }),
+          entry.id,
+        ),
       );
     }
     current.device = new PageDevice(view, () => {
@@ -870,7 +922,7 @@ export class WebPreviewService {
       entry.view instanceof GuestPageView
         ? await entry.view.ready()
         : entry.view.webContents;
-    await this.extensionReady.get(wc.session);
+    await this.refreshExtensions(entry);
     if (!this.live(entry)) throw new Error("Browser page closed");
     entry.owner.assert();
     return wc;
@@ -912,7 +964,9 @@ export class WebPreviewService {
     const contextMenu = this.contextMenus.view(entry.id);
     return {
       annotations: wc ? this.annotations.state(wc) : undefined,
-      extensionsAvailable: !!entry.owner.persistentSession,
+      extensionsAvailable:
+        !!entry.owner.persistentSession &&
+        !!entry.owner.nativeHandlers?.browserExtensions,
       extensionStorePrompt: wc ? this.chromeStores.get(wc)?.prompt : undefined,
       extensions: wc ? this.extensionStates.get(wc.session) : undefined,
       ...(contextMenu ? { contextMenu } : {}),
@@ -1045,7 +1099,7 @@ export class WebPreviewService {
       if (command.type === "extension-store-response") {
         const store = this.chromeStores.get(contents);
         if (!store) throw new Error("Store unavailable");
-        store.respond(command.token, command.confirmed);
+        await store.respond(command.token, command.confirmed);
       } else if (command.type === "annotation-start") {
         webUrl(contents.getURL());
         if (!(entry.view instanceof GuestPageView))
@@ -1083,55 +1137,19 @@ export class WebPreviewService {
       } else {
         if (!entry.owner.persistentSession)
           throw new Error("Browser extensions require a persistent session");
-        const manager = this.extensions(entry.owner);
         const isolated = contents.session;
-        if (command.type === "extension-pin") {
-          await manager.setPinned(isolated, command.id, command.pinned);
-        } else if (command.type === "extension-install") {
-          if (command.source === "store") {
-            if (!command.id) throw new Error("Choose a Chrome extension");
-            await manager.install(isolated, {
-              source: "store",
-              id: command.id,
-            });
-          } else {
-            const result = await dialog.showOpenDialog(entry.owner.parent, {
-              properties:
-                command.source === "directory"
-                  ? ["openDirectory"]
-                  : ["openFile"],
-              ...(command.source === "crx"
-                ? {
-                    filters: [
-                      { name: "Chrome extension", extensions: ["crx"] },
-                    ],
-                  }
-                : {}),
-            });
-            assertUi();
-            if (!result.canceled && result.filePaths[0])
-              await manager.install(isolated, {
-                source: command.source,
-                path: result.filePaths[0],
-              });
-          }
-        } else if (
-          command.type === "extension-enable" ||
-          command.type === "extension-remove"
-        ) {
-          // An extension popup must not keep running after disable or removal.
-          for (const window of this.extensionWindows.get(isolated) ?? []) {
-            if (
-              !window.isDestroyed() &&
-              new URL(window.webContents.getURL()).hostname === command.id
-            )
-              window.close();
-          }
-          if (command.type === "extension-enable")
-            await manager.setEnabled(isolated, command.id, command.enabled);
-          else await manager.remove(isolated, command.id);
+        if (command.type !== "extension-open") {
+          const items = await this.surfaces.executePageNativeCommand(
+            entry.owner,
+            "browserExtensions",
+            command,
+          );
+          this.updateExtensionState(
+            isolated,
+            items as import("@anypal/contracts").WebPreviewExtension[],
+          );
         } else if (command.type === "extension-open") {
-          const url = manager.page(isolated, command.id, command.options);
+          const url = extensionPage(isolated, command.id, command.options);
           if (!url)
             throw new Error(
               "Extension has no available popup or settings page",
@@ -1231,7 +1249,6 @@ export class WebPreviewService {
             throw error;
           }
         }
-        this.updateExtensionState(isolated, await manager.list(isolated));
       }
       entry.owner.assert();
       if (!this.live(entry)) throw new Error("Browser page unavailable");

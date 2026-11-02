@@ -127,6 +127,48 @@ export class SurfaceService {
     const source = await this.publicCommandSource(sender, epoch);
     return this.plugins.sourceCommand(source, id, input);
   }
+  async executePageNativeCommand(
+    page: {
+      id: string;
+      owner: string;
+      projectId: string;
+      request: PluginUiRequest;
+      parent: BrowserWindow;
+      signal?: AbortSignal | undefined;
+      assert(): void;
+    },
+    handler: "browserExtensions",
+    input: unknown,
+  ): Promise<unknown> {
+    page.assert();
+    const descriptor = this.plugins
+      .uiList(page.projectId, page.request.sessionId)
+      .find((item) => item.id === page.request.id && item.owner === page.owner);
+    const command = descriptor?.nativeHandlers?.[handler];
+    if (!command || !descriptor.commands?.includes(command))
+      throw new Error("Native action handler unavailable");
+    const signal = AbortSignal.any([
+      this.plugins.resourceSignal(page.owner),
+      ...(page.signal ? [page.signal] : []),
+    ]);
+    signal.throwIfAborted();
+    const source = this.plugins.publicSource(
+      page.owner,
+      {
+        ...(page.projectId ? { projectId: page.projectId } : {}),
+        sessionId: page.request.sessionId,
+        runId: "native-document",
+        signal,
+      },
+      page.request,
+      page.parent,
+      `native:${page.id}`,
+      descriptor.commands,
+    );
+    return withNativeWindow(page.parent, () =>
+      this.plugins.sourceCommand(source, command, input),
+    );
+  }
   private nativePanels = new Map<
     string,
     { parent: BrowserWindow; close(): void }
@@ -1056,6 +1098,28 @@ export class SurfaceService {
     if (!entry || !descriptor?.nativeCapabilities?.includes(capability))
       throw new Error("Native capability unavailable");
     return entry;
+  }
+  /** Resolve current declarations and the existing authority of an independent page. */
+  pageNativeScope(entry: Surface) {
+    const descriptor =
+      this.entries.get(entry.id) === entry && !("kind" in entry.request)
+        ? this.plugins
+            .uiList(entry.projectId, entry.request.sessionId)
+            .find(
+              (item) =>
+                item.id === entry.request.id && item.owner === entry.owner,
+            )
+        : undefined;
+    return {
+      descriptor,
+      get signal(): AbortSignal {
+        const signal = (entry.publicController ??= new AbortController())
+          .signal;
+        return entry.panelBinding
+          ? AbortSignal.any([entry.panelBinding.capture().signal, signal])
+          : signal;
+      },
+    };
   }
   private entries = new Map<string, Surface>();
   private pendingOwners = new Set<string>();

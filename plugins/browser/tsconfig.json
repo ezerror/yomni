@@ -11,6 +11,7 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
+      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
       "@anypal/contracts/*": ["../../packages/contracts/src/*"],
       "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
     }

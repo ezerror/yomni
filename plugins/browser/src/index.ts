@@ -10,6 +10,7 @@ import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";
+import { BrowserExtensionActions } from "./extensions/actions";
 import { startPageUrl } from "./start-page";
 import { browserAnnotations } from "./annotations";
 
@@ -17,6 +18,7 @@ type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     const data = new BrowserDataActions(host);
+    const extensions = new BrowserExtensionActions(host);
     const tools = browserTools(host);
     const registered = await definePlugin<DomainPluginContext>((pal) => {
       for (const provider of manifest.declarations.provides.providers)
@@ -99,6 +101,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               host.invalidateUi?.();
               return bookmarkView(data.store);
             }
+            if (name === "extensions")
+              return extensions.command(
+                input,
+                context,
+                execution.request?.locale ?? "en",
+              );
             const result = await data.act(
               { id: input.operation, value: JSON.stringify(input.value) },
               context.signal,
@@ -130,6 +138,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         hostRenderer: "browser",
         restoreVersion: 1,
         nativeCapabilities: ["web-preview"],
+        nativeHandlers: { browserExtensions: "pal.browser.extensions" },
         requiredPermissions: [
           "pal.network.fetch",
           "pal.browser.control",
@@ -145,6 +154,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           "pal.browser.visit",
           "pal.browser.bookmark",
           "pal.browser.data",
+          "pal.browser.extensions",
         ],
         async render(request, context) {
           let url = "";
